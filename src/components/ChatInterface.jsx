@@ -1896,6 +1896,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   const [uploadingImages, setUploadingImages] = useState(new Map());
   const [imageErrors, setImageErrors] = useState(new Map());
   const messagesEndRef = useRef(null);
+  // Track the number of processed WebSocket messages to handle batched updates
+  const processedMessagesCountRef = useRef(0);
   const textareaRef = useRef(null);
   const inputContainerRef = useRef(null);
   const inputHighlightRef = useRef(null);
@@ -3253,9 +3255,20 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   }, [currentSessionId, processingSessions]);
 
   useEffect(() => {
-    // Handle WebSocket messages
-    if (messages.length > 0) {
-      const latestMessage = messages[messages.length - 1];
+    // Handle WebSocket messages - process all new messages since last update
+    // This fixes the issue where batched React state updates would cause messages to be skipped
+    const startIndex = processedMessagesCountRef.current;
+    const newMessages = messages.slice(startIndex);
+
+    if (newMessages.length === 0) {
+      return;
+    }
+
+    // Update the processed count
+    processedMessagesCountRef.current = messages.length;
+
+    // Process each new message
+    for (const latestMessage of newMessages) {
       const messageData = latestMessage.data?.message || latestMessage.data;
 
       // Filter messages by session ID to prevent cross-session interference
