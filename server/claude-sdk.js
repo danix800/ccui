@@ -78,6 +78,25 @@ class Pushable {
 }
 
 /**
+ * Converts a text prompt to SDKUserMessage format
+ * Required when using AsyncIterable<SDKUserMessage> as prompt
+ * @param {string} text - The user's text message
+ * @param {string} sessionId - The session ID
+ * @returns {Object} SDKUserMessage object
+ */
+function textToSDKUserMessage(text, sessionId) {
+  return {
+    type: 'user',
+    message: {
+      role: 'user',
+      content: [{ type: 'text', text: text }],
+    },
+    session_id: sessionId,
+    parent_tool_use_id: null,
+  };
+}
+
+/**
  * Checks if MCP servers include browser-related MCPs
  * @param {Object} mcpServers - MCP servers configuration
  * @returns {boolean} True if browser MCP is detected
@@ -790,17 +809,21 @@ async function queryClaudeSDK(command, options = {}, ws) {
         persistentWrapper.lastUsed = Date.now();
         resetQueryTimeout(sessionKey);
 
-        // Push the new message to the existing input stream
-        input.push(finalCommand);
-        console.log(`📤 Pushed new message to persistent Query input stream`);
+        // Push the new message to the existing input stream (must be SDKUserMessage format)
+        const sdkMessage = textToSDKUserMessage(finalCommand, sessionId);
+        input.push(sdkMessage);
+        console.log(`📤 Pushed new SDKUserMessage to persistent Query input stream`);
       } else {
         // Create new persistent Query with Pushable input
         console.log(`🆕 Creating new persistent Query for browser MCP session: ${sessionKey}`);
         input = new Pushable();
-        input.push(finalCommand); // Push the first message
+
+        // Push the first message in SDKUserMessage format
+        const sdkMessage = textToSDKUserMessage(finalCommand, sessionId);
+        input.push(sdkMessage);
 
         queryInstance = query({
-          prompt: input, // Use Pushable as input stream
+          prompt: input, // Use Pushable as input stream (AsyncIterable<SDKUserMessage>)
           options: sdkOptions
         });
 
