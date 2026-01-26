@@ -3314,20 +3314,26 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         // Allow cross-session messages (like permission requests) to be processed regardless of current view
         const isCrossSessionMessage = crossSessionMessageTypes.has(latestMessage.type) && latestMessage.sessionId;
 
+        // Permission requests without sessionId can arrive in new sessions before the session ID is captured.
+        // Allow them through when we have a pending view (user started a new conversation).
+        const isUnscopedPermissionRequest = !latestMessage.sessionId &&
+          pendingViewSessionRef.current &&
+          crossSessionMessageTypes.has(latestMessage.type);
+
         if (!activeViewSessionId) {
           // No session in view; ignore session-scoped traffic (except cross-session messages).
           if (latestMessage.sessionId && lifecycleMessageTypes.has(latestMessage.type)) {
             handleBackgroundLifecycle(latestMessage.sessionId);
           }
-          if (!isUnscopedError && !isCrossSessionMessage) {
+          if (!isUnscopedError && !isCrossSessionMessage && !isUnscopedPermissionRequest) {
             return;
           }
         }
-        if (!latestMessage.sessionId && !isUnscopedError) {
+        if (!latestMessage.sessionId && !isUnscopedError && !isUnscopedPermissionRequest) {
           // Drop unscoped messages to prevent cross-session bleed.
           return;
         }
-        if (latestMessage.sessionId !== activeViewSessionId && !isCrossSessionMessage) {
+        if (latestMessage.sessionId !== activeViewSessionId && !isCrossSessionMessage && !isUnscopedPermissionRequest) {
           if (latestMessage.sessionId && lifecycleMessageTypes.has(latestMessage.type)) {
             handleBackgroundLifecycle(latestMessage.sessionId);
           }
