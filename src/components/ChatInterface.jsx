@@ -167,21 +167,6 @@ function formatUsageLimitText(text) {
 const safeLocalStorage = {
   setItem: (key, value) => {
     try {
-      // For chat messages, implement compression and size limits
-      if (key.startsWith('chat_messages_') && typeof value === 'string') {
-        try {
-          const parsed = JSON.parse(value);
-          // Limit to last 50 messages to prevent storage bloat
-          if (Array.isArray(parsed) && parsed.length > 50) {
-            console.warn(`Truncating chat history for ${key} from ${parsed.length} to 50 messages`);
-            const truncated = parsed.slice(-50);
-            value = JSON.stringify(truncated);
-          }
-        } catch (parseError) {
-          console.warn('Could not parse chat messages for truncation:', parseError);
-        }
-      }
-      
       localStorage.setItem(key, value);
     } catch (error) {
       if (error.name === 'QuotaExceededError') {
@@ -1924,6 +1909,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   const [atSymbolPosition, setAtSymbolPosition] = useState(-1);
   const [canAbortSession, setCanAbortSession] = useState(false);
   const currentUserMessageIndexRef = useRef(-1); // Track current position in user message navigation (use ref to avoid re-renders)
+  const isNavigatingRef = useRef(false); // Flag to prevent scroll handler from triggering during programmatic navigation
   const [isUserScrolledUp, setIsUserScrolledUp] = useState(false);
   const scrollPositionRef = useRef({ height: 0, top: 0 });
   const [showCommandMenu, setShowCommandMenu] = useState(false);
@@ -3069,7 +3055,13 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     // Scroll to the target message
     const targetMessage = messageElements[newIndex];
     if (targetMessage) {
+      // Set flag to prevent scroll handler from loading more messages during navigation
+      isNavigatingRef.current = true;
       targetMessage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      // Reset flag after scroll animation completes
+      setTimeout(() => {
+        isNavigatingRef.current = false;
+      }, 500);
     }
   }, [hasMoreMessages, loadOlderMessages]);
 
@@ -3079,7 +3071,10 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       const container = scrollContainerRef.current;
       const nearBottom = isNearBottom();
       setIsUserScrolledUp(!nearBottom);
-      
+
+      // Skip loading more messages during programmatic navigation (Cmd+U)
+      if (isNavigatingRef.current) return;
+
       // Check if we should load more messages (scrolled near top)
       const scrolledNearTop = container.scrollTop < 100;
       if (!scrolledNearTop) {
@@ -3295,7 +3290,15 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   // Persist chat messages to localStorage
   useEffect(() => {
     if (selectedProject && chatMessages.length > 0) {
-      safeLocalStorage.setItem(`chat_messages_${selectedProject.name}`, JSON.stringify(chatMessages));
+      // Limit to last 50 messages to prevent storage bloat
+      if (chatMessages.length > 50) {
+        console.warn(`Truncating chat history from ${chatMessages.length} to 50 messages`);
+        const truncated = chatMessages.slice(-50);
+        setChatMessages(truncated);
+        safeLocalStorage.setItem(`chat_messages_${selectedProject.name}`, JSON.stringify(truncated));
+      } else {
+        safeLocalStorage.setItem(`chat_messages_${selectedProject.name}`, JSON.stringify(chatMessages));
+      }
     }
   }, [chatMessages, selectedProject]);
 
