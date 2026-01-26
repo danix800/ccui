@@ -541,6 +541,7 @@ const MessageComponent = memo(({ message, index, prevMessage, createDiff, onFile
   return (
     <div
       ref={messageRef}
+      data-role={message.type}
       className={`chat-message ${message.type} ${isGrouped ? 'grouped' : ''} ${message.type === 'user' ? 'flex justify-end px-3 sm:px-0' : 'px-3 sm:px-0'}`}
     >
       {message.type === 'user' ? (
@@ -2998,6 +2999,41 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     }
   }, [hasMoreMessages, isLoadingMoreMessages, selectedSession, selectedProject, loadSessionMessages]);
 
+  // Scroll to the last user message (Cmd+U / Ctrl+U shortcut)
+  const scrollToLastUserMessage = useCallback(async () => {
+    if (!scrollContainerRef.current) return;
+
+    // Find all message elements with user role
+    let messageElements = scrollContainerRef.current.querySelectorAll('[data-role="user"]');
+
+    // If no user messages found and there are more messages to load, load them first
+    if (messageElements.length === 0 && hasMoreMessages) {
+      // Load older messages until we find a user message
+      let loaded = false;
+      try {
+        loaded = await loadOlderMessages(scrollContainerRef.current);
+      } catch (err) {
+        console.error('Failed to load older messages:', err);
+      }
+
+      if (loaded) {
+        // Wait a bit for DOM to update, then try again
+        setTimeout(() => scrollToLastUserMessage(), 300);
+        return;
+      }
+    }
+
+    // Re-query after potential load
+    messageElements = scrollContainerRef.current.querySelectorAll('[data-role="user"]');
+    if (messageElements.length === 0) return;
+
+    // Get the last user message element
+    const lastUserMessage = messageElements[messageElements.length - 1];
+
+    // Scroll to it with smooth behavior
+    lastUserMessage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [hasMoreMessages, loadOlderMessages]);
+
   // Handle scroll events to detect when user manually scrolls up and load more messages
   const handleScroll = useCallback(async () => {
     if (scrollContainerRef.current) {
@@ -4297,6 +4333,20 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       return () => scrollContainer.removeEventListener('scroll', handleScroll);
     }
   }, [handleScroll]);
+
+  // Global keyboard shortcut: Cmd/Ctrl + U to scroll to last user message
+  useEffect(() => {
+    const handleGlobalKeyDown = (e) => {
+      // Cmd+U (Mac) or Ctrl+U (Windows/Linux)
+      if ((e.metaKey || e.ctrlKey) && e.key === 'u') {
+        e.preventDefault();
+        scrollToLastUserMessage();
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, [scrollToLastUserMessage]);
 
   // Initial textarea setup - set to 2 rows height
   useEffect(() => {
