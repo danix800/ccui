@@ -58,7 +58,7 @@ import fetch from 'node-fetch';
 import mime from 'mime-types';
 
 import { getProjects, getSessions, getSessionMessages, renameProject, deleteSession, deleteProject, addProjectManually, extractProjectDirectory, clearProjectDirectoryCache } from './projects.js';
-import { queryClaudeSDK, abortClaudeSDKSession, isClaudeSDKSessionActive, getActiveClaudeSDKSessions, resolveToolApproval, acknowledgeSessionCompletion } from './claude-sdk.js';
+import { queryClaudeSDK, abortClaudeSDKSession, isClaudeSDKSessionActive, getActiveClaudeSDKSessions, resolveToolApproval, acknowledgeSessionCompletion, closeAllPersistentQueries } from './claude-sdk.js';
 import { spawnCursor, abortCursorSession, isCursorSessionActive, getActiveCursorSessions } from './cursor-cli.js';
 import { queryCodex, abortCodexSession, isCodexSessionActive, getActiveCodexSessions } from './openai-codex.js';
 import gitRoutes from './routes/git.js';
@@ -1973,5 +1973,18 @@ async function startServer() {
         process.exit(1);
     }
 }
+
+// Graceful shutdown handlers for cleaning up persistent browser MCP connections
+process.on('SIGINT', async () => {
+    console.log('\n[INFO] Received SIGINT, cleaning up...');
+    await closeAllPersistentQueries();
+    process.exit(0);
+});
+
+process.on('SIGTERM', async () => {
+    console.log('[INFO] Received SIGTERM, cleaning up...');
+    await closeAllPersistentQueries();
+    process.exit(0);
+});
 
 startServer();

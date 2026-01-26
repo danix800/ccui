@@ -23,6 +23,150 @@ import { CLAUDE_MODELS } from '../shared/modelConstants.js';
 
 // Session tracking: Map of session IDs to active query instances
 const activeSessions = new Map();
+
+// Persistent Query management for browser MCPs
+// Based on claude-code-acp-local-repo implementation
+const persistentQueries = new Map();
+const queryTimeouts = new Map();
+const BROWSER_KEEP_ALIVE_MS = parseInt(process.env.BROWSER_SESSION_KEEP_ALIVE_MS, 10) || 300000; // 5 minutes
+
+/**
+ * Pushable async iterable: allows you to push items and consume them with for-await.
+ * Based on claude-code-acp-local-repo implementation.
+ * Useful for bridging push-based and async-iterator-based code.
+ */
+class Pushable {
+  constructor() {
+    this.queue = [];
+    this.resolvers = [];
+    this.done = false;
+  }
+
+  push(item) {
+    if (this.resolvers.length > 0) {
+      const resolve = this.resolvers.shift();
+      resolve({ value: item, done: false });
+    } else {
+      this.queue.push(item);
+    }
+  }
+
+  end() {
+    this.done = true;
+    while (this.resolvers.length > 0) {
+      const resolve = this.resolvers.shift();
+      resolve({ value: undefined, done: true });
+    }
+  }
+
+  [Symbol.asyncIterator]() {
+    return {
+      next: () => {
+        if (this.queue.length > 0) {
+          const value = this.queue.shift();
+          return Promise.resolve({ value, done: false });
+        }
+        if (this.done) {
+          return Promise.resolve({ value: undefined, done: true });
+        }
+        return new Promise((resolve) => {
+          this.resolvers.push(resolve);
+        });
+      },
+    };
+  }
+}
+
+/**
+ * Checks if MCP servers include browser-related MCPs
+ * @param {Object} mcpServers - MCP servers configuration
+ * @returns {boolean} True if browser MCP is detected
+ */
+function hasBrowserMCP(mcpServers) {
+  if (!mcpServers) return false;
+  return Object.keys(mcpServers).some(name =>
+    name.toLowerCase().includes('playwright') ||
+    name.toLowerCase().includes('browser') ||
+    name.toLowerCase().includes('puppeteer')
+  );
+}
+
+/**
+ * Gets a persistent Query for browser MCPs
+ * @param {string} sessionKey - Session identifier
+ * @returns {Object|null} Persistent Query wrapper or null
+ */
+function getPersistentQuery(sessionKey) {
+  return persistentQueries.get(sessionKey);
+}
+
+/**
+ * Creates or updates a persistent Query for browser MCPs
+ * @param {string} sessionKey - Session identifier
+ * @param {Object} queryInstance - Query instance from SDK
+ * @param {Pushable} input - Pushable input stream
+ * @param {Object} sdkOptions - SDK options
+ */
+function createPersistentQuery(sessionKey, queryInstance, input, sdkOptions) {
+  const wrapper = {
+    query: queryInstance,
+    input: input,
+    options: sdkOptions,
+    createdAt: Date.now(),
+    lastUsed: Date.now(),
+    isActive: true,
+    messageHandler: null // Will be set by the message processing loop
+  };
+
+  persistentQueries.set(sessionKey, wrapper);
+  resetQueryTimeout(sessionKey);
+
+  console.log(`🔒 Created persistent Query for browser MCP session: ${sessionKey}`);
+  return wrapper;
+}
+
+/**
+ * Resets the timeout for a persistent Query
+ * @param {string} sessionKey - Session identifier
+ */
+function resetQueryTimeout(sessionKey) {
+  if (queryTimeouts.has(sessionKey)) {
+    clearTimeout(queryTimeouts.get(sessionKey));
+  }
+
+  const timeout = setTimeout(() => {
+    closePersistentQuery(sessionKey);
+  }, BROWSER_KEEP_ALIVE_MS);
+
+  queryTimeouts.set(sessionKey, timeout);
+}
+
+/**
+ * Closes a persistent Query instance
+ * @param {string} sessionKey - Session identifier
+ */
+async function closePersistentQuery(sessionKey) {
+  const wrapper = persistentQueries.get(sessionKey);
+
+  if (wrapper) {
+    console.log(`🔚 Closing persistent Query for session: ${sessionKey}`);
+
+    // End the input stream
+    if (wrapper.input && typeof wrapper.input.end === 'function') {
+      wrapper.input.end();
+    }
+
+    wrapper.isActive = false;
+  }
+
+  persistentQueries.delete(sessionKey);
+
+  if (queryTimeouts.has(sessionKey)) {
+    clearTimeout(queryTimeouts.get(sessionKey));
+    queryTimeouts.delete(sessionKey);
+  }
+}
+
 // In-memory registry of pending tool approvals keyed by requestId.
 // This does not persist approvals or share across processes; it exists so the
 // SDK can pause tool execution while the UI decides what to do.
@@ -527,6 +671,8 @@ async function queryClaudeSDK(command, options = {}, ws) {
   let sessionCreatedSent = false;
   let tempImagePaths = [];
   let tempDir = null;
+  let browserMCP = false;
+  let persistentWrapper = null;
 
   try {
     // Map CLI options to SDK format
@@ -626,11 +772,49 @@ async function queryClaudeSDK(command, options = {}, ws) {
       return { behavior: 'deny', message: decision.message ?? 'User denied tool use' };
     };
 
-    // Create SDK query instance
-    const queryInstance = query({
-      prompt: finalCommand,
-      options: sdkOptions
-    });
+    // Check if we should use persistent Query for browser MCPs
+    browserMCP = hasBrowserMCP(mcpServers);
+    let queryInstance;
+    let input = null;
+
+    if (browserMCP && sessionId) {
+      // Try to get existing persistent Query for this session
+      const sessionKey = `${options.cwd || 'global'}-${sessionId}`;
+      persistentWrapper = getPersistentQuery(sessionKey);
+
+      if (persistentWrapper && persistentWrapper.isActive) {
+        // Reuse existing Query instance - push new message to input stream
+        console.log(`♻️ Reusing persistent Query for browser MCP session: ${sessionKey}`);
+        queryInstance = persistentWrapper.query;
+        input = persistentWrapper.input;
+        persistentWrapper.lastUsed = Date.now();
+        resetQueryTimeout(sessionKey);
+
+        // Push the new message to the existing input stream
+        input.push(finalCommand);
+        console.log(`📤 Pushed new message to persistent Query input stream`);
+      } else {
+        // Create new persistent Query with Pushable input
+        console.log(`🆕 Creating new persistent Query for browser MCP session: ${sessionKey}`);
+        input = new Pushable();
+        input.push(finalCommand); // Push the first message
+
+        queryInstance = query({
+          prompt: input, // Use Pushable as input stream
+          options: sdkOptions
+        });
+
+        // Store as persistent Query
+        persistentWrapper = createPersistentQuery(sessionKey, queryInstance, input, sdkOptions);
+      }
+    } else {
+      // Regular non-persistent Query for non-browser MCPs
+      console.log('🔍 Creating regular query instance (non-browser MCP)');
+      queryInstance = query({
+        prompt: finalCommand,
+        options: sdkOptions
+      });
+    }
 
     // Track the query instance for abort capability
     if (capturedSessionId) {
@@ -639,58 +823,133 @@ async function queryClaudeSDK(command, options = {}, ws) {
 
     // Process streaming messages
     console.log('Starting async generator loop for session:', capturedSessionId || 'NEW');
-    for await (const message of queryInstance) {
-      // Capture session ID from first message
-      if (message.session_id && !capturedSessionId) {
+    console.log(`📌 Is browser MCP: ${browserMCP}, Is persistent: ${!!persistentWrapper}`);
 
-        capturedSessionId = message.session_id;
-        addSession(capturedSessionId, queryInstance, tempImagePaths, tempDir, options.cwd);
+    // Message processing loop
+    // For persistent queries, we use manual iteration to avoid auto-cleanup
+    // For regular queries, we use for-await for simplicity
+    let loopCompleted = false;
 
-        // Set session ID on writer
-        if (ws.setSessionId && typeof ws.setSessionId === 'function') {
-          ws.setSessionId(capturedSessionId);
+    if (persistentWrapper) {
+      // Manual iteration for persistent queries
+      console.log('🔄 Using manual iteration for persistent Query');
+
+      while (true) {
+        const { value: message, done } = await queryInstance.next();
+
+        if (done || !message) {
+          console.log('📍 Query iteration done or no message');
+          loopCompleted = true;
+          break;
         }
 
-        // Send session-created event only once for new sessions
-        if (!sessionId && !sessionCreatedSent) {
-          sessionCreatedSent = true;
-          ws.send({
-            type: 'session-created',
-            sessionId: capturedSessionId
-          });
-        } else {
-          console.log('Not sending session-created. sessionId:', sessionId, 'sessionCreatedSent:', sessionCreatedSent);
+        // Capture session ID from first message
+        if (message.session_id && !capturedSessionId) {
+          capturedSessionId = message.session_id;
+          addSession(capturedSessionId, queryInstance, tempImagePaths, tempDir, options.cwd);
+
+          if (ws.setSessionId && typeof ws.setSessionId === 'function') {
+            ws.setSessionId(capturedSessionId);
+          }
+
+          if (!sessionId && !sessionCreatedSent) {
+            sessionCreatedSent = true;
+            ws.send({
+              type: 'session-created',
+              sessionId: capturedSessionId
+            });
+          }
         }
-      } else {
-        console.log('No session_id in message or already captured. message.session_id:', message.session_id, 'capturedSessionId:', capturedSessionId);
+
+        // Transform and send message to WebSocket
+        const transformedMessage = transformMessage(message);
+        ws.send({
+          type: 'claude-response',
+          data: transformedMessage,
+          sessionId: capturedSessionId || sessionId || null
+        });
+
+        // Extract and send token budget updates from result messages
+        if (message.type === 'result') {
+          const tokenBudget = extractTokenBudget(message);
+          if (tokenBudget) {
+            console.log('Token budget from modelUsage:', tokenBudget);
+            ws.send({
+              type: 'token-budget',
+              data: tokenBudget,
+              sessionId: capturedSessionId || sessionId || null
+            });
+          }
+
+          // For persistent queries, result means this turn is complete
+          // but we keep the Query alive for next messages
+          console.log('📍 Result received - turn complete, keeping Query alive');
+          loopCompleted = true;
+          break;
+        }
       }
+    } else {
+      // Standard for-await loop for regular queries
+      for await (const message of queryInstance) {
+        // Capture session ID from first message
+        if (message.session_id && !capturedSessionId) {
+          capturedSessionId = message.session_id;
+          addSession(capturedSessionId, queryInstance, tempImagePaths, tempDir, options.cwd);
 
-      // Transform and send message to WebSocket
-      const transformedMessage = transformMessage(message);
-      ws.send({
-        type: 'claude-response',
-        data: transformedMessage,
-        sessionId: capturedSessionId || sessionId || null
-      });
+          if (ws.setSessionId && typeof ws.setSessionId === 'function') {
+            ws.setSessionId(capturedSessionId);
+          }
 
-      // Extract and send token budget updates from result messages
-      if (message.type === 'result') {
-        const tokenBudget = extractTokenBudget(message);
-        if (tokenBudget) {
-          console.log('Token budget from modelUsage:', tokenBudget);
-          ws.send({
-            type: 'token-budget',
-            data: tokenBudget,
-            sessionId: capturedSessionId || sessionId || null
-          });
+          if (!sessionId && !sessionCreatedSent) {
+            sessionCreatedSent = true;
+            ws.send({
+              type: 'session-created',
+              sessionId: capturedSessionId
+            });
+          }
+        }
+
+        // Transform and send message to WebSocket
+        const transformedMessage = transformMessage(message);
+        ws.send({
+          type: 'claude-response',
+          data: transformedMessage,
+          sessionId: capturedSessionId || sessionId || null
+        });
+
+        // Extract and send token budget updates from result messages
+        if (message.type === 'result') {
+          const tokenBudget = extractTokenBudget(message);
+          if (tokenBudget) {
+            console.log('Token budget from modelUsage:', tokenBudget);
+            ws.send({
+              type: 'token-budget',
+              data: tokenBudget,
+              sessionId: capturedSessionId || sessionId || null
+            });
+          }
         }
       }
+      loopCompleted = true;
     }
 
-    // Mark session as completed and schedule delayed cleanup
-    // This allows frontend to see 'completed' status before removal
-    if (capturedSessionId) {
-      scheduleSessionRemoval(capturedSessionId, 'completed');
+    // Handle completion differently for persistent vs regular queries
+    if (persistentWrapper) {
+      // For persistent queries, don't cleanup - just reset timeout
+      console.log(`🔒 Keeping persistent Query alive for browser MCP`);
+      const sessionKey = `${options.cwd || 'global'}-${sessionId}`;
+      resetQueryTimeout(sessionKey);
+
+      // Mark session as completed but don't remove
+      if (capturedSessionId) {
+        updateSessionStatus(capturedSessionId, 'completed');
+      }
+    } else {
+      // Mark session as completed and schedule delayed cleanup
+      // This allows frontend to see 'completed' status before removal
+      if (capturedSessionId) {
+        scheduleSessionRemoval(capturedSessionId, 'completed');
+      }
     }
 
     // Clean up temporary image files
@@ -709,10 +968,23 @@ async function queryClaudeSDK(command, options = {}, ws) {
   } catch (error) {
     console.error('SDK query error:', error);
 
-    // Mark session as failed and schedule delayed cleanup
-    // This allows frontend to see 'failed' status before removal
-    if (capturedSessionId) {
-      scheduleSessionRemoval(capturedSessionId, 'failed');
+    // Handle cleanup differently for persistent vs regular queries
+    if (persistentWrapper && browserMCP) {
+      // For persistent queries, keep them alive even after error
+      console.log(`🔒 Error occurred, but keeping persistent Query alive for browser MCP`);
+      const sessionKey = `${options.cwd || 'global'}-${sessionId}`;
+      resetQueryTimeout(sessionKey);
+
+      // Mark session as failed but don't remove
+      if (capturedSessionId) {
+        updateSessionStatus(capturedSessionId, 'failed');
+      }
+    } else {
+      // Mark session as failed and schedule delayed cleanup
+      // This allows frontend to see 'failed' status before removal
+      if (capturedSessionId) {
+        scheduleSessionRemoval(capturedSessionId, 'failed');
+      }
     }
 
     // Clean up temporary image files on error
@@ -789,12 +1061,52 @@ function getActiveClaudeSDKSessions() {
   return sessions;
 }
 
+/**
+ * Closes all persistent Query instances
+ * Call this during process shutdown to clean up browser MCP connections
+ */
+async function closeAllPersistentQueries() {
+  console.log('🔚 Closing all persistent Query instances...');
+
+  for (const key of persistentQueries.keys()) {
+    await closePersistentQuery(key);
+  }
+
+  console.log('✅ All persistent Query instances closed');
+}
+
+/**
+ * Gets statistics about persistent queries
+ * @returns {Object} Stats about persistent queries
+ */
+function getPersistentQueryStats() {
+  const stats = {
+    activeQueries: persistentQueries.size,
+    queries: []
+  };
+
+  for (const [key, wrapper] of persistentQueries.entries()) {
+    stats.queries.push({
+      key: key,
+      isActive: wrapper.isActive,
+      createdAt: wrapper.createdAt,
+      lastUsed: wrapper.lastUsed,
+      uptime: Date.now() - wrapper.createdAt,
+      idleTime: Date.now() - wrapper.lastUsed
+    });
+  }
+
+  return stats;
+}
+
 // Export public API
 export {
   queryClaudeSDK,
   abortClaudeSDKSession,
   isClaudeSDKSessionActive,
   getActiveClaudeSDKSessions,
+  closeAllPersistentQueries,
+  getPersistentQueryStats,
   resolveToolApproval,
   acknowledgeSessionCompletion
 };
