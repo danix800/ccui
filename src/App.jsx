@@ -78,6 +78,9 @@ function AppContent() {
   // This allows us to restore the "Thinking..." banner when switching back to a processing session
   const [processingSessions, setProcessingSessions] = useState(new Set());
 
+  // Global session statuses for title display
+  const [sessionStatuses, setSessionStatuses] = useState({});
+
   // External Message Update Trigger: Incremented when external CLI modifies current session's JSONL
   // Triggers ChatInterface to reload messages without switching sessions
   const [externalMessageUpdate, setExternalMessageUpdate] = useState(0);
@@ -87,7 +90,7 @@ function AppContent() {
   // Update browser title based on session state
   useDocumentTitle({
     selectedSession,
-    processingSessions,
+    sessionStatuses,
   });
 
   // Ref to track loading progress timeout for cleanup
@@ -139,6 +142,40 @@ function AppContent() {
   useEffect(() => {
     // Fetch projects on component mount
     fetchProjects();
+  }, []);
+
+  // Fetch global session statuses for title display
+  useEffect(() => {
+    const fetchSessionStatuses = async () => {
+      try {
+        const response = await api.activeSessions();
+        if (response.ok) {
+          const data = await response.json();
+          // Convert array to map by sessionId
+          const statusMap = {};
+          data.sessions.forEach(session => {
+            if (session.sessionId) {
+              statusMap[session.sessionId] = {
+                status: session.status,
+                projectPath: session.projectPath,
+                lastActivity: session.lastActivity
+              };
+            }
+          });
+          setSessionStatuses(statusMap);
+        }
+      } catch (error) {
+        console.error('Failed to fetch session statuses:', error);
+      }
+    };
+
+    // Fetch immediately
+    fetchSessionStatuses();
+
+    // Set up polling interval
+    const interval = setInterval(fetchSessionStatuses, 2000);
+
+    return () => clearInterval(interval);
   }, []);
 
   // Helper function to determine if an update is purely additive (new sessions/projects)
