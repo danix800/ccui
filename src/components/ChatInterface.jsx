@@ -1923,6 +1923,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   const [cursorPosition, setCursorPosition] = useState(0);
   const [atSymbolPosition, setAtSymbolPosition] = useState(-1);
   const [canAbortSession, setCanAbortSession] = useState(false);
+  const currentUserMessageIndexRef = useRef(-1); // Track current position in user message navigation (use ref to avoid re-renders)
   const [isUserScrolledUp, setIsUserScrolledUp] = useState(false);
   const scrollPositionRef = useRef({ height: 0, top: 0 });
   const [showCommandMenu, setShowCommandMenu] = useState(false);
@@ -2999,8 +3000,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     }
   }, [hasMoreMessages, isLoadingMoreMessages, selectedSession, selectedProject, loadSessionMessages]);
 
-  // Scroll to the last user message (Cmd+U / Ctrl+U shortcut)
-  const scrollToLastUserMessage = useCallback(async () => {
+  // Navigate through user messages (Cmd+U for backward, Cmd+Shift+U for forward)
+  const navigateUserMessages = useCallback(async (direction = 'backward') => {
     if (!scrollContainerRef.current) return;
 
     // Find all message elements with user role
@@ -3008,7 +3009,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
 
     // If no user messages found and there are more messages to load, load them first
     if (messageElements.length === 0 && hasMoreMessages) {
-      // Load older messages until we find a user message
       let loaded = false;
       try {
         loaded = await loadOlderMessages(scrollContainerRef.current);
@@ -3018,7 +3018,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
 
       if (loaded) {
         // Wait a bit for DOM to update, then try again
-        setTimeout(() => scrollToLastUserMessage(), 300);
+        setTimeout(() => navigateUserMessages(direction), 300);
         return;
       }
     }
@@ -3027,11 +3027,50 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     messageElements = scrollContainerRef.current.querySelectorAll('[data-role="user"]');
     if (messageElements.length === 0) return;
 
-    // Get the last user message element
-    const lastUserMessage = messageElements[messageElements.length - 1];
+    // Calculate new index based on direction
+    const currentIndex = currentUserMessageIndexRef.current;
+    let newIndex;
+    if (currentIndex === -1) {
+      // First time navigation - go to last message (backward) or first message (forward)
+      newIndex = direction === 'backward' ? messageElements.length - 1 : 0;
+    } else {
+      if (direction === 'backward') {
+        // Go to previous (older) message
+        newIndex = currentIndex - 1;
 
-    // Scroll to it with smooth behavior
-    lastUserMessage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        // If we reached the beginning but there are more messages to load
+        if (newIndex < 0 && hasMoreMessages) {
+          const loaded = await loadOlderMessages(scrollContainerRef.current);
+          if (loaded) {
+            // Reset index and retry after DOM update
+            currentUserMessageIndexRef.current = -1;
+            setTimeout(() => navigateUserMessages(direction), 300);
+            return;
+          }
+          // No more messages available, stay at first message
+          newIndex = 0;
+        } else if (newIndex < 0) {
+          // No more messages, stay at first
+          newIndex = 0;
+        }
+      } else {
+        // Go to next (newer) message
+        newIndex = currentIndex + 1;
+        if (newIndex >= messageElements.length) {
+          // Reached the end, stay at last message
+          newIndex = messageElements.length - 1;
+        }
+      }
+    }
+
+    // Update the index (using ref, no re-render)
+    currentUserMessageIndexRef.current = newIndex;
+
+    // Scroll to the target message
+    const targetMessage = messageElements[newIndex];
+    if (targetMessage) {
+      targetMessage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }, [hasMoreMessages, loadOlderMessages]);
 
   // Handle scroll events to detect when user manually scrolls up and load more messages
@@ -4334,19 +4373,31 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     }
   }, [handleScroll]);
 
-  // Global keyboard shortcut: Cmd/Ctrl + U to scroll to last user message
+  // Global keyboard shortcut: Cmd/Ctrl + U to navigate user messages
+  // Cmd/Ctrl + U: go to previous (older) user message
+  // Cmd/Ctrl + Shift + U: go to next (newer) user message
   useEffect(() => {
     const handleGlobalKeyDown = (e) => {
-      // Cmd+U (Mac) or Ctrl+U (Windows/Linux)
       if ((e.metaKey || e.ctrlKey) && e.key === 'u') {
         e.preventDefault();
-        scrollToLastUserMessage();
+        if (e.shiftKey) {
+          // Cmd/Ctrl + Shift + U: go forward (to newer messages)
+          navigateUserMessages('forward');
+        } else {
+          // Cmd/Ctrl + U: go backward (to older messages)
+          navigateUserMessages('backward');
+        }
       }
     };
 
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [scrollToLastUserMessage]);
+  }, [navigateUserMessages]);
+
+  // Reset user message navigation index when session changes
+  useEffect(() => {
+    currentUserMessageIndexRef.current = -1;
+  }, [selectedSession?.id]);
 
   // Initial textarea setup - set to 2 rows height
   useEffect(() => {
