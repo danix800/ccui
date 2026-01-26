@@ -3750,6 +3750,11 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         }
 
         case 'claude-error':
+          // Clear loading state if there's an error
+          setIsLoading(false);
+          setCanAbortSession(false);
+          setClaudeStatus(null);
+
           setChatMessages(prev => [...prev, {
             type: 'error',
             content: `Error: ${latestMessage.error}`,
@@ -3808,6 +3813,11 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           break;
         
         case 'cursor-error':
+          // Clear loading state if there's an error
+          setIsLoading(false);
+          setCanAbortSession(false);
+          setClaudeStatus(null);
+
           // Show Cursor errors as error messages in chat
           setChatMessages(prev => [...prev, {
             type: 'error',
@@ -3821,7 +3831,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           const cursorCompletedSessionId = latestMessage.sessionId || currentSessionId;
 
           // Only update UI state if this is the current session
-          if (cursorCompletedSessionId === currentSessionId) {
+          // Also clear the state if there's no explicit session ID (for sessions that don't have IDs)
+          if (cursorCompletedSessionId === currentSessionId || !cursorCompletedSessionId) {
             setIsLoading(false);
             setCanAbortSession(false);
             setClaudeStatus(null);
@@ -3918,7 +3929,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           const completedSessionId = latestMessage.sessionId || currentSessionId || sessionStorage.getItem('pendingSessionId');
 
           // Update UI state if this is the current session OR if we don't have a session ID yet (new session)
-          if (completedSessionId === currentSessionId || !currentSessionId) {
+          // Also clear the state if there's no explicit session ID (for sessions that don't have IDs)
+          if (completedSessionId === currentSessionId || !currentSessionId || !completedSessionId) {
             setIsLoading(false);
             setCanAbortSession(false);
             setClaudeStatus(null);
@@ -4062,7 +4074,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           // Handle Codex session completion
           const codexCompletedSessionId = latestMessage.sessionId || currentSessionId || sessionStorage.getItem('pendingSessionId');
 
-          if (codexCompletedSessionId === currentSessionId || !currentSessionId) {
+          // Also clear the state if there's no explicit session ID (for sessions that don't have IDs)
+          if (codexCompletedSessionId === currentSessionId || !currentSessionId || !codexCompletedSessionId) {
             setIsLoading(false);
             setCanAbortSession(false);
             setClaudeStatus(null);
@@ -4098,6 +4111,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           // Handle Codex errors
           setIsLoading(false);
           setCanAbortSession(false);
+          setClaudeStatus(null);
+
           setChatMessages(prev => [...prev, {
             type: 'error',
             content: latestMessage.error || 'An error occurred with Codex',
@@ -4110,7 +4125,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           const abortedSessionId = latestMessage.sessionId || currentSessionId;
 
           // Only update UI state if this is the current session
-          if (abortedSessionId === currentSessionId) {
+          // Also clear the state if there's no explicit session ID (for sessions that don't have IDs)
+          if (abortedSessionId === currentSessionId || !abortedSessionId) {
             setIsLoading(false);
             setCanAbortSession(false);
             setClaudeStatus(null);
