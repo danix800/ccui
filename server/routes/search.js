@@ -1,0 +1,97 @@
+import express from 'express';
+import { messageIndexDb } from '../database/db.js';
+import indexer from '../services/indexer.js';
+
+const router = express.Router();
+
+// Search for messages across all sessions
+router.get('/search', async (req, res) => {
+  try {
+    const { q, project, session, role, limit = 50, offset = 0 } = req.query;
+
+    if (!q) {
+      return res.status(400).json({ error: 'Query parameter "q" is required' });
+    }
+
+    // Validate pagination params
+    const parsedLimit = Math.min(parseInt(limit) || 50, 100); // Max 100 results
+    const parsedOffset = parseInt(offset) || 0;
+
+    const searchOptions = {
+      projectPath: project || null,
+      sessionId: session || null,
+      role: role || null,
+      limit: parsedLimit,
+      offset: parsedOffset
+    };
+
+    // Perform search
+    const results = messageIndexDb.search(q, searchOptions);
+
+    // Format response
+    res.json({
+      query: q,
+      ...results,
+      filters: {
+        project: project || null,
+        session: session || null,
+        role: role || null
+      }
+    });
+
+  } catch (error) {
+    console.error('[ERROR] Search failed:', error);
+    res.status(500).json({ error: 'Search failed', message: error.message });
+  }
+});
+
+// Get indexing statistics
+router.get('/search/stats', async (req, res) => {
+  try {
+    const stats = indexer.getStats();
+    res.json(stats);
+  } catch (error) {
+    console.error('[ERROR] Failed to get stats:', error);
+    res.status(500).json({ error: 'Failed to get statistics', message: error.message });
+  }
+});
+
+// Force reindex all messages
+router.post('/search/reindex', async (req, res) => {
+  try {
+    // Start reindexing in background
+    indexer.reindexAll().catch(error => {
+      console.error('[ERROR] Background reindex failed:', error);
+    });
+
+    res.json({
+      message: 'Reindexing started in background',
+      status: 'processing'
+    });
+
+  } catch (error) {
+    console.error('[ERROR] Failed to start reindex:', error);
+    res.status(500).json({ error: 'Failed to start reindex', message: error.message });
+  }
+});
+
+// Get search suggestions (autocomplete)
+router.get('/search/suggestions', async (req, res) => {
+  try {
+    const { q, project } = req.query;
+
+    if (!q || q.length < 2) {
+      return res.json({ suggestions: [] });
+    }
+
+    // For now, return empty suggestions
+    // This can be enhanced later with actual suggestions based on indexed content
+    res.json({ suggestions: [] });
+
+  } catch (error) {
+    console.error('[ERROR] Failed to get suggestions:', error);
+    res.status(500).json({ error: 'Failed to get suggestions', message: error.message });
+  }
+});
+
+export default router;

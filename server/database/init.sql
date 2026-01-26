@@ -114,3 +114,64 @@ CREATE TABLE IF NOT EXISTS session_metadata (
 );
 
 CREATE INDEX IF NOT EXISTS idx_session_metadata_project ON session_metadata(project_path);
+
+-- Message indexing tables for full-text search
+-- Stores parsed message data from JSONL files
+CREATE TABLE IF NOT EXISTS message_index (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,                   -- Claude Code session ID
+    project_path TEXT NOT NULL,                 -- Project path
+    message_id TEXT NOT NULL,                   -- Original message ID from JSONL
+    role TEXT NOT NULL,                         -- Message role: user, assistant, system
+    content TEXT NOT NULL,                      -- Message content
+    tool_calls TEXT,                            -- JSON: tool calls made by assistant
+    created_at DATETIME NOT NULL,               -- Message timestamp
+    indexed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(session_id, message_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_message_index_session ON message_index(session_id);
+CREATE INDEX IF NOT EXISTS idx_message_index_project ON message_index(project_path);
+CREATE INDEX IF NOT EXISTS idx_message_index_created ON message_index(created_at);
+
+-- FTS5 virtual table for full-text search
+CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
+    session_id UNINDEXED,     -- Don't index session_id for FTS
+    project_path UNINDEXED,   -- Don't index project_path for FTS
+    message_id UNINDEXED,     -- Don't index message_id for FTS
+    role UNINDEXED,           -- Don't index role for FTS
+    content,                  -- Main searchable content
+    tokenize = 'porter'       -- Use Porter stemming for better search
+);
+
+-- Triggers to keep FTS table in sync with message_index
+CREATE TRIGGER IF NOT EXISTS message_index_ai AFTER INSERT ON message_index BEGIN
+    INSERT INTO messages_fts(rowid, session_id, project_path, message_id, role, content)
+    VALUES (new.id, new.session_id, new.project_path, new.message_id, new.role, new.content);
+END;
+
+CREATE TRIGGER IF NOT EXISTS message_index_ad AFTER DELETE ON message_index BEGIN
+    DELETE FROM messages_fts WHERE rowid = old.id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS message_index_au AFTER UPDATE ON message_index BEGIN
+    DELETE FROM messages_fts WHERE rowid = old.id;
+    INSERT INTO messages_fts(rowid, session_id, project_path, message_id, role, content)
+    VALUES (new.id, new.session_id, new.project_path, new.message_id, new.role, new.content);
+END;
+
+-- Indexing status table to track progress
+CREATE TABLE IF NOT EXISTS index_status (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_path TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    last_indexed_at DATETIME,
+    last_message_id TEXT,                       -- Last processed message ID
+    message_count INTEGER DEFAULT 0,            -- Total messages indexed
+    status TEXT DEFAULT 'pending',              -- pending, indexing, completed, failed
+    error TEXT,                                 -- Error message if failed
+    UNIQUE(project_path, session_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_index_status_project ON index_status(project_path);
+CREATE INDEX IF NOT EXISTS idx_index_status_status ON index_status(status);

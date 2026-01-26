@@ -19,13 +19,14 @@
  */
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { BrowserRouter as Router, Routes, Route, useNavigate, useParams } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Settings as SettingsIcon, Sparkles } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import MainContent from './components/MainContent';
 import MobileNav from './components/MobileNav';
 import Settings from './components/Settings';
 import QuickSettingsPanel from './components/QuickSettingsPanel';
+import GlobalSearch from './components/GlobalSearch';
 
 import { ThemeProvider } from './contexts/ThemeContext';
 import { AuthProvider } from './contexts/AuthContext';
@@ -46,6 +47,7 @@ import i18n from './i18n/config.js';
 function AppContent() {
   const navigate = useNavigate();
   const { sessionId } = useParams();
+  const [searchParams] = useSearchParams();
   const { t } = useTranslation('common');
   
   const { updateAvailable, latestVersion, currentVersion, releaseInfo } = useVersionCheck('siteboon', 'claudecodeui');
@@ -72,6 +74,7 @@ function AppContent() {
   const [sidebarWidth, setSidebarWidth] = useLocalStorage('sidebarWidth', 320);
   const [enableNotifications, setEnableNotifications] = useLocalStorage('enableNotifications', true);
   const [isResizing, setIsResizing] = useState(false);
+  const [showGlobalSearch, setShowGlobalSearch] = useState(false);
   // Split View state: enables multi-panel session view on large screens
   const [isSplitEnabled, setIsSplitEnabled] = useLocalStorage('splitViewEnabled', false);
 
@@ -170,6 +173,45 @@ function AppContent() {
     // Fetch projects on component mount
     fetchProjects();
   }, []);
+
+  // Handle URL parameters for project/session selection
+  useEffect(() => {
+    const projectParam = searchParams.get('project');
+    const sessionParam = searchParams.get('session');
+
+    if (projectParam && projects.length > 0) {
+      // Find the project by path
+      const project = projects.find(p => p.name === projectParam || p.fullPath === projectParam);
+
+      if (project) {
+        setSelectedProject(project);
+
+        if (sessionParam) {
+          // Search in all session types
+          const allSessions = [
+            ...(project.sessions || []),
+            ...(project.cursorSessions || []),
+            ...(project.codexSessions || [])
+          ];
+
+          // Find the session
+          let session = allSessions.find(s => s.id === sessionParam);
+
+          if (session) {
+            setSelectedSession(session);
+          } else {
+            // Session not in loaded list - create minimal session object
+            // The ChatInterface will load the full session when rendered
+            setSelectedSession({
+              id: sessionParam,
+              title: 'Loading...',
+              __fromSearch: true  // Mark as coming from search
+            });
+          }
+        }
+      }
+    }
+  }, [searchParams, projects]);
 
   // Fetch global session statuses for title display
   useEffect(() => {
@@ -790,6 +832,20 @@ function AppContent() {
     }
   }, [isResizing, handleResizeMove, handleResizeEnd]);
 
+  // Global keyboard handler for search
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      // Check for Cmd+K on Mac or Ctrl+K on Windows/Linux
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        setShowGlobalSearch(prev => !prev);
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   // Version Upgrade Modal Component
   const VersionUpgradeModal = () => {
     const { t } = useTranslation('common');
@@ -1214,6 +1270,12 @@ function AppContent() {
 
       {/* Version Upgrade Modal */}
       <VersionUpgradeModal />
+
+      {/* Global Search Modal */}
+      <GlobalSearch
+        isOpen={showGlobalSearch}
+        onClose={() => setShowGlobalSearch(false)}
+      />
     </div>
   );
 }

@@ -80,6 +80,8 @@ import projectsRoutes, { WORKSPACES_ROOT, validateWorkspacePath } from './routes
 import cliAuthRoutes from './routes/cli-auth.js';
 import userRoutes from './routes/user.js';
 import codexRoutes from './routes/codex.js';
+import searchRoutes from './routes/search.js';
+import indexer from './services/indexer.js';
 import { initializeDatabase, masterMessagesDb, orchestrationTasksDb, sessionMetadataDb } from './database/db.js';
 import { validateApiKey, authenticateToken, authenticateWebSocket } from './middleware/auth.js';
 
@@ -1134,6 +1136,9 @@ app.use('/api/user', authenticateToken, userRoutes);
 
 // Codex API Routes (protected)
 app.use('/api/codex', authenticateToken, codexRoutes);
+
+// Search API Routes (protected)
+app.use('/api', authenticateToken, searchRoutes);
 
 // Agent API Routes (uses API key authentication)
 app.use('/api/agent', agentRoutes);
@@ -3510,6 +3515,9 @@ async function startServer() {
 
             // Start watching the projects folder for changes
             await setupProjectsWatcher();
+
+            // Start the message indexer service
+            indexer.start();
         });
     } catch (error) {
         console.error('[ERROR] Failed to start server:', error);
@@ -3520,12 +3528,14 @@ async function startServer() {
 // Graceful shutdown handlers for cleaning up persistent browser MCP connections
 process.on('SIGINT', async () => {
     console.log('\n[INFO] Received SIGINT, cleaning up...');
+    indexer.stop();
     await closeAllPersistentQueries();
     process.exit(0);
 });
 
 process.on('SIGTERM', async () => {
     console.log('[INFO] Received SIGTERM, cleaning up...');
+    indexer.stop();
     await closeAllPersistentQueries();
     process.exit(0);
 });
