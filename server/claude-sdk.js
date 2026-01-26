@@ -795,11 +795,21 @@ async function queryClaudeSDK(command, options = {}, ws) {
     browserMCP = hasBrowserMCP(mcpServers);
     let queryInstance;
     let input = null;
+    let tempSessionKey = null; // For new sessions without sessionId yet
 
-    if (browserMCP && sessionId) {
-      // Try to get existing persistent Query for this session
-      const sessionKey = `${options.cwd || 'global'}-${sessionId}`;
-      persistentWrapper = getPersistentQuery(sessionKey);
+    if (browserMCP) {
+      // For browser MCPs, use Pushable-based persistent Query
+      // Use sessionId if available, otherwise use cwd as temporary key
+      const sessionKey = sessionId
+        ? `${options.cwd || 'global'}-${sessionId}`
+        : `${options.cwd || 'global'}-new-${Date.now()}`;
+
+      if (!sessionId) {
+        tempSessionKey = sessionKey; // Track for later remapping
+        console.log(`🆕 Creating persistent Query for NEW browser MCP session: ${sessionKey}`);
+      }
+
+      persistentWrapper = sessionId ? getPersistentQuery(sessionKey) : null;
 
       if (persistentWrapper && persistentWrapper.isActive) {
         // Reuse existing Query instance - push new message to input stream
@@ -819,7 +829,8 @@ async function queryClaudeSDK(command, options = {}, ws) {
         input = new Pushable();
 
         // Push the first message in SDKUserMessage format
-        const sdkMessage = textToSDKUserMessage(finalCommand, sessionId);
+        // Note: For new sessions, sessionId might be null - it will be updated when we get the real session_id
+        const sdkMessage = textToSDKUserMessage(finalCommand, sessionId || 'pending');
         input.push(sdkMessage);
 
         queryInstance = query({
@@ -881,6 +892,22 @@ async function queryClaudeSDK(command, options = {}, ws) {
               type: 'session-created',
               sessionId: capturedSessionId
             });
+
+            // Remap persistent Query from temporary key to real sessionId
+            if (tempSessionKey && persistentWrapper) {
+              const realSessionKey = `${options.cwd || 'global'}-${capturedSessionId}`;
+              console.log(`🔄 Remapping persistent Query from ${tempSessionKey} to ${realSessionKey}`);
+              persistentQueries.delete(tempSessionKey);
+              persistentQueries.set(realSessionKey, persistentWrapper);
+
+              // Update timeout
+              if (queryTimeouts.has(tempSessionKey)) {
+                clearTimeout(queryTimeouts.get(tempSessionKey));
+                queryTimeouts.delete(tempSessionKey);
+              }
+              resetQueryTimeout(realSessionKey);
+              tempSessionKey = null;
+            }
           }
         }
 
