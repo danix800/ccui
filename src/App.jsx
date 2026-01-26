@@ -35,6 +35,7 @@ import { WebSocketProvider, useWebSocketContext } from './contexts/WebSocketCont
 import ProtectedRoute from './components/ProtectedRoute';
 import { useVersionCheck } from './hooks/useVersionCheck';
 import useLocalStorage from './hooks/useLocalStorage';
+import useDocumentTitle from './hooks/useDocumentTitle';
 import { api, authenticatedFetch } from './utils/api';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import i18n from './i18n/config.js';
@@ -82,6 +83,12 @@ function AppContent() {
   const [externalMessageUpdate, setExternalMessageUpdate] = useState(0);
 
   const { ws, sendMessage, messages } = useWebSocketContext();
+
+  // Update browser title based on session state
+  useDocumentTitle({
+    selectedSession,
+    processingSessions,
+  });
 
   // Ref to track loading progress timeout for cleanup
   const loadingProgressTimeoutRef = useRef(null);
