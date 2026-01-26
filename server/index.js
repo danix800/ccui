@@ -58,7 +58,7 @@ import fetch from 'node-fetch';
 import mime from 'mime-types';
 
 import { getProjects, getSessions, getSessionMessages, renameProject, deleteSession, deleteProject, addProjectManually, extractProjectDirectory, clearProjectDirectoryCache } from './projects.js';
-import { queryClaudeSDK, abortClaudeSDKSession, isClaudeSDKSessionActive, getActiveClaudeSDKSessions, resolveToolApproval } from './claude-sdk.js';
+import { queryClaudeSDK, abortClaudeSDKSession, isClaudeSDKSessionActive, getActiveClaudeSDKSessions, resolveToolApproval, acknowledgeSessionCompletion } from './claude-sdk.js';
 import { spawnCursor, abortCursorSession, isCursorSessionActive, getActiveCursorSessions } from './cursor-cli.js';
 import { queryCodex, abortCodexSession, isCodexSessionActive, getActiveCodexSessions } from './openai-codex.js';
 import gitRoutes from './routes/git.js';
@@ -193,6 +193,90 @@ const server = http.createServer(app);
 const ptySessionsMap = new Map();
 const PTY_SESSION_TIMEOUT = 30 * 60 * 1000;
 
+// Session status constants
+const SESSION_STATUS = {
+    RUNNING: 'running',      // Task is actively running
+    WAITING_INPUT: 'waiting_input',  // Waiting for user input
+    COMPLETED: 'completed',  // Task completed successfully
+    FAILED: 'failed',        // Task failed
+    IDLE: 'idle'             // Session exists but idle
+};
+
+// Helper function to detect session status from output
+function detectSessionStatus(output, currentStatus) {
+    // Check for waiting input patterns (Claude Code prompts)
+    const waitingPatterns = [
+        /❯\s*$/,                    // Claude prompt
+        />\s*$/,                    // Generic prompt
+        /\[Y\/n\]/i,               // Yes/No confirmation
+        /\[y\/N\]/i,               // No/Yes confirmation
+        /\(yes\/no\)/i,            // yes/no prompt
+        /Allow\?/i,                // Permission prompt
+        /Continue\?/i,             // Continue prompt
+        /Proceed\?/i,              // Proceed prompt
+        /Press Enter/i,            // Press enter prompt
+        /waiting for input/i       // Explicit waiting
+    ];
+
+    // Check for running patterns
+    const runningPatterns = [
+        /⠋|⠙|⠹|⠸|⠼|⠴|⠦|⠧|⠇|⠏/,  // Spinner characters
+        /Thinking/i,
+        /Processing/i,
+        /Executing/i,
+        /Reading|Writing|Searching/i,
+        /\.\.\./                   // Ellipsis indicating progress
+    ];
+
+    // Check waiting patterns first (higher priority)
+    for (const pattern of waitingPatterns) {
+        if (pattern.test(output)) {
+            return SESSION_STATUS.WAITING_INPUT;
+        }
+    }
+
+    // Check running patterns
+    for (const pattern of runningPatterns) {
+        if (pattern.test(output)) {
+            return SESSION_STATUS.RUNNING;
+        }
+    }
+
+    // Default to current status or idle
+    return currentStatus || SESSION_STATUS.IDLE;
+}
+
+// Get active sessions info for API/broadcast
+function getActiveSessions() {
+    const sessions = [];
+    for (const [key, session] of ptySessionsMap) {
+        sessions.push({
+            key,
+            projectPath: session.projectPath,
+            sessionId: session.sessionId,
+            status: session.status,
+            lastActivity: session.lastActivity,
+            exitCode: session.exitCode
+        });
+    }
+    return sessions;
+}
+
+// Broadcast session status to all connected WebSocket clients
+function broadcastSessionStatus() {
+    const sessions = getActiveSessions();
+    const message = JSON.stringify({
+        type: 'session_status',
+        sessions
+    });
+
+    wss.clients.forEach(client => {
+        if (client.readyState === WebSocket.OPEN) {
+            client.send(message);
+        }
+    });
+}
+
 // Single WebSocket server that handles both paths
 const wss = new WebSocketServer({
     server,
@@ -297,6 +381,38 @@ app.use('/api/codex', authenticateToken, codexRoutes);
 
 // Agent API Routes (uses API key authentication)
 app.use('/api/agent', agentRoutes);
+
+// Active sessions API endpoint (protected)
+app.get('/api/active-sessions', authenticateToken, (req, res) => {
+    // Get PTY sessions
+    const ptySessions = getActiveSessions();
+
+    // Get SDK sessions (Claude chat sessions)
+    const sdkSessions = getActiveClaudeSDKSessions().map(session => ({
+        key: `sdk_${session.sessionId}`,
+        projectPath: session.projectPath,
+        sessionId: session.sessionId,
+        status: session.status,
+        lastActivity: session.startTime,
+        source: 'sdk'
+    }));
+
+    // Merge both session types
+    const allSessions = [...ptySessions, ...sdkSessions];
+
+    res.json({
+        sessions: allSessions,
+        statuses: SESSION_STATUS
+    });
+});
+
+// Acknowledge a completed/failed session (removes it from active sessions)
+// Called when user views the session after completion
+app.post('/api/sessions/:sessionId/acknowledge', authenticateToken, (req, res) => {
+    const { sessionId } = req.params;
+    const removed = acknowledgeSessionCompletion(sessionId);
+    res.json({ success: true, removed });
+});
 
 // Serve public files (like api-docs.html)
 app.use(express.static(path.join(__dirname, '../public')));
@@ -1141,13 +1257,24 @@ function handleShellConnection(ws) {
                         buffer: [],
                         timeoutId: null,
                         projectPath,
-                        sessionId
+                        sessionId,
+                        status: SESSION_STATUS.RUNNING,
+                        lastActivity: Date.now()
                     });
 
                     // Handle data output
                     shellProcess.onData((data) => {
                         const session = ptySessionsMap.get(ptySessionKey);
                         if (!session) return;
+
+                        // Update session status based on output
+                        const newStatus = detectSessionStatus(data, session.status);
+                        if (newStatus !== session.status) {
+                            session.status = newStatus;
+                            // Broadcast status change to all connected clients
+                            broadcastSessionStatus();
+                        }
+                        session.lastActivity = Date.now();
 
                         if (session.buffer.length < 5000) {
                             session.buffer.push(data);
@@ -1204,15 +1331,23 @@ function handleShellConnection(ws) {
                     shellProcess.onExit((exitCode) => {
                         console.log('🔚 Shell process exited with code:', exitCode.exitCode, 'signal:', exitCode.signal);
                         const session = ptySessionsMap.get(ptySessionKey);
-                        if (session && session.ws && session.ws.readyState === WebSocket.OPEN) {
-                            session.ws.send(JSON.stringify({
-                                type: 'output',
-                                data: `\r\n\x1b[33mProcess exited with code ${exitCode.exitCode}${exitCode.signal ? ` (${exitCode.signal})` : ''}\x1b[0m\r\n`
-                            }));
+                        if (session) {
+                            // Set final status based on exit code
+                            session.status = exitCode.exitCode === 0 ? SESSION_STATUS.COMPLETED : SESSION_STATUS.FAILED;
+                            session.exitCode = exitCode.exitCode;
+
+                            if (session.ws && session.ws.readyState === WebSocket.OPEN) {
+                                session.ws.send(JSON.stringify({
+                                    type: 'output',
+                                    data: `\r\n\x1b[33mProcess exited with code ${exitCode.exitCode}${exitCode.signal ? ` (${exitCode.signal})` : ''}\x1b[0m\r\n`
+                                }));
+                            }
+                            if (session.timeoutId) {
+                                clearTimeout(session.timeoutId);
+                            }
                         }
-                        if (session && session.timeoutId) {
-                            clearTimeout(session.timeoutId);
-                        }
+                        // Broadcast before deleting
+                        broadcastSessionStatus();
                         ptySessionsMap.delete(ptySessionKey);
                         shellProcess = null;
                     });

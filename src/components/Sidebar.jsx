@@ -12,6 +12,7 @@ import ClaudeLogo from './ClaudeLogo';
 import CursorLogo from './CursorLogo.jsx';
 import CodexLogo from './CodexLogo.jsx';
 import TaskIndicator from './TaskIndicator';
+import SessionStatusIndicator from './SessionStatusIndicator';
 import ProjectCreationWizard from './ProjectCreationWizard';
 import { api } from '../utils/api';
 import { useTaskMaster } from '../contexts/TaskMasterContext';
@@ -83,6 +84,7 @@ function Sidebar({
   const [deletingProjects, setDeletingProjects] = useState(new Set());
   const [deleteConfirmation, setDeleteConfirmation] = useState(null); // { project, sessionCount }
   const [sessionDeleteConfirmation, setSessionDeleteConfirmation] = useState(null); // { projectName, sessionId, sessionTitle, provider }
+  const [activeSessions, setActiveSessions] = useState({}); // { sessionId: { status, projectPath } }
 
   // TaskMaster context
   const { setCurrentProject, mcpServerStatus } = useTaskMaster();
@@ -118,6 +120,38 @@ function Sidebar({
     const timer = setInterval(() => {
       setCurrentTime(new Date());
     }, 60000); // Update every 60 seconds
+
+    return () => clearInterval(timer);
+  }, []);
+
+  // Fetch active sessions status periodically
+  useEffect(() => {
+    const fetchActiveSessions = async () => {
+      try {
+        const response = await api.activeSessions();
+        if (response.ok) {
+          const data = await response.json();
+          // Convert array to map by sessionId for quick lookup
+          const sessionsMap = {};
+          data.sessions.forEach(session => {
+            if (session.sessionId) {
+              sessionsMap[session.sessionId] = {
+                status: session.status,
+                projectPath: session.projectPath,
+                lastActivity: session.lastActivity
+              };
+            }
+          });
+          setActiveSessions(sessionsMap);
+        }
+      } catch (error) {
+        console.error('Error fetching active sessions:', error);
+      }
+    };
+
+    // Fetch immediately and then every 2 seconds
+    fetchActiveSessions();
+    const timer = setInterval(fetchActiveSessions, 2000);
 
     return () => clearInterval(timer);
   }, []);
@@ -200,6 +234,20 @@ function Sidebar({
 
   // Wrapper to attach project context when session is clicked
   const handleSessionClick = (session, projectName) => {
+    // If the session has a completed/failed status, acknowledge it to clear the indicator
+    const sessionStatus = activeSessions[session.id];
+    if (sessionStatus && (sessionStatus.status === 'completed' || sessionStatus.status === 'failed')) {
+      // Call API to acknowledge and remove from active sessions
+      api.acknowledgeSession(session.id).catch(err => {
+        console.error('Error acknowledging session:', err);
+      });
+      // Optimistically remove from local state
+      setActiveSessions(prev => {
+        const updated = { ...prev };
+        delete updated[session.id];
+        return updated;
+      });
+    }
     onSessionSelect({ ...session, __projectName: projectName });
   };
 
@@ -846,6 +894,18 @@ function Sidebar({
               const isStarred = isProjectStarred(project.name);
               const isDeleting = deletingProjects.has(project.name);
 
+              // Check if project has any active sessions
+              const projectActiveSessions = getAllSessions(project)
+                .map(s => activeSessions[s.id])
+                .filter(s => s && s.status && s.status !== 'idle');
+              const hasActiveSessions = projectActiveSessions.length > 0;
+              // Get the most important status (waiting_input > running > others)
+              const projectStatus = hasActiveSessions
+                ? (projectActiveSessions.find(s => s.status === 'waiting_input')?.status ||
+                   projectActiveSessions.find(s => s.status === 'running')?.status ||
+                   projectActiveSessions[0]?.status)
+                : null;
+
               return (
                 <div key={project.name} className={cn("md:space-y-1", isDeleting && "opacity-50 pointer-events-none")}>
                   {/* Project Header */}
@@ -900,9 +960,14 @@ function Sidebar({
                               ) : (
                                 <>
                                   <div className="flex items-center justify-between min-w-0 flex-1">
-                                    <h3 className="text-sm font-medium text-foreground truncate">
-                                      {project.displayName}
-                                    </h3>
+                                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                                      <h3 className="text-sm font-medium text-foreground truncate">
+                                        {project.displayName}
+                                      </h3>
+                                      {projectStatus && (
+                                        <SessionStatusIndicator status={projectStatus} size="xs" />
+                                      )}
+                                    </div>
                                     {tasksEnabled && (
                                       <TaskIndicator
                                         status={(() => {
@@ -1059,8 +1124,13 @@ function Sidebar({
                             </div>
                           ) : (
                             <div>
-                              <div className="text-sm font-semibold truncate text-foreground" title={project.displayName}>
-                                {project.displayName}
+                              <div className="flex items-center gap-2">
+                                <div className="text-sm font-semibold truncate text-foreground" title={project.displayName}>
+                                  {project.displayName}
+                                </div>
+                                {projectStatus && (
+                                  <SessionStatusIndicator status={projectStatus} size="xs" />
+                                )}
                               </div>
                               <div className="text-xs text-muted-foreground">
                                 {(() => {
@@ -1205,13 +1275,18 @@ function Sidebar({
                           };
                           const sessionTime = getSessionTime();
                           const messageCount = session.messageCount || 0;
-                          
+
+                          // Get active session status from activeSessions map
+                          const activeSessionInfo = activeSessions[session.id];
+                          const sessionStatus = activeSessionInfo?.status;
+                          const hasActiveStatus = sessionStatus && sessionStatus !== 'idle';
+
                           return (
                           <div key={session.id} className="group relative">
-                            {/* Active session indicator dot */}
-                            {isActive && (
+                            {/* Active session status indicator */}
+                            {hasActiveStatus && (
                               <div className="absolute left-0 top-1/2 transform -translate-y-1/2 -translate-x-1">
-                                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+                                <SessionStatusIndicator status={sessionStatus} size="sm" />
                               </div>
                             )}
                             {/* Mobile Session Item */}
@@ -1220,7 +1295,9 @@ function Sidebar({
                                 className={cn(
                                   "p-2 mx-3 my-0.5 rounded-md bg-card border active:scale-[0.98] transition-all duration-150 relative",
                                   selectedSession?.id === session.id ? "bg-primary/5 border-primary/20" :
-                                  isActive ? "border-green-500/30 bg-green-50/5 dark:bg-green-900/5" : "border-border/30"
+                                  sessionStatus === 'running' ? "border-blue-500/30 bg-blue-50/5 dark:bg-blue-900/5" :
+                                  sessionStatus === 'waiting_input' ? "border-amber-500/30 bg-amber-50/5 dark:bg-amber-900/5" :
+                                  "border-border/30"
                                 )}
                                 onClick={() => {
                                   handleProjectSelect(project);

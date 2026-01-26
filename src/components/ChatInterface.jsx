@@ -1986,12 +1986,24 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     }
   }, [provider]);
 
-  // When the selected session changes, drop prompts that belong to other sessions.
-  // This does not attempt to migrate prompts across sessions; it only filters,
-  // introduced so the UI does not show approvals for a session the user is no longer viewing.
+  // When the selected session changes, restore UI state if the session has pending permission requests.
+  // We keep permission requests for all sessions stored so users can see them when switching.
   useEffect(() => {
-    setPendingPermissionRequests(prev => prev.filter(req => !req.sessionId || req.sessionId === selectedSession?.id));
-  }, [selectedSession?.id]);
+    const currentViewSessionId = selectedSession?.id || currentSessionId;
+    const hasPendingRequests = pendingPermissionRequests.some(req =>
+      req.sessionId === currentViewSessionId || (!req.sessionId && !currentViewSessionId)
+    );
+    if (hasPendingRequests) {
+      // Restore "waiting for permission" UI state for this session
+      setIsLoading(true);
+      setCanAbortSession(true);
+      setClaudeStatus({
+        text: 'Waiting for permission',
+        tokens: 0,
+        can_interrupt: true
+      });
+    }
+  }, [selectedSession?.id, currentSessionId]);
   
   // Load Cursor default model from config
   useEffect(() => {
@@ -3259,6 +3271,11 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         'cursor-error',
         'codex-error'
       ]);
+      // Permission messages should be stored for all sessions so users can see them when switching
+      const crossSessionMessageTypes = new Set([
+        'claude-permission-request',
+        'claude-permission-cancelled'
+      ]);
 
       const isClaudeSystemInit = latestMessage.type === 'claude-response' &&
         messageData &&
@@ -3294,12 +3311,15 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       };
 
       if (!shouldBypassSessionFilter) {
+        // Allow cross-session messages (like permission requests) to be processed regardless of current view
+        const isCrossSessionMessage = crossSessionMessageTypes.has(latestMessage.type) && latestMessage.sessionId;
+
         if (!activeViewSessionId) {
-          // No session in view; ignore session-scoped traffic.
+          // No session in view; ignore session-scoped traffic (except cross-session messages).
           if (latestMessage.sessionId && lifecycleMessageTypes.has(latestMessage.type)) {
             handleBackgroundLifecycle(latestMessage.sessionId);
           }
-          if (!isUnscopedError) {
+          if (!isUnscopedError && !isCrossSessionMessage) {
             return;
           }
         }
@@ -3307,7 +3327,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           // Drop unscoped messages to prevent cross-session bleed.
           return;
         }
-        if (latestMessage.sessionId !== activeViewSessionId) {
+        if (latestMessage.sessionId !== activeViewSessionId && !isCrossSessionMessage) {
           if (latestMessage.sessionId && lifecycleMessageTypes.has(latestMessage.type)) {
             handleBackgroundLifecycle(latestMessage.sessionId);
           }
@@ -3600,16 +3620,24 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
             ];
           });
 
-          // Keep the session in a "waiting" state while approval is pending.
-          // This does not resume the run; it only updates the UI status so the
-          // user knows Claude is blocked on a decision.
-          setIsLoading(true);
-          setCanAbortSession(true);
-          setClaudeStatus({
-            text: 'Waiting for permission',
-            tokens: 0,
-            can_interrupt: true
-          });
+          // Only update UI state if this permission request is for the current session
+          const requestSessionId = latestMessage.sessionId;
+          const currentViewSessionId = selectedSession?.id || currentSessionId;
+          const isCurrentSession = requestSessionId === currentViewSessionId ||
+            (!requestSessionId && !currentViewSessionId);
+
+          if (isCurrentSession) {
+            // Keep the session in a "waiting" state while approval is pending.
+            // This does not resume the run; it only updates the UI status so the
+            // user knows Claude is blocked on a decision.
+            setIsLoading(true);
+            setCanAbortSession(true);
+            setClaudeStatus({
+              text: 'Waiting for permission',
+              tokens: 0,
+              can_interrupt: true
+            });
+          }
           break;
         }
 
@@ -5256,14 +5284,20 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
               </div>
         {/* Permission Mode Selector with scroll to bottom button - Above input, clickable for mobile */}
         <div ref={inputContainerRef} className="max-w-4xl mx-auto mb-3">
-          {pendingPermissionRequests.length > 0 && (
+          {(() => {
+            // Filter permission requests to only show those for the current session
+            const currentViewSessionId = selectedSession?.id || currentSessionId;
+            const currentSessionRequests = pendingPermissionRequests.filter(req =>
+              req.sessionId === currentViewSessionId || (!req.sessionId && !currentViewSessionId)
+            );
+            return currentSessionRequests.length > 0 && (
             // Permission banner for tool approvals. This renders the input, allows
             // "allow once" or "allow & remember", and supports batching similar requests.
             // It does not persist permissions by itself; persistence is handled by
             // the existing localStorage-based settings helpers, introduced to surface
             // approvals before tool execution resumes.
             <div className="mb-3 space-y-2">
-              {pendingPermissionRequests.map((request) => {
+              {currentSessionRequests.map((request) => {
                 const rawInput = formatToolInputForDisplay(request.input);
                 const permissionEntry = buildClaudeToolPermissionEntry(request.toolName, rawInput);
                 const settings = getClaudeSettings();
@@ -5275,7 +5309,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
                 // a single "Allow & remember" can clear them in one click.
                 // This does not attempt fuzzy matching; it only batches identical rules.
                 const matchingRequestIds = permissionEntry
-                  ? pendingPermissionRequests
+                  ? currentSessionRequests
                     .filter(item => buildClaudeToolPermissionEntry(item.toolName, formatToolInputForDisplay(item.input)) === permissionEntry)
                     .map(item => item.requestId)
                   : [request.requestId];
@@ -5349,7 +5383,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
                 );
               })}
             </div>
-          )}
+          );
+          })()}
 
           <div className="flex items-center justify-center gap-3">
             <button

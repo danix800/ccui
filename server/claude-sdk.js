@@ -225,15 +225,29 @@ function mapCliOptionsToSDK(options = {}) {
  * @param {Object} queryInstance - SDK query instance
  * @param {Array<string>} tempImagePaths - Temp image file paths for cleanup
  * @param {string} tempDir - Temp directory for cleanup
+ * @param {string} projectPath - Project path for the session
  */
-function addSession(sessionId, queryInstance, tempImagePaths = [], tempDir = null) {
+function addSession(sessionId, queryInstance, tempImagePaths = [], tempDir = null, projectPath = null) {
   activeSessions.set(sessionId, {
     instance: queryInstance,
     startTime: Date.now(),
-    status: 'active',
+    status: 'running',
     tempImagePaths,
-    tempDir
+    tempDir,
+    projectPath
   });
+}
+
+/**
+ * Updates the status of an active session
+ * @param {string} sessionId - Session identifier
+ * @param {string} status - New status ('running', 'waiting_input', 'completed', 'failed')
+ */
+function updateSessionStatus(sessionId, status) {
+  const session = activeSessions.get(sessionId);
+  if (session) {
+    session.status = status;
+  }
 }
 
 /**
@@ -242,6 +256,46 @@ function addSession(sessionId, queryInstance, tempImagePaths = [], tempDir = nul
  */
 function removeSession(sessionId) {
   activeSessions.delete(sessionId);
+}
+
+/**
+ * Updates session status and schedules delayed removal
+ * This allows the frontend to see the final status (completed/failed) before cleanup
+ * @param {string} sessionId - Session identifier
+ * @param {string} finalStatus - Final status ('completed' or 'failed')
+ * @param {number} delayMs - Delay before removal in milliseconds (default: 0 = don't auto-remove)
+ */
+function scheduleSessionRemoval(sessionId, finalStatus, delayMs = 0) {
+  const session = activeSessions.get(sessionId);
+  if (session) {
+    session.status = finalStatus;
+    session.completedAt = Date.now();
+    // If delayMs > 0, auto-remove after delay; otherwise wait for manual acknowledgment
+    if (delayMs > 0) {
+      setTimeout(() => {
+        // Only remove if status hasn't changed (e.g., session wasn't resumed)
+        const currentSession = activeSessions.get(sessionId);
+        if (currentSession && currentSession.status === finalStatus) {
+          removeSession(sessionId);
+        }
+      }, delayMs);
+    }
+  }
+}
+
+/**
+ * Acknowledges a completed/failed session and removes it from active sessions
+ * Called when user views the session after completion
+ * @param {string} sessionId - Session identifier
+ * @returns {boolean} True if session was acknowledged and removed
+ */
+function acknowledgeSessionCompletion(sessionId) {
+  const session = activeSessions.get(sessionId);
+  if (session && (session.status === 'completed' || session.status === 'failed')) {
+    removeSession(sessionId);
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -514,6 +568,12 @@ async function queryClaudeSDK(command, options = {}, ws) {
       }
 
       const requestId = createRequestId();
+
+      // Update session status to waiting_input
+      if (capturedSessionId || sessionId) {
+        updateSessionStatus(capturedSessionId || sessionId, 'waiting_input');
+      }
+
       ws.send({
         type: 'claude-permission-request',
         requestId,
@@ -535,6 +595,12 @@ async function queryClaudeSDK(command, options = {}, ws) {
           });
         }
       });
+
+      // Restore session status to running after getting response
+      if (capturedSessionId || sessionId) {
+        updateSessionStatus(capturedSessionId || sessionId, 'running');
+      }
+
       if (!decision) {
         return { behavior: 'deny', message: 'Permission request timed out' };
       }
@@ -568,7 +634,7 @@ async function queryClaudeSDK(command, options = {}, ws) {
 
     // Track the query instance for abort capability
     if (capturedSessionId) {
-      addSession(capturedSessionId, queryInstance, tempImagePaths, tempDir);
+      addSession(capturedSessionId, queryInstance, tempImagePaths, tempDir, options.cwd);
     }
 
     // Process streaming messages
@@ -578,7 +644,7 @@ async function queryClaudeSDK(command, options = {}, ws) {
       if (message.session_id && !capturedSessionId) {
 
         capturedSessionId = message.session_id;
-        addSession(capturedSessionId, queryInstance, tempImagePaths, tempDir);
+        addSession(capturedSessionId, queryInstance, tempImagePaths, tempDir, options.cwd);
 
         // Set session ID on writer
         if (ws.setSessionId && typeof ws.setSessionId === 'function') {
@@ -621,9 +687,10 @@ async function queryClaudeSDK(command, options = {}, ws) {
       }
     }
 
-    // Clean up session on completion
+    // Mark session as completed and schedule delayed cleanup
+    // This allows frontend to see 'completed' status before removal
     if (capturedSessionId) {
-      removeSession(capturedSessionId);
+      scheduleSessionRemoval(capturedSessionId, 'completed');
     }
 
     // Clean up temporary image files
@@ -642,9 +709,10 @@ async function queryClaudeSDK(command, options = {}, ws) {
   } catch (error) {
     console.error('SDK query error:', error);
 
-    // Clean up session on error
+    // Mark session as failed and schedule delayed cleanup
+    // This allows frontend to see 'failed' status before removal
     if (capturedSessionId) {
-      removeSession(capturedSessionId);
+      scheduleSessionRemoval(capturedSessionId, 'failed');
     }
 
     // Clean up temporary image files on error
@@ -680,14 +748,12 @@ async function abortClaudeSDKSession(sessionId) {
     // Call interrupt() on the query instance
     await session.instance.interrupt();
 
-    // Update session status
-    session.status = 'aborted';
-
     // Clean up temporary image files
     await cleanupTempFiles(session.tempImagePaths, session.tempDir);
 
-    // Clean up session
-    removeSession(sessionId);
+    // Mark session as failed (aborted) and schedule delayed cleanup
+    // This allows frontend to see the final status before removal
+    scheduleSessionRemoval(sessionId, 'failed');
 
     return true;
   } catch (error) {
@@ -711,7 +777,16 @@ function isClaudeSDKSessionActive(sessionId) {
  * @returns {Array<string>} Array of active session IDs
  */
 function getActiveClaudeSDKSessions() {
-  return getAllSessions();
+  const sessions = [];
+  for (const [sessionId, sessionData] of activeSessions) {
+    sessions.push({
+      sessionId,
+      status: sessionData.status || 'active',
+      startTime: sessionData.startTime,
+      projectPath: sessionData.projectPath
+    });
+  }
+  return sessions;
 }
 
 // Export public API
@@ -720,5 +795,6 @@ export {
   abortClaudeSDKSession,
   isClaudeSDKSessionActive,
   getActiveClaudeSDKSessions,
-  resolveToolApproval
+  resolveToolApproval,
+  acknowledgeSessionCompletion
 };
