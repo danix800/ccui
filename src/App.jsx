@@ -32,7 +32,9 @@ import { AuthProvider } from './contexts/AuthContext';
 import { TaskMasterProvider } from './contexts/TaskMasterContext';
 import { TasksSettingsProvider } from './contexts/TasksSettingsContext';
 import { WebSocketProvider, useWebSocketContext } from './contexts/WebSocketContext';
+import { GodModeProvider } from './contexts/GodModeContext';
 import ProtectedRoute from './components/ProtectedRoute';
+import GodModeDashboard from './components/GodModeDashboard';
 import { useVersionCheck } from './hooks/useVersionCheck';
 import useLocalStorage from './hooks/useLocalStorage';
 import useDocumentTitle from './hooks/useDocumentTitle';
@@ -70,6 +72,7 @@ function AppContent() {
   const [sendByCtrlEnter, setSendByCtrlEnter] = useLocalStorage('sendByCtrlEnter', false);
   const [sidebarVisible, setSidebarVisible] = useLocalStorage('sidebarVisible', true);
   const [enableNotifications, setEnableNotifications] = useLocalStorage('enableNotifications', true);
+  const [showGodMode, setShowGodMode] = useState(false);
   // Session Protection System: Track sessions with active conversations to prevent
   // automatic project updates from interrupting ongoing chats. When a user sends
   // a message, the session is marked as "active" and project updates are paused
@@ -858,6 +861,7 @@ function AppContent() {
                 loadingProgress={loadingProgress}
                 onRefresh={handleSidebarRefresh}
                 onShowSettings={() => setShowSettings(true)}
+                onShowGodMode={() => setShowGodMode(true)}
                 updateAvailable={updateAvailable}
                 latestVersion={latestVersion}
                 currentVersion={currentVersion}
@@ -953,6 +957,7 @@ function AppContent() {
               loadingProgress={loadingProgress}
               onRefresh={handleSidebarRefresh}
               onShowSettings={() => setShowSettings(true)}
+              onShowGodMode={() => setShowGodMode(true)}
               updateAvailable={updateAvailable}
               latestVersion={latestVersion}
               currentVersion={currentVersion}
@@ -1039,6 +1044,11 @@ function AppContent() {
 
       {/* Version Upgrade Modal */}
       <VersionUpgradeModal />
+
+      {/* God Mode Dashboard */}
+      {showGodMode && (
+        <GodModeDashboard onClose={() => setShowGodMode(false)} />
+      )}
     </div>
   );
 }
@@ -1050,24 +1060,26 @@ function App() {
       <ThemeProvider>
         <AuthProvider>
           <WebSocketProvider>
-            <TasksSettingsProvider>
-              <TaskMasterProvider>
-                <ProtectedRoute>
-                  <Router
-                    basename={window.__ROUTER_BASENAME__ || ''}
-                    future={{
-                      v7_startTransition: true,
-                      v7_relativeSplatPath: true
-                    }}
-                  >
-                    <Routes>
-                      <Route path="/" element={<AppContent />} />
-                      <Route path="/session/:sessionId" element={<AppContent />} />
-                    </Routes>
-                  </Router>
-                </ProtectedRoute>
-              </TaskMasterProvider>
-            </TasksSettingsProvider>
+            <GodModeProvider>
+              <TasksSettingsProvider>
+                <TaskMasterProvider>
+                  <ProtectedRoute>
+                    <Router
+                      basename={window.__ROUTER_BASENAME__ || ''}
+                      future={{
+                        v7_startTransition: true,
+                        v7_relativeSplatPath: true
+                      }}
+                    >
+                      <Routes>
+                        <Route path="/" element={<AppContent />} />
+                        <Route path="/session/:sessionId" element={<AppContent />} />
+                      </Routes>
+                    </Router>
+                  </ProtectedRoute>
+                </TaskMasterProvider>
+              </TasksSettingsProvider>
+            </GodModeProvider>
           </WebSocketProvider>
         </AuthProvider>
       </ThemeProvider>

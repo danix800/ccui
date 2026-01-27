@@ -3696,15 +3696,26 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           // Receive a tool approval request from the backend and surface it in the UI.
           // This does not approve anything automatically; it only queues a prompt,
           // introduced so the user can decide before the SDK continues.
+          console.log('[DEBUG] Received permission request:', {
+            provider,
+            requestId: latestMessage.requestId,
+            toolName: latestMessage.toolName,
+            sessionId: latestMessage.sessionId,
+            currentSessionId,
+            selectedSessionId: selectedSession?.id
+          });
+
           if (provider !== 'claude' || !latestMessage.requestId) {
+            console.log('[DEBUG] Skipping permission request - invalid provider or missing requestId');
             break;
           }
 
           setPendingPermissionRequests(prev => {
             if (prev.some(req => req.requestId === latestMessage.requestId)) {
+              console.log('[DEBUG] Permission request already exists:', latestMessage.requestId);
               return prev;
             }
-            return [
+            const newRequests = [
               ...prev,
               {
                 requestId: latestMessage.requestId,
@@ -3715,6 +3726,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
                 receivedAt: new Date()
               }
             ];
+            console.log('[DEBUG] Updated pending permission requests:', newRequests);
+            return newRequests;
           });
 
           // Only update UI state if this permission request is for the current session

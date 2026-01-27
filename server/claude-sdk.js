@@ -740,6 +740,13 @@ async function queryClaudeSDK(command, options = {}, ws) {
 
       const requestId = createRequestId();
 
+      console.log('[DEBUG] Tool permission request:', {
+        requestId,
+        toolName,
+        sessionId: capturedSessionId || sessionId || null,
+        input: JSON.stringify(input).slice(0, 200)
+      });
+
       // Update session status to waiting_input
       if (capturedSessionId || sessionId) {
         updateSessionStatus(capturedSessionId || sessionId, 'waiting_input');

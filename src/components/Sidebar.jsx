@@ -6,7 +6,7 @@ import { Badge } from './ui/badge';
 import { Input } from './ui/input';
 import { useTranslation } from 'react-i18next';
 
-import { FolderOpen, Folder, Plus, MessageSquare, Clock, ChevronDown, ChevronRight, Edit3, Check, X, Trash2, Settings, FolderPlus, RefreshCw, Sparkles, Edit2, Star, Search, AlertTriangle } from 'lucide-react';
+import { FolderOpen, Folder, Plus, MessageSquare, Clock, ChevronDown, ChevronRight, Edit3, Check, X, Trash2, Settings, FolderPlus, RefreshCw, Sparkles, Edit2, Star, Search, AlertTriangle, Zap } from 'lucide-react';
 import { cn } from '../lib/utils';
 import ClaudeLogo from './ClaudeLogo';
 import CursorLogo from './CursorLogo.jsx';
@@ -57,6 +57,7 @@ function Sidebar({
   loadingProgress,
   onRefresh,
   onShowSettings,
+  onShowGodMode,
   updateAvailable,
   latestVersion,
   currentVersion,
@@ -1593,7 +1594,19 @@ function Sidebar({
       {/* Settings Section */}
       <div className="md:p-2 md:border-t md:border-border flex-shrink-0">
         {/* Mobile Settings */}
-        <div className="md:hidden p-4 pb-20 border-t border-border/50">
+        <div className="md:hidden p-4 pb-20 border-t border-border/50 space-y-2">
+          {/* God Mode Button - Mobile */}
+          <button
+            className="w-full h-14 bg-gradient-to-r from-yellow-500/10 to-orange-500/10 hover:from-yellow-500/20 hover:to-orange-500/20 border border-yellow-500/30 rounded-2xl flex items-center justify-start gap-4 px-4 active:scale-[0.98] transition-all duration-150"
+            onClick={onShowGodMode}
+          >
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-yellow-500/20 to-orange-500/20 flex items-center justify-center">
+              <Zap className="w-5 h-5 text-yellow-500" />
+            </div>
+            <span className="text-lg font-medium text-foreground">God Mode</span>
+          </button>
+
+          {/* Settings Button - Mobile */}
           <button
             className="w-full h-14 bg-muted/50 hover:bg-muted/70 rounded-2xl flex items-center justify-start gap-4 px-4 active:scale-[0.98] transition-all duration-150"
             onClick={onShowSettings}
@@ -1604,16 +1617,29 @@ function Sidebar({
             <span className="text-lg font-medium text-foreground">{t('actions.settings')}</span>
           </button>
         </div>
-        
+
         {/* Desktop Settings */}
-        <Button
-          variant="ghost"
-          className="hidden md:flex w-full justify-start gap-2 p-2 h-auto font-normal text-muted-foreground hover:text-foreground hover:bg-accent transition-colors duration-200"
-          onClick={onShowSettings}
-        >
-          <Settings className="w-3 h-3" />
-          <span className="text-xs">{t('actions.settings')}</span>
-        </Button>
+        <div className="hidden md:flex flex-col gap-1">
+          {/* God Mode Button - Desktop */}
+          <Button
+            variant="ghost"
+            className="w-full justify-start gap-2 p-2 h-auto font-normal bg-gradient-to-r from-yellow-500/5 to-orange-500/5 hover:from-yellow-500/10 hover:to-orange-500/10 text-yellow-600 dark:text-yellow-400 border border-yellow-500/20 hover:border-yellow-500/30 transition-all duration-200"
+            onClick={onShowGodMode}
+          >
+            <Zap className="w-3 h-3" />
+            <span className="text-xs font-medium">God Mode</span>
+          </Button>
+
+          {/* Settings Button - Desktop */}
+          <Button
+            variant="ghost"
+            className="w-full justify-start gap-2 p-2 h-auto font-normal text-muted-foreground hover:text-foreground hover:bg-accent transition-colors duration-200"
+            onClick={onShowSettings}
+          >
+            <Settings className="w-3 h-3" />
+            <span className="text-xs">{t('actions.settings')}</span>
+          </Button>
+        </div>
       </div>
     </div>
     </>
