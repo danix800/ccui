@@ -88,6 +88,13 @@ export function AIMasterChat({ isOpen, onClose, position = 'sidebar', existingPr
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
+  // 同步项目列表到 AIMasterAgent
+  useEffect(() => {
+    if (aiMaster.current && projects.length > 0) {
+      aiMaster.current.setAvailableProjects(projects);
+    }
+  }, [projects]);
+
   // 初始化系统
   const initializeSystem = async () => {
     // 初始化 Session Manager
@@ -104,7 +111,13 @@ export function AIMasterChat({ isOpen, onClose, position = 'sidebar', existingPr
       onMessage: handleAIMessage,
       onTaskUpdate: handleTaskUpdate,
       onStatusChange: handleStatusChange,
-      sessionManager: sessionManager.current
+      sessionManager: sessionManager.current,
+      onProjectSelect: (project) => {
+        // 当AI自动识别到项目时，同步更新UI状态
+        setSelectedProject(project);
+        setShowProjectSelector(false);
+        loadProjectSessions(project.name);
+      }
     });
 
     await master.initialize();
@@ -125,6 +138,10 @@ export function AIMasterChat({ isOpen, onClose, position = 'sidebar', existingPr
             sessionCount: project.sessionCount || project.sessions?.length || 0
           }));
           setProjects(formattedProjects);
+          // 同步到AIMasterAgent以便智能识别
+          if (aiMaster.current) {
+            aiMaster.current.setAvailableProjects(formattedProjects);
+          }
           console.log('Projects loaded from API:', formattedProjects);
         } else {
           // API返回空，使用备用数据
@@ -796,6 +813,60 @@ class AIMasterAgent {
     this.selectedProject = project;
   }
 
+  setAvailableProjects(projects) {
+    this.availableProjects = projects || [];
+  }
+
+  /**
+   * 从用户输入中智能识别项目名称
+   * 支持格式: "在xxx下", "在xxx项目", "xxx项目下", "project xxx" 等
+   */
+  detectProjectFromInput(input) {
+    if (!this.availableProjects || this.availableProjects.length === 0) {
+      return null;
+    }
+
+    const inputLower = input.toLowerCase();
+
+    // 尝试匹配常见的项目引用模式
+    const patterns = [
+      /在\s*([^\s下]+)\s*下/,           // "在xxx下"
+      /在\s*([^\s项目]+)\s*项目/,        // "在xxx项目"
+      /([^\s]+)\s*项目下/,              // "xxx项目下"
+      /project\s+([^\s]+)/i,           // "project xxx"
+      /项目[：:]\s*([^\s]+)/,           // "项目：xxx"
+    ];
+
+    for (const pattern of patterns) {
+      const match = input.match(pattern);
+      if (match && match[1]) {
+        const projectName = match[1].toLowerCase();
+        // 在可用项目中查找匹配
+        const matchedProject = this.availableProjects.find(p => {
+          const name = (p.name || '').toLowerCase();
+          const path = (p.path || '').toLowerCase();
+          return name === projectName ||
+                 name.includes(projectName) ||
+                 projectName.includes(name) ||
+                 path.includes(projectName);
+        });
+        if (matchedProject) {
+          return matchedProject;
+        }
+      }
+    }
+
+    // 直接匹配项目名
+    for (const project of this.availableProjects) {
+      const name = (project.name || '').toLowerCase();
+      if (name && inputLower.includes(name)) {
+        return project;
+      }
+    }
+
+    return null;
+  }
+
   async fetchAvailableSessions() {
     // 获取可用的 Claude Code 会话
     if (!this.sessionManager) return;
@@ -884,10 +955,20 @@ class AIMasterAgent {
   }
 
   async processUserInput(input) {
-    // 检查是否选择了项目
+    // 智能识别项目名称
     if (!this.selectedProject) {
-      this.options.onMessage('请先选择一个项目再执行任务', { type: 'error' });
-      return;
+      const detectedProject = this.detectProjectFromInput(input);
+      if (detectedProject) {
+        this.selectedProject = detectedProject;
+        this.options.onMessage(`🎯 自动识别到项目: ${detectedProject.name}`, { type: 'info' });
+        // 通知UI更新选中的项目
+        if (this.options.onProjectSelect) {
+          this.options.onProjectSelect(detectedProject);
+        }
+      } else {
+        this.options.onMessage('请先选择一个项目，或在消息中指定项目名（如"在xxx下执行..."）', { type: 'error' });
+        return;
+      }
     }
 
     // 发送消息给 AI Master
