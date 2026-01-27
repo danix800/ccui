@@ -1673,6 +1673,7 @@ function Sidebar({
       isOpen={showAIMaster}
       onClose={() => setShowAIMaster(false)}
       position="sidebar"
+      existingProjects={projects}
     />
     </>
   );

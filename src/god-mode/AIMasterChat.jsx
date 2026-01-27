@@ -54,13 +54,14 @@ export function AIMasterChat({ isOpen, onClose, position = 'sidebar', existingPr
   const sessionManager = useRef(null);
 
   useEffect(() => {
-    // 初始化 AI Master 和 Session Manager
-    initializeSystem();
+    // 异步初始化系统
+    const setup = async () => {
+      await initializeSystem();
 
-    // 添加欢迎消息
-    addMessage({
-      role: 'assistant',
-      content: `你好！我是 AI Master 🤖
+      // 添加欢迎消息
+      addMessage({
+        role: 'assistant',
+        content: `你好！我是 AI Master 🤖
 
 我可以帮你：
 • 编排和执行复杂任务
@@ -69,11 +70,14 @@ export function AIMasterChat({ isOpen, onClose, position = 'sidebar', existingPr
 • 监控进度并处理问题
 
 直接告诉我你想做什么，或者选择一个项目开始。`,
-      timestamp: Date.now()
-    });
+        timestamp: Date.now()
+      });
 
-    // 加载项目列表
-    loadProjects();
+      // 加载项目列表（在AIMaster初始化完成后）
+      await loadProjects();
+    };
+
+    setup();
 
     return () => {
       // 清理资源
@@ -94,6 +98,20 @@ export function AIMasterChat({ isOpen, onClose, position = 'sidebar', existingPr
       aiMaster.current.setAvailableProjects(projects);
     }
   }, [projects]);
+
+  // 当existingProjects prop变化时同步
+  useEffect(() => {
+    if (existingProjects && existingProjects.length > 0 && projects.length === 0) {
+      const formattedProjects = existingProjects.map(project => ({
+        name: project.name || project.projectName || project,
+        displayName: project.displayName || project.name || project.projectName || project,
+        path: project.path || project.projectPath || '',
+        sessionCount: project.sessionCount || 0
+      }));
+      setProjects(formattedProjects);
+      console.log('[AIMaster] Synced existingProjects:', formattedProjects.length);
+    }
+  }, [existingProjects]);
 
   // 初始化系统
   const initializeSystem = async () => {
@@ -126,31 +144,23 @@ export function AIMasterChat({ isOpen, onClose, position = 'sidebar', existingPr
 
   // 加载项目列表
   const loadProjects = async () => {
+    let projectList = [];
+
     // 优先从SessionManager获取真实项目列表
     if (sessionManager.current) {
       try {
         const realProjects = await sessionManager.current.getProjects();
         if (realProjects && realProjects.length > 0) {
           // 转换API返回的项目格式
-          const formattedProjects = realProjects.map(project => ({
+          projectList = realProjects.map(project => ({
             name: project.name || project.projectName,
             path: project.path || project.projectPath,
             sessionCount: project.sessionCount || project.sessions?.length || 0
           }));
-          setProjects(formattedProjects);
-          // 同步到AIMasterAgent以便智能识别
-          if (aiMaster.current) {
-            aiMaster.current.setAvailableProjects(formattedProjects);
-          }
-          console.log('Projects loaded from API:', formattedProjects);
-        } else {
-          // API返回空，使用备用数据
-          console.warn('API returned empty projects, using fallback');
-          setProjects([]);
+          console.log('Projects loaded from API:', projectList);
         }
       } catch (error) {
         console.error('Failed to load projects from API:', error);
-        setProjects([]);
       }
 
       // 同时获取活跃会话
@@ -161,6 +171,25 @@ export function AIMasterChat({ isOpen, onClose, position = 'sidebar', existingPr
         console.error('Failed to load active sessions:', error);
         setActiveSessions([]);
       }
+    }
+
+    // 如果API返回空，使用existingProjects prop
+    if (projectList.length === 0 && existingProjects && existingProjects.length > 0) {
+      projectList = existingProjects.map(project => ({
+        name: project.name || project.projectName || project,
+        path: project.path || project.projectPath || '',
+        sessionCount: project.sessionCount || 0
+      }));
+      console.log('Using existingProjects prop:', projectList);
+    }
+
+    // 更新状态
+    setProjects(projectList);
+
+    // 同步到AIMasterAgent以便智能识别
+    if (aiMaster.current && projectList.length > 0) {
+      aiMaster.current.setAvailableProjects(projectList);
+      console.log('[AIMaster] Projects synced to agent:', projectList.length);
     }
   };
 
@@ -450,7 +479,7 @@ function SidebarChat({
             className="flex-1 text-left px-2 py-1 hover:bg-gray-100 dark:hover:bg-gray-800 rounded"
           >
             {selectedProject ? (
-              <span className="text-sm">{selectedProject.name}</span>
+              <span className="text-sm">{selectedProject.displayName || selectedProject.name}</span>
             ) : (
               <span className="text-sm text-gray-500">选择项目...</span>
             )}
@@ -467,7 +496,7 @@ function SidebarChat({
                 className="w-full text-left px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
               >
                 <FolderOpen className="w-4 h-4" />
-                <span className="text-sm">{project.name}</span>
+                <span className="text-sm">{project.displayName || project.name}</span>
                 {project.sessionCount > 0 && (
                   <span className="ml-auto text-xs text-gray-500">
                     {project.sessionCount} 会话
@@ -841,11 +870,15 @@ class AIMasterAgent {
       const match = input.match(pattern);
       if (match && match[1]) {
         const projectName = match[1].toLowerCase();
-        // 在可用项目中查找匹配
+        // 在可用项目中查找匹配 - 优先匹配 displayName
         const matchedProject = this.availableProjects.find(p => {
+          const displayName = (p.displayName || '').toLowerCase();
           const name = (p.name || '').toLowerCase();
           const path = (p.path || '').toLowerCase();
-          return name === projectName ||
+          return displayName === projectName ||
+                 displayName.includes(projectName) ||
+                 projectName.includes(displayName) ||
+                 name === projectName ||
                  name.includes(projectName) ||
                  projectName.includes(name) ||
                  path.includes(projectName);
@@ -856,10 +889,12 @@ class AIMasterAgent {
       }
     }
 
-    // 直接匹配项目名
+    // 直接匹配项目名 - 优先匹配 displayName
     for (const project of this.availableProjects) {
+      const displayName = (project.displayName || '').toLowerCase();
       const name = (project.name || '').toLowerCase();
-      if (name && inputLower.includes(name)) {
+      if ((displayName && inputLower.includes(displayName)) ||
+          (name && inputLower.includes(name))) {
         return project;
       }
     }
@@ -960,7 +995,7 @@ class AIMasterAgent {
       const detectedProject = this.detectProjectFromInput(input);
       if (detectedProject) {
         this.selectedProject = detectedProject;
-        this.options.onMessage(`🎯 自动识别到项目: ${detectedProject.name}`, { type: 'info' });
+        this.options.onMessage(`🎯 自动识别到项目: ${detectedProject.displayName || detectedProject.name}`, { type: 'info' });
         // 通知UI更新选中的项目
         if (this.options.onProjectSelect) {
           this.options.onProjectSelect(detectedProject);
