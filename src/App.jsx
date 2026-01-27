@@ -169,7 +169,8 @@ function AppContent() {
               statusMap[session.sessionId] = {
                 status: session.status,
                 projectPath: session.projectPath,
-                lastActivity: session.lastActivity
+                lastActivity: session.lastActivity,
+                lastUserInput: session.lastUserInput || null
               };
             }
           });

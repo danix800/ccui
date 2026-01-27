@@ -394,6 +394,7 @@ app.get('/api/active-sessions', authenticateToken, (req, res) => {
         sessionId: session.sessionId,
         status: session.status,
         lastActivity: session.startTime,
+        lastUserInput: session.lastUserInput || null,
         source: 'sdk'
     }));
 

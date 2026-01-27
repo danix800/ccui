@@ -156,7 +156,7 @@ function useBrowserNotification({ selectedSession, sessionStatuses, enabled = tr
         return;
       }
 
-      // Get session name for the notification
+      // Get session name and last user input for the notification
       const isCurrentSession = selectedSession?.id === sessionId ||
                               selectedSession?.sessionId === sessionId;
       const sessionName = isCurrentSession && selectedSession
@@ -165,19 +165,36 @@ function useBrowserNotification({ selectedSession, sessionStatuses, enabled = tr
           : (selectedSession.summary || 'New Session'))
         : `Session ${sessionId.slice(0, 8)}`;
 
+      // Get last user input if available
+      const lastUserInput = sessionInfo?.lastUserInput;
+      const truncatedInput = lastUserInput
+        ? (lastUserInput.length > 100
+          ? lastUserInput.substring(0, 100) + '...'
+          : lastUserInput)
+        : null;
+
+      // Create notification body with user input context
+      let notificationBody = notificationConfig.body;
+      if (truncatedInput) {
+        notificationBody = `任务: "${truncatedInput}"\n状态: ${notificationConfig.body}`;
+      } else {
+        notificationBody = `${sessionName}: ${notificationConfig.body}`;
+      }
+
       // Create and show notification
       try {
         console.log('[Notification] Creating notification for session:', {
           sessionId: sessionId.slice(0, 8),
           status: currentStatus,
           sessionName,
+          lastUserInput: truncatedInput,
           isBackground: isBackgroundRef.current
         });
 
         const notification = new Notification(
           `${notificationConfig.icon} ${notificationConfig.title}`,
           {
-            body: `${sessionName}: ${notificationConfig.body}`,
+            body: notificationBody,
             icon: '/icon-192x192.png', // Use app icon if available
             badge: '/icon-192x192.png',
             tag: `session-${sessionId}`, // Prevents duplicate notifications

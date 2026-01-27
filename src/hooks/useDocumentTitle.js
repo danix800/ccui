@@ -40,25 +40,45 @@ function useDocumentTitle({ selectedSession, sessionStatuses }) {
         : (selectedSession.summary || 'New Session'))
       : null;
 
-    // Collect all active statuses from all sessions
+    // Collect all active statuses and last user inputs from all sessions
     const activeStatuses = {};
+    const statusWithInputs = {}; // Store status with associated user input
     if (sessionStatuses) {
-      Object.values(sessionStatuses).forEach(sessionInfo => {
+      Object.entries(sessionStatuses).forEach(([sessionId, sessionInfo]) => {
         const status = sessionInfo?.status;
         if (status && status !== SESSION_STATUS.IDLE) {
           if (!activeStatuses[status]) {
             activeStatuses[status] = 0;
+            statusWithInputs[status] = [];
           }
           activeStatuses[status]++;
+          // Store user input for this status
+          if (sessionInfo?.lastUserInput) {
+            statusWithInputs[status].push({
+              sessionId,
+              input: sessionInfo.lastUserInput
+            });
+          }
         }
       });
     }
 
     // Priority 1: Check for waiting_input (highest priority)
     if (activeStatuses[SESSION_STATUS.WAITING_INPUT]) {
-      const title = sessionName
-        ? `🟠 ${sessionName} - ${baseTitle}`
-        : `🟠 ${baseTitle}`;
+      // Get the first waiting input task
+      const waitingTask = statusWithInputs[SESSION_STATUS.WAITING_INPUT]?.[0];
+      let title;
+      if (waitingTask?.input) {
+        // Truncate user input for title
+        const truncatedInput = waitingTask.input.length > 30
+          ? waitingTask.input.substring(0, 30) + '...'
+          : waitingTask.input;
+        title = `🟠 等待输入: ${truncatedInput} - ${baseTitle}`;
+      } else {
+        title = sessionName
+          ? `🟠 ${sessionName} - ${baseTitle}`
+          : `🟠 ${baseTitle}`;
+      }
       document.title = title;
 
       // Clear rotation when showing waiting_input
@@ -71,14 +91,19 @@ function useDocumentTitle({ selectedSession, sessionStatuses }) {
 
     // Priority 2: Rotate between other statuses (failed, completed, running)
     const otherStatuses = [];
+    const otherTasks = [];
+
     if (activeStatuses[SESSION_STATUS.FAILED]) {
       otherStatuses.push(SESSION_STATUS.FAILED);
+      otherTasks.push(statusWithInputs[SESSION_STATUS.FAILED]?.[0]);
     }
     if (activeStatuses[SESSION_STATUS.COMPLETED]) {
       otherStatuses.push(SESSION_STATUS.COMPLETED);
+      otherTasks.push(statusWithInputs[SESSION_STATUS.COMPLETED]?.[0]);
     }
     if (activeStatuses[SESSION_STATUS.RUNNING]) {
       otherStatuses.push(SESSION_STATUS.RUNNING);
+      otherTasks.push(statusWithInputs[SESSION_STATUS.RUNNING]?.[0]);
     }
 
     if (otherStatuses.length > 0) {
@@ -90,11 +115,34 @@ function useDocumentTitle({ selectedSession, sessionStatuses }) {
       }
 
       // Show current status in rotation
-      const currentStatus = otherStatuses[rotatingIndex % otherStatuses.length];
+      const currentIndex = rotatingIndex % otherStatuses.length;
+      const currentStatus = otherStatuses[currentIndex];
+      const currentTask = otherTasks[currentIndex];
       const indicator = statusIndicators[currentStatus];
-      const title = sessionName
-        ? `${indicator} ${sessionName} - ${baseTitle}`
-        : `${indicator} ${baseTitle}`;
+
+      let title;
+      if (currentTask?.input) {
+        // Truncate user input for title
+        const truncatedInput = currentTask.input.length > 30
+          ? currentTask.input.substring(0, 30) + '...'
+          : currentTask.input;
+
+        // Add status text based on type
+        let statusText = '';
+        if (currentStatus === SESSION_STATUS.RUNNING) {
+          statusText = '执行中';
+        } else if (currentStatus === SESSION_STATUS.COMPLETED) {
+          statusText = '已完成';
+        } else if (currentStatus === SESSION_STATUS.FAILED) {
+          statusText = '失败';
+        }
+
+        title = `${indicator} ${statusText}: ${truncatedInput} - ${baseTitle}`;
+      } else {
+        title = sessionName
+          ? `${indicator} ${sessionName} - ${baseTitle}`
+          : `${indicator} ${baseTitle}`;
+      }
       document.title = title;
     } else {
       // No active statuses - just show session name or base title

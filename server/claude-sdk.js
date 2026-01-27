@@ -389,15 +389,17 @@ function mapCliOptionsToSDK(options = {}) {
  * @param {Array<string>} tempImagePaths - Temp image file paths for cleanup
  * @param {string} tempDir - Temp directory for cleanup
  * @param {string} projectPath - Project path for the session
+ * @param {string} lastUserInput - The user's command/input for this session
  */
-function addSession(sessionId, queryInstance, tempImagePaths = [], tempDir = null, projectPath = null) {
+function addSession(sessionId, queryInstance, tempImagePaths = [], tempDir = null, projectPath = null, lastUserInput = null) {
   activeSessions.set(sessionId, {
     instance: queryInstance,
     startTime: Date.now(),
     status: 'running',
     tempImagePaths,
     tempDir,
-    projectPath
+    projectPath,
+    lastUserInput
   });
 }
 
@@ -405,11 +407,15 @@ function addSession(sessionId, queryInstance, tempImagePaths = [], tempDir = nul
  * Updates the status of an active session
  * @param {string} sessionId - Session identifier
  * @param {string} status - New status ('running', 'waiting_input', 'completed', 'failed')
+ * @param {string} lastUserInput - Optional: update the last user input
  */
-function updateSessionStatus(sessionId, status) {
+function updateSessionStatus(sessionId, status, lastUserInput = null) {
   const session = activeSessions.get(sessionId);
   if (session) {
     session.status = status;
+    if (lastUserInput !== null) {
+      session.lastUserInput = lastUserInput;
+    }
   }
 }
 
@@ -852,7 +858,7 @@ async function queryClaudeSDK(command, options = {}, ws) {
 
     // Track the query instance for abort capability
     if (capturedSessionId) {
-      addSession(capturedSessionId, queryInstance, tempImagePaths, tempDir, options.cwd);
+      addSession(capturedSessionId, queryInstance, tempImagePaths, tempDir, options.cwd, finalCommand || command);
     }
 
     // Process streaming messages
@@ -880,7 +886,7 @@ async function queryClaudeSDK(command, options = {}, ws) {
         // Capture session ID from first message
         if (message.session_id && !capturedSessionId) {
           capturedSessionId = message.session_id;
-          addSession(capturedSessionId, queryInstance, tempImagePaths, tempDir, options.cwd);
+          addSession(capturedSessionId, queryInstance, tempImagePaths, tempDir, options.cwd, finalCommand || command);
 
           if (ws.setSessionId && typeof ws.setSessionId === 'function') {
             ws.setSessionId(capturedSessionId);
@@ -944,7 +950,7 @@ async function queryClaudeSDK(command, options = {}, ws) {
         // Capture session ID from first message
         if (message.session_id && !capturedSessionId) {
           capturedSessionId = message.session_id;
-          addSession(capturedSessionId, queryInstance, tempImagePaths, tempDir, options.cwd);
+          addSession(capturedSessionId, queryInstance, tempImagePaths, tempDir, options.cwd, finalCommand || command);
 
           if (ws.setSessionId && typeof ws.setSessionId === 'function') {
             ws.setSessionId(capturedSessionId);
@@ -1105,7 +1111,8 @@ function getActiveClaudeSDKSessions() {
       sessionId,
       status: sessionData.status || 'active',
       startTime: sessionData.startTime,
-      projectPath: sessionData.projectPath
+      projectPath: sessionData.projectPath,
+      lastUserInput: sessionData.lastUserInput || null
     });
   }
   return sessions;
