@@ -812,28 +812,56 @@ class AIMasterAgent {
 
   handleSessionMessage(message) {
     // 处理来自Claude Code会话的消息
-    const { sessionId, type, content, status } = message;
+    const { sessionId, type, data, content, status, error } = message;
 
-    // 查找对应的任务
+    console.log('[AIMaster] Received message:', type, sessionId);
+
+    // 查找对应的任务 (通过sessionId映射到taskId)
     for (const [taskId, sid] of this.sessions.entries()) {
       if (sid === sessionId) {
         const task = this.activeTasks.find(t => t.id === taskId);
         if (task) {
-          if (type === 'complete' || status === 'completed') {
+          // 处理不同的消息类型
+          if (type === 'claude-complete' || type === 'complete' || status === 'completed') {
+            // 任务完成
             task.status = 'completed';
             this.options.onTaskUpdate([...this.activeTasks]);
             this.options.onMessage(`✓ 完成: ${task.description}`, { type: 'progress' });
-          } else if (type === 'error') {
+          } else if (type === 'error' || status === 'failed') {
+            // 任��失败
             task.status = 'error';
-            task.error = content;
+            task.error = error || content || '未知错误';
             this.options.onTaskUpdate([...this.activeTasks]);
-            this.options.onMessage(`✗ 失败: ${task.description} - ${content}`, { type: 'error' });
-          } else if (type === 'assistant' && content) {
-            // 收到Claude的响应，可以显示进度
-            this.options.onMessage(`[${task.description}] ${content.substring(0, 100)}...`, { type: 'progress' });
+            this.options.onMessage(`✗ 失败: ${task.description} - ${task.error}`, { type: 'error' });
+          } else if (type === 'claude-response' && data) {
+            // Claude的响应 - 显示进度
+            const responseText = data.content || data.text || '';
+            if (responseText && responseText.length > 0) {
+              const truncated = responseText.length > 100 ? responseText.substring(0, 100) + '...' : responseText;
+              this.options.onMessage(`[${task.description}] ${truncated}`, { type: 'progress' });
+            }
+          } else if (type === 'session-created') {
+            // 会话已创建，任务开始执行
+            console.log('[AIMaster] Session created for task:', task.id);
           }
         }
         break;
+      }
+    }
+
+    // 处理session-created用于更新session映射
+    if (type === 'session-created' && sessionId) {
+      // 查找正在等待sessionId的任务
+      for (const task of this.activeTasks) {
+        if (task.status === 'executing' && !task.sessionId) {
+          // 将新创建的sessionId关联到任务
+          this.sessions.set(task.id, sessionId);
+          task.sessionId = sessionId;
+          task.session = `会话 ${sessionId.slice(-6)}`;
+          this.options.onTaskUpdate([...this.activeTasks]);
+          console.log('[AIMaster] Associated session', sessionId, 'with task', task.id);
+          break;
+        }
       }
     }
 
@@ -947,23 +975,21 @@ class AIMasterAgent {
     }
 
     try {
-      // 更新任务状态为执行中
+      // 更新任务状态为执行中（等待session创建）
       task.status = 'executing';
+      task.sessionId = null; // 等待 session-created 消息设置真实的sessionId
+      task.session = '正在创建...';
       this.options.onTaskUpdate([...this.activeTasks]);
 
       // 使用SessionManager创建新会话并发送命令
       const projectPath = this.selectedProject.path || this.selectedProject.name;
       const command = task.command || task.description;
 
-      const sessionId = await this.sessionManager.createSession(projectPath, command);
-
-      // 记录任务与会话的映射
-      this.sessions.set(task.id, sessionId);
-      task.sessionId = sessionId;
-      task.session = `会话 ${sessionId.slice(-6)}`;
-      this.options.onTaskUpdate([...this.activeTasks]);
+      // createSession 发送命令，真实的sessionId会通过 session-created 消息返回
+      await this.sessionManager.createSession(projectPath, command);
 
       // 等待会话响应（通过handleSessionMessage处理）
+      // session-created 消息会自动关联到这个任务
       // 设置超时，防止无限等待
       await this.waitForTaskCompletion(task.id, 60000);
 

@@ -167,9 +167,13 @@ export class SessionManager {
   /**
    * 处理WebSocket消息
    */
-  handleWebSocketMessage(message) {
+  handleWebSocketMessage(event) {
     try {
-      const data = typeof message === 'string' ? JSON.parse(message) : message;
+      // 从WebSocket事件中提取消息数据
+      const messageData = event.data || event;
+      const data = typeof messageData === 'string' ? JSON.parse(messageData) : messageData;
+
+      console.log('[SessionManager] Received message:', data.type, data.sessionId);
 
       // 通知所有消息处理器
       this.messageHandlers.forEach(handler => {
@@ -188,7 +192,7 @@ export class SessionManager {
 
           if (data.type === 'status') {
             session.status = data.status;
-          } else if (data.type === 'complete') {
+          } else if (data.type === 'claude-complete' || data.type === 'complete') {
             session.status = 'completed';
           } else if (data.type === 'error') {
             session.status = 'error';
