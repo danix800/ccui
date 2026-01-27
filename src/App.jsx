@@ -36,6 +36,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import { useVersionCheck } from './hooks/useVersionCheck';
 import useLocalStorage from './hooks/useLocalStorage';
 import useDocumentTitle from './hooks/useDocumentTitle';
+import useBrowserNotification from './hooks/useBrowserNotification';
 import { api, authenticatedFetch } from './utils/api';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import i18n from './i18n/config.js';
@@ -68,6 +69,7 @@ function AppContent() {
   const [autoScrollToBottom, setAutoScrollToBottom] = useLocalStorage('autoScrollToBottom', true);
   const [sendByCtrlEnter, setSendByCtrlEnter] = useLocalStorage('sendByCtrlEnter', false);
   const [sidebarVisible, setSidebarVisible] = useLocalStorage('sidebarVisible', true);
+  const [enableNotifications, setEnableNotifications] = useLocalStorage('enableNotifications', true);
   // Session Protection System: Track sessions with active conversations to prevent
   // automatic project updates from interrupting ongoing chats. When a user sends
   // a message, the session is marked as "active" and project updates are paused
@@ -91,6 +93,13 @@ function AppContent() {
   useDocumentTitle({
     selectedSession,
     sessionStatuses,
+  });
+
+  // Browser notifications for session state changes
+  const { permission: notificationPermission, requestPermission } = useBrowserNotification({
+    selectedSession,
+    sessionStatuses,
+    enabled: enableNotifications,
   });
 
   // Ref to track loading progress timeout for cleanup
@@ -148,9 +157,11 @@ function AppContent() {
   useEffect(() => {
     const fetchSessionStatuses = async () => {
       try {
+        console.log('[App] Fetching session statuses...');
         const response = await api.activeSessions();
         if (response.ok) {
           const data = await response.json();
+          console.log('[App] Active sessions data:', data);
           // Convert array to map by sessionId
           const statusMap = {};
           data.sessions.forEach(session => {
@@ -162,10 +173,13 @@ function AppContent() {
               };
             }
           });
+          console.log('[App] Session status map:', statusMap);
           setSessionStatuses(statusMap);
+        } else {
+          console.error('[App] Failed to fetch session statuses:', response.status);
         }
       } catch (error) {
-        console.error('Failed to fetch session statuses:', error);
+        console.error('[App] Failed to fetch session statuses:', error);
       }
     };
 
@@ -1006,6 +1020,10 @@ function AppContent() {
           onAutoScrollChange={setAutoScrollToBottom}
           sendByCtrlEnter={sendByCtrlEnter}
           onSendByCtrlEnterChange={setSendByCtrlEnter}
+          enableNotifications={enableNotifications}
+          onEnableNotificationsChange={setEnableNotifications}
+          notificationPermission={notificationPermission}
+          onRequestNotificationPermission={requestPermission}
           isMobile={isMobile}
         />
       )}
