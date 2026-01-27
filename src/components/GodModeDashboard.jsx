@@ -17,10 +17,11 @@ import {
   Activity, AlertCircle, CheckCircle, Clock, Cpu,
   Zap, Send, PauseCircle, PlayCircle, RefreshCw,
   Bell, Settings, Grid, List, BarChart2, Terminal,
-  Plus, Trash2, Edit, Eye, EyeOff, Filter
+  Plus, Trash2, Edit, Eye, EyeOff, Filter, HelpCircle
 } from 'lucide-react';
 import { useGodMode } from '../contexts/GodModeContext';
 import { useTranslation } from 'react-i18next';
+import useGodModeKeyboardShortcuts, { GodModeShortcutsHelp } from '../hooks/useGodModeKeyboardShortcuts';
 
 function GodModeDashboard({ onClose }) {
   const { t } = useTranslation();
@@ -46,6 +47,7 @@ function GodModeDashboard({ onClose }) {
   const [showRuleModal, setShowRuleModal] = useState(false);
   const [selectedSession, setSelectedSession] = useState(null);
   const [filter, setFilter] = useState('all'); // all | active | idle | error
+  const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
 
   // New task form state
   const [newTask, setNewTask] = useState({
@@ -149,6 +151,40 @@ function GodModeDashboard({ onClose }) {
     }
   };
 
+  // Initialize keyboard shortcuts
+  const { shortcuts, updateSessions } = useGodModeKeyboardShortcuts({
+    isGodModeOpen: true,
+    onToggleGodMode: () => {
+      if (isGodModeActive) {
+        deactivateGodMode();
+      } else {
+        activateGodMode();
+      }
+    },
+    onSwitchView: setViewMode,
+    onAddTask: () => setShowTaskModal(true),
+    onAddRule: () => setShowRuleModal(true),
+    onFilter: setFilter,
+    onRefresh: refreshAllSessions,
+    onSelectSession: setSelectedSession,
+    onCloseModal: () => {
+      if (showTaskModal) setShowTaskModal(false);
+      if (showRuleModal) setShowRuleModal(false);
+      if (showShortcutsHelp) setShowShortcutsHelp(false);
+      if (!showTaskModal && !showRuleModal && !showShortcutsHelp) onClose();
+    },
+    quickTasks: [
+      { name: 'Quick Test', content: 'Run all tests', priority: TaskPriority.NORMAL },
+      { name: 'Quick Build', content: 'Build the project', priority: TaskPriority.HIGH },
+      { name: 'Quick Deploy', content: 'Deploy to staging', priority: TaskPriority.CRITICAL }
+    ]
+  });
+
+  // Update sessions for keyboard navigation
+  useEffect(() => {
+    updateSessions(Array.from(monitoredSessions.values()));
+  }, [monitoredSessions, updateSessions]);
+
   // Handle rule submission
   const handleRuleSubmit = (e) => {
     e.preventDefault();
@@ -198,8 +234,16 @@ function GodModeDashboard({ onClose }) {
               <button
                 onClick={refreshAllSessions}
                 className="p-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                title="Refresh (R)"
               >
                 <RefreshCw className="w-5 h-5" />
+              </button>
+              <button
+                onClick={() => setShowShortcutsHelp(true)}
+                className="p-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                title="Keyboard Shortcuts (?)"
+              >
+                <HelpCircle className="w-5 h-5" />
               </button>
             </div>
           </div>
@@ -692,6 +736,12 @@ function GodModeDashboard({ onClose }) {
             </div>
           </div>
         )}
+
+        {/* Keyboard Shortcuts Help */}
+        <GodModeShortcutsHelp
+          isOpen={showShortcutsHelp}
+          onClose={() => setShowShortcutsHelp(false)}
+        />
       </div>
     </div>
   );

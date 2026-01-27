@@ -6,7 +6,7 @@ import { Badge } from './ui/badge';
 import { Input } from './ui/input';
 import { useTranslation } from 'react-i18next';
 
-import { FolderOpen, Folder, Plus, MessageSquare, Clock, ChevronDown, ChevronRight, Edit3, Check, X, Trash2, Settings, FolderPlus, RefreshCw, Sparkles, Edit2, Star, Search, AlertTriangle, Zap } from 'lucide-react';
+import { FolderOpen, Folder, Plus, MessageSquare, Clock, ChevronDown, ChevronRight, Edit3, Check, X, Trash2, Settings, FolderPlus, RefreshCw, Sparkles, Edit2, Star, Search, AlertTriangle, Zap, Brain } from 'lucide-react';
 import { cn } from '../lib/utils';
 import ClaudeLogo from './ClaudeLogo';
 import CursorLogo from './CursorLogo.jsx';
@@ -17,6 +17,7 @@ import ProjectCreationWizard from './ProjectCreationWizard';
 import { api } from '../utils/api';
 import { useTaskMaster } from '../contexts/TaskMasterContext';
 import { useTasksSettings } from '../contexts/TasksSettingsContext';
+import AIMasterChat from '../god-mode/AIMasterChat';
 
 // Move formatTimeAgo outside component to avoid recreation on every render
 const formatTimeAgo = (dateString, currentTime, t) => {
@@ -86,6 +87,7 @@ function Sidebar({
   const [deleteConfirmation, setDeleteConfirmation] = useState(null); // { project, sessionCount }
   const [sessionDeleteConfirmation, setSessionDeleteConfirmation] = useState(null); // { projectName, sessionId, sessionTitle, provider }
   const [activeSessions, setActiveSessions] = useState({}); // { sessionId: { status, projectPath } }
+  const [showAIMaster, setShowAIMaster] = useState(false); // AI Master chat state
 
   // TaskMaster context
   const { setCurrentProject, mcpServerStatus } = useTaskMaster();
@@ -1595,6 +1597,18 @@ function Sidebar({
       <div className="md:p-2 md:border-t md:border-border flex-shrink-0">
         {/* Mobile Settings */}
         <div className="md:hidden p-4 pb-20 border-t border-border/50 space-y-2">
+          {/* AI Master Button - Mobile */}
+          <button
+            className="w-full h-14 bg-gradient-to-r from-purple-500/10 to-pink-500/10 hover:from-purple-500/20 hover:to-pink-500/20 border border-purple-500/30 rounded-2xl flex items-center justify-start gap-4 px-4 active:scale-[0.98] transition-all duration-150"
+            onClick={() => setShowAIMaster(true)}
+          >
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-purple-500/20 to-pink-500/20 flex items-center justify-center">
+              <Brain className="w-5 h-5 text-purple-500" />
+            </div>
+            <span className="text-lg font-medium text-foreground">AI Master</span>
+            <Sparkles className="w-4 h-4 text-purple-400 animate-pulse ml-auto" />
+          </button>
+
           {/* God Mode Button - Mobile */}
           <button
             className="w-full h-14 bg-gradient-to-r from-yellow-500/10 to-orange-500/10 hover:from-yellow-500/20 hover:to-orange-500/20 border border-yellow-500/30 rounded-2xl flex items-center justify-start gap-4 px-4 active:scale-[0.98] transition-all duration-150"
@@ -1620,6 +1634,17 @@ function Sidebar({
 
         {/* Desktop Settings */}
         <div className="hidden md:flex flex-col gap-1">
+          {/* AI Master Button - Desktop */}
+          <Button
+            variant="ghost"
+            className="w-full justify-start gap-2 p-2 h-auto font-normal bg-gradient-to-r from-purple-500/5 to-pink-500/5 hover:from-purple-500/10 hover:to-pink-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 hover:border-purple-500/30 transition-all duration-200"
+            onClick={() => setShowAIMaster(true)}
+          >
+            <Brain className="w-3 h-3" />
+            <span className="text-xs font-medium">AI Master</span>
+            <Sparkles className="w-2.5 h-2.5 ml-auto animate-pulse" />
+          </Button>
+
           {/* God Mode Button - Desktop */}
           <Button
             variant="ghost"
@@ -1642,6 +1667,13 @@ function Sidebar({
         </div>
       </div>
     </div>
+
+    {/* AI Master Chat Interface */}
+    <AIMasterChat
+      isOpen={showAIMaster}
+      onClose={() => setShowAIMaster(false)}
+      position="sidebar"
+    />
     </>
   );
 }

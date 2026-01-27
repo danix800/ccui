@@ -1,5 +1,60 @@
 import { useState, useEffect, useRef } from 'react';
 
+// Global WebSocket connection instance
+let globalWebSocketConnection = null;
+
+/**
+ * Get or create a global WebSocket connection
+ */
+export async function getWebSocketConnection() {
+  if (globalWebSocketConnection && globalWebSocketConnection.readyState === WebSocket.OPEN) {
+    return globalWebSocketConnection;
+  }
+
+  return new Promise((resolve, reject) => {
+    const isPlatform = import.meta.env.VITE_IS_PLATFORM === 'true';
+
+    let wsUrl;
+    if (isPlatform) {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      wsUrl = `${protocol}//${window.location.host}/ws`;
+    } else {
+      const token = localStorage.getItem('auth-token');
+      if (!token) {
+        reject(new Error('No authentication token found'));
+        return;
+      }
+
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      wsUrl = `${protocol}//${window.location.host}/ws?token=${encodeURIComponent(token)}`;
+    }
+
+    const ws = new WebSocket(wsUrl);
+
+    ws.onopen = () => {
+      globalWebSocketConnection = ws;
+      resolve(ws);
+    };
+
+    ws.onerror = (error) => {
+      reject(error);
+    };
+
+    // Add message handler support
+    ws.onMessage = (handler) => {
+      ws.addEventListener('message', handler);
+      return () => ws.removeEventListener('message', handler);
+    };
+
+    // Add send wrapper
+    ws.sendMessage = (message) => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(message));
+      }
+    };
+  });
+}
+
 export function useWebSocket() {
   const [ws, setWs] = useState(null);
   const [messages, setMessages] = useState([]);
