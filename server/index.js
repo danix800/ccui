@@ -426,6 +426,16 @@ app.post('/api/internal/sessions/create', localhostOnly, express.json(), async (
         let firstError = null;
         let queryCompleted = false;
 
+        // Broadcast a message to all connected WebSocket clients
+        const broadcastToClients = (data) => {
+            const message = JSON.stringify(data);
+            wss.clients.forEach(client => {
+                if (client.readyState === WebSocket.OPEN) {
+                    client.send(message);
+                }
+            });
+        };
+
         const minimalWriter = {
             send: (data) => {
                 // Capture session ID from session-created event
@@ -449,6 +459,21 @@ app.post('/api/internal/sessions/create', localhostOnly, express.json(), async (
                 // Track completion
                 if (data.type === 'claude-complete') {
                     queryCompleted = true;
+                }
+
+                // Broadcast important messages to all WebSocket clients
+                // This allows users to see permission requests and session updates
+                // for sessions created via MCP (e.g., by AI Master)
+                const broadcastTypes = [
+                    'claude-permission-request',
+                    'claude-permission-cancelled',
+                    'session-created',
+                    'claude-response',
+                    'claude-complete',
+                    'claude-error'
+                ];
+                if (broadcastTypes.includes(data.type)) {
+                    broadcastToClients(data);
                 }
             },
             setSessionId: (id) => {
