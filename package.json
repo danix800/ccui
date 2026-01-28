@@ -30,7 +30,9 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "start": "npm run build && npm run server",
-    "release": "./release.sh"
+    "release": "./release.sh",
+    "postinstall": "cd mcp-server && ./setup.sh",
+    "setup-mcp": "cd mcp-server && ./setup.sh"
   },
   "keywords": [
     "claude coode",
