@@ -30,6 +30,26 @@ npm run worktree:list             # List all worktrees
 npm run worktree:remove <name>    # Remove a worktree
 ```
 
+### Logging
+
+Server logs output to stdout only. To save logs to file for debugging:
+
+```bash
+# Run in foreground with log file
+npm run dev:start 2>&1 | tee logs/server.log
+
+# Run in background with log file
+npm run dev:start > logs/server.log 2>&1 &
+```
+
+Log levels used in backend:
+- `[DEBUG]` - Debug information
+- `[INFO]` - General information (cyan)
+- `[OK]` - Success messages (green)
+- `[WARN]` - Warnings (yellow)
+- `[ERROR]` - Errors
+- `[TIP]` - Tips (blue)
+
 ---
 
 ## Worktree Parallel Development Guidelines
