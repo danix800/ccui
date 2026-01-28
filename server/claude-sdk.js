@@ -752,16 +752,22 @@ async function queryClaudeSDK(command, options = {}, ws) {
 
       const requestId = createRequestId();
 
+      // Use ws.getSessionId() if available for dynamic session ID lookup
+      // This handles persistent Query reuse where the closure's capturedSessionId may be stale
+      const currentSessionId = (ws.getSessionId && typeof ws.getSessionId === 'function')
+        ? ws.getSessionId()
+        : (capturedSessionId || sessionId || null);
+
       console.log('[DEBUG] Tool permission request:', {
         requestId,
         toolName,
-        sessionId: capturedSessionId || sessionId || null,
+        sessionId: currentSessionId,
         input: JSON.stringify(input).slice(0, 200)
       });
 
       // Update session status to waiting_input
-      if (capturedSessionId || sessionId) {
-        updateSessionStatus(capturedSessionId || sessionId, 'waiting_input');
+      if (currentSessionId) {
+        updateSessionStatus(currentSessionId, 'waiting_input');
       }
 
       ws.send({
@@ -769,7 +775,7 @@ async function queryClaudeSDK(command, options = {}, ws) {
         requestId,
         toolName,
         input,
-        sessionId: capturedSessionId || sessionId || null
+        sessionId: currentSessionId
       });
 
       // Wait for the UI; if the SDK cancels, notify the UI so it can dismiss the banner.
@@ -781,14 +787,14 @@ async function queryClaudeSDK(command, options = {}, ws) {
             type: 'claude-permission-cancelled',
             requestId,
             reason,
-            sessionId: capturedSessionId || sessionId || null
+            sessionId: currentSessionId
           });
         }
       });
 
       // Restore session status to running after getting response
-      if (capturedSessionId || sessionId) {
-        updateSessionStatus(capturedSessionId || sessionId, 'running');
+      if (currentSessionId) {
+        updateSessionStatus(currentSessionId, 'running');
       }
 
       if (!decision) {
