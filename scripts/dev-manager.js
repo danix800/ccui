@@ -245,8 +245,7 @@ async function start() {
   const clientProcess = spawn('npx', ['vite', '--host', '--port', String(initialClientPort)], {
     cwd: PROJECT_ROOT,
     env: clientEnv,
-    stdio: ['inherit', 'pipe', 'pipe'],
-    shell: true
+    stdio: ['inherit', 'pipe', 'pipe']
   });
 
   let actualClientPort = initialClientPort;
@@ -272,9 +271,19 @@ async function start() {
       }
     };
 
+    // Check both stdout and stderr (Vite may use either)
     clientProcess.stdout.on('data', checkOutput);
     clientProcess.stderr.on('data', (data) => {
-      process.stderr.write(data.toString());
+      const output = data.toString();
+      process.stderr.write(output);
+
+      // Also check stderr for the port
+      const match = output.match(/Local:\s+http:\/\/localhost:(\d+)/);
+      if (match) {
+        clearTimeout(timeout);
+        actualClientPort = parseInt(match[1]);
+        resolve(actualClientPort);
+      }
     });
   });
 
