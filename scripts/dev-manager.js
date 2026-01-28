@@ -163,7 +163,7 @@ async function start() {
   const initialServerPort = await findAvailablePort(SERVER_PORT_START);
 
   console.log(`Worktree: ${worktreeName}`);
-  console.log(`Starting server (initial port: ${initialServerPort})...\n`);
+  console.log(`Starting server...\n`);
 
   // Prepare environment for server
   const serverEnv = {
@@ -232,7 +232,7 @@ async function start() {
 
   // Step 2: Find available client port and start Vite
   const initialClientPort = await findAvailablePort(CLIENT_PORT_START);
-  console.log(`Starting client on port ${initialClientPort}...\n`);
+  console.log(`Starting client...\n`);
 
   const clientEnv = {
     ...process.env,
