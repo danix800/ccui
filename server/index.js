@@ -2272,8 +2272,9 @@ async function getFileTree(dirPath, maxDepth = 3, currentDepth = 0, showHidden =
 
 const PORT = process.env.PORT || 3001;
 
-// AI Master workspace directory
-const AI_MASTER_WORKSPACE = path.join(os.homedir(), '.claude-code-ui', 'ai-master');
+// AI Master workspace directory - project-level for worktree isolation
+// Uses process.cwd() to support multiple worktrees with independent AI Master configs
+const AI_MASTER_WORKSPACE = path.join(process.cwd(), '.claude-code-ui', 'ai-master');
 
 // AI Master CLAUDE.md content - defines its role and capabilities
 const AI_MASTER_CLAUDE_MD = `# AI Master

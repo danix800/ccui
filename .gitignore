@@ -106,8 +106,12 @@ temp/
 .cline/
 .windsurf/
 .serena/
-CLAUDE.md
 .mcp.json
+
+# Claude Code UI worktree support
+.claude-code-ui/
+.dev-server.json
+.worktrees/
 
 
 # Database files

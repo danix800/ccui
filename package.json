@@ -23,7 +23,11 @@
     "url": "https://github.com/siteboon/claudecodeui/issues"
   },
   "scripts": {
-    "dev": "concurrently --kill-others \"npm run server\" \"npm run client\"",
+    "dev": "node scripts/dev-manager.js start",
+    "dev:start": "node scripts/dev-manager.js start",
+    "dev:stop": "node scripts/dev-manager.js stop",
+    "dev:status": "node scripts/dev-manager.js status",
+    "dev:raw": "concurrently --kill-others \"npm run server\" \"npm run client\"",
     "server": "node server/index.js",
     "client": "vite --host",
     "build": "vite build",
