@@ -95,6 +95,18 @@ npm install
 npm run dev
 ```
 
+### Removing a Worktree
+
+**IMPORTANT**: Always stop the dev server before removing a worktree.
+
+```bash
+cd .worktrees/<name>
+npm run dev:stop
+cd ../..
+npm run worktree:remove <name>
+git branch -d feature/<name>    # Delete the associated branch
+```
+
 ### Server State File
 
 Each worktree maintains a `.dev-server.json` file containing:
