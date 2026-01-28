@@ -50,6 +50,7 @@ import express from 'express';
 import { WebSocketServer, WebSocket } from 'ws';
 import os from 'os';
 import http from 'http';
+import net from 'net';
 import cors from 'cors';
 import { promises as fsPromises } from 'fs';
 import { spawn } from 'child_process';
@@ -186,6 +187,43 @@ async function setupProjectsWatcher() {
     }
 }
 
+// Port configuration
+const PORT_RETRY_RANGE = 100;
+const initialPort = parseInt(process.env.PORT) || 3001;
+
+/**
+ * Check if a port is available
+ */
+function isPortAvailable(port) {
+    return new Promise((resolve) => {
+        const tester = net.createServer()
+            .once('error', () => resolve(false))
+            .once('listening', () => {
+                tester.close();
+                resolve(true);
+            })
+            .listen(port, '0.0.0.0');
+    });
+}
+
+/**
+ * Find an available port starting from the given port
+ */
+async function findAvailablePort(startPort) {
+    for (let port = startPort; port < startPort + PORT_RETRY_RANGE; port++) {
+        if (await isPortAvailable(port)) {
+            return port;
+        }
+        console.log(`${c.warn('[WARN]')} Port ${port} in use, trying ${port + 1}...`);
+    }
+    throw new Error(`No available port found in range ${startPort}-${startPort + PORT_RETRY_RANGE}`);
+}
+
+// Find available port before creating server (top-level await)
+const PORT = await findAvailablePort(initialPort);
+if (PORT !== initialPort) {
+    console.log(`${c.info('[INFO]')} Using port ${PORT} (initial port ${initialPort} was unavailable)`);
+}
 
 const app = express();
 const server = http.createServer(app);
@@ -2270,8 +2308,6 @@ async function getFileTree(dirPath, maxDepth = 3, currentDepth = 0, showHidden =
     });
 }
 
-const PORT = process.env.PORT || 3001;
-
 // AI Master workspace directory - project-level for worktree isolation
 // Uses process.cwd() to support multiple worktrees with independent AI Master configs
 const AI_MASTER_WORKSPACE = path.join(process.cwd(), '.claude-code-ui', 'ai-master');
@@ -2519,6 +2555,7 @@ async function startServer() {
             console.log(`${c.warn('[WARN]')} Note: Requests will be proxied to Vite dev server at ${c.dim('http://localhost:' + (process.env.VITE_PORT || 5173))}`);
         }
 
+        // Start listening (port was already validated at module load)
         server.listen(PORT, '0.0.0.0', async () => {
             const appInstallPath = path.join(__dirname, '..');
 
@@ -2527,6 +2564,8 @@ async function startServer() {
             console.log(`  ${c.bright('Claude Code UI Server - Ready')}`);
             console.log(c.dim('═'.repeat(63)));
             console.log('');
+            // Special marker for dev-manager.js to parse actual port
+            console.log(`[SERVER_READY] port=${PORT}`);
             console.log(`${c.info('[INFO]')} Server URL:  ${c.bright('http://0.0.0.0:' + PORT)}`);
             console.log(`${c.info('[INFO]')} Installed at: ${c.dim(appInstallPath)}`);
             console.log(`${c.tip('[TIP]')}  Run "cloudcli status" for full configuration details`);

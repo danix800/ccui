@@ -158,51 +158,108 @@ async function start() {
     await deleteState();
   }
 
-  // Find available ports
-  const serverPort = await findAvailablePort(SERVER_PORT_START);
-  const clientPort = await findAvailablePort(CLIENT_PORT_START);
   const worktreeName = await getWorktreeName();
   const worktreeId = generateId();
+  const initialServerPort = await findAvailablePort(SERVER_PORT_START);
 
   console.log(`Worktree: ${worktreeName}`);
-  console.log(`Server port: ${serverPort}`);
-  console.log(`Client port: ${clientPort}\n`);
+  console.log(`Starting server (initial port: ${initialServerPort})...\n`);
 
-  // Prepare environment
-  const env = {
+  // Prepare environment for server
+  const serverEnv = {
     ...process.env,
-    PORT: String(serverPort),
+    PORT: String(initialServerPort),
+    WORKTREE_NAME: worktreeName,
+    WORKTREE_ID: worktreeId
+  };
+
+  // Step 1: Start server first and wait for it to be ready
+  const serverProcess = spawn('node', ['server/index.js'], {
+    cwd: PROJECT_ROOT,
+    env: serverEnv,
+    stdio: ['inherit', 'pipe', 'pipe'],
+    shell: false
+  });
+
+  let actualServerPort = null;
+  let serverPid = serverProcess.pid;
+
+  // Promise to wait for server ready
+  const serverReady = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      reject(new Error('Server startup timeout (30s)'));
+    }, 30000);
+
+    const checkOutput = (data) => {
+      const output = data.toString();
+      process.stdout.write(output); // Pass through output
+
+      // Look for the ready marker
+      const match = output.match(/\[SERVER_READY\] port=(\d+)/);
+      if (match) {
+        clearTimeout(timeout);
+        actualServerPort = parseInt(match[1]);
+        resolve(actualServerPort);
+      }
+    };
+
+    serverProcess.stdout.on('data', checkOutput);
+    serverProcess.stderr.on('data', (data) => {
+      process.stderr.write(data.toString());
+    });
+
+    serverProcess.on('error', (err) => {
+      clearTimeout(timeout);
+      reject(err);
+    });
+
+    serverProcess.on('exit', (code) => {
+      if (!actualServerPort) {
+        clearTimeout(timeout);
+        reject(new Error(`Server exited with code ${code} before becoming ready`));
+      }
+    });
+  });
+
+  try {
+    actualServerPort = await serverReady;
+    console.log(`\nServer ready on port ${actualServerPort}`);
+  } catch (err) {
+    console.error(`\nError: ${err.message}`);
+    serverProcess.kill();
+    process.exit(1);
+  }
+
+  // Step 2: Find available client port and start Vite
+  const clientPort = await findAvailablePort(CLIENT_PORT_START);
+  console.log(`Starting client on port ${clientPort}...\n`);
+
+  const clientEnv = {
+    ...process.env,
+    PORT: String(actualServerPort), // Use actual server port for proxy
     VITE_PORT: String(clientPort),
     WORKTREE_NAME: worktreeName,
     WORKTREE_ID: worktreeId
   };
 
-  // Start concurrently
-  const child = spawn('npx', [
-    'concurrently',
-    '--kill-others',
-    '--names', 'server,client',
-    '--prefix-colors', 'blue,green',
-    `node server/index.js`,
-    `npx vite --host --port ${clientPort}`
-  ], {
+  const clientProcess = spawn('npx', ['vite', '--host', '--port', String(clientPort)], {
     cwd: PROJECT_ROOT,
-    env,
+    env: clientEnv,
     stdio: 'inherit',
     shell: true
   });
 
-  // Write state file
+  // Write state file with actual ports
   const state = {
     server: {
-      pid: child.pid,
-      port: serverPort,
+      pid: serverPid,
+      port: actualServerPort,
       startedAt: new Date().toISOString(),
       worktree: worktreeName,
       command: 'npm run dev'
     },
     client: {
-      pid: child.pid, // Same parent process
+      pid: clientProcess.pid,
       port: clientPort,
       startedAt: new Date().toISOString()
     },
@@ -213,18 +270,32 @@ async function start() {
   };
 
   await writeState(state);
-  console.log(`State saved to ${STATE_FILE}\n`);
+  console.log(`\nState saved to ${STATE_FILE}`);
+  console.log(`Server: http://localhost:${actualServerPort}`);
+  console.log(`Client: http://localhost:${clientPort}\n`);
 
   // Handle exit
   const cleanup = async () => {
     console.log('\nShutting down...');
+    try { serverProcess.kill(); } catch {}
+    try { clientProcess.kill(); } catch {}
     await deleteState();
   };
 
   process.on('SIGINT', cleanup);
   process.on('SIGTERM', cleanup);
 
-  child.on('exit', async (code) => {
+  // If either process exits, kill the other
+  serverProcess.on('exit', async (code) => {
+    console.log(`Server exited with code ${code}`);
+    try { clientProcess.kill(); } catch {}
+    await deleteState();
+    process.exit(code || 0);
+  });
+
+  clientProcess.on('exit', async (code) => {
+    console.log(`Client exited with code ${code}`);
+    try { serverProcess.kill(); } catch {}
     await deleteState();
     process.exit(code || 0);
   });
@@ -243,23 +314,30 @@ async function stop() {
 
   console.log('Stopping development server...');
 
-  const pid = state.server?.pid;
-  if (pid && isProcessRunning(pid)) {
+  // Stop server process
+  const serverPid = state.server?.pid;
+  if (serverPid && isProcessRunning(serverPid)) {
     try {
-      // Kill the process group
-      process.kill(-pid, 'SIGTERM');
-      console.log(`Sent SIGTERM to process group ${pid}`);
-    } catch {
-      try {
-        // Fallback to killing just the process
-        process.kill(pid, 'SIGTERM');
-        console.log(`Sent SIGTERM to process ${pid}`);
-      } catch (e) {
-        console.error(`Failed to stop process ${pid}:`, e.message);
-      }
+      process.kill(serverPid, 'SIGTERM');
+      console.log(`Stopped server (PID ${serverPid})`);
+    } catch (e) {
+      console.error(`Failed to stop server ${serverPid}:`, e.message);
     }
-  } else {
-    console.log('Process not running (stale state file).');
+  }
+
+  // Stop client process
+  const clientPid = state.client?.pid;
+  if (clientPid && clientPid !== serverPid && isProcessRunning(clientPid)) {
+    try {
+      process.kill(clientPid, 'SIGTERM');
+      console.log(`Stopped client (PID ${clientPid})`);
+    } catch (e) {
+      console.error(`Failed to stop client ${clientPid}:`, e.message);
+    }
+  }
+
+  if (!serverPid && !clientPid) {
+    console.log('No processes found (stale state file).');
   }
 
   await deleteState();
