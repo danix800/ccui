@@ -12,7 +12,6 @@ Provides tools for external agents (like AI Master) to interact with Claude Code
 import os
 import json
 import httpx
-import asyncio
 from typing import Optional
 from mcp.server.fastmcp import FastMCP
 
