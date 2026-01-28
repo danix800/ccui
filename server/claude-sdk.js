@@ -850,6 +850,11 @@ async function queryClaudeSDK(command, options = {}, ws) {
         persistentWrapper.lastUsed = Date.now();
         resetQueryTimeout(sessionKey);
 
+        // Update ws.sessionId so canUseTool can get the correct session ID
+        if (ws.setSessionId && typeof ws.setSessionId === 'function') {
+          ws.setSessionId(sessionId);
+        }
+
         // Push the new message to the existing input stream (must be SDKUserMessage format)
         const sdkMessage = textToSDKUserMessage(finalCommand, sessionId);
         input.push(sdkMessage);
