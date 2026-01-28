@@ -288,5 +288,96 @@ async def get_session_messages(
         return f"Error: {str(e)}"
 
 
+@mcp.tool()
+async def delete_session(project_name: str, session_id: str) -> str:
+    """
+    Delete a session from a project.
+
+    Args:
+        project_name: The encoded project name (e.g., "-Users-xxx-project")
+        session_id: The session ID to delete
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.delete(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/projects/{project_name}/sessions/{session_id}",
+                headers=get_headers(),
+                timeout=30.0
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                if data.get('success'):
+                    return f"Session {session_id[:12]}... deleted successfully."
+                else:
+                    return f"Failed to delete session: {data.get('message', 'Unknown error')}"
+            else:
+                return f"Error deleting session: HTTP {response.status_code}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def delete_project(project_name: str, force: bool = False) -> str:
+    """
+    Delete a project from Claude Code UI.
+
+    Args:
+        project_name: The encoded project name (e.g., "-Users-xxx-project")
+        force: If True, delete project even if it has sessions (default: False)
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.delete(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/projects/{project_name}",
+                headers=get_headers(),
+                params={"force": "true" if force else "false"},
+                timeout=30.0
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                if data.get('success'):
+                    return f"Project {project_name} deleted successfully."
+                else:
+                    return f"Failed to delete project: {data.get('message', 'Unknown error')}"
+            else:
+                error_msg = response.json().get('error', response.text) if response.text else f"HTTP {response.status_code}"
+                return f"Error deleting project: {error_msg}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def add_project(project_path: str) -> str:
+    """
+    Add a new project to Claude Code UI by its path.
+
+    Args:
+        project_path: The full path to the project directory (e.g., "/Users/xxx/my-project")
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/projects/add",
+                headers=get_headers(),
+                json={"path": project_path},
+                timeout=30.0
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                if data.get('success'):
+                    project_name = data.get('projectName', 'Unknown')
+                    return f"Project added successfully!\n\nPath: {project_path}\nEncoded Name: {project_name}"
+                else:
+                    return f"Failed to add project: {data.get('message', 'Unknown error')}"
+            else:
+                error_msg = response.json().get('error', response.text) if response.text else f"HTTP {response.status_code}"
+                return f"Error adding project: {error_msg}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
 if __name__ == "__main__":
     mcp.run()

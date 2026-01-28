@@ -584,6 +584,65 @@ app.post('/api/internal/sessions/:sessionId/abort', localhostOnly, async (req, r
     }
 });
 
+// Internal: Delete a session (for MCP)
+app.delete('/api/internal/projects/:projectName/sessions/:sessionId', localhostOnly, async (req, res) => {
+    const { projectName, sessionId } = req.params;
+
+    try {
+        await deleteSession(projectName, sessionId);
+        res.json({
+            success: true,
+            projectName,
+            sessionId,
+            message: 'Session deleted successfully'
+        });
+    } catch (error) {
+        console.error('[MCP Internal] Delete session error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Internal: Delete a project (for MCP)
+app.delete('/api/internal/projects/:projectName', localhostOnly, async (req, res) => {
+    const { projectName } = req.params;
+    const force = req.query.force === 'true';
+
+    try {
+        await deleteProject(projectName, force);
+        res.json({
+            success: true,
+            projectName,
+            message: 'Project deleted successfully'
+        });
+    } catch (error) {
+        console.error('[MCP Internal] Delete project error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Internal: Add a project (for MCP)
+app.post('/api/internal/projects/add', localhostOnly, express.json(), async (req, res) => {
+    const { path: projectPath } = req.body;
+
+    if (!projectPath) {
+        return res.status(400).json({ error: 'Project path is required' });
+    }
+
+    try {
+        const project = await addProjectManually(projectPath.trim());
+        res.json({
+            success: true,
+            projectName: project.name,
+            displayName: project.displayName,
+            path: project.fullPath || projectPath,
+            message: 'Project added successfully'
+        });
+    } catch (error) {
+        console.error('[MCP Internal] Add project error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
 // Optional API key validation (if configured)
 app.use('/api', validateApiKey);
 
