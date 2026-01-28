@@ -231,23 +231,54 @@ async function start() {
   }
 
   // Step 2: Find available client port and start Vite
-  const clientPort = await findAvailablePort(CLIENT_PORT_START);
-  console.log(`Starting client on port ${clientPort}...\n`);
+  const initialClientPort = await findAvailablePort(CLIENT_PORT_START);
+  console.log(`Starting client on port ${initialClientPort}...\n`);
 
   const clientEnv = {
     ...process.env,
     PORT: String(actualServerPort), // Use actual server port for proxy
-    VITE_PORT: String(clientPort),
+    VITE_PORT: String(initialClientPort),
     WORKTREE_NAME: worktreeName,
     WORKTREE_ID: worktreeId
   };
 
-  const clientProcess = spawn('npx', ['vite', '--host', '--port', String(clientPort)], {
+  const clientProcess = spawn('npx', ['vite', '--host', '--port', String(initialClientPort)], {
     cwd: PROJECT_ROOT,
     env: clientEnv,
-    stdio: 'inherit',
+    stdio: ['inherit', 'pipe', 'pipe'],
     shell: true
   });
+
+  let actualClientPort = initialClientPort;
+  let clientPid = clientProcess.pid;
+
+  // Wait for Vite to be ready and get actual port
+  const clientReady = new Promise((resolve) => {
+    const timeout = setTimeout(() => {
+      // If timeout, assume initial port worked
+      resolve(initialClientPort);
+    }, 15000);
+
+    const checkOutput = (data) => {
+      const output = data.toString();
+      process.stdout.write(output);
+
+      // Vite outputs: "Local:   http://localhost:5174/"
+      const match = output.match(/Local:\s+http:\/\/localhost:(\d+)/);
+      if (match) {
+        clearTimeout(timeout);
+        actualClientPort = parseInt(match[1]);
+        resolve(actualClientPort);
+      }
+    };
+
+    clientProcess.stdout.on('data', checkOutput);
+    clientProcess.stderr.on('data', (data) => {
+      process.stderr.write(data.toString());
+    });
+  });
+
+  actualClientPort = await clientReady;
 
   // Write state file with actual ports
   const state = {
@@ -259,8 +290,8 @@ async function start() {
       command: 'npm run dev'
     },
     client: {
-      pid: clientProcess.pid,
-      port: clientPort,
+      pid: clientPid,
+      port: actualClientPort,
       startedAt: new Date().toISOString()
     },
     env: {
@@ -272,7 +303,7 @@ async function start() {
   await writeState(state);
   console.log(`\nState saved to ${STATE_FILE}`);
   console.log(`Server: http://localhost:${actualServerPort}`);
-  console.log(`Client: http://localhost:${clientPort}\n`);
+  console.log(`Client: http://localhost:${actualClientPort}\n`);
 
   // Handle exit
   const cleanup = async () => {
