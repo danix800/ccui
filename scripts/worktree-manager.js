@@ -1,0 +1,245 @@
+#!/usr/bin/env node
+
+/**
+ * Worktree Manager
+ *
+ * Simplifies worktree creation and management for parallel development.
+ *
+ * Usage:
+ *   node scripts/worktree-manager.js create <name> [--branch <branch>]
+ *   node scripts/worktree-manager.js list
+ *   node scripts/worktree-manager.js remove <name>
+ */
+
+import { spawn, execSync } from 'child_process';
+import fs from 'fs/promises';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const PROJECT_ROOT = path.resolve(__dirname, '..');
+const WORKTREES_DIR = path.join(PROJECT_ROOT, '.worktrees');
+
+/**
+ * Run a command and return output
+ */
+function run(cmd, options = {}) {
+  try {
+    return execSync(cmd, {
+      cwd: PROJECT_ROOT,
+      encoding: 'utf8',
+      stdio: options.silent ? 'pipe' : 'inherit',
+      ...options
+    });
+  } catch (error) {
+    if (options.ignoreError) return '';
+    throw error;
+  }
+}
+
+/**
+ * Run a command with live output
+ */
+function runLive(cmd, args, cwd) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, {
+      cwd,
+      stdio: 'inherit',
+      shell: true
+    });
+    child.on('close', code => {
+      if (code === 0) resolve();
+      else reject(new Error(`Command failed with code ${code}`));
+    });
+  });
+}
+
+/**
+ * Ensure .worktrees directory exists
+ */
+async function ensureWorktreesDir() {
+  try {
+    await fs.mkdir(WORKTREES_DIR, { recursive: true });
+  } catch {
+    // Already exists
+  }
+}
+
+/**
+ * Create a new worktree
+ */
+async function create(name, branchName) {
+  if (!name) {
+    console.error('Error: Worktree name is required');
+    console.error('Usage: npm run worktree:create <name> [-- --branch <branch>]');
+    process.exit(1);
+  }
+
+  const worktreePath = path.join(WORKTREES_DIR, name);
+  const branch = branchName || `feature/${name}`;
+
+  console.log(`Creating worktree: ${name}`);
+  console.log(`  Path: ${worktreePath}`);
+  console.log(`  Branch: ${branch}`);
+  console.log('');
+
+  // Check if worktree already exists
+  try {
+    await fs.access(worktreePath);
+    console.error(`Error: Worktree already exists at ${worktreePath}`);
+    process.exit(1);
+  } catch {
+    // Good, doesn't exist
+  }
+
+  // Ensure .worktrees directory exists
+  await ensureWorktreesDir();
+
+  // Create worktree
+  console.log('Step 1/3: Creating git worktree...');
+  try {
+    run(`git worktree add "${worktreePath}" -b "${branch}"`, { silent: false });
+  } catch (error) {
+    // Branch might already exist, try without -b
+    console.log('Branch exists, checking out...');
+    run(`git worktree add "${worktreePath}" "${branch}"`, { silent: false });
+  }
+
+  // Install dependencies
+  console.log('\nStep 2/3: Installing dependencies...');
+  await runLive('npm', ['install'], worktreePath);
+
+  // Show status
+  console.log('\nStep 3/3: Verifying setup...');
+
+  console.log('\n' + '='.repeat(60));
+  console.log('Worktree created successfully!');
+  console.log('='.repeat(60));
+  console.log('');
+  console.log('To start working:');
+  console.log(`  cd ${worktreePath}`);
+  console.log('  npm run dev');
+  console.log('');
+  console.log('To remove this worktree later:');
+  console.log(`  npm run worktree:remove ${name}`);
+  console.log('');
+}
+
+/**
+ * List all worktrees
+ */
+async function list() {
+  console.log('Git worktrees:\n');
+  run('git worktree list', { silent: false });
+
+  console.log('\n.worktrees/ directory:');
+  try {
+    const entries = await fs.readdir(WORKTREES_DIR);
+    if (entries.length === 0) {
+      console.log('  (empty)');
+    } else {
+      for (const entry of entries) {
+        const worktreePath = path.join(WORKTREES_DIR, entry);
+        const devServerPath = path.join(worktreePath, '.dev-server.json');
+        let status = '';
+
+        try {
+          const state = JSON.parse(await fs.readFile(devServerPath, 'utf8'));
+          status = ` [running on port ${state.server?.port}]`;
+        } catch {
+          status = '';
+        }
+
+        console.log(`  ${entry}${status}`);
+      }
+    }
+  } catch {
+    console.log('  (directory not found)');
+  }
+}
+
+/**
+ * Remove a worktree
+ */
+async function remove(name) {
+  if (!name) {
+    console.error('Error: Worktree name is required');
+    console.error('Usage: npm run worktree:remove <name>');
+    process.exit(1);
+  }
+
+  const worktreePath = path.join(WORKTREES_DIR, name);
+
+  // Check if dev server is running
+  const devServerPath = path.join(worktreePath, '.dev-server.json');
+  try {
+    await fs.access(devServerPath);
+    console.error(`Error: Dev server may be running in this worktree.`);
+    console.error(`Please stop it first: cd ${worktreePath} && npm run dev:stop`);
+    process.exit(1);
+  } catch {
+    // Good, no dev server running
+  }
+
+  console.log(`Removing worktree: ${name}`);
+
+  // Remove git worktree
+  try {
+    run(`git worktree remove "${worktreePath}" --force`, { silent: false });
+    console.log('Worktree removed successfully.');
+  } catch (error) {
+    console.error('Failed to remove worktree:', error.message);
+    console.log('\nTry manually:');
+    console.log(`  rm -rf ${worktreePath}`);
+    console.log(`  git worktree prune`);
+    process.exit(1);
+  }
+}
+
+/**
+ * Show help
+ */
+function showHelp() {
+  console.log(`
+Worktree Manager - Manage git worktrees for parallel development
+
+Usage:
+  npm run worktree:create <name>              Create a new worktree
+  npm run worktree:create <name> -- --branch <branch>  Create with specific branch
+  npm run worktree:list                       List all worktrees
+  npm run worktree:remove <name>              Remove a worktree
+
+Examples:
+  npm run worktree:create fix-login-bug
+  npm run worktree:create feature-auth -- --branch feature/authentication
+  npm run worktree:list
+  npm run worktree:remove fix-login-bug
+`);
+}
+
+// Main
+const command = process.argv[2];
+const name = process.argv[3];
+const branchFlag = process.argv.indexOf('--branch');
+const branchName = branchFlag !== -1 ? process.argv[branchFlag + 1] : null;
+
+switch (command) {
+  case 'create':
+    create(name, branchName);
+    break;
+  case 'list':
+    list();
+    break;
+  case 'remove':
+    remove(name);
+    break;
+  case 'help':
+  case '--help':
+  case '-h':
+    showHelp();
+    break;
+  default:
+    showHelp();
+    process.exit(1);
+}

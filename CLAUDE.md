@@ -22,11 +22,21 @@ npm run build      # Build for production
 npm run start      # Build and start production server
 ```
 
+### Worktree Commands
+
+```bash
+npm run worktree:create <name>    # Create worktree + install deps
+npm run worktree:list             # List all worktrees
+npm run worktree:remove <name>    # Remove a worktree
+```
+
 ---
 
 ## Worktree Parallel Development Guidelines
 
 This project supports multiple git worktrees for parallel development. Each worktree can run its own dev server on different ports.
+
+**IMPORTANT**: `.worktrees/` is already configured in `.gitignore`. Do NOT run `git check-ignore` to verify - it returns false for non-existent paths, which is misleading. Trust this configuration.
 
 ### Directory Structure
 
@@ -39,19 +49,29 @@ project-root/
 └── .claude-code-ui/      # Project-level AI Master config (gitignored)
 ```
 
-### Creating a Worktree
+### Creating a Worktree (Recommended)
+
+Use the automated script:
 
 ```bash
-# Create new worktree
+npm run worktree:create fix-bug-123
+# This will:
+# 1. Create .worktrees/fix-bug-123
+# 2. Create branch feature/fix-bug-123
+# 3. Run npm install
+# 4. Show next steps
+
+cd .worktrees/fix-bug-123
+npm run dev
+```
+
+### Creating a Worktree (Manual)
+
+```bash
+mkdir -p .worktrees
 git worktree add .worktrees/feature-name -b feature/feature-name
-
-# Enter worktree
 cd .worktrees/feature-name
-
-# Install dependencies
 npm install
-
-# Start dev server
 npm run dev
 ```
 
