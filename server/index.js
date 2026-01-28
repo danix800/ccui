@@ -2437,6 +2437,24 @@ async function ensureAIMasterWorkspace() {
         const testSessionsDir = path.join(path.dirname(AI_MASTER_WORKSPACE), 'test-sessions');
         await fsPromises.mkdir(testSessionsDir, { recursive: true });
 
+        // Create CLAUDE.md in test-sessions to explain its purpose
+        const testSessionsClaudeMd = path.join(testSessionsDir, 'CLAUDE.md');
+        const testSessionsClaudeMdContent = `# Test Sessions Directory
+
+This directory is dedicated for test sessions created by AI Master.
+
+## Purpose
+
+- All test sessions for Claude Code UI should be created here
+- Keeps test sessions separate from the main project
+- This directory is gitignored
+
+## Usage
+
+When AI Master creates test sessions, it should use this directory as the project path.
+`;
+        await fsPromises.writeFile(testSessionsClaudeMd, testSessionsClaudeMdContent, 'utf8');
+
         // Always overwrite CLAUDE.md to ensure latest configuration
         const claudeMdPath = path.join(AI_MASTER_WORKSPACE, 'CLAUDE.md');
         await fsPromises.writeFile(claudeMdPath, AI_MASTER_CLAUDE_MD, 'utf8');
