@@ -5446,12 +5446,16 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           {(() => {
             // Filter permission requests to only show those for the current session
             const currentViewSessionId = selectedSession?.id || currentSessionId;
+            const pendingSessionId = pendingViewSessionRef.current?.sessionId;
             const currentSessionRequests = pendingPermissionRequests.filter(req =>
               req.sessionId === currentViewSessionId ||
               (!req.sessionId && !currentViewSessionId) ||
               // Also show unscoped (sessionId=null) permission requests when we're actively loading
               // This handles the race condition where permission request arrives before session ID is captured
-              (!req.sessionId && isLoading)
+              (!req.sessionId && isLoading) ||
+              // Also show permission requests for the pending session (race condition: sessionId captured
+              // in pendingViewSessionRef but React state currentSessionId hasn't updated yet)
+              (pendingSessionId && req.sessionId === pendingSessionId)
             );
             return currentSessionRequests.length > 0 && (
             // Permission banner for tool approvals. This renders the input, allows
