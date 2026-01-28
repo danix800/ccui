@@ -159,6 +159,13 @@ For development testing, always use these credentials:
 
 This ensures consistent testing across sessions. The account persists in the local database.
 
+### Test Session Location
+
+When using AI Master to create test sessions for this project:
+- **Project path**: Use `.claude-code-ui/test-sessions` (relative to project root)
+- Do **NOT** use the main project directory for test sessions
+- This directory is gitignored and dedicated for testing purposes
+
 ### Frontend Testing with Playwright MCP
 
 Use Playwright MCP to test UI changes directly in the browser:

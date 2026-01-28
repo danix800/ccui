@@ -2433,6 +2433,10 @@ async function ensureAIMasterWorkspace() {
     try {
         await fsPromises.mkdir(AI_MASTER_WORKSPACE, { recursive: true });
 
+        // Create test-sessions directory for testing purposes
+        const testSessionsDir = path.join(path.dirname(AI_MASTER_WORKSPACE), 'test-sessions');
+        await fsPromises.mkdir(testSessionsDir, { recursive: true });
+
         // Always overwrite CLAUDE.md to ensure latest configuration
         const claudeMdPath = path.join(AI_MASTER_WORKSPACE, 'CLAUDE.md');
         await fsPromises.writeFile(claudeMdPath, AI_MASTER_CLAUDE_MD, 'utf8');
