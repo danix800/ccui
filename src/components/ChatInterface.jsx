@@ -3437,16 +3437,20 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       switch (latestMessage.type) {
         case 'session-created':
           // New session created by Claude CLI - we receive the real session ID here
-          // Store it temporarily until conversation completes (prevents premature session association)
           if (latestMessage.sessionId && !currentSessionId) {
             sessionStorage.setItem('pendingSessionId', latestMessage.sessionId);
             if (pendingViewSessionRef.current && !pendingViewSessionRef.current.sessionId) {
               pendingViewSessionRef.current.sessionId = latestMessage.sessionId;
             }
-            
+
             // Mark as system change to prevent clearing messages when session ID updates
             setIsSystemSessionChange(true);
-            
+
+            // Immediately update currentSessionId so permission requests can match
+            // This fixes the issue where permission UI doesn't show because the
+            // session ID filter fails when currentSessionId is still null
+            setCurrentSessionId(latestMessage.sessionId);
+
             // Session Protection: Replace temporary "new-session-*" identifier with real session ID
             // This maintains protection continuity - no gap between temp ID and real ID
             // The temporary session is removed and real session is marked as active
