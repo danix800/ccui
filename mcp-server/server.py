@@ -6,12 +6,13 @@ Provides tools for external agents (like AI Master) to interact with Claude Code
 - List projects and sessions
 - Create and manage sessions
 - Send messages to sessions
-- Monitor execution status
+- Monitor execution status via Resources
 """
 
 import os
 import json
 import httpx
+import asyncio
 from typing import Optional
 from mcp.server.fastmcp import FastMCP
 
@@ -378,6 +379,116 @@ async def add_project(project_path: str) -> str:
                 return f"Error adding project: {error_msg}"
     except Exception as e:
         return f"Error: {str(e)}"
+
+
+# ============================================================================
+# MCP Resources - For monitoring session status
+# ============================================================================
+
+@mcp.resource("sessions://active")
+async def get_active_sessions_resource() -> str:
+    """
+    Resource: Currently active Claude Code sessions.
+
+    This resource provides real-time status of all running sessions.
+    Clients can read this resource to monitor session states.
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/active-sessions",
+                headers=get_headers(),
+                timeout=30.0
+            )
+
+            if response.status_code == 200:
+                sessions = response.json()
+                return json.dumps(sessions, indent=2)
+            else:
+                return json.dumps({"error": f"HTTP {response.status_code}"})
+    except Exception as e:
+        return json.dumps({"error": str(e)})
+
+
+@mcp.resource("sessions://{session_id}/status")
+async def get_session_status_resource(session_id: str) -> str:
+    """
+    Resource: Status of a specific session.
+
+    Returns the current status of the specified session including:
+    - status: running, waiting_input, completed, failed
+    - projectPath: the project this session belongs to
+    - lastActivity: timestamp of last activity
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/active-sessions",
+                headers=get_headers(),
+                timeout=30.0
+            )
+
+            if response.status_code == 200:
+                sessions = response.json()
+                # Find the specific session
+                for s in sessions:
+                    if s.get('sessionId') == session_id or s.get('key', '').endswith(session_id):
+                        return json.dumps(s, indent=2)
+                return json.dumps({"status": "not_found", "sessionId": session_id})
+            else:
+                return json.dumps({"error": f"HTTP {response.status_code}"})
+    except Exception as e:
+        return json.dumps({"error": str(e)})
+
+
+@mcp.resource("sessions://{session_id}/messages")
+async def get_session_messages_resource(session_id: str) -> str:
+    """
+    Resource: Messages from a specific session.
+
+    Returns the recent messages from the session.
+    Useful for monitoring what Claude is doing.
+    """
+    try:
+        # We need to find which project this session belongs to
+        async with httpx.AsyncClient() as client:
+            # First get active sessions to find project
+            active_response = await client.get(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/active-sessions",
+                headers=get_headers(),
+                timeout=30.0
+            )
+
+            project_path = None
+            if active_response.status_code == 200:
+                sessions = active_response.json()
+                for s in sessions:
+                    if s.get('sessionId') == session_id:
+                        project_path = s.get('projectPath')
+                        break
+
+            if not project_path:
+                return json.dumps({"error": "Session not found or not active"})
+
+            # Convert project path to encoded name
+            project_name = project_path.replace('/', '-').replace('~', '')
+            if project_name.startswith('-'):
+                project_name = project_name  # Keep leading dash
+
+            # Get messages
+            response = await client.get(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/projects/{project_name}/sessions/{session_id}/messages",
+                headers=get_headers(),
+                params={"limit": 20},
+                timeout=30.0
+            )
+
+            if response.status_code == 200:
+                return json.dumps(response.json(), indent=2)
+            else:
+                return json.dumps({"error": f"HTTP {response.status_code}"})
+    except Exception as e:
+        return json.dumps({"error": str(e)})
 
 
 if __name__ == "__main__":
