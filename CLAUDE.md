@@ -161,10 +161,14 @@ This ensures consistent testing across sessions. The account persists in the loc
 
 ### Test Session Location
 
-When using AI Master to create test sessions for this project:
-- **Project path**: Use `.claude-code-ui/test-sessions` (relative to project root)
-- Do **NOT** use the main project directory for test sessions
-- This directory is gitignored and dedicated for testing purposes
+**IMPORTANT**: All test sessions must be created in the **main worktree's** `.claude-code-ui/test-sessions` directory.
+
+- **Project path**: `<main-worktree>/.claude-code-ui/test-sessions`
+- Do **NOT** create test sessions in:
+  - The main project directory itself
+  - Any worktree directory (`.worktrees/*`)
+  - Worktree's own `.claude-code-ui/` directory
+- This ensures test sessions are centralized and don't interfere with worktree development
 
 ### Frontend Testing with Playwright MCP
 
