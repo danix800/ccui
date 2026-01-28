@@ -93,7 +93,8 @@ async def list_sessions(project_name: str) -> str:
                     session_id = s.get('id', 'Unknown')
                     summary = s.get('summary', 'No summary')
                     created = s.get('createdAt', 'Unknown')
-                    result.append(f"- **{session_id[:12]}...**\n  Summary: {summary}\n  Created: {created}")
+                    # Return full session ID for use in other operations
+                    result.append(f"- **ID**: `{session_id}`\n  Summary: {summary}\n  Created: {created}")
 
                 if result:
                     return f"Found {len(sessions)} sessions:\n\n" + "\n\n".join(result)
