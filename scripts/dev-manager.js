@@ -12,7 +12,7 @@
  *   node scripts/dev-manager.js status  - Show server status
  */
 
-import { spawn } from 'child_process';
+import { spawn, execSync } from 'child_process';
 import fs from 'fs/promises';
 import net from 'net';
 import path from 'path';
@@ -177,7 +177,7 @@ async function start() {
   const serverProcess = spawn('node', ['server/index.js'], {
     cwd: PROJECT_ROOT,
     env: serverEnv,
-    stdio: ['inherit', 'pipe', 'pipe'],
+    stdio: ['ignore', 'pipe', 'pipe'],  // ignore stdin for background compatibility
     shell: false
   });
 
@@ -242,17 +242,18 @@ async function start() {
     WORKTREE_ID: worktreeId
   };
 
-  const clientProcess = spawn('npx', ['vite', '--host', '--port', String(initialClientPort)], {
+  const viteBin = path.join(PROJECT_ROOT, 'node_modules', '.bin', 'vite');
+  const clientProcess = spawn(viteBin, ['--host', '--port', String(initialClientPort)], {
     cwd: PROJECT_ROOT,
     env: clientEnv,
-    stdio: ['inherit', 'pipe', 'pipe']
+    stdio: ['pipe', 'pipe', 'pipe']  // use pipe for stdin to keep vite running
   });
 
   let actualClientPort = initialClientPort;
   let clientPid = clientProcess.pid;
 
   // Wait for Vite to be ready and get actual port
-  const clientReady = new Promise((resolve) => {
+  const clientReady = new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
       // If timeout, assume initial port worked
       resolve(initialClientPort);
@@ -285,6 +286,18 @@ async function start() {
         resolve(actualClientPort);
       }
     });
+
+    clientProcess.on('error', (err) => {
+      clearTimeout(timeout);
+      reject(new Error(`Failed to start Vite: ${err.message}`));
+    });
+
+    clientProcess.on('exit', (code) => {
+      if (code !== 0 && code !== null) {
+        clearTimeout(timeout);
+        reject(new Error(`Vite exited with code ${code}`));
+      }
+    });
   });
 
   actualClientPort = await clientReady;
@@ -314,19 +327,27 @@ async function start() {
   console.log(`Server: http://localhost:${actualServerPort}`);
   console.log(`Client: http://localhost:${actualClientPort}\n`);
 
-  // Handle exit
-  const cleanup = async () => {
-    console.log('\nShutting down...');
+  // Handle exit - use flag to prevent multiple cleanup attempts
+  let cleaningUp = false;
+  const cleanup = async (signal) => {
+    if (cleaningUp) return;
+    cleaningUp = true;
+    console.log(`\nShutting down (${signal || 'exit'})...`);
     try { serverProcess.kill(); } catch {}
     try { clientProcess.kill(); } catch {}
     await deleteState();
+    process.exit(0);
   };
 
-  process.on('SIGINT', cleanup);
-  process.on('SIGTERM', cleanup);
+  // Handle all termination signals
+  process.on('SIGINT', () => cleanup('SIGINT'));
+  process.on('SIGTERM', () => cleanup('SIGTERM'));
+  process.on('SIGHUP', () => cleanup('SIGHUP'));
 
   // If either process exits, kill the other
   serverProcess.on('exit', async (code) => {
+    if (cleaningUp) return;
+    cleaningUp = true;
     console.log(`Server exited with code ${code}`);
     try { clientProcess.kill(); } catch {}
     await deleteState();
@@ -334,11 +355,37 @@ async function start() {
   });
 
   clientProcess.on('exit', async (code) => {
+    if (cleaningUp) return;
+    cleaningUp = true;
     console.log(`Client exited with code ${code}`);
     try { serverProcess.kill(); } catch {}
     await deleteState();
     process.exit(code || 0);
   });
+}
+
+/**
+ * Kill process by port number
+ */
+function killByPort(port) {
+  try {
+    // Use lsof to find PIDs listening on the port, then kill them
+    const result = execSync(`lsof -ti:${port}`, { encoding: 'utf8' }).trim();
+    if (result) {
+      const pids = result.split('\n').filter(Boolean);
+      for (const pid of pids) {
+        try {
+          process.kill(parseInt(pid), 'SIGTERM');
+        } catch {
+          // Process might have already exited
+        }
+      }
+      return pids;
+    }
+  } catch {
+    // lsof returns error if no process found on port
+  }
+  return [];
 }
 
 /**
@@ -354,30 +401,30 @@ async function stop() {
 
   console.log('Stopping development server...');
 
-  // Stop server process
-  const serverPid = state.server?.pid;
-  if (serverPid && isProcessRunning(serverPid)) {
-    try {
-      process.kill(serverPid, 'SIGTERM');
-      console.log(`Stopped server (PID ${serverPid})`);
-    } catch (e) {
-      console.error(`Failed to stop server ${serverPid}:`, e.message);
+  // Stop server by port
+  const serverPort = state.server?.port;
+  if (serverPort) {
+    const killedPids = killByPort(serverPort);
+    if (killedPids.length > 0) {
+      console.log(`Stopped server on port ${serverPort} (PIDs: ${killedPids.join(', ')})`);
+    } else {
+      console.log(`No process found on server port ${serverPort}`);
     }
   }
 
-  // Stop client process
-  const clientPid = state.client?.pid;
-  if (clientPid && clientPid !== serverPid && isProcessRunning(clientPid)) {
-    try {
-      process.kill(clientPid, 'SIGTERM');
-      console.log(`Stopped client (PID ${clientPid})`);
-    } catch (e) {
-      console.error(`Failed to stop client ${clientPid}:`, e.message);
+  // Stop client by port
+  const clientPort = state.client?.port;
+  if (clientPort && clientPort !== serverPort) {
+    const killedPids = killByPort(clientPort);
+    if (killedPids.length > 0) {
+      console.log(`Stopped client on port ${clientPort} (PIDs: ${killedPids.join(', ')})`);
+    } else {
+      console.log(`No process found on client port ${clientPort}`);
     }
   }
 
-  if (!serverPid && !clientPid) {
-    console.log('No processes found (stale state file).');
+  if (!serverPort && !clientPort) {
+    console.log('No ports found in state file.');
   }
 
   await deleteState();
