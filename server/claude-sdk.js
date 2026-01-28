@@ -770,10 +770,17 @@ async function queryClaudeSDK(command, options = {}, ws) {
         updateSessionStatus(currentSessionId, 'waiting_input');
       }
 
+      // Ensure toolName is valid and not empty
+      const safeToolName = toolName && typeof toolName === 'string' && toolName.trim()
+        ? toolName.trim()
+        : 'UnknownTool';
+
+      console.log(`[PERMISSION] Requesting permission for tool: "${safeToolName}" (original: "${toolName}")`);
+
       ws.send({
         type: 'claude-permission-request',
         requestId,
-        toolName,
+        toolName: safeToolName,
         input,
         sessionId: currentSessionId
       });
