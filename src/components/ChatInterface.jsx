@@ -3738,7 +3738,10 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           const requestSessionId = latestMessage.sessionId;
           const currentViewSessionId = selectedSession?.id || currentSessionId;
           const isCurrentSession = requestSessionId === currentViewSessionId ||
-            (!requestSessionId && !currentViewSessionId);
+            (!requestSessionId && !currentViewSessionId) ||
+            // Also match unscoped requests when we're loading or have a pending view
+            // This handles race conditions where permission arrives before session ID is captured
+            (!requestSessionId && (isLoading || pendingViewSessionRef.current));
 
           if (isCurrentSession) {
             // Keep the session in a "waiting" state while approval is pending.
@@ -5444,7 +5447,11 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
             // Filter permission requests to only show those for the current session
             const currentViewSessionId = selectedSession?.id || currentSessionId;
             const currentSessionRequests = pendingPermissionRequests.filter(req =>
-              req.sessionId === currentViewSessionId || (!req.sessionId && !currentViewSessionId)
+              req.sessionId === currentViewSessionId ||
+              (!req.sessionId && !currentViewSessionId) ||
+              // Also show unscoped (sessionId=null) permission requests when we're actively loading
+              // This handles the race condition where permission request arrives before session ID is captured
+              (!req.sessionId && isLoading)
             );
             return currentSessionRequests.length > 0 && (
             // Permission banner for tool approvals. This renders the input, allows
