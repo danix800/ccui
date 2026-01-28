@@ -147,6 +147,44 @@ Multiple worktrees may be running dev servers simultaneously. Bulk operations li
 - Meaningful variable and function names
 - Keep functions focused and small
 
+---
+
+## Testing Guidelines
+
+### Frontend Testing with Playwright MCP
+
+Use Playwright MCP to test UI changes directly in the browser:
+
+1. **Start dev server** (check port from output):
+   ```bash
+   npm run dev
+   # Note the ports: Server 3000, Client 5173
+   ```
+
+2. **Use Playwright MCP tools**:
+   - `browser_navigate` to open `http://localhost:<client-port>`
+   - `browser_snapshot` to get page accessibility tree
+   - `browser_click` to interact with elements
+   - `browser_type` to fill inputs
+   - `browser_take_screenshot` to capture visual state
+   - `browser_console_messages` to check for errors
+
+3. **Verification checklist**:
+   - [ ] Feature works as expected
+   - [ ] No console errors
+   - [ ] UI renders correctly
+   - [ ] Edge cases handled
+
+### Before Marking Task Complete
+
+1. Start dev server and note the port
+2. Use Playwright to open the app
+3. Test the specific feature/fix
+4. Check browser console for errors
+5. Take screenshot if needed for documentation
+
+---
+
 ## File Organization
 
 ```

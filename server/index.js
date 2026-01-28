@@ -2433,52 +2433,40 @@ async function ensureAIMasterWorkspace() {
     try {
         await fsPromises.mkdir(AI_MASTER_WORKSPACE, { recursive: true });
 
-        // Create CLAUDE.md if it doesn't exist
+        // Always overwrite CLAUDE.md to ensure latest configuration
         const claudeMdPath = path.join(AI_MASTER_WORKSPACE, 'CLAUDE.md');
+        await fsPromises.writeFile(claudeMdPath, AI_MASTER_CLAUDE_MD, 'utf8');
+        console.log(`${c.ok('[OK]')} AI Master CLAUDE.md updated`);
+
+        // Always overwrite .mcp.json to ensure correct paths and ports
+        const mcpJsonPath = path.join(AI_MASTER_WORKSPACE, '.mcp.json');
+        // Get the installation directory (where server/index.js is located)
+        const installDir = path.resolve(__dirname, '..');
+        const mcpServerPath = path.join(installDir, 'mcp-server', 'server.py');
+        const venvPython = path.join(installDir, 'mcp-server', '.venv', 'bin', 'python');
+
+        // Determine which Python to use
+        let pythonPath = venvPython;
         try {
-            await fsPromises.access(claudeMdPath);
-            // File exists, don't overwrite
+            await fsPromises.access(venvPython);
         } catch {
-            // File doesn't exist, create it
-            await fsPromises.writeFile(claudeMdPath, AI_MASTER_CLAUDE_MD, 'utf8');
-            console.log(`${c.ok('[OK]')} AI Master CLAUDE.md created`);
+            // Fallback to system python3
+            pythonPath = 'python3';
         }
 
-        // Create .mcp.json if it doesn't exist
-        const mcpJsonPath = path.join(AI_MASTER_WORKSPACE, '.mcp.json');
-        try {
-            await fsPromises.access(mcpJsonPath);
-            // File exists, don't overwrite
-        } catch {
-            // File doesn't exist, create it
-            // Get the installation directory (where server/index.js is located)
-            const installDir = path.resolve(__dirname, '..');
-            const mcpServerPath = path.join(installDir, 'mcp-server', 'server.py');
-            const venvPython = path.join(installDir, 'mcp-server', '.venv', 'bin', 'python');
-
-            // Determine which Python to use
-            let pythonPath = venvPython;
-            try {
-                await fsPromises.access(venvPython);
-            } catch {
-                // Fallback to system python3
-                pythonPath = 'python3';
-            }
-
-            const mcpConfig = {
-                mcpServers: {
-                    "claude-code-ui": {
-                        command: pythonPath,
-                        args: [mcpServerPath],
-                        env: {
-                            CLAUDE_CODE_UI_URL: `http://localhost:${PORT}`
-                        }
+        const mcpConfig = {
+            mcpServers: {
+                "claude-code-ui": {
+                    command: pythonPath,
+                    args: [mcpServerPath],
+                    env: {
+                        CLAUDE_CODE_UI_URL: `http://localhost:${PORT}`
                     }
                 }
-            };
-            await fsPromises.writeFile(mcpJsonPath, JSON.stringify(mcpConfig, null, 2), 'utf8');
-            console.log(`${c.ok('[OK]')} AI Master .mcp.json created`);
-        }
+            }
+        };
+        await fsPromises.writeFile(mcpJsonPath, JSON.stringify(mcpConfig, null, 2), 'utf8');
+        console.log(`${c.ok('[OK]')} AI Master .mcp.json updated`);
 
         console.log(`${c.ok('[OK]')} AI Master workspace ready: ${c.dim(AI_MASTER_WORKSPACE)}`);
         return AI_MASTER_WORKSPACE;
