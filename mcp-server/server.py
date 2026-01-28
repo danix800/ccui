@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""
+Claude Code UI MCP Server
+
+Provides tools for external agents (like AI Master) to interact with Claude Code UI:
+- List projects and sessions
+- Create and manage sessions
+- Send messages to sessions
+- Monitor execution status
+"""
+
+import os
+import json
+import httpx
+from typing import Optional
+from mcp.server.fastmcp import FastMCP
+
+# Initialize FastMCP server
+mcp = FastMCP("claude-code-ui")
+
+# Claude Code UI backend URL (default to localhost:3001)
+CLAUDE_CODE_UI_URL = os.environ.get("CLAUDE_CODE_UI_URL", "http://localhost:3001")
+
+# Auth token for API calls (will be set from environment)
+AUTH_TOKEN = os.environ.get("CLAUDE_CODE_UI_TOKEN", "")
+
+
+def get_headers():
+    """Get headers for API calls"""
+    headers = {"Content-Type": "application/json"}
+    if AUTH_TOKEN:
+        headers["Authorization"] = f"Bearer {AUTH_TOKEN}"
+    return headers
+
+
+@mcp.tool()
+async def list_projects() -> str:
+    """
+    List all projects available in Claude Code UI.
+    Returns project names, paths, and session counts.
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/projects",
+                headers=get_headers(),
+                timeout=30.0
+            )
+
+            if response.status_code == 200:
+                projects = response.json()
+                # Format output
+                result = []
+                for p in projects:
+                    name = p.get('displayName') or p.get('name', 'Unknown')
+                    path = p.get('fullPath') or p.get('path', '')
+                    session_count = len(p.get('sessions', []))
+                    encoded_name = p.get('name', '')
+                    result.append(f"- **{name}**\n  Path: {path}\n  Encoded Name: {encoded_name}\n  Sessions: {session_count}")
+
+                if result:
+                    return f"Found {len(projects)} projects:\n\n" + "\n\n".join(result)
+                else:
+                    return "No projects found."
+            else:
+                return f"Error fetching projects: HTTP {response.status_code}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def list_sessions(project_name: str) -> str:
+    """
+    List all sessions for a specific project.
+
+    Args:
+        project_name: The encoded project name (e.g., "-Users-xxx-project")
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/projects/{project_name}/sessions",
+                headers=get_headers(),
+                timeout=30.0
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                sessions = data.get('sessions', [])
+
+                result = []
+                for s in sessions:
+                    session_id = s.get('id', 'Unknown')
+                    summary = s.get('summary', 'No summary')
+                    created = s.get('createdAt', 'Unknown')
+                    result.append(f"- **{session_id[:12]}...**\n  Summary: {summary}\n  Created: {created}")
+
+                if result:
+                    return f"Found {len(sessions)} sessions:\n\n" + "\n\n".join(result)
+                else:
+                    return f"No sessions found for project {project_name}."
+            else:
+                return f"Error fetching sessions: HTTP {response.status_code}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def get_active_sessions() -> str:
+    """
+    Get all currently active Claude Code sessions across all projects.
+    Shows running sessions and their status.
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/active-sessions",
+                headers=get_headers(),
+                timeout=30.0
+            )
+
+            if response.status_code == 200:
+                sessions = response.json()
+
+                if not sessions:
+                    return "No active sessions currently running."
+
+                result = []
+                for s in sessions:
+                    key = s.get('key', 'Unknown')
+                    status = s.get('status', 'Unknown')
+                    project = s.get('projectPath', 'Unknown')
+                    result.append(f"- **{key}**\n  Status: {status}\n  Project: {project}")
+
+                return f"Active sessions ({len(sessions)}):\n\n" + "\n\n".join(result)
+            else:
+                return f"Error fetching active sessions: HTTP {response.status_code}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def create_session(
+    project_path: str,
+    initial_message: str,
+    model: Optional[str] = "claude-sonnet-4-20250514"
+) -> str:
+    """
+    Create a new Claude Code session in a project and send an initial message.
+
+    Args:
+        project_path: The full path to the project directory
+        initial_message: The initial message/task to send to the session
+        model: The model to use (default: claude-sonnet-4-20250514)
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/sessions/create",
+                headers=get_headers(),
+                json={
+                    "projectPath": project_path,
+                    "message": initial_message,
+                    "model": model
+                },
+                timeout=60.0
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                session_id = data.get('sessionId', 'Unknown')
+                return f"Session created successfully!\n\nSession ID: {session_id}\nProject: {project_path}\nInitial message sent: {initial_message[:100]}..."
+            else:
+                return f"Error creating session: HTTP {response.status_code} - {response.text}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def send_message(
+    project_path: str,
+    session_id: str,
+    message: str
+) -> str:
+    """
+    Send a message to an existing Claude Code session.
+
+    Args:
+        project_path: The full path to the project directory
+        session_id: The session ID to send the message to
+        message: The message to send
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/sessions/{session_id}/message",
+                headers=get_headers(),
+                json={
+                    "projectPath": project_path,
+                    "message": message
+                },
+                timeout=60.0
+            )
+
+            if response.status_code == 200:
+                return f"Message sent to session {session_id[:12]}..."
+            else:
+                return f"Error sending message: HTTP {response.status_code} - {response.text}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def abort_session(session_id: str) -> str:
+    """
+    Abort a running Claude Code session.
+
+    Args:
+        session_id: The session ID to abort
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/sessions/{session_id}/abort",
+                headers=get_headers(),
+                timeout=30.0
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                if data.get('success'):
+                    return f"Session {session_id[:12]}... aborted successfully."
+                else:
+                    return f"Session {session_id[:12]}... not found or already completed."
+            else:
+                return f"Error aborting session: HTTP {response.status_code}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def get_session_messages(
+    project_name: str,
+    session_id: str,
+    limit: int = 10
+) -> str:
+    """
+    Get recent messages from a Claude Code session.
+
+    Args:
+        project_name: The encoded project name
+        session_id: The session ID
+        limit: Maximum number of messages to return (default: 10)
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/projects/{project_name}/sessions/{session_id}/messages",
+                headers=get_headers(),
+                params={"limit": limit},
+                timeout=30.0
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                messages = data.get('messages', [])
+
+                result = []
+                for m in messages[-limit:]:
+                    msg_type = m.get('type', 'unknown')
+                    content = m.get('message', {}).get('content', '')
+                    if isinstance(content, list):
+                        content = ' '.join([c.get('text', '') for c in content if c.get('type') == 'text'])
+
+                    # Truncate long messages
+                    if len(content) > 200:
+                        content = content[:200] + "..."
+
+                    result.append(f"**{msg_type}**: {content}")
+
+                if result:
+                    return f"Recent messages ({len(messages)} total):\n\n" + "\n\n".join(result)
+                else:
+                    return "No messages found."
+            else:
+                return f"Error fetching messages: HTTP {response.status_code}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+if __name__ == "__main__":
+    mcp.run()

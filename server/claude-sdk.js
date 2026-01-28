@@ -624,48 +624,60 @@ async function cleanupTempFiles(tempImagePaths, tempDir) {
 }
 
 /**
- * Loads MCP server configurations from ~/.claude.json
+ * Loads MCP server configurations from multiple sources:
+ * 1. Project-level .mcp.json (highest priority)
+ * 2. ~/.claude.json global config
+ * 3. ~/.claude.json project-specific config
  * @param {string} cwd - Current working directory for project-specific configs
  * @returns {Object|null} MCP servers object or null if none found
  */
 async function loadMcpConfig(cwd) {
   try {
-    const claudeConfigPath = path.join(os.homedir(), '.claude.json');
-
-    // Check if config file exists
-    try {
-      await fs.access(claudeConfigPath);
-    } catch (error) {
-      // File doesn't exist, return null
-      console.log('No ~/.claude.json found, proceeding without MCP servers');
-      return null;
-    }
-
-    // Read and parse config file
-    let claudeConfig;
-    try {
-      const configContent = await fs.readFile(claudeConfigPath, 'utf8');
-      claudeConfig = JSON.parse(configContent);
-    } catch (error) {
-      console.error('Failed to parse ~/.claude.json:', error.message);
-      return null;
-    }
-
-    // Extract MCP servers (merge global and project-specific)
     let mcpServers = {};
 
-    // Add global MCP servers
-    if (claudeConfig.mcpServers && typeof claudeConfig.mcpServers === 'object') {
-      mcpServers = { ...claudeConfig.mcpServers };
-      console.log(`Loaded ${Object.keys(mcpServers).length} global MCP servers`);
+    // 1. Load from ~/.claude.json (global and project-specific)
+    const claudeConfigPath = path.join(os.homedir(), '.claude.json');
+    try {
+      await fs.access(claudeConfigPath);
+      const configContent = await fs.readFile(claudeConfigPath, 'utf8');
+      const claudeConfig = JSON.parse(configContent);
+
+      // Add global MCP servers
+      if (claudeConfig.mcpServers && typeof claudeConfig.mcpServers === 'object') {
+        mcpServers = { ...claudeConfig.mcpServers };
+        console.log(`Loaded ${Object.keys(claudeConfig.mcpServers).length} global MCP servers from ~/.claude.json`);
+      }
+
+      // Add project-specific from claudeProjects
+      if (claudeConfig.claudeProjects && cwd) {
+        const projectConfig = claudeConfig.claudeProjects[cwd];
+        if (projectConfig && projectConfig.mcpServers && typeof projectConfig.mcpServers === 'object') {
+          mcpServers = { ...mcpServers, ...projectConfig.mcpServers };
+          console.log(`Loaded ${Object.keys(projectConfig.mcpServers).length} project-specific MCP servers from ~/.claude.json`);
+        }
+      }
+    } catch (error) {
+      if (error.code !== 'ENOENT') {
+        console.error('Failed to parse ~/.claude.json:', error.message);
+      }
     }
 
-    // Add/override with project-specific MCP servers
-    if (claudeConfig.claudeProjects && cwd) {
-      const projectConfig = claudeConfig.claudeProjects[cwd];
-      if (projectConfig && projectConfig.mcpServers && typeof projectConfig.mcpServers === 'object') {
-        mcpServers = { ...mcpServers, ...projectConfig.mcpServers };
-        console.log(`Loaded ${Object.keys(projectConfig.mcpServers).length} project-specific MCP servers`);
+    // 2. Load from project-level .mcp.json (highest priority - overrides global)
+    if (cwd) {
+      const projectMcpPath = path.join(cwd, '.mcp.json');
+      try {
+        await fs.access(projectMcpPath);
+        const projectMcpContent = await fs.readFile(projectMcpPath, 'utf8');
+        const projectMcpConfig = JSON.parse(projectMcpContent);
+
+        if (projectMcpConfig.mcpServers && typeof projectMcpConfig.mcpServers === 'object') {
+          mcpServers = { ...mcpServers, ...projectMcpConfig.mcpServers };
+          console.log(`Loaded ${Object.keys(projectMcpConfig.mcpServers).length} MCP servers from ${projectMcpPath}`);
+        }
+      } catch (error) {
+        if (error.code !== 'ENOENT') {
+          console.error(`Failed to parse ${projectMcpPath}:`, error.message);
+        }
       }
     }
 
@@ -675,7 +687,7 @@ async function loadMcpConfig(cwd) {
       return null;
     }
 
-    console.log(`Total MCP servers loaded: ${Object.keys(mcpServers).length}`);
+    console.log(`Total MCP servers loaded: ${Object.keys(mcpServers).length} - ${Object.keys(mcpServers).join(', ')}`);
     return mcpServers;
   } catch (error) {
     console.error('Error loading MCP config:', error.message);

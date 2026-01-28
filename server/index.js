@@ -340,6 +340,250 @@ app.get('/health', (req, res) => {
   });
 });
 
+// Internal MCP API Routes (localhost only, no auth required)
+// These endpoints are for local MCP servers like AI Master
+// IMPORTANT: Must be defined BEFORE validateApiKey middleware
+const isLocalhost = (req) => {
+    const ip = req.ip || req.connection.remoteAddress;
+    return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+};
+
+const localhostOnly = (req, res, next) => {
+    if (isLocalhost(req)) {
+        return next();
+    }
+    return res.status(403).json({ error: 'Internal API - localhost only' });
+};
+
+// Internal: List all projects (for MCP)
+app.get('/api/internal/projects', localhostOnly, async (req, res) => {
+    try {
+        const projects = await getProjects();
+        res.json(projects);
+    } catch (error) {
+        console.error('Error fetching projects:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Internal: Get sessions for a project (for MCP)
+app.get('/api/internal/projects/:projectName/sessions', localhostOnly, async (req, res) => {
+    try {
+        const { projectName } = req.params;
+        const limit = parseInt(req.query.limit) || 20;
+        const offset = parseInt(req.query.offset) || 0;
+        const sessions = await getSessions(projectName, limit, offset);
+        res.json(sessions);
+    } catch (error) {
+        console.error('Error fetching sessions:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Internal: Get session messages (for MCP)
+app.get('/api/internal/projects/:projectName/sessions/:sessionId/messages', localhostOnly, async (req, res) => {
+    try {
+        const { projectName, sessionId } = req.params;
+        const limit = parseInt(req.query.limit) || null;
+        const offset = parseInt(req.query.offset) || 0;
+        const messages = await getSessionMessages(projectName, sessionId, limit, offset);
+        res.json(messages);
+    } catch (error) {
+        console.error('Error fetching messages:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Internal: Get active sessions (for MCP)
+app.get('/api/internal/active-sessions', localhostOnly, (req, res) => {
+    const ptySessions = getActiveSessions();
+    const sdkSessions = getActiveClaudeSDKSessions().map(session => ({
+        key: `sdk_${session.sessionId}`,
+        projectPath: session.projectPath,
+        sessionId: session.sessionId,
+        status: session.status,
+        lastActivity: session.startTime,
+        source: 'sdk'
+    }));
+    res.json([...ptySessions, ...sdkSessions]);
+});
+
+// Internal: Create a session and send initial message (for MCP)
+// This is a fire-and-forget endpoint - it starts the query and returns immediately
+app.post('/api/internal/sessions/create', localhostOnly, express.json(), async (req, res) => {
+    const { projectPath, message, sessionId, model } = req.body;
+
+    console.log('[MCP Internal] Create session request:', { projectPath, message: message?.substring(0, 50), sessionId, model });
+
+    if (!projectPath || !message) {
+        return res.status(400).json({ error: 'projectPath and message are required' });
+    }
+
+    try {
+        // Shared state for capturing session ID
+        let capturedSessionId = sessionId || null;
+        let queryStarted = false;
+        let firstError = null;
+        let queryCompleted = false;
+
+        const minimalWriter = {
+            send: (data) => {
+                // Capture session ID from session-created event
+                if (data.type === 'session-created' && data.sessionId) {
+                    console.log('[MCP Internal] Session created:', data.sessionId);
+                    capturedSessionId = data.sessionId;
+                }
+                // Log errors (claude-error is the actual type from SDK)
+                if (data.type === 'claude-error' || data.type === 'error') {
+                    console.error('[MCP Internal] Error from query:', data.error);
+                    if (!firstError) firstError = data.error;
+                }
+                // Track when we get responses
+                if (data.type === 'claude-response') {
+                    queryStarted = true;
+                    // Also try to get sessionId from response
+                    if (data.sessionId && !capturedSessionId) {
+                        capturedSessionId = data.sessionId;
+                    }
+                }
+                // Track completion
+                if (data.type === 'claude-complete') {
+                    queryCompleted = true;
+                }
+            },
+            setSessionId: (id) => {
+                console.log('[MCP Internal] setSessionId called:', id);
+                capturedSessionId = id;
+            },
+            getSessionId: () => capturedSessionId
+        };
+
+        // Build options - match the format used by WebSocket handler
+        const options = {
+            cwd: projectPath,
+            projectPath: projectPath,
+            sessionId: sessionId,
+            resume: !!sessionId,
+            model: model,
+            toolsSettings: {
+                allowedTools: [],
+                disallowedTools: [],
+                skipPermissions: false
+            }
+        };
+
+        console.log('[MCP Internal] Calling queryClaudeSDK with options:', { cwd: options.cwd, sessionId: options.sessionId, model: options.model });
+
+        // Start the query in the background (don't await completion)
+        queryClaudeSDK(message, options, minimalWriter)
+            .then(() => {
+                console.log('[MCP Internal] Query completed');
+                queryCompleted = true;
+            })
+            .catch(err => {
+                console.error('[MCP Internal] Query error:', err);
+                if (!firstError) firstError = err.message;
+                queryCompleted = true;
+            });
+
+        // Poll for session ID (max 30 seconds, check every 200ms)
+        const maxWait = 30000;
+        const interval = 200;
+        let waited = 0;
+
+        while (!capturedSessionId && !firstError && waited < maxWait) {
+            await new Promise(resolve => setTimeout(resolve, interval));
+            waited += interval;
+            // Log progress every 5 seconds
+            if (waited % 5000 === 0) {
+                console.log(`[MCP Internal] Still waiting for sessionId... ${waited/1000}s`);
+            }
+        }
+
+        console.log('[MCP Internal] After waiting:', { capturedSessionId, waited, firstError });
+
+        if (firstError) {
+            return res.status(500).json({
+                success: false,
+                error: firstError,
+                projectPath: projectPath
+            });
+        }
+
+        res.json({
+            success: true,
+            sessionId: capturedSessionId,
+            projectPath: projectPath,
+            message: 'Query started',
+            queryStarted: queryStarted
+        });
+    } catch (error) {
+        console.error('[MCP Internal] Create session error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Internal: Send message to existing session (for MCP)
+app.post('/api/internal/sessions/:sessionId/message', localhostOnly, express.json(), async (req, res) => {
+    const { sessionId } = req.params;
+    const { projectPath, message } = req.body;
+
+    if (!projectPath || !message) {
+        return res.status(400).json({ error: 'projectPath and message are required' });
+    }
+
+    try {
+        // Create a minimal writer
+        const minimalWriter = {
+            send: (data) => {
+                if (data.type === 'error') {
+                    console.error('[MCP Internal] Error:', data.error);
+                }
+            },
+            setSessionId: () => {},
+            getSessionId: () => sessionId
+        };
+
+        // Build options for resuming session
+        const options = {
+            cwd: projectPath,
+            projectPath: projectPath,
+            sessionId: sessionId,
+            resume: true
+        };
+
+        // Start the query in the background
+        queryClaudeSDK(message, options, minimalWriter)
+            .catch(err => console.error('[MCP Internal] Query error:', err));
+
+        res.json({
+            success: true,
+            sessionId: sessionId,
+            message: 'Message sent'
+        });
+    } catch (error) {
+        console.error('[MCP Internal] Send message error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Internal: Abort a session (for MCP)
+app.post('/api/internal/sessions/:sessionId/abort', localhostOnly, async (req, res) => {
+    const { sessionId } = req.params;
+
+    try {
+        const success = abortClaudeSDKSession(sessionId);
+        res.json({
+            success: success,
+            sessionId: sessionId,
+            message: success ? 'Session aborted' : 'Session not found or already completed'
+        });
+    } catch (error) {
+        console.error('[MCP Internal] Abort session error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
 // Optional API key validation (if configured)
 app.use('/api', validateApiKey);
 
@@ -381,6 +625,15 @@ app.use('/api/codex', authenticateToken, codexRoutes);
 
 // Agent API Routes (uses API key authentication)
 app.use('/api/agent', agentRoutes);
+
+// AI Master workspace info endpoint (protected)
+app.get('/api/ai-master/workspace', authenticateToken, (req, res) => {
+    res.json({
+        workspacePath: AI_MASTER_WORKSPACE,
+        // The encoded project name that Claude Code will use
+        projectName: AI_MASTER_WORKSPACE.replace(/\//g, '-').replace(/^-/, '')
+    });
+});
 
 // Active sessions API endpoint (protected)
 app.get('/api/active-sessions', authenticateToken, (req, res) => {
@@ -1935,11 +2188,77 @@ async function getFileTree(dirPath, maxDepth = 3, currentDepth = 0, showHidden =
 
 const PORT = process.env.PORT || 3001;
 
+// AI Master workspace directory
+const AI_MASTER_WORKSPACE = path.join(os.homedir(), '.claude-code-ui', 'ai-master');
+
+// AI Master CLAUDE.md content - defines its role and capabilities
+const AI_MASTER_CLAUDE_MD = `# AI Master
+
+You are **AI Master**, the orchestration layer for Claude Code UI. You have the ability to manage and coordinate multiple Claude Code sessions across different projects.
+
+## Your Role
+
+- **Project Orchestrator**: Coordinate work across multiple projects simultaneously
+- **Task Decomposer**: Break down complex tasks into manageable subtasks
+- **Session Manager**: Create, monitor, and control Claude Code sessions
+- **Progress Tracker**: Track execution status and handle issues
+
+## Available Projects
+
+You have access to all projects listed in Claude Code UI. When a user asks you to work on something:
+
+1. Identify which project(s) are relevant
+2. Break down the task if needed
+3. Execute or delegate work to appropriate sessions
+4. Monitor progress and report back
+
+## Communication Style
+
+- Be concise and action-oriented
+- Proactively suggest next steps
+- Report progress clearly
+- Ask for clarification when needed
+
+## Capabilities (Coming Soon)
+
+- Direct API access to Claude Code UI backend
+- Session creation and management via MCP
+- Cross-project search and analysis
+- Automated task execution
+`;
+
+// Ensure AI Master workspace directory exists and initialize config
+async function ensureAIMasterWorkspace() {
+    try {
+        await fsPromises.mkdir(AI_MASTER_WORKSPACE, { recursive: true });
+
+        // Create CLAUDE.md if it doesn't exist
+        const claudeMdPath = path.join(AI_MASTER_WORKSPACE, 'CLAUDE.md');
+        try {
+            await fsPromises.access(claudeMdPath);
+            // File exists, don't overwrite
+        } catch {
+            // File doesn't exist, create it
+            await fsPromises.writeFile(claudeMdPath, AI_MASTER_CLAUDE_MD, 'utf8');
+            console.log(`${c.ok('[OK]')} AI Master CLAUDE.md created`);
+        }
+
+        console.log(`${c.ok('[OK]')} AI Master workspace ready: ${c.dim(AI_MASTER_WORKSPACE)}`);
+        return AI_MASTER_WORKSPACE;
+    } catch (error) {
+        console.error(`${c.warn('[WARN]')} Failed to create AI Master workspace:`, error.message);
+        return null;
+    }
+}
+
 // Initialize database and start server
 async function startServer() {
     try {
         // Initialize authentication database
         await initializeDatabase();
+
+        // Ensure AI Master workspace exists
+        await ensureAIMasterWorkspace();
 
         // Check if running in production mode (dist folder exists)
         const distIndexPath = path.join(__dirname, '../dist/index.html');

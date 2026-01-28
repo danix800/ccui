@@ -32,9 +32,7 @@ import { AuthProvider } from './contexts/AuthContext';
 import { TaskMasterProvider } from './contexts/TaskMasterContext';
 import { TasksSettingsProvider } from './contexts/TasksSettingsContext';
 import { WebSocketProvider, useWebSocketContext } from './contexts/WebSocketContext';
-import { GodModeProvider } from './contexts/GodModeContext';
 import ProtectedRoute from './components/ProtectedRoute';
-import GodModeDashboard from './components/GodModeDashboard';
 import { useVersionCheck } from './hooks/useVersionCheck';
 import useLocalStorage from './hooks/useLocalStorage';
 import useDocumentTitle from './hooks/useDocumentTitle';
@@ -72,7 +70,6 @@ function AppContent() {
   const [sendByCtrlEnter, setSendByCtrlEnter] = useLocalStorage('sendByCtrlEnter', false);
   const [sidebarVisible, setSidebarVisible] = useLocalStorage('sidebarVisible', true);
   const [enableNotifications, setEnableNotifications] = useLocalStorage('enableNotifications', true);
-  const [showGodMode, setShowGodMode] = useState(false);
   // Session Protection System: Track sessions with active conversations to prevent
   // automatic project updates from interrupting ongoing chats. When a user sends
   // a message, the session is marked as "active" and project updates are paused
@@ -346,9 +343,38 @@ function AppContent() {
       setIsLoadingProjects(true);
       const response = await api.projects();
       const data = await response.json();
-      
+
+      // Check if AI Master project exists, if not add a virtual entry
+      const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
+      const hasAIMaster = data.some(p => (p.path || p.fullPath || '').includes(AI_MASTER_PATH_MARKER));
+
+      if (!hasAIMaster) {
+        try {
+          // Get AI Master workspace info
+          const aiMasterResponse = await authenticatedFetch('/api/ai-master/workspace');
+          if (aiMasterResponse.ok) {
+            const aiMasterInfo = await aiMasterResponse.json();
+            // Add virtual AI Master project entry
+            data.unshift({
+              name: aiMasterInfo.projectName || 'ai-master',
+              displayName: 'AI Master',
+              fullPath: aiMasterInfo.workspacePath,
+              path: aiMasterInfo.workspacePath,
+              sessions: [],
+              sessionMeta: { hasMore: false },
+              isVirtual: true  // Mark as virtual until first real session
+            });
+          }
+        } catch (error) {
+          console.log('[App] AI Master workspace not ready yet');
+        }
+      }
+
       // Always fetch Cursor sessions for each project so we can combine views
       for (let project of data) {
+        // Skip cursor session fetch for virtual AI Master
+        if (project.isVirtual) continue;
+
         try {
           const url = `/api/cursor/sessions?projectPath=${encodeURIComponent(project.fullPath || project.path)}`;
           const cursorResponse = await authenticatedFetch(url);
@@ -861,7 +887,6 @@ function AppContent() {
                 loadingProgress={loadingProgress}
                 onRefresh={handleSidebarRefresh}
                 onShowSettings={() => setShowSettings(true)}
-                onShowGodMode={() => setShowGodMode(true)}
                 updateAvailable={updateAvailable}
                 latestVersion={latestVersion}
                 currentVersion={currentVersion}
@@ -957,7 +982,6 @@ function AppContent() {
               loadingProgress={loadingProgress}
               onRefresh={handleSidebarRefresh}
               onShowSettings={() => setShowSettings(true)}
-              onShowGodMode={() => setShowGodMode(true)}
               updateAvailable={updateAvailable}
               latestVersion={latestVersion}
               currentVersion={currentVersion}
@@ -1044,11 +1068,6 @@ function AppContent() {
 
       {/* Version Upgrade Modal */}
       <VersionUpgradeModal />
-
-      {/* God Mode Dashboard */}
-      {showGodMode && (
-        <GodModeDashboard onClose={() => setShowGodMode(false)} />
-      )}
     </div>
   );
 }
@@ -1060,10 +1079,9 @@ function App() {
       <ThemeProvider>
         <AuthProvider>
           <WebSocketProvider>
-            <GodModeProvider>
-              <TasksSettingsProvider>
-                <TaskMasterProvider>
-                  <ProtectedRoute>
+            <TasksSettingsProvider>
+              <TaskMasterProvider>
+                <ProtectedRoute>
                     <Router
                       basename={window.__ROUTER_BASENAME__ || ''}
                       future={{
@@ -1077,9 +1095,8 @@ function App() {
                       </Routes>
                     </Router>
                   </ProtectedRoute>
-                </TaskMasterProvider>
-              </TasksSettingsProvider>
-            </GodModeProvider>
+              </TaskMasterProvider>
+            </TasksSettingsProvider>
           </WebSocketProvider>
         </AuthProvider>
       </ThemeProvider>

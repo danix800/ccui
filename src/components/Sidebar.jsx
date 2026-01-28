@@ -6,7 +6,7 @@ import { Badge } from './ui/badge';
 import { Input } from './ui/input';
 import { useTranslation } from 'react-i18next';
 
-import { FolderOpen, Folder, Plus, MessageSquare, Clock, ChevronDown, ChevronRight, Edit3, Check, X, Trash2, Settings, FolderPlus, RefreshCw, Sparkles, Edit2, Star, Search, AlertTriangle, Zap, Brain } from 'lucide-react';
+import { FolderOpen, Folder, Plus, MessageSquare, Clock, ChevronDown, ChevronRight, Edit3, Check, X, Trash2, Settings, FolderPlus, RefreshCw, Sparkles, Edit2, Star, Search, AlertTriangle, Brain } from 'lucide-react';
 import { cn } from '../lib/utils';
 import ClaudeLogo from './ClaudeLogo';
 import CursorLogo from './CursorLogo.jsx';
@@ -17,7 +17,19 @@ import ProjectCreationWizard from './ProjectCreationWizard';
 import { api } from '../utils/api';
 import { useTaskMaster } from '../contexts/TaskMasterContext';
 import { useTasksSettings } from '../contexts/TasksSettingsContext';
-import AIMasterChat from '../god-mode/AIMasterChat';
+
+// AI Master 项目路径标识
+const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
+
+// 检测是否为 AI Master 项目
+const isAIMasterProject = (project) => {
+  // Check by path
+  const path = project.path || project.projectPath || project.fullPath || '';
+  if (path.includes(AI_MASTER_PATH_MARKER)) return true;
+  // Check by virtual flag and name
+  if (project.isVirtual && project.displayName === 'AI Master') return true;
+  return false;
+};
 
 // Move formatTimeAgo outside component to avoid recreation on every render
 const formatTimeAgo = (dateString, currentTime, t) => {
@@ -58,7 +70,6 @@ function Sidebar({
   loadingProgress,
   onRefresh,
   onShowSettings,
-  onShowGodMode,
   updateAvailable,
   latestVersion,
   currentVersion,
@@ -87,7 +98,6 @@ function Sidebar({
   const [deleteConfirmation, setDeleteConfirmation] = useState(null); // { project, sessionCount }
   const [sessionDeleteConfirmation, setSessionDeleteConfirmation] = useState(null); // { projectName, sessionId, sessionTitle, provider }
   const [activeSessions, setActiveSessions] = useState({}); // { sessionId: { status, projectPath } }
-  const [showAIMaster, setShowAIMaster] = useState(false); // AI Master chat state
 
   // TaskMaster context
   const { setCurrentProject, mcpServerStatus } = useTaskMaster();
@@ -307,15 +317,22 @@ function Sidebar({
     return mostRecentDate;
   };
 
-  // Combined sorting: starred projects first, then by selected order
+  // Combined sorting: AI Master first, then starred projects, then by selected order
   const sortedProjects = [...projects].sort((a, b) => {
+    const aIsAIMaster = isAIMasterProject(a);
+    const bIsAIMaster = isAIMasterProject(b);
+
+    // AI Master always first
+    if (aIsAIMaster && !bIsAIMaster) return -1;
+    if (!aIsAIMaster && bIsAIMaster) return 1;
+
     const aStarred = isProjectStarred(a.name);
     const bStarred = isProjectStarred(b.name);
-    
-    // First, sort by starred status
+
+    // Then sort by starred status
     if (aStarred && !bStarred) return -1;
     if (!aStarred && bStarred) return 1;
-    
+
     // For projects with same starred status, sort by selected order
     if (projectSortOrder === 'date') {
       // Sort by most recent activity (descending)
@@ -896,6 +913,10 @@ function Sidebar({
               const isSelected = selectedProject?.name === project.name;
               const isStarred = isProjectStarred(project.name);
               const isDeleting = deletingProjects.has(project.name);
+              const isAIMaster = isAIMasterProject(project);
+
+              // AI Master 特殊显示名称
+              const displayName = isAIMaster ? 'AI Master' : project.displayName;
 
               // Check if project has any active sessions
               const projectActiveSessions = getAllSessions(project)
@@ -931,9 +952,13 @@ function Sidebar({
                           <div className="flex items-center gap-3 min-w-0 flex-1">
                             <div className={cn(
                               "w-8 h-8 rounded-lg flex items-center justify-center transition-colors",
-                              isExpanded ? "bg-primary/10" : "bg-muted"
+                              isAIMaster
+                                ? "bg-purple-500/10 dark:bg-purple-900/30"
+                                : isExpanded ? "bg-primary/10" : "bg-muted"
                             )}>
-                              {isExpanded ? (
+                              {isAIMaster ? (
+                                <Brain className="w-4 h-4 text-purple-500" />
+                              ) : isExpanded ? (
                                 <FolderOpen className="w-4 h-4 text-primary" />
                               ) : (
                                 <Folder className="w-4 h-4 text-muted-foreground" />
@@ -964,9 +989,15 @@ function Sidebar({
                                 <>
                                   <div className="flex items-center justify-between min-w-0 flex-1">
                                     <div className="flex items-center gap-2 min-w-0 flex-1">
-                                      <h3 className="text-sm font-medium text-foreground truncate">
-                                        {project.displayName}
+                                      <h3 className={cn(
+                                        "text-sm font-medium truncate",
+                                        isAIMaster ? "text-purple-600 dark:text-purple-400" : "text-foreground"
+                                      )}>
+                                        {displayName}
                                       </h3>
+                                      {isAIMaster && (
+                                        <Sparkles className="w-3 h-3 text-purple-400 flex-shrink-0" />
+                                      )}
                                       {projectStatus && (
                                         <SessionStatusIndicator status={projectStatus} size="xs" />
                                       )}
@@ -1026,9 +1057,10 @@ function Sidebar({
                                 <button
                                   className={cn(
                                     "w-8 h-8 rounded-lg flex items-center justify-center active:scale-90 transition-all duration-150 border",
-                                    isStarred 
-                                      ? "bg-yellow-500/10 dark:bg-yellow-900/30 border-yellow-200 dark:border-yellow-800" 
-                                      : "bg-gray-500/10 dark:bg-gray-900/30 border-gray-200 dark:border-gray-800"
+                                    isStarred
+                                      ? "bg-yellow-500/10 dark:bg-yellow-900/30 border-yellow-200 dark:border-yellow-800"
+                                      : "bg-gray-500/10 dark:bg-gray-900/30 border-gray-200 dark:border-gray-800",
+                                    isAIMaster && "hidden"
                                   )}
                                   onClick={(e) => {
                                     e.stopPropagation();
@@ -1039,11 +1071,12 @@ function Sidebar({
                                 >
                                   <Star className={cn(
                                     "w-4 h-4 transition-colors",
-                                    isStarred 
-                                      ? "text-yellow-600 dark:text-yellow-400 fill-current" 
+                                    isStarred
+                                      ? "text-yellow-600 dark:text-yellow-400 fill-current"
                                       : "text-gray-600 dark:text-gray-400"
                                   )} />
                                 </button>
+                                {!isAIMaster && (
                                 <button
                                     className="w-8 h-8 rounded-lg bg-red-500/10 dark:bg-red-900/30 flex items-center justify-center active:scale-90 border border-red-200 dark:border-red-800"
                                     onClick={(e) => {
@@ -1054,6 +1087,8 @@ function Sidebar({
                                   >
                                     <Trash2 className="w-4 h-4 text-red-600 dark:text-red-400" />
                                   </button>
+                                )}
+                                {!isAIMaster && (
                                 <button
                                   className="w-8 h-8 rounded-lg bg-primary/10 dark:bg-primary/20 flex items-center justify-center active:scale-90 border border-primary/20 dark:border-primary/30"
                                   onClick={(e) => {
@@ -1064,6 +1099,7 @@ function Sidebar({
                                 >
                                   <Edit3 className="w-4 h-4 text-primary" />
                                 </button>
+                                )}
                                 <div className="w-6 h-6 rounded-md bg-muted/30 flex items-center justify-center">
                                   {isExpanded ? (
                                     <ChevronDown className="w-3 h-3 text-muted-foreground" />
@@ -1101,7 +1137,9 @@ function Sidebar({
                       })}
                     >
                       <div className="flex items-center gap-3 min-w-0 flex-1">
-                        {isExpanded ? (
+                        {isAIMaster ? (
+                          <Brain className="w-4 h-4 text-purple-500 flex-shrink-0" />
+                        ) : isExpanded ? (
                           <FolderOpen className="w-4 h-4 text-primary flex-shrink-0" />
                         ) : (
                           <Folder className="w-4 h-4 text-muted-foreground flex-shrink-0" />
@@ -1128,9 +1166,15 @@ function Sidebar({
                           ) : (
                             <div>
                               <div className="flex items-center gap-2">
-                                <div className="text-sm font-semibold truncate text-foreground" title={project.displayName}>
-                                  {project.displayName}
+                                <div className={cn(
+                                  "text-sm font-semibold truncate",
+                                  isAIMaster ? "text-purple-600 dark:text-purple-400" : "text-foreground"
+                                )} title={displayName}>
+                                  {displayName}
                                 </div>
+                                {isAIMaster && (
+                                  <Sparkles className="w-3 h-3 text-purple-400 flex-shrink-0" />
+                                )}
                                 {projectStatus && (
                                   <SessionStatusIndicator status={projectStatus} size="xs" />
                                 )}
@@ -1176,12 +1220,13 @@ function Sidebar({
                           </>
                         ) : (
                           <>
-                            {/* Star button */}
+                            {/* Star button - hidden for AI Master */}
+                            {!isAIMaster && (
                             <div
                               className={cn(
                                 "w-6 h-6 opacity-0 group-hover:opacity-100 transition-all duration-200 flex items-center justify-center rounded cursor-pointer touch:opacity-100",
-                                isStarred 
-                                  ? "hover:bg-yellow-50 dark:hover:bg-yellow-900/20 opacity-100" 
+                                isStarred
+                                  ? "hover:bg-yellow-50 dark:hover:bg-yellow-900/20 opacity-100"
                                   : "hover:bg-accent"
                               )}
                               onClick={(e) => {
@@ -1192,11 +1237,14 @@ function Sidebar({
                             >
                               <Star className={cn(
                                 "w-3 h-3 transition-colors",
-                                isStarred 
-                                  ? "text-yellow-600 dark:text-yellow-400 fill-current" 
+                                isStarred
+                                  ? "text-yellow-600 dark:text-yellow-400 fill-current"
                                   : "text-muted-foreground"
                               )} />
                             </div>
+                            )}
+                            {/* Edit button - hidden for AI Master */}
+                            {!isAIMaster && (
                             <div
                               className="w-6 h-6 opacity-0 group-hover:opacity-100 transition-all duration-200 hover:bg-accent flex items-center justify-center rounded cursor-pointer touch:opacity-100"
                               onClick={(e) => {
@@ -1207,6 +1255,9 @@ function Sidebar({
                             >
                               <Edit3 className="w-3 h-3" />
                             </div>
+                            )}
+                            {/* Delete button - hidden for AI Master */}
+                            {!isAIMaster && (
                             <div
                                 className="w-6 h-6 opacity-0 group-hover:opacity-100 transition-all duration-200 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center justify-center rounded cursor-pointer touch:opacity-100"
                                 onClick={(e) => {
@@ -1217,6 +1268,7 @@ function Sidebar({
                               >
                                 <Trash2 className="w-3 h-3 text-red-600 dark:text-red-400" />
                               </div>
+                            )}
                             {isExpanded ? (
                               <ChevronDown className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />
                             ) : (
@@ -1597,29 +1649,6 @@ function Sidebar({
       <div className="md:p-2 md:border-t md:border-border flex-shrink-0">
         {/* Mobile Settings */}
         <div className="md:hidden p-4 pb-20 border-t border-border/50 space-y-2">
-          {/* AI Master Button - Mobile */}
-          <button
-            className="w-full h-14 bg-gradient-to-r from-purple-500/10 to-pink-500/10 hover:from-purple-500/20 hover:to-pink-500/20 border border-purple-500/30 rounded-2xl flex items-center justify-start gap-4 px-4 active:scale-[0.98] transition-all duration-150"
-            onClick={() => setShowAIMaster(true)}
-          >
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-purple-500/20 to-pink-500/20 flex items-center justify-center">
-              <Brain className="w-5 h-5 text-purple-500" />
-            </div>
-            <span className="text-lg font-medium text-foreground">AI Master</span>
-            <Sparkles className="w-4 h-4 text-purple-400 animate-pulse ml-auto" />
-          </button>
-
-          {/* God Mode Button - Mobile */}
-          <button
-            className="w-full h-14 bg-gradient-to-r from-yellow-500/10 to-orange-500/10 hover:from-yellow-500/20 hover:to-orange-500/20 border border-yellow-500/30 rounded-2xl flex items-center justify-start gap-4 px-4 active:scale-[0.98] transition-all duration-150"
-            onClick={onShowGodMode}
-          >
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-yellow-500/20 to-orange-500/20 flex items-center justify-center">
-              <Zap className="w-5 h-5 text-yellow-500" />
-            </div>
-            <span className="text-lg font-medium text-foreground">God Mode</span>
-          </button>
-
           {/* Settings Button - Mobile */}
           <button
             className="w-full h-14 bg-muted/50 hover:bg-muted/70 rounded-2xl flex items-center justify-start gap-4 px-4 active:scale-[0.98] transition-all duration-150"
@@ -1634,27 +1663,6 @@ function Sidebar({
 
         {/* Desktop Settings */}
         <div className="hidden md:flex flex-col gap-1">
-          {/* AI Master Button - Desktop */}
-          <Button
-            variant="ghost"
-            className="w-full justify-start gap-2 p-2 h-auto font-normal bg-gradient-to-r from-purple-500/5 to-pink-500/5 hover:from-purple-500/10 hover:to-pink-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 hover:border-purple-500/30 transition-all duration-200"
-            onClick={() => setShowAIMaster(true)}
-          >
-            <Brain className="w-3 h-3" />
-            <span className="text-xs font-medium">AI Master</span>
-            <Sparkles className="w-2.5 h-2.5 ml-auto animate-pulse" />
-          </Button>
-
-          {/* God Mode Button - Desktop */}
-          <Button
-            variant="ghost"
-            className="w-full justify-start gap-2 p-2 h-auto font-normal bg-gradient-to-r from-yellow-500/5 to-orange-500/5 hover:from-yellow-500/10 hover:to-orange-500/10 text-yellow-600 dark:text-yellow-400 border border-yellow-500/20 hover:border-yellow-500/30 transition-all duration-200"
-            onClick={onShowGodMode}
-          >
-            <Zap className="w-3 h-3" />
-            <span className="text-xs font-medium">God Mode</span>
-          </Button>
-
           {/* Settings Button - Desktop */}
           <Button
             variant="ghost"
@@ -1667,14 +1675,6 @@ function Sidebar({
         </div>
       </div>
     </div>
-
-    {/* AI Master Chat Interface */}
-    <AIMasterChat
-      isOpen={showAIMaster}
-      onClose={() => setShowAIMaster(false)}
-      position="sidebar"
-      existingProjects={projects}
-    />
     </>
   );
 }
