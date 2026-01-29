@@ -105,6 +105,9 @@ function AppContent() {
   // Ref to track loading progress timeout for cleanup
   const loadingProgressTimeoutRef = useRef(null);
 
+  // Ref to store current AI Master workspace path for filtering
+  const currentAIMasterPathRef = useRef(null);
+
   // Detect if running as PWA
   const [isPWA, setIsPWA] = useState(false);
   
@@ -232,6 +235,22 @@ function AppContent() {
     return sessionUnchanged;
   };
 
+  // Filter out AI Master projects from other worktrees
+  // Only keep the current server's AI Master project
+  const filterAIMasterProjects = (projectsList) => {
+    const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
+    const currentAIMasterPath = currentAIMasterPathRef.current;
+
+    return projectsList.filter(p => {
+      const projectPath = p.path || p.fullPath || '';
+      if (projectPath.includes(AI_MASTER_PATH_MARKER)) {
+        // This is an AI Master project - only keep current server's AI Master
+        return currentAIMasterPath && projectPath === currentAIMasterPath;
+      }
+      return true;
+    });
+  };
+
   // Handle WebSocket messages for real-time project updates
   useEffect(() => {
     if (messages.length > 0) {
@@ -288,21 +307,22 @@ function AppContent() {
         
         if (hasActiveSession) {
           // Allow updates but be selective: permit additions, prevent changes to existing items
-          const updatedProjects = latestMessage.projects;
+          const updatedProjects = filterAIMasterProjects(latestMessage.projects);
           const currentProjects = projects;
-          
+
           // Check if this is purely additive (new sessions/projects) vs modification of existing ones
           const isAdditiveUpdate = isUpdateAdditive(currentProjects, updatedProjects, selectedProject, selectedSession);
-          
+
           if (!isAdditiveUpdate) {
             // Skip updates that would modify existing selected session/project
             return;
           }
           // Continue with additive updates below
         }
-        
+
         // Update projects state with the new data from WebSocket
-        const updatedProjects = latestMessage.projects;
+        // Filter out AI Master projects from other worktrees
+        const updatedProjects = filterAIMasterProjects(latestMessage.projects);
         setProjects(updatedProjects);
 
         // Update selected project if it exists in the updated projects
@@ -344,36 +364,34 @@ function AppContent() {
       const response = await api.projects();
       let data = await response.json();
 
-      // Get current server's AI Master workspace path
+      // Get current server's AI Master workspace path and store in ref
       const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
-      let currentAIMasterPath = null;
 
       try {
         const aiMasterResponse = await authenticatedFetch('/api/ai-master/workspace');
         if (aiMasterResponse.ok) {
           const aiMasterInfo = await aiMasterResponse.json();
-          currentAIMasterPath = aiMasterInfo.workspacePath;
+          currentAIMasterPathRef.current = aiMasterInfo.workspacePath;
         }
       } catch (error) {
-        console.log('[App] AI Master workspace not ready yet');
+        // AI Master workspace not ready yet - this is expected on first load
       }
 
       // Filter out AI Master projects that don't belong to current server
       // and check if current server's AI Master exists
+      const currentAIMasterPath = currentAIMasterPathRef.current;
       let hasCurrentAIMaster = false;
       data = data.filter(p => {
         const projectPath = p.path || p.fullPath || '';
         if (projectPath.includes(AI_MASTER_PATH_MARKER)) {
-          // This is an AI Master project
+          // This is an AI Master project - only keep current server's AI Master
           if (currentAIMasterPath && projectPath === currentAIMasterPath) {
-            // This is the current server's AI Master - keep it
             hasCurrentAIMaster = true;
             return true;
           }
-          // This is another worktree's AI Master - filter it out
+          // Filter out other worktree's AI Master
           return false;
         }
-        // Not an AI Master project - keep it
         return true;
       });
 
