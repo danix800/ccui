@@ -144,7 +144,8 @@ async def get_active_sessions() -> str:
 async def create_session(
     project_path: str,
     initial_message: str,
-    model: Optional[str] = "claude-sonnet-4-20250514"
+    model: Optional[str] = "claude-sonnet-4-20250514",
+    permission_mode: Optional[str] = "manual"
 ) -> str:
     """
     Create a new Claude Code session in a project and send an initial message.
@@ -153,6 +154,10 @@ async def create_session(
         project_path: The full path to the project directory
         initial_message: The initial message/task to send to the session
         model: The model to use (default: claude-sonnet-4-20250514)
+        permission_mode: Permission handling mode:
+            - 'manual': All permissions require user approval (default)
+            - 'auto_safe': Auto-allow read-only operations, auto-deny dangerous patterns
+            - 'bypass_all': Skip all permission checks (use with caution)
     """
     try:
         async with httpx.AsyncClient() as client:
@@ -162,7 +167,8 @@ async def create_session(
                 json={
                     "projectPath": project_path,
                     "message": initial_message,
-                    "model": model
+                    "model": model,
+                    "permissionPolicy": {"mode": permission_mode}
                 },
                 timeout=60.0
             )

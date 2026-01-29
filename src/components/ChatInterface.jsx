@@ -3365,7 +3365,9 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       // Permission messages should be stored for all sessions so users can see them when switching
       const crossSessionMessageTypes = new Set([
         'claude-permission-request',
-        'claude-permission-cancelled'
+        'claude-permission-cancelled',
+        'claude-permission-auto-allowed',
+        'claude-permission-auto-denied'
       ]);
 
       const isClaudeSystemInit = latestMessage.type === 'claude-response' &&
@@ -3766,6 +3768,37 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
             break;
           }
           setPendingPermissionRequests(prev => prev.filter(req => req.requestId !== latestMessage.requestId));
+          break;
+        }
+
+        case 'claude-permission-auto-allowed': {
+          // Auto-allowed by permission evaluator (for AI Master sessions with auto_safe mode)
+          // Log for debugging; optionally show a subtle notification in the future
+          console.log(`[AUTO-PERMISSION] Allowed: ${latestMessage.toolName} - ${latestMessage.reason}`);
+          // Add a system message to show what was auto-allowed (collapsed/subtle)
+          setChatMessages(prev => [...prev, {
+            type: 'system',
+            content: `Auto-allowed: ${latestMessage.toolName}`,
+            detail: latestMessage.reason,
+            timestamp: new Date(),
+            isAutoPermission: true,
+            autoPermissionType: 'allowed'
+          }]);
+          break;
+        }
+
+        case 'claude-permission-auto-denied': {
+          // Auto-denied by permission evaluator (dangerous operation detected)
+          console.warn(`[AUTO-PERMISSION] Denied: ${latestMessage.toolName} - ${latestMessage.reason}`);
+          // Show a warning message to the user
+          setChatMessages(prev => [...prev, {
+            type: 'warning',
+            content: `Auto-denied: ${latestMessage.toolName}`,
+            detail: latestMessage.reason,
+            timestamp: new Date(),
+            isAutoPermission: true,
+            autoPermissionType: 'denied'
+          }]);
           break;
         }
 

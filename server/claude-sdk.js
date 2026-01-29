@@ -20,6 +20,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
 import { CLAUDE_MODELS } from '../shared/modelConstants.js';
+import { evaluator as permissionEvaluator } from './permission-evaluator.js';
 
 // Session tracking: Map of session IDs to active query instances
 const activeSessions = new Map();
@@ -749,6 +750,43 @@ async function queryClaudeSDK(command, options = {}, ws) {
       );
       if (isAllowed) {
         return { behavior: 'allow', updatedInput: input };
+      }
+
+      // Auto-evaluate using permission policy (for AI Master sessions)
+      // This allows safe read-only operations without user intervention
+      const permissionPolicy = options.permissionPolicy || { mode: 'manual' };
+      if (permissionPolicy.mode && permissionPolicy.mode !== 'manual') {
+        const evalResult = permissionEvaluator.evaluate(toolName, input, permissionPolicy);
+
+        // Use ws.getSessionId() if available for dynamic session ID lookup
+        const evalSessionId = (ws.getSessionId && typeof ws.getSessionId === 'function')
+          ? ws.getSessionId()
+          : (capturedSessionId || sessionId || null);
+
+        if (evalResult.decision === 'allow') {
+          console.log(`[PermissionEval] ALLOW: ${toolName} - ${evalResult.reason}`);
+          ws.send({
+            type: 'claude-permission-auto-allowed',
+            toolName,
+            reason: evalResult.reason,
+            sessionId: evalSessionId
+          });
+          return { behavior: 'allow', updatedInput: input };
+        }
+
+        if (evalResult.decision === 'deny') {
+          console.log(`[PermissionEval] DENY: ${toolName} - ${evalResult.reason}`);
+          ws.send({
+            type: 'claude-permission-auto-denied',
+            toolName,
+            reason: evalResult.reason,
+            sessionId: evalSessionId
+          });
+          return { behavior: 'deny', message: evalResult.reason };
+        }
+
+        // decision === 'ask_user' falls through to the user approval flow below
+        console.log(`[PermissionEval] ASK_USER: ${toolName} - ${evalResult.reason}`);
       }
 
       const requestId = createRequestId();

@@ -449,9 +449,9 @@ app.get('/api/internal/active-sessions', localhostOnly, (req, res) => {
 // Internal: Create a session and send initial message (for MCP)
 // This is a fire-and-forget endpoint - it starts the query and returns immediately
 app.post('/api/internal/sessions/create', localhostOnly, express.json(), async (req, res) => {
-    const { projectPath, message, sessionId, model } = req.body;
+    const { projectPath, message, sessionId, model, permissionPolicy } = req.body;
 
-    console.log('[MCP Internal] Create session request:', { projectPath, message: message?.substring(0, 50), sessionId, model });
+    console.log('[MCP Internal] Create session request:', { projectPath, message: message?.substring(0, 50), sessionId, model, permissionMode: permissionPolicy?.mode });
 
     if (!projectPath || !message) {
         return res.status(400).json({ error: 'projectPath and message are required' });
@@ -505,6 +505,8 @@ app.post('/api/internal/sessions/create', localhostOnly, express.json(), async (
                 const broadcastTypes = [
                     'claude-permission-request',
                     'claude-permission-cancelled',
+                    'claude-permission-auto-allowed',
+                    'claude-permission-auto-denied',
                     'session-created',
                     'claude-response',
                     'claude-complete',
@@ -528,6 +530,7 @@ app.post('/api/internal/sessions/create', localhostOnly, express.json(), async (
             sessionId: sessionId,
             resume: !!sessionId,
             model: model,
+            permissionPolicy: permissionPolicy || { mode: 'manual' },
             toolsSettings: {
                 allowedTools: [],
                 disallowedTools: [],
@@ -535,7 +538,7 @@ app.post('/api/internal/sessions/create', localhostOnly, express.json(), async (
             }
         };
 
-        console.log('[MCP Internal] Calling queryClaudeSDK with options:', { cwd: options.cwd, sessionId: options.sessionId, model: options.model });
+        console.log('[MCP Internal] Calling queryClaudeSDK with options:', { cwd: options.cwd, sessionId: options.sessionId, model: options.model, permissionMode: options.permissionPolicy?.mode });
 
         // Start the query in the background (don't await completion)
         queryClaudeSDK(message, options, minimalWriter)
