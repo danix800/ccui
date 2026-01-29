@@ -95,7 +95,15 @@
     "deleteProjectFailed": "Failed to delete project. Please try again.",
     "deleteProjectError": "Error deleting project. Please try again.",
     "createProjectFailed": "Failed to create project. Please try again.",
-    "createProjectError": "Error creating project. Please try again."
+    "createProjectError": "Error creating project. Please try again.",
+    "copiedName": "Project name copied",
+    "copiedPath": "Project path copied"
+  },
+  "contextMenu": {
+    "rename": "Rename",
+    "copyName": "Copy project name",
+    "copyPath": "Copy project path",
+    "delete": "Delete project"
   },
   "version": {
     "updateAvailable": "Update available"

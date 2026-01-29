@@ -99,6 +99,10 @@ function Sidebar({
   const [sessionDeleteConfirmation, setSessionDeleteConfirmation] = useState(null); // { projectName, sessionId, sessionTitle, provider }
   const [activeSessions, setActiveSessions] = useState({}); // { sessionId: { status, projectPath } }
 
+  // Context menu state
+  const [contextMenu, setContextMenu] = useState(null); // { project, x, y }
+  const [copyToast, setCopyToast] = useState(null); // { message } - for copy feedback
+
   // TaskMaster context
   const { setCurrentProject, mcpServerStatus } = useTaskMaster();
   const { tasksEnabled } = useTasksSettings();
@@ -284,6 +288,69 @@ function Sidebar({
 
   const isProjectStarred = (projectName) => {
     return starredProjects.has(projectName);
+  };
+
+  // Context menu handlers
+  const handleContextMenu = (e, project) => {
+    e.preventDefault();
+    e.stopPropagation();
+    // Don't show context menu for AI Master projects
+    if (isAIMasterProject(project)) return;
+    setContextMenu({
+      project,
+      x: e.clientX,
+      y: e.clientY
+    });
+  };
+
+  const closeContextMenu = () => {
+    setContextMenu(null);
+  };
+
+  // Close context menu when clicking outside
+  useEffect(() => {
+    if (contextMenu) {
+      const handleClickOutside = () => closeContextMenu();
+      document.addEventListener('click', handleClickOutside);
+      document.addEventListener('contextmenu', handleClickOutside);
+      return () => {
+        document.removeEventListener('click', handleClickOutside);
+        document.removeEventListener('contextmenu', handleClickOutside);
+      };
+    }
+  }, [contextMenu]);
+
+  // Copy to clipboard with toast feedback
+  const copyToClipboard = async (text, message) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyToast({ message });
+      setTimeout(() => setCopyToast(null), 2000);
+    } catch (error) {
+      console.error('Failed to copy:', error);
+    }
+  };
+
+  // Context menu item handlers
+  const handleContextMenuRename = (project) => {
+    closeContextMenu();
+    startEditing(project);
+  };
+
+  const handleContextMenuCopyName = (project) => {
+    closeContextMenu();
+    const name = project.displayName || project.name;
+    copyToClipboard(name, t('messages.copiedName'));
+  };
+
+  const handleContextMenuCopyPath = (project) => {
+    closeContextMenu();
+    copyToClipboard(project.fullPath, t('messages.copiedPath'));
+  };
+
+  const handleContextMenuDelete = (project) => {
+    closeContextMenu();
+    deleteProject(project);
   };
 
   // Helper function to get all sessions for a project (initial + additional)
@@ -631,6 +698,57 @@ function Sidebar({
               </Button>
             </div>
           </div>
+        </div>,
+        document.body
+      )}
+
+      {/* Project Context Menu */}
+      {contextMenu && ReactDOM.createPortal(
+        <div
+          className="fixed bg-card border border-border rounded-lg shadow-xl py-1 z-50 min-w-[160px]"
+          style={{
+            left: Math.min(contextMenu.x, window.innerWidth - 180),
+            top: Math.min(contextMenu.y, window.innerHeight - 200)
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            className="w-full px-3 py-2 text-sm text-left hover:bg-accent flex items-center gap-2"
+            onClick={() => handleContextMenuRename(contextMenu.project)}
+          >
+            <Edit3 className="w-4 h-4" />
+            {t('contextMenu.rename')}
+          </button>
+          <button
+            className="w-full px-3 py-2 text-sm text-left hover:bg-accent flex items-center gap-2"
+            onClick={() => handleContextMenuCopyName(contextMenu.project)}
+          >
+            <MessageSquare className="w-4 h-4" />
+            {t('contextMenu.copyName')}
+          </button>
+          <button
+            className="w-full px-3 py-2 text-sm text-left hover:bg-accent flex items-center gap-2"
+            onClick={() => handleContextMenuCopyPath(contextMenu.project)}
+          >
+            <Folder className="w-4 h-4" />
+            {t('contextMenu.copyPath')}
+          </button>
+          <div className="border-t border-border my-1" />
+          <button
+            className="w-full px-3 py-2 text-sm text-left hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400 flex items-center gap-2"
+            onClick={() => handleContextMenuDelete(contextMenu.project)}
+          >
+            <Trash2 className="w-4 h-4" />
+            {t('contextMenu.delete')}
+          </button>
+        </div>,
+        document.body
+      )}
+
+      {/* Copy Toast Notification */}
+      {copyToast && ReactDOM.createPortal(
+        <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 bg-foreground text-background px-4 py-2 rounded-lg shadow-lg text-sm z-50 animate-in fade-in slide-in-from-bottom-2">
+          {copyToast.message}
         </div>,
         document.body
       )}
@@ -1129,6 +1247,7 @@ function Sidebar({
                         }
                         toggleProject(project.name);
                       }}
+                      onContextMenu={(e) => handleContextMenu(e, project)}
                       onTouchEnd={handleTouchClick(() => {
                         if (selectedProject?.name !== project.name) {
                           handleProjectSelect(project);
@@ -1243,32 +1362,7 @@ function Sidebar({
                               )} />
                             </div>
                             )}
-                            {/* Edit button - hidden for AI Master */}
-                            {!isAIMaster && (
-                            <div
-                              className="w-6 h-6 opacity-0 group-hover:opacity-100 transition-all duration-200 hover:bg-accent flex items-center justify-center rounded cursor-pointer touch:opacity-100"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                startEditing(project);
-                              }}
-                              title={t('tooltips.renameProject')}
-                            >
-                              <Edit3 className="w-3 h-3" />
-                            </div>
-                            )}
-                            {/* Delete button - hidden for AI Master */}
-                            {!isAIMaster && (
-                            <div
-                                className="w-6 h-6 opacity-0 group-hover:opacity-100 transition-all duration-200 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center justify-center rounded cursor-pointer touch:opacity-100"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  deleteProject(project);
-                                }}
-                                title={t('tooltips.deleteProject')}
-                              >
-                                <Trash2 className="w-3 h-3 text-red-600 dark:text-red-400" />
-                              </div>
-                            )}
+                            {/* Edit and Delete moved to context menu (right-click) */}
                             {isExpanded ? (
                               <ChevronDown className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />
                             ) : (

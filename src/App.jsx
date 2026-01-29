@@ -69,7 +69,9 @@ function AppContent() {
   const [autoScrollToBottom, setAutoScrollToBottom] = useLocalStorage('autoScrollToBottom', true);
   const [sendByCtrlEnter, setSendByCtrlEnter] = useLocalStorage('sendByCtrlEnter', false);
   const [sidebarVisible, setSidebarVisible] = useLocalStorage('sidebarVisible', true);
+  const [sidebarWidth, setSidebarWidth] = useLocalStorage('sidebarWidth', 320);
   const [enableNotifications, setEnableNotifications] = useLocalStorage('enableNotifications', true);
+  const [isResizing, setIsResizing] = useState(false);
   // Session Protection System: Track sessions with active conversations to prevent
   // automatic project updates from interrupting ongoing chats. When a user sends
   // a message, the session is marked as "active" and project updates are paused
@@ -704,6 +706,46 @@ function AppContent() {
     }
   }, []);
 
+  // Sidebar resize handlers
+  const SIDEBAR_MIN_WIDTH = 200;
+  const SIDEBAR_MAX_WIDTH = 600;
+  const SIDEBAR_DEFAULT_WIDTH = 320;
+
+  const handleResizeStart = useCallback((e) => {
+    e.preventDefault();
+    setIsResizing(true);
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+  }, []);
+
+  const handleResizeMove = useCallback((e) => {
+    if (!isResizing) return;
+    const newWidth = Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, e.clientX));
+    setSidebarWidth(newWidth);
+  }, [isResizing, setSidebarWidth]);
+
+  const handleResizeEnd = useCallback(() => {
+    setIsResizing(false);
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+  }, []);
+
+  const handleResizeDoubleClick = useCallback(() => {
+    setSidebarWidth(SIDEBAR_DEFAULT_WIDTH);
+  }, [setSidebarWidth]);
+
+  // Add/remove mouse event listeners for resize
+  useEffect(() => {
+    if (isResizing) {
+      window.addEventListener('mousemove', handleResizeMove);
+      window.addEventListener('mouseup', handleResizeEnd);
+      return () => {
+        window.removeEventListener('mousemove', handleResizeMove);
+        window.removeEventListener('mouseup', handleResizeEnd);
+      };
+    }
+  }, [isResizing, handleResizeMove, handleResizeEnd]);
+
   // Version Upgrade Modal Component
   const VersionUpgradeModal = () => {
     const { t } = useTranslation('common');
@@ -905,81 +947,97 @@ function AppContent() {
     <div className="fixed inset-0 flex bg-background">
       {/* Fixed Desktop Sidebar */}
       {!isMobile && (
-        <div
-          className={`h-full flex-shrink-0 border-r border-border bg-card transition-all duration-300 ${
-            sidebarVisible ? 'w-80' : 'w-14'
-          }`}
-        >
-          <div className="h-full overflow-hidden">
-            {sidebarVisible ? (
-              <Sidebar
-                projects={projects}
-                selectedProject={selectedProject}
-                selectedSession={selectedSession}
-                onProjectSelect={handleProjectSelect}
-                onSessionSelect={handleSessionSelect}
-                onNewSession={handleNewSession}
-                onSessionDelete={handleSessionDelete}
-                onProjectDelete={handleProjectDelete}
-                isLoading={isLoadingProjects}
-                loadingProgress={loadingProgress}
-                onRefresh={handleSidebarRefresh}
-                onShowSettings={() => setShowSettings(true)}
-                updateAvailable={updateAvailable}
-                latestVersion={latestVersion}
-                currentVersion={currentVersion}
-                releaseInfo={releaseInfo}
-                onShowVersionModal={() => setShowVersionModal(true)}
-                isPWA={isPWA}
-                isMobile={isMobile}
-                onToggleSidebar={() => setSidebarVisible(false)}
-              />
-            ) : (
-              /* Collapsed Sidebar */
-              <div className="h-full flex flex-col items-center py-4 gap-4">
-                {/* Expand Button */}
-                <button
-                  onClick={() => setSidebarVisible(true)}
-                  className="p-2 hover:bg-accent rounded-md transition-colors duration-200 group"
-                  aria-label={t('versionUpdate.ariaLabels.showSidebar')}
-                  title={t('versionUpdate.ariaLabels.showSidebar')}
-                >
-                  <svg
-                    className="w-5 h-5 text-foreground group-hover:scale-110 transition-transform"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 5l7 7-7 7M5 5l7 7-7 7" />
-                  </svg>
-                </button>
-
-                {/* Settings Icon */}
-                <button
-                  onClick={() => setShowSettings(true)}
-                  className="p-2 hover:bg-accent rounded-md transition-colors duration-200"
-                  aria-label={t('versionUpdate.ariaLabels.settings')}
-                  title={t('versionUpdate.ariaLabels.settings')}
-                >
-                  <SettingsIcon className="w-5 h-5 text-muted-foreground hover:text-foreground transition-colors" />
-                </button>
-
-                {/* Update Indicator */}
-                {updateAvailable && (
+        <>
+          <div
+            className={`h-full flex-shrink-0 border-r border-border bg-card ${
+              isResizing ? '' : 'transition-all duration-300'
+            }`}
+            style={{ width: sidebarVisible ? `${sidebarWidth}px` : '56px' }}
+          >
+            <div className="h-full overflow-hidden">
+              {sidebarVisible ? (
+                <Sidebar
+                  projects={projects}
+                  selectedProject={selectedProject}
+                  selectedSession={selectedSession}
+                  onProjectSelect={handleProjectSelect}
+                  onSessionSelect={handleSessionSelect}
+                  onNewSession={handleNewSession}
+                  onSessionDelete={handleSessionDelete}
+                  onProjectDelete={handleProjectDelete}
+                  isLoading={isLoadingProjects}
+                  loadingProgress={loadingProgress}
+                  onRefresh={handleSidebarRefresh}
+                  onShowSettings={() => setShowSettings(true)}
+                  updateAvailable={updateAvailable}
+                  latestVersion={latestVersion}
+                  currentVersion={currentVersion}
+                  releaseInfo={releaseInfo}
+                  onShowVersionModal={() => setShowVersionModal(true)}
+                  isPWA={isPWA}
+                  isMobile={isMobile}
+                  onToggleSidebar={() => setSidebarVisible(false)}
+                />
+              ) : (
+                /* Collapsed Sidebar */
+                <div className="h-full flex flex-col items-center py-4 gap-4">
+                  {/* Expand Button */}
                   <button
-                    onClick={() => setShowVersionModal(true)}
-                    className="relative p-2 hover:bg-accent rounded-md transition-colors duration-200"
-                    aria-label={t('versionUpdate.ariaLabels.updateAvailable')}
-                    title={t('versionUpdate.ariaLabels.updateAvailable')}
+                    onClick={() => setSidebarVisible(true)}
+                    className="p-2 hover:bg-accent rounded-md transition-colors duration-200 group"
+                    aria-label={t('versionUpdate.ariaLabels.showSidebar')}
+                    title={t('versionUpdate.ariaLabels.showSidebar')}
                   >
-                    <Sparkles className="w-5 h-5 text-blue-500" />
-                    <span className="absolute top-1 right-1 w-2 h-2 bg-blue-500 rounded-full animate-pulse" />
+                    <svg
+                      className="w-5 h-5 text-foreground group-hover:scale-110 transition-transform"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+                    </svg>
                   </button>
+
+                  {/* Settings Icon */}
+                  <button
+                    onClick={() => setShowSettings(true)}
+                    className="p-2 hover:bg-accent rounded-md transition-colors duration-200"
+                    aria-label={t('versionUpdate.ariaLabels.settings')}
+                    title={t('versionUpdate.ariaLabels.settings')}
+                  >
+                    <SettingsIcon className="w-5 h-5 text-muted-foreground hover:text-foreground transition-colors" />
+                  </button>
+
+                  {/* Update Indicator */}
+                  {updateAvailable && (
+                    <button
+                      onClick={() => setShowVersionModal(true)}
+                      className="relative p-2 hover:bg-accent rounded-md transition-colors duration-200"
+                      aria-label={t('versionUpdate.ariaLabels.updateAvailable')}
+                      title={t('versionUpdate.ariaLabels.updateAvailable')}
+                    >
+                      <Sparkles className="w-5 h-5 text-blue-500" />
+                      <span className="absolute top-1 right-1 w-2 h-2 bg-blue-500 rounded-full animate-pulse" />
+                    </button>
                 )}
               </div>
             )}
           </div>
         </div>
+        {/* Sidebar Resize Handle */}
+        {sidebarVisible && (
+          <div
+            className={`h-full w-1 cursor-col-resize flex-shrink-0 group ${
+              isResizing ? 'bg-primary' : 'hover:bg-primary/50'
+            }`}
+            onMouseDown={handleResizeStart}
+            onDoubleClick={handleResizeDoubleClick}
+            title="拖动调整宽度，双击重置"
+          >
+            <div className={`h-full w-full ${isResizing ? '' : 'group-hover:bg-primary/30'}`} />
+          </div>
+        )}
+        </>
       )}
 
       {/* Mobile Sidebar Overlay */}
