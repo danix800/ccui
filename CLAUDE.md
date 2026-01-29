@@ -107,6 +107,28 @@ npm run worktree:remove <name>
 git branch -d feature/<name>    # Delete the associated branch
 ```
 
+### Merging Worktree Back to Main
+
+**IMPORTANT**: Use rebase to maintain linear history. Do NOT use regular merge.
+
+```bash
+# 1. In the worktree, rebase onto latest main
+cd .worktrees/<name>
+git rebase main
+
+# 2. Go back to main directory
+cd ../..  # or the main project root
+
+# 3. Fast-forward merge (will fail if not rebased)
+git merge --ff-only feature/<name>
+
+# 4. Clean up worktree and branch
+npm run worktree:remove <name>
+git branch -d feature/<name>
+```
+
+**Why rebase?** Regular `git merge` creates unnecessary merge commits that make the history look forked even when it's actually linear. Using `rebase` + `--ff-only` keeps the git history clean and readable.
+
 ### Server State File
 
 Each worktree maintains a `.dev-server.json` file containing:
