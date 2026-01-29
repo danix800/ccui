@@ -162,11 +162,9 @@ function AppContent() {
   useEffect(() => {
     const fetchSessionStatuses = async () => {
       try {
-        console.log('[App] Fetching session statuses...');
         const response = await api.activeSessions();
         if (response.ok) {
           const data = await response.json();
-          console.log('[App] Active sessions data:', data);
           // Convert array to map by sessionId
           const statusMap = {};
           data.sessions.forEach(session => {
@@ -179,10 +177,27 @@ function AppContent() {
               };
             }
           });
-          console.log('[App] Session status map:', statusMap);
-          setSessionStatuses(statusMap);
-        } else {
-          console.error('[App] Failed to fetch session statuses:', response.status);
+          // Only update state if the data has actually changed
+          setSessionStatuses(prev => {
+            // Quick check: if session count differs, definitely changed
+            const prevKeys = Object.keys(prev);
+            const newKeys = Object.keys(statusMap);
+            if (prevKeys.length !== newKeys.length) {
+              return statusMap;
+            }
+            // Check if any session status actually changed
+            for (const key of newKeys) {
+              const prevSession = prev[key];
+              const newSession = statusMap[key];
+              if (!prevSession ||
+                  prevSession.status !== newSession.status ||
+                  prevSession.lastUserInput !== newSession.lastUserInput) {
+                return statusMap;
+              }
+            }
+            // No changes, return previous reference to prevent re-render
+            return prev;
+          });
         }
       } catch (error) {
         console.error('[App] Failed to fetch session statuses:', error);

@@ -55,7 +55,6 @@ function useBrowserNotification({ selectedSession, sessionStatuses, enabled = tr
   useEffect(() => {
     const handleVisibilityChange = () => {
       isBackgroundRef.current = document.hidden;
-      console.log('[Notification] Visibility changed:', { isBackground: document.hidden });
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -90,58 +89,41 @@ function useBrowserNotification({ selectedSession, sessionStatuses, enabled = tr
 
   // Monitor status changes and send notifications
   useEffect(() => {
-    console.log('[Notification] Hook triggered', {
-      enabled,
-      permission,
-      sessionStatusesCount: Object.keys(sessionStatuses || {}).length,
-      previousStatusesCount: Object.keys(previousStatusesRef.current || {}).length
-    });
-
     if (!enabled || permission !== 'granted' || !sessionStatuses) {
-      console.log('[Notification] Early return:', { enabled, permission, hasStatuses: !!sessionStatuses });
       return;
     }
 
     // Check for status changes
+    let hasChanges = false;
+    const newPreviousStatuses = {};
+
     Object.entries(sessionStatuses).forEach(([sessionId, sessionInfo]) => {
       const currentStatus = sessionInfo?.status;
-      const previousStatus = previousStatusesRef.current[sessionId]?.status;
+      const previousStatus = previousStatusesRef.current[sessionId];
 
-      console.log('[Notification] Checking session:', {
-        sessionId: sessionId.slice(0, 8),
-        currentStatus,
-        previousStatus,
-        isIdle: currentStatus === SESSION_STATUS.IDLE
-      });
+      // Store the status string, not the object reference
+      newPreviousStatuses[sessionId] = currentStatus;
 
-      // Skip if no change
+      // Skip if no change (compare strings, not objects)
       if (!currentStatus || currentStatus === previousStatus) {
         return;
       }
 
-      // Log all status transitions for debugging
-      console.log('[Notification] Status changed:', {
-        sessionId: sessionId.slice(0, 8),
-        from: previousStatus || 'initial',
-        to: currentStatus
-      });
+      hasChanges = true;
 
       // Skip if transitioning TO idle (but allow transitions FROM idle to other states)
       if (currentStatus === SESSION_STATUS.IDLE) {
-        console.log('[Notification] Skipping - transitioning to IDLE');
         return;
       }
 
       // Check if this status change should trigger a notification
       const notificationConfig = NOTIFICATION_CONFIG.triggers[currentStatus];
       if (!notificationConfig) {
-        console.log('[Notification] No config for status:', currentStatus);
         return;
       }
 
       // Check if we should notify based on background state
       if (notificationConfig.requiresBackground && !isBackgroundRef.current) {
-        console.log('[Notification] Skipping - requires background but page is active');
         return;
       }
 
@@ -149,10 +131,6 @@ function useBrowserNotification({ selectedSession, sessionStatuses, enabled = tr
       const lastNotificationTime = lastNotificationTimeRef.current[sessionId] || 0;
       const now = Date.now();
       if (now - lastNotificationTime < NOTIFICATION_CONFIG.cooldownMs) {
-        console.log('[Notification] Skipping - cooldown period', {
-          timeSinceLastNotification: now - lastNotificationTime,
-          cooldownMs: NOTIFICATION_CONFIG.cooldownMs
-        });
         return;
       }
 
@@ -183,28 +161,18 @@ function useBrowserNotification({ selectedSession, sessionStatuses, enabled = tr
 
       // Create and show notification
       try {
-        console.log('[Notification] Creating notification for session:', {
-          sessionId: sessionId.slice(0, 8),
-          status: currentStatus,
-          sessionName,
-          lastUserInput: truncatedInput,
-          isBackground: isBackgroundRef.current
-        });
-
         const notification = new Notification(
           `${notificationConfig.icon} ${notificationConfig.title}`,
           {
             body: notificationBody,
-            icon: '/icon-192x192.png', // Use app icon if available
+            icon: '/icon-192x192.png',
             badge: '/icon-192x192.png',
-            tag: `session-${sessionId}`, // Prevents duplicate notifications
+            tag: `session-${sessionId}`,
             requireInteraction: currentStatus === SESSION_STATUS.WAITING_INPUT ||
                                currentStatus === SESSION_STATUS.FAILED,
             silent: false,
           }
         );
-
-        console.log('[Notification] Notification created successfully');
 
         // Handle notification click - focus the window and navigate to session
         notification.onclick = () => {
@@ -231,8 +199,9 @@ function useBrowserNotification({ selectedSession, sessionStatuses, enabled = tr
       }
     });
 
-    // Update previous statuses
-    previousStatusesRef.current = { ...sessionStatuses };
+    // Only update previous statuses if we processed everything
+    // Store only status strings, not object references, to prevent infinite loops
+    previousStatusesRef.current = newPreviousStatuses;
   }, [sessionStatuses, selectedSession, enabled, permission]);
 
   return {

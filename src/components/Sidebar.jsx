@@ -173,29 +173,57 @@ function Sidebar({
     return () => clearInterval(timer);
   }, []);
 
+  // Ref to track previous project names for stable comparison
+  const prevProjectNamesRef = useRef(null);
+
   // Clear additional sessions when projects list changes (e.g., after refresh)
   useEffect(() => {
-    setAdditionalSessions({});
-    setInitialSessionsLoaded(new Set());
+    // Create a stable identifier for current projects
+    const currentProjectNames = projects.map(p => p.name).sort().join(',');
+
+    // Only reset if projects actually changed (not just reference)
+    if (prevProjectNamesRef.current !== null && prevProjectNamesRef.current !== currentProjectNames) {
+      setAdditionalSessions({});
+      setInitialSessionsLoaded(new Set());
+    }
+
+    prevProjectNamesRef.current = currentProjectNames;
   }, [projects]);
 
   // Auto-expand project folder when a session is selected
   useEffect(() => {
     if (selectedSession && selectedProject) {
-      setExpandedProjects(prev => new Set([...prev, selectedProject.name]));
+      setExpandedProjects(prev => {
+        // Only create a new Set if the project is not already expanded
+        if (prev.has(selectedProject.name)) {
+          return prev; // Return same reference to avoid re-render
+        }
+        return new Set([...prev, selectedProject.name]);
+      });
     }
-  }, [selectedSession, selectedProject]);
+  }, [selectedSession?.id, selectedProject?.name]); // Use stable properties instead of objects
 
   // Mark sessions as loaded when projects come in
   useEffect(() => {
     if (projects.length > 0 && !isLoading) {
-      const newLoaded = new Set();
-      projects.forEach(project => {
-        if (project.sessions && project.sessions.length >= 0) {
-          newLoaded.add(project.name);
+      setInitialSessionsLoaded(prev => {
+        // Build list of project names that should be marked as loaded
+        const projectNamesToAdd = [];
+        projects.forEach(project => {
+          if (project.sessions && project.sessions.length >= 0 && !prev.has(project.name)) {
+            projectNamesToAdd.push(project.name);
+          }
+        });
+
+        // Only create new Set if there are new projects to add
+        if (projectNamesToAdd.length === 0) {
+          return prev; // Return same reference to avoid re-render
         }
+
+        const newLoaded = new Set(prev);
+        projectNamesToAdd.forEach(name => newLoaded.add(name));
+        return newLoaded;
       });
-      setInitialSessionsLoaded(newLoaded);
     }
   }, [projects, isLoading]);
 
