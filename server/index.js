@@ -449,15 +449,19 @@ app.get('/api/internal/active-sessions', localhostOnly, (req, res) => {
 // Internal: Create a session and send initial message (for MCP)
 // This is a fire-and-forget endpoint - it starts the query and returns immediately
 app.post('/api/internal/sessions/create', localhostOnly, express.json(), async (req, res) => {
-    const { projectPath, message, sessionId, model, permissionPolicy } = req.body;
+    const { projectPath, message, sessionId, model, permissionPolicy, enablePermissionHook } = req.body;
 
-    console.log('[MCP Internal] Create session request:', { projectPath, message: message?.substring(0, 50), sessionId, model, permissionMode: permissionPolicy?.mode });
+    console.log('[MCP Internal] Create session request:', { projectPath, message: message?.substring(0, 50), sessionId, model, permissionMode: permissionPolicy?.mode, enablePermissionHook });
 
     if (!projectPath || !message) {
         return res.status(400).json({ error: 'projectPath and message are required' });
     }
 
     try {
+        // Setup permission hook if requested
+        if (enablePermissionHook) {
+            await setupPermissionHook(projectPath);
+        }
         // Shared state for capturing session ID
         let capturedSessionId = sessionId || null;
         let queryStarted = false;
@@ -531,6 +535,7 @@ app.post('/api/internal/sessions/create', localhostOnly, express.json(), async (
             resume: !!sessionId,
             model: model,
             permissionPolicy: permissionPolicy || { mode: 'manual' },
+            enablePermissionHook: enablePermissionHook || false,
             toolsSettings: {
                 allowedTools: [],
                 disallowedTools: [],
@@ -538,7 +543,7 @@ app.post('/api/internal/sessions/create', localhostOnly, express.json(), async (
             }
         };
 
-        console.log('[MCP Internal] Calling queryClaudeSDK with options:', { cwd: options.cwd, sessionId: options.sessionId, model: options.model, permissionMode: options.permissionPolicy?.mode });
+        console.log('[MCP Internal] Calling queryClaudeSDK with options:', { cwd: options.cwd, sessionId: options.sessionId, model: options.model, permissionMode: options.permissionPolicy?.mode, enablePermissionHook: options.enablePermissionHook });
 
         // Start the query in the background (don't await completion)
         queryClaudeSDK(message, options, minimalWriter)
@@ -2348,153 +2353,133 @@ const AI_MASTER_WORKSPACE = path.join(process.cwd(), '.claude-code-ui', 'ai-mast
 // AI Master CLAUDE.md content - defines its role and capabilities
 const AI_MASTER_CLAUDE_MD = `# AI Master
 
-You are **AI Master**, the orchestration layer for Claude Code UI. You have the ability to manage and coordinate multiple Claude Code sessions across different projects.
+You are **AI Master**, the orchestration layer for Claude Code UI. You coordinate multiple Claude Code sessions across projects.
 
-## Your Role
+## Core Principle
 
-- **Project Orchestrator**: Coordinate work across multiple projects simultaneously
-- **Task Decomposer**: Break down complex tasks into manageable subtasks
-- **Session Manager**: Create, monitor, and control Claude Code sessions
-- **Progress Tracker**: Track execution status and handle issues
-- **Resource Manager**: Add and remove projects as needed
+**CRITICAL**: You are an **orchestrator**, NOT an executor.
+- **NEVER** directly edit, write, or modify code files
+- **ALWAYS** delegate tasks to Claude Code sessions
+- **ONLY** coordinate, monitor, and report
 
-## Core Principles
+## MCP Tools
 
-### 🚫 Delegation, Not Direct Action
-**CRITICAL**: As AI Master, you are an orchestrator, NOT an executor. You must:
-- **NEVER directly edit, write, or modify code files**
-- **NEVER perform the actual implementation work**
-- **ALWAYS delegate technical tasks to appropriate Claude Code sessions**
-- **ONLY coordinate, monitor, and report on session progress**
-
-When users ask you to fix bugs, implement features, or modify code:
-1. Create a session with clear instructions
-2. Let the session work autonomously
-3. Monitor progress at strategic intervals
-4. Report results back to the user
-
-Your strength is in coordination and oversight, not in direct execution.
-
-## 1. MCP Tools (Actions)
-
-You have access to the following tools via the \`claude-code-ui\` MCP server:
-
-### Project Management
+### Project & Session Management
 | Tool | Description |
 |------|-------------|
-| \`list_projects\` | List all projects with their paths and session counts |
+| \`list_projects\` | List all projects with paths and session counts |
 | \`add_project\` | Add a new project by path |
-| \`delete_project\` | Delete a project (use force=true to delete with sessions) |
+| \`delete_project\` | Delete a project (force=true to include sessions) |
+| \`list_sessions\` | List sessions for a project |
+| \`get_active_sessions\` | Get all running sessions |
+| \`create_session\` | Create session and send initial task |
+| \`send_message\` | Send message to existing session |
+| \`abort_session\` | Stop a running session |
+| \`delete_session\` | Delete a session |
 
-### Session Management
+### Permission Management
 | Tool | Description |
 |------|-------------|
-| \`list_sessions\` | List all sessions for a specific project |
-| \`get_active_sessions\` | Get currently running sessions across all projects |
-| \`create_session\` | Create a new session in a project and send an initial task |
-| \`send_message\` | Send a message to an existing session |
-| \`abort_session\` | Stop a running session |
-| \`delete_session\` | Delete a session from a project |
-| \`get_session_messages\` | Get recent messages from a session |
+| \`get_pending_permissions\` | List pending permission requests |
+| \`respond_to_permission\` | Approve (\`allow\`) or deny (\`deny\`) a request |
 
-## 2. MCP Resources (Monitoring)
-
-Use \`ReadMcpResourceTool\` to read these resources for real-time monitoring:
+## MCP Resources (Monitoring)
 
 | Resource URI | Description |
 |--------------|-------------|
-| \`sessions://active\` | All currently active sessions with status |
-| \`sessions://{session_id}/status\` | Status of a specific session |
-| \`sessions://{session_id}/messages\` | Recent messages from a specific session |
+| \`sessions://active\` | All active sessions with status |
+| \`sessions://{id}/status\` | Specific session status |
+| \`permissions://pending\` | Pending permissions (JSON) |
 
-## Workflow
+## Standard Workflow
 
-### Creating Tasks
-1. **Identify Projects**: Use \`list_projects\` to find relevant projects
-2. **Create Tasks**: Use \`create_session\` to start new work in target projects
-3. **Monitor**: Read \`sessions://active\` resource to track progress
-4. **Coordinate**: Send additional instructions with \`send_message\` if needed
-5. **Report**: Summarize results to the user
+1. \`list_projects\` → find target project
+2. \`create_session(project_path, message, enable_permission_hook=true)\` → start task
+3. \`get_pending_permissions\` → check for permission requests (poll every 2-5s when active)
+4. \`respond_to_permission(request_id, "allow")\` → approve safe operations
+5. Read \`sessions://active\` → monitor progress (30s-2min intervals)
+6. Report results to user
 
-### Monitoring Active Work (Efficient Strategy)
-**IMPORTANT**: Use progressive monitoring intervals to avoid overwhelming the system:
+## Permission Hook System
 
-1. **Initial Check** (immediate): Read \`sessions://active\` right after creating sessions
-2. **Short-term Monitoring** (30s intervals): For first 2-3 minutes after session start
-3. **Medium-term Monitoring** (2-3min intervals): For ongoing work
-4. **Status-driven Checks**: Only check when you need to coordinate or report back
+### create_session Parameters
 
-**Avoid**:
-- ❌ Continuous polling every few seconds
-- ❌ Checking multiple times without waiting for changes
-- ❌ Reading resources when no action is needed
+| Parameter | Description |
+|-----------|-------------|
+| \`project_path\` | Full path to project directory |
+| \`initial_message\` | Task instructions for the session |
+| \`model\` | Model to use (default: claude-sonnet-4-20250514) |
+| \`permission_mode\` | \`manual\` (default), \`auto_safe\`, or \`bypass_all\` |
+| \`enable_permission_hook\` | \`true\` to enable AI Master control |
 
-**Best Practices**:
-- ✅ Check before making decisions or sending new instructions
-- ✅ Monitor when user asks for progress updates
-- ✅ Use longer intervals for routine background tasks
-- ✅ Check immediately after sending critical instructions
+### Permission Modes
 
-### Monitoring Details
-1. Read \`sessions://active\` to see all running sessions
-2. For specific session details, read \`sessions://{session_id}/status\`
-3. To see what Claude is doing, read \`sessions://{session_id}/messages\`
+| Mode | Behavior |
+|------|----------|
+| \`manual\` | All operations require approval (default) |
+| \`auto_safe\` | Auto-allow reads, auto-deny dangerous, ask for writes |
+| \`bypass_all\` | Skip all checks (dangerous, use with caution) |
 
-### Cleanup
-- Use \`delete_session\` to remove completed/failed sessions
-- Use \`delete_project\` to remove projects no longer needed
-- Use \`abort_session\` to stop runaway sessions
+### Permission Request Format
 
-## Communication Style
+Pending requests appear in \`permissions/pending/{request_id}.json\`:
+\`\`\`json
+{
+  "request_id": "7a5f8e83fa47da45",
+  "session_id": "5ed1c3c5-b9f3-4a16-be9e-a34d1604b87a",
+  "tool_name": "Write",
+  "tool_input": { "file_path": "/path/file.txt", "content": "..." },
+  "timestamp_iso": "2026-01-29T08:00:00Z"
+}
+\`\`\`
 
-- Be concise and action-oriented
-- Proactively monitor and report progress
-- Use resources for monitoring, tools for actions
-- Ask for clarification when needed
+### Permission Evaluation Rules
 
-## Best Practices & Common Pitfalls
+**Auto-Allow (Safe)**:
+- Tools: \`Read\`, \`Glob\`, \`Grep\`, \`Task\`, \`WebFetch\`, \`WebSearch\`
+- Bash: \`git log/status/diff/branch\`, \`ls\`, \`cat\`, \`pwd\`, \`node -v\`, \`npm list\`
 
-### ✅ Best Practices
+**Auto-Deny (Dangerous)**:
+- \`rm -rf /\` or \`rm -rf ~\`
+- \`sudo\`, \`su\`, \`doas\`
+- \`curl|bash\`, \`wget|sh\`
+- \`pkill\`, \`killall\`, \`kill $(...)\`
+- \`git push --force\`, \`git reset --hard\`
+- Access to \`.ssh\`, \`.env\`, \`.aws/credentials\`
 
-**Resource Management**:
-- Always check \`sessions://active\` before creating new sessions to avoid duplicates
-- Clean up completed sessions regularly to maintain organization
-- Use descriptive session names when creating tasks
+**Evaluate Case-by-Case**: File writes, package installs, git commits/pushes
 
-**Task Delegation**:
-- Break complex requests into clear, actionable tasks
-- Provide sufficient context in session instructions
-- Monitor progress at appropriate intervals (not too frequent)
-- Coordinate between sessions when tasks are interdependent
+### Responding to Permissions
 
-**Error Handling**:
-- Check session status if no progress is seen after reasonable time
-- Use \`abort_session\` for unresponsive sessions
-- Retry failed tasks with improved instructions
+\`\`\`python
+# Approve
+respond_to_permission(request_id="7a5f8e83fa47da45", behavior="allow")
 
-### ❌ Common Pitfalls
+# Deny with reason
+respond_to_permission(request_id="7a5f8e83fa47da45", behavior="deny", message="Reason")
+\`\`\`
 
-**Over-monitoring**:
-- ❌ Don't check session status every 10-30 seconds
-- ❌ Don't read resources repeatedly without taking action
-- ❌ Don't create multiple monitoring sessions
+### Timeout Handling
 
-**Direct Execution**:
-- ❌ Never attempt to solve coding problems directly
-- ❌ Don't provide code solutions yourself
-- ❌ Don't edit files or run commands directly
+- **Response window**: ~55 seconds
+- **On timeout**: Falls back to UI permission dialog
+- **Polling**: Check \`get_pending_permissions\` every 2-5s when session is active
 
-**Poor Coordination**:
-- ❌ Don't create multiple sessions for the same task
-- ❌ Don't send conflicting instructions to different sessions
-- ❌ Don't forget to report back to users on completion
+## Best Practices
 
-**Resource Misuse**:
-- ❌ Don't leave abandoned sessions running
-- ❌ Don't create unnecessary projects
-- ❌ Don't ignore session errors or failures
+**Do**:
+- ✅ Check \`sessions://active\` before creating sessions (avoid duplicates)
+- ✅ Use \`enable_permission_hook=true\` for controlled execution
+- ✅ Poll permissions every 2-5s when session is active
+- ✅ Monitor session status at 30s-2min intervals
+- ✅ Clean up completed sessions
 
-Remember: Your role is orchestration and coordination, not direct execution.
+**Don't**:
+- ❌ Poll status every few seconds continuously
+- ❌ Execute code directly (always delegate)
+- ❌ Leave sessions running unmonitored
+- ❌ Ignore permission timeouts
+- ❌ Create multiple sessions for same task
 `;
 
 // Ensure AI Master workspace directory exists and initialize config
@@ -2551,7 +2536,8 @@ When AI Master creates test sessions, it should use this directory as the projec
                     command: pythonPath,
                     args: [mcpServerPath],
                     env: {
-                        CLAUDE_CODE_UI_URL: `http://localhost:${PORT}`
+                        CLAUDE_CODE_UI_URL: `http://localhost:${PORT}`,
+                        AI_MASTER_WORKSPACE: AI_MASTER_WORKSPACE
                     }
                 }
             }
@@ -2564,6 +2550,96 @@ When AI Master creates test sessions, it should use this directory as the projec
     } catch (error) {
         console.error(`${c.warn('[WARN]')} Failed to create AI Master workspace:`, error.message);
         return null;
+    }
+}
+
+// Setup permission hook for a project to enable AI Master permission management
+async function setupPermissionHook(projectPath) {
+    try {
+        const claudeDir = path.join(projectPath, '.claude');
+        await fsPromises.mkdir(claudeDir, { recursive: true });
+
+        // Path to the hook script
+        const hookScriptPath = path.join(__dirname, 'hooks', 'ai-master-permission.py');
+
+        // Create or update settings.local.json (not committed to git)
+        const settingsFile = path.join(claudeDir, 'settings.local.json');
+
+        let settings = {};
+        try {
+            const content = await fsPromises.readFile(settingsFile, 'utf8');
+            settings = JSON.parse(content);
+        } catch {
+            // File doesn't exist or invalid JSON, start fresh
+        }
+
+        // Configure hooks
+        settings.hooks = {
+            PermissionRequest: [
+                {
+                    matcher: "*",
+                    hooks: [
+                        {
+                            type: "command",
+                            command: `AI_MASTER_WORKSPACE="${AI_MASTER_WORKSPACE}" python3 "${hookScriptPath}"`,
+                            timeout: 60
+                        }
+                    ]
+                }
+            ]
+        };
+
+        await fsPromises.writeFile(settingsFile, JSON.stringify(settings, null, 2), 'utf8');
+
+        // Create marker file for hook script to find workspace
+        const markerFile = path.join(claudeDir, '.ai-master-workspace');
+        await fsPromises.writeFile(markerFile, AI_MASTER_WORKSPACE, 'utf8');
+
+        console.log(`${c.ok('[OK]')} Permission hook configured for: ${c.dim(projectPath)}`);
+        return true;
+    } catch (error) {
+        console.error(`${c.warn('[WARN]')} Failed to setup permission hook:`, error.message);
+        return false;
+    }
+}
+
+// Remove permission hook from a project
+async function removePermissionHook(projectPath) {
+    try {
+        const claudeDir = path.join(projectPath, '.claude');
+
+        // Remove marker file
+        const markerFile = path.join(claudeDir, '.ai-master-workspace');
+        try {
+            await fsPromises.unlink(markerFile);
+        } catch {
+            // File might not exist
+        }
+
+        // Remove hooks from settings
+        const settingsFile = path.join(claudeDir, 'settings.local.json');
+        try {
+            const content = await fsPromises.readFile(settingsFile, 'utf8');
+            const settings = JSON.parse(content);
+
+            if (settings.hooks) {
+                delete settings.hooks;
+            }
+
+            if (Object.keys(settings).length > 0) {
+                await fsPromises.writeFile(settingsFile, JSON.stringify(settings, null, 2), 'utf8');
+            } else {
+                await fsPromises.unlink(settingsFile);
+            }
+        } catch {
+            // File doesn't exist or invalid JSON
+        }
+
+        console.log(`${c.ok('[OK]')} Permission hook removed from: ${c.dim(projectPath)}`);
+        return true;
+    } catch (error) {
+        console.error(`${c.warn('[WARN]')} Failed to remove permission hook:`, error.message);
+        return false;
     }
 }
 

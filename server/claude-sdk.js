@@ -272,6 +272,142 @@ function resolveToolApproval(requestId, decision) {
   }
 }
 
+// AI Master workspace for file-based permission hooks
+const AI_MASTER_WORKSPACE = path.join(process.cwd(), '.claude-code-ui', 'ai-master');
+
+// File-based permission timeout (slightly less than hook timeout)
+const FILE_PERMISSION_TIMEOUT_MS = parseInt(process.env.FILE_PERMISSION_TIMEOUT_MS, 10) || 55000;
+const FILE_PERMISSION_POLL_INTERVAL_MS = 500;
+
+/**
+ * Generate a unique request ID for file-based permissions
+ */
+function generateFileRequestId(sessionId, toolUseId) {
+  const combined = `${sessionId || 'unknown'}_${toolUseId || Date.now()}`;
+  return crypto.createHash('sha256').update(combined).digest('hex').slice(0, 16);
+}
+
+/**
+ * Write a pending permission request to the file system
+ */
+async function writePendingPermission(requestId, sessionId, toolName, toolInput, cwd) {
+  const permissionsDir = path.join(AI_MASTER_WORKSPACE, 'permissions', 'pending');
+  await fs.mkdir(permissionsDir, { recursive: true });
+
+  const pendingFile = path.join(permissionsDir, `${requestId}.json`);
+  const latestFile = path.join(AI_MASTER_WORKSPACE, 'permissions', 'latest-pending.json');
+
+  const requestData = {
+    request_id: requestId,
+    session_id: sessionId,
+    tool_name: toolName,
+    tool_input: toolInput,
+    cwd: cwd,
+    timestamp: Date.now() / 1000,
+    timestamp_iso: new Date().toISOString()
+  };
+
+  await fs.writeFile(pendingFile, JSON.stringify(requestData, null, 2), 'utf8');
+  await fs.writeFile(latestFile, JSON.stringify(requestData, null, 2), 'utf8');
+
+  console.log(`[FilePermission] Wrote pending request: ${requestId}`);
+  return pendingFile;
+}
+
+/**
+ * Wait for a decision file from AI Master
+ */
+async function waitForFileDecision(requestId, timeoutMs = FILE_PERMISSION_TIMEOUT_MS) {
+  const decisionsDir = path.join(AI_MASTER_WORKSPACE, 'permissions', 'decisions');
+  await fs.mkdir(decisionsDir, { recursive: true });
+
+  const decisionFile = path.join(decisionsDir, `${requestId}.json`);
+  const pendingFile = path.join(AI_MASTER_WORKSPACE, 'permissions', 'pending', `${requestId}.json`);
+
+  const startTime = Date.now();
+
+  while (Date.now() - startTime < timeoutMs) {
+    try {
+      const content = await fs.readFile(decisionFile, 'utf8');
+      const decision = JSON.parse(content);
+
+      // Clean up files
+      try {
+        await fs.unlink(decisionFile);
+      } catch { /* ignore */ }
+      try {
+        await fs.unlink(pendingFile);
+      } catch { /* ignore */ }
+
+      console.log(`[FilePermission] Decision received: ${requestId} -> ${decision.behavior}`);
+      return decision;
+    } catch {
+      // File doesn't exist yet, keep waiting
+    }
+
+    await new Promise(resolve => setTimeout(resolve, FILE_PERMISSION_POLL_INTERVAL_MS));
+  }
+
+  // Timeout - clean up pending file
+  try {
+    await fs.unlink(pendingFile);
+  } catch { /* ignore */ }
+
+  console.log(`[FilePermission] Timeout waiting for decision: ${requestId}`);
+  return null;
+}
+
+/**
+ * Wait for file-based approval from AI Master
+ * This function writes a pending permission file and waits for a decision file
+ */
+async function waitForFileBasedApproval(requestId, sessionId, toolName, toolInput, cwd, options = {}) {
+  const { timeoutMs = FILE_PERMISSION_TIMEOUT_MS, signal, onCancel } = options;
+
+  // Write the pending request
+  await writePendingPermission(requestId, sessionId, toolName, toolInput, cwd);
+
+  // Create a promise that can be cancelled
+  let cancelled = false;
+  const abortHandler = () => {
+    cancelled = true;
+    onCancel?.('cancelled');
+  };
+
+  if (signal) {
+    if (signal.aborted) {
+      onCancel?.('cancelled');
+      return { cancelled: true };
+    }
+    signal.addEventListener('abort', abortHandler, { once: true });
+  }
+
+  try {
+    // Wait for the decision with polling
+    const decision = await waitForFileDecision(requestId, timeoutMs);
+
+    if (cancelled) {
+      return { cancelled: true };
+    }
+
+    if (!decision) {
+      onCancel?.('timeout');
+      return null; // Timeout
+    }
+
+    // Convert file decision format to SDK format
+    return {
+      allow: decision.behavior === 'allow',
+      message: decision.message || decision.reason,
+      updatedInput: decision.updated_input
+    };
+  } finally {
+    if (signal) {
+      signal.removeEventListener('abort', abortHandler);
+    }
+  }
+}
+
 // Match stored permission entries against a tool + input combo.
 // This only supports exact tool names and the Bash(command:*) shorthand
 // used by the UI; it intentionally does not implement full glob semantics,
@@ -815,6 +951,61 @@ async function queryClaudeSDK(command, options = {}, ws) {
         : 'UnknownTool';
 
       console.log(`[PERMISSION] Requesting permission for tool: "${safeToolName}" (original: "${toolName}")`);
+
+      // Check if file-based permission hook is enabled (for AI Master managed sessions)
+      if (options.enablePermissionHook) {
+        console.log(`[PERMISSION] Using file-based permission hook for: ${safeToolName}`);
+
+        const fileRequestId = generateFileRequestId(currentSessionId, requestId);
+
+        // Notify UI that a permission is pending (for monitoring)
+        ws.send({
+          type: 'claude-permission-request',
+          requestId: fileRequestId,
+          toolName: safeToolName,
+          input,
+          sessionId: currentSessionId,
+          fileBasedHook: true
+        });
+
+        // Wait for file-based decision from AI Master
+        const fileDecision = await waitForFileBasedApproval(
+          fileRequestId,
+          currentSessionId,
+          safeToolName,
+          input,
+          options.cwd,
+          {
+            signal: context?.signal,
+            onCancel: (reason) => {
+              ws.send({
+                type: 'claude-permission-cancelled',
+                requestId: fileRequestId,
+                reason,
+                sessionId: currentSessionId
+              });
+            }
+          }
+        );
+
+        // Restore session status
+        if (currentSessionId) {
+          updateSessionStatus(currentSessionId, 'running');
+        }
+
+        if (!fileDecision) {
+          // Timeout - fall back to normal permission flow
+          console.log(`[PERMISSION] File-based hook timeout, falling back to UI flow`);
+        } else if (fileDecision.cancelled) {
+          return { behavior: 'deny', message: 'Permission request cancelled' };
+        } else if (fileDecision.allow) {
+          return { behavior: 'allow', updatedInput: fileDecision.updatedInput ?? input };
+        } else {
+          return { behavior: 'deny', message: fileDecision.message ?? 'AI Master denied tool use' };
+        }
+
+        // Fall through to UI-based approval if file hook times out
+      }
 
       ws.send({
         type: 'claude-permission-request',
