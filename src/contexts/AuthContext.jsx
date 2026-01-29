@@ -83,7 +83,7 @@ export const AuthProvider = ({ children }) => {
             const userData = await userResponse.json();
             setUser(userData.user);
             setNeedsSetup(false);
-            await checkOnboardingStatus();
+            // Don't check onboarding status on login/refresh - wizard only shows after registration
           } else {
             // Token is invalid
             localStorage.removeItem('auth-token');
@@ -141,6 +141,8 @@ export const AuthProvider = ({ children }) => {
         setUser(data.user);
         setNeedsSetup(false);
         localStorage.setItem('auth-token', data.token);
+        // Check onboarding status after registration to show wizard for new users
+        await checkOnboardingStatus();
         return { success: true };
       } else {
         setError(data.error || 'Registration failed');
