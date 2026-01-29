@@ -1136,13 +1136,13 @@ function Sidebar({
                         toggleProject(project.name);
                       })}
                     >
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div className="flex items-start gap-3 min-w-0 flex-1">
                         {isAIMaster ? (
-                          <Brain className="w-4 h-4 text-purple-500 flex-shrink-0" />
+                          <Brain className="w-4 h-4 text-purple-500 flex-shrink-0 mt-0.5" />
                         ) : isExpanded ? (
-                          <FolderOpen className="w-4 h-4 text-primary flex-shrink-0" />
+                          <FolderOpen className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
                         ) : (
-                          <Folder className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                          <Folder className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-0.5" />
                         )}
                         <div className="min-w-0 flex-1 text-left">
                           {editingProject === project.name ? (
@@ -1196,7 +1196,7 @@ function Sidebar({
                         </div>
                       </div>
                       
-                      <div className="flex items-center gap-1 flex-shrink-0">
+                      <div className="flex items-start gap-1 flex-shrink-0 mt-0.5 h-5 self-start">
                         {editingProject === project.name ? (
                           <>
                             <div
