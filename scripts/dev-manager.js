@@ -29,17 +29,19 @@ const CLIENT_PORT_START = 5173;
 const PORT_RANGE = 100;
 
 /**
- * Check if a port is available
+ * Check if a port is available (any binding)
  */
 async function isPortAvailable(port) {
   return new Promise((resolve) => {
-    const server = net.createServer();
-    server.once('error', () => resolve(false));
-    server.once('listening', () => {
-      server.close();
+    // Use lsof to check if ANY process is listening on this port
+    try {
+      const result = execSync(`lsof -ti:${port}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+      // If lsof returns any PIDs, the port is in use
+      resolve(!result);
+    } catch {
+      // lsof returns error (exit code 1) if no process found - port is available
       resolve(true);
-    });
-    server.listen(port, '127.0.0.1');
+    }
   });
 }
 
