@@ -342,32 +342,52 @@ function AppContent() {
     try {
       setIsLoadingProjects(true);
       const response = await api.projects();
-      const data = await response.json();
+      let data = await response.json();
 
-      // Check if AI Master project exists, if not add a virtual entry
+      // Get current server's AI Master workspace path
       const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
-      const hasAIMaster = data.some(p => (p.path || p.fullPath || '').includes(AI_MASTER_PATH_MARKER));
+      let currentAIMasterPath = null;
 
-      if (!hasAIMaster) {
-        try {
-          // Get AI Master workspace info
-          const aiMasterResponse = await authenticatedFetch('/api/ai-master/workspace');
-          if (aiMasterResponse.ok) {
-            const aiMasterInfo = await aiMasterResponse.json();
-            // Add virtual AI Master project entry
-            data.unshift({
-              name: aiMasterInfo.projectName || 'ai-master',
-              displayName: 'AI Master',
-              fullPath: aiMasterInfo.workspacePath,
-              path: aiMasterInfo.workspacePath,
-              sessions: [],
-              sessionMeta: { hasMore: false },
-              isVirtual: true  // Mark as virtual until first real session
-            });
-          }
-        } catch (error) {
-          console.log('[App] AI Master workspace not ready yet');
+      try {
+        const aiMasterResponse = await authenticatedFetch('/api/ai-master/workspace');
+        if (aiMasterResponse.ok) {
+          const aiMasterInfo = await aiMasterResponse.json();
+          currentAIMasterPath = aiMasterInfo.workspacePath;
         }
+      } catch (error) {
+        console.log('[App] AI Master workspace not ready yet');
+      }
+
+      // Filter out AI Master projects that don't belong to current server
+      // and check if current server's AI Master exists
+      let hasCurrentAIMaster = false;
+      data = data.filter(p => {
+        const projectPath = p.path || p.fullPath || '';
+        if (projectPath.includes(AI_MASTER_PATH_MARKER)) {
+          // This is an AI Master project
+          if (currentAIMasterPath && projectPath === currentAIMasterPath) {
+            // This is the current server's AI Master - keep it
+            hasCurrentAIMaster = true;
+            return true;
+          }
+          // This is another worktree's AI Master - filter it out
+          return false;
+        }
+        // Not an AI Master project - keep it
+        return true;
+      });
+
+      // If current server's AI Master not in list, add virtual entry
+      if (currentAIMasterPath && !hasCurrentAIMaster) {
+        data.unshift({
+          name: currentAIMasterPath.replace(/\//g, '-').replace(/^-/, ''),
+          displayName: 'AI Master',
+          fullPath: currentAIMasterPath,
+          path: currentAIMasterPath,
+          sessions: [],
+          sessionMeta: { hasMore: false },
+          isVirtual: true  // Mark as virtual until first real session
+        });
       }
 
       // Always fetch Cursor sessions for each project so we can combine views
