@@ -13,14 +13,15 @@
 export const CLAUDE_MODELS = {
   // Models in SDK format (what the actual SDK accepts)
   OPTIONS: [
-    { value: 'sonnet', label: 'Sonnet' },
     { value: 'opus', label: 'Opus' },
+    { value: 'sonnet', label: 'Sonnet' },
     { value: 'haiku', label: 'Haiku' },
     { value: 'opusplan', label: 'Opus Plan' },
     { value: 'sonnet[1m]', label: 'Sonnet [1M]' }
   ],
 
-  DEFAULT: 'sonnet'
+  // Default model - can be overridden by CLAUDE_DEFAULT_MODEL env var on server
+  DEFAULT: 'opus'
 };
 
 /**

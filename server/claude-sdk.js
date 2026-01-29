@@ -359,9 +359,10 @@ function mapCliOptionsToSDK(options = {}) {
   // This does not override allowlists; it only feeds the canUseTool gate.
   sdkOptions.disallowedTools = settings.disallowedTools || [];
 
-  // Map model (default to sonnet)
+  // Map model - check environment variable first, then options, then default
   // Valid models: sonnet, opus, haiku, opusplan, sonnet[1m]
-  sdkOptions.model = options.model || CLAUDE_MODELS.DEFAULT;
+  const defaultModel = process.env.CLAUDE_DEFAULT_MODEL || CLAUDE_MODELS.DEFAULT;
+  sdkOptions.model = options.model || defaultModel;
   console.log(`Using model: ${sdkOptions.model}`);
 
   // Map system prompt configuration

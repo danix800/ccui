@@ -191,7 +191,8 @@ Custom commands can be created in:
     };
 
     const currentProvider = context?.provider || 'claude';
-    const currentModel = context?.model || CLAUDE_MODELS.DEFAULT;
+    const defaultModel = process.env.CLAUDE_DEFAULT_MODEL || CLAUDE_MODELS.DEFAULT;
+    const currentModel = context?.model || defaultModel;
 
     return {
       type: 'builtin',
