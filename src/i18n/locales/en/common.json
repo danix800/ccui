@@ -19,7 +19,8 @@
   },
   "tabs": {
     "chat": "Chat",
-    "shell": "Shell",
+    "cli": "Claude CLI",
+    "shell": "Terminal",
     "files": "Files",
     "git": "Source Control",
     "tasks": "Tasks"

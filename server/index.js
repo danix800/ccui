@@ -1488,11 +1488,18 @@ function handleShellConnection(ws) {
                     initialCommand.includes('auth login')
                 );
 
-                // Include command hash in session key so different commands get separate sessions
-                const commandSuffix = isPlainShell && initialCommand
-                    ? `_cmd_${Buffer.from(initialCommand).toString('base64').slice(0, 16)}`
-                    : '';
-                ptySessionKey = `${projectPath}_${sessionId || 'default'}${commandSuffix}`;
+                // Include command hash or shell type in session key so different modes get separate sessions
+                let sessionSuffix = '';
+                if (isPlainShell) {
+                    if (initialCommand) {
+                        // Running a specific command
+                        sessionSuffix = `_cmd_${Buffer.from(initialCommand).toString('base64').slice(0, 16)}`;
+                    } else {
+                        // Interactive shell mode - needs its own session key
+                        sessionSuffix = '_interactive_shell';
+                    }
+                }
+                ptySessionKey = `${projectPath}_${sessionId || 'default'}${sessionSuffix}`;
 
                 // Kill any existing login session before starting fresh
                 if (isLoginCommand) {
@@ -1558,12 +1565,19 @@ function handleShellConnection(ws) {
                 try {
                     // Prepare the shell command adapted to the platform and provider
                     let shellCommand;
+                    let useInteractiveShell = false;
+
                     if (isPlainShell) {
-                        // Plain shell mode - just run the initial command in the project directory
-                        if (os.platform() === 'win32') {
-                            shellCommand = `Set-Location -Path "${projectPath}"; ${initialCommand}`;
+                        if (initialCommand) {
+                            // Plain shell mode with a specific command to run
+                            if (os.platform() === 'win32') {
+                                shellCommand = `Set-Location -Path "${projectPath}"; ${initialCommand}`;
+                            } else {
+                                shellCommand = `cd "${projectPath}" && ${initialCommand}`;
+                            }
                         } else {
-                            shellCommand = `cd "${projectPath}" && ${initialCommand}`;
+                            // Interactive shell mode - spawn shell directly in project directory
+                            useInteractiveShell = true;
                         }
                     } else if (provider === 'cursor') {
                         // Use cursor-agent command
@@ -1599,22 +1613,38 @@ function handleShellConnection(ws) {
                         }
                     }
 
-                    console.log('🔧 Executing shell command:', shellCommand);
-
-                    // Use appropriate shell based on platform
-                    const shell = os.platform() === 'win32' ? 'powershell.exe' : 'bash';
-                    const shellArgs = os.platform() === 'win32' ? ['-Command', shellCommand] : ['-c', shellCommand];
+                    console.log('🔧 Executing shell command:', useInteractiveShell ? '(interactive shell)' : shellCommand);
 
                     // Use terminal dimensions from client if provided, otherwise use defaults
                     const termCols = data.cols || 80;
                     const termRows = data.rows || 24;
                     console.log('📐 Using terminal dimensions:', termCols, 'x', termRows);
 
+                    let shell, shellArgs, shellCwd;
+
+                    if (useInteractiveShell) {
+                        // Interactive shell mode - spawn user's default shell directly
+                        if (os.platform() === 'win32') {
+                            shell = 'powershell.exe';
+                            shellArgs = [];
+                        } else {
+                            // Use user's default shell from SHELL env var, fallback to bash
+                            shell = process.env.SHELL || '/bin/bash';
+                            shellArgs = ['-l']; // Login shell for proper env setup
+                        }
+                        shellCwd = projectPath;
+                    } else {
+                        // Command mode - execute a specific command
+                        shell = os.platform() === 'win32' ? 'powershell.exe' : 'bash';
+                        shellArgs = os.platform() === 'win32' ? ['-Command', shellCommand] : ['-c', shellCommand];
+                        shellCwd = os.homedir();
+                    }
+
                     shellProcess = pty.spawn(shell, shellArgs, {
                         name: 'xterm-256color',
                         cols: termCols,
                         rows: termRows,
-                        cwd: os.homedir(),
+                        cwd: shellCwd,
                         env: {
                             ...process.env,
                             TERM: 'xterm-256color',
