@@ -1,0 +1,31 @@
+{
+  "$schema": "https://code.claude.com/schemas/settings.json",
+  "description": "Claude Code settings for AI Master managed sessions",
+
+  "hooks": {
+    "PermissionRequest": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${AI_MASTER_HOOK_SCRIPT}\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "permission_prompt",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${AI_MASTER_HOOK_SCRIPT}\" --notification",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -446,8 +446,21 @@ app.get('/api/internal/active-sessions', localhostOnly, (req, res) => {
     res.json([...ptySessions, ...sdkSessions]);
 });
 
+// Track pending session requests (requestId -> sessionId mapping)
+const pendingSessionRequests = new Map();
+
+// Cleanup old pending requests after 5 minutes
+setInterval(() => {
+    const now = Date.now();
+    for (const [requestId, data] of pendingSessionRequests.entries()) {
+        if (now - data.createdAt > 5 * 60 * 1000) {
+            pendingSessionRequests.delete(requestId);
+        }
+    }
+}, 60000);
+
 // Internal: Create a session and send initial message (for MCP)
-// This is a fire-and-forget endpoint - it starts the query and returns immediately
+// This is a true fire-and-forget endpoint - returns immediately with a requestId
 app.post('/api/internal/sessions/create', localhostOnly, express.json(), async (req, res) => {
     const { projectPath, message, sessionId, model, permissionPolicy, enablePermissionHook } = req.body;
 
@@ -462,11 +475,21 @@ app.post('/api/internal/sessions/create', localhostOnly, express.json(), async (
         if (enablePermissionHook) {
             await setupPermissionHook(projectPath);
         }
+
+        // Generate a request ID for tracking
+        const requestId = `req-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+
+        // Store pending request
+        pendingSessionRequests.set(requestId, {
+            projectPath,
+            sessionId: null,
+            status: 'starting',
+            createdAt: Date.now(),
+            error: null
+        });
+
         // Shared state for capturing session ID
         let capturedSessionId = sessionId || null;
-        let queryStarted = false;
-        let firstError = null;
-        let queryCompleted = false;
 
         // Broadcast a message to all connected WebSocket clients
         const broadcastToClients = (data) => {
@@ -484,28 +507,43 @@ app.post('/api/internal/sessions/create', localhostOnly, express.json(), async (
                 if (data.type === 'session-created' && data.sessionId) {
                     console.log('[MCP Internal] Session created:', data.sessionId);
                     capturedSessionId = data.sessionId;
+                    // Update pending request with real sessionId
+                    const pending = pendingSessionRequests.get(requestId);
+                    if (pending) {
+                        pending.sessionId = data.sessionId;
+                        pending.status = 'running';
+                    }
                 }
                 // Log errors (claude-error is the actual type from SDK)
                 if (data.type === 'claude-error' || data.type === 'error') {
                     console.error('[MCP Internal] Error from query:', data.error);
-                    if (!firstError) firstError = data.error;
+                    const pending = pendingSessionRequests.get(requestId);
+                    if (pending) {
+                        pending.error = data.error;
+                        pending.status = 'error';
+                    }
                 }
                 // Track when we get responses
                 if (data.type === 'claude-response') {
-                    queryStarted = true;
                     // Also try to get sessionId from response
                     if (data.sessionId && !capturedSessionId) {
                         capturedSessionId = data.sessionId;
+                        const pending = pendingSessionRequests.get(requestId);
+                        if (pending) {
+                            pending.sessionId = data.sessionId;
+                            pending.status = 'running';
+                        }
                     }
                 }
                 // Track completion
                 if (data.type === 'claude-complete') {
-                    queryCompleted = true;
+                    const pending = pendingSessionRequests.get(requestId);
+                    if (pending) {
+                        pending.status = 'completed';
+                    }
                 }
 
                 // Broadcast important messages to all WebSocket clients
-                // This allows users to see permission requests and session updates
-                // for sessions created via MCP (e.g., by AI Master)
                 const broadcastTypes = [
                     'claude-permission-request',
                     'claude-permission-cancelled',
@@ -523,11 +561,16 @@ app.post('/api/internal/sessions/create', localhostOnly, express.json(), async (
             setSessionId: (id) => {
                 console.log('[MCP Internal] setSessionId called:', id);
                 capturedSessionId = id;
+                const pending = pendingSessionRequests.get(requestId);
+                if (pending) {
+                    pending.sessionId = id;
+                    pending.status = 'running';
+                }
             },
             getSessionId: () => capturedSessionId
         };
 
-        // Build options - match the format used by WebSocket handler
+        // Build options
         const options = {
             cwd: projectPath,
             projectPath: projectPath,
@@ -549,49 +592,53 @@ app.post('/api/internal/sessions/create', localhostOnly, express.json(), async (
         queryClaudeSDK(message, options, minimalWriter)
             .then(() => {
                 console.log('[MCP Internal] Query completed');
-                queryCompleted = true;
+                const pending = pendingSessionRequests.get(requestId);
+                if (pending) {
+                    pending.status = 'completed';
+                }
             })
             .catch(err => {
                 console.error('[MCP Internal] Query error:', err);
-                if (!firstError) firstError = err.message;
-                queryCompleted = true;
+                const pending = pendingSessionRequests.get(requestId);
+                if (pending) {
+                    pending.error = err.message;
+                    pending.status = 'error';
+                }
             });
 
-        // Poll for session ID (max 30 seconds, check every 200ms)
-        const maxWait = 30000;
-        const interval = 200;
-        let waited = 0;
-
-        while (!capturedSessionId && !firstError && waited < maxWait) {
-            await new Promise(resolve => setTimeout(resolve, interval));
-            waited += interval;
-            // Log progress every 5 seconds
-            if (waited % 5000 === 0) {
-                console.log(`[MCP Internal] Still waiting for sessionId... ${waited/1000}s`);
-            }
-        }
-
-        console.log('[MCP Internal] After waiting:', { capturedSessionId, waited, firstError });
-
-        if (firstError) {
-            return res.status(500).json({
-                success: false,
-                error: firstError,
-                projectPath: projectPath
-            });
-        }
-
+        // Return immediately with requestId - don't wait for sessionId
+        // AI Master can use get_session_by_request or get_active_sessions to find the session
         res.json({
             success: true,
-            sessionId: capturedSessionId,
+            requestId: requestId,
+            sessionId: sessionId || null,  // Only set if resuming existing session
             projectPath: projectPath,
-            message: 'Query started',
-            queryStarted: queryStarted
+            message: 'Session creation started. Use requestId to track or poll get_active_sessions.',
+            status: 'starting'
         });
     } catch (error) {
         console.error('[MCP Internal] Create session error:', error);
         res.status(500).json({ error: error.message });
     }
+});
+
+// Internal: Get session info by request ID
+app.get('/api/internal/sessions/request/:requestId', localhostOnly, (req, res) => {
+    const { requestId } = req.params;
+    const pending = pendingSessionRequests.get(requestId);
+
+    if (!pending) {
+        return res.status(404).json({ error: 'Request not found or expired' });
+    }
+
+    res.json({
+        requestId,
+        sessionId: pending.sessionId,
+        projectPath: pending.projectPath,
+        status: pending.status,
+        error: pending.error,
+        createdAt: pending.createdAt
+    });
 });
 
 // Internal: Send message to existing session (for MCP)

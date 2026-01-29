@@ -146,7 +146,8 @@ async def create_session(
     initial_message: str,
     model: Optional[str] = "claude-sonnet-4-20250514",
     permission_mode: Optional[str] = "manual",
-    enable_permission_hook: Optional[bool] = False
+    enable_permission_hook: Optional[bool] = False,
+    wait_for_session_id: Optional[bool] = True
 ) -> str:
     """
     Create a new Claude Code session in a project and send an initial message.
@@ -161,9 +162,13 @@ async def create_session(
             - 'bypass_all': Skip all permission checks (use with caution)
         enable_permission_hook: If True, setup PermissionRequest hook so AI Master
             can approve/deny permissions for this session (default: False)
+        wait_for_session_id: If True, poll until sessionId is available (default: True)
     """
+    import asyncio
+
     try:
         async with httpx.AsyncClient() as client:
+            # Step 1: Start session creation (returns immediately with requestId)
             response = await client.post(
                 f"{CLAUDE_CODE_UI_URL}/api/internal/sessions/create",
                 headers=get_headers(),
@@ -174,16 +179,92 @@ async def create_session(
                     "permissionPolicy": {"mode": permission_mode},
                     "enablePermissionHook": enable_permission_hook
                 },
-                timeout=60.0
+                timeout=30.0
+            )
+
+            if response.status_code != 200:
+                return f"Error creating session: HTTP {response.status_code} - {response.text}"
+
+            data = response.json()
+            request_id = data.get('requestId')
+            session_id = data.get('sessionId')  # May be set if resuming
+
+            if not request_id:
+                return f"Error: No requestId returned from server"
+
+            hook_note = "\nPermission Hook: Enabled (use get_pending_permissions to monitor)" if enable_permission_hook else ""
+
+            # If we already have a sessionId (resuming) or don't want to wait
+            if session_id or not wait_for_session_id:
+                return f"Session creation started!\n\nRequest ID: {request_id}\nSession ID: {session_id or 'pending'}\nProject: {project_path}{hook_note}\nInitial message sent: {initial_message[:100]}..."
+
+            # Step 2: Poll for sessionId (max 90 seconds, check every 2 seconds)
+            max_wait = 90
+            interval = 2
+            waited = 0
+
+            while waited < max_wait:
+                await asyncio.sleep(interval)
+                waited += interval
+
+                # Check request status
+                status_response = await client.get(
+                    f"{CLAUDE_CODE_UI_URL}/api/internal/sessions/request/{request_id}",
+                    headers=get_headers(),
+                    timeout=10.0
+                )
+
+                if status_response.status_code == 200:
+                    status_data = status_response.json()
+                    session_id = status_data.get('sessionId')
+                    status = status_data.get('status')
+                    error = status_data.get('error')
+
+                    if error:
+                        return f"Session creation failed!\n\nRequest ID: {request_id}\nError: {error}\nProject: {project_path}"
+
+                    if session_id:
+                        return f"Session created successfully!\n\nSession ID: {session_id}\nRequest ID: {request_id}\nProject: {project_path}{hook_note}\nStatus: {status}\nInitial message sent: {initial_message[:100]}..."
+
+            # Timeout - return with pending status
+            return f"Session creation in progress (timeout waiting for sessionId).\n\nRequest ID: {request_id}\nProject: {project_path}{hook_note}\nUse get_session_by_request to check status later.\nInitial message sent: {initial_message[:100]}..."
+
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def get_session_by_request(request_id: str) -> str:
+    """
+    Get session information by request ID.
+    Use this to check the status of a session creation request.
+
+    Args:
+        request_id: The request ID returned from create_session
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/sessions/request/{request_id}",
+                headers=get_headers(),
+                timeout=10.0
             )
 
             if response.status_code == 200:
                 data = response.json()
-                session_id = data.get('sessionId', 'Unknown')
-                hook_note = "\nPermission Hook: Enabled (use get_pending_permissions to monitor)" if enable_permission_hook else ""
-                return f"Session created successfully!\n\nSession ID: {session_id}\nProject: {project_path}{hook_note}\nInitial message sent: {initial_message[:100]}..."
+                session_id = data.get('sessionId', 'pending')
+                status = data.get('status', 'unknown')
+                project_path = data.get('projectPath', 'unknown')
+                error = data.get('error')
+
+                result = f"Request ID: {request_id}\nSession ID: {session_id}\nStatus: {status}\nProject: {project_path}"
+                if error:
+                    result += f"\nError: {error}"
+                return result
+            elif response.status_code == 404:
+                return f"Request {request_id} not found or expired."
             else:
-                return f"Error creating session: HTTP {response.status_code} - {response.text}"
+                return f"Error: HTTP {response.status_code} - {response.text}"
     except Exception as e:
         return f"Error: {str(e)}"
 
