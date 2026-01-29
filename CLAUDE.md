@@ -97,14 +97,18 @@ npm run dev
 
 ### Removing a Worktree
 
-**IMPORTANT**: Always stop the dev server before removing a worktree.
+**WARNING for AI sessions**: If your Claude Code session is running FROM WITHIN the worktree directory, you MUST switch to the main project directory BEFORE removing the worktree. Otherwise, your working directory will be deleted and subsequent commands will fail with "path does not exist" errors.
 
 ```bash
-cd .worktrees/<name>
+# 1. Stop dev server while still in the worktree
 npm run dev:stop
-cd ../..
+
+# 2. Switch to main project directory (use absolute path!)
+cd /path/to/main/project
+
+# 3. Remove worktree and branch
 npm run worktree:remove <name>
-git branch -d feature/<name>    # Delete the associated branch
+git branch -d feature/<name>
 ```
 
 ### Merging Worktree Back to Main
