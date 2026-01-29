@@ -1869,6 +1869,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   const [isLoadingSessionMessages, setIsLoadingSessionMessages] = useState(false);
   const [isLoadingMoreMessages, setIsLoadingMoreMessages] = useState(false);
   const [messagesOffset, setMessagesOffset] = useState(0);
+  const messagesOffsetRef = useRef(0);  // Ref to track offset for stable callback
   const [hasMoreMessages, setHasMoreMessages] = useState(false);
   const [totalMessages, setTotalMessages] = useState(0);
   const MESSAGES_PER_PAGE = 20;
@@ -2383,7 +2384,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     }
 
     try {
-      const currentOffset = loadMore ? messagesOffset : 0;
+      // For initial load, always use offset 0; for loadMore, use current offset from ref
+      const currentOffset = loadMore ? messagesOffsetRef.current : 0;
       const response = await api.sessionMessages(projectName, sessionId, MESSAGES_PER_PAGE, currentOffset, provider);
       if (!response.ok) {
         throw new Error('Failed to load session messages');
@@ -2399,13 +2401,18 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       if (data.hasMore !== undefined) {
         setHasMoreMessages(data.hasMore);
         setTotalMessages(data.total);
-        setMessagesOffset(currentOffset + (data.messages?.length || 0));
+        const newOffset = loadMore
+          ? currentOffset + (data.messages?.length || 0)
+          : (data.messages?.length || 0);
+        messagesOffsetRef.current = newOffset;
+        setMessagesOffset(newOffset);
         return data.messages || [];
       } else {
         // Backward compatibility for non-paginated response
         const messages = data.messages || [];
         setHasMoreMessages(false);
         setTotalMessages(messages.length);
+        messagesOffsetRef.current = 0;
         return messages;
       }
     } catch (error) {
@@ -2418,7 +2425,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         setIsLoadingMoreMessages(false);
       }
     }
-  }, [messagesOffset]);
+  }, []);  // Empty deps - uses ref for offset
 
   // Load Cursor session messages from SQLite via backend
   const loadCursorSessionMessages = useCallback(async (projectPath, sessionId) => {
@@ -3124,6 +3131,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
             setCanAbortSession(false);
           }
           // Reset pagination state when switching sessions
+          messagesOffsetRef.current = 0;
           setMessagesOffset(0);
           setHasMoreMessages(false);
           setTotalMessages(0);
@@ -3144,6 +3152,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           }
         } else if (currentSessionId === null) {
           // Initial load - reset pagination but not token budget
+          messagesOffsetRef.current = 0;
           setMessagesOffset(0);
           setHasMoreMessages(false);
           setTotalMessages(0);
@@ -3204,6 +3213,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         }
         setCurrentSessionId(null);
         sessionStorage.removeItem('cursorSessionId');
+        messagesOffsetRef.current = 0;
         setMessagesOffset(0);
         setHasMoreMessages(false);
         setTotalMessages(0);
