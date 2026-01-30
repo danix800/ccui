@@ -50,3 +50,27 @@ CREATE TABLE IF NOT EXISTS user_credentials (
 CREATE INDEX IF NOT EXISTS idx_user_credentials_user_id ON user_credentials(user_id);
 CREATE INDEX IF NOT EXISTS idx_user_credentials_type ON user_credentials(credential_type);
 CREATE INDEX IF NOT EXISTS idx_user_credentials_active ON user_credentials(is_active);
+
+-- Master messages table for cross-session coordination
+-- Allows child sessions to report issues/requests to AI Master
+CREATE TABLE IF NOT EXISTS master_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    from_session_id TEXT NOT NULL,          -- Sending session ID
+    from_project_path TEXT NOT NULL,        -- Sending session's project path
+    type TEXT NOT NULL,                     -- Message type: issue_found, help_needed, task_completed, status_update, etc.
+    priority TEXT DEFAULT 'normal',         -- Priority: low, normal, high, urgent
+    summary TEXT NOT NULL,                  -- Brief summary
+    details TEXT,                           -- JSON details
+    suggested_target TEXT,                  -- Suggested target worktree/session for handling
+    status TEXT DEFAULT 'pending',          -- Status: pending, processing, handled, dismissed
+    handled_by TEXT,                        -- Handler session ID (AI Master)
+    handled_at DATETIME,                    -- When handled
+    response TEXT,                          -- Response/notes from handler
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_master_messages_status ON master_messages(status);
+CREATE INDEX IF NOT EXISTS idx_master_messages_priority ON master_messages(priority);
+CREATE INDEX IF NOT EXISTS idx_master_messages_type ON master_messages(type);
+CREATE INDEX IF NOT EXISTS idx_master_messages_from_session ON master_messages(from_session_id);
+CREATE INDEX IF NOT EXISTS idx_master_messages_created_at ON master_messages(created_at);

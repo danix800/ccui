@@ -12,7 +12,7 @@ Provides tools for external agents (like AI Master) to interact with Claude Code
 import os
 import json
 import httpx
-from typing import Optional
+from typing import Optional, Union
 from mcp.server.fastmcp import FastMCP
 
 # Initialize FastMCP server
@@ -772,6 +772,207 @@ async def get_latest_permission_resource() -> str:
 
     except Exception as e:
         return json.dumps({"error": str(e)})
+
+
+# ============================================================================
+# Cross-Session Coordination - Master Messages
+# ============================================================================
+
+@mcp.tool()
+async def report_to_master(
+    from_session_id: str,
+    from_project_path: str,
+    type: str,
+    summary: str,
+    priority: Optional[str] = "normal",
+    details: Optional[Union[str, dict]] = None,
+    suggested_target: Optional[str] = None
+) -> str:
+    """
+    Report an issue or request coordination from AI Master.
+    Use this tool when a child session discovers a problem that needs
+    to be handled by another session or requires AI Master's coordination.
+
+    Args:
+        from_session_id: The session ID of the reporting session
+        from_project_path: The project path of the reporting session
+        type: Message type - one of:
+            - 'issue_found': Found a bug or problem
+            - 'help_needed': Need assistance or guidance
+            - 'task_completed': Completed an assigned task
+            - 'status_update': General progress update
+            - 'coordination_request': Need coordination with other sessions
+        summary: Brief summary of the issue/request (1-2 sentences)
+        priority: Priority level - 'low', 'normal', 'high', or 'urgent' (default: 'normal')
+        details: Optional details - can be a dict or JSON string
+        suggested_target: Optional suggested worktree/session to handle this
+    """
+    try:
+        # Parse details if provided - accept both dict and string
+        details_obj = None
+        if details:
+            if isinstance(details, dict):
+                details_obj = details
+            elif isinstance(details, str):
+                try:
+                    details_obj = json.loads(details)
+                except json.JSONDecodeError:
+                    details_obj = {"raw": details}
+            else:
+                details_obj = {"raw": str(details)}
+
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/master/messages",
+                headers=get_headers(),
+                json={
+                    "fromSessionId": from_session_id,
+                    "fromProjectPath": from_project_path,
+                    "type": type,
+                    "summary": summary,
+                    "priority": priority,
+                    "details": details_obj,
+                    "suggestedTarget": suggested_target
+                },
+                timeout=30.0
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                return f"Message sent to AI Master queue.\n\nMessage ID: {data.get('messageId')}\nType: {type}\nPriority: {priority}\nSummary: {summary}"
+            else:
+                return f"Error sending message: HTTP {response.status_code} - {response.text}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def get_pending_reports(
+    limit: Optional[int] = 50,
+    priority: Optional[str] = None,
+    type: Optional[str] = None
+) -> str:
+    """
+    Get pending messages from child sessions (for AI Master to poll).
+    AI Master should call this periodically to check for new reports.
+
+    Args:
+        limit: Maximum number of messages to return (default: 50)
+        priority: Filter by priority ('low', 'normal', 'high', 'urgent')
+        type: Filter by message type
+    """
+    try:
+        params = {"limit": limit}
+        if priority:
+            params["priority"] = priority
+        if type:
+            params["type"] = type
+
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/master/messages/pending",
+                headers=get_headers(),
+                params=params,
+                timeout=30.0
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                count = data.get('count', 0)
+
+                if count == 0:
+                    return "No pending messages from child sessions."
+
+                result = f"Found {count} pending message(s):\n\n"
+                for msg in data.get('messages', []):
+                    result += f"---\n"
+                    result += f"ID: {msg['id']}\n"
+                    result += f"From: {msg['from_project_path']}\n"
+                    result += f"Type: {msg['type']} | Priority: {msg['priority']}\n"
+                    result += f"Summary: {msg['summary']}\n"
+                    if msg.get('suggested_target'):
+                        result += f"Suggested Target: {msg['suggested_target']}\n"
+                    result += f"Created: {msg['created_at']}\n"
+
+                return result
+            else:
+                return f"Error getting messages: HTTP {response.status_code} - {response.text}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def mark_report_handled(
+    message_id: int,
+    handled_by: str,
+    status: Optional[str] = "handled",
+    response: Optional[str] = None
+) -> str:
+    """
+    Mark a message as processed by AI Master.
+
+    Args:
+        message_id: The ID of the message to update
+        handled_by: The session ID of the handler (AI Master)
+        status: New status - 'processing', 'handled', or 'dismissed' (default: 'handled')
+        response: Optional response/notes about how this was handled
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            resp = await client.patch(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/master/messages/{message_id}",
+                headers=get_headers(),
+                json={
+                    "status": status,
+                    "handledBy": handled_by,
+                    "response": response
+                },
+                timeout=30.0
+            )
+
+            if resp.status_code == 200:
+                return f"Message {message_id} marked as '{status}'."
+            elif resp.status_code == 404:
+                return f"Message {message_id} not found or already processed."
+            else:
+                return f"Error updating message: HTTP {resp.status_code} - {resp.text}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def get_message_stats() -> str:
+    """
+    Get statistics about master messages.
+    Useful for AI Master to understand the current queue state.
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/master/messages/stats",
+                headers=get_headers(),
+                timeout=30.0
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                stats = data.get('stats', {})
+
+                result = "Message Statistics:\n\n"
+
+                result += "By Status:\n"
+                for item in stats.get('byStatus', []):
+                    result += f"  - {item['status']}: {item['count']}\n"
+
+                result += "\nPending by Priority:\n"
+                for item in stats.get('pendingByPriority', []):
+                    result += f"  - {item['priority']}: {item['count']}\n"
+
+                return result
+            else:
+                return f"Error getting stats: HTTP {response.status_code} - {response.text}"
+    except Exception as e:
+        return f"Error: {str(e)}"
 
 
 if __name__ == "__main__":

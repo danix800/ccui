@@ -65,13 +65,50 @@
 - 缺乏统一监管
 - 可能导致混乱
 
-### 方案 C: 混合模式（推荐）
+### 方案 C: 混合模式
 
 ```
 1. 紧急/简单问题: 子 Session 可直接创建 Issue 到目标项目
 2. 复杂协调任务: 通过 AI Master 统一调度
 3. AI Master 定期汇总和审核跨会话活动
 ```
+
+## 最终决策 (2026-01-30)
+
+**采用方案 A + SQLite 异步消息队列**
+
+### 决策理由
+
+1. **放弃方案 B（点对点通信）**: 会让系统过于复杂
+2. **放弃方案 C（混合模式）**: 增加实现复杂度，收益不明显
+3. **保留现有权限请求机制**: Hook + WebSocket 方式继续使用，不迁移到 SQLite
+4. **新增消息队列**: 仅用于子会话向 AI Master 的主动报告
+
+### 架构图
+
+```
+┌─────────────────────────────────────────────────────────┐
+│              SQLite: master_messages 表                 │
+│  (子会话写入，AI Master 轮询读取)                         │
+└─────────────────────────────────────────────────────────┘
+        ↑ write              ↑ write           ↓ read
+┌───────────────┐    ┌───────────────┐    ┌───────────────┐
+│ ai-master     │    │ frontend      │    │  AI Master    │
+│ session       │    │ session       │    │  (轮询处理)   │
+└───────────────┘    └───────────────┘    └───────────────┘
+
+现有机制保持不变:
+- 权限请求: Hook + WebSocket (实时，需用户/AI Master 响应)
+```
+
+### 与现有权限请求的关系
+
+| 机制 | 用途 | 实现方式 | 特点 |
+|------|------|---------|------|
+| Permission Hook | 权限审批 | Hook + WebSocket | 实时，阻塞式 |
+| 消息队列 (新增) | 问题报告/协调请求 | SQLite | 异步，非阻塞 |
+
+两者独立运行，互不干扰。
 
 ## 实现要点
 
@@ -116,21 +153,43 @@ AI Master 收到消息后的处理流程：
 4. 委派任务并设置监控
 5. 跟踪完成状态
 
-## 待讨论问题
+## 已解决的设计问题
 
-1. **效率 vs 控制的平衡**: 子会话应该有多大的自主权？
-2. **AI Master 可用性**: 如果 AI Master 不在线怎么办？
-3. **优先级机制**: 如何处理多个并发的协调请求？
-4. **审计和可追溯性**: 如何记录所有跨会话的协调活动？
+1. **效率 vs 控制的平衡**: 采用方案 A，所有协调经过 AI Master，牺牲部分效率换取可控性
+2. **AI Master 可用性**: SQLite 异步队列解决，消息持久化，AI Master 离线不丢失
+3. **优先级机制**: 消息表支持 priority 字段 (low/normal/high/urgent)
+4. **审计和可追溯性**: SQLite 记录完整消息历史
 
 ## 下一步
 
 - [x] 完成 AI Master sessionId 超时 bug 修复 ✅ (2026-01-30)
-- [ ] 设计并实现 `report_to_master` MCP 工具
-- [ ] 实现 AI Master 消息队列
-- [ ] 测试跨会话协调流程
+- [x] SQLite 新增 `master_messages` 表 ✅ (2026-01-30)
+- [x] MCP 工具: `report_to_master()` - 子会话调用写入消息 ✅ (2026-01-30)
+- [x] MCP 工具: `get_pending_reports()` - AI Master 轮询读取 ✅ (2026-01-30)
+- [x] MCP 工具: `mark_report_handled()` - AI Master 标记已处理 ✅ (2026-01-30)
+- [x] 测试跨会话协调流程（E2E 测试）✅ (2026-01-30)
+
+### 数据库表设计
+
+```sql
+CREATE TABLE master_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    from_session_id TEXT NOT NULL,      -- 发送方会话 ID
+    from_project_path TEXT NOT NULL,    -- 发送方项目路径
+    type TEXT NOT NULL,                 -- 消息类型: issue_found, help_needed, task_completed, etc.
+    priority TEXT DEFAULT 'normal',     -- 优先级: low, normal, high, urgent
+    summary TEXT NOT NULL,              -- 摘要
+    details TEXT,                       -- JSON 详情
+    suggested_target TEXT,              -- 建议处理的目标 worktree/session
+    status TEXT DEFAULT 'pending',      -- 状态: pending, processing, handled, dismissed
+    handled_by TEXT,                    -- 处理者 (AI Master session ID)
+    handled_at TEXT,                    -- 处理时间
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+```
 
 ---
 
 *创建时间: 2026-01-30*
-*状态: 设计讨论中*
+*最后更新: 2026-01-30*
+*状态: 已实现，E2E 测试通过*

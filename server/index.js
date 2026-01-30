@@ -75,7 +75,7 @@ import projectsRoutes, { WORKSPACES_ROOT, validateWorkspacePath } from './routes
 import cliAuthRoutes from './routes/cli-auth.js';
 import userRoutes from './routes/user.js';
 import codexRoutes from './routes/codex.js';
-import { initializeDatabase } from './database/db.js';
+import { initializeDatabase, masterMessagesDb } from './database/db.js';
 import { validateApiKey, authenticateToken, authenticateWebSocket } from './middleware/auth.js';
 
 // File system watcher for projects folder
@@ -639,6 +639,144 @@ app.get('/api/internal/sessions/request/:requestId', localhostOnly, (req, res) =
         error: pending.error,
         createdAt: pending.createdAt
     });
+});
+
+// ============================================================================
+// Master Messages API - Cross-session coordination
+// ============================================================================
+
+// Internal: Create a message to AI Master (for child sessions to report issues)
+app.post('/api/internal/master/messages', localhostOnly, express.json(), async (req, res) => {
+    const { fromSessionId, fromProjectPath, type, summary, priority, details, suggestedTarget } = req.body;
+
+    console.log('[Master Messages] Create message:', { fromSessionId, fromProjectPath, type, summary, priority });
+
+    if (!fromSessionId || !fromProjectPath || !type || !summary) {
+        return res.status(400).json({ error: 'fromSessionId, fromProjectPath, type, and summary are required' });
+    }
+
+    try {
+        const result = masterMessagesDb.createMessage(fromSessionId, fromProjectPath, type, summary, {
+            priority,
+            details,
+            suggestedTarget
+        });
+
+        res.json({
+            success: true,
+            messageId: result.id,
+            message: 'Message sent to AI Master queue'
+        });
+    } catch (error) {
+        console.error('[Master Messages] Create error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Internal: Get pending messages (for AI Master to poll)
+app.get('/api/internal/master/messages/pending', localhostOnly, (req, res) => {
+    const { limit, priority, type } = req.query;
+
+    try {
+        const messages = masterMessagesDb.getPendingMessages({
+            limit: limit ? parseInt(limit) : 50,
+            priority,
+            type
+        });
+
+        res.json({
+            success: true,
+            count: messages.length,
+            messages
+        });
+    } catch (error) {
+        console.error('[Master Messages] Get pending error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Internal: Get message statistics (must be before :messageId route)
+app.get('/api/internal/master/messages/stats', localhostOnly, (req, res) => {
+    try {
+        const stats = masterMessagesDb.getStats();
+        res.json({ success: true, stats });
+    } catch (error) {
+        console.error('[Master Messages] Stats error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Internal: Get recent messages (for history/audit, must be before :messageId route)
+app.get('/api/internal/master/messages/recent', localhostOnly, (req, res) => {
+    const { limit } = req.query;
+
+    try {
+        const messages = masterMessagesDb.getRecentMessages(limit ? parseInt(limit) : 100);
+        res.json({
+            success: true,
+            count: messages.length,
+            messages
+        });
+    } catch (error) {
+        console.error('[Master Messages] Recent error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Internal: Get message by ID
+app.get('/api/internal/master/messages/:messageId', localhostOnly, (req, res) => {
+    const { messageId } = req.params;
+
+    try {
+        const message = masterMessagesDb.getMessage(parseInt(messageId));
+        if (!message) {
+            return res.status(404).json({ error: 'Message not found' });
+        }
+        res.json({ success: true, message });
+    } catch (error) {
+        console.error('[Master Messages] Get message error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Internal: Update message status (mark as processing/handled/dismissed)
+app.patch('/api/internal/master/messages/:messageId', localhostOnly, express.json(), (req, res) => {
+    const { messageId } = req.params;
+    const { status, handledBy, response } = req.body;
+
+    console.log('[Master Messages] Update message:', { messageId, status, handledBy });
+
+    if (!status || !handledBy) {
+        return res.status(400).json({ error: 'status and handledBy are required' });
+    }
+
+    try {
+        let success = false;
+        const id = parseInt(messageId);
+
+        switch (status) {
+            case 'processing':
+                success = masterMessagesDb.markProcessing(id, handledBy);
+                break;
+            case 'handled':
+                success = masterMessagesDb.markHandled(id, handledBy, response);
+                break;
+            case 'dismissed':
+                success = masterMessagesDb.dismissMessage(id, handledBy, response);
+                break;
+            default:
+                return res.status(400).json({ error: 'Invalid status. Must be processing, handled, or dismissed' });
+        }
+
+        if (!success) {
+            return res.status(404).json({ error: 'Message not found or already processed' });
+        }
+
+        res.json({ success: true, message: `Message marked as ${status}` });
+    } catch (error) {
+        console.error('[Master Messages] Update error:', error);
+        res.status(500).json({ error: error.message });
+    }
 });
 
 // Internal: Send message to existing session (for MCP)
