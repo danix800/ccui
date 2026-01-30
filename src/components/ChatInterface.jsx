@@ -594,144 +594,48 @@ const MessageComponent = memo(({ message, index, prevMessage, createDiff, onFile
             
             {message.isToolUse && !['Read', 'TodoWrite', 'TodoRead'].includes(message.toolName) ? (
               (() => {
-                // Minimize Grep, Glob, and MCP tools since they happen frequently
+                // Minimize Grep and Glob tools since they happen frequently
                 const isSearchTool = ['Grep', 'Glob'].includes(message.toolName);
-                const isMcpTool = message.toolName?.startsWith('mcp__');
 
-                if (isSearchTool || isMcpTool) {
-                  // Get a compact summary of tool parameters
-                  const getParamsSummary = () => {
-                    try {
-                      const input = JSON.parse(message.toolInput);
-                      if (isSearchTool) {
-                        // For search tools: show pattern and path
-                        const parts = [];
-                        if (input.pattern) parts.push(<span key="pattern">{t('search.pattern')} <span className="text-blue-600 dark:text-blue-400">{input.pattern}</span></span>);
-                        if (input.path) parts.push(<span key="path" className="ml-2">{t('search.in')} {input.path}</span>);
-                        return parts.length > 0 ? parts : null;
-                      } else {
-                        // For MCP tools: show first few key params
-                        const keys = Object.keys(input).slice(0, 2);
-                        if (keys.length === 0) return null;
-                        return keys.map((key, i) => {
-                          const val = input[key];
-                          const displayVal = typeof val === 'string'
-                            ? (val.length > 30 ? val.slice(0, 30) + '...' : val)
-                            : JSON.stringify(val).slice(0, 30);
-                          return (
-                            <span key={key}>
-                              {i > 0 && <span className="mx-1">•</span>}
-                              <span className="text-gray-500 dark:text-gray-400">{key}:</span>{' '}
-                              <span className="text-blue-600 dark:text-blue-400">{displayVal}</span>
-                            </span>
-                          );
-                        });
-                      }
-                    } catch (e) {
-                      return null;
-                    }
-                  };
-
-                  // Get display name for MCP tools (extract last part after mcp__)
-                  const displayName = isMcpTool
-                    ? message.toolName.replace(/^mcp__[^_]+__/, '')  // mcp__playwright__browser_click -> browser_click
-                    : message.toolName;
-
-                  // Determine result status
-                  const hasResult = !!message.toolResult;
-                  const isError = message.toolResult?.isError;
-                  const resultContent = message.toolResult?.content ? String(message.toolResult.content) : '';
-
-                  // Get result summary for Grep/Glob
-                  const getResultSummary = () => {
-                    if (isSearchTool && message.toolResult?.toolUseResult) {
-                      const toolData = message.toolResult.toolUseResult;
-                      if (toolData.filenames && Array.isArray(toolData.filenames)) {
-                        const count = toolData.numFiles || toolData.filenames.length;
-                        return `${count} ${count === 1 ? 'file' : 'files'}`;
-                      }
-                    }
-                    if (resultContent.length <= 50) return resultContent;
-                    return `${resultContent.length} chars`;
-                  };
-
+                if (isSearchTool) {
                   return (
-                    <details className={`group bg-gray-50/50 dark:bg-gray-800/30 border-l-2 ${
-                      isError ? 'border-red-400 dark:border-red-500' : 'border-blue-400 dark:border-blue-500'
-                    } pl-3 py-2 my-2`}>
-                      <summary className="flex items-center justify-between gap-3 cursor-pointer list-none">
-                        <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400 flex-1 min-w-0">
-                          {isMcpTool ? (
-                            <svg className="w-3.5 h-3.5 text-purple-500 dark:text-purple-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                            </svg>
-                          ) : (
+                    <>
+                      <div className="group relative bg-gray-50/50 dark:bg-gray-800/30 border-l-2 border-blue-400 dark:border-blue-500 pl-3 py-2 my-2">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400 flex-1 min-w-0">
                             <svg className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                             </svg>
-                          )}
-                          <span className="font-medium flex-shrink-0">{displayName}</span>
-                          <span className="text-gray-400 dark:text-gray-500 flex-shrink-0">•</span>
-                          <span className="font-mono truncate flex-1 min-w-0">
-                            {getParamsSummary()}
-                          </span>
-                        </div>
-                        {hasResult && (
-                          <div className="flex items-center gap-2 flex-shrink-0">
-                            <span className={`flex items-center gap-1 text-xs ${
-                              isError
-                                ? 'text-red-600 dark:text-red-400'
-                                : 'text-green-600 dark:text-green-400'
-                            }`}>
-                              {isError ? (
-                                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
-                                </svg>
-                              ) : (
-                                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                                </svg>
-                              )}
-                              <span>{getResultSummary()}</span>
-                            </span>
-                            <svg className="w-3 h-3 text-gray-400 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                            </svg>
+                            <span className="font-medium flex-shrink-0">{message.toolName}</span>
+                            <span className="text-gray-400 dark:text-gray-500 flex-shrink-0">•</span>
+                            {message.toolInput && (() => {
+                              try {
+                                const input = JSON.parse(message.toolInput);
+                                return (
+                                  <span className="font-mono truncate flex-1 min-w-0">
+                                    {input.pattern && <span>{t('search.pattern')} <span className="text-blue-600 dark:text-blue-400">{input.pattern}</span></span>}
+                                    {input.path && <span className="ml-2">{t('search.in')} {input.path}</span>}
+                                  </span>
+                                );
+                              } catch (e) {
+                                return null;
+                              }
+                            })()}
                           </div>
-                        )}
-                      </summary>
-                      {/* Expanded result content */}
-                      {hasResult && (
-                        <div className={`mt-2 pt-2 border-t ${
-                          isError
-                            ? 'border-red-200 dark:border-red-800'
-                            : 'border-gray-200 dark:border-gray-700'
-                        }`}>
-                          {isSearchTool && message.toolResult?.toolUseResult?.filenames ? (
-                            <div className="space-y-1 max-h-48 overflow-y-auto text-xs">
-                              {message.toolResult.toolUseResult.filenames.map((filePath, idx) => (
-                                <div
-                                  key={idx}
-                                  onClick={() => onFileOpen && onFileOpen(filePath)}
-                                  className="flex items-center gap-2 px-2 py-1 rounded hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer font-mono text-blue-600 dark:text-blue-400"
-                                >
-                                  <svg className="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                  </svg>
-                                  <span className="truncate">{filePath}</span>
-                                </div>
-                              ))}
-                            </div>
-                          ) : (
-                            <div className={`text-xs font-mono whitespace-pre-wrap break-words max-h-48 overflow-y-auto ${
-                              isError ? 'text-red-700 dark:text-red-300' : 'text-gray-700 dark:text-gray-300'
-                            }`}>
-                              {resultContent}
-                            </div>
+                          {message.toolResult && (
+                            <a
+                              href={`#tool-result-${message.toolId}`}
+                              className="flex-shrink-0 text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium transition-colors flex items-center gap-1"
+                            >
+                              <span>{t('tools.searchResults')}</span>
+                              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                              </svg>
+                            </a>
                           )}
                         </div>
-                      )}
-                    </details>
+                      </div>
+                    </>
                   );
                 }
 
@@ -1193,12 +1097,6 @@ const MessageComponent = memo(({ message, index, prevMessage, createDiff, onFile
                     (message.toolName === 'Edit' || message.toolName === 'Write' || message.toolName === 'ApplyPatch' || message.toolName === 'Bash');
 
                   if (shouldHideResult) {
-                    return null;
-                  }
-
-                  // Compact tools (Grep, Glob, MCP) have results embedded in tool display - skip separate rendering
-                  const isCompactTool = ['Grep', 'Glob'].includes(message.toolName) || message.toolName?.startsWith('mcp__');
-                  if (isCompactTool) {
                     return null;
                   }
 
