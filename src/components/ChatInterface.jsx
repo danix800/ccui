@@ -105,7 +105,8 @@ function escapeRegExp(value) {
 const Markdown = ({ children, className }) => {
   const content = normalizeInlineCodeFences(String(children ?? ''));
   const remarkPlugins = useMemo(() => [remarkGfm, remarkMath], []);
-  const rehypePlugins = useMemo(() => [rehypeKatex], []);
+  // Configure KaTeX with strict: false to ignore malformed LaTeX instead of throwing warnings
+  const rehypePlugins = useMemo(() => [[rehypeKatex, { strict: false }]], []);
 
   return (
     <div className={className}>
@@ -1872,7 +1873,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   const messagesOffsetRef = useRef(0);  // Ref to track offset for stable callback
   const [hasMoreMessages, setHasMoreMessages] = useState(false);
   const [totalMessages, setTotalMessages] = useState(0);
-  const MESSAGES_PER_PAGE = 20;
+  const MESSAGES_PER_PAGE = 100;
   const [isSystemSessionChange, setIsSystemSessionChange] = useState(false);
   const [permissionMode, setPermissionMode] = useState('default');
   // In-memory queue of tool permission prompts for the current UI view.
@@ -3165,8 +3166,13 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
               provider
             });
           }
+        } else {
+          // Session ID is the same and not initial load - skip reloading messages
+          // This prevents losing pagination state when effect re-runs due to other dependency changes
+          isLoadingSessionRef.current = false;
+          return;
         }
-        
+
         if (provider === 'cursor') {
           // For Cursor, set the session ID for resuming
           setCurrentSessionId(selectedSession.id);
@@ -3246,10 +3252,19 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
             setSessionMessages([]);
             setChatMessages(converted);
           } else {
-            // Reload Claude/Codex messages from API/JSONL
-            const messages = await loadSessionMessages(selectedProject.name, selectedSession.id, false, selectedSession.__provider || 'claude');
-            setSessionMessages(messages);
-            // convertedMessages will be automatically updated via useMemo
+            // For Claude/Codex, check if user has loaded more messages via pagination
+            const currentOffset = messagesOffsetRef.current;
+
+            if (currentOffset > MESSAGES_PER_PAGE) {
+              // User has loaded older messages - skip the reload to preserve their loaded history
+              // This prevents losing all the messages they've scrolled through
+              // The new messages will be loaded when they scroll back to bottom or reload the session
+              console.log('[INFO] Skipping external message reload to preserve pagination state');
+            } else {
+              // User hasn't paginated - safe to reload normally
+              const messages = await loadSessionMessages(selectedProject.name, selectedSession.id, false, selectedSession.__provider || 'claude');
+              setSessionMessages(messages);
+            }
 
             // Smart scroll behavior: only auto-scroll if user is near bottom
             const shouldAutoScroll = autoScrollToBottom && isNearBottom();
@@ -3297,18 +3312,16 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     }
   }, [input, selectedProject]);
 
-  // Persist chat messages to localStorage
+  // Persist chat messages to localStorage (truncate for storage only, not in-memory)
   useEffect(() => {
     if (selectedProject && chatMessages.length > 0) {
-      // Limit to last 50 messages to prevent storage bloat
-      if (chatMessages.length > 50) {
-        console.warn(`Truncating chat history from ${chatMessages.length} to 50 messages`);
-        const truncated = chatMessages.slice(-50);
-        setChatMessages(truncated);
-        safeLocalStorage.setItem(`chat_messages_${selectedProject.name}`, JSON.stringify(truncated));
-      } else {
-        safeLocalStorage.setItem(`chat_messages_${selectedProject.name}`, JSON.stringify(chatMessages));
-      }
+      // Limit to last 50 messages in localStorage to prevent storage bloat
+      // IMPORTANT: Do NOT truncate in-memory chatMessages - this breaks scroll pagination
+      // The pagination system needs all loaded messages in memory for proper scrolling
+      const messagesToStore = chatMessages.length > 50
+        ? chatMessages.slice(-50)
+        : chatMessages;
+      safeLocalStorage.setItem(`chat_messages_${selectedProject.name}`, JSON.stringify(messagesToStore));
     }
   }, [chatMessages, selectedProject]);
 
@@ -4389,13 +4402,18 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     return () => clearTimeout(timer);
   }, [input]);
 
-  // Show only recent messages for better performance
+  // Show messages - when pagination is active or was used, show all loaded messages
+  // The slice logic is only for non-paginated sessions that have all messages loaded at once
   const visibleMessages = useMemo(() => {
-    if (chatMessages.length <= visibleMessageCount) {
+    // When pagination is active (hasMoreMessages true) or was used (totalMessages > MESSAGES_PER_PAGE),
+    // show all loaded messages because pagination already controls how many are loaded
+    const usedPagination = totalMessages > MESSAGES_PER_PAGE;
+    if (hasMoreMessages || usedPagination || chatMessages.length <= visibleMessageCount) {
       return chatMessages;
     }
+    // Only slice for performance when NOT using pagination and have many messages
     return chatMessages.slice(-visibleMessageCount);
-  }, [chatMessages, visibleMessageCount]);
+  }, [chatMessages, visibleMessageCount, hasMoreMessages, totalMessages]);
 
   // Capture scroll position before render when auto-scroll is disabled
   useEffect(() => {
@@ -5388,7 +5406,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
                 </div>
               </div>
             )}
-            
+
             {/* Indicator showing there are more messages to load */}
             {hasMoreMessages && !isLoadingMoreMessages && (
               <div className="text-center text-gray-500 dark:text-gray-400 text-sm py-2 border-b border-gray-200 dark:border-gray-700">
@@ -5400,9 +5418,18 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
                 )}
               </div>
             )}
-            
-            {/* Legacy message count indicator (for non-paginated view) */}
-            {!hasMoreMessages && chatMessages.length > visibleMessageCount && (
+
+            {/* Indicator when pagination completed (all messages loaded) */}
+            {!hasMoreMessages && totalMessages > MESSAGES_PER_PAGE && (
+              <div className="text-center text-gray-500 dark:text-gray-400 text-sm py-2 border-b border-gray-200 dark:border-gray-700">
+                <span>
+                  {t('session.messages.showingOf', { shown: sessionMessages.length, total: totalMessages })}
+                </span>
+              </div>
+            )}
+
+            {/* Legacy message count indicator (for non-paginated view only) */}
+            {!hasMoreMessages && totalMessages <= MESSAGES_PER_PAGE && chatMessages.length > visibleMessageCount && (
               <div className="text-center text-gray-500 dark:text-gray-400 text-sm py-2 border-b border-gray-200 dark:border-gray-700">
                 {t('session.messages.showingLast', { count: visibleMessageCount, total: chatMessages.length })} •
                 <button

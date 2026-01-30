@@ -458,6 +458,7 @@ async function status() {
   console.log(`  Worktree: ${state.server?.worktree}`);
   console.log('');
   console.log('Client:');
+  console.log(`  URL: http://localhost:${state.client?.port}`);
   console.log(`  Port: ${state.client?.port}`);
   console.log(`  PID: ${state.client?.pid} (${clientRunning ? 'running' : 'not running'})`);
   console.log('');
