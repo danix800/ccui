@@ -2932,7 +2932,12 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         }
       }
     }
-    
+
+    // Add unique IDs to all messages for stable React keys
+    converted.forEach((msg, idx) => {
+      msg.id = `${msg.timestamp || idx}-${idx}`;
+    });
+
     return converted;
   };
 
@@ -5472,10 +5477,10 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
             
             {visibleMessages.map((message, index) => {
               const prevMessage = index > 0 ? visibleMessages[index - 1] : null;
-              
+
               return (
                 <MessageComponent
-                  key={index}
+                  key={message.id || `msg-${index}`}
                   message={message}
                   index={index}
                   prevMessage={prevMessage}
