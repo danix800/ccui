@@ -2995,6 +2995,9 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   }, [hasMoreMessages, isLoadingMoreMessages, selectedSession, selectedProject, loadSessionMessages]);
 
   // Navigate through user messages (Cmd+U for backward, Cmd+Shift+U for forward)
+  // useRef to track if we're continuing after loading more messages
+  const continueAfterLoadRef = useRef(false);
+
   const navigateUserMessages = useCallback(async (direction = 'backward') => {
     if (!scrollContainerRef.current) return;
 
@@ -3012,6 +3015,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
 
       if (loaded) {
         // Wait a bit for DOM to update, then try again
+        continueAfterLoadRef.current = true;
         setTimeout(() => navigateUserMessages(direction), 300);
         return;
       }
@@ -3023,10 +3027,34 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
 
     // Calculate new index based on direction
     const currentIndex = currentUserMessageIndexRef.current;
+    const isFirstNavigation = currentIndex === -1 && !continueAfterLoadRef.current;
+
     let newIndex;
-    if (currentIndex === -1) {
-      // First time navigation - go to last message (backward) or first message (forward)
-      newIndex = direction === 'backward' ? messageElements.length - 1 : 0;
+    if (isFirstNavigation) {
+      // First time navigation - find the user message closest to current scroll position
+      const container = scrollContainerRef.current;
+      const containerRect = container.getBoundingClientRect();
+      const viewportTop = containerRect.top;
+
+      if (direction === 'backward') {
+        // Find the last user message that is above or at the viewport top
+        newIndex = messageElements.length - 1; // Default to most recent
+        for (let i = messageElements.length - 1; i >= 0; i--) {
+          const msgRect = messageElements[i].getBoundingClientRect();
+          // If this message is above the viewport top (or near it), use it as starting point
+          if (msgRect.top < viewportTop + 50) {
+            newIndex = i;
+            break;
+          }
+        }
+      } else {
+        // Forward: start from first message
+        newIndex = 0;
+      }
+    } else if (continueAfterLoadRef.current) {
+      // Continuing after loading more messages - go to first user message (oldest in new batch)
+      continueAfterLoadRef.current = false;
+      newIndex = 0; // After prepending, index 0 is now the oldest loaded user message
     } else {
       if (direction === 'backward') {
         // Go to previous (older) message
@@ -3036,8 +3064,9 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         if (newIndex < 0 && hasMoreMessages) {
           const loaded = await loadOlderMessages(scrollContainerRef.current);
           if (loaded) {
-            // Reset index and retry after DOM update
+            // Mark that we're continuing after load, then retry
             currentUserMessageIndexRef.current = -1;
+            continueAfterLoadRef.current = true;
             setTimeout(() => navigateUserMessages(direction), 300);
             return;
           }
