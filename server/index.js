@@ -2613,6 +2613,8 @@ When adding new projects (\`add_project\`) without an explicitly specified path,
 - Path: \`/Users/dingfei/Sources/\${PROJECT_NAME}\`
 - Example: Project "my-app" → \`/Users/dingfei/Sources/my-app\`
 
+**Research tasks**: For research/exploration tasks without a specified project, use \`/Users/dingfei/Sources/new-ideas\` by default.
+
 ## Standard Workflow
 
 1. \`list_projects\` → find target project
