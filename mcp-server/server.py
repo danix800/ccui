@@ -786,7 +786,11 @@ async def report_to_master(
     summary: str,
     priority: Optional[str] = "normal",
     details: Optional[Union[str, dict]] = None,
-    suggested_target: Optional[str] = None
+    suggested_target: Optional[str] = None,
+    progress: Optional[float] = None,
+    current_step: Optional[str] = None,
+    blockers: Optional[list[str]] = None,
+    task_id: Optional[str] = None
 ) -> str:
     """
     Report an issue or request coordination from AI Master.
@@ -800,19 +804,24 @@ async def report_to_master(
             - 'issue_found': Found a bug or problem
             - 'help_needed': Need assistance or guidance
             - 'task_completed': Completed an assigned task
+            - 'progress': Progress update with percentage
             - 'status_update': General progress update
             - 'coordination_request': Need coordination with other sessions
         summary: Brief summary of the issue/request (1-2 sentences)
         priority: Priority level - 'low', 'normal', 'high', or 'urgent' (default: 'normal')
-        details: Optional details - can be a dict or JSON string
+        details: Optional additional details - can be a dict or JSON string
         suggested_target: Optional suggested worktree/session to handle this
+        progress: Progress percentage as float 0.0 to 1.0 (e.g., 0.5 = 50%)
+        current_step: Description of current step being executed
+        blockers: List of blockers preventing progress
+        task_id: Optional orchestration task ID this report relates to
     """
     try:
         # Parse details if provided - accept both dict and string
-        details_obj = None
+        details_obj = {}
         if details:
             if isinstance(details, dict):
-                details_obj = details
+                details_obj = details.copy()
             elif isinstance(details, str):
                 try:
                     details_obj = json.loads(details)
@@ -820,6 +829,17 @@ async def report_to_master(
                     details_obj = {"raw": details}
             else:
                 details_obj = {"raw": str(details)}
+
+        # Add structured progress fields to details
+        if progress is not None:
+            details_obj["progress"] = progress
+            details_obj["progress_percent"] = f"{int(progress * 100)}%"
+        if current_step:
+            details_obj["current_step"] = current_step
+        if blockers:
+            details_obj["blockers"] = blockers
+        if task_id:
+            details_obj["task_id"] = task_id
 
         async with httpx.AsyncClient() as client:
             response = await client.post(
@@ -831,7 +851,7 @@ async def report_to_master(
                     "type": type,
                     "summary": summary,
                     "priority": priority,
-                    "details": details_obj,
+                    "details": details_obj if details_obj else None,
                     "suggestedTarget": suggested_target
                 },
                 timeout=30.0
@@ -839,7 +859,12 @@ async def report_to_master(
 
             if response.status_code == 200:
                 data = response.json()
-                return f"Message sent to AI Master queue.\n\nMessage ID: {data.get('messageId')}\nType: {type}\nPriority: {priority}\nSummary: {summary}"
+                result = f"Message sent to AI Master queue.\n\nMessage ID: {data.get('messageId')}\nType: {type}\nPriority: {priority}\nSummary: {summary}"
+                if progress is not None:
+                    result += f"\nProgress: {int(progress * 100)}%"
+                if current_step:
+                    result += f"\nCurrent Step: {current_step}"
+                return result
             else:
                 return f"Error sending message: HTTP {response.status_code} - {response.text}"
     except Exception as e:
@@ -971,6 +996,293 @@ async def get_message_stats() -> str:
                 return result
             else:
                 return f"Error getting stats: HTTP {response.status_code} - {response.text}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+# =============================================================================
+# Orchestration Task Tools (for AI Master task tracking)
+# =============================================================================
+
+@mcp.tool()
+async def create_orchestration_task(
+    task_id: str,
+    title: str,
+    description: str = None,
+    parent_id: str = None,
+    priority: str = "normal",
+    phase: int = 1,
+    depends_on: list[str] = None,
+    project_path: str = None
+) -> str:
+    """
+    Create a new orchestration task for tracking.
+    Used by AI Master to decompose and track complex tasks.
+
+    Args:
+        task_id: Unique ID for the task (UUID recommended)
+        title: Task title
+        description: Detailed description
+        parent_id: Parent task ID (for subtasks)
+        priority: low, normal, high, urgent
+        phase: Execution phase number (for parallel planning)
+        depends_on: List of task IDs this task depends on
+        project_path: Project path where this task will be executed
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            payload = {
+                "id": task_id,
+                "title": title,
+                "description": description,
+                "parentId": parent_id,
+                "priority": priority,
+                "phase": phase,
+                "dependsOn": depends_on or [],
+                "assignedProjectPath": project_path
+            }
+            response = await client.post(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/orchestration/tasks",
+                json=payload,
+                headers=get_headers(),
+                timeout=30.0
+            )
+
+            if response.status_code == 201:
+                return f"Task created: {task_id} - {title}"
+            else:
+                return f"Error creating task: HTTP {response.status_code} - {response.text}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def update_orchestration_task(
+    task_id: str,
+    status: str,
+    session_id: str = None,
+    result: dict = None,
+    error: str = None
+) -> str:
+    """
+    Update an orchestration task's status.
+
+    Args:
+        task_id: Task ID to update
+        status: New status (pending, in_progress, completed, failed, cancelled)
+        session_id: Session ID executing this task (for in_progress)
+        result: JSON result data (for completed)
+        error: Error message (for failed)
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            payload = {
+                "status": status,
+                "sessionId": session_id,
+                "result": result,
+                "error": error
+            }
+            response = await client.put(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/orchestration/tasks/{task_id}",
+                json=payload,
+                headers=get_headers(),
+                timeout=30.0
+            )
+
+            if response.status_code == 200:
+                return f"Task {task_id} updated to: {status}"
+            else:
+                return f"Error updating task: HTTP {response.status_code} - {response.text}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def list_orchestration_tasks(
+    parent_id: str = None,
+    status: str = None,
+    phase: int = None,
+    top_level_only: bool = False
+) -> str:
+    """
+    List orchestration tasks with optional filters.
+
+    Args:
+        parent_id: Filter by parent task ID
+        status: Filter by status
+        phase: Filter by execution phase
+        top_level_only: Only show top-level tasks (no subtasks)
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            params = {}
+            if parent_id:
+                params["parentId"] = parent_id
+            if status:
+                params["status"] = status
+            if phase is not None:
+                params["phase"] = phase
+            if top_level_only:
+                params["topLevelOnly"] = "true"
+
+            response = await client.get(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/orchestration/tasks",
+                params=params,
+                headers=get_headers(),
+                timeout=30.0
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                tasks = data.get('tasks', [])
+
+                if not tasks:
+                    return "No tasks found."
+
+                result = f"Orchestration Tasks ({len(tasks)}):\n\n"
+                for task in tasks:
+                    status_icon = {
+                        'pending': '⏳',
+                        'in_progress': '🔄',
+                        'completed': '✅',
+                        'failed': '❌',
+                        'cancelled': '🚫'
+                    }.get(task.get('status'), '❓')
+
+                    result += f"{status_icon} [{task['id'][:8]}] {task['title']}\n"
+                    result += f"   Phase: {task.get('phase', 1)} | Priority: {task.get('priority', 'normal')} | Status: {task.get('status')}\n"
+                    if task.get('assigned_session_id'):
+                        result += f"   Session: {task['assigned_session_id'][:8]}...\n"
+                    if task.get('depends_on') and len(task['depends_on']) > 0:
+                        result += f"   Depends on: {', '.join([d[:8] for d in task['depends_on']])}\n"
+                    result += "\n"
+
+                return result
+            else:
+                return f"Error listing tasks: HTTP {response.status_code} - {response.text}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def get_ready_tasks(phase: int = None) -> str:
+    """
+    Get tasks that are ready to execute (pending with all dependencies met).
+
+    Args:
+        phase: Optional phase number to filter by
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            params = {}
+            if phase is not None:
+                params["phase"] = phase
+
+            response = await client.get(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/orchestration/tasks/ready",
+                params=params,
+                headers=get_headers(),
+                timeout=30.0
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                tasks = data.get('tasks', [])
+
+                if not tasks:
+                    return "No tasks ready to execute."
+
+                result = f"Ready Tasks ({len(tasks)}):\n\n"
+                for task in tasks:
+                    result += f"⏳ [{task['id'][:8]}] {task['title']}\n"
+                    result += f"   Phase: {task.get('phase', 1)} | Priority: {task.get('priority', 'normal')}\n"
+                    if task.get('assigned_project_path'):
+                        result += f"   Project: {task['assigned_project_path']}\n"
+                    result += "\n"
+
+                return result
+            else:
+                return f"Error getting ready tasks: HTTP {response.status_code} - {response.text}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def get_orchestration_stats() -> str:
+    """
+    Get statistics about orchestration tasks.
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/orchestration/stats",
+                headers=get_headers(),
+                timeout=30.0
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                stats = data.get('stats', {})
+
+                result = "Orchestration Task Statistics:\n\n"
+
+                result += "By Status:\n"
+                for item in stats.get('byStatus', []):
+                    status_icon = {
+                        'pending': '⏳',
+                        'in_progress': '🔄',
+                        'completed': '✅',
+                        'failed': '❌',
+                        'cancelled': '🚫'
+                    }.get(item['status'], '❓')
+                    result += f"  {status_icon} {item['status']}: {item['count']}\n"
+
+                result += "\nBy Phase and Status:\n"
+                current_phase = None
+                for item in stats.get('byPhaseAndStatus', []):
+                    if item['phase'] != current_phase:
+                        current_phase = item['phase']
+                        result += f"\n  Phase {current_phase}:\n"
+                    result += f"    - {item['status']}: {item['count']}\n"
+
+                return result
+            else:
+                return f"Error getting stats: HTTP {response.status_code} - {response.text}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+# =============================================================================
+# Session Summary Tool
+# =============================================================================
+
+@mcp.tool()
+async def set_session_summary(
+    session_id: str,
+    summary: str
+) -> str:
+    """
+    Set a summary for the current session.
+    Call this when completing a task to provide a brief summary of what was accomplished.
+    This helps AI Master understand what the session did without reading all messages.
+
+    Args:
+        session_id: The session ID to set summary for
+        summary: Brief summary of what was accomplished (2-5 sentences)
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/sessions/{session_id}/summary",
+                json={"summary": summary},
+                headers=get_headers(),
+                timeout=30.0
+            )
+
+            if response.status_code == 200:
+                return f"Summary set for session {session_id[:8]}..."
+            else:
+                return f"Error setting summary: HTTP {response.status_code} - {response.text}"
     except Exception as e:
         return f"Error: {str(e)}"
 

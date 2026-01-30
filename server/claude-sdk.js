@@ -571,12 +571,16 @@ function removeSession(sessionId) {
  * @param {string} sessionId - Session identifier
  * @param {string} finalStatus - Final status ('completed' or 'failed')
  * @param {number} delayMs - Delay before removal in milliseconds (default: 0 = don't auto-remove)
+ * @param {string} summary - Optional summary of what the session accomplished
  */
-function scheduleSessionRemoval(sessionId, finalStatus, delayMs = 0) {
+function scheduleSessionRemoval(sessionId, finalStatus, delayMs = 0, summary = null) {
   const session = activeSessions.get(sessionId);
   if (session) {
     session.status = finalStatus;
     session.completedAt = Date.now();
+    if (summary) {
+      session.summary = summary;
+    }
     // If delayMs > 0, auto-remove after delay; otherwise wait for manual acknowledgment
     if (delayMs > 0) {
       setTimeout(() => {
@@ -612,6 +616,21 @@ function acknowledgeSessionCompletion(sessionId) {
  */
 function getSession(sessionId) {
   return activeSessions.get(sessionId);
+}
+
+/**
+ * Sets a summary for a session (used when session completes)
+ * @param {string} sessionId - Session identifier
+ * @param {string} summary - Summary of what the session accomplished
+ * @returns {boolean} True if session was found and updated
+ */
+function setSessionSummary(sessionId, summary) {
+  const session = activeSessions.get(sessionId);
+  if (session) {
+    session.summary = summary;
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -1495,5 +1514,6 @@ export {
   closeAllPersistentQueries,
   getPersistentQueryStats,
   resolveToolApproval,
-  acknowledgeSessionCompletion
+  acknowledgeSessionCompletion,
+  setSessionSummary
 };

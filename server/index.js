@@ -59,7 +59,7 @@ import fetch from 'node-fetch';
 import mime from 'mime-types';
 
 import { getProjects, getSessions, getSessionMessages, renameProject, deleteSession, deleteProject, addProjectManually, extractProjectDirectory, clearProjectDirectoryCache } from './projects.js';
-import { queryClaudeSDK, abortClaudeSDKSession, isClaudeSDKSessionActive, getActiveClaudeSDKSessions, resolveToolApproval, acknowledgeSessionCompletion, closeAllPersistentQueries } from './claude-sdk.js';
+import { queryClaudeSDK, abortClaudeSDKSession, isClaudeSDKSessionActive, getActiveClaudeSDKSessions, resolveToolApproval, acknowledgeSessionCompletion, closeAllPersistentQueries, setSessionSummary } from './claude-sdk.js';
 import { spawnCursor, abortCursorSession, isCursorSessionActive, getActiveCursorSessions } from './cursor-cli.js';
 import { queryCodex, abortCodexSession, isCodexSessionActive, getActiveCodexSessions } from './openai-codex.js';
 import gitRoutes from './routes/git.js';
@@ -75,7 +75,7 @@ import projectsRoutes, { WORKSPACES_ROOT, validateWorkspacePath } from './routes
 import cliAuthRoutes from './routes/cli-auth.js';
 import userRoutes from './routes/user.js';
 import codexRoutes from './routes/codex.js';
-import { initializeDatabase, masterMessagesDb } from './database/db.js';
+import { initializeDatabase, masterMessagesDb, orchestrationTasksDb } from './database/db.js';
 import { validateApiKey, authenticateToken, authenticateWebSocket } from './middleware/auth.js';
 
 // File system watcher for projects folder
@@ -779,6 +779,136 @@ app.patch('/api/internal/master/messages/:messageId', localhostOnly, express.jso
     }
 });
 
+// =============================================================================
+// Orchestration Tasks API (Internal - localhost only)
+// =============================================================================
+
+// Internal: Create orchestration task
+app.post('/api/internal/orchestration/tasks', localhostOnly, express.json(), (req, res) => {
+    const { id, title, description, parentId, priority, phase, dependsOn, assignedProjectPath } = req.body;
+
+    if (!id || !title) {
+        return res.status(400).json({ error: 'id and title are required' });
+    }
+
+    console.log('[Orchestration] Creating task:', { id, title, phase });
+
+    try {
+        const result = orchestrationTasksDb.createTask(id, title, {
+            parentId,
+            description,
+            priority,
+            phase,
+            dependsOn,
+            assignedProjectPath
+        });
+        res.status(201).json({ success: true, task: result });
+    } catch (error) {
+        console.error('[Orchestration] Create task error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Internal: List orchestration tasks
+app.get('/api/internal/orchestration/tasks', localhostOnly, (req, res) => {
+    const { parentId, status, phase, topLevelOnly } = req.query;
+
+    try {
+        const tasks = orchestrationTasksDb.listTasks({
+            parentId,
+            status,
+            phase: phase ? parseInt(phase) : null,
+            topLevelOnly: topLevelOnly === 'true'
+        });
+        res.json({ success: true, tasks });
+    } catch (error) {
+        console.error('[Orchestration] List tasks error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Internal: Get ready tasks (pending with dependencies met)
+app.get('/api/internal/orchestration/tasks/ready', localhostOnly, (req, res) => {
+    const { phase } = req.query;
+
+    try {
+        const tasks = orchestrationTasksDb.getReadyTasks(phase ? parseInt(phase) : null);
+        res.json({ success: true, tasks });
+    } catch (error) {
+        console.error('[Orchestration] Get ready tasks error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Internal: Get orchestration stats
+app.get('/api/internal/orchestration/stats', localhostOnly, (req, res) => {
+    try {
+        const stats = orchestrationTasksDb.getStats();
+        res.json({ success: true, stats });
+    } catch (error) {
+        console.error('[Orchestration] Stats error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Internal: Get task by ID
+app.get('/api/internal/orchestration/tasks/:taskId', localhostOnly, (req, res) => {
+    const { taskId } = req.params;
+
+    try {
+        const task = orchestrationTasksDb.getTask(taskId);
+        if (!task) {
+            return res.status(404).json({ error: 'Task not found' });
+        }
+        res.json({ success: true, task });
+    } catch (error) {
+        console.error('[Orchestration] Get task error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Internal: Update task status
+app.put('/api/internal/orchestration/tasks/:taskId', localhostOnly, express.json(), (req, res) => {
+    const { taskId } = req.params;
+    const { status, sessionId, result, error } = req.body;
+
+    if (!status) {
+        return res.status(400).json({ error: 'status is required' });
+    }
+
+    console.log('[Orchestration] Updating task:', { taskId, status });
+
+    try {
+        const success = orchestrationTasksDb.updateTaskStatus(taskId, status, {
+            sessionId,
+            result,
+            error
+        });
+
+        if (!success) {
+            return res.status(404).json({ error: 'Task not found' });
+        }
+
+        res.json({ success: true, message: `Task updated to ${status}` });
+    } catch (err) {
+        console.error('[Orchestration] Update task error:', err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// Internal: Delete task
+app.delete('/api/internal/orchestration/tasks/:taskId', localhostOnly, (req, res) => {
+    const { taskId } = req.params;
+
+    try {
+        const deleted = orchestrationTasksDb.deleteTask(taskId);
+        res.json({ success: true, deleted });
+    } catch (error) {
+        console.error('[Orchestration] Delete task error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
 // Internal: Send message to existing session (for MCP)
 app.post('/api/internal/sessions/:sessionId/message', localhostOnly, express.json(), async (req, res) => {
     const { sessionId } = req.params;
@@ -820,6 +950,25 @@ app.post('/api/internal/sessions/:sessionId/message', localhostOnly, express.jso
     } catch (error) {
         console.error('[MCP Internal] Send message error:', error);
         res.status(500).json({ error: error.message });
+    }
+});
+
+// Internal: Set session summary (for MCP - child sessions report what they accomplished)
+app.post('/api/internal/sessions/:sessionId/summary', localhostOnly, express.json(), (req, res) => {
+    const { sessionId } = req.params;
+    const { summary } = req.body;
+
+    if (!summary) {
+        return res.status(400).json({ error: 'summary is required' });
+    }
+
+    console.log('[Session Summary] Setting summary for session:', sessionId);
+
+    const success = setSessionSummary(sessionId, summary);
+    if (success) {
+        res.json({ success: true, message: 'Summary set' });
+    } else {
+        res.status(404).json({ error: 'Session not found' });
     }
 });
 
@@ -2597,6 +2746,15 @@ You are **AI Master**, the orchestration layer for Claude Code UI. You coordinat
 
 **Note**: Child sessions use \`report_to_master\` to send messages (auto-injected into all sessions).
 
+### Task Orchestration
+| Tool | Description |
+|------|-------------|
+| \`create_orchestration_task\` | Create a task for tracking (with phase, dependencies) |
+| \`update_orchestration_task\` | Update task status (pending/in_progress/completed/failed) |
+| \`list_orchestration_tasks\` | List tasks with filters (status, phase, parent) |
+| \`get_ready_tasks\` | Get tasks ready to execute (pending with deps met) |
+| \`get_orchestration_stats\` | Get task statistics by status and phase |
+
 ## MCP Resources (Monitoring)
 
 | Resource URI | Description |
@@ -2729,6 +2887,82 @@ mark_report_handled(
 | \`high\` | Handle in current polling cycle |
 | \`normal\` | Handle when convenient |
 | \`low\` | Handle when idle |
+
+## Task Orchestration Framework
+
+When receiving complex tasks, follow this analysis framework:
+
+### Step 1: Task Decomposition
+- Break down into independent subtasks
+- List files/modules each subtask will touch
+- Estimate complexity (simple/medium/complex)
+
+### Step 2: Dependency Analysis
+- Identify logical dependencies (A must complete before B)
+- Detect file conflicts (multiple tasks modifying same file)
+- Note shared resources or state
+
+### Step 3: Parallel Planning
+\`\`\`
+Can parallelize if:
+- No logical dependency between tasks
+- No file conflicts (or using separate worktrees)
+- Independent test/verification
+
+Must serialize if:
+- Task B needs Task A's output
+- Same file modified by multiple tasks
+- Shared state or resources
+\`\`\`
+
+### Step 4: Execution Plan
+\`\`\`
+Phase 1 (parallel): [independent tasks]
+Phase 2 (parallel): [tasks depending on Phase 1]
+...
+Final: Integration & verification
+\`\`\`
+
+### Step 5: Execute & Monitor
+- Launch parallel sessions for each phase
+- Wait for all sessions in phase to complete
+- Verify/integrate before next phase
+- Use \`get_pending_reports\` for progress updates
+
+## Preset Workflows
+
+### Feature Development
+\`\`\`
+1. Research: create_session → analyze existing code, report findings
+2. Design: AI Master reviews findings, plans approach
+3. Implement: create_session → implement feature
+4. Test: create_session → write tests, verify (or same session)
+5. Review: AI Master reviews, requests changes if needed
+\`\`\`
+
+### Bug Fix
+\`\`\`
+1. Reproduce: create_session → reproduce and confirm bug
+2. Diagnose: analyze root cause, report to AI Master
+3. Fix: implement fix + regression test
+4. Verify: confirm fix works, no new issues
+\`\`\`
+
+### Investigation/Research
+\`\`\`
+1. create_session in \`new-ideas\` project
+2. Explore, analyze, document findings
+3. Report summary to AI Master (NO implementation)
+\`\`\`
+
+### Multi-Module Change
+\`\`\`
+1. Analyze: identify all affected modules
+2. Plan: determine order and dependencies
+3. Execute: parallel sessions for independent modules
+4. Integrate: merge changes, resolve conflicts
+5. Test: comprehensive integration testing
+\`\`\`
 
 ## Best Practices
 

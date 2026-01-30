@@ -74,3 +74,30 @@ CREATE INDEX IF NOT EXISTS idx_master_messages_priority ON master_messages(prior
 CREATE INDEX IF NOT EXISTS idx_master_messages_type ON master_messages(type);
 CREATE INDEX IF NOT EXISTS idx_master_messages_from_session ON master_messages(from_session_id);
 CREATE INDEX IF NOT EXISTS idx_master_messages_created_at ON master_messages(created_at);
+
+-- Orchestration tasks table for AI Master task tracking
+-- Allows AI Master to track decomposed tasks and their execution status
+CREATE TABLE IF NOT EXISTS orchestration_tasks (
+    id TEXT PRIMARY KEY,                        -- UUID for task
+    parent_id TEXT,                             -- Parent task ID (for subtasks)
+    title TEXT NOT NULL,                        -- Task title
+    description TEXT,                           -- Detailed description
+    status TEXT DEFAULT 'pending',              -- Status: pending, in_progress, completed, failed, cancelled
+    priority TEXT DEFAULT 'normal',             -- Priority: low, normal, high, urgent
+    assigned_session_id TEXT,                   -- Session executing this task
+    assigned_project_path TEXT,                 -- Project path for this task
+    phase INTEGER DEFAULT 1,                    -- Execution phase (for parallel planning)
+    depends_on TEXT,                            -- JSON array of task IDs this depends on
+    result TEXT,                                -- JSON result/output from task
+    error TEXT,                                 -- Error message if failed
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    started_at DATETIME,
+    completed_at DATETIME,
+    FOREIGN KEY (parent_id) REFERENCES orchestration_tasks(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_orchestration_tasks_status ON orchestration_tasks(status);
+CREATE INDEX IF NOT EXISTS idx_orchestration_tasks_parent ON orchestration_tasks(parent_id);
+CREATE INDEX IF NOT EXISTS idx_orchestration_tasks_phase ON orchestration_tasks(phase);
+CREATE INDEX IF NOT EXISTS idx_orchestration_tasks_session ON orchestration_tasks(assigned_session_id);
+CREATE INDEX IF NOT EXISTS idx_orchestration_tasks_priority ON orchestration_tasks(priority);
