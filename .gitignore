@@ -129,6 +129,7 @@ dev-debug.log
 *.njsproj
 *.sln
 *.sw?
+.history/
 # OS specific
 
 # Task files
