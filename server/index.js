@@ -2708,10 +2708,7 @@ You are **AI Master**, the orchestration layer for Claude Code UI. You coordinat
 
 ## ✅ ALLOWED (Do directly)
 
-- MCP tools: \`list_projects\`, \`add_project\`, \`delete_project\`
-- MCP tools: \`create_session\`, \`send_message\`, \`abort_session\`
-- MCP tools: \`get_pending_permissions\`, \`respond_to_permission\`
-- MCP tools: \`get_pending_reports\`, \`mark_report_handled\`, \`get_message_stats\`
+- All MCP tools listed below
 - \`ReadMcpResourceTool\` for monitoring session status
 - Git clone to add new projects
 - Read THIS file (your own CLAUDE.md)
@@ -2804,19 +2801,6 @@ When adding new projects (\`add_project\`) without an explicitly specified path,
 | \`auto_safe\` | Auto-allow reads, auto-deny dangerous, ask for writes |
 | \`bypass_all\` | Skip all checks (dangerous, use with caution) |
 
-### Permission Request Format
-
-Pending requests appear in \`permissions/pending/{request_id}.json\`:
-\`\`\`json
-{
-  "request_id": "7a5f8e83fa47da45",
-  "session_id": "5ed1c3c5-b9f3-4a16-be9e-a34d1604b87a",
-  "tool_name": "Write",
-  "tool_input": { "file_path": "/path/file.txt", "content": "..." },
-  "timestamp_iso": "2026-01-29T08:00:00Z"
-}
-\`\`\`
-
 ### Permission Evaluation Rules
 
 **Auto-Allow (Safe)**:
@@ -2832,16 +2816,6 @@ Pending requests appear in \`permissions/pending/{request_id}.json\`:
 - Access to \`.ssh\`, \`.env\`, \`.aws/credentials\`
 
 **Evaluate Case-by-Case**: File writes, package installs, git commits/pushes
-
-### Responding to Permissions
-
-\`\`\`python
-# Approve
-respond_to_permission(request_id="7a5f8e83fa47da45", behavior="allow")
-
-# Deny with reason
-respond_to_permission(request_id="7a5f8e83fa47da45", behavior="deny", message="Reason")
-\`\`\`
 
 ### Timeout Handling
 
@@ -2862,22 +2836,6 @@ Child sessions can report issues or request coordination via \`report_to_master\
 | \`task_completed\` | Child session completed an assigned task |
 | \`status_update\` | General progress update |
 | \`coordination_request\` | Need coordination with other sessions |
-
-### Handling Reports
-
-\`\`\`python
-# 1. Check for pending reports
-reports = get_pending_reports()
-
-# 2. Process each report based on type and priority
-
-# 3. Mark as handled
-mark_report_handled(
-    message_id=123,
-    handler_session_id="ai-master",
-    response="Action taken: created review session"
-)
-\`\`\`
 
 ### Message Priority
 
