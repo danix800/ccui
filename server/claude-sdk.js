@@ -762,16 +762,79 @@ async function cleanupTempFiles(tempImagePaths, tempDir) {
 }
 
 /**
+ * Gets the claude-code-ui MCP server configuration for auto-injection
+ * This enables all sessions to have report_to_master capability
+ * @returns {Object|null} MCP server config or null if not available
+ */
+async function getClaudeCodeUIMcpConfig() {
+  try {
+    // Get the project root (where this server is running from)
+    const projectRoot = process.cwd();
+    const mcpServerPath = path.join(projectRoot, 'mcp-server', 'server.py');
+    const venvPythonPath = path.join(projectRoot, 'mcp-server', '.venv', 'bin', 'python');
+
+    // Check if MCP server exists
+    try {
+      await fs.access(mcpServerPath);
+      await fs.access(venvPythonPath);
+    } catch {
+      console.log('[MCP Auto-inject] claude-code-ui MCP server not found, skipping auto-injection');
+      return null;
+    }
+
+    // Get the backend URL from environment or .dev-server.json
+    let backendUrl = process.env.CLAUDE_CODE_UI_URL;
+
+    if (!backendUrl) {
+      // Try to read from .dev-server.json
+      const devServerPath = path.join(projectRoot, '.dev-server.json');
+      try {
+        const devServerContent = await fs.readFile(devServerPath, 'utf8');
+        const devServerConfig = JSON.parse(devServerContent);
+        if (devServerConfig.server && devServerConfig.server.port) {
+          backendUrl = `http://localhost:${devServerConfig.server.port}`;
+        }
+      } catch {
+        // Default to common port
+        backendUrl = 'http://localhost:3001';
+      }
+    }
+
+    console.log(`[MCP Auto-inject] claude-code-ui MCP: ${mcpServerPath}, backend: ${backendUrl}`);
+
+    return {
+      command: venvPythonPath,
+      args: [mcpServerPath],
+      env: {
+        CLAUDE_CODE_UI_URL: backendUrl
+      }
+    };
+  } catch (error) {
+    console.error('[MCP Auto-inject] Error getting claude-code-ui MCP config:', error.message);
+    return null;
+  }
+}
+
+/**
  * Loads MCP server configurations from multiple sources:
- * 1. Project-level .mcp.json (highest priority)
+ * 1. Auto-injected claude-code-ui MCP (for cross-session coordination)
  * 2. ~/.claude.json global config
  * 3. ~/.claude.json project-specific config
+ * 4. Project-level .mcp.json (highest priority)
  * @param {string} cwd - Current working directory for project-specific configs
  * @returns {Object|null} MCP servers object or null if none found
  */
 async function loadMcpConfig(cwd) {
   try {
     let mcpServers = {};
+
+    // 0. Auto-inject claude-code-ui MCP for cross-session coordination
+    // This gives all sessions the report_to_master tool without manual config
+    const claudeCodeUiMcp = await getClaudeCodeUIMcpConfig();
+    if (claudeCodeUiMcp) {
+      mcpServers['claude-code-ui'] = claudeCodeUiMcp;
+      console.log('[MCP Auto-inject] Added claude-code-ui MCP for cross-session coordination');
+    }
 
     // 1. Load from ~/.claude.json (global and project-specific)
     const claudeConfigPath = path.join(os.homedir(), '.claude.json');
@@ -782,7 +845,7 @@ async function loadMcpConfig(cwd) {
 
       // Add global MCP servers
       if (claudeConfig.mcpServers && typeof claudeConfig.mcpServers === 'object') {
-        mcpServers = { ...claudeConfig.mcpServers };
+        mcpServers = { ...mcpServers, ...claudeConfig.mcpServers };
         console.log(`Loaded ${Object.keys(claudeConfig.mcpServers).length} global MCP servers from ~/.claude.json`);
       }
 
