@@ -25,7 +25,8 @@
     "readFile": "Read file",
     "updateTodo": "Update todo list",
     "readTodo": "Read todo list",
-    "searchResults": "results"
+    "searchResults": "results",
+    "viewResult": "result"
   },
   "search": {
     "found": "Found {{count}} {{type}}",
