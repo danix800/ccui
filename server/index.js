@@ -2562,6 +2562,7 @@ You are **AI Master**, the orchestration layer for Claude Code UI. You coordinat
 - MCP tools: \`list_projects\`, \`add_project\`, \`delete_project\`
 - MCP tools: \`create_session\`, \`send_message\`, \`abort_session\`
 - MCP tools: \`get_pending_permissions\`, \`respond_to_permission\`
+- MCP tools: \`get_pending_reports\`, \`mark_report_handled\`, \`get_message_stats\`
 - \`ReadMcpResourceTool\` for monitoring session status
 - Git clone to add new projects
 - Read THIS file (your own CLAUDE.md)
@@ -2587,6 +2588,15 @@ You are **AI Master**, the orchestration layer for Claude Code UI. You coordinat
 | \`get_pending_permissions\` | List pending permission requests |
 | \`respond_to_permission\` | Approve (\`allow\`) or deny (\`deny\`) a request |
 
+### Cross-Session Coordination
+| Tool | Description |
+|------|-------------|
+| \`get_pending_reports\` | Get messages from child sessions (issues, help requests, coordination) |
+| \`mark_report_handled\` | Mark a message as handled after processing |
+| \`get_message_stats\` | Get message queue statistics (pending/handled counts) |
+
+**Note**: Child sessions use \`report_to_master\` to send messages (auto-injected into all sessions).
+
 ## MCP Resources (Monitoring)
 
 | Resource URI | Description |
@@ -2609,8 +2619,10 @@ When adding new projects (\`add_project\`) without an explicitly specified path,
 2. \`create_session(project_path, message, enable_permission_hook=true)\` → start task
 3. \`get_pending_permissions\` → check for permission requests (poll every 2-5s when active)
 4. \`respond_to_permission(request_id, "allow")\` → approve safe operations
-5. Read \`sessions://active\` → monitor progress (30s-2min intervals)
-6. Report results to user
+5. \`get_pending_reports\` → check for child session messages (poll periodically)
+6. Read \`sessions://active\` → monitor progress (30s-2min intervals)
+7. \`mark_report_handled\` → acknowledge processed messages
+8. Report results to user
 
 ## Permission Hook System
 
@@ -2676,6 +2688,45 @@ respond_to_permission(request_id="7a5f8e83fa47da45", behavior="deny", message="R
 - **Response window**: ~55 seconds
 - **On timeout**: Falls back to UI permission dialog
 - **Polling**: Check \`get_pending_permissions\` every 2-5s when session is active
+
+## Cross-Session Coordination
+
+Child sessions can report issues or request coordination via \`report_to_master\`. AI Master should periodically check for these messages.
+
+### Message Types
+
+| Type | Description |
+|------|-------------|
+| \`issue_found\` | Child session discovered a bug or problem |
+| \`help_needed\` | Child session needs assistance or guidance |
+| \`task_completed\` | Child session completed an assigned task |
+| \`status_update\` | General progress update |
+| \`coordination_request\` | Need coordination with other sessions |
+
+### Handling Reports
+
+\`\`\`python
+# 1. Check for pending reports
+reports = get_pending_reports()
+
+# 2. Process each report based on type and priority
+
+# 3. Mark as handled
+mark_report_handled(
+    message_id=123,
+    handler_session_id="ai-master",
+    response="Action taken: created review session"
+)
+\`\`\`
+
+### Message Priority
+
+| Priority | Action |
+|----------|--------|
+| \`urgent\` | Handle immediately |
+| \`high\` | Handle in current polling cycle |
+| \`normal\` | Handle when convenient |
+| \`low\` | Handle when idle |
 
 ## Best Practices
 

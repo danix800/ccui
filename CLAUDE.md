@@ -285,3 +285,22 @@ src/              # Frontend code
 scripts/          # Development scripts
 └── dev-manager.js # Dev server management
 ```
+
+---
+
+## AI Master Configuration
+
+AI Master's CLAUDE.md is **dynamically generated** on server startup. Do NOT edit `.claude-code-ui/ai-master/CLAUDE.md` directly.
+
+### How to Modify AI Master CLAUDE.md
+
+Edit the `AI_MASTER_CLAUDE_MD` constant in `server/index.js` (around line 2473):
+
+```javascript
+// AI Master CLAUDE.md content - defines its role and capabilities
+const AI_MASTER_CLAUDE_MD = `# AI Master
+...
+`;
+```
+
+Changes take effect after server restart (`npm run dev:stop && npm run dev:start`).
