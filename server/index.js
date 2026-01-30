@@ -2457,6 +2457,14 @@ You are **AI Master**, the orchestration layer for Claude Code UI. You coordinat
 | \`sessions://{id}/status\` | Specific session status |
 | \`permissions://pending\` | Pending permissions (JSON) |
 
+## Project Paths
+
+**Default path**: \`/Users/dingfei/Sources/\${PROJECT_NAME}\`
+
+When adding new projects (\`add_project\`) without an explicitly specified path, use:
+- Path: \`/Users/dingfei/Sources/\${PROJECT_NAME}\`
+- Example: Project "my-app" → \`/Users/dingfei/Sources/my-app\`
+
 ## Standard Workflow
 
 1. \`list_projects\` → find target project
