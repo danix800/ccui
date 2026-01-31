@@ -47,6 +47,7 @@ const SAFE_BASH_PREFIXES = [
   'git cat-file',
   'git config --get',
   'git config --list',
+  'git fetch',  // Safe: only downloads, doesn't modify working tree
   // File system read operations
   'ls',
   'pwd',
@@ -62,7 +63,10 @@ const SAFE_BASH_PREFIXES = [
   'du',
   'df',
   'tree',
-  // Version checks
+  'realpath',
+  'dirname',
+  'basename',
+  // Version checks and package info
   'node --version',
   'node -v',
   'npm --version',
@@ -72,10 +76,19 @@ const SAFE_BASH_PREFIXES = [
   'npm view',
   'npm info',
   'npm outdated',
+  'npm audit',  // Safe: only reports vulnerabilities
+  'npm whoami',
+  'npm config list',
+  'npm config get',
   'npx --version',
   'yarn --version',
   'yarn -v',
+  'yarn list',
+  'yarn info',
+  'yarn why',
   'pnpm --version',
+  'pnpm list',
+  'pnpm why',
   'python --version',
   'python -V',
   'python3 --version',
@@ -84,10 +97,18 @@ const SAFE_BASH_PREFIXES = [
   'pip list',
   'pip show',
   'pip freeze',
+  'pip check',
   'uv --version',
+  'uv pip list',
+  'uv pip show',
   'cargo --version',
+  'cargo check',  // Safe: only checks, doesn't build
+  'cargo test --no-run',  // Safe: only compiles tests
   'rustc --version',
   'go version',
+  'go list',
+  'go mod graph',
+  'go mod why',
   'java --version',
   'java -version',
   'ruby --version',
@@ -113,14 +134,34 @@ const SAFE_BASH_PREFIXES = [
   'curl -I',
   'curl --head',
   'wget --spider',
+  'dig',
+  'nslookup',
+  'host',
   // Search tools
   'grep',
   'rg',
   'ag',
   'ack',
-  // JSON processing
+  // JSON/YAML processing (typically read-only)
   'jq',
-  'yq'
+  'yq',
+  // Container info (read-only)
+  'docker ps',
+  'docker images',
+  'docker inspect',
+  'docker logs',
+  'docker version',
+  'docker info',
+  // Make dry-run
+  'make -n',
+  'make --dry-run',
+  // Test commands (dry-run / check only)
+  'npm run lint',  // Safe: only checks code style
+  'npm run typecheck',  // Safe: only checks types
+  'npm run check',  // Safe: typically just checking
+  'eslint --',
+  'tsc --noEmit',  // Safe: type check without output
+  'prettier --check',  // Safe: only checks formatting
 ];
 
 // Dangerous patterns that should always be denied

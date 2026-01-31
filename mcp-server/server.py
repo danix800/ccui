@@ -145,7 +145,7 @@ async def create_session(
     project_path: str,
     initial_message: str,
     model: Optional[str] = "claude-sonnet-4-20250514",
-    permission_mode: Optional[str] = "manual",
+    permission_mode: Optional[str] = "auto_safe",
     enable_permission_hook: Optional[bool] = False,
     wait_for_session_id: Optional[bool] = True
 ) -> str:
@@ -157,11 +157,11 @@ async def create_session(
         initial_message: The initial message/task to send to the session
         model: The model to use (default: claude-sonnet-4-20250514)
         permission_mode: Permission handling mode:
-            - 'manual': All permissions require user approval (default)
-            - 'auto_safe': Auto-allow read-only operations, auto-deny dangerous patterns
-            - 'bypass_all': Skip all permission checks (use with caution)
-        enable_permission_hook: If True, setup PermissionRequest hook so AI Master
-            can approve/deny permissions for this session (default: False)
+            - 'auto_safe': Auto-allow read-only operations, auto-deny dangerous (default, recommended)
+            - 'manual': All permissions require user approval in UI
+            - 'bypass_all': Skip all permission checks (dangerous, not recommended)
+        enable_permission_hook: If True, setup PermissionRequest hook for AI Master
+            to approve/deny permissions (default: False, not recommended as LLMs can't monitor)
         wait_for_session_id: If True, poll until sessionId is available (default: True)
     """
     import asyncio

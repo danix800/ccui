@@ -1,6 +1,6 @@
 # AI Master 系统改进规划
 
-> 状态: 规划中 (未实现)
+> 状态: ✅ 已完成
 > 创建时间: 2026-01-31
 > 相关分析: 基于 E2E 测试中发现的多项问题
 
@@ -13,7 +13,7 @@
 | **P0** | AI Master MCP 工具需要用户审批 | 🔴 严重 | 低 | ✅ 已实现 |
 | **P1** | 子会话默认使用 Sonnet 模型 | 🟠 中等 | 低 | ✅ 已实现 |
 | **P2** | 权限 Hook 超时后无 UI 回退 | 🟠 中等 | 中 | ✅ 已实现 |
-| **P3** | AI Master 无法持续监控 | 🔴 严重 | 高 | 长期规划 |
+| **P3** | AI Master 无法持续监控 | 🔴 严重 | 高 | ✅ 已重新定位 |
 | **P4** | 会话状态 UI 显示不清晰 | 🟡 次要 | 低 | ✅ 已实现 |
 
 ---
@@ -302,7 +302,7 @@ Hook 返回失败 → 会话收到 "Permission request timed out"
 
 ---
 
-## 附录：P3 - AI Master 无法持续监控（架构性问题）
+## 附录：P3 - AI Master 无法持续监控（✅ 已通过重新定位解决）
 
 ### 问题描述
 
@@ -312,37 +312,64 @@ AI Master 是 LLM 会话，不是持续运行的守护进程：
 - 创建子会话后，AI Master 会话实际已结束
 - 没有后台进程持续轮询 `get_pending_permissions`
 
-### 时序示例
+### 核心认知
+
+**LLM 不适合做实时监控**。这是架构层面的限制，不是 bug。
+
+### 解决方案：重新定位 AI Master（2026-01-31）
+
+不再试图让 AI Master 监控，而是改变其定位为 **"Fire and Forget" 编排者**：
+
+| 原来的期望（错误） | 正确的定位 |
+|-------------------|-----------|
+| 持续监控子会话 | 一次性编排，然后结束 |
+| 实时审批权限 | 设置好规则，让系统自动处理 |
+| 等待任务完成 | 用户主动询问进度时才介入 |
+
+### 实现的改动
+
+1. **更新 AI Master CLAUDE.md**
+   - 明确说明 "You are NOT a monitor"
+   - 移除所有轮询/监控相关指导
+   - 推荐使用 `permission_mode: "auto_safe"` + `enable_permission_hook: false`
+   - 新的工作流：创建会话 → 告诉用户去 UI 查看 → 结束
+
+2. **修改 create_session 默认参数**
+   - `permission_mode` 默认改为 `"auto_safe"`（原为 `"manual"`）
+   - `enable_permission_hook` 保持 `false`（不推荐使用）
+
+3. **增强自动审批规则**
+   - 添加更多安全的 Bash 命令到白名单
+   - 包括：`git fetch`、`npm audit`、`docker ps`、lint/typecheck 命令等
+
+### 新的工作流
 
 ```
-14:44:45  AI Master: create_session(enable_permission_hook=true)
-14:44:58  AI Master: "I'm monitoring..." → 会话结束
-   ...    （没有任何代码在运行）
-15:27:00  子会话: 尝试 Edit → 写入 pending 文件
-15:27:55  子会话: 55秒超时，无人响应 → 失败
+用户: "实现 OAuth2 认证"
+    ↓
+AI Master (一次性):
+  1. 分析任务复杂度 → 选择 Opus
+  2. create_session(permission_mode: "auto_safe")
+  3. 告诉用户: "已创建会话，你可以在 UI 中查看进度"
+  4. 会话结束 ←（这是正常的！）
+    ↓
+子会话独立运行:
+  - 安全操作 (Read/Glob) → 自动允许
+  - 写操作 (Edit/Write) → UI 显示给用户审批
+  - 危险操作 (rm -rf) → 自动拒绝
+    ↓
+用户: "任务完成了吗？"
+    ↓
+AI Master (新会话):
+  1. get_active_sessions() → 查看状态
+  2. 总结报告给用户
 ```
 
-### 长期解决方案
+### 修改的文件
 
-**方案 B：后台权限审批服务**
-
-```
-┌─────────────────────────────────────────────────┐
-│  Permission Approval Service (独立进程)          │
-│                                                 │
-│  1. 持续轮询 permissions/pending/ 目录           │
-│  2. 根据规则自动审批或推送通知                    │
-│  3. 写入 permissions/decisions/ 目录             │
-│  4. 支持 WebSocket 通知 AI Master               │
-└─────────────────────────────────────────────────┘
-```
-
-**实现要点**：
-- 独立 Node.js 进程，随服务器启动
-- 监控所有项目的 permissions/pending/ 目录
-- 可配置的自动审批规则
-- 复杂请求推送到 UI 让用户决定
-- 与 AI Master 通过 WebSocket 或文件通信
+- `server/index.js`: 重写 AI_MASTER_CLAUDE_MD
+- `mcp-server/server.py`: 修改 `create_session` 默认参数
+- `server/permission-evaluator.js`: 扩展安全命令白名单
 
 ---
 
