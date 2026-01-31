@@ -299,6 +299,21 @@ function getClaudePermissionSuggestion(message, provider) {
   if (provider !== 'claude') return null;
   if (!message?.toolResult?.isError) return null;
 
+  // Only show permission suggestion for permission-related errors
+  // (timeout, rejected, denied, not allowed, etc.)
+  const errorContent = message?.toolResult?.content || '';
+  const permissionErrorPatterns = [
+    /permission/i,
+    /AbortError/i,
+    /timed?\s*out/i,
+    /rejected/i,
+    /denied/i,
+    /not\s+allowed/i,
+    /user\s+(cancelled|canceled|refused)/i,
+  ];
+  const isPermissionError = permissionErrorPatterns.some(pattern => pattern.test(errorContent));
+  if (!isPermissionError) return null;
+
   const toolName = message?.toolName;
   const entry = buildClaudeToolPermissionEntry(toolName, message.toolInput);
 
