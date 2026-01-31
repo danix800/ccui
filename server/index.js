@@ -1500,7 +1500,7 @@ app.get('/api/projects/:projectName/files/content', authenticateToken, async (re
 
         console.log('[DEBUG] Binary file serve request:', projectName, filePath);
 
-        // Security: ensure the requested path is inside the project root
+        // Security: ensure the requested path is inside the project root or allowed directories
         if (!filePath) {
             return res.status(400).json({ error: 'Invalid file path' });
         }
@@ -1512,8 +1512,18 @@ app.get('/api/projects/:projectName/files/content', authenticateToken, async (re
 
         const resolved = path.resolve(filePath);
         const normalizedRoot = path.resolve(projectRoot) + path.sep;
-        if (!resolved.startsWith(normalizedRoot)) {
-            return res.status(403).json({ error: 'Path must be under project root' });
+
+        // Allow access to system temp directories (for screenshots, etc.)
+        const allowedTempPaths = [
+            '/tmp/',
+            '/var/folders/',
+            os.tmpdir() + path.sep,
+        ];
+        const isInProjectRoot = resolved.startsWith(normalizedRoot);
+        const isInAllowedTemp = allowedTempPaths.some(p => resolved.startsWith(p));
+
+        if (!isInProjectRoot && !isInAllowedTemp) {
+            return res.status(403).json({ error: 'Path must be under project root or temp directory' });
         }
 
         // Check if file exists
