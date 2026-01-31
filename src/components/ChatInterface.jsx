@@ -1085,9 +1085,13 @@ const MessageComponent = memo(({ message, index, prevMessage, createDiff, onFile
                       const input = JSON.parse(message.toolInput);
                       return (
                         <div className="my-2">
-                          <div className="bg-gray-900 dark:bg-gray-950 rounded-md px-3 py-2 font-mono text-sm">
+                          <div className="group relative bg-gray-900 dark:bg-gray-950 rounded-md px-3 py-2 font-mono text-sm">
                             <span className="text-green-400">$</span>
                             <span className="text-gray-100 ml-2">{input.command}</span>
+                            <CopyButton
+                              text={input.command}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity"
+                            />
                           </div>
                           {input.description && (
                             <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 italic ml-1">
