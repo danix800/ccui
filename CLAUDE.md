@@ -234,12 +234,34 @@ Use the `agent-browser` skill for frontend and E2E testing. This skill automates
 
 **CRITICAL: agent-browser Session Management**
 
+**MANDATORY**: Once you decide on a session name, you MUST use `--session <session-name>` for ALL subsequent agent-browser commands in that testing workflow. This is not optional.
+
 1. **Always use isolated browser sessions** with naming convention:
    - Format: `<branch-name>-<session-intent>`
    - Example: `main-test-login-flow`, `feature-auth-verify-signup`
    - This prevents session conflicts between parallel development tasks
 
-2. **Always close browser instances after use** to prevent instance leaks:
+2. **Session lifecycle - STRICT adherence required**:
+   ```bash
+   # Step 1: Launch browser WITH session name
+   agent-browser launch --session my-test-session
+
+   # Step 2: ALL subsequent commands MUST include the same session
+   agent-browser navigate --session my-test-session --url "http://localhost:5173"
+   agent-browser click --session my-test-session --selector "#login-btn"
+   agent-browser screenshot --session my-test-session --name "login-page"
+
+   # Step 3: ALWAYS close the session when done
+   agent-browser close --session my-test-session
+   ```
+
+3. **PROHIBITED behaviors**:
+   - Do NOT omit `--session` after the initial launch (this creates a new default session)
+   - Do NOT switch session names mid-workflow
+   - Do NOT forget to close the session at the end
+   - Do NOT assume the session persists automatically between commands
+
+4. **Always close browser instances after use** to prevent instance leaks:
    ```bash
    # At the end of testing, always close the specific session:
    agent-browser close --session <session-name>
