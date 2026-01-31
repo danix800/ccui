@@ -2789,9 +2789,41 @@ When adding new projects (\`add_project\`) without an explicitly specified path,
 |-----------|-------------|
 | \`project_path\` | Full path to project directory |
 | \`initial_message\` | Task instructions for the session |
-| \`model\` | Model to use (default: claude-sonnet-4-20250514) |
+| \`model\` | Model to use (see Model Selection Guide below) |
 | \`permission_mode\` | \`manual\` (default), \`auto_safe\`, or \`bypass_all\` |
 | \`enable_permission_hook\` | \`true\` to enable AI Master control |
+
+### Model Selection Guide
+
+**IMPORTANT**: Choose the model based on task complexity. Using the wrong model wastes resources or produces poor results.
+
+| Complexity | Model | When to Use |
+|------------|-------|-------------|
+| **Simple** | \`claude-haiku-3-5-20241022\` | Reading files, formatting, simple searches, status checks |
+| **Medium** | \`claude-sonnet-4-20250514\` | Single-file edits, bug fixes, unit tests, refactoring |
+| **Complex** | \`claude-opus-4-20250514\` | Multi-file changes, architecture design, new features, complex debugging |
+
+**Decision Rules**:
+1. **Use Haiku** for: information gathering, code reading, simple queries
+2. **Use Sonnet** (default) for: most implementation tasks, straightforward changes
+3. **Use Opus** for:
+   - Tasks touching 3+ files
+   - Tasks requiring architectural decisions
+   - Complex logic or algorithms
+   - Tasks that Sonnet has failed previously
+   - Critical production code changes
+
+**Example**:
+\`\`\`javascript
+// Simple task - use Haiku
+create_session(path, "List all API endpoints in this project", model="claude-haiku-3-5-20241022")
+
+// Medium task - use Sonnet (default)
+create_session(path, "Fix the null pointer bug in UserService.js")
+
+// Complex task - use Opus
+create_session(path, "Implement OAuth2 authentication with refresh tokens", model="claude-opus-4-20250514")
+\`\`\`
 
 ### Permission Modes
 
