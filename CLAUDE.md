@@ -232,6 +232,24 @@ This ensures consistent testing across sessions. The account persists in the loc
 
 Use the `agent-browser` skill for frontend and E2E testing. This skill automates browser interactions for testing UI changes, verifying functionality, and capturing screenshots.
 
+**CRITICAL: agent-browser Session Management**
+
+1. **Always use isolated browser sessions** with naming convention:
+   - Format: `<branch-name>-<session-intent>`
+   - Example: `main-test-login-flow`, `feature-auth-verify-signup`
+   - This prevents session conflicts between parallel development tasks
+
+2. **Always close browser instances after use** to prevent instance leaks:
+   ```bash
+   # At the end of testing, always close the specific session:
+   agent-browser close --session <session-name>
+   # Example:
+   agent-browser close --session main-test-login-flow
+   ```
+   - Leaked instances consume system resources
+   - Multiple leaked instances can cause port conflicts and unexpected behavior
+   - If unsure whether instances are leaked, check with `ps aux | grep -i playwright`
+
 ---
 
 ## File Organization
