@@ -3383,23 +3383,30 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           }
         }
       } else {
-        // New session view (no selected session) - always reset UI state
-        if (!isSystemSessionChange) {
-          resetStreamingState();
-          pendingViewSessionRef.current = null;
-          setChatMessages([]);
-          setSessionMessages([]);
-          setClaudeStatus(null);
-          setCanAbortSession(false);
-          setIsLoading(false);
+        // New session view (no selected session)
+        // IMPORTANT: Only reset UI state if we don't already have an active session
+        // This preserves the session when a new session is created (session-created message
+        // sets currentSessionId, but selectedSession might still be null until sidebar refreshes)
+        if (!currentSessionId) {
+          if (!isSystemSessionChange) {
+            resetStreamingState();
+            pendingViewSessionRef.current = null;
+            setChatMessages([]);
+            setSessionMessages([]);
+            setClaudeStatus(null);
+            setCanAbortSession(false);
+            setIsLoading(false);
+          }
+          sessionStorage.removeItem('cursorSessionId');
+          messagesOffsetRef.current = 0;
+          setMessagesOffset(0);
+          setHasMoreMessages(false);
+          setTotalMessages(0);
+          setTokenBudget(null);
         }
-        setCurrentSessionId(null);
-        sessionStorage.removeItem('cursorSessionId');
-        messagesOffsetRef.current = 0;
-        setMessagesOffset(0);
-        setHasMoreMessages(false);
-        setTotalMessages(0);
-        setTokenBudget(null);
+        // Note: Do NOT reset currentSessionId here if it already has a value
+        // The session-created handler sets currentSessionId, but selectedSession
+        // might still be null until the sidebar refreshes and user selects the session
       }
 
       // Mark loading as complete after messages are set
@@ -4970,8 +4977,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         options: {
           projectPath: selectedProject.path,
           cwd: selectedProject.fullPath,
-          sessionId: currentSessionId,
-          resume: !!currentSessionId,
+          sessionId: effectiveSessionId,
+          resume: !!effectiveSessionId,
           toolsSettings: toolsSettings,
           permissionMode: permissionMode,
           model: claudeModel,
