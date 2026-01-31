@@ -12,7 +12,7 @@
 |--------|------|----------|--------|------|
 | **P0** | AI Master MCP 工具需要用户审批 | 🔴 严重 | 低 | ✅ 已实现 |
 | **P1** | 子会话默认使用 Sonnet 模型 | 🟠 中等 | 低 | ✅ 已实现 |
-| **P2** | 权限 Hook 超时后无 UI 回退 | 🟠 中等 | 中 | 待设计 |
+| **P2** | 权限 Hook 超时后无 UI 回退 | 🟠 中等 | 中 | ✅ 已实现 |
 | **P3** | AI Master 无法持续监控 | 🔴 严重 | 高 | 长期规划 |
 | **P4** | 会话状态 UI 显示不清晰 | 🟡 次要 | 低 | 待设计 |
 
@@ -263,7 +263,7 @@ AI Master 调用 `create_session` 时如果不指定 model，默认使用 Sonnet
 
 ---
 
-## 附录：P2 - 权限 Hook 超时后无 UI 回退
+## 附录：P2 - 权限 Hook 超时后无 UI 回退（✅ 已解决）
 
 ### 问题描述
 
@@ -287,12 +287,18 @@ Hook 返回失败 → 会话收到 "Permission request timed out"
 - 无法手动审批超时的权限请求
 - 会话显示 "waiting_input" 但没有 Stop 按钮
 
-### 建议改进
+### 已实现的解决方案（2026-01-31）
 
-Hook 超时后应该：
-1. 向 UI 发送 `claude-permission-request` 消息
-2. 让用户可以在 UI 中手动审批
-3. 或者提供"重试"选项
+当文件 hook 超时时：
+
+1. **取消原请求**: 发送 `claude-permission-cancelled` 取消 fileBasedHook 请求
+2. **通知用户**: 发送 `claude-permission-timeout-fallback` 显示超时提示
+3. **回退到 UI**: 继续执行标准 UI 权限审批流程
+
+**修改的文件**:
+- `server/claude-sdk.js`: 超时后取消原请求并发送通知
+- `server/index.js`: 添加 `claude-permission-timeout-fallback` 到广播列表
+- `src/components/ChatInterface.jsx`: 处理超时回退消息，显示提示通知
 
 ---
 

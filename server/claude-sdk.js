@@ -1124,6 +1124,23 @@ async function queryClaudeSDK(command, options = {}, ws) {
         if (!fileDecision) {
           // Timeout - fall back to normal permission flow
           console.log(`[PERMISSION] File-based hook timeout, falling back to UI flow`);
+
+          // Cancel the file-based request so UI can remove it from pending list
+          ws.send({
+            type: 'claude-permission-cancelled',
+            requestId: fileRequestId,
+            reason: 'timeout_fallback_to_ui',
+            sessionId: currentSessionId
+          });
+
+          // Send a notification to help users understand what happened
+          ws.send({
+            type: 'claude-permission-timeout-fallback',
+            originalRequestId: fileRequestId,
+            toolName: safeToolName,
+            sessionId: currentSessionId,
+            message: 'AI Master did not respond in time. Please approve manually.'
+          });
         } else if (fileDecision.cancelled) {
           return { behavior: 'deny', message: 'Permission request cancelled' };
         } else if (fileDecision.allow) {

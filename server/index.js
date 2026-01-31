@@ -549,6 +549,7 @@ app.post('/api/internal/sessions/create', localhostOnly, express.json(), async (
                     'claude-permission-cancelled',
                     'claude-permission-auto-allowed',
                     'claude-permission-auto-denied',
+                    'claude-permission-timeout-fallback',
                     'session-created',
                     'claude-response',
                     'claude-complete',

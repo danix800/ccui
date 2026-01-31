@@ -3573,7 +3573,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         'claude-permission-request',
         'claude-permission-cancelled',
         'claude-permission-auto-allowed',
-        'claude-permission-auto-denied'
+        'claude-permission-auto-denied',
+        'claude-permission-timeout-fallback'
       ]);
 
       const isClaudeSystemInit = latestMessage.type === 'claude-response' &&
@@ -4007,6 +4008,20 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
             timestamp: new Date(),
             isAutoPermission: true,
             autoPermissionType: 'denied'
+          }]);
+          break;
+        }
+
+        case 'claude-permission-timeout-fallback': {
+          // File-based hook timed out, falling back to UI approval
+          console.warn(`[PERMISSION] Timeout fallback: ${latestMessage.toolName} - ${latestMessage.message}`);
+          // Show a notification to the user that AI Master didn't respond
+          setChatMessages(prev => [...prev, {
+            type: 'info',
+            content: `⏱️ Permission timeout: ${latestMessage.toolName}`,
+            detail: latestMessage.message || 'AI Master did not respond in time. Please approve the following request manually.',
+            timestamp: new Date(),
+            isPermissionTimeout: true
           }]);
           break;
         }
