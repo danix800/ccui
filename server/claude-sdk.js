@@ -935,6 +935,52 @@ async function queryClaudeSDK(command, options = {}, ws) {
     // Map CLI options to SDK format
     const sdkOptions = mapCliOptionsToSDK(options);
 
+    // AI Master session detection and auto-allow orchestration tools
+    // This allows AI Master to use MCP tools without UI approval, solving the
+    // circular dependency where AI Master needs to approve child session permissions
+    // but its own MCP tool calls would also need approval.
+    const isAIMasterSession = options.cwd?.includes('.claude-code-ui/ai-master');
+    if (isAIMasterSession) {
+      const AI_MASTER_ORCHESTRATION_TOOLS = [
+        // Project and session management
+        'mcp__claude-code-ui__list_projects',
+        'mcp__claude-code-ui__add_project',
+        'mcp__claude-code-ui__delete_project',
+        'mcp__claude-code-ui__list_sessions',
+        'mcp__claude-code-ui__get_session_messages',
+        'mcp__claude-code-ui__get_active_sessions',
+        'mcp__claude-code-ui__create_session',
+        'mcp__claude-code-ui__send_message',
+        'mcp__claude-code-ui__abort_session',
+        'mcp__claude-code-ui__delete_session',
+        // Permission management
+        'mcp__claude-code-ui__get_pending_permissions',
+        'mcp__claude-code-ui__respond_to_permission',
+        // Cross-session coordination
+        'mcp__claude-code-ui__report_to_master',
+        'mcp__claude-code-ui__get_pending_reports',
+        'mcp__claude-code-ui__mark_report_handled',
+        'mcp__claude-code-ui__get_message_stats',
+        'mcp__claude-code-ui__set_session_summary',
+        // Task orchestration
+        'mcp__claude-code-ui__create_orchestration_task',
+        'mcp__claude-code-ui__update_orchestration_task',
+        'mcp__claude-code-ui__list_orchestration_tasks',
+        'mcp__claude-code-ui__get_ready_tasks',
+        'mcp__claude-code-ui__get_orchestration_stats',
+        // MCP resource reading (safe read-only operations)
+        'ListMcpResourcesTool',
+        'ReadMcpResourceTool',
+      ];
+
+      sdkOptions.allowedTools = [
+        ...(sdkOptions.allowedTools || []),
+        ...AI_MASTER_ORCHESTRATION_TOOLS
+      ];
+
+      console.log('[AI Master] Auto-allowing orchestration tools for AI Master session');
+    }
+
     // Load MCP configuration
     const mcpServers = await loadMcpConfig(options.cwd);
     if (mcpServers) {

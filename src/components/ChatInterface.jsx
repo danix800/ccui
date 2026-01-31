@@ -3614,9 +3614,12 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         const isCrossSessionMessage = crossSessionMessageTypes.has(latestMessage.type) && latestMessage.sessionId;
 
         // Permission requests without sessionId can arrive in new sessions before the session ID is captured.
-        // Allow them through when we have a pending view (user started a new conversation).
+        // Allow them through when:
+        // 1. We have a pending view (user started a new conversation), OR
+        // 2. We're actively loading (user sent a message to an existing session but session ID hasn't been
+        //    captured yet in the permission request - race condition in canUseTool)
         const isUnscopedPermissionRequest = !latestMessage.sessionId &&
-          pendingViewSessionRef.current &&
+          (pendingViewSessionRef.current || isLoading) &&
           crossSessionMessageTypes.has(latestMessage.type);
 
         if (!activeViewSessionId) {

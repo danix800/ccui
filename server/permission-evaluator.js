@@ -316,6 +316,21 @@ class PermissionEvaluator {
    * @private
    */
   _evaluateMcpTool(toolName, toolInput) {
+    // Cross-session coordination tools - safe for all sessions
+    // These only send messages/status to AI Master, don't modify system state
+    const coordinationTools = [
+      'mcp__claude-code-ui__report_to_master',
+      'mcp__claude-code-ui__set_session_summary',
+    ];
+
+    // Check coordination tools first (highest priority for child sessions)
+    if (coordinationTools.some(tool => toolName.startsWith(tool))) {
+      return {
+        decision: 'allow',
+        reason: `Coordination tool ${toolName} auto-allowed for cross-session communication`
+      };
+    }
+
     // Playwright browser tools - generally safe for reading
     const safeMcpPrefixes = [
       'mcp__playwright__browser_snapshot',

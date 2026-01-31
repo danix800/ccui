@@ -1,0 +1,363 @@
+# AI Master 系统改进规划
+
+> 状态: 规划中 (未实现)
+> 创建时间: 2026-01-31
+> 相关分析: 基于 E2E 测试中发现的多项问题
+
+---
+
+## 缺陷总览与优先级
+
+| 优先级 | 问题 | 严重程度 | 复杂度 | 状态 |
+|--------|------|----------|--------|------|
+| **P0** | AI Master MCP 工具需要用户审批 | 🔴 严重 | 低 | ✅ 已实现 |
+| **P1** | 子会话默认使用 Sonnet 模型 | 🟠 中等 | 低 | ✅ 已实现 |
+| **P2** | 权限 Hook 超时后无 UI 回退 | 🟠 中等 | 中 | 待设计 |
+| **P3** | AI Master 无法持续监控 | 🔴 严重 | 高 | 长期规划 |
+| **P4** | 会话状态 UI 显示不清晰 | 🟡 次要 | 低 | 待设计 |
+
+---
+
+## 问题背景
+
+### 现象
+AI Master 在编排子会话时，子会话的 Edit 等操作权限请求超时失败。
+
+### 详细时序分析（基于 bfe115f5 会话）
+
+| 时间 (UTC) | 事件 |
+|------------|------|
+| 14:44:36 | AI Master 调用 `create_session(enable_permission_hook=true)` |
+| 14:44:45 | 会话 bfe115f5 创建成功 |
+| 14:44:58 | AI Master 说 "I'm monitoring..." **然后会话停止** |
+| ~15:27 | bfe115f5 尝试 Edit types.ts，触发权限 hook |
+| ~15:27 | Hook 写入 pending 文件，开始轮询等待 decision |
+| ~15:28 | 55秒超时，无人响应 → **Permission request timed out** |
+
+### 根本原因（双重问题）
+
+**问题 1：AI Master 不是持续运行的进程**
+- AI Master 是 LLM 会话，只在收到用户消息时才行动
+- 说 "I'm monitoring" 只是文字承诺，会话实际已结束
+- 没有后台进程持续轮询 `get_pending_permissions`
+- 子会话的权限请求**根本没有人处理**
+
+**问题 2：AI Master 的 MCP 工具需要用户审批**
+- 即使 AI Master 在轮询，其 MCP 工具调用也需要 UI 用户审批
+- `get_pending_permissions`、`respond_to_permission` 不在安全列表
+- 形成循环依赖：
+  ```
+  子会话需要 AI Master 审批 Edit
+      ↓
+  AI Master 需要用户审批 get_pending_permissions
+      ↓
+  用户不在 → AI Master 超时 → 子会话超时
+  ```
+
+### 影响范围
+- 只读任务（Read/Glob/Grep）: ✅ 正常工作（auto_safe 模式自动允许）
+- 写入任务（Edit/Write）: ❌ 需要审批但无人响应
+
+## 解决方案分析
+
+### 方案对比
+
+| 方案 | 解决问题1 | 解决问题2 | 复杂度 | 备注 |
+|------|----------|----------|-------|------|
+| A: 自动允许子会话编排工具 | ❌ | ✅ | 低 | 只解决问题2 |
+| B: 后台轮询服务 | ✅ | ✅ | 高 | 需要架构改动 |
+| C: 不使用 permission hook | ✅ | - | 低 | 放弃细粒度控制 |
+| D: 用户手动轮询 | ❌ | ❌ | 低 | 用户体验差 |
+
+### 推荐：方案 A + C 组合
+
+**短期**（方案A）：让 AI Master 的 MCP 工具自动允许
+- 即使 AI Master 停止后再恢复，也能正常调用 MCP 工具
+- 需要用户提示 AI Master 继续监控
+
+**中期**（方案C改进）：子会话使用 `permission_mode: auto_safe`
+- 子会话的 Read/Glob/Grep 自动允许
+- Edit/Write 仍需审批，但可以通过 UI 审批（回退机制）
+- 不完全依赖 AI Master 实时轮询
+
+**长期**（方案B）：后台权限审批服务
+- 独立进程持续轮询 pending 目录
+- 根据规则自动审批或推送通知
+- 需要较大架构改动
+
+## 当前采用的解决方案（方案A）
+
+### 组合方案：分级权限 + AI Master 特殊处理
+
+#### 第一部分：更新 permission-evaluator.js
+
+**文件**: `server/permission-evaluator.js`
+
+**改动**: 添加子会话协调工具到安全列表
+
+```javascript
+// 子会话协调工具 - 所有会话都可以安全使用
+const SAFE_COORDINATION_TOOLS = [
+    'mcp__claude-code-ui__report_to_master',
+    'mcp__claude-code-ui__set_session_summary',
+];
+
+// 在 _evaluateMcpTool() 中添加检查
+if (SAFE_COORDINATION_TOOLS.some(tool => toolName.startsWith(tool))) {
+    return {
+        decision: 'allow',
+        reason: 'Coordination tool auto-allowed for cross-session communication'
+    };
+}
+```
+
+**理由**: 这些工具只用于向 AI Master 汇报状态，不会造成破坏性操作。
+
+#### 第二部分：AI Master 会话特殊处理
+
+**文件**: `server/claude-sdk.js` 的 `queryClaudeSDK` 函数
+
+**改动**: 检测 AI Master 会话，注入编排工具到 allowedTools
+
+```javascript
+// 检测是否是 AI Master 会话
+const isAIMasterSession = options.cwd?.includes('.claude-code-ui/ai-master');
+
+if (isAIMasterSession) {
+    const AI_MASTER_ORCHESTRATION_TOOLS = [
+        // 项目和会话管理
+        'mcp__claude-code-ui__list_projects',
+        'mcp__claude-code-ui__add_project',
+        'mcp__claude-code-ui__delete_project',
+        'mcp__claude-code-ui__list_sessions',
+        'mcp__claude-code-ui__get_active_sessions',
+        'mcp__claude-code-ui__create_session',
+        'mcp__claude-code-ui__send_message',
+        'mcp__claude-code-ui__abort_session',
+        'mcp__claude-code-ui__delete_session',
+
+        // 权限管理
+        'mcp__claude-code-ui__get_pending_permissions',
+        'mcp__claude-code-ui__respond_to_permission',
+
+        // 跨会话协调
+        'mcp__claude-code-ui__get_pending_reports',
+        'mcp__claude-code-ui__mark_report_handled',
+        'mcp__claude-code-ui__get_message_stats',
+
+        // 任务编排
+        'mcp__claude-code-ui__create_orchestration_task',
+        'mcp__claude-code-ui__update_orchestration_task',
+        'mcp__claude-code-ui__list_orchestration_tasks',
+        'mcp__claude-code-ui__get_ready_tasks',
+        'mcp__claude-code-ui__get_orchestration_stats',
+    ];
+
+    sdkOptions.allowedTools = [
+        ...(sdkOptions.allowedTools || []),
+        ...AI_MASTER_ORCHESTRATION_TOOLS
+    ];
+}
+```
+
+**理由**: AI Master 是受信任的编排层，需要这些工具来管理多会话。
+
+## 安全分析
+
+### 改动后的权限矩阵
+
+| 工具类型 | AI Master 会话 | 普通子会话 |
+|---------|---------------|-----------|
+| 协调工具 (report_to_master) | ✅ 自动允许 | ✅ 自动允许 |
+| 编排工具 (create_session) | ✅ 自动允许 | ❌ 需要用户审批 |
+| 读取工具 (Read/Glob) | ✅ 自动允许 (auto_safe) | ✅ 自动允许 (auto_safe) |
+| 写入工具 (Edit/Write) | ❌ 需要用户审批 | ❌ 需要用户审批 |
+
+### 风险评估
+
+| 风险 | 等级 | 缓解措施 |
+|-----|------|---------|
+| 恶意 prompt 诱导 AI Master 创建大量会话 | 中 | AI Master CLAUDE.md 有明确指令约束 |
+| 普通会话滥用协调工具 | 低 | report_to_master 只能发消息，不能执行操作 |
+| AI Master 误审批危险操作 | 中 | 子会话的 Edit/Write 仍需文件 hook 或 UI 审批 |
+
+## 实现步骤
+
+1. [x] 更新 `server/claude-sdk.js` - 添加 AI Master 会话检测和工具注入（2026-01-31）
+2. [x] 更新 `server/permission-evaluator.js` - 添加协调工具安全列表（2026-01-31）
+3. [x] 修复 `src/components/ChatInterface.jsx` - 修复权限请求被错误丢弃的问题（2026-01-31）
+   - **问题**: AI Master 的 Bash 权限请求因 `sessionId: null` 被错误过滤掉
+   - **原因**: `isUnscopedPermissionRequest` 只检查 `pendingViewSessionRef.current`，但对已有会话（如 AI Master）此值为 `null`
+   - **修复**: 增加 `isLoading` 检查，允许用户正在交互的会话接收无 sessionId 的权限请求
+4. [ ] 测试验证:
+   - [ ] AI Master 可以无超时调用 MCP 工具
+   - [ ] AI Master 的 Bash 等原生工具权限请求正常显示 UI
+   - [ ] 子会话可以正常使用 report_to_master
+   - [ ] 普通会话仍需审批编排工具
+5. [ ] 更新文档
+
+## 相关文件
+
+- `server/permission-evaluator.js` - 权限评估逻辑
+- `server/claude-sdk.js` - SDK 集成和 canUseTool 实现
+- `server/index.js` - AI Master 工作空间初始化
+- `mcp-server/server.py` - MCP 工具定义
+- `src/components/ChatInterface.jsx` - 前端权限请求处理和过滤
+
+## 备选方案（已排除）
+
+### 方案 A：全部 MCP 工具 auto-allow
+- **排除原因**: 所有会话都有 MCP，会导致普通会话也能调用编排工具
+
+### 方案 B：配置 settings.local.json
+- **排除原因**: 该文件是 hooks 配置，不是 allowedTools 配置
+
+### 方案 C：bypass_all 模式
+- **排除原因**: 过于危险，跳过所有权限检查
+
+## 方案限制说明
+
+**本方案只解决问题2（AI Master MCP工具需要审批）**
+
+即使实现本方案后，仍存在以下限制：
+1. AI Master 仍需要用户发送消息才会轮询权限
+2. 用户需要提示 AI Master 继续监控子会话
+3. 没有持续的后台轮询机制
+
+**临时解决办法**：用户在发起编排任务后，定期发送 "检查子会话状态并处理权限请求" 等消息给 AI Master。
+
+**长期方案**：需要实现后台权限审批服务（方案B），这需要更大的架构改动。
+
+---
+
+## 附录：其他发现的问题
+
+### 问题：子会话默认使用 Sonnet 模型（✅ 已解决）
+
+**现状**：
+```python
+# mcp-server/server.py:147
+model: Optional[str] = "claude-sonnet-4-20250514"
+```
+
+AI Master 调用 `create_session` 时如果不指定 model，默认使用 Sonnet。对于复杂实现任务，Sonnet 能力有限，可能导致：
+- 代码质量不高
+- 无法处理复杂逻辑
+- 多次尝试失败
+
+**已实现的解决方案**（2026-01-31）：
+
+在 AI Master CLAUDE.md 中添加了 **Model Selection Guide**，指导 AI Master 根据任务复杂度选择模型：
+
+| 复杂度 | 模型 | 适用场景 |
+|--------|------|----------|
+| 简单 | Haiku | 读取文件、格式化、简单搜索 |
+| 中等 | Sonnet | 单文件修改、bug 修复、单元测试 |
+| 复杂 | Opus | 多文件修改、架构设计、新功能实现 |
+
+**决策规则**：
+- 触及 3+ 文件的任务 → Opus
+- 需要架构决策的任务 → Opus
+- Sonnet 之前失败过的任务 → Opus
+- 关键生产代码修改 → Opus
+
+---
+
+## 附录：P2 - 权限 Hook 超时后无 UI 回退
+
+### 问题描述
+
+使用 `enable_permission_hook=true` 创建的会话，权限请求走文件 hook 路径：
+
+```
+会话需要权限 → ai-master-permission.py hook
+    ↓
+Hook 写入 pending 文件，等待 decision
+    ↓
+55秒超时，无人响应
+    ↓
+Hook 返回失败 → 会话收到 "Permission request timed out"
+    ↓
+❌ 没有回退到 UI 显示权限请求
+```
+
+### 影响
+
+- 用户收到浏览器通知但看不到权限审批 UI
+- 无法手动审批超时的权限请求
+- 会话显示 "waiting_input" 但没有 Stop 按钮
+
+### 建议改进
+
+Hook 超时后应该：
+1. 向 UI 发送 `claude-permission-request` 消息
+2. 让用户可以在 UI 中手动审批
+3. 或者提供"重试"选项
+
+---
+
+## 附录：P3 - AI Master 无法持续监控（架构性问题）
+
+### 问题描述
+
+AI Master 是 LLM 会话，不是持续运行的守护进程：
+- 只在收到用户消息时才会执行代码
+- 说 "I'm monitoring" 只是文字承诺
+- 创建子会话后，AI Master 会话实际已结束
+- 没有后台进程持续轮询 `get_pending_permissions`
+
+### 时序示例
+
+```
+14:44:45  AI Master: create_session(enable_permission_hook=true)
+14:44:58  AI Master: "I'm monitoring..." → 会话结束
+   ...    （没有任何代码在运行）
+15:27:00  子会话: 尝试 Edit → 写入 pending 文件
+15:27:55  子会话: 55秒超时，无人响应 → 失败
+```
+
+### 长期解决方案
+
+**方案 B：后台权限审批服务**
+
+```
+┌─────────────────────────────────────────────────┐
+│  Permission Approval Service (独立进程)          │
+│                                                 │
+│  1. 持续轮询 permissions/pending/ 目录           │
+│  2. 根据规则自动审批或推送通知                    │
+│  3. 写入 permissions/decisions/ 目录             │
+│  4. 支持 WebSocket 通知 AI Master               │
+└─────────────────────────────────────────────────┘
+```
+
+**实现要点**：
+- 独立 Node.js 进程，随服务器启动
+- 监控所有项目的 permissions/pending/ 目录
+- 可配置的自动审批规则
+- 复杂请求推送到 UI 让用户决定
+- 与 AI Master 通过 WebSocket 或文件通信
+
+---
+
+## 附录：P4 - 会话状态 UI 显示不清晰
+
+### 问题描述
+
+- `waiting_input` 状态时没有 Stop 按钮
+- 用户不知道会话是 "等待输入" 还是 "卡住了"
+- 连续超时错误看起来像会话在运行
+
+### 建议改进
+
+1. **显示会话状态标签**：
+   - 🟢 Running（运行中）
+   - 🟡 Waiting Input（等待输入）
+   - 🔴 Error（错误）
+   - ⚪ Completed（完成）
+
+2. **提供强制结束选项**：即使 `waiting_input` 也显示 "End Session" 按钮
+
+3. **超时错误特殊处理**：连续超时时显示提示和重试选项
+
+
