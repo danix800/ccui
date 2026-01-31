@@ -788,6 +788,7 @@ async function parseJsonlSessions(filePath) {
                 textContent.startsWith('Caveat:') ||
                 textContent.startsWith('This session is being continued from a previous') ||
                 textContent.startsWith('Invalid API key') ||
+                textContent.startsWith('Base directory for this skill:') || // Filter Skill content
                 textContent.includes('{"subtasks":') || // Filter Task Master prompts
                 textContent.includes('CRITICAL: You MUST respond with ONLY a JSON') || // Filter Task Master system prompts
                 textContent === 'Warmup' // Explicitly filter out "Warmup"
