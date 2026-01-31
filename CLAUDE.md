@@ -228,42 +228,9 @@ This ensures consistent testing across sessions. The account persists in the loc
   - Worktree's own `.claude-code-ui/` directory
 - This ensures test sessions are centralized and don't interfere with worktree development
 
-### Frontend Testing with Playwright MCP
+### Frontend / E2E Testing
 
-Use Playwright MCP to test UI changes directly in the browser:
-
-1. **Start dev server** (check port from output):
-   ```bash
-   npm run dev
-   # Note the ports: Server 3000, Client 5173
-   ```
-
-2. **Login with test account**:
-   - Navigate to `http://localhost:<client-port>`
-   - If on welcome page, create account with test credentials (first time only)
-   - Otherwise login with: `test` / `test1234`
-
-3. **Use Playwright MCP tools**:
-   - `browser_navigate` to open `http://localhost:<client-port>`
-   - `browser_snapshot` to get page accessibility tree
-   - `browser_click` to interact with elements
-   - `browser_type` to fill inputs
-   - `browser_take_screenshot` to capture visual state
-   - `browser_console_messages` to check for errors
-
-4. **Verification checklist**:
-   - [ ] Feature works as expected
-   - [ ] No console errors
-   - [ ] UI renders correctly
-   - [ ] Edge cases handled
-
-### Before Marking Task Complete
-
-1. Start dev server and note the port
-2. Use Playwright to open the app
-3. Test the specific feature/fix
-4. Check browser console for errors
-5. Take screenshot if needed for documentation
+Use the `agent-browser` skill for frontend and E2E testing. This skill automates browser interactions for testing UI changes, verifying functionality, and capturing screenshots.
 
 ---
 
