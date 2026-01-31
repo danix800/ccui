@@ -327,6 +327,72 @@ function grantClaudeToolPermission(entry) {
   return { success: true, alreadyAllowed, updatedSettings };
 }
 
+// Reusable copy button component
+const CopyButton = ({ text, variant = 'default', className = '' }) => {
+  const { t } = useTranslation('chat');
+  const [copied, setCopied] = React.useState(false);
+
+  const handleCopy = () => {
+    const doSet = () => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    };
+    try {
+      if (navigator && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(doSet).catch(() => {
+          // Fallback
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); } catch {}
+          document.body.removeChild(ta);
+          doSet();
+        });
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch {}
+        document.body.removeChild(ta);
+        doSet();
+      }
+    } catch {}
+  };
+
+  const baseClass = variant === 'message'
+    ? 'p-1.5 rounded-md text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-all'
+    : variant === 'user'
+    ? 'p-1 rounded-md text-blue-200 hover:text-white hover:bg-blue-500/30 transition-all'
+    : 'text-xs px-2 py-1 rounded-md bg-gray-700/80 hover:bg-gray-700 text-white border border-gray-600';
+
+  return (
+    <button
+      type="button"
+      onClick={handleCopy}
+      className={`${baseClass} ${className}`}
+      title={copied ? t('message.copied') : t('message.copy')}
+      aria-label={copied ? t('message.copied') : t('message.copy')}
+    >
+      {copied ? (
+        <svg className="w-4 h-4 text-green-500" viewBox="0 0 20 20" fill="currentColor">
+          <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+        </svg>
+      ) : (
+        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+          <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
+        </svg>
+      )}
+    </button>
+  );
+};
+
 // Common markdown components to ensure consistent rendering (tables, inline code, links, etc.)
 const CodeBlock = ({ node, inline, className, children, ...props }) => {
   const { t } = useTranslation('chat');
@@ -402,7 +468,7 @@ const CodeBlock = ({ node, inline, className, children, ...props }) => {
         <button
           type="button"
           onClick={handleCopy}
-          className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 focus:opacity-100 active:opacity-100 transition-opacity text-xs px-2 py-1 rounded-md bg-gray-700/80 hover:bg-gray-700 text-white border border-gray-600"
+          className="absolute top-2 right-2 z-10 opacity-50 group-hover:opacity-100 focus:opacity-100 active:opacity-100 transition-opacity text-xs px-2 py-1 rounded-md bg-gray-700/80 hover:bg-gray-700 text-white border border-gray-600"
           title={copied ? t('codeBlock.copied') : t('codeBlock.copyCode')}
           aria-label={copied ? t('codeBlock.copied') : t('codeBlock.copyCode')}
         >
@@ -532,7 +598,7 @@ const MessageComponent = memo(({ message, index, prevMessage, createDiff, onFile
     >
       {message.type === 'user' ? (
         /* User message bubble on the right */
-        <div className="flex items-end space-x-0 sm:space-x-3 w-full sm:w-auto sm:max-w-[85%] md:max-w-md lg:max-w-lg xl:max-w-xl">
+        <div className="flex items-end space-x-0 sm:space-x-3 w-full sm:w-auto sm:max-w-[85%] md:max-w-md lg:max-w-lg xl:max-w-xl group">
           <div className="bg-blue-600 text-white rounded-2xl rounded-br-md px-3 sm:px-4 py-2 shadow-sm flex-1 sm:flex-initial">
             <div className="text-sm whitespace-pre-wrap break-words">
               {message.content}
@@ -550,8 +616,11 @@ const MessageComponent = memo(({ message, index, prevMessage, createDiff, onFile
                 ))}
               </div>
             )}
-            <div className="text-xs text-blue-100 mt-1 text-right">
-              {new Date(message.timestamp).toLocaleTimeString()}
+            <div className="flex items-center justify-end gap-2 text-xs text-blue-100 mt-1">
+              <span>{new Date(message.timestamp).toLocaleTimeString()}</span>
+              {message.content && (
+                <CopyButton text={String(message.content)} variant="user" className="opacity-0 group-hover:opacity-100 transition-opacity" />
+              )}
             </div>
           </div>
           {!isGrouped && (
@@ -562,7 +631,7 @@ const MessageComponent = memo(({ message, index, prevMessage, createDiff, onFile
         </div>
       ) : (
         /* Claude/Error/Tool messages on the left */
-        <div className="w-full">
+        <div className="w-full group">
           {!isGrouped && (
             <div className="flex items-center space-x-3 mb-2">
               {message.type === 'error' ? (
@@ -1791,9 +1860,13 @@ const MessageComponent = memo(({ message, index, prevMessage, createDiff, onFile
                 })()}
               </div>
             )}
-            
-            <div className={`text-xs text-gray-500 dark:text-gray-400 mt-1 ${isGrouped ? 'opacity-0 group-hover:opacity-100' : ''}`}>
-              {new Date(message.timestamp).toLocaleTimeString()}
+
+            <div className={`flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 mt-1 ${isGrouped ? 'opacity-0 group-hover:opacity-100' : ''}`}>
+              <span>{new Date(message.timestamp).toLocaleTimeString()}</span>
+              {/* Copy button for assistant messages with content */}
+              {message.type === 'assistant' && message.content && !message.isToolUse && (
+                <CopyButton text={String(message.content)} variant="message" className="opacity-0 group-hover:opacity-100 transition-opacity" />
+              )}
             </div>
           </div>
         </div>

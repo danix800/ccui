@@ -4,6 +4,10 @@
     "copied": "Copied",
     "copyCode": "Copy code"
   },
+  "message": {
+    "copy": "Copy message",
+    "copied": "Copied"
+  },
   "messageTypes": {
     "user": "U",
     "error": "Error",
