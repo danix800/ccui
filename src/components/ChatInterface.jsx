@@ -5711,6 +5711,38 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
                 provider={provider}
                 showThinking={showThinking}
               />
+              {/* End Session button - shows when session exists but not loading (stuck state) */}
+              {!isLoading && (currentSessionId || selectedSession?.id) && chatMessages.length > 0 && (
+                <div className="w-full mb-3 sm:mb-6">
+                  <div className="flex items-center justify-between max-w-4xl mx-auto bg-gray-100 dark:bg-gray-800 rounded-lg px-2.5 py-2 sm:px-4 sm:py-2.5 border border-gray-200 dark:border-gray-700">
+                    <div className="flex items-center gap-2 sm:gap-3 text-sm text-gray-600 dark:text-gray-400">
+                      <span className="w-2 h-2 rounded-full bg-gray-400 dark:bg-gray-500" />
+                      <span>Session idle</span>
+                    </div>
+                    <button
+                      onClick={() => {
+                        const sessionId = currentSessionId || selectedSession?.id;
+                        if (sessionId) {
+                          sendMessage({
+                            type: 'abort-session',
+                            sessionId,
+                            provider
+                          });
+                          setCanAbortSession(false);
+                          setIsLoading(false);
+                          setClaudeStatus(null);
+                        }
+                      }}
+                      className="text-xs bg-gray-500 hover:bg-gray-600 active:bg-gray-700 text-white px-2 py-1 sm:px-3 sm:py-1.5 rounded-md transition-colors flex items-center gap-1 sm:gap-1.5 font-medium"
+                    >
+                      <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                      <span>End Session</span>
+                    </button>
+                  </div>
+                </div>
+              )}
               </div>
         {/* Permission Mode Selector with scroll to bottom button - Above input, clickable for mobile */}
         <div ref={inputContainerRef} className="max-w-4xl mx-auto mb-3">
