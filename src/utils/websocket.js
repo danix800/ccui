@@ -89,7 +89,11 @@ export function useWebSocket() {
         // OSS mode: Connect to same host:port that served the page
         const token = localStorage.getItem('auth-token');
         if (!token) {
-          console.warn('No authentication token found for WebSocket connection');
+          // Token not available yet (user not logged in or page still loading)
+          // Retry after 1 second - token will be set after login
+          reconnectTimeoutRef.current = setTimeout(() => {
+            connect();
+          }, 1000);
           return;
         }
 
