@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { cn } from '../lib/utils';
 
 function ClaudeStatus({ status, onAbort, isLoading, provider = 'claude' }) {
   const [elapsedTime, setElapsedTime] = useState(0);
   const [animationPhase, setAnimationPhase] = useState(0);
   const [fakeTokens, setFakeTokens] = useState(0);
+  const [escPressCount, setEscPressCount] = useState(0);
+  const escResetTimerRef = useRef(null);
 
   // Update elapsed time every second
   useEffect(() => {
@@ -38,6 +40,57 @@ function ClaudeStatus({ status, onAbort, isLoading, provider = 'claude' }) {
 
     return () => clearInterval(timer);
   }, [isLoading]);
+
+  // Reset ESC count when loading stops
+  useEffect(() => {
+    if (!isLoading) {
+      setEscPressCount(0);
+      if (escResetTimerRef.current) {
+        clearTimeout(escResetTimerRef.current);
+        escResetTimerRef.current = null;
+      }
+    }
+  }, [isLoading]);
+
+  // Handle ESC key press - double ESC to stop
+  const handleKeyDown = useCallback((e) => {
+    if (e.key === 'Escape' && isLoading && onAbort) {
+      e.preventDefault();
+
+      // Clear existing reset timer
+      if (escResetTimerRef.current) {
+        clearTimeout(escResetTimerRef.current);
+      }
+
+      setEscPressCount(prev => {
+        const newCount = prev + 1;
+        if (newCount >= 2) {
+          // Double ESC - actually stop
+          onAbort();
+          return 0;
+        } else {
+          // First ESC - show warning, auto-reset after 1.5 seconds
+          escResetTimerRef.current = setTimeout(() => {
+            setEscPressCount(0);
+          }, 1500);
+          return newCount;
+        }
+      });
+    }
+  }, [isLoading, onAbort]);
+
+  // Add global keyboard listener
+  useEffect(() => {
+    if (!isLoading) return;
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      // Note: Don't clear the reset timer here - it should only be cleared
+      // when isLoading changes (handled in the separate effect above)
+      // Clearing it here would cause bugs when handleKeyDown is recreated
+    };
+  }, [isLoading, handleKeyDown]);
 
   // Don't show if loading is false
   // Note: showThinking only controls the reasoning accordion in messages, not this processing indicator
@@ -81,7 +134,12 @@ function ClaudeStatus({ status, onAbort, isLoading, provider = 'claude' }) {
                   </>
                 )}
                 <span className="text-gray-500 hidden sm:inline">·</span>
-                <span className="text-gray-400 text-xs sm:text-sm hidden sm:inline">esc to stop</span>
+                <span className={cn(
+                  "text-xs sm:text-sm hidden sm:inline",
+                  escPressCount > 0 ? "text-yellow-400 font-medium animate-pulse" : "text-gray-400"
+                )}>
+                  {escPressCount > 0 ? "esc again to stop" : "esc to stop"}
+                </span>
               </div>
             </div>
           </div>
