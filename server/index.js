@@ -1459,7 +1459,7 @@ app.get('/api/projects/:projectName/file', authenticateToken, async (req, res) =
 
         console.log('[DEBUG] File read request:', projectName, filePath);
 
-        // Security: ensure the requested path is inside the project root
+        // Security: ensure the requested path is inside the project root or allowed directories
         if (!filePath) {
             return res.status(400).json({ error: 'Invalid file path' });
         }
@@ -1474,8 +1474,20 @@ app.get('/api/projects/:projectName/file', authenticateToken, async (req, res) =
             ? path.resolve(filePath)
             : path.resolve(projectRoot, filePath);
         const normalizedRoot = path.resolve(projectRoot) + path.sep;
-        if (!resolved.startsWith(normalizedRoot)) {
-            return res.status(403).json({ error: 'Path must be under project root' });
+
+        // Allow access to system temp directories (for screenshots, etc.)
+        const allowedTempPaths = [
+            '/tmp/',
+            '/private/tmp/',
+            '/var/folders/',
+            os.tmpdir() + path.sep,
+            path.join(os.homedir(), '.agent-browser', 'tmp') + path.sep,
+        ];
+        const isInProjectRoot = resolved.startsWith(normalizedRoot);
+        const isInAllowedTemp = allowedTempPaths.some(p => resolved.startsWith(p));
+
+        if (!isInProjectRoot && !isInAllowedTemp) {
+            return res.status(403).json({ error: 'Path must be under project root or temp directory' });
         }
 
         const content = await fsPromises.readFile(resolved, 'utf8');
@@ -1516,8 +1528,10 @@ app.get('/api/projects/:projectName/files/content', authenticateToken, async (re
         // Allow access to system temp directories (for screenshots, etc.)
         const allowedTempPaths = [
             '/tmp/',
+            '/private/tmp/',
             '/var/folders/',
             os.tmpdir() + path.sep,
+            path.join(os.homedir(), '.agent-browser', 'tmp') + path.sep,
         ];
         const isInProjectRoot = resolved.startsWith(normalizedRoot);
         const isInAllowedTemp = allowedTempPaths.some(p => resolved.startsWith(p));

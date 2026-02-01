@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import ChatInterface from './ChatInterface';
 import FileTree from './FileTree';
 import CodeEditor from './CodeEditor';
+import ImageViewer from './ImageViewer';
 import StandaloneShell from './StandaloneShell';
 import GitPanel from './GitPanel';
 import ErrorBoundary from './ErrorBoundary';
@@ -61,6 +62,7 @@ function MainContent({
 }) {
   const { t } = useTranslation();
   const [editingFile, setEditingFile] = useState(null);
+  const [editingImage, setEditingImage] = useState(null);
   const [selectedTask, setSelectedTask] = useState(null);
   const [showTaskDetail, setShowTaskDetail] = useState(false);
   const [editorWidth, setEditorWidth] = useState(600);
@@ -121,18 +123,32 @@ function MainContent({
   }, [currentProject?.name]);
 
   const handleFileOpen = (filePath, diffInfo = null) => {
-    // Create a file object that CodeEditor expects
+    // Create a file object
     const file = {
       name: filePath.split('/').pop(),
       path: filePath,
       projectName: selectedProject?.name,
       diffInfo: diffInfo // Pass along diff information if available
     };
-    setEditingFile(file);
+
+    // Check if the file is an image
+    const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico'];
+    const isImage = imageExtensions.some(ext => filePath.toLowerCase().endsWith(ext));
+
+    if (isImage && !diffInfo) {
+      // Open in image viewer (no diff support for images)
+      setEditingImage(file);
+      setEditingFile(null);
+    } else {
+      // Open in code editor
+      setEditingFile(file);
+      setEditingImage(null);
+    }
   };
 
   const handleCloseEditor = () => {
     setEditingFile(null);
+    setEditingImage(null);
     setEditorExpanded(false);
   };
 
@@ -646,6 +662,14 @@ function MainContent({
           onClose={handleCloseEditor}
           projectPath={selectedProject?.path}
           isSidebar={false}
+        />
+      )}
+
+      {/* Image Viewer Modal */}
+      {editingImage && (
+        <ImageViewer
+          file={editingImage}
+          onClose={handleCloseEditor}
         />
       )}
 
