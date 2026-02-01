@@ -497,7 +497,10 @@ async function getProjects(progressCallback = null) {
       .filter(([name, cfg]) => cfg.manuallyAdded)
       .length;
   }
-  
+
+  // Create a set of existing project paths to avoid duplicates
+  const existingPaths = new Set(projects.map(p => path.resolve(p.path || p.fullPath)));
+
   // Add manually configured projects that don't exist as folders yet
   for (const [projectName, projectConfig] of Object.entries(config)) {
     if (!existingProjects.has(projectName) && projectConfig.manuallyAdded) {
@@ -524,7 +527,12 @@ async function getProjects(progressCallback = null) {
           actualProjectDir = projectName.replace(/-/g, '/');
         }
       }
-      
+
+      // Check if this path already exists in the projects list to avoid duplicates
+      if (existingPaths.has(path.resolve(actualProjectDir))) {
+        continue; // Skip because this path's project already exists
+      }
+
               const project = {
           name: projectName,
           path: actualProjectDir,
@@ -576,8 +584,9 @@ async function getProjects(progressCallback = null) {
           error: error.message
         };
       }
-      
+
       projects.push(project);
+      existingPaths.add(path.resolve(actualProjectDir));
     }
   }
 
@@ -590,7 +599,33 @@ async function getProjects(progressCallback = null) {
     });
   }
 
-  return projects;
+  // Deduplicate projects by actual path to prevent duplicates
+  const uniqueProjects = new Map();
+
+  for (const project of projects) {
+    const projectPath = project.path || project.fullPath;
+    const normalizedPath = path.resolve(projectPath);
+
+    if (uniqueProjects.has(normalizedPath)) {
+      // If duplicate found, merge sessions and keep the one with more data
+      const existing = uniqueProjects.get(normalizedPath);
+      const existingSessionCount = (existing.sessions?.length || 0) +
+                                   (existing.cursorSessions?.length || 0) +
+                                   (existing.codexSessions?.length || 0);
+      const newSessionCount = (project.sessions?.length || 0) +
+                             (project.cursorSessions?.length || 0) +
+                             (project.codexSessions?.length || 0);
+
+      if (newSessionCount > existingSessionCount) {
+        uniqueProjects.set(normalizedPath, project);
+      }
+      // If existing has more or equal sessions, keep it
+    } else {
+      uniqueProjects.set(normalizedPath, project);
+    }
+  }
+
+  return Array.from(uniqueProjects.values());
 }
 
 async function getSessions(projectName, limit = 5, offset = 0) {
