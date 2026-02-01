@@ -2005,6 +2005,10 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   const [totalMessages, setTotalMessages] = useState(0);
   const MESSAGES_PER_PAGE = 100;
   const [isSystemSessionChange, setIsSystemSessionChange] = useState(false);
+  // Ref to track system session change without triggering useEffect re-runs
+  // This prevents the race condition where isSystemSessionChange state change
+  // triggers useEffect which clears messages before selectedSession is updated
+  const isSystemSessionChangeRef = useRef(false);
   const [permissionMode, setPermissionMode] = useState('default');
   // In-memory queue of tool permission prompts for the current UI view.
   // These are not persisted and do not survive a page refresh; introduced so
@@ -3343,7 +3347,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         const sessionChanged = currentSessionId !== null && currentSessionId !== selectedSession.id;
 
         if (sessionChanged) {
-          if (!isSystemSessionChange) {
+          if (!isSystemSessionChangeRef.current) {
             // Clear any streaming leftovers from the previous session
             resetStreamingState();
             pendingViewSessionRef.current = null;
@@ -3401,29 +3405,31 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           
           // Only load messages from SQLite if this is NOT a system-initiated session change
           // For system-initiated changes, preserve existing messages
-          if (!isSystemSessionChange) {
+          if (!isSystemSessionChangeRef.current) {
             // Load historical messages for Cursor session from SQLite
             const projectPath = selectedProject.fullPath || selectedProject.path;
             const converted = await loadCursorSessionMessages(projectPath, selectedSession.id);
             setSessionMessages([]);
             setChatMessages(converted);
           } else {
-            // Reset the flag after handling system session change
+            // Reset both the ref and state after handling system session change
+            isSystemSessionChangeRef.current = false;
             setIsSystemSessionChange(false);
           }
         } else {
           // For Claude, load messages normally with pagination
           setCurrentSessionId(selectedSession.id);
-          
+
           // Only load messages from API if this is a user-initiated session change
           // For system-initiated changes, preserve existing messages and rely on WebSocket
-          if (!isSystemSessionChange) {
+          if (!isSystemSessionChangeRef.current) {
             const messages = await loadSessionMessages(selectedProject.name, selectedSession.id, false, selectedSession.__provider || 'claude');
             setSessionMessages(messages);
             // convertedMessages will be automatically updated via useMemo
             // Scroll will be handled by the main scroll useEffect after messages are rendered
           } else {
-            // Reset the flag after handling system session change
+            // Reset both the ref and state after handling system session change
+            isSystemSessionChangeRef.current = false;
             setIsSystemSessionChange(false);
           }
         }
@@ -3433,11 +3439,13 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         // 1. User explicitly navigated to create a new session (should clear UI and reset currentSessionId)
         // 2. A new session was just created via session-created message (should preserve messages)
         //
-        // We distinguish these by checking isSystemSessionChange:
-        // - If isSystemSessionChange is true, preserve everything (session-created just fired)
-        // - If isSystemSessionChange is false AND currentSessionId has a value, user navigated away
+        // We distinguish these by checking isSystemSessionChangeRef (not state):
+        // - If ref is true, preserve everything (session-created just fired)
+        // - If ref is false AND currentSessionId has a value, user navigated away
+        // Using ref instead of state prevents race condition where state change
+        // triggers useEffect re-run that clears messages prematurely
 
-        if (!isSystemSessionChange && currentSessionId) {
+        if (!isSystemSessionChangeRef.current && currentSessionId) {
           // User explicitly navigated away from an existing session to create a new one
           // Reset everything including currentSessionId
           resetStreamingState();
@@ -3456,7 +3464,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           setTokenBudget(null);
         } else if (!currentSessionId) {
           // No existing session - fresh new session view
-          if (!isSystemSessionChange) {
+          if (!isSystemSessionChangeRef.current) {
             resetStreamingState();
             pendingViewSessionRef.current = null;
             setChatMessages([]);
@@ -3472,11 +3480,12 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           setTotalMessages(0);
           setTokenBudget(null);
         }
-        // Note: When isSystemSessionChange is true AND currentSessionId has a value,
+        // Note: When isSystemSessionChangeRef is true AND currentSessionId has a value,
         // we preserve everything because session-created just set currentSessionId
         // and messages should remain visible until sidebar refreshes
-        if (isSystemSessionChange) {
-          // Reset the flag after handling system session change
+        if (isSystemSessionChangeRef.current) {
+          // Reset both the ref and state after handling system session change
+          isSystemSessionChangeRef.current = false;
           setIsSystemSessionChange(false);
         }
       }
@@ -3489,7 +3498,9 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     };
 
     loadMessages();
-  }, [selectedSession, selectedProject, loadCursorSessionMessages, scrollToBottom, isSystemSessionChange, resetStreamingState]);
+  // Note: isSystemSessionChange removed from deps - we use isSystemSessionChangeRef instead
+  // to prevent re-runs when the state changes, which could cause message clearing race conditions
+  }, [selectedSession, selectedProject, loadCursorSessionMessages, scrollToBottom, resetStreamingState]);
 
   // External Message Update Handler: Reload messages when external CLI modifies current session
   // This triggers when App.jsx detects a JSONL file change for the currently-viewed session
@@ -3728,6 +3739,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
             }
 
             // Mark as system change to prevent clearing messages when session ID updates
+            // Use both state and ref: ref for immediate synchronous checks, state for React effects
+            isSystemSessionChangeRef.current = true;
             setIsSystemSessionChange(true);
 
             // Immediately update currentSessionId so permission requests can match
@@ -3829,14 +3842,15 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
               currentSessionId && 
               latestMessage.data.session_id !== currentSessionId &&
               isSystemInitForView) {
-            
+
             console.log('🔄 Claude CLI session duplication detected:', {
               originalSession: currentSessionId,
               newSession: latestMessage.data.session_id
             });
-            
+
             // Mark this as a system-initiated session change to preserve messages
             // This works exactly like new session init - messages stay visible during navigation
+            isSystemSessionChangeRef.current = true;
             setIsSystemSessionChange(true);
             
             // Switch to the new session using React Router navigation
@@ -3848,17 +3862,18 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           }
           
           // Handle system/init for new sessions (when currentSessionId is null)
-          if (latestMessage.data.type === 'system' && 
-              latestMessage.data.subtype === 'init' && 
-              latestMessage.data.session_id && 
+          if (latestMessage.data.type === 'system' &&
+              latestMessage.data.subtype === 'init' &&
+              latestMessage.data.session_id &&
               !currentSessionId &&
               isSystemInitForView) {
-            
+
             console.log('🔄 New session init detected:', {
               newSession: latestMessage.data.session_id
             });
-            
+
             // Mark this as a system-initiated session change to preserve messages
+            isSystemSessionChangeRef.current = true;
             setIsSystemSessionChange(true);
             
             // Switch to the new session
@@ -4122,6 +4137,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
               // If we already have a session and this differs, switch (duplication/redirect)
               if (currentSessionId && cdata.session_id !== currentSessionId) {
                 console.log('🔄 Cursor session switch detected:', { originalSession: currentSessionId, newSession: cdata.session_id });
+                isSystemSessionChangeRef.current = true;
                 setIsSystemSessionChange(true);
                 if (onNavigateToSession) {
                   onNavigateToSession(cdata.session_id);
@@ -4131,6 +4147,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
               // If we don't yet have a session, adopt this one
               if (!currentSessionId) {
                 console.log('🔄 Cursor new session init detected:', { newSession: cdata.session_id });
+                isSystemSessionChangeRef.current = true;
                 setIsSystemSessionChange(true);
                 if (onNavigateToSession) {
                   onNavigateToSession(cdata.session_id);
@@ -4443,6 +4460,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           const codexActualSessionId = latestMessage.actualSessionId || codexPendingSessionId;
           if (codexPendingSessionId && !currentSessionId) {
             setCurrentSessionId(codexActualSessionId);
+            isSystemSessionChangeRef.current = true;
             setIsSystemSessionChange(true);
             if (onNavigateToSession) {
               onNavigateToSession(codexActualSessionId);
