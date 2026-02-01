@@ -3429,10 +3429,33 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         }
       } else {
         // New session view (no selected session)
-        // IMPORTANT: Only reset UI state if we don't already have an active session
-        // This preserves the session when a new session is created (session-created message
-        // sets currentSessionId, but selectedSession might still be null until sidebar refreshes)
-        if (!currentSessionId) {
+        // Two scenarios:
+        // 1. User explicitly navigated to create a new session (should clear UI and reset currentSessionId)
+        // 2. A new session was just created via session-created message (should preserve messages)
+        //
+        // We distinguish these by checking isSystemSessionChange:
+        // - If isSystemSessionChange is true, preserve everything (session-created just fired)
+        // - If isSystemSessionChange is false AND currentSessionId has a value, user navigated away
+
+        if (!isSystemSessionChange && currentSessionId) {
+          // User explicitly navigated away from an existing session to create a new one
+          // Reset everything including currentSessionId
+          resetStreamingState();
+          pendingViewSessionRef.current = null;
+          setChatMessages([]);
+          setSessionMessages([]);
+          setClaudeStatus(null);
+          setCanAbortSession(false);
+          setIsLoading(false);
+          setCurrentSessionId(null);
+          sessionStorage.removeItem('cursorSessionId');
+          messagesOffsetRef.current = 0;
+          setMessagesOffset(0);
+          setHasMoreMessages(false);
+          setTotalMessages(0);
+          setTokenBudget(null);
+        } else if (!currentSessionId) {
+          // No existing session - fresh new session view
           if (!isSystemSessionChange) {
             resetStreamingState();
             pendingViewSessionRef.current = null;
@@ -3449,9 +3472,13 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           setTotalMessages(0);
           setTokenBudget(null);
         }
-        // Note: Do NOT reset currentSessionId here if it already has a value
-        // The session-created handler sets currentSessionId, but selectedSession
-        // might still be null until the sidebar refreshes and user selects the session
+        // Note: When isSystemSessionChange is true AND currentSessionId has a value,
+        // we preserve everything because session-created just set currentSessionId
+        // and messages should remain visible until sidebar refreshes
+        if (isSystemSessionChange) {
+          // Reset the flag after handling system session change
+          setIsSystemSessionChange(false);
+        }
       }
 
       // Mark loading as complete after messages are set
