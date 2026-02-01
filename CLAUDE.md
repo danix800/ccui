@@ -243,20 +243,19 @@ YOU **MUST USE** the `agent-browser` skill for frontend and E2E testing. This sk
 
 2. **Session lifecycle - STRICT adherence required**:
    ```bash
-   # Step 1: Launch browser WITH session name
-   agent-browser launch --session my-test-session
+   # Step 1: Open browser and navigate to URL WITH session name
+   agent-browser open http://localhost:5173 --session my-test-session
 
    # Step 2: ALL subsequent commands MUST include the same session
-   agent-browser navigate --session my-test-session --url "http://localhost:5173"
-   agent-browser click --session my-test-session --selector "#login-btn"
-   agent-browser screenshot --session my-test-session --name "login-page"
+   agent-browser click "#login-btn" --session my-test-session
+   agent-browser screenshot --session my-test-session
 
    # Step 3: ALWAYS close the session when done
    agent-browser close --session my-test-session
    ```
 
 3. **PROHIBITED behaviors**:
-   - Do NOT omit `--session` after the initial launch (this creates a new default session)
+   - Do NOT omit `--session` after the initial open (this creates a new default session)
    - Do NOT switch session names mid-workflow
    - Do NOT forget to close the session at the end
    - Do NOT assume the session persists automatically between commands
