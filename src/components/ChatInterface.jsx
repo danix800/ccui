@@ -42,6 +42,7 @@ import CommandMenu from './CommandMenu';
 import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS } from '../../shared/modelConstants';
 
 import { safeJsonParse } from '../lib/utils.js';
+import { safeLocalStorage } from '../utils/storageManager.js';
 
 // Helper function to decode HTML entities in text
 function decodeHtmlEntities(text) {
@@ -164,72 +165,7 @@ function formatUsageLimitText(text) {
   }
 }
 
-// Safe localStorage utility to handle quota exceeded errors
-const safeLocalStorage = {
-  setItem: (key, value) => {
-    try {
-      localStorage.setItem(key, value);
-    } catch (error) {
-      if (error.name === 'QuotaExceededError') {
-        console.warn('localStorage quota exceeded, clearing old data');
-        // Clear old chat messages to free up space
-        const keys = Object.keys(localStorage);
-        const chatKeys = keys.filter(k => k.startsWith('chat_messages_')).sort();
-        
-        // Remove oldest chat data first, keeping only the 3 most recent projects
-        if (chatKeys.length > 3) {
-          chatKeys.slice(0, chatKeys.length - 3).forEach(k => {
-            localStorage.removeItem(k);
-            console.log(`Removed old chat data: ${k}`);
-          });
-        }
-        
-        // If still failing, clear draft inputs too
-        const draftKeys = keys.filter(k => k.startsWith('draft_input_'));
-        draftKeys.forEach(k => {
-          localStorage.removeItem(k);
-        });
-        
-        // Try again with reduced data
-        try {
-          localStorage.setItem(key, value);
-        } catch (retryError) {
-          console.error('Failed to save to localStorage even after cleanup:', retryError);
-          // Last resort: Try to save just the last 10 messages
-          if (key.startsWith('chat_messages_') && typeof value === 'string') {
-            try {
-              const parsed = JSON.parse(value);
-              if (Array.isArray(parsed) && parsed.length > 10) {
-                const minimal = parsed.slice(-10);
-                localStorage.setItem(key, JSON.stringify(minimal));
-                console.warn('Saved only last 10 messages due to quota constraints');
-              }
-            } catch (finalError) {
-              console.error('Final save attempt failed:', finalError);
-            }
-          }
-        }
-      } else {
-        console.error('localStorage error:', error);
-      }
-    }
-  },
-  getItem: (key) => {
-    try {
-      return localStorage.getItem(key);
-    } catch (error) {
-      console.error('localStorage getItem error:', error);
-      return null;
-    }
-  },
-  removeItem: (key) => {
-    try {
-      localStorage.removeItem(key);
-    } catch (error) {
-      console.error('localStorage removeItem error:', error);
-    }
-  }
-};
+// safeLocalStorage is now imported from ../utils/storageManager.js
 
 const CLAUDE_SETTINGS_KEY = 'claude-settings';
 
@@ -4829,7 +4765,10 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     // Fetch token usage for Claude sessions
     const fetchInitialTokenUsage = async () => {
       try {
-        const url = `/api/projects/${selectedProject.name}/sessions/${selectedSession.id}/token-usage`;
+        // Properly encode project name and session ID for URL
+        const encodedProjectName = encodeURIComponent(selectedProject.name);
+        const encodedSessionId = encodeURIComponent(selectedSession.id);
+        const url = `/api/projects/${encodedProjectName}/sessions/${encodedSessionId}/token-usage`;
         const response = await authenticatedFetch(url);
         if (response.ok) {
           const data = await response.json();
