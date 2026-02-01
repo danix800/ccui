@@ -561,7 +561,7 @@ const markdownComponents = {
 };
 
 // Memoized message component to prevent unnecessary re-renders
-const MessageComponent = memo(({ message, index, prevMessage, createDiff, onFileOpen, onShowSettings, onGrantToolPermission, autoExpandTools, showRawParameters, showThinking, selectedProject, provider }) => {
+const MessageComponent = memo(({ message, index, prevMessage, createDiff, onFileOpen, onShowSettings, onGrantToolPermission, autoExpandTools, showRawParameters, showThinking, selectedProject, provider, onRegisterImage }) => {
   const { t } = useTranslation('chat');
   const isGrouped = prevMessage && prevMessage.type === message.type &&
                    ((prevMessage.type === 'assistant') ||
@@ -1763,6 +1763,10 @@ const MessageComponent = memo(({ message, index, prevMessage, createDiff, onFile
                   const input = JSON.parse(message.toolInput);
                   if (input.file_path) {
                     const filename = input.file_path.split('/').pop();
+                    // Register image path for navigation
+                    if (onRegisterImage) {
+                      onRegisterImage(input.file_path);
+                    }
                     return (
                       <div className="bg-gray-50/50 dark:bg-gray-800/30 border-l-2 border-gray-400 dark:border-gray-500 pl-3 py-2 my-2">
                         <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
@@ -2066,6 +2070,47 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   // Track provider transitions so we only clear approvals when provider truly changes.
   // This does not sync with the backend; it just prevents UI prompts from disappearing.
   const lastProviderRef = useRef(provider);
+
+  // Helper function to extract all image paths from visible messages in DOM
+  // Ref to store image paths as they're rendered
+  const imagePathsRef = useRef([]);
+
+  // Function to register an image path when a Read tool renders
+  const registerImagePath = useCallback((filePath) => {
+    const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico'];
+    const isImage = imageExtensions.some(ext => filePath.toLowerCase().endsWith(ext));
+
+    if (isImage && !imagePathsRef.current.includes(filePath)) {
+      imagePathsRef.current = [...imagePathsRef.current, filePath];
+    }
+  }, []);
+
+  // Clear image paths when session changes
+  useEffect(() => {
+    imagePathsRef.current = [];
+  }, [selectedSession?.id]);
+
+  // Get all registered image paths
+  const getImagePaths = useCallback(() => {
+    return [...imagePathsRef.current];
+  }, []);
+
+  // Wrapped onFileOpen that includes image list for navigation
+  const handleFileOpenWithImages = useCallback((filePath, diffInfo = null) => {
+    if (!onFileOpen) return;
+
+    const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico'];
+    const isImage = imageExtensions.some(ext => filePath.toLowerCase().endsWith(ext));
+
+    if (isImage && !diffInfo) {
+      // Register this image path
+      registerImagePath(filePath);
+      const imageList = getImagePaths();
+      onFileOpen(filePath, diffInfo, imageList);
+    } else {
+      onFileOpen(filePath, diffInfo);
+    }
+  }, [onFileOpen, getImagePaths, registerImagePath]);
 
   const resetStreamingState = useCallback(() => {
     if (streamTimerRef.current) {
@@ -5652,7 +5697,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
                   index={index}
                   prevMessage={prevMessage}
                   createDiff={createDiff}
-                  onFileOpen={onFileOpen}
+                  onFileOpen={handleFileOpenWithImages}
                   onShowSettings={onShowSettings}
                   onGrantToolPermission={handleGrantToolPermission}
                   autoExpandTools={autoExpandTools}
@@ -5660,6 +5705,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
                   showThinking={showThinking}
                   selectedProject={selectedProject}
                   provider={provider}
+                  onRegisterImage={registerImagePath}
                 />
               );
             })}

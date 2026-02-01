@@ -1,13 +1,44 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { Button } from './ui/button';
-import { X } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { authenticatedFetch } from '../utils/api';
 
-function ImageViewer({ file, onClose }) {
+function ImageViewer({ file, onClose, onNavigate, currentIndex = -1, totalImages = 0 }) {
   const imagePath = `/api/projects/${file.projectName}/files/content?path=${encodeURIComponent(file.path)}`;
   const [imageUrl, setImageUrl] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  const hasNavigation = totalImages > 1 && onNavigate;
+
+  // Handle keyboard events
+  const handleKeyDown = useCallback((e) => {
+    if (e.key === 'Escape') {
+      onClose();
+    } else if (hasNavigation) {
+      if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        onNavigate('prev');
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        onNavigate('next');
+      }
+    }
+  }, [onClose, onNavigate, hasNavigation]);
+
+  useEffect(() => {
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [handleKeyDown]);
+
+  // Handle click on backdrop to close modal
+  const handleBackdropClick = (e) => {
+    if (e.target === e.currentTarget) {
+      onClose();
+    }
+  };
 
   useEffect(() => {
     let objectUrl;
@@ -52,23 +83,58 @@ function ImageViewer({ file, onClose }) {
   }, [imagePath]);
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-4xl max-h-[90vh] w-full mx-4 overflow-hidden">
+    <div
+      className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+      onClick={handleBackdropClick}
+    >
+      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-4xl max-h-[90vh] w-full mx-4 overflow-hidden relative">
         <div className="flex items-center justify-between p-4 border-b">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-            {file.name}
-          </h3>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onClose}
-            className="h-8 w-8 p-0"
-          >
-            <X className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-2">
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white truncate">
+              {file.name}
+            </h3>
+            {hasNavigation && (
+              <span className="text-sm text-gray-500 dark:text-gray-400">
+                ({currentIndex + 1} / {totalImages})
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-1">
+            {hasNavigation && (
+              <>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onNavigate('prev')}
+                  className="h-8 w-8 p-0"
+                  title="Previous image (↑/←)"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onNavigate('next')}
+                  className="h-8 w-8 p-0"
+                  title="Next image (↓/→)"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onClose}
+              className="h-8 w-8 p-0"
+              title="Close (Esc)"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
 
-        <div className="p-4 flex justify-center items-center bg-gray-50 dark:bg-gray-900 min-h-[400px]">
+        <div className="p-4 flex justify-center items-center bg-gray-50 dark:bg-gray-900 min-h-[400px] relative">
           {loading && (
             <div className="text-center text-gray-500 dark:text-gray-400">
               <p>Loading image…</p>
@@ -90,9 +156,14 @@ function ImageViewer({ file, onClose }) {
         </div>
 
         <div className="p-4 border-t bg-gray-50 dark:bg-gray-800">
-          <p className="text-sm text-gray-600 dark:text-gray-400">
+          <p className="text-sm text-gray-600 dark:text-gray-400 truncate">
             {file.path}
           </p>
+          {hasNavigation && (
+            <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+              Use ↑/↓ or ←/→ to navigate
+            </p>
+          )}
         </div>
       </div>
     </div>

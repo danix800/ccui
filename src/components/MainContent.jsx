@@ -63,6 +63,7 @@ function MainContent({
   const { t } = useTranslation();
   const [editingFile, setEditingFile] = useState(null);
   const [editingImage, setEditingImage] = useState(null);
+  const [allImages, setAllImages] = useState([]); // Track all images in conversation
   const [selectedTask, setSelectedTask] = useState(null);
   const [showTaskDetail, setShowTaskDetail] = useState(false);
   const [editorWidth, setEditorWidth] = useState(600);
@@ -122,7 +123,7 @@ function MainContent({
     loadExistingPRDs();
   }, [currentProject?.name]);
 
-  const handleFileOpen = (filePath, diffInfo = null) => {
+  const handleFileOpen = (filePath, diffInfo = null, imageList = null) => {
     // Create a file object
     const file = {
       name: filePath.split('/').pop(),
@@ -139,11 +140,37 @@ function MainContent({
       // Open in image viewer (no diff support for images)
       setEditingImage(file);
       setEditingFile(null);
+      // Store the list of all images if provided
+      if (imageList && imageList.length > 0) {
+        setAllImages(imageList);
+      }
     } else {
       // Open in code editor
       setEditingFile(file);
       setEditingImage(null);
     }
+  };
+
+  // Navigate to next/previous image
+  const handleImageNavigate = (direction) => {
+    if (!editingImage || allImages.length === 0) return;
+
+    const currentIndex = allImages.findIndex(img => img === editingImage.path);
+    if (currentIndex === -1) return;
+
+    let newIndex;
+    if (direction === 'next') {
+      newIndex = currentIndex < allImages.length - 1 ? currentIndex + 1 : 0;
+    } else {
+      newIndex = currentIndex > 0 ? currentIndex - 1 : allImages.length - 1;
+    }
+
+    const newPath = allImages[newIndex];
+    setEditingImage({
+      name: newPath.split('/').pop(),
+      path: newPath,
+      projectName: selectedProject?.name
+    });
   };
 
   const handleCloseEditor = () => {
@@ -670,6 +697,9 @@ function MainContent({
         <ImageViewer
           file={editingImage}
           onClose={handleCloseEditor}
+          onNavigate={handleImageNavigate}
+          currentIndex={allImages.findIndex(img => img === editingImage.path)}
+          totalImages={allImages.length}
         />
       )}
 
