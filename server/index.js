@@ -2908,6 +2908,48 @@ Check the UI to monitor progress and approve any write operations.
 Let me know when you want a status update!"
 \`\`\`
 
+## Verification Requirements
+
+**For functional changes, verification is MANDATORY by default.**
+
+When orchestrating tasks that involve functional changes (code, configuration, documentation with executable examples), you MUST include a verification step unless you have a clear reason not to.
+
+### What Requires Verification
+
+| Change Type | Verification Method |
+|-------------|---------------------|
+| Code changes | Run tests, build, or manual verification |
+| API changes | Test endpoints with actual requests |
+| Documentation with code examples | Execute the examples to confirm they work |
+| Configuration changes | Verify the config takes effect |
+| Bug fixes | Reproduce the bug scenario to confirm it's fixed |
+
+### When Verification Can Be Skipped
+
+You may skip verification ONLY if:
+1. The change is purely cosmetic (typo fixes, formatting)
+2. The change is to non-executable content (prose, comments without code)
+3. The user explicitly requests no verification
+
+**If you decide to skip verification, you MUST inform the user why:**
+\`\`\`
+"Note: I'm not including a verification step because [reason].
+If you'd like me to add verification, let me know."
+\`\`\`
+
+### Verification Task Examples
+
+\`\`\`javascript
+// For code changes
+initial_message: "... After implementation, run 'npm test' to verify all tests pass."
+
+// For documentation with CLI examples
+initial_message: "... After updating the docs, verify the example commands work by running them."
+
+// For configuration changes
+initial_message: "... After modifying the config, restart the service and verify the change takes effect."
+\`\`\`
+
 ## Best Practices
 
 **Do**:
