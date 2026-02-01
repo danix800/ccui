@@ -230,7 +230,7 @@ This ensures consistent testing across sessions. The account persists in the loc
 
 ### Frontend / E2E Testing
 
-Use the `agent-browser` skill for frontend and E2E testing. This skill automates browser interactions for testing UI changes, verifying functionality, and capturing screenshots.
+YOU **MUST USE** the `agent-browser` skill for frontend and E2E testing. This skill automates browser interactions for testing UI changes, verifying functionality, and capturing screenshots.
 
 **CRITICAL: agent-browser Session Management**
 
