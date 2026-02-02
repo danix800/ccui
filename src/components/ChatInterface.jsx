@@ -1958,6 +1958,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   const inputHighlightRef = useRef(null);
   const scrollContainerRef = useRef(null);
   const isLoadingSessionRef = useRef(false); // Track session loading to prevent multiple scrolls
+  const loadingTargetSessionIdRef = useRef(null); // Track which session ID we're loading to prevent stale updates
   const isLoadingMoreRef = useRef(false);
   const topLoadLockRef = useRef(false);
   const pendingScrollRestoreRef = useRef(null);
@@ -3106,6 +3107,9 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     const sessionProvider = selectedSession.__provider || 'claude';
     if (sessionProvider === 'cursor') return false;
 
+    // Capture target session ID to prevent stale updates
+    const targetSessionId = selectedSession.id;
+
     isLoadingMoreRef.current = true;
     const previousScrollHeight = container.scrollHeight;
     const previousScrollTop = container.scrollTop;
@@ -3117,6 +3121,12 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         true,
         sessionProvider
       );
+
+      // Verify session hasn't changed during async load
+      if (loadingTargetSessionIdRef.current !== null && loadingTargetSessionIdRef.current !== targetSessionId) {
+        console.log('[INFO] Session changed during older messages load, discarding stale results');
+        return false;
+      }
 
       if (moreMessages.length > 0) {
         pendingScrollRestoreRef.current = {
@@ -3282,6 +3292,11 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       if (selectedSession && selectedProject) {
         const provider = localStorage.getItem('selected-provider') || 'claude';
 
+        // Capture the target session ID at the start - this prevents stale updates
+        // when user rapidly switches sessions during async API calls
+        const targetSessionId = selectedSession.id;
+        loadingTargetSessionIdRef.current = targetSessionId;
+
         // Mark that we're loading a session to prevent multiple scroll triggers
         isLoadingSessionRef.current = true;
 
@@ -3344,13 +3359,21 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           // For Cursor, set the session ID for resuming
           setCurrentSessionId(selectedSession.id);
           sessionStorage.setItem('cursorSessionId', selectedSession.id);
-          
+
           // Only load messages from SQLite if this is NOT a system-initiated session change
           // For system-initiated changes, preserve existing messages
           if (!isSystemSessionChangeRef.current) {
             // Load historical messages for Cursor session from SQLite
             const projectPath = selectedProject.fullPath || selectedProject.path;
             const converted = await loadCursorSessionMessages(projectPath, selectedSession.id);
+
+            // Verify we're still loading the same session - prevents stale updates
+            // when user rapidly switches between sessions during async load
+            if (loadingTargetSessionIdRef.current !== targetSessionId) {
+              console.log('[INFO] Session changed during Cursor message load, discarding stale results');
+              return;
+            }
+
             setSessionMessages([]);
             setChatMessages(converted);
           } else {
@@ -3366,6 +3389,14 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           // For system-initiated changes, preserve existing messages and rely on WebSocket
           if (!isSystemSessionChangeRef.current) {
             const messages = await loadSessionMessages(selectedProject.name, selectedSession.id, false, selectedSession.__provider || 'claude');
+
+            // Verify we're still loading the same session - prevents stale updates
+            // when user rapidly switches between sessions during async load
+            if (loadingTargetSessionIdRef.current !== targetSessionId) {
+              console.log('[INFO] Session changed during message load, discarding stale results');
+              return;
+            }
+
             setSessionMessages(messages);
             // convertedMessages will be automatically updated via useMemo
             // Scroll will be handled by the main scroll useEffect after messages are rendered
@@ -3450,6 +3481,9 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   useEffect(() => {
     if (externalMessageUpdate > 0 && selectedSession && selectedProject) {
       const reloadExternalMessages = async () => {
+        // Capture target session ID to prevent stale updates
+        const targetSessionId = selectedSession.id;
+
         try {
           const provider = localStorage.getItem('selected-provider') || 'claude';
 
@@ -3457,6 +3491,13 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
             // Reload Cursor messages from SQLite
             const projectPath = selectedProject.fullPath || selectedProject.path;
             const converted = await loadCursorSessionMessages(projectPath, selectedSession.id);
+
+            // Verify session hasn't changed during async load
+            if (loadingTargetSessionIdRef.current !== targetSessionId && loadingTargetSessionIdRef.current !== null) {
+              console.log('[INFO] Session changed during external Cursor reload, discarding stale results');
+              return;
+            }
+
             setSessionMessages([]);
             setChatMessages(converted);
           } else {
@@ -3471,6 +3512,13 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
             } else {
               // User hasn't paginated - safe to reload normally
               const messages = await loadSessionMessages(selectedProject.name, selectedSession.id, false, selectedSession.__provider || 'claude');
+
+              // Verify session hasn't changed during async load
+              if (loadingTargetSessionIdRef.current !== targetSessionId && loadingTargetSessionIdRef.current !== null) {
+                console.log('[INFO] Session changed during external reload, discarding stale results');
+                return;
+              }
+
               setSessionMessages(messages);
             }
 
