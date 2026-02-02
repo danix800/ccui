@@ -219,5 +219,19 @@
       "updateAvailable": "有可用更新",
       "closeSidebar": "关闭侧边栏"
     }
+  },
+  "splitView": {
+    "enable": "分屏视图",
+    "disable": "退出分屏视图",
+    "selectProject": "选择项目...",
+    "noProjects": "暂无项目",
+    "selectProjectFirst": "请先选择一个项目",
+    "selectSession": "选择会话...",
+    "newSession": "新会话",
+    "noSessions": "暂无会话",
+    "addColumn": "添加列",
+    "removeColumn": "移除列",
+    "addRow": "添加行",
+    "removeRow": "移除行"
   }
 }

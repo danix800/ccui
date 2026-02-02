@@ -72,6 +72,19 @@ function AppContent() {
   const [sidebarWidth, setSidebarWidth] = useLocalStorage('sidebarWidth', 320);
   const [enableNotifications, setEnableNotifications] = useLocalStorage('enableNotifications', true);
   const [isResizing, setIsResizing] = useState(false);
+  // Split View state: enables multi-panel session view on large screens
+  const [isSplitEnabled, setIsSplitEnabled] = useLocalStorage('splitViewEnabled', false);
+
+  // External selection state for split view: routes sidebar clicks to focused panel
+  const [externalProjectSelect, setExternalProjectSelect] = useState(null);
+  const [externalSessionSelect, setExternalSessionSelect] = useState(null);
+
+  // Clear external selection after it's been handled by SplitSessionView
+  const clearExternalSelection = useCallback(() => {
+    setExternalProjectSelect(null);
+    setExternalSessionSelect(null);
+  }, []);
+
   // Session Protection System: Track sessions with active conversations to prevent
   // automatic project updates from interrupting ongoing chats. When a user sends
   // a message, the session is marked as "active" and project updates are paused
@@ -527,6 +540,15 @@ function AppContent() {
   }, [sessionId, projects, navigate]);
 
   const handleProjectSelect = (project) => {
+    // When split mode is enabled, route to focused panel instead of global state
+    if (isSplitEnabled && activeTab === 'chat') {
+      setExternalProjectSelect(project);
+      if (isMobile) {
+        setSidebarOpen(false);
+      }
+      return;
+    }
+
     setSelectedProject(project);
     setSelectedSession(null);
     navigate('/');
@@ -536,6 +558,15 @@ function AppContent() {
   };
 
   const handleSessionSelect = (session) => {
+    // When split mode is enabled, route to focused panel instead of global state
+    if (isSplitEnabled && activeTab === 'chat') {
+      setExternalSessionSelect(session);
+      if (isMobile) {
+        setSidebarOpen(false);
+      }
+      return;
+    }
+
     setSelectedSession(session);
     // Only switch to chat tab when user explicitly selects a session
     // This prevents tab switching during automatic updates
@@ -1107,6 +1138,7 @@ function AppContent() {
       {/* Main Content Area - Flexible */}
       <div className={`flex-1 flex flex-col min-w-0 ${isMobile && !isInputFocused ? 'pb-mobile-nav' : ''}`}>
         <MainContent
+          projects={projects}
           selectedProject={selectedProject}
           selectedSession={selectedSession}
           activeTab={activeTab}
@@ -1133,6 +1165,11 @@ function AppContent() {
           autoScrollToBottom={autoScrollToBottom}
           sendByCtrlEnter={sendByCtrlEnter}
           externalMessageUpdate={externalMessageUpdate}
+          isSplitEnabled={isSplitEnabled}
+          onSplitChange={setIsSplitEnabled}
+          externalProjectSelect={externalProjectSelect}
+          externalSessionSelect={externalSessionSelect}
+          onExternalSelectHandled={clearExternalSelection}
         />
       </div>
 

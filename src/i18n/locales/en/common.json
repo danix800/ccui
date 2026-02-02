@@ -219,5 +219,19 @@
       "updateAvailable": "Update available",
       "closeSidebar": "Close sidebar"
     }
+  },
+  "splitView": {
+    "enable": "Split view",
+    "disable": "Exit split view",
+    "selectProject": "Select project...",
+    "noProjects": "No projects available",
+    "selectProjectFirst": "Select a project first",
+    "selectSession": "Select session...",
+    "newSession": "New Session",
+    "noSessions": "No sessions yet",
+    "addColumn": "Add column",
+    "removeColumn": "Remove column",
+    "addRow": "Add row",
+    "removeRow": "Remove row"
   }
 }

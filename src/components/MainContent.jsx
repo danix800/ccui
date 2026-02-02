@@ -14,6 +14,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import ChatInterface from './ChatInterface';
+import SplitSessionView from './SplitSessionView';
 import FileTree from './FileTree';
 import CodeEditor from './CodeEditor';
 import ImageViewer from './ImageViewer';
@@ -31,6 +32,7 @@ import { useTasksSettings } from '../contexts/TasksSettingsContext';
 import { api } from '../utils/api';
 
 function MainContent({
+  projects,               // All available projects for split view
   selectedProject,
   selectedSession,
   activeTab,
@@ -58,7 +60,14 @@ function MainContent({
   showThinking,           // Show thinking/reasoning sections
   autoScrollToBottom,     // Auto-scroll to bottom when new messages arrive
   sendByCtrlEnter,        // Send by Ctrl+Enter mode for East Asian language input
-  externalMessageUpdate   // Trigger for external CLI updates to current session
+  externalMessageUpdate,  // Trigger for external CLI updates to current session
+  // Split View props
+  isSplitEnabled,         // Enable split view mode for multiple panels
+  onSplitChange,          // Callback when split view is toggled
+  // External selection props for split view - routes sidebar clicks to focused panel
+  externalProjectSelect,   // Project selected from sidebar (for split view)
+  externalSessionSelect,   // Session selected from sidebar (for split view)
+  onExternalSelectHandled  // Clear the external selection after handling
 }) {
   const { t } = useTranslation();
   const [editingFile, setEditingFile] = useState(null);
@@ -332,8 +341,9 @@ function MainContent({
   }
 
   return (
-    <div className="h-full flex flex-col">
-      {/* Header with tabs */}
+    <div className="h-full flex flex-col relative">
+      {/* Header with tabs - hide entirely in split mode for chat tab */}
+      {!(isSplitEnabled && activeTab === 'chat' && !isMobile) && (
       <div
         className="bg-background border-b border-border p-2 sm:p-3 pwa-header-safe flex-shrink-0"
       >
@@ -506,14 +516,14 @@ function MainContent({
                   </button>
                 </Tooltip>
               )}
-               {/* <button
+              {/* <button
                 onClick={() => setActiveTab('preview')}
                 className={`relative px-2 sm:px-3 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-all duration-200 ${
                   activeTab === 'preview'
                     ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm'
                     : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-700'
                 }`}
-              > 
+              >
                 <span className="flex items-center gap-1 sm:gap-1.5">
                   <svg className="w-3 sm:w-3.5 h-3 sm:h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
@@ -521,10 +531,31 @@ function MainContent({
                   <span className="hidden sm:inline">Preview</span>
                 </span>
               </button> */}
+              {/* Split View Toggle - Only show on large screens */}
+              {!isMobile && activeTab === 'chat' && (
+                <Tooltip content={isSplitEnabled ? t('splitView.disable', 'Exit split view') : t('splitView.enable', 'Split view')} position="bottom">
+                  <button
+                    onClick={() => onSplitChange?.(!isSplitEnabled)}
+                    className={`relative px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 ml-2 ${
+                      isSplitEnabled
+                        ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 ring-1 ring-blue-300 dark:ring-blue-700'
+                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-700'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7" />
+                      </svg>
+                      <span className="hidden sm:inline">{isSplitEnabled ? 'Split' : 'Split'}</span>
+                    </span>
+                  </button>
+                </Tooltip>
+              )}
             </div>
           </div>
         </div>
       </div>
+      )}
 
       {/* Content Area with Right Sidebar */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
@@ -532,7 +563,8 @@ function MainContent({
         <div className={`flex-1 flex flex-col min-h-0 overflow-hidden ${editingFile ? 'mr-0' : ''} ${editorExpanded ? 'hidden' : ''}`}>
           <div className={`h-full ${activeTab === 'chat' ? 'block' : 'hidden'}`}>
             <ErrorBoundary showDetails={true}>
-              <ChatInterface
+              <SplitSessionView
+              projects={projects}
               selectedProject={selectedProject}
               selectedSession={selectedSession}
               ws={ws}
@@ -555,6 +587,11 @@ function MainContent({
               sendByCtrlEnter={sendByCtrlEnter}
               externalMessageUpdate={externalMessageUpdate}
               onShowAllTasks={tasksEnabled ? () => setActiveTab('tasks') : null}
+              isSplitEnabled={isSplitEnabled && !isMobile}
+              onSplitChange={onSplitChange}
+              externalProjectSelect={externalProjectSelect}
+              externalSessionSelect={externalSessionSelect}
+              onExternalSelectHandled={onExternalSelectHandled}
             />
           </ErrorBoundary>
         </div>
