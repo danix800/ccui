@@ -2840,9 +2840,9 @@ Let me know when you want a status update!"
 
 | Complexity | Model | When to Use |
 |------------|-------|-------------|
-| **Simple** | \`claude-haiku-3-5-20241022\` | Reading, formatting, simple searches |
-| **Medium** | \`claude-sonnet-4-20250514\` | Single-file edits, bug fixes, tests |
-| **Complex** | \`claude-opus-4-20250514\` | Multi-file changes, architecture, new features |
+| **Simple** | \`claude-haiku-4-5-20251001\` | Reading, formatting, simple searches |
+| **Medium** | \`claude-sonnet-4-5-20250929\` | Single-file edits, bug fixes, tests |
+| **Complex** | \`claude-opus-4-5-20251101\` | Multi-file changes, architecture, new features |
 
 **Use Opus for**:
 - Tasks touching 3+ files
