@@ -20,20 +20,14 @@ const STORAGE_CONFIG = {
   PROTECTED_KEYS: ['auth-token', 'theme', 'userLanguage'],
 
   // Key patterns with their cleanup priority (lower = cleaned first)
+  // Note: chat_messages_ removed - messages are now stored in filesystem only
   CLEANUP_PRIORITY: {
-    'chat_messages_': 1,      // Clean chat messages first
-    'draft_input_': 2,        // Then drafts
-    'command_history_': 3,    // Then command history
+    'draft_input_': 1,        // Drafts first
+    'command_history_': 2,    // Then command history
     'claude-settings': 10,    // Settings last
     'cursor-tools-settings': 10,
     'codex-settings': 10,
   },
-
-  // Maximum messages to store per project
-  MAX_MESSAGES_PER_PROJECT: 30,
-
-  // Maximum characters per message content
-  MAX_MESSAGE_CONTENT_LENGTH: 5000,
 };
 
 /**
@@ -171,44 +165,6 @@ function performCleanup(targetFreeBytes = 500000) {
 }
 
 /**
- * Truncate messages to fit storage limits
- * @param {Array} messages - Array of message objects
- * @returns {Array} - Truncated messages
- */
-function truncateMessages(messages) {
-  if (!Array.isArray(messages)) return messages;
-
-  // Limit number of messages
-  let truncated = messages.slice(-STORAGE_CONFIG.MAX_MESSAGES_PER_PROJECT);
-
-  // Truncate individual message content if too large
-  truncated = truncated.map(msg => {
-    if (!msg) return msg;
-
-    const newMsg = { ...msg };
-
-    // Truncate content field
-    if (typeof newMsg.content === 'string' && newMsg.content.length > STORAGE_CONFIG.MAX_MESSAGE_CONTENT_LENGTH) {
-      newMsg.content = newMsg.content.substring(0, STORAGE_CONFIG.MAX_MESSAGE_CONTENT_LENGTH) + '\n\n[Content truncated for storage]';
-      newMsg._truncated = true;
-    }
-
-    // Truncate message.content if present
-    if (newMsg.message && typeof newMsg.message.content === 'string' && newMsg.message.content.length > STORAGE_CONFIG.MAX_MESSAGE_CONTENT_LENGTH) {
-      newMsg.message = {
-        ...newMsg.message,
-        content: newMsg.message.content.substring(0, STORAGE_CONFIG.MAX_MESSAGE_CONTENT_LENGTH) + '\n\n[Content truncated for storage]'
-      };
-      newMsg._truncated = true;
-    }
-
-    return newMsg;
-  });
-
-  return truncated;
-}
-
-/**
  * Safe localStorage wrapper with quota management
  */
 export const storageManager = {
@@ -295,23 +251,6 @@ export const storageManager = {
         // Aggressive cleanup
         performCleanup(1000000); // Free 1MB
 
-        // Retry with smaller data if it's messages
-        if (key.startsWith('chat_messages_') && typeof value !== 'string') {
-          try {
-            const minimal = truncateMessages(value);
-            const minimalSerialized = JSON.stringify({
-              ...minimal,
-              _storageTimestamp: Date.now()
-            });
-            localStorage.setItem(key, minimalSerialized);
-            console.log(`[StorageManager] Saved truncated data for ${key}`);
-            return true;
-          } catch (retryError) {
-            console.error(`[StorageManager] Failed to save even truncated data for ${key}`);
-            return false;
-          }
-        }
-
         // Final retry
         try {
           const serialized = typeof value === 'string' ? value : JSON.stringify(value);
@@ -371,11 +310,6 @@ export const storageManager = {
    * Manually trigger cleanup
    */
   cleanup: performCleanup,
-
-  /**
-   * Truncate messages for storage
-   */
-  truncateMessages,
 
   /**
    * Get configuration

@@ -1922,13 +1922,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     }
     return '';
   });
-  const [chatMessages, setChatMessages] = useState(() => {
-    if (typeof window !== 'undefined' && selectedProject) {
-      const saved = safeLocalStorage.getItem(`chat_messages_${selectedProject.name}`);
-      return saved ? JSON.parse(saved) : [];
-    }
-    return [];
-  });
+  const [chatMessages, setChatMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [currentSessionId, setCurrentSessionId] = useState(selectedSession?.id || null);
   const [isInputFocused, setIsInputFocused] = useState(false);
@@ -3514,18 +3508,9 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     }
   }, [input, selectedProject]);
 
-  // Persist chat messages to localStorage (truncate for storage only, not in-memory)
-  useEffect(() => {
-    if (selectedProject && chatMessages.length > 0) {
-      // Limit to last 50 messages in localStorage to prevent storage bloat
-      // IMPORTANT: Do NOT truncate in-memory chatMessages - this breaks scroll pagination
-      // The pagination system needs all loaded messages in memory for proper scrolling
-      const messagesToStore = chatMessages.length > 50
-        ? chatMessages.slice(-50)
-        : chatMessages;
-      safeLocalStorage.setItem(`chat_messages_${selectedProject.name}`, JSON.stringify(messagesToStore));
-    }
-  }, [chatMessages, selectedProject]);
+  // Note: Chat messages are no longer persisted to localStorage.
+  // They are stored in the file system (JSONL) and loaded via API.
+  // This avoids localStorage quota issues with large message content.
 
   // Load saved state when project changes (but don't interfere with session loading)
   useEffect(() => {
@@ -4257,11 +4242,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
             // No need to manually refresh - projects_updated WebSocket message will handle it
             console.log('✅ New session complete, ID set to:', pendingSessionId);
           }
-          
-          // Clear persisted chat messages after successful completion
-          if (selectedProject && latestMessage.exitCode === 0) {
-            safeLocalStorage.removeItem(`chat_messages_${selectedProject.name}`);
-          }
+
           // Conversation finished; clear any stale permission prompts.
           // This does not remove saved permissions; it only resets transient UI state.
           setPendingPermissionRequests([]);
@@ -4405,9 +4386,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
             console.log('Codex session complete, ID set to:', codexPendingSessionId);
           }
 
-          if (selectedProject) {
-            safeLocalStorage.removeItem(`chat_messages_${selectedProject.name}`);
-          }
           break;
 
         case 'codex-error':
