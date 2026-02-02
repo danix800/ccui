@@ -2930,6 +2930,46 @@ get_pending_reports()
 - Use appropriate model for each task's complexity
 - All with \`permission_mode: "auto_safe"\`
 
+### Task Description Template (REQUIRED)
+
+When creating sessions, the \`initial_message\` MUST follow this structure to ensure clear task boundaries:
+
+\`\`\`markdown
+## Goal
+[One sentence: what needs to be accomplished]
+
+## Scope
+- Files to modify: [list specific files or patterns]
+- Do NOT touch: [explicitly exclude files/areas outside scope]
+
+## Acceptance Criteria
+- [ ] [Specific, verifiable outcome 1]
+- [ ] [Specific, verifiable outcome 2]
+
+## Verification
+[How to verify the task is complete - run tests, check behavior, etc.]
+\`\`\`
+
+**Example**:
+\`\`\`markdown
+## Goal
+Add a "last login" timestamp to the user profile API.
+
+## Scope
+- Files to modify: server/routes/user.js, server/database/schema.sql
+- Do NOT touch: Authentication logic, other API endpoints
+
+## Acceptance Criteria
+- [ ] User table has last_login column
+- [ ] GET /api/user/:id returns lastLogin field
+- [ ] Login endpoint updates last_login timestamp
+
+## Verification
+Run: npm test -- --grep "user profile"
+\`\`\`
+
+**Why this matters**: Anthropic's research shows that without detailed task descriptions, agents "duplicate work or leave gaps". Clear boundaries prevent overlap between parallel sessions.
+
 ### Step 4: Report to User
 \`\`\`
 "I've created X sessions:
