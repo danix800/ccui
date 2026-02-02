@@ -575,7 +575,7 @@ const MessageComponent = memo(({ message, index, prevMessage, createDiff, onFile
         ) : (
           /* User message bubble on the right */
           <div className="flex items-end space-x-0 sm:space-x-3 w-full sm:w-auto sm:max-w-[85%] md:max-w-md lg:max-w-lg xl:max-w-xl group">
-            <div className="bg-blue-600 text-white rounded-2xl rounded-br-md px-3 sm:px-4 py-2 shadow-sm flex-1 sm:flex-initial">
+            <div className={`${message.isFromAIMaster ? 'bg-purple-600' : 'bg-blue-600'} text-white rounded-2xl rounded-br-md px-3 sm:px-4 py-2 shadow-sm flex-1 sm:flex-initial`}>
               <div className="text-sm whitespace-pre-wrap break-words">
                 {message.content}
               </div>
@@ -592,7 +592,7 @@ const MessageComponent = memo(({ message, index, prevMessage, createDiff, onFile
                   ))}
                 </div>
               )}
-              <div className="flex items-center justify-end gap-2 text-xs text-blue-100 mt-1">
+              <div className={`flex items-center justify-end gap-2 text-xs ${message.isFromAIMaster ? 'text-purple-100' : 'text-blue-100'} mt-1`}>
                 <span>{new Date(message.timestamp).toLocaleTimeString()}</span>
                 {message.content && (
                   <CopyButton text={String(message.content)} variant="user" className="opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -600,8 +600,11 @@ const MessageComponent = memo(({ message, index, prevMessage, createDiff, onFile
               </div>
             </div>
             {!isGrouped && (
-              <div className="hidden sm:flex w-8 h-8 bg-blue-600 rounded-full items-center justify-center text-white text-sm flex-shrink-0">
-                U
+              <div
+                className={`hidden sm:flex w-8 h-8 ${message.isFromAIMaster ? 'bg-purple-600' : 'bg-blue-600'} rounded-full items-center justify-center text-white text-sm flex-shrink-0`}
+                title={message.isFromAIMaster ? 'Message from AI Master' : 'User message'}
+              >
+                {message.isFromAIMaster ? 'M' : 'U'}
               </div>
             )}
           </div>
@@ -2902,32 +2905,40 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         }
       }
     }
-    
+
     // Second pass: process messages and attach tool results to tool uses
     for (const msg of rawMessages) {
       // Handle user messages
       if (msg.message?.role === 'user' && msg.message?.content) {
         let content = '';
         let messageType = 'user';
-        
+
         if (Array.isArray(msg.message.content)) {
           // Handle array content, but skip tool results (they're attached to tool uses)
           const textParts = [];
-          
+
           for (const part of msg.message.content) {
             if (part.type === 'text') {
               textParts.push(decodeHtmlEntities(part.text));
             }
             // Skip tool_result parts - they're handled in the first pass
           }
-          
+
           content = textParts.join('\n');
         } else if (typeof msg.message.content === 'string') {
           content = decodeHtmlEntities(msg.message.content);
         } else {
           content = decodeHtmlEntities(String(msg.message.content));
         }
-        
+
+        // Check if this message is from AI Master (has special marker)
+        const AI_MASTER_MARKER = '[AI Master] ';
+        const isFromAIMaster = content.startsWith(AI_MASTER_MARKER);
+        if (isFromAIMaster) {
+          // Remove the marker from content
+          content = content.slice(AI_MASTER_MARKER.length);
+        }
+
         // Skip command messages, system messages, and empty content
         const shouldSkip = !content ||
                           content.startsWith('<command-name>') ||
@@ -2961,7 +2972,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
             content: content,
             timestamp: msg.timestamp || new Date().toISOString(),
             isSkillContent: isSkillContent,
-            skillName: skillName
+            skillName: skillName,
+            isFromAIMaster: isFromAIMaster
           });
         }
       }

@@ -28,6 +28,11 @@ const c = {
     dim: (text) => `${colors.dim}${text}${colors.reset}`,
 };
 
+// Special prefix marker for AI Master messages
+// This marker is used by the frontend to distinguish AI Master messages from user messages
+// Format: [AI Master] at the start of the message - this is visible but clearly indicates the source
+const AI_MASTER_MESSAGE_MARKER = '[AI Master] ';
+
 try {
     const envPath = path.join(__dirname, '../.env');
     const envFile = fs.readFileSync(envPath, 'utf8');
@@ -589,8 +594,13 @@ app.post('/api/internal/sessions/create', localhostOnly, express.json(), async (
 
         console.log('[MCP Internal] Calling queryClaudeSDK with options:', { cwd: options.cwd, sessionId: options.sessionId, model: options.model, permissionMode: options.permissionPolicy?.mode, enablePermissionHook: options.enablePermissionHook });
 
+        // Add AI Master marker to the initial message so frontend can identify the sender
+        // This marker is defined at line 916 and stripped by frontend for display
+        const markedMessage = AI_MASTER_MESSAGE_MARKER + message;
+        console.log('[MCP Internal] Sending AI Master initial message:', markedMessage.substring(0, 100) + '...');
+
         // Start the query in the background (don't await completion)
-        queryClaudeSDK(message, options, minimalWriter)
+        queryClaudeSDK(markedMessage, options, minimalWriter)
             .then(() => {
                 console.log('[MCP Internal] Query completed');
                 const pending = pendingSessionRequests.get(requestId);
@@ -939,8 +949,12 @@ app.post('/api/internal/sessions/:sessionId/message', localhostOnly, express.jso
             resume: true
         };
 
+        // Add AI Master marker to the message so frontend can identify the sender
+        const markedMessage = AI_MASTER_MESSAGE_MARKER + message;
+        console.log('[MCP Internal] Sending AI Master message:', markedMessage.substring(0, 100) + '...');
+
         // Start the query in the background
-        queryClaudeSDK(message, options, minimalWriter)
+        queryClaudeSDK(markedMessage, options, minimalWriter)
             .catch(err => console.error('[MCP Internal] Query error:', err));
 
         res.json({
