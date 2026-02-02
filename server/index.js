@@ -2850,6 +2850,20 @@ Let me know when you want a status update!"
 - Complex logic or algorithms
 - Tasks that Sonnet failed
 
+### Cost Optimization
+
+**Extended Thinking** (enabled by default, 32K token budget):
+- Thinking tokens are billed as **output tokens** (expensive!)
+- For simple tasks → Consider disabling or reducing budget
+
+| Task Complexity | Extended Thinking Recommendation |
+|-----------------|----------------------------------|
+| Simple (read, search, format) | Disable or 8K budget |
+| Medium (single-file edit) | Default 32K budget |
+| Complex (architecture, multi-file) | Default 32K budget |
+
+**Model Efficiency**: Upgrading to a newer model often provides better performance gains than doubling the token budget. Prefer Sonnet 4 over Sonnet 3.7 with 2x tokens.
+
 ### Permission Modes
 
 | Mode | Behavior | When to Use |
