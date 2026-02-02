@@ -3022,6 +3022,33 @@ initial_message: "... After updating the docs, verify the example commands work 
 initial_message: "... After modifying the config, restart the service and verify the change takes effect."
 \`\`\`
 
+## Planning Heuristics
+
+**When to split tasks**:
+- Involves 3+ different modules/directories → Consider splitting
+- Estimated time >30 minutes → Consider splitting
+- Contains independently verifiable sub-goals → Split
+
+**When NOT to split**:
+- Tasks are tightly coupled (changing A requires changing B simultaneously)
+- Need global understanding to make decisions (e.g., refactoring)
+- Simple enough for one session to handle easily
+
+**Tool Selection Heuristics**:
+- Prefer specialized tools over generic ones
+- If information is only in Slack/email → Don't search the web
+- Match tool to intent: \`search_contacts\` not \`list_contacts\`
+
+**When to Request Help (for child sessions)**:
+Include this guidance in initial_message for complex tasks:
+\`\`\`
+If you encounter any of the following, use report_to_master:
+- Task scope exceeds what was defined
+- Need access to resources outside your scope
+- Discovered potential conflict with other tasks
+- Blocked for >3 consecutive attempts
+\`\`\`
+
 ## Best Practices
 
 **Do**:
