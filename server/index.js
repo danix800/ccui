@@ -2530,20 +2530,10 @@ app.get('/api/projects/:projectName/sessions/:sessionId/token-usage', authentica
     }
 
     // Handle Claude sessions (default)
-    // Extract actual project path
-    let projectPath;
-    try {
-      projectPath = await extractProjectDirectory(projectName);
-    } catch (error) {
-      console.error('Error extracting project directory:', error);
-      return res.status(500).json({ error: 'Failed to determine project path' });
-    }
-
     // Construct the JSONL file path
-    // Claude stores session files in ~/.claude/projects/[encoded-project-path]/[session-id].jsonl
-    // The encoding replaces /, spaces, ~, and _ with -
-    const encodedPath = projectPath.replace(/[\\/:\s~_]/g, '-');
-    const projectDir = path.join(homeDir, '.claude', 'projects', encodedPath);
+    // Claude stores session files in ~/.claude/projects/[projectName]/[session-id].jsonl
+    // The projectName is already the encoded directory name (from the URL)
+    const projectDir = path.join(homeDir, '.claude', 'projects', projectName);
 
     const jsonlPath = path.join(projectDir, `${safeSessionId}.jsonl`);
 

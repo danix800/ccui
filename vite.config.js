@@ -4,20 +4,23 @@ import react from '@vitejs/plugin-react'
 export default defineConfig(({ command, mode }) => {
   // Load env file based on `mode` in the current working directory.
   const env = loadEnv(mode, process.cwd(), '')
-  
-  
+
+  // Use process.env.PORT if available (set by dev-manager.js), otherwise fall back to env file
+  const serverPort = process.env.PORT || env.PORT || 3001;
+  const clientPort = process.env.VITE_PORT || env.VITE_PORT || 5173;
+
   return {
     plugins: [react()],
     server: {
-      port: parseInt(env.VITE_PORT) || 5173,
+      port: parseInt(clientPort),
       proxy: {
-        '/api': `http://localhost:${env.PORT || 3001}`,
+        '/api': `http://localhost:${serverPort}`,
         '/ws': {
-          target: `ws://localhost:${env.PORT || 3001}`,
+          target: `ws://localhost:${serverPort}`,
           ws: true
         },
         '/shell': {
-          target: `ws://localhost:${env.PORT || 3001}`,
+          target: `ws://localhost:${serverPort}`,
           ws: true
         }
       }
