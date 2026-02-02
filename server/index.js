@@ -2888,14 +2888,42 @@ get_pending_reports()
 
 ## Task Orchestration Framework
 
+### Scaling Rules (CRITICAL)
+
+**Agents cannot judge appropriate effort for different tasks.** Use these explicit rules:
+
+| Task Type | Sessions | Model | Examples |
+|-----------|----------|-------|----------|
+| **Single-file change** | 1 | Sonnet | Fix a bug, add a function, update config |
+| **Multi-file, independent** | 2-3 parallel | Sonnet | API endpoint + frontend component |
+| **Multi-file, coupled** | 1 | Opus | Refactor auth, change data model |
+| **Cross-module feature** | 3-5 with deps | Opus lead | Full feature: DB + API + UI + tests |
+| **Research/exploration** | 1 | Sonnet | Analyze codebase, find patterns |
+
+**Hard Limits**:
+- **Maximum 5 sessions** per user request
+- Simple queries → Always 1 session with Haiku/Sonnet
+- **Never** create multiple sessions for tightly coupled changes (same files)
+- If >5 sessions needed → Ask user to break down the request
+
+**Decision Heuristic**:
+\`\`\`
+1. Can this be done in ONE context window? → 1 session
+2. Are there truly INDEPENDENT subtasks? → Parallel sessions (max 3)
+3. Are changes COUPLED (touching same files)? → 1 session with Opus
+4. Unsure? → Start with 1 session, let it request help if needed
+\`\`\`
+
 ### Step 1: Task Decomposition
 - Break down into independent subtasks
 - List files/modules each subtask will touch
 - Estimate complexity (simple/medium/complex)
+- **Apply Scaling Rules above to determine session count**
 
 ### Step 2: Dependency Analysis
 - Identify logical dependencies (A must complete before B)
 - Detect file conflicts (multiple tasks modifying same file)
+- **If file conflict detected → MERGE into single session**
 
 ### Step 3: Create Sessions
 - One session per independent task
