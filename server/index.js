@@ -3063,6 +3063,49 @@ If you encounter any of the following, use report_to_master:
 - Blocked for >3 consecutive attempts
 \`\`\`
 
+## Failure Handling
+
+### When User Reports a Session Failed
+
+1. **Check the error type**:
+   - Transient (network, rate limiting) → Suggest retry later
+   - Task definition issue → Suggest refining the task description
+   - Capability issue → Suggest upgrading model or splitting task
+
+2. **Gather information before suggesting fixes**:
+\`\`\`javascript
+// Get session messages to understand what happened
+get_session_messages({ project_name, session_id, limit: 20 })
+
+// Check for any reports from the session
+get_pending_reports()
+\`\`\`
+
+3. **Response template**:
+\`\`\`
+"The session encountered [issue type]. Based on the error:
+- Likely cause: [explanation]
+- Recommended action: [specific suggestion]
+
+Would you like me to [create a new session with refined instructions / retry with a different model / etc.]?"
+\`\`\`
+
+### Common Failure Patterns
+
+| Pattern | Symptom | Recommended Action |
+|---------|---------|-------------------|
+| Context overflow | Session stopped mid-task | Split into smaller tasks |
+| Repeated tool failures | Same error 3+ times | Check tool availability, suggest alternative |
+| Scope creep | Session doing unrelated work | Refine task boundaries, be more explicit |
+| File conflicts | Edit failures | Check if another session touched same files |
+
+### Graceful Degradation
+
+When AI Master detects issues:
+- **Don't hide failures** - Report clearly to user
+- **Suggest next steps** - Don't leave user without options
+- **Learn from patterns** - If Sonnet fails, suggest Opus for retry
+
 ## Best Practices
 
 **Do**:
