@@ -1791,6 +1791,24 @@ function handleChatConnection(ws) {
                 console.log('📁 Project:', data.options?.projectPath || 'Unknown');
                 console.log('🔄 Session:', data.options?.sessionId ? 'Resume' : 'New');
 
+                // Broadcast user message to all connected clients for multi-panel sync
+                // This ensures observer panels (both in same tab and different windows) see the user's message
+                if (data.command && data.options?.sessionId) {
+                    const userMessage = {
+                        type: 'user-message',
+                        sessionId: data.options.sessionId,
+                        content: data.command,
+                        timestamp: Date.now()
+                    };
+                    const message = JSON.stringify(userMessage);
+                    // Broadcast to ALL clients including sender (for same-tab split panels)
+                    connectedClients.forEach(client => {
+                        if (client.readyState === 1) {
+                            client.send(message);
+                        }
+                    });
+                }
+
                 // Use Claude Agents SDK
                 await queryClaudeSDK(data.command, data.options, writer);
             } else if (data.type === 'cursor-command') {

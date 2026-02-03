@@ -2070,7 +2070,7 @@ const ImageAttachment = ({ file, onRemove, uploadProgress, error }) => {
 // - onReplaceTemporarySession: Called to replace temporary session ID with real WebSocket session ID
 //
 // This ensures uninterrupted chat experience by pausing sidebar refreshes during conversations.
-function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, messages, onFileOpen, onInputFocusChange, onSessionActive, onSessionInactive, onSessionProcessing, onSessionNotProcessing, processingSessions, onReplaceTemporarySession, onNavigateToSession, onShowSettings, autoExpandTools, showRawParameters, showThinking, autoScrollToBottom, sendByCtrlEnter, externalMessageUpdate, onTaskClick, onShowAllTasks }) {
+function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, messages, onFileOpen, onInputFocusChange, onSessionActive, onSessionInactive, onSessionProcessing, onSessionNotProcessing, processingSessions, onReplaceTemporarySession, onNavigateToSession, onShowSettings, autoExpandTools, showRawParameters, showThinking, autoScrollToBottom, sendByCtrlEnter, externalMessageUpdate, onTaskClick, onShowAllTasks, panelId }) {
   const { tasksEnabled, isTaskMasterInstalled } = useTasksSettings();
   const { t } = useTranslation('chat');
   const [input, setInput] = useState(() => {
@@ -3881,6 +3881,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       const activeViewSessionId = selectedSession?.id || currentSessionId || pendingViewSessionRef.current?.sessionId || null;
       const isSystemInitForView = systemInitSessionId && (!activeViewSessionId || systemInitSessionId === activeViewSessionId);
       const shouldBypassSessionFilter = isGlobalMessage || isSystemInitForView;
+
       const isUnscopedError = !latestMessage.sessionId &&
         pendingViewSessionRef.current &&
         !pendingViewSessionRef.current.sessionId &&
@@ -3936,7 +3937,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
             handleBackgroundLifecycle(latestMessage.sessionId);
           }
           // Message is for a different session, ignore it
-          console.log('[DEBUG] Skipping message for different session:', latestMessage.sessionId, 'current:', activeViewSessionId);
           return;
         }
 
@@ -3949,6 +3949,31 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       }
 
       switch (latestMessage.type) {
+        case 'user-message':
+          // User message broadcast from another panel/window
+          // Add to chatMessages if it's for this session
+          if (latestMessage.sessionId === activeViewSessionId && latestMessage.content) {
+            setChatMessages(prev => {
+              // Check if this message already exists (avoid duplicates)
+              const exists = prev.some(msg =>
+                msg.type === 'user' &&
+                msg.content === latestMessage.content &&
+                Math.abs(new Date(msg.timestamp).getTime() - latestMessage.timestamp) < 5000
+              );
+              if (exists) return prev;
+
+              return [...prev, {
+                type: 'user',
+                content: latestMessage.content,
+                timestamp: new Date(latestMessage.timestamp)
+              }];
+            });
+            // Also set loading state for observer panels
+            setIsLoading(true);
+            setCanAbortSession(true);
+          }
+          break;
+
         case 'session-created':
           // New session created by Claude CLI - we receive the real session ID here
           if (latestMessage.sessionId && !currentSessionId) {
