@@ -1720,6 +1720,7 @@ wss.on('connection', (ws, request) => {
 
 /**
  * WebSocket Writer - Wrapper for WebSocket to match SSEStreamWriter interface
+ * Broadcasts session-related messages to all connected clients for multi-window support
  */
 class WebSocketWriter {
   constructor(ws) {
@@ -1729,9 +1730,36 @@ class WebSocketWriter {
   }
 
   send(data) {
-    if (this.ws.readyState === 1) { // WebSocket.OPEN
-      // Providers send raw objects, we stringify for WebSocket
-      this.ws.send(JSON.stringify(data));
+    // Messages that should be broadcast to all clients for multi-window synchronization
+    const broadcastTypes = [
+      'session-created',
+      'claude-response',
+      'claude-complete',
+      'claude-error',
+      'token-budget',
+      'claude-permission-request',
+      'claude-permission-cancelled',
+      'claude-permission-auto-allowed',
+      'claude-permission-auto-denied',
+      'claude-permission-timeout-fallback',
+      'session-aborted',
+      'session-status'
+    ];
+
+    const message = JSON.stringify(data);
+
+    if (broadcastTypes.includes(data.type)) {
+      // Broadcast to all connected clients
+      connectedClients.forEach(client => {
+        if (client.readyState === 1) { // WebSocket.OPEN
+          client.send(message);
+        }
+      });
+    } else {
+      // Send only to the originating client
+      if (this.ws.readyState === 1) { // WebSocket.OPEN
+        this.ws.send(message);
+      }
     }
   }
 
