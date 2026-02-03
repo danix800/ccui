@@ -9,13 +9,44 @@
  * - Responsive: collapses to single view on smaller screens
  */
 
-import React, { useState, useCallback, useRef, useEffect, memo } from 'react';
+import React, { useState, useCallback, useRef, useEffect, memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import ChatInterface from './ChatInterface';
 import ErrorBoundary from './ErrorBoundary';
 import ClaudeLogo from './ClaudeLogo';
 import CursorLogo from './CursorLogo';
 import { useAuth } from '../contexts/AuthContext';
+
+// Message types that should NOT be filtered (apply to all sessions)
+const GLOBAL_MESSAGE_TYPES = new Set([
+  'projects_updated',
+  'taskmaster-project-updated',
+  'session-created',
+  'session-status'
+]);
+
+/**
+ * Filter messages for a specific session
+ * Returns only messages relevant to the given session ID plus global messages
+ */
+function filterMessagesForSession(messages, sessionId) {
+  if (!messages || messages.length === 0) return messages;
+  if (!sessionId) {
+    // No session selected - only return global messages
+    return messages.filter(msg => GLOBAL_MESSAGE_TYPES.has(msg.type));
+  }
+
+  return messages.filter(msg => {
+    // Always include global messages
+    if (GLOBAL_MESSAGE_TYPES.has(msg.type)) return true;
+    // Include messages that match the session ID
+    if (msg.sessionId === sessionId) return true;
+    // Include messages without sessionId (broadcast messages)
+    // Note: Some messages during session creation don't have sessionId yet
+    if (!msg.sessionId) return true;
+    return false;
+  });
+}
 
 // Minimum panel width in pixels
 const MIN_PANEL_WIDTH = 400;
@@ -313,6 +344,7 @@ const PanelHeader = memo(function PanelHeader({
 
 /**
  * SessionPanel - Individual panel containing a ChatInterface
+ * Handles message filtering to prevent unnecessary re-renders
  */
 const SessionPanel = memo(function SessionPanel({
   panel,
@@ -340,6 +372,13 @@ const SessionPanel = memo(function SessionPanel({
   sendByCtrlEnter,
   externalMessageUpdate
 }) {
+  // Pre-filter messages for this specific session to avoid redundant filtering in ChatInterface
+  // This memoization prevents each panel from re-filtering the entire messages array on every render
+  const filteredMessages = useMemo(() => {
+    const sessionId = panel.session?.id;
+    return filterMessagesForSession(messages, sessionId);
+  }, [messages, panel.session?.id]);
+
   return (
     <div className="flex flex-col min-w-0 h-full bg-white dark:bg-gray-900">
       <PanelHeader
@@ -359,7 +398,7 @@ const SessionPanel = memo(function SessionPanel({
             selectedSession={panel.session}
             ws={ws}
             sendMessage={sendMessage}
-            messages={messages}
+            messages={filteredMessages}
             onFileOpen={onFileOpen}
             onSessionActive={onSessionActive}
             onSessionInactive={onSessionInactive}

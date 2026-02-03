@@ -3,6 +3,66 @@ import { useState, useEffect, useRef } from 'react';
 // Global WebSocket connection instance
 let globalWebSocketConnection = null;
 
+// Maximum number of messages to retain per session
+// After this limit, older messages are discarded to prevent unbounded memory growth
+const MAX_MESSAGES_PER_SESSION = 500;
+// Total maximum messages across all sessions
+const MAX_TOTAL_MESSAGES = 2000;
+
+/**
+ * Cull messages to prevent unbounded growth
+ * Keeps the most recent messages while respecting per-session and total limits
+ * @param {Array} messages - Current messages array
+ * @returns {Array} - Culled messages array
+ */
+function cullMessages(messages) {
+  if (!messages || messages.length <= MAX_TOTAL_MESSAGES) {
+    return messages;
+  }
+
+  // Group messages by session ID
+  const messagesBySession = new Map();
+  const globalMessages = []; // Messages without session ID
+
+  for (const msg of messages) {
+    if (msg.sessionId) {
+      if (!messagesBySession.has(msg.sessionId)) {
+        messagesBySession.set(msg.sessionId, []);
+      }
+      messagesBySession.get(msg.sessionId).push(msg);
+    } else {
+      globalMessages.push(msg);
+    }
+  }
+
+  // Cull each session's messages to MAX_MESSAGES_PER_SESSION
+  const culledMessages = [];
+  for (const [sessionId, sessionMessages] of messagesBySession) {
+    if (sessionMessages.length > MAX_MESSAGES_PER_SESSION) {
+      // Keep only the most recent messages
+      culledMessages.push(...sessionMessages.slice(-MAX_MESSAGES_PER_SESSION));
+    } else {
+      culledMessages.push(...sessionMessages);
+    }
+  }
+
+  // Add global messages (these are typically few)
+  culledMessages.push(...globalMessages);
+
+  // If still too many, apply total limit (keep most recent)
+  if (culledMessages.length > MAX_TOTAL_MESSAGES) {
+    // Sort by timestamp if available, otherwise by array order
+    culledMessages.sort((a, b) => {
+      const timeA = a._receivedAt || a.timestamp || 0;
+      const timeB = b._receivedAt || b.timestamp || 0;
+      return timeA - timeB;
+    });
+    return culledMessages.slice(-MAX_TOTAL_MESSAGES);
+  }
+
+  return culledMessages;
+}
+
 /**
  * Get or create a global WebSocket connection
  */
@@ -111,7 +171,13 @@ export function useWebSocket() {
       websocket.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data);
-          setMessages(prev => [...prev, data]);
+          // Add timestamp to the message for proper ordering during culling
+          data._receivedAt = Date.now();
+          setMessages(prev => {
+            const newMessages = [...prev, data];
+            // Apply message culling to prevent unbounded memory growth
+            return cullMessages(newMessages);
+          });
         } catch (error) {
           console.error('Error parsing WebSocket message:', error);
         }
