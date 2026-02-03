@@ -313,8 +313,10 @@ const PanelHeader = memo(function PanelHeader({
 
 /**
  * SessionPanel - Individual panel containing a ChatInterface
+ * Note: memo removed because it was causing issues with session selection updates
+ * The panel prop changes correctly but memo's shallow comparison was preventing re-renders
  */
-const SessionPanel = memo(function SessionPanel({
+function SessionPanel({
   panel,
   panelIndex,
   projects,
@@ -382,7 +384,7 @@ const SessionPanel = memo(function SessionPanel({
       </div>
     </div>
   );
-});
+}
 
 /**
  * SplitSessionView - Main container for multi-panel view
