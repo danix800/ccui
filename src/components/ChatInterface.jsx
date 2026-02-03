@@ -2082,6 +2082,10 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   const [chatMessages, setChatMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [currentSessionId, setCurrentSessionId] = useState(selectedSession?.id || null);
+  // Track whether we've done the initial message load for this component instance
+  // This handles the case where selectedSession is passed during initial render,
+  // so currentSessionId is already set but messages haven't been loaded yet
+  const hasInitialLoadRef = useRef(false);
   const [isInputFocused, setIsInputFocused] = useState(false);
   const [sessionMessages, setSessionMessages] = useState([]);
   const [isLoadingSessionMessages, setIsLoadingSessionMessages] = useState(false);
@@ -3486,6 +3490,11 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         // Only reset state if the session ID actually changed (not initial load)
         const sessionChanged = currentSessionId !== null && currentSessionId !== selectedSession.id;
 
+        // Check if this is the initial load (component mounted with selectedSession already set)
+        // In this case, currentSessionId === selectedSession.id because of initial state,
+        // but we still need to load messages
+        const isInitialLoad = !hasInitialLoadRef.current && currentSessionId === selectedSession.id;
+
         if (sessionChanged) {
           if (!isSystemSessionChangeRef.current) {
             // Clear any streaming leftovers from the previous session
@@ -3531,11 +3540,32 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
               provider
             });
           }
-        } else {
+        } else if (!isInitialLoad) {
           // Session ID is the same and not initial load - skip reloading messages
           // This prevents losing pagination state when effect re-runs due to other dependency changes
           isLoadingSessionRef.current = false;
           return;
+        }
+        // For initial load, continue to load messages below
+
+        // Mark initial load as complete
+        hasInitialLoadRef.current = true;
+
+        // For initial load scenario, also check session status and reset pagination
+        if (isInitialLoad) {
+          messagesOffsetRef.current = 0;
+          setMessagesOffset(0);
+          setHasMoreMessages(false);
+          setTotalMessages(0);
+
+          // Check if the session is currently processing on the backend
+          if (ws && sendMessage) {
+            sendMessage({
+              type: 'check-session-status',
+              sessionId: selectedSession.id,
+              provider
+            });
+          }
         }
 
         if (provider === 'cursor') {
@@ -3768,22 +3798,30 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
 
   // Track processing state: notify parent when isLoading becomes true
   // Note: onSessionNotProcessing is called directly in completion message handlers
+  // This handles both direct session creation (currentSessionId) and
+  // split view session selection (selectedSession?.id)
   useEffect(() => {
-    if (currentSessionId && isLoading && onSessionProcessing) {
-      onSessionProcessing(currentSessionId);
+    const activeSessionId = currentSessionId || selectedSession?.id;
+    if (activeSessionId && isLoading && onSessionProcessing) {
+      onSessionProcessing(activeSessionId);
     }
-  }, [isLoading, currentSessionId, onSessionProcessing]);
+  }, [isLoading, currentSessionId, selectedSession?.id, onSessionProcessing]);
 
   // Restore processing state when switching to a processing session
+  // This handles both direct session creation (currentSessionId) and
+  // split view session selection (selectedSession?.id)
   useEffect(() => {
-    if (currentSessionId && processingSessions) {
-      const shouldBeProcessing = processingSessions.has(currentSessionId);
+    // Check both currentSessionId and selectedSession.id for split view support
+    const activeSessionId = currentSessionId || selectedSession?.id;
+
+    if (activeSessionId && processingSessions) {
+      const shouldBeProcessing = processingSessions.has(activeSessionId);
       if (shouldBeProcessing && !isLoading) {
         setIsLoading(true);
         setCanAbortSession(true); // Assume processing sessions can be aborted
       }
     }
-  }, [currentSessionId, processingSessions]);
+  }, [currentSessionId, selectedSession?.id, processingSessions]);
 
   useEffect(() => {
     // Handle WebSocket messages - process all new messages since last update
@@ -3804,7 +3842,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
 
       // Filter messages by session ID to prevent cross-session interference
       // Skip filtering for global messages that apply to all sessions
-      const globalMessageTypes = ['projects_updated', 'taskmaster-project-updated', 'session-created'];
+      // session-status is included because it's a response to check-session-status request
+      const globalMessageTypes = ['projects_updated', 'taskmaster-project-updated', 'session-created', 'session-status'];
       const isGlobalMessage = globalMessageTypes.includes(latestMessage.type);
       const lifecycleMessageTypes = new Set([
         'claude-complete',
@@ -3883,13 +3922,29 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           // Drop unscoped messages to prevent cross-session bleed.
           return;
         }
-        if (latestMessage.sessionId !== activeViewSessionId && !isCrossSessionMessage && !isUnscopedPermissionRequest) {
+        // Check if this message is for a new session that we should adopt
+        // This handles the case where AI Master creates a session and we need to receive its messages
+        // even if the UI hasn't explicitly selected that session yet.
+        // When no session is currently active in this view, we accept messages from any session
+        // and adopt that session as our current session.
+        const shouldAdoptNewSession = latestMessage.sessionId &&
+          !activeViewSessionId &&  // No session currently selected in this view
+          !currentSessionId;       // No session currently being tracked
+
+        if (latestMessage.sessionId !== activeViewSessionId && !isCrossSessionMessage && !isUnscopedPermissionRequest && !shouldAdoptNewSession) {
           if (latestMessage.sessionId && lifecycleMessageTypes.has(latestMessage.type)) {
             handleBackgroundLifecycle(latestMessage.sessionId);
           }
           // Message is for a different session, ignore it
-          console.log('??-?,? Skipping message for different session:', latestMessage.sessionId, 'current:', activeViewSessionId);
+          console.log('[DEBUG] Skipping message for different session:', latestMessage.sessionId, 'current:', activeViewSessionId);
           return;
+        }
+
+        // If we're adopting a new session, set it as our current session
+        // so subsequent messages are accepted
+        if (shouldAdoptNewSession) {
+          console.log('[INFO] Adopting new session:', latestMessage.sessionId);
+          setCurrentSessionId(latestMessage.sessionId);
         }
       }
 
@@ -4730,7 +4785,66 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
             setCanAbortSession(statusInfo.can_interrupt);
           }
           break;
-  
+
+        case 'projects_updated':
+          // Handle external message updates for split view panels
+          // Each ChatInterface independently detects changes to its own session
+          // This fixes the issue where only the main session received updates in split view
+          if (latestMessage.changedFile && selectedSession && selectedProject) {
+            // Extract session ID from changedFile (format: "project-name/session-id.jsonl")
+            const normalized = latestMessage.changedFile.replace(/\\/g, '/');
+            const changedFileParts = normalized.split('/');
+
+            if (changedFileParts.length >= 2) {
+              const filename = changedFileParts[changedFileParts.length - 1];
+              const changedSessionId = filename.replace('.jsonl', '');
+
+              // Check if this is the session displayed in this panel
+              if (changedSessionId === selectedSession.id) {
+                // Only reload if the session is not actively running
+                // (isLoading indicates an active conversation)
+                if (!isLoading) {
+                  // Trigger message reload
+                  const reloadMessages = async () => {
+                    try {
+                      const provider = localStorage.getItem('selected-provider') || 'claude';
+
+                      if (provider === 'cursor') {
+                        const projectPath = selectedProject.fullPath || selectedProject.path;
+                        const converted = await loadCursorSessionMessages(projectPath, selectedSession.id);
+                        setSessionMessages([]);
+                        setChatMessages(converted);
+                      } else {
+                        // Check pagination state
+                        const currentOffset = messagesOffsetRef.current;
+                        if (currentOffset <= MESSAGES_PER_PAGE) {
+                          // User hasn't paginated - safe to reload
+                          const messages = await loadSessionMessages(
+                            selectedProject.name,
+                            selectedSession.id,
+                            false,
+                            selectedSession.__provider || 'claude'
+                          );
+                          setSessionMessages(messages);
+
+                          // Smart scroll: only auto-scroll if user was near bottom
+                          const shouldAutoScroll = autoScrollToBottom && isNearBottom();
+                          if (shouldAutoScroll) {
+                            setTimeout(() => scrollToBottom(), 200);
+                          }
+                        }
+                      }
+                    } catch (error) {
+                      console.error('[ChatInterface] Error reloading messages from projects_updated:', error);
+                    }
+                  };
+                  reloadMessages();
+                }
+              }
+            }
+          }
+          break;
+
       }
     }
   }, [messages]);

@@ -1529,7 +1529,9 @@ async function abortClaudeSDKSession(sessionId) {
  */
 function isClaudeSDKSessionActive(sessionId) {
   const session = getSession(sessionId);
-  return session && session.status === 'active';
+  // Check for 'running' status (session is actively processing)
+  // Also check 'waiting_input' for sessions waiting for permission approval
+  return session && (session.status === 'running' || session.status === 'waiting_input');
 }
 
 /**
