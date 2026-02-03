@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { cn } from '../lib/utils';
 
-function ClaudeStatus({ status, onAbort, isLoading, provider = 'claude', children }) {
+function ClaudeStatus({ status, onAbort, isLoading, provider = 'claude', children, isFocused = true }) {
   const [elapsedTime, setElapsedTime] = useState(0);
   const [animationPhase, setAnimationPhase] = useState(0);
   const [fakeTokens, setFakeTokens] = useState(0);
@@ -52,9 +52,9 @@ function ClaudeStatus({ status, onAbort, isLoading, provider = 'claude', childre
     }
   }, [isLoading]);
 
-  // Handle ESC key press - double ESC to stop
+  // Handle ESC key press - double ESC to stop (only when focused)
   const handleKeyDown = useCallback((e) => {
-    if (e.key === 'Escape' && isLoading && onAbort) {
+    if (e.key === 'Escape' && isLoading && onAbort && isFocused) {
       e.preventDefault();
 
       // Clear existing reset timer
@@ -77,7 +77,7 @@ function ClaudeStatus({ status, onAbort, isLoading, provider = 'claude', childre
         }
       });
     }
-  }, [isLoading, onAbort]);
+  }, [isLoading, onAbort, isFocused]);
 
   // Add global keyboard listener
   useEffect(() => {

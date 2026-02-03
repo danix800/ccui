@@ -2070,7 +2070,7 @@ const ImageAttachment = ({ file, onRemove, uploadProgress, error }) => {
 // - onReplaceTemporarySession: Called to replace temporary session ID with real WebSocket session ID
 //
 // This ensures uninterrupted chat experience by pausing sidebar refreshes during conversations.
-function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, messages, onFileOpen, onInputFocusChange, onSessionActive, onSessionInactive, onSessionProcessing, onSessionNotProcessing, processingSessions, onReplaceTemporarySession, onNavigateToSession, onShowSettings, autoExpandTools, showRawParameters, showThinking, autoScrollToBottom, sendByCtrlEnter, externalMessageUpdate, onTaskClick, onShowAllTasks, panelId }) {
+function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, messages, onFileOpen, onInputFocusChange, onSessionActive, onSessionInactive, onSessionProcessing, onSessionNotProcessing, processingSessions, onReplaceTemporarySession, onNavigateToSession, onShowSettings, autoExpandTools, showRawParameters, showThinking, autoScrollToBottom, sendByCtrlEnter, externalMessageUpdate, onTaskClick, onShowAllTasks, panelId, isFocused = true }) {
   const { tasksEnabled, isTaskMasterInstalled } = useTasksSettings();
   const { t } = useTranslation('chat');
   const [input, setInput] = useState(() => {
@@ -3759,11 +3759,14 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   }, [selectedSession?.id]);
 
   // Update chatMessages when convertedMessages changes
+  // IMPORTANT: Don't overwrite chatMessages while actively loading/streaming
+  // because WebSocket messages are being added in real-time. This prevents
+  // duplicate messages when both WebSocket and sessionMessages update simultaneously.
   useEffect(() => {
-    if (sessionMessages.length > 0) {
+    if (sessionMessages.length > 0 && !isLoading) {
       setChatMessages(convertedMessages);
     }
-  }, [convertedMessages, sessionMessages]);
+  }, [convertedMessages, sessionMessages, isLoading]);
 
   // Notify parent when input focus changes
   useEffect(() => {
@@ -4142,29 +4145,49 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           if (Array.isArray(messageData.content)) {
             for (const part of messageData.content) {
               if (part.type === 'tool_use') {
-                // Add tool use message
+                // Add tool use message - check for duplicates by toolId
                 const toolInput = part.input ? JSON.stringify(part.input, null, 2) : '';
-                setChatMessages(prev => [...prev, {
-                  type: 'assistant',
-                  content: '',
-                  timestamp: new Date(),
-                  isToolUse: true,
-                  toolName: part.name,
-                  toolInput: toolInput,
-                  toolId: part.id,
-                  toolResult: null // Will be updated when result comes in
-                }]);
+                setChatMessages(prev => {
+                  // Check if this tool_use already exists (prevent duplicates)
+                  const exists = prev.some(msg => msg.isToolUse && msg.toolId === part.id);
+                  if (exists) {
+                    return prev;
+                  }
+                  return [...prev, {
+                    type: 'assistant',
+                    content: '',
+                    timestamp: new Date(),
+                    isToolUse: true,
+                    toolName: part.name,
+                    toolInput: toolInput,
+                    toolId: part.id,
+                    toolResult: null // Will be updated when result comes in
+                  }];
+                });
               } else if (part.type === 'text' && part.text?.trim()) {
                 // Decode HTML entities and normalize usage limit message to local time
                 let content = decodeHtmlEntities(part.text);
                 content = formatUsageLimitText(content);
 
-                // Add regular text message
-                setChatMessages(prev => [...prev, {
-                  type: 'assistant',
-                  content: content,
-                  timestamp: new Date()
-                }]);
+                // Add regular text message - check for duplicates
+                setChatMessages(prev => {
+                  // Check if this exact text message already exists (within 2 seconds)
+                  const now = Date.now();
+                  const exists = prev.some(msg =>
+                    msg.type === 'assistant' &&
+                    !msg.isToolUse &&
+                    msg.content === content &&
+                    msg.timestamp && (now - new Date(msg.timestamp).getTime()) < 2000
+                  );
+                  if (exists) {
+                    return prev;
+                  }
+                  return [...prev, {
+                    type: 'assistant',
+                    content: content,
+                    timestamp: new Date()
+                  }];
+                });
               }
             }
           } else if (typeof messageData.content === 'string' && messageData.content.trim()) {
@@ -4172,12 +4195,24 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
             let content = decodeHtmlEntities(messageData.content);
             content = formatUsageLimitText(content);
 
-            // Add regular text message
-            setChatMessages(prev => [...prev, {
-              type: 'assistant',
-              content: content,
-              timestamp: new Date()
-            }]);
+            // Add regular text message - check for duplicates
+            setChatMessages(prev => {
+              const now = Date.now();
+              const exists = prev.some(msg =>
+                msg.type === 'assistant' &&
+                !msg.isToolUse &&
+                msg.content === content &&
+                msg.timestamp && (now - new Date(msg.timestamp).getTime()) < 2000
+              );
+              if (exists) {
+                return prev;
+              }
+              return [...prev, {
+                type: 'assistant',
+                content: content,
+                timestamp: new Date()
+              }];
+            });
           }
           
           // Handle tool results from user messages (these come separately)
@@ -6100,6 +6135,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
                 onAbort={handleAbortSession}
                 provider={provider}
                 showThinking={showThinking}
+                isFocused={isFocused}
               >
                 {/* Permission Mode Button - shown in status bar when loading */}
                 <button

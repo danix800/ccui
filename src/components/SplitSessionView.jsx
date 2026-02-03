@@ -340,7 +340,8 @@ function SessionPanel({
   showThinking,
   autoScrollToBottom,
   sendByCtrlEnter,
-  externalMessageUpdate
+  externalMessageUpdate,
+  isFocused
 }) {
   return (
     <div className="flex flex-col min-w-0 h-full bg-white dark:bg-gray-900">
@@ -379,6 +380,8 @@ function SessionPanel({
             externalMessageUpdate={externalMessageUpdate}
             // Panel-specific: identify which panel this ChatInterface belongs to
             panelId={panel.id}
+            // Focus state: only focused panel should handle ESC to stop
+            isFocused={isFocused}
           />
         </ErrorBoundary>
       </div>
@@ -860,6 +863,7 @@ function SplitSessionView({
                 autoScrollToBottom={autoScrollToBottom}
                 sendByCtrlEnter={sendByCtrlEnter}
                 externalMessageUpdate={externalMessageUpdate}
+                isFocused={focusedPanelId === panel.id}
               />
             </div>
           ))}
