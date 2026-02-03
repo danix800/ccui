@@ -695,27 +695,32 @@ function extractTokenBudget(resultMessage) {
 
 /**
  * Handles image processing for SDK queries
- * Saves base64 images to temporary files and returns modified prompt with file paths
+ * Saves base64 images to PERSISTENT files and returns modified prompt with file paths
+ * Images are stored in .claude-code-ui/images/{sessionId}/ for later retrieval
  * @param {string} command - Original user prompt
  * @param {Array} images - Array of image objects with base64 data
- * @param {string} cwd - Working directory for temp file creation
- * @returns {Promise<Object>} {modifiedCommand, tempImagePaths, tempDir}
+ * @param {string} cwd - Working directory for persistent image storage
+ * @param {string} sessionId - Session ID for organizing images (optional)
+ * @returns {Promise<Object>} {modifiedCommand, imagePaths, imageDir}
  */
-async function handleImages(command, images, cwd) {
-  const tempImagePaths = [];
-  let tempDir = null;
+async function handleImages(command, images, cwd, sessionId = null) {
+  const imagePaths = [];
+  let imageDir = null;
 
   if (!images || images.length === 0) {
-    return { modifiedCommand: command, tempImagePaths, tempDir };
+    return { modifiedCommand: command, imagePaths, imageDir };
   }
 
   try {
-    // Create temp directory in the project directory
+    // Create PERSISTENT directory for images in .claude-code-ui/images/
+    // This ensures images survive session restarts and can be loaded from history
     const workingDir = cwd || process.cwd();
-    tempDir = path.join(workingDir, '.tmp', 'images', Date.now().toString());
-    await fs.mkdir(tempDir, { recursive: true });
+    const timestamp = Date.now().toString();
+    const sessionFolder = sessionId || timestamp;
+    imageDir = path.join(workingDir, '.claude-code-ui', 'images', sessionFolder, timestamp);
+    await fs.mkdir(imageDir, { recursive: true });
 
-    // Save each image to a temp file
+    // Save each image to a persistent file
     for (const [index, image] of images.entries()) {
       // Extract base64 data and mime type
       const matches = image.data.match(/^data:([^;]+);base64,(.+)$/);
@@ -727,56 +732,40 @@ async function handleImages(command, images, cwd) {
       const [, mimeType, base64Data] = matches;
       const extension = mimeType.split('/')[1] || 'png';
       const filename = `image_${index}.${extension}`;
-      const filepath = path.join(tempDir, filename);
+      const filepath = path.join(imageDir, filename);
 
       // Write base64 data to file
       await fs.writeFile(filepath, Buffer.from(base64Data, 'base64'));
-      tempImagePaths.push(filepath);
+      imagePaths.push(filepath);
     }
 
     // Include the full image paths in the prompt
     let modifiedCommand = command;
-    if (tempImagePaths.length > 0 && command && command.trim()) {
-      const imageNote = `\n\n[Images provided at the following paths:]\n${tempImagePaths.map((p, i) => `${i + 1}. ${p}`).join('\n')}`;
+    if (imagePaths.length > 0 && command && command.trim()) {
+      const imageNote = `\n\n[Images provided at the following paths:]\n${imagePaths.map((p, i) => `${i + 1}. ${p}`).join('\n')}`;
       modifiedCommand = command + imageNote;
     }
 
-    console.log(`Processed ${tempImagePaths.length} images to temp directory: ${tempDir}`);
-    return { modifiedCommand, tempImagePaths, tempDir };
+    console.log(`Processed ${imagePaths.length} images to persistent directory: ${imageDir}`);
+    return { modifiedCommand, imagePaths, imageDir };
   } catch (error) {
     console.error('Error processing images for SDK:', error);
-    return { modifiedCommand: command, tempImagePaths, tempDir };
+    return { modifiedCommand: command, imagePaths, imageDir };
   }
 }
 
 /**
- * Cleans up temporary image files
- * @param {Array<string>} tempImagePaths - Array of temp file paths to delete
- * @param {string} tempDir - Temp directory to remove
+ * Legacy cleanup function - NO LONGER DELETES FILES
+ * Images are now stored persistently in .claude-code-ui/images/
+ * This function is kept for backwards compatibility but is now a no-op
+ * @param {Array<string>} imagePaths - Array of image file paths (not deleted)
+ * @param {string} imageDir - Image directory path (not deleted)
  */
-async function cleanupTempFiles(tempImagePaths, tempDir) {
-  if (!tempImagePaths || tempImagePaths.length === 0) {
-    return;
-  }
-
-  try {
-    // Delete individual temp files
-    for (const imagePath of tempImagePaths) {
-      await fs.unlink(imagePath).catch(err =>
-        console.error(`Failed to delete temp image ${imagePath}:`, err)
-      );
-    }
-
-    // Delete temp directory
-    if (tempDir) {
-      await fs.rm(tempDir, { recursive: true, force: true }).catch(err =>
-        console.error(`Failed to delete temp directory ${tempDir}:`, err)
-      );
-    }
-
-    console.log(`Cleaned up ${tempImagePaths.length} temp image files`);
-  } catch (error) {
-    console.error('Error during temp file cleanup:', error);
+async function cleanupTempFiles(imagePaths, imageDir) {
+  // NO-OP: Images are now persistent and should NOT be deleted
+  // They are stored in .claude-code-ui/images/ for later retrieval from session history
+  if (imagePaths && imagePaths.length > 0) {
+    console.log(`[Image Storage] Keeping ${imagePaths.length} persistent images in: ${imageDir}`);
   }
 }
 
@@ -987,11 +976,13 @@ async function queryClaudeSDK(command, options = {}, ws) {
       sdkOptions.mcpServers = mcpServers;
     }
 
-    // Handle images - save to temp files and modify prompt
-    const imageResult = await handleImages(command, options.images, options.cwd);
+    // Handle images - save to persistent files and modify prompt
+    const imageResult = await handleImages(command, options.images, options.cwd, options.sessionId);
     const finalCommand = imageResult.modifiedCommand;
-    tempImagePaths = imageResult.tempImagePaths;
-    tempDir = imageResult.tempDir;
+    // Note: We no longer store these for cleanup since images are now persistent
+    // Keep variables for backwards compatibility with session tracking
+    tempImagePaths = imageResult.imagePaths;
+    tempDir = imageResult.imageDir;
 
     // Gate tool usage with explicit UI approval when not auto-approved.
     // This does not render UI or persist permissions; it only bridges to the UI

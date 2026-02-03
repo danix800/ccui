@@ -278,6 +278,89 @@ function grantClaudeToolPermission(entry) {
   return { success: true, alreadyAllowed, updatedSettings };
 }
 
+// Lazy-loading image component for images referenced by file path
+// This loads images through the backend API instead of directly from file system
+const LazyImage = ({ imagePath, projectName, alt = 'Image', className = '' }) => {
+  const [imageUrl, setImageUrl] = React.useState(null);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState(null);
+
+  React.useEffect(() => {
+    let isMounted = true;
+    const loadImage = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+
+        // Use the files/content API to fetch the image
+        const response = await authenticatedFetch(
+          `/api/projects/${projectName}/files/content?path=${encodeURIComponent(imagePath)}`
+        );
+
+        if (!response.ok) {
+          throw new Error('Failed to load image');
+        }
+
+        const blob = await response.blob();
+        if (isMounted) {
+          const url = URL.createObjectURL(blob);
+          setImageUrl(url);
+          setLoading(false);
+        }
+      } catch (err) {
+        console.error('Failed to load image:', imagePath, err);
+        if (isMounted) {
+          setError(err.message);
+          setLoading(false);
+        }
+      }
+    };
+
+    if (imagePath && projectName) {
+      loadImage();
+    }
+
+    return () => {
+      isMounted = false;
+      if (imageUrl) {
+        URL.revokeObjectURL(imageUrl);
+      }
+    };
+  }, [imagePath, projectName]);
+
+  if (loading) {
+    return (
+      <div className={`bg-gray-200 dark:bg-gray-700 rounded-lg animate-pulse flex items-center justify-center ${className}`} style={{ minHeight: '100px', minWidth: '100px' }}>
+        <svg className="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className={`bg-gray-100 dark:bg-gray-800 rounded-lg p-2 text-xs text-gray-500 dark:text-gray-400 ${className}`}>
+        <div className="flex items-center gap-1">
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <span>Image unavailable</span>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={imageUrl}
+      alt={alt}
+      className={`rounded-lg max-w-full h-auto cursor-pointer hover:opacity-90 transition-opacity ${className}`}
+      onClick={() => window.open(imageUrl, '_blank')}
+    />
+  );
+};
+
 // Reusable copy button component
 const CopyButton = ({ text, variant = 'default', className = '' }) => {
   const { t } = useTranslation('chat');
@@ -579,6 +662,7 @@ const MessageComponent = memo(({ message, index, prevMessage, createDiff, onFile
               <div className="text-sm whitespace-pre-wrap break-words">
                 {message.content}
               </div>
+              {/* Display base64 images (from current session) */}
               {message.images && message.images.length > 0 && (
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   {message.images.map((img, idx) => (
@@ -588,6 +672,19 @@ const MessageComponent = memo(({ message, index, prevMessage, createDiff, onFile
                       alt={img.name}
                       className="rounded-lg max-w-full h-auto cursor-pointer hover:opacity-90 transition-opacity"
                       onClick={() => window.open(img.data, '_blank')}
+                    />
+                  ))}
+                </div>
+              )}
+              {/* Display images from file paths (loaded from session history) */}
+              {message.imagePaths && message.imagePaths.length > 0 && selectedProject && (
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  {message.imagePaths.map((img, idx) => (
+                    <LazyImage
+                      key={idx}
+                      imagePath={img.path}
+                      projectName={selectedProject.name}
+                      alt={img.name}
                     />
                   ))}
                 </div>
@@ -2968,13 +3065,42 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
 
           // Unescape with math formula protection
           content = unescapeWithMathProtection(content);
+
+          // Extract image paths from the message content if present
+          // The Claude SDK adds image paths in the format:
+          // [Images provided at the following paths:]
+          // 1. /path/to/image_0.png
+          // 2. /path/to/image_1.png
+          let extractedImages = [];
+          let displayContent = content;
+          const imagePathsMatch = content.match(/\n\n\[Images provided at the following paths:\]\n([\s\S]*?)$/);
+          if (imagePathsMatch) {
+            // Remove the image paths section from display content
+            displayContent = content.replace(/\n\n\[Images provided at the following paths:\]\n[\s\S]*?$/, '');
+            // Extract individual image paths
+            const pathLines = imagePathsMatch[1].trim().split('\n');
+            for (const line of pathLines) {
+              // Match pattern like "1. /path/to/image.png" or just "/path/to/image.png"
+              const pathMatch = line.match(/^\d+\.\s*(.+)$/) || line.match(/^(.+\.(?:png|jpg|jpeg|gif|webp))$/i);
+              if (pathMatch) {
+                const imagePath = pathMatch[1].trim();
+                extractedImages.push({
+                  path: imagePath,
+                  name: imagePath.split('/').pop() || 'image'
+                });
+              }
+            }
+          }
+
           converted.push({
             type: messageType,
-            content: content,
+            content: displayContent,
             timestamp: msg.timestamp || new Date().toISOString(),
             isSkillContent: isSkillContent,
             skillName: skillName,
-            isFromAIMaster: isFromAIMaster
+            isFromAIMaster: isFromAIMaster,
+            // Include extracted image paths for lazy loading
+            imagePaths: extractedImages.length > 0 ? extractedImages : undefined
           });
         }
       }
