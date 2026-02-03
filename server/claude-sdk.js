@@ -448,7 +448,10 @@ function matchesToolPermission(entry, toolName, input) {
  * @returns {Object} SDK-compatible options
  */
 function mapCliOptionsToSDK(options = {}) {
-  const { sessionId, cwd, toolsSettings, permissionMode, images } = options;
+  const { sessionId, cwd, toolsSettings, permissionMode, permissionPolicy, images } = options;
+
+  // Debug log to verify permissionPolicy is received
+  console.log('[mapCliOptionsToSDK] Received permissionPolicy:', JSON.stringify(permissionPolicy));
 
   const sdkOptions = {};
 
@@ -473,6 +476,13 @@ function mapCliOptionsToSDK(options = {}) {
   if (settings.skipPermissions && permissionMode !== 'plan') {
     // When skipping permissions, use bypassPermissions mode
     sdkOptions.permissionMode = 'bypassPermissions';
+  }
+
+  // Handle permissionPolicy.mode === 'bypass_all' from MCP create_session
+  // This allows child sessions to bypass all permission checks when requested
+  if (permissionPolicy?.mode === 'bypass_all') {
+    sdkOptions.permissionMode = 'bypassPermissions';
+    console.log('[PermissionPolicy] bypass_all mode enabled - all permissions will be auto-approved');
   }
 
   // Map allowed tools (always set to avoid implicit "allow all" defaults).
@@ -528,8 +538,10 @@ function mapCliOptionsToSDK(options = {}) {
  * @param {string} tempDir - Temp directory for cleanup
  * @param {string} projectPath - Project path for the session
  * @param {string} lastUserInput - The user's command/input for this session
+ * @param {Object} permissionPolicy - The permission policy for this session
  */
-function addSession(sessionId, queryInstance, tempImagePaths = [], tempDir = null, projectPath = null, lastUserInput = null) {
+function addSession(sessionId, queryInstance, tempImagePaths = [], tempDir = null, projectPath = null, lastUserInput = null, permissionPolicy = null) {
+  console.log(`[addSession] Storing session ${sessionId} with permissionPolicy:`, JSON.stringify(permissionPolicy));
   activeSessions.set(sessionId, {
     instance: queryInstance,
     startTime: Date.now(),
@@ -537,7 +549,8 @@ function addSession(sessionId, queryInstance, tempImagePaths = [], tempDir = nul
     tempImagePaths,
     tempDir,
     projectPath,
-    lastUserInput
+    lastUserInput,
+    permissionPolicy
   });
 }
 
@@ -562,6 +575,7 @@ function updateSessionStatus(sessionId, status, lastUserInput = null) {
  * @param {string} sessionId - Session identifier
  */
 function removeSession(sessionId) {
+  console.log(`[removeSession] Removing session ${sessionId}`);
   activeSessions.delete(sessionId);
 }
 
@@ -631,6 +645,17 @@ function setSessionSummary(sessionId, summary) {
     return true;
   }
   return false;
+}
+
+/**
+ * Gets the permissionPolicy for a session
+ * @param {string} sessionId - Session identifier
+ * @returns {Object|null} Permission policy or null if not found
+ */
+function getSessionPermissionPolicy(sessionId) {
+  const session = activeSessions.get(sessionId);
+  console.log(`[getSessionPermissionPolicy] Session ${sessionId}:`, session ? JSON.stringify(session.permissionPolicy) : 'NOT FOUND');
+  return session?.permissionPolicy || null;
 }
 
 /**
@@ -989,7 +1014,11 @@ async function queryClaudeSDK(command, options = {}, ws) {
     // via WebSocket and waits for the response, introduced so tool calls pause
     // instead of auto-running when the allowlist is empty.
     sdkOptions.canUseTool = async (toolName, input, context) => {
+      // Debug log to track permission mode
+      console.log(`[canUseTool] Tool: ${toolName}, permissionMode: ${sdkOptions.permissionMode}`);
+
       if (sdkOptions.permissionMode === 'bypassPermissions') {
+        console.log(`[canUseTool] BYPASS: ${toolName} - bypassPermissions mode active`);
         return { behavior: 'allow', updatedInput: input };
       }
 
@@ -1261,7 +1290,7 @@ async function queryClaudeSDK(command, options = {}, ws) {
 
     // Track the query instance for abort capability
     if (capturedSessionId) {
-      addSession(capturedSessionId, queryInstance, tempImagePaths, tempDir, options.cwd, finalCommand || command);
+      addSession(capturedSessionId, queryInstance, tempImagePaths, tempDir, options.cwd, finalCommand || command, options.permissionPolicy);
     }
 
     // Process streaming messages
@@ -1289,7 +1318,7 @@ async function queryClaudeSDK(command, options = {}, ws) {
         // Capture session ID from first message
         if (message.session_id && !capturedSessionId) {
           capturedSessionId = message.session_id;
-          addSession(capturedSessionId, queryInstance, tempImagePaths, tempDir, options.cwd, finalCommand || command);
+          addSession(capturedSessionId, queryInstance, tempImagePaths, tempDir, options.cwd, finalCommand || command, options.permissionPolicy);
 
           if (ws.setSessionId && typeof ws.setSessionId === 'function') {
             ws.setSessionId(capturedSessionId);
@@ -1353,7 +1382,7 @@ async function queryClaudeSDK(command, options = {}, ws) {
         // Capture session ID from first message
         if (message.session_id && !capturedSessionId) {
           capturedSessionId = message.session_id;
-          addSession(capturedSessionId, queryInstance, tempImagePaths, tempDir, options.cwd, finalCommand || command);
+          addSession(capturedSessionId, queryInstance, tempImagePaths, tempDir, options.cwd, finalCommand || command, options.permissionPolicy);
 
           if (ws.setSessionId && typeof ws.setSessionId === 'function') {
             ws.setSessionId(capturedSessionId);
@@ -1569,5 +1598,6 @@ export {
   getPersistentQueryStats,
   resolveToolApproval,
   acknowledgeSessionCompletion,
-  setSessionSummary
+  setSessionSummary,
+  getSessionPermissionPolicy
 };

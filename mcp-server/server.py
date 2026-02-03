@@ -273,7 +273,8 @@ async def get_session_by_request(request_id: str) -> str:
 async def send_message(
     project_path: str,
     session_id: str,
-    message: str
+    message: str,
+    permission_mode: Optional[str] = None
 ) -> str:
     """
     Send a message to an existing Claude Code session.
@@ -282,16 +283,22 @@ async def send_message(
         project_path: The full path to the project directory
         session_id: The session ID to send the message to
         message: The message to send
+        permission_mode: Optional permission mode to use for this message (auto_safe, manual, bypass_all).
+                        If not provided, uses the stored permission policy from session creation.
     """
     try:
         async with httpx.AsyncClient() as client:
+            payload = {
+                "projectPath": project_path,
+                "message": message
+            }
+            if permission_mode:
+                payload["permissionMode"] = permission_mode
+
             response = await client.post(
                 f"{CLAUDE_CODE_UI_URL}/api/internal/sessions/{session_id}/message",
                 headers=get_headers(),
-                json={
-                    "projectPath": project_path,
-                    "message": message
-                },
+                json=payload,
                 timeout=60.0
             )
 

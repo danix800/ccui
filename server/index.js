@@ -64,7 +64,7 @@ import fetch from 'node-fetch';
 import mime from 'mime-types';
 
 import { getProjects, getSessions, getSessionMessages, renameProject, deleteSession, deleteProject, addProjectManually, extractProjectDirectory, clearProjectDirectoryCache } from './projects.js';
-import { queryClaudeSDK, abortClaudeSDKSession, isClaudeSDKSessionActive, getActiveClaudeSDKSessions, resolveToolApproval, acknowledgeSessionCompletion, closeAllPersistentQueries, setSessionSummary } from './claude-sdk.js';
+import { queryClaudeSDK, abortClaudeSDKSession, isClaudeSDKSessionActive, getActiveClaudeSDKSessions, resolveToolApproval, acknowledgeSessionCompletion, closeAllPersistentQueries, setSessionSummary, getSessionPermissionPolicy } from './claude-sdk.js';
 import { spawnCursor, abortCursorSession, isCursorSessionActive, getActiveCursorSessions } from './cursor-cli.js';
 import { queryCodex, abortCodexSession, isCodexSessionActive, getActiveCodexSessions } from './openai-codex.js';
 import gitRoutes from './routes/git.js';
@@ -80,7 +80,7 @@ import projectsRoutes, { WORKSPACES_ROOT, validateWorkspacePath } from './routes
 import cliAuthRoutes from './routes/cli-auth.js';
 import userRoutes from './routes/user.js';
 import codexRoutes from './routes/codex.js';
-import { initializeDatabase, masterMessagesDb, orchestrationTasksDb } from './database/db.js';
+import { initializeDatabase, masterMessagesDb, orchestrationTasksDb, sessionMetadataDb } from './database/db.js';
 import { validateApiKey, authenticateToken, authenticateWebSocket } from './middleware/auth.js';
 
 // File system watcher for projects folder
@@ -572,6 +572,16 @@ app.post('/api/internal/sessions/create', localhostOnly, express.json(), async (
                     pending.sessionId = id;
                     pending.status = 'running';
                 }
+                // Persist session metadata to database for later retrieval (e.g., in send_message)
+                try {
+                    sessionMetadataDb.saveSessionMetadata(id, projectPath, {
+                        permissionPolicy: permissionPolicy || { mode: 'manual' },
+                        model: model
+                    });
+                    console.log('[MCP Internal] Saved session metadata to database:', id);
+                } catch (dbErr) {
+                    console.error('[MCP Internal] Failed to save session metadata:', dbErr.message);
+                }
             },
             getSessionId: () => capturedSessionId
         };
@@ -923,7 +933,7 @@ app.delete('/api/internal/orchestration/tasks/:taskId', localhostOnly, (req, res
 // Internal: Send message to existing session (for MCP)
 app.post('/api/internal/sessions/:sessionId/message', localhostOnly, express.json(), async (req, res) => {
     const { sessionId } = req.params;
-    const { projectPath, message } = req.body;
+    const { projectPath, message, permissionMode } = req.body;
 
     if (!projectPath || !message) {
         return res.status(400).json({ error: 'projectPath and message are required' });
@@ -941,12 +951,35 @@ app.post('/api/internal/sessions/:sessionId/message', localhostOnly, express.jso
             getSessionId: () => sessionId
         };
 
+        // Determine permissionPolicy: use explicit permissionMode if provided, otherwise retrieve from session
+        let permissionPolicy = null;
+        if (permissionMode) {
+            // Explicit permission mode passed in request takes priority
+            permissionPolicy = { mode: permissionMode };
+            console.log('[MCP Internal] Using explicit permissionMode:', permissionMode);
+        } else {
+            // First try to get from activeSessions (in-memory)
+            permissionPolicy = getSessionPermissionPolicy(sessionId);
+            console.log('[MCP Internal] Retrieved stored permissionPolicy from memory for session:', sessionId, permissionPolicy);
+
+            // If not found in memory, fall back to database
+            if (!permissionPolicy) {
+                try {
+                    permissionPolicy = sessionMetadataDb.getPermissionPolicy(sessionId);
+                    console.log('[MCP Internal] Retrieved permissionPolicy from database for session:', sessionId, permissionPolicy);
+                } catch (dbErr) {
+                    console.error('[MCP Internal] Failed to retrieve permissionPolicy from database:', dbErr.message);
+                }
+            }
+        }
+
         // Build options for resuming session
         const options = {
             cwd: projectPath,
             projectPath: projectPath,
             sessionId: sessionId,
-            resume: true
+            resume: true,
+            permissionPolicy: permissionPolicy  // Preserve permission mode across messages
         };
 
         // Add AI Master marker to the message so frontend can identify the sender

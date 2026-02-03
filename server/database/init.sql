@@ -101,3 +101,16 @@ CREATE INDEX IF NOT EXISTS idx_orchestration_tasks_parent ON orchestration_tasks
 CREATE INDEX IF NOT EXISTS idx_orchestration_tasks_phase ON orchestration_tasks(phase);
 CREATE INDEX IF NOT EXISTS idx_orchestration_tasks_session ON orchestration_tasks(assigned_session_id);
 CREATE INDEX IF NOT EXISTS idx_orchestration_tasks_priority ON orchestration_tasks(priority);
+
+-- Session metadata table for storing session-level settings (permissionPolicy, etc.)
+-- This persists across memory restarts, allowing send_message to recover permissionPolicy
+CREATE TABLE IF NOT EXISTS session_metadata (
+    session_id TEXT PRIMARY KEY,              -- Claude Code session ID
+    project_path TEXT NOT NULL,               -- Project path for this session
+    permission_policy TEXT,                   -- JSON: permission policy (e.g., {"mode":"bypass_all"})
+    model TEXT,                               -- Model used for this session
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_session_metadata_project ON session_metadata(project_path);

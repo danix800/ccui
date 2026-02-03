@@ -134,6 +134,23 @@ const runMigrations = () => {
       `);
     }
 
+    // Check if session_metadata table exists, create if not
+    const sessionMetaTables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='session_metadata'").all();
+    if (sessionMetaTables.length === 0) {
+      console.log('Running migration: Creating session_metadata table');
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS session_metadata (
+          session_id TEXT PRIMARY KEY,
+          project_path TEXT NOT NULL,
+          permission_policy TEXT,
+          model TEXT,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_session_metadata_project ON session_metadata(project_path);
+      `);
+    }
+
     console.log('Database migrations completed successfully');
   } catch (error) {
     console.error('Error running migrations:', error.message);
@@ -808,6 +825,83 @@ const orchestrationTasksDb = {
   }
 };
 
+// Session metadata database operations (for persisting session settings like permissionPolicy)
+const sessionMetadataDb = {
+  // Save or update session metadata
+  saveSessionMetadata: (sessionId, projectPath, options = {}) => {
+    try {
+      const { permissionPolicy = null, model = null } = options;
+      const stmt = db.prepare(`
+        INSERT INTO session_metadata (session_id, project_path, permission_policy, model)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(session_id) DO UPDATE SET
+          permission_policy = COALESCE(excluded.permission_policy, permission_policy),
+          model = COALESCE(excluded.model, model),
+          updated_at = CURRENT_TIMESTAMP
+      `);
+      stmt.run(
+        sessionId,
+        projectPath,
+        permissionPolicy ? JSON.stringify(permissionPolicy) : null,
+        model
+      );
+      return { sessionId, projectPath };
+    } catch (err) {
+      throw err;
+    }
+  },
+
+  // Get session metadata
+  getSessionMetadata: (sessionId) => {
+    try {
+      const row = db.prepare('SELECT * FROM session_metadata WHERE session_id = ?').get(sessionId);
+      if (row && row.permission_policy) {
+        row.permission_policy = JSON.parse(row.permission_policy);
+      }
+      return row;
+    } catch (err) {
+      throw err;
+    }
+  },
+
+  // Get permission policy for a session
+  getPermissionPolicy: (sessionId) => {
+    try {
+      const row = db.prepare('SELECT permission_policy FROM session_metadata WHERE session_id = ?').get(sessionId);
+      if (row && row.permission_policy) {
+        return JSON.parse(row.permission_policy);
+      }
+      return null;
+    } catch (err) {
+      throw err;
+    }
+  },
+
+  // Delete session metadata
+  deleteSessionMetadata: (sessionId) => {
+    try {
+      const stmt = db.prepare('DELETE FROM session_metadata WHERE session_id = ?');
+      const result = stmt.run(sessionId);
+      return result.changes > 0;
+    } catch (err) {
+      throw err;
+    }
+  },
+
+  // Get all sessions for a project
+  getSessionsByProject: (projectPath) => {
+    try {
+      const rows = db.prepare('SELECT * FROM session_metadata WHERE project_path = ?').all(projectPath);
+      return rows.map(row => ({
+        ...row,
+        permission_policy: row.permission_policy ? JSON.parse(row.permission_policy) : null
+      }));
+    } catch (err) {
+      throw err;
+    }
+  }
+};
+
 export {
   db,
   initializeDatabase,
@@ -816,5 +910,6 @@ export {
   credentialsDb,
   githubTokensDb, // Backward compatibility
   masterMessagesDb,
-  orchestrationTasksDb
+  orchestrationTasksDb,
+  sessionMetadataDb
 };
