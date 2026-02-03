@@ -436,6 +436,27 @@ function SplitSessionView({
   // Focused panel tracking: which panel should receive sidebar selections
   const [focusedPanelId, setFocusedPanelId] = useState('panel-0-0');
 
+  // Track previous isSplitEnabled to detect when split view is just enabled
+  const prevSplitEnabledRef = useRef(isSplitEnabled);
+
+  // When split view is just enabled, sync the first panel with current global selection
+  useEffect(() => {
+    const wasDisabled = !prevSplitEnabledRef.current;
+    const isNowEnabled = isSplitEnabled;
+    prevSplitEnabledRef.current = isSplitEnabled;
+
+    if (wasDisabled && isNowEnabled) {
+      // Split view just got enabled - sync first panel with current global state
+      setPanels(prev => {
+        const firstPanel = prev[0]?.[0];
+        if (firstPanel) {
+          return [[{ ...firstPanel, project: selectedProject, session: selectedSession }]];
+        }
+        return prev;
+      });
+    }
+  }, [isSplitEnabled, selectedProject, selectedSession]);
+
   // Handle external project/session selections from sidebar
   // When split mode is enabled and user clicks in sidebar, apply to focused panel
   useEffect(() => {
@@ -444,7 +465,15 @@ function SplitSessionView({
     if (externalProjectSelect) {
       // Apply project selection to the focused panel
       setPanels(prev => prev.map(row =>
-        row.map(p => p.id === focusedPanelId ? { ...p, project: externalProjectSelect, session: null } : p)
+        row.map(p => {
+          if (p.id !== focusedPanelId) return p;
+          // If selecting the same project, preserve the session
+          if (p.project?.name === externalProjectSelect?.name) {
+            return { ...p, project: externalProjectSelect };
+          }
+          // Different project selected, clear the session
+          return { ...p, project: externalProjectSelect, session: null };
+        })
       ));
       // Defer clearing to avoid state update during render
       setTimeout(() => onExternalSelectHandled?.(), 0);
@@ -492,19 +521,10 @@ function SplitSessionView({
     });
   }, [gridRows, gridColumns]);
 
-  // Sync primary project/session with first panel when in single cell mode
-  useEffect(() => {
-    if (gridRows === 1 && gridColumns === 1) {
-      setPanels(prev => {
-        const firstPanel = prev[0]?.[0];
-        if (firstPanel && (firstPanel.project?.name !== selectedProject?.name ||
-            firstPanel.session?.id !== selectedSession?.id)) {
-          return [[{ ...firstPanel, project: selectedProject, session: selectedSession }]];
-        }
-        return prev;
-      });
-    }
-  }, [selectedProject, selectedSession, gridRows, gridColumns]);
+  // Note: We intentionally do NOT sync first panel with selectedProject/selectedSession
+  // when in single cell mode. Once split view is enabled (isSplitEnabled=true), panels
+  // manage their own project/session state independently, even if there's only 1 panel.
+  // This prevents the user's panel selection from being overwritten by sidebar state changes.
 
   // Handle panel focus
   const handlePanelFocus = useCallback((panelId) => {
@@ -514,7 +534,15 @@ function SplitSessionView({
   // Handle panel project selection
   const handleProjectSelect = useCallback((panelId, project) => {
     setPanels(prev => prev.map(row =>
-      row.map(p => p.id === panelId ? { ...p, project, session: null } : p)
+      row.map(p => {
+        if (p.id !== panelId) return p;
+        // If selecting the same project, preserve the session
+        if (p.project?.name === project?.name) {
+          return { ...p, project };
+        }
+        // Different project selected, clear the session
+        return { ...p, project, session: null };
+      })
     ));
   }, []);
 
