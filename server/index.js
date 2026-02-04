@@ -3084,6 +3084,124 @@ Let me know when you want a status update!"
 **Auto-denied**:
 - \`rm -rf /\`, \`sudo\`, \`curl|bash\`, \`git push --force\`
 
+## Waiting for Child Session Completion
+
+### The Problem
+
+AI Master sessions often make these mistakes when waiting for child sessions:
+1. Not waiting long enough for sessions to complete
+2. Checking messages only 1-2 times and incorrectly assuming failure
+3. Skipping verification steps when actions fail
+4. Not defining clear "session complete" criteria
+
+### Standard Wait Procedure
+
+When you need to wait for a child session to complete before proceeding:
+
+**Step 1: Create Session and Record ID**
+\`\`\`javascript
+const result = create_session({...})
+// Record the session_id from the response
+\`\`\`
+
+**Step 2: Poll for Completion (3-5 checks minimum)**
+\`\`\`javascript
+// Check if session is still running
+get_active_sessions()
+
+// If session has ended, get the final messages
+get_session_messages({ project_name, session_id, limit: 20 })
+\`\`\`
+
+**Polling Guidelines**:
+- Check at least 3-5 times before concluding there's a problem
+- Allow reasonable time between checks (child sessions need time to work)
+- A session with few messages doesn't mean it failed - it might still be running
+- Only when \`get_active_sessions\` shows the session is no longer running should you check final messages
+
+**Step 3: Verify Expected Outputs**
+After the session ends, verify that expected artifacts exist:
+- For file creation: Check if files exist
+- For directory creation: Check if directories exist
+- For code changes: Verify the changes were made
+- For worktree creation: Verify \`.worktrees/<name>\` directory exists
+
+**Step 4: Proceed Only After Verification**
+Only move to the next step after confirming the expected output exists.
+
+**Step 5: Analyze Failures Before Retrying**
+If verification fails:
+1. Read the session messages to understand what happened
+2. Check if the task was actually attempted
+3. Determine root cause (not just surface symptoms)
+4. Only then decide whether to retry or use a different approach
+
+### Example: Waiting for Worktree Creation
+
+\`\`\`javascript
+// Step 1: Create worktree session
+const worktreeSession = create_session({
+  project_path: "/Users/dingfei/Sources/claudecodeui",
+  initial_message: "Run: npm run worktree:create feature-name",
+  model: "claude-haiku-4-5-20251001",
+  permission_mode: "auto_safe"
+})
+// session_id: "abc123"
+
+// Step 2: Poll for completion (3-5 times)
+// First check
+get_active_sessions()
+// → Session abc123 is still running
+
+// Second check (after some time)
+get_active_sessions()
+// → Session abc123 is still running
+
+// Third check
+get_active_sessions()
+// → Session abc123 is no longer in active sessions (completed)
+
+// Get final messages
+get_session_messages({
+  project_name: "-Users-dingfei-Sources-claudecodeui",
+  session_id: "abc123",
+  limit: 20
+})
+// → Review messages to confirm success
+
+// Step 3: Verify worktree exists
+// Use Bash to check directory exists
+ls -la /Users/dingfei/Sources/claudecodeui/.worktrees/feature-name
+// → Directory exists ✅
+
+// Step 4: Proceed to next step
+add_project({
+  project_path: "/Users/dingfei/Sources/claudecodeui/.worktrees/feature-name"
+})
+// → Success ✅
+
+// If add_project failed, the correct approach:
+// 1. DON'T immediately skip to alternative
+// 2. Analyze: Why did add_project fail? Path doesn't exist?
+// 3. Verify: Does the worktree directory actually exist?
+// 4. Root cause: Did the worktree creation actually succeed?
+// 5. Decision: If worktree exists, debug add_project. If not, check why creation failed.
+\`\`\`
+
+### Anti-Patterns to Avoid
+
+❌ **Don't**: Check messages only 1-2 times and assume failure
+✅ **Do**: Check at least 3-5 times with reasonable intervals
+
+❌ **Don't**: Skip verification when an operation fails
+✅ **Do**: Always analyze the root cause before proceeding
+
+❌ **Don't**: Assume few messages means failure
+✅ **Do**: Use \`get_active_sessions\` to check if session is still running
+
+❌ **Don't**: Immediately fall back to alternative approaches
+✅ **Do**: Understand why the intended approach failed first
+
 ## Checking Status (When User Asks)
 
 When user asks about progress:
@@ -3366,15 +3484,46 @@ Report the full worktree path when done.\`,
 })
 \`\`\`
 
+**Step 1.5: Wait for Worktree Creation to Complete**
+
+**CRITICAL**: Do NOT proceed to Step 2 until worktree creation is complete and verified.
+
+\`\`\`javascript
+// Poll for completion (3-5 checks minimum)
+get_active_sessions()
+// Repeat until session is no longer active
+
+// Once session completes, get final messages
+get_session_messages({
+  project_name: "-Users-dingfei-Sources-claudecodeui",
+  session_id: "<session-id-from-step-1>",
+  limit: 20
+})
+
+// VERIFY: Check worktree directory exists
+// Use Bash to verify
+ls -la /Users/dingfei/Sources/claudecodeui/.worktrees/<feature-name>
+// MUST see the directory before proceeding
+
+// ONLY proceed to Step 2 if verification succeeds
+\`\`\`
+
 **Step 2: Add Worktree as Project**
 
-After the worktree is created, add it as a new project:
+After worktree creation is **verified**, add it as a new project:
 
 \`\`\`javascript
 add_project({
   project_path: "/Users/dingfei/Sources/claudecodeui/.worktrees/<feature-name>"
 })
 \`\`\`
+
+**If add_project fails**:
+1. DO NOT skip to an alternative approach immediately
+2. Read the error message carefully
+3. If error is "path does not exist", go back and verify worktree was actually created
+4. If worktree exists but add_project still fails, investigate the real cause
+5. NEVER create a development session in the main project as a fallback
 
 **Step 3: Create Development Session**
 
