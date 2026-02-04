@@ -149,8 +149,8 @@ async function start() {
 
     if (serverRunning || clientRunning) {
       console.error('Error: Development server is already running!');
-      console.error(`  Server: port ${existingState.server?.port}, PID ${existingState.server?.pid}`);
-      console.error(`  Client: port ${existingState.client?.port}, PID ${existingState.client?.pid}`);
+      console.error(`  Server: PID ${existingState.server?.pid}, port ${existingState.server?.port}, http://localhost:${existingState.server?.port}`);
+      console.error(`  Client: PID ${existingState.client?.pid}, port ${existingState.client?.port}, http://localhost:${existingState.client?.port}`);
       console.error('\nUse "npm run dev:stop" to stop the existing server first.');
       process.exit(1);
     }
