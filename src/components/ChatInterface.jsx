@@ -3611,7 +3611,11 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
             }
 
             setSessionMessages(messages);
-            // convertedMessages will be automatically updated via useMemo
+            // Directly convert and set chatMessages to ensure they display even when isLoading is true
+            // This is necessary because the useEffect that updates chatMessages skips when isLoading=true
+            // (to prevent duplicates during streaming), but during initial load we need the messages
+            const converted = convertSessionMessages(messages);
+            setChatMessages(converted);
             // Scroll will be handled by the main scroll useEffect after messages are rendered
           } else {
             // Reset both the ref and state after handling system session change
@@ -3733,6 +3737,9 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
               }
 
               setSessionMessages(messages);
+              // Also update chatMessages directly to ensure display even when isLoading is true
+              const converted = convertSessionMessages(messages);
+              setChatMessages(converted);
             }
 
             // Smart scroll behavior: only auto-scroll if user is near bottom
@@ -4886,6 +4893,9 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
                             selectedSession.__provider || 'claude'
                           );
                           setSessionMessages(messages);
+                          // Also update chatMessages directly to ensure display even when isLoading is true
+                          const converted = convertSessionMessages(messages);
+                          setChatMessages(converted);
 
                           // Smart scroll: only auto-scroll if user was near bottom
                           const shouldAutoScroll = autoScrollToBottom && isNearBottom();
