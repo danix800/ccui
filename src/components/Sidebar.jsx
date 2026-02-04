@@ -97,6 +97,7 @@ function Sidebar({
   const [deletingProjects, setDeletingProjects] = useState(new Set());
   const [deleteConfirmation, setDeleteConfirmation] = useState(null); // { project, sessionCount }
   const [sessionDeleteConfirmation, setSessionDeleteConfirmation] = useState(null); // { projectName, sessionId, sessionTitle, provider }
+  const [deleteAllSessionsConfirmation, setDeleteAllSessionsConfirmation] = useState(null); // { project, sessionCount }
   const [activeSessions, setActiveSessions] = useState({}); // { sessionId: { status, projectPath } }
 
   // Context menu state
@@ -379,6 +380,37 @@ function Sidebar({
   const handleContextMenuDelete = (project) => {
     closeContextMenu();
     deleteProject(project);
+  };
+
+  const handleContextMenuDeleteAllSessions = (project) => {
+    closeContextMenu();
+    const sessionCount = getAllSessions(project).length;
+    setDeleteAllSessionsConfirmation({ project, sessionCount });
+  };
+
+  const confirmDeleteAllSessions = async () => {
+    if (!deleteAllSessionsConfirmation) return;
+
+    const { project } = deleteAllSessionsConfirmation;
+    setDeleteAllSessionsConfirmation(null);
+
+    try {
+      const response = await api.deleteAllSessions(project.name);
+
+      if (response.ok) {
+        // Refresh projects to update the UI
+        if (window.refreshProjects) {
+          window.refreshProjects();
+        }
+      } else {
+        const error = await response.json();
+        console.error('Failed to delete all sessions');
+        alert(error.error || t('messages.deleteAllSessionsFailed'));
+      }
+    } catch (error) {
+      console.error('Error deleting all sessions:', error);
+      alert(t('messages.deleteAllSessionsError'));
+    }
   };
 
   // Helper function to get all sessions for a project (initial + additional)
@@ -763,6 +795,19 @@ function Sidebar({
           </button>
           <div className="border-t border-border my-1" />
           <button
+            className={cn(
+              "w-full px-3 py-2 text-sm text-left flex items-center gap-2",
+              getAllSessions(contextMenu.project).length > 0
+                ? "hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400"
+                : "text-muted-foreground/50 cursor-not-allowed"
+            )}
+            onClick={() => getAllSessions(contextMenu.project).length > 0 && handleContextMenuDeleteAllSessions(contextMenu.project)}
+            disabled={getAllSessions(contextMenu.project).length === 0}
+          >
+            <Trash2 className="w-4 h-4" />
+            {t('contextMenu.deleteAllSessions')}
+          </button>
+          <button
             className="w-full px-3 py-2 text-sm text-left hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400 flex items-center gap-2"
             onClick={() => handleContextMenuDelete(contextMenu.project)}
           >
@@ -818,6 +863,63 @@ function Sidebar({
                 variant="destructive"
                 className="flex-1 bg-red-600 hover:bg-red-700 text-white"
                 onClick={confirmDeleteSession}
+              >
+                <Trash2 className="w-4 h-4 mr-2" />
+                {t('actions.delete')}
+              </Button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* Delete All Sessions Confirmation Modal */}
+      {deleteAllSessionsConfirmation && ReactDOM.createPortal(
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-card border border-border rounded-xl shadow-2xl max-w-md w-full overflow-hidden">
+            <div className="p-6">
+              <div className="flex items-start gap-4">
+                <div className="w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center flex-shrink-0">
+                  <AlertTriangle className="w-6 h-6 text-red-600 dark:text-red-400" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h3 className="text-lg font-semibold text-foreground mb-2">
+                    {t('deleteConfirmation.deleteAllSessions')}
+                  </h3>
+                  <p className="text-sm text-muted-foreground mb-1">
+                    {t('deleteConfirmation.confirmDeleteAllSessions')}{' '}
+                    <span className="font-medium text-foreground">
+                      {deleteAllSessionsConfirmation.project.displayName || deleteAllSessionsConfirmation.project.name}
+                    </span>?
+                  </p>
+                  {deleteAllSessionsConfirmation.sessionCount > 0 && (
+                    <div className="mt-3 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
+                      <p className="text-sm text-red-700 dark:text-red-300 font-medium">
+                        {t('deleteConfirmation.sessionCount', { count: deleteAllSessionsConfirmation.sessionCount })}
+                      </p>
+                      <p className="text-xs text-red-600 dark:text-red-400 mt-1">
+                        {t('deleteConfirmation.allConversationsDeleted')}
+                      </p>
+                    </div>
+                  )}
+                  <p className="text-xs text-muted-foreground mt-3">
+                    {t('deleteConfirmation.cannotUndo')}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="flex gap-3 p-4 bg-muted/30 border-t border-border">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => setDeleteAllSessionsConfirmation(null)}
+              >
+                {t('actions.cancel')}
+              </Button>
+              <Button
+                variant="destructive"
+                className="flex-1 bg-red-600 hover:bg-red-700 text-white"
+                onClick={confirmDeleteAllSessions}
               >
                 <Trash2 className="w-4 h-4 mr-2" />
                 {t('actions.delete')}

@@ -79,6 +79,10 @@ export const api = {
     authenticatedFetch(`/api/projects/${projectName}/sessions/${sessionId}`, {
       method: 'DELETE',
     }),
+  deleteAllSessions: (projectName) =>
+    authenticatedFetch(`/api/projects/${projectName}/sessions`, {
+      method: 'DELETE',
+    }),
   deleteCodexSession: (sessionId) =>
     authenticatedFetch(`/api/codex/sessions/${sessionId}`, {
       method: 'DELETE',

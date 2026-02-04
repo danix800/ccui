@@ -1663,6 +1663,59 @@ async function getCodexSessionMessages(sessionId, limit = null, offset = 0) {
   }
 }
 
+// Delete all sessions from a project (keeps the project itself)
+async function deleteAllSessions(projectName) {
+  const projectDir = path.join(os.homedir(), '.claude', 'projects', projectName);
+
+  try {
+    // Get project path for Codex/Cursor session cleanup
+    const projectPath = await extractProjectDirectory(projectName);
+
+    // Delete all Claude sessions (JSONL files)
+    const files = await fs.readdir(projectDir);
+    const jsonlFiles = files.filter(file => file.endsWith('.jsonl'));
+
+    for (const file of jsonlFiles) {
+      const jsonlFile = path.join(projectDir, file);
+      // Empty the file instead of deleting it to preserve project structure
+      await fs.writeFile(jsonlFile, '');
+    }
+
+    // Delete all Codex sessions associated with this project
+    if (projectPath) {
+      try {
+        const codexSessions = await getCodexSessions(projectPath, { limit: 0 });
+        for (const session of codexSessions) {
+          try {
+            await deleteCodexSession(session.id);
+          } catch (err) {
+            console.warn(`Failed to delete Codex session ${session.id}:`, err.message);
+          }
+        }
+      } catch (err) {
+        console.warn('Failed to delete Codex sessions:', err.message);
+      }
+
+      // Delete Cursor sessions directory if it exists
+      try {
+        const hash = crypto.createHash('md5').update(projectPath).digest('hex');
+        const cursorProjectDir = path.join(os.homedir(), '.cursor', 'chats', hash);
+        const cursorDirExists = await fs.access(cursorProjectDir).then(() => true).catch(() => false);
+        if (cursorDirExists) {
+          await fs.rm(cursorProjectDir, { recursive: true, force: true });
+        }
+      } catch (err) {
+        console.warn('Failed to delete Cursor sessions:', err.message);
+      }
+    }
+
+    return true;
+  } catch (error) {
+    console.error(`Error deleting all sessions from project ${projectName}:`, error);
+    throw error;
+  }
+}
+
 async function deleteCodexSession(sessionId) {
   try {
     const codexSessionsDir = path.join(os.homedir(), '.codex', 'sessions');
@@ -1707,6 +1760,7 @@ export {
   parseJsonlSessions,
   renameProject,
   deleteSession,
+  deleteAllSessions,
   isProjectEmpty,
   deleteProject,
   addProjectManually,

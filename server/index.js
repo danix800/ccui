@@ -63,7 +63,7 @@ import pty from 'node-pty';
 import fetch from 'node-fetch';
 import mime from 'mime-types';
 
-import { getProjects, getSessions, getSessionMessages, renameProject, deleteSession, deleteProject, addProjectManually, extractProjectDirectory, clearProjectDirectoryCache } from './projects.js';
+import { getProjects, getSessions, getSessionMessages, renameProject, deleteSession, deleteAllSessions, deleteProject, addProjectManually, extractProjectDirectory, clearProjectDirectoryCache } from './projects.js';
 import { queryClaudeSDK, abortClaudeSDKSession, isClaudeSDKSessionActive, getActiveClaudeSDKSessions, resolveToolApproval, acknowledgeSessionCompletion, closeAllPersistentQueries, setSessionSummary, getSessionPermissionPolicy } from './claude-sdk.js';
 import { spawnCursor, abortCursorSession, isCursorSessionActive, getActiveCursorSessions } from './cursor-cli.js';
 import { queryCodex, abortCodexSession, isCodexSessionActive, getActiveCodexSessions } from './openai-codex.js';
@@ -1444,6 +1444,20 @@ app.delete('/api/projects/:projectName/sessions/:sessionId', authenticateToken, 
         res.json({ success: true });
     } catch (error) {
         console.error(`[API] Error deleting session ${req.params.sessionId}:`, error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Delete all sessions from a project endpoint
+app.delete('/api/projects/:projectName/sessions', authenticateToken, async (req, res) => {
+    try {
+        const { projectName } = req.params;
+        console.log(`[API] Deleting all sessions from project: ${projectName}`);
+        await deleteAllSessions(projectName);
+        console.log(`[API] All sessions deleted from project ${projectName}`);
+        res.json({ success: true });
+    } catch (error) {
+        console.error(`[API] Error deleting all sessions from project ${req.params.projectName}:`, error);
         res.status(500).json({ error: error.message });
     }
 });

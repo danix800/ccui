@@ -97,12 +97,15 @@
     "createProjectFailed": "Failed to create project. Please try again.",
     "createProjectError": "Error creating project. Please try again.",
     "copiedName": "Project name copied",
-    "copiedPath": "Project path copied"
+    "copiedPath": "Project path copied",
+    "deleteAllSessionsFailed": "Failed to delete all sessions. Please try again.",
+    "deleteAllSessionsError": "Error deleting all sessions. Please try again."
   },
   "contextMenu": {
     "rename": "Rename",
     "copyName": "Copy project name",
     "copyPath": "Copy project path",
+    "deleteAllSessions": "Delete all sessions",
     "delete": "Delete project"
   },
   "version": {
@@ -111,7 +114,9 @@
   "deleteConfirmation": {
     "deleteProject": "Delete Project",
     "deleteSession": "Delete Session",
+    "deleteAllSessions": "Delete All Sessions",
     "confirmDelete": "Are you sure you want to delete",
+    "confirmDeleteAllSessions": "Are you sure you want to delete all sessions from",
     "sessionCount_one": "This project contains {{count}} conversation.",
     "sessionCount_other": "This project contains {{count}} conversations.",
     "allConversationsDeleted": "All conversations will be permanently deleted.",
