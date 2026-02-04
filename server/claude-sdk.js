@@ -1502,11 +1502,46 @@ async function abortClaudeSDKSession(sessionId) {
     return false;
   }
 
+  // Check if the session is already completed or failed - no need to abort
+  if (session.status === 'completed' || session.status === 'failed') {
+    console.log(`Session ${sessionId} already ${session.status}, skipping abort`);
+    return true;
+  }
+
   try {
     console.log(`Aborting SDK session: ${sessionId}`);
 
-    // Call interrupt() on the query instance
-    await session.instance.interrupt();
+    // Check if the query instance and transport are still available for writing
+    // The transport may have already closed if the underlying process exited
+    const query = session.instance;
+    const transport = query?.transport;
+
+    // Check transport readiness before attempting interrupt
+    // transport.ready is false if the transport was never started or has been closed
+    // transport.child?.killed or exitCode !== null means the process has terminated
+    const transportReady = transport?.ready &&
+                          !transport?.child?.killed &&
+                          transport?.child?.exitCode === null;
+
+    if (!transportReady) {
+      console.log(`Session ${sessionId} transport is no longer ready, cleaning up without interrupt`);
+    } else {
+      // Call interrupt() on the query instance
+      try {
+        await query.interrupt();
+      } catch (interruptError) {
+        // Handle specific transport errors gracefully
+        // These occur when the process exits between our check and the interrupt call
+        if (interruptError.message?.includes('ProcessTransport is not ready') ||
+            interruptError.message?.includes('Cannot write to terminated process') ||
+            interruptError.message?.includes('Operation aborted')) {
+          console.log(`Session ${sessionId} transport closed during abort, continuing with cleanup`);
+        } else {
+          // Re-throw unexpected errors
+          throw interruptError;
+        }
+      }
+    }
 
     // Clean up temporary image files
     await cleanupTempFiles(session.tempImagePaths, session.tempDir);
@@ -1518,6 +1553,13 @@ async function abortClaudeSDKSession(sessionId) {
     return true;
   } catch (error) {
     console.error(`Error aborting session ${sessionId}:`, error);
+    // Even on error, try to clean up the session state
+    try {
+      await cleanupTempFiles(session.tempImagePaths, session.tempDir);
+      scheduleSessionRemoval(sessionId, 'failed');
+    } catch (cleanupError) {
+      console.error(`Error during cleanup of session ${sessionId}:`, cleanupError);
+    }
     return false;
   }
 }
