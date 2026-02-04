@@ -22,6 +22,26 @@ export default function GlobalSearch({ isOpen, onClose }) {
     }
   }, [isOpen]);
 
+  // Handle ESC key to close modal
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleEscKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+
+    // Use capture phase to intercept ESC at the earliest possible moment
+    document.addEventListener('keydown', handleEscKeyDown, true);
+
+    return () => {
+      document.removeEventListener('keydown', handleEscKeyDown, true);
+    };
+  }, [isOpen, onClose]);
+
   // Load stats when component mounts
   useEffect(() => {
     if (isOpen) {
@@ -137,12 +157,6 @@ export default function GlobalSearch({ isOpen, onClose }) {
     navigate(`/?project=${encodeURIComponent(projectPath)}&session=${encodeURIComponent(sessionId)}`);
   };
 
-  const handleKeyDown = (e) => {
-    if (e.key === 'Escape') {
-      onClose();
-    }
-  };
-
   if (!isOpen) return null;
 
   return (
@@ -163,7 +177,6 @@ export default function GlobalSearch({ isOpen, onClose }) {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={handleKeyDown}
               placeholder="Search messages across all sessions..."
               className="w-full pl-10 pr-10 py-2 border border-gray-300 dark:border-gray-600 rounded-lg
                        bg-white dark:bg-gray-900 text-gray-900 dark:text-white
