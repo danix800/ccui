@@ -19,6 +19,7 @@ import FileTree from './FileTree';
 import CodeEditor from './CodeEditor';
 import ImageViewer from './ImageViewer';
 import StandaloneShell from './StandaloneShell';
+import FloatingTerminal from './FloatingTerminal';
 import GitPanel from './GitPanel';
 import ErrorBoundary from './ErrorBoundary';
 import ClaudeLogo from './ClaudeLogo';
@@ -85,6 +86,25 @@ function MainContent({
   const [selectedPRD, setSelectedPRD] = useState(null);
   const [existingPRDs, setExistingPRDs] = useState([]);
   const [prdNotification, setPRDNotification] = useState(null);
+
+  // Floating Terminal state
+  const [showFloatingTerminal, setShowFloatingTerminal] = useState(() => {
+    const saved = localStorage.getItem('floatingTerminalVisible');
+    return saved === 'true';
+  });
+  const [floatingTerminalMode, setFloatingTerminalMode] = useState(() => {
+    const saved = localStorage.getItem('floatingTerminalMode');
+    return saved || 'shell'; // 'shell' or 'cli'
+  });
+
+  // Save floating terminal visibility to localStorage
+  useEffect(() => {
+    localStorage.setItem('floatingTerminalVisible', showFloatingTerminal.toString());
+  }, [showFloatingTerminal]);
+
+  useEffect(() => {
+    localStorage.setItem('floatingTerminalMode', floatingTerminalMode);
+  }, [floatingTerminalMode]);
   
   // TaskMaster context
   const { tasks, currentProject, refreshTasks, setCurrentProject } = useTaskMaster();
@@ -448,9 +468,9 @@ function MainContent({
               </Tooltip>
               <Tooltip content={t('tabs.shell')} position="bottom">
                 <button
-                  onClick={() => setActiveTab('shell')}
+                  onClick={() => setShowFloatingTerminal(!showFloatingTerminal)}
                   className={`relative px-2 sm:px-3 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-all duration-200 ${
-                    activeTab === 'shell'
+                    showFloatingTerminal
                       ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm'
                       : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-700'
                   }`}
@@ -605,15 +625,6 @@ function MainContent({
             <StandaloneShell
               project={selectedProject}
               session={selectedSession}
-              showHeader={false}
-            />
-          </div>
-        )}
-        {activeTab === 'shell' && (
-          <div className="h-full w-full overflow-hidden">
-            <StandaloneShell
-              project={selectedProject}
-              isPlainShell={true}
               showHeader={false}
             />
           </div>
@@ -795,6 +806,18 @@ function MainContent({
             <span className="font-medium">{prdNotification}</span>
           </div>
         </div>
+      )}
+
+      {/* Floating Terminal */}
+      {!isMobile && showFloatingTerminal && selectedProject && (
+        <FloatingTerminal
+          project={selectedProject}
+          session={selectedSession}
+          isPlainShell={floatingTerminalMode === 'shell'}
+          visible={showFloatingTerminal}
+          onClose={() => setShowFloatingTerminal(false)}
+          title={floatingTerminalMode === 'shell' ? 'Terminal' : 'Claude CLI'}
+        />
       )}
     </div>
   );
