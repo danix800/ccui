@@ -1128,12 +1128,7 @@ async function queryClaudeSDK(command, options = {}, ws) {
         ? ws.getSessionId()
         : (capturedSessionId || sessionId || null);
 
-      console.log('[DEBUG] Tool permission request:', {
-        requestId,
-        toolName,
-        sessionId: currentSessionId,
-        input: JSON.stringify(input).slice(0, 200)
-      });
+      console.log(`[DEBUG] Tool permission request: toolName=${toolName}, sessionId=${currentSessionId}, input=${JSON.stringify(input).slice(0, 100)}`);
 
       // Update session status to waiting_input
       if (currentSessionId) {

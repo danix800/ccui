@@ -4,24 +4,7 @@ import { messageIndexDb, db } from '../database/db.js';
 import { createReadStream } from 'fs';
 import { createInterface } from 'readline';
 import { homedir } from 'os';
-
-// ANSI color codes for logging
-const colors = {
-  reset: '\x1b[0m',
-  cyan: '\x1b[36m',
-  yellow: '\x1b[33m',
-  green: '\x1b[32m',
-  red: '\x1b[31m',
-  dim: '\x1b[2m',
-};
-
-const c = {
-  info: (text) => `${colors.cyan}[INFO]${colors.reset} ${text}`,
-  warn: (text) => `${colors.yellow}[WARN]${colors.reset} ${text}`,
-  success: (text) => `${colors.green}[OK]${colors.reset} ${text}`,
-  error: (text) => `${colors.red}[ERROR]${colors.reset} ${text}`,
-  debug: (text) => `${colors.dim}[DEBUG]${colors.reset} ${text}`,
-};
+import { logger, c } from '../utils/logger.js';
 
 class MessageIndexer {
   constructor() {
@@ -33,7 +16,7 @@ class MessageIndexer {
 
   // Start the background indexer
   start() {
-    console.log(c.info('Starting message indexer service'));
+    logger.info('Starting message indexer service');
 
     // Initial index on startup
     this.runIndexing();
@@ -50,13 +33,13 @@ class MessageIndexer {
       clearInterval(this.indexInterval);
       this.indexInterval = null;
     }
-    console.log(c.info('Stopped message indexer service'));
+    logger.info('Stopped message indexer service');
   }
 
   // Run indexing process
   async runIndexing() {
     if (this.isIndexing) {
-      console.log(c.debug('Indexing already in progress, skipping...'));
+      logger.debug('Indexing already in progress, skipping...');
       return;
     }
 
@@ -64,7 +47,7 @@ class MessageIndexer {
     const startTime = Date.now();
 
     try {
-      console.log(c.info('Starting message indexing...'));
+      logger.info('Starting message indexing...');
 
       // Get all project directories
       const projects = await this.getProjectDirectories();
@@ -85,10 +68,10 @@ class MessageIndexer {
       }
 
       const duration = Date.now() - startTime;
-      console.log(c.success(`Indexing completed: ${totalMessages} messages from ${totalSessions} sessions (${duration}ms)`));
+      logger.ok(`Indexing completed: ${totalMessages} messages from ${totalSessions} sessions (${duration}ms)`);
 
     } catch (error) {
-      console.error(c.error(`Indexing failed: ${error.message}`));
+      logger.err(`Indexing failed: ${error.message}`);
     } finally {
       this.isIndexing = false;
     }
@@ -165,7 +148,7 @@ class MessageIndexer {
         messageCount: (status?.message_count || 0) + indexed
       });
 
-      console.log(c.debug(`Indexed ${indexed} messages for session ${sessionId} in project ${projectName}`));
+      logger.debug(`Indexed ${indexed} messages for session ${sessionId} in project ${projectName}`);
 
       return indexed;
 
@@ -228,7 +211,7 @@ class MessageIndexer {
   // Force reindex all messages
   async reindexAll() {
     try {
-      console.log(c.info('Starting full reindex...'));
+      logger.info('Starting full reindex...');
 
       // Clear existing index
       await this.clearIndex();
@@ -236,9 +219,9 @@ class MessageIndexer {
       // Run normal indexing
       await this.runIndexing();
 
-      console.log(c.success('Full reindex completed'));
+      logger.ok('Full reindex completed');
     } catch (error) {
-      console.error(c.error(`Full reindex failed: ${error.message}`));
+      logger.err(`Full reindex failed: ${error.message}`);
       throw error;
     }
   }
@@ -248,7 +231,7 @@ class MessageIndexer {
     db.exec('DELETE FROM message_index');
     db.exec('DELETE FROM messages_fts');
     db.exec('DELETE FROM index_status');
-    console.log(c.info('Cleared message index'));
+    logger.info('Cleared message index');
   }
 
   // Get indexing statistics
