@@ -879,6 +879,67 @@ async def report_to_master(
 
 
 @mcp.tool()
+async def send_to_ai_master(
+    from_session_id: str,
+    message: str,
+    from_project_path: Optional[str] = None,
+    create_if_not_exists: bool = True
+) -> str:
+    """
+    Send a message directly to AI Master for immediate processing.
+
+    Use this when you need AI Master to respond immediately (e.g., asking questions,
+    requesting coordination). For status updates that don't need immediate response,
+    use report_to_master instead.
+
+    Behavior:
+    - If AI Master has an active session: sends message to that session
+    - If no active session and create_if_not_exists=True: creates a new AI Master session
+    - If no active session and create_if_not_exists=False: returns error
+
+    Args:
+        from_session_id: Your session ID (so AI Master knows who sent the message)
+        message: The message to send to AI Master
+        from_project_path: Your project path (optional, for context)
+        create_if_not_exists: Whether to create a new AI Master session if none exists (default: True)
+
+    Returns:
+        Status of the message delivery (sent to existing session, created new session, or failed)
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/ai-master/send",
+                headers=get_headers(),
+                json={
+                    "fromSessionId": from_session_id,
+                    "fromProjectPath": from_project_path,
+                    "message": message,
+                    "createIfNotExists": create_if_not_exists
+                },
+                timeout=30.0
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                action = data.get('action', 'unknown')
+
+                if action == 'sent_to_existing':
+                    session_id = data.get('sessionId', 'unknown')
+                    return f"Message sent to active AI Master session ({session_id}).\n\nAI Master will process your message and may respond."
+                elif action == 'created_new':
+                    return f"Created new AI Master session with your message.\n\nAI Master will process your message and may respond."
+                elif action == 'no_session':
+                    return "No active AI Master session found. Set create_if_not_exists=True to create one."
+                else:
+                    return f"Message processed: {data.get('message', 'Unknown status')}"
+            else:
+                return f"Error: HTTP {response.status_code} - {response.text}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
 async def get_pending_reports(
     limit: Optional[int] = 50,
     priority: Optional[str] = None,

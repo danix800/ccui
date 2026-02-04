@@ -1003,6 +1003,112 @@ app.post('/api/internal/sessions/:sessionId/message', localhostOnly, express.jso
     }
 });
 
+// Internal: Send message to AI Master (for child sessions to communicate directly)
+// This finds an active AI Master session or creates a new one
+app.post('/api/internal/ai-master/send', localhostOnly, express.json(), async (req, res) => {
+    const { fromSessionId, fromProjectPath, message, createIfNotExists = true } = req.body;
+
+    if (!fromSessionId || !message) {
+        return res.status(400).json({ error: 'fromSessionId and message are required' });
+    }
+
+    console.log('[AI Master Send] Request from session:', fromSessionId);
+
+    try {
+        // Find active AI Master session
+        let aiMasterSession = null;
+        for (const [key, session] of ptySessionsMap) {
+            if (session.projectPath && session.projectPath.includes('.claude-code-ui/ai-master')) {
+                if (session.status === SESSION_STATUS.RUNNING || session.status === SESSION_STATUS.WAITING_INPUT) {
+                    aiMasterSession = session;
+                    break;
+                }
+            }
+        }
+
+        // Format the message with sender info
+        const formattedMessage = `**Message from Child Session**
+
+**From Session**: ${fromSessionId}
+**From Project**: ${fromProjectPath || 'Unknown'}
+
+${message}`;
+
+        if (aiMasterSession) {
+            // Send to existing AI Master session
+            console.log('[AI Master Send] Found active session:', aiMasterSession.sessionId);
+
+            const minimalWriter = {
+                send: (data) => {
+                    if (data.type === 'error') {
+                        console.error('[AI Master Send] Error:', data.error);
+                    }
+                },
+                setSessionId: () => {},
+                getSessionId: () => aiMasterSession.sessionId
+            };
+
+            const options = {
+                cwd: aiMasterSession.projectPath,
+                projectPath: aiMasterSession.projectPath,
+                sessionId: aiMasterSession.sessionId,
+                resume: true
+            };
+
+            const markedMessage = AI_MASTER_MESSAGE_MARKER + formattedMessage;
+
+            queryClaudeSDK(markedMessage, options, minimalWriter)
+                .catch(err => console.error('[AI Master Send] Query error:', err));
+
+            res.json({
+                success: true,
+                action: 'sent_to_existing',
+                sessionId: aiMasterSession.sessionId,
+                message: 'Message sent to active AI Master session'
+            });
+        } else if (createIfNotExists) {
+            // Create new AI Master session
+            console.log('[AI Master Send] No active session, creating new one...');
+
+            const minimalWriter = {
+                send: (data) => {
+                    if (data.type === 'error') {
+                        console.error('[AI Master Send] Error:', data.error);
+                    }
+                },
+                setSessionId: () => {},
+                getSessionId: () => null
+            };
+
+            const options = {
+                cwd: AI_MASTER_WORKSPACE,
+                projectPath: AI_MASTER_WORKSPACE,
+                permissionPolicy: { mode: 'auto_safe' }
+            };
+
+            const markedMessage = AI_MASTER_MESSAGE_MARKER + formattedMessage;
+
+            queryClaudeSDK(markedMessage, options, minimalWriter)
+                .catch(err => console.error('[AI Master Send] Query error:', err));
+
+            res.json({
+                success: true,
+                action: 'created_new',
+                message: 'New AI Master session created with message'
+            });
+        } else {
+            res.json({
+                success: false,
+                action: 'no_session',
+                message: 'No active AI Master session found and createIfNotExists is false'
+            });
+        }
+    } catch (error) {
+        console.error('[AI Master Send] Error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
 // Internal: Set session summary (for MCP - child sessions report what they accomplished)
 app.post('/api/internal/sessions/:sessionId/summary', localhostOnly, express.json(), (req, res) => {
     const { sessionId } = req.params;
@@ -2852,11 +2958,19 @@ You are **AI Master**, the **orchestration layer** for Claude Code UI. You coord
 ### Cross-Session Coordination
 | Tool | Description |
 |------|-------------|
-| \`get_pending_reports\` | Get messages from child sessions |
+| \`get_pending_reports\` | Get queued messages from child sessions |
 | \`mark_report_handled\` | Mark a message as handled |
 | \`get_message_stats\` | Get message queue statistics |
 
-**Note**: Child sessions use \`report_to_master\` to send messages (auto-injected into all sessions).
+**Child Session Communication Tools** (available to all sessions):
+| Tool | Use Case |
+|------|----------|
+| \`report_to_master\` | Queue messages for AI Master to read later (progress, status, etc.) |
+| \`send_to_ai_master\` | Send message directly to AI Master for immediate response |
+
+**When to use which**:
+- \`report_to_master\`: Status updates, progress reports, task completion - doesn't need immediate response
+- \`send_to_ai_master\`: Questions, coordination requests, urgent issues - needs AI Master to respond now
 
 ### Task Orchestration
 | Tool | Description |
@@ -2982,6 +3096,27 @@ list_sessions(project_path)
 
 // Check for reports from child sessions
 get_pending_reports()
+\`\`\`
+
+## Handling Incoming Messages
+
+Child sessions can communicate with you in two ways:
+
+### 1. Direct Messages (via \`send_to_ai_master\`)
+These arrive as user messages in your session - just respond naturally.
+
+### 2. Queued Reports (via \`report_to_master\`)
+These are stored in a message queue. **Proactively check the queue** when:
+- User asks about child session status
+- You've delegated tasks and want to check progress
+- You're idle and want to see if any sessions need attention
+
+\`\`\`javascript
+// Check for queued messages
+get_pending_reports()
+
+// After handling a report, mark it as done
+mark_report_handled(message_id, "your_session_id")
 \`\`\`
 
 ## Task Orchestration Framework
