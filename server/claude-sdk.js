@@ -22,6 +22,32 @@ import os from 'os';
 import { CLAUDE_MODELS } from '../shared/modelConstants.js';
 import { evaluator as permissionEvaluator } from './permission-evaluator.js';
 
+/**
+ * Generate a hash from project path for directory naming.
+ * Used to create project-specific storage directories without polluting user projects.
+ * @param {string} projectPath - The project path to hash
+ * @returns {string} - A 12-character hash
+ */
+function getProjectHash(projectPath) {
+  return crypto.createHash('sha256')
+    .update(projectPath)
+    .digest('hex')
+    .substring(0, 12);
+}
+
+/**
+ * Get the centralized storage path for a project.
+ * All UI-related data is stored under {serverCwd}/.claude-code-ui/projects/{hash}/
+ * @param {string} projectPath - The original project path
+ * @param {string} subPath - Optional sub-path within the project storage
+ * @returns {string} - The centralized storage path
+ */
+function getProjectStoragePath(projectPath, subPath = '') {
+  const hash = getProjectHash(projectPath);
+  const basePath = path.join(process.cwd(), '.claude-code-ui', 'projects', hash);
+  return subPath ? path.join(basePath, subPath) : basePath;
+}
+
 // Session tracking: Map of session IDs to active query instances
 const activeSessions = new Map();
 
@@ -83,14 +109,28 @@ class Pushable {
  * Required when using AsyncIterable<SDKUserMessage> as prompt
  * @param {string} text - The user's text message
  * @param {string} sessionId - The session ID
+ * @param {Array} imageContentBlocks - Optional array of image content blocks
  * @returns {Object} SDKUserMessage object
  */
-function textToSDKUserMessage(text, sessionId) {
+function textToSDKUserMessage(text, sessionId, imageContentBlocks = []) {
+  // Build content array: images first, then text
+  const content = [];
+
+  // Add image content blocks if provided
+  if (imageContentBlocks && imageContentBlocks.length > 0) {
+    content.push(...imageContentBlocks);
+  }
+
+  // Add text content
+  if (text) {
+    content.push({ type: 'text', text: text });
+  }
+
   return {
     type: 'user',
     message: {
       role: 'user',
-      content: [{ type: 'text', text: text }],
+      content: content,
     },
     session_id: sessionId,
     parent_tool_use_id: null,
@@ -720,32 +760,34 @@ function extractTokenBudget(resultMessage) {
 
 /**
  * Handles image processing for SDK queries
- * Saves base64 images to PERSISTENT files and returns modified prompt with file paths
- * Images are stored in .claude-code-ui/images/{sessionId}/ for later retrieval
+ * Saves images to persistent storage for history AND returns base64 content blocks for SDK
+ * Images are stored in {serverCwd}/.claude-code-ui/projects/{hash}/images/{sessionId}/ for history
  * @param {string} command - Original user prompt
  * @param {Array} images - Array of image objects with base64 data
- * @param {string} cwd - Working directory for persistent image storage
+ * @param {string} cwd - Working directory (project path) for determining storage location
  * @param {string} sessionId - Session ID for organizing images (optional)
- * @returns {Promise<Object>} {modifiedCommand, imagePaths, imageDir}
+ * @returns {Promise<Object>} {modifiedCommand, imagePaths, imageDir, imageContentBlocks}
  */
 async function handleImages(command, images, cwd, sessionId = null) {
   const imagePaths = [];
+  const imageContentBlocks = []; // Base64 content blocks for SDK
   let imageDir = null;
 
   if (!images || images.length === 0) {
-    return { modifiedCommand: command, imagePaths, imageDir };
+    return { modifiedCommand: command, imagePaths, imageDir, imageContentBlocks };
   }
 
   try {
-    // Create PERSISTENT directory for images in .claude-code-ui/images/
+    // Create PERSISTENT directory for images in centralized storage
     // This ensures images survive session restarts and can be loaded from history
-    const workingDir = cwd || process.cwd();
+    // without polluting the user's project directory
+    const projectPath = cwd || process.cwd();
     const timestamp = Date.now().toString();
     const sessionFolder = sessionId || timestamp;
-    imageDir = path.join(workingDir, '.claude-code-ui', 'images', sessionFolder, timestamp);
+    imageDir = getProjectStoragePath(projectPath, path.join('images', sessionFolder, timestamp));
     await fs.mkdir(imageDir, { recursive: true });
 
-    // Save each image to a persistent file
+    // Process each image
     for (const [index, image] of images.entries()) {
       // Extract base64 data and mime type
       const matches = image.data.match(/^data:([^;]+);base64,(.+)$/);
@@ -759,36 +801,40 @@ async function handleImages(command, images, cwd, sessionId = null) {
       const filename = `image_${index}.${extension}`;
       const filepath = path.join(imageDir, filename);
 
-      // Write base64 data to file
+      // Write base64 data to file for persistent storage (history display)
       await fs.writeFile(filepath, Buffer.from(base64Data, 'base64'));
       imagePaths.push(filepath);
+
+      // Create base64 content block for SDK (no file path needed)
+      imageContentBlocks.push({
+        type: 'image',
+        source: {
+          type: 'base64',
+          media_type: mimeType,
+          data: base64Data
+        }
+      });
     }
 
-    // Include the full image paths in the prompt
-    let modifiedCommand = command;
-    if (imagePaths.length > 0 && command && command.trim()) {
-      const imageNote = `\n\n[Images provided at the following paths:]\n${imagePaths.map((p, i) => `${i + 1}. ${p}`).join('\n')}`;
-      modifiedCommand = command + imageNote;
-    }
-
-    console.log(`Processed ${imagePaths.length} images to persistent directory: ${imageDir}`);
-    return { modifiedCommand, imagePaths, imageDir };
+    // Command stays as-is, images are passed separately via content blocks
+    console.log(`Processed ${imagePaths.length} images: stored to ${imageDir}, passing ${imageContentBlocks.length} base64 blocks to SDK`);
+    return { modifiedCommand: command, imagePaths, imageDir, imageContentBlocks };
   } catch (error) {
     console.error('Error processing images for SDK:', error);
-    return { modifiedCommand: command, imagePaths, imageDir };
+    return { modifiedCommand: command, imagePaths, imageDir, imageContentBlocks };
   }
 }
 
 /**
  * Legacy cleanup function - NO LONGER DELETES FILES
- * Images are now stored persistently in .claude-code-ui/images/
+ * Images are now stored persistently in centralized storage
  * This function is kept for backwards compatibility but is now a no-op
  * @param {Array<string>} imagePaths - Array of image file paths (not deleted)
  * @param {string} imageDir - Image directory path (not deleted)
  */
 async function cleanupTempFiles(imagePaths, imageDir) {
   // NO-OP: Images are now persistent and should NOT be deleted
-  // They are stored in .claude-code-ui/images/ for later retrieval from session history
+  // They are stored in centralized storage for later retrieval from session history
   if (imagePaths && imagePaths.length > 0) {
     console.log(`[Image Storage] Keeping ${imagePaths.length} persistent images in: ${imageDir}`);
   }
@@ -1001,9 +1047,10 @@ async function queryClaudeSDK(command, options = {}, ws) {
       sdkOptions.mcpServers = mcpServers;
     }
 
-    // Handle images - save to persistent files and modify prompt
+    // Handle images - save to persistent files and create base64 content blocks
     const imageResult = await handleImages(command, options.images, options.cwd, options.sessionId);
     const finalCommand = imageResult.modifiedCommand;
+    const imageContentBlocks = imageResult.imageContentBlocks || [];
     // Note: We no longer store these for cleanup since images are now persistent
     // Keep variables for backwards compatibility with session tracking
     tempImagePaths = imageResult.imagePaths;
@@ -1258,7 +1305,8 @@ async function queryClaudeSDK(command, options = {}, ws) {
         }
 
         // Push the new message to the existing input stream (must be SDKUserMessage format)
-        const sdkMessage = textToSDKUserMessage(finalCommand, sessionId);
+        // Note: For subsequent messages, imageContentBlocks will be empty since images are only in first message
+        const sdkMessage = textToSDKUserMessage(finalCommand, sessionId, imageContentBlocks);
         input.push(sdkMessage);
         console.log(`📤 Pushed new SDKUserMessage to persistent Query input stream`);
       } else {
@@ -1268,7 +1316,7 @@ async function queryClaudeSDK(command, options = {}, ws) {
 
         // Push the first message in SDKUserMessage format
         // Note: For new sessions, sessionId might be null - it will be updated when we get the real session_id
-        const sdkMessage = textToSDKUserMessage(finalCommand, sessionId || 'pending');
+        const sdkMessage = textToSDKUserMessage(finalCommand, sessionId || 'pending', imageContentBlocks);
         input.push(sdkMessage);
 
         queryInstance = query({
@@ -1282,10 +1330,37 @@ async function queryClaudeSDK(command, options = {}, ws) {
     } else {
       // Regular non-persistent Query for non-browser MCPs
       console.log('🔍 Creating regular query instance (non-browser MCP)');
-      queryInstance = query({
-        prompt: finalCommand,
-        options: sdkOptions
-      });
+
+      // If we have images, we need to use a message format instead of simple string
+      // The SDK query function accepts either a string or an async generator of messages
+      if (imageContentBlocks.length > 0) {
+        // Build content array with images and text
+        const content = [...imageContentBlocks];
+        if (finalCommand) {
+          content.push({ type: 'text', text: finalCommand });
+        }
+
+        // Create an async generator that yields the message with images
+        async function* messageGenerator() {
+          yield {
+            type: 'user',
+            message: {
+              role: 'user',
+              content: content
+            }
+          };
+        }
+
+        queryInstance = query({
+          prompt: messageGenerator(),
+          options: sdkOptions
+        });
+      } else {
+        queryInstance = query({
+          prompt: finalCommand,
+          options: sdkOptions
+        });
+      }
     }
 
     // Track the query instance for abort capability

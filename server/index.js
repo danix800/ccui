@@ -1648,12 +1648,15 @@ app.get('/api/projects/:projectName/file', authenticateToken, async (req, res) =
         const normalizedRoot = path.resolve(projectRoot) + path.sep;
 
         // Allow access to system temp directories (for screenshots, etc.)
+        // and centralized storage for images and other UI data
+        const centralizedStoragePath = path.join(process.cwd(), '.claude-code-ui', 'projects') + path.sep;
         const allowedTempPaths = [
             '/tmp/',
             '/private/tmp/',
             '/var/folders/',
             os.tmpdir() + path.sep,
             path.join(os.homedir(), '.agent-browser', 'tmp') + path.sep,
+            centralizedStoragePath, // Centralized image storage
         ];
         const isInProjectRoot = resolved.startsWith(normalizedRoot);
         const isInAllowedTemp = allowedTempPaths.some(p => resolved.startsWith(p));
@@ -1698,12 +1701,15 @@ app.get('/api/projects/:projectName/files/content', authenticateToken, async (re
         const normalizedRoot = path.resolve(projectRoot) + path.sep;
 
         // Allow access to system temp directories (for screenshots, etc.)
+        // and centralized storage for images
+        const centralizedStoragePath = path.join(process.cwd(), '.claude-code-ui', 'projects') + path.sep;
         const allowedTempPaths = [
             '/tmp/',
             '/private/tmp/',
             '/var/folders/',
             os.tmpdir() + path.sep,
             path.join(os.homedir(), '.agent-browser', 'tmp') + path.sep,
+            centralizedStoragePath, // Centralized image storage
         ];
         const isInProjectRoot = resolved.startsWith(normalizedRoot);
         const isInAllowedTemp = allowedTempPaths.some(p => resolved.startsWith(p));

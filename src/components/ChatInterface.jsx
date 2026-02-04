@@ -280,7 +280,7 @@ function grantClaudeToolPermission(entry) {
 
 // Lazy-loading image component for images referenced by file path
 // This loads images through the backend API instead of directly from file system
-const LazyImage = ({ imagePath, projectName, alt = 'Image', className = '' }) => {
+const LazyImage = ({ imagePath, projectName, alt = 'Image', className = '', onPreviewImage }) => {
   const [imageUrl, setImageUrl] = React.useState(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState(null);
@@ -356,7 +356,7 @@ const LazyImage = ({ imagePath, projectName, alt = 'Image', className = '' }) =>
       src={imageUrl}
       alt={alt}
       className={`rounded-lg max-w-full h-auto cursor-pointer hover:opacity-90 transition-opacity ${className}`}
-      onClick={() => window.open(imageUrl, '_blank')}
+      onClick={() => onPreviewImage && onPreviewImage({ src: imageUrl, alt })}
     />
   );
 };
@@ -580,7 +580,7 @@ const markdownComponents = {
 };
 
 // Memoized message component to prevent unnecessary re-renders
-const MessageComponent = memo(({ message, index, prevMessage, createDiff, onFileOpen, onShowSettings, onGrantToolPermission, autoExpandTools, showRawParameters, showThinking, selectedProject, provider, onRegisterImage }) => {
+const MessageComponent = memo(({ message, index, prevMessage, createDiff, onFileOpen, onShowSettings, onGrantToolPermission, autoExpandTools, showRawParameters, showThinking, selectedProject, provider, onRegisterImage, onPreviewImage }) => {
   const { t } = useTranslation('chat');
   const isGrouped = prevMessage && prevMessage.type === message.type &&
                    ((prevMessage.type === 'assistant') ||
@@ -671,7 +671,7 @@ const MessageComponent = memo(({ message, index, prevMessage, createDiff, onFile
                       src={img.data}
                       alt={img.name}
                       className="rounded-lg max-w-full h-auto cursor-pointer hover:opacity-90 transition-opacity"
-                      onClick={() => window.open(img.data, '_blank')}
+                      onClick={() => onPreviewImage && onPreviewImage({ src: img.data, alt: img.name })}
                     />
                   ))}
                 </div>
@@ -685,6 +685,25 @@ const MessageComponent = memo(({ message, index, prevMessage, createDiff, onFile
                       imagePath={img.path}
                       projectName={selectedProject.name}
                       alt={img.name}
+                      onPreviewImage={onPreviewImage}
+                    />
+                  ))}
+                </div>
+              )}
+              {/* Display base64 images (from jsonl content blocks) */}
+              {message.base64Images && message.base64Images.length > 0 && (
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  {message.base64Images.map((img, idx) => (
+                    <img
+                      key={idx}
+                      src={`data:${img.mediaType};base64,${img.data}`}
+                      alt={`Image ${idx + 1}`}
+                      className="max-w-full rounded-lg border border-gray-700 cursor-pointer hover:opacity-90 transition-opacity"
+                      style={{ maxHeight: '300px', objectFit: 'contain' }}
+                      onClick={() => onPreviewImage && onPreviewImage({
+                        src: `data:${img.mediaType};base64,${img.data}`,
+                        alt: `Image ${idx + 1}`
+                      })}
                     />
                   ))}
                 </div>
@@ -2082,6 +2101,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   const [chatMessages, setChatMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [currentSessionId, setCurrentSessionId] = useState(selectedSession?.id || null);
+  // Global image preview state for unified preview experience
+  const [globalPreviewImage, setGlobalPreviewImage] = useState(null); // { src: string, alt?: string }
   // Track whether we've done the initial message load for this component instance
   // This handles the case where selectedSession is passed during initial render,
   // so currentSessionId is already set but messages haven't been loaded yet
@@ -2185,6 +2206,19 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   useEffect(() => {
     imagePathsRef.current = [];
   }, [selectedSession?.id]);
+
+  // Handle Escape key for global image preview modal
+  useEffect(() => {
+    if (globalPreviewImage) {
+      const handleKeyDown = (e) => {
+        if (e.key === 'Escape') {
+          setGlobalPreviewImage(null);
+        }
+      };
+      document.addEventListener('keydown', handleKeyDown);
+      return () => document.removeEventListener('keydown', handleKeyDown);
+    }
+  }, [globalPreviewImage]);
 
   // Get all registered image paths
   const getImagePaths = useCallback(() => {
@@ -3075,15 +3109,28 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         if (Array.isArray(msg.message.content)) {
           // Handle array content, but skip tool results (they're attached to tool uses)
           const textParts = [];
+          const imageParts = []; // Collect base64 images from content
 
           for (const part of msg.message.content) {
             if (part.type === 'text') {
               textParts.push(decodeHtmlEntities(part.text));
+            } else if (part.type === 'image' && part.source?.type === 'base64') {
+              // Handle base64 image content blocks
+              imageParts.push({
+                type: 'base64',
+                mediaType: part.source.media_type,
+                data: part.source.data
+              });
             }
             // Skip tool_result parts - they're handled in the first pass
           }
 
           content = textParts.join('\n');
+
+          // Store images for later use
+          if (imageParts.length > 0) {
+            msg._extractedBase64Images = imageParts;
+          }
         } else if (typeof msg.message.content === 'string') {
           content = decodeHtmlEntities(msg.message.content);
         } else {
@@ -3161,7 +3208,9 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
             skillName: skillName,
             isFromAIMaster: isFromAIMaster,
             // Include extracted image paths for lazy loading
-            imagePaths: extractedImages.length > 0 ? extractedImages : undefined
+            imagePaths: extractedImages.length > 0 ? extractedImages : undefined,
+            // Include base64 images extracted from content blocks
+            base64Images: msg._extractedBase64Images || undefined
           });
         }
       }
@@ -6095,6 +6144,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
                   selectedProject={selectedProject}
                   provider={provider}
                   onRegisterImage={registerImagePath}
+                  onPreviewImage={setGlobalPreviewImage}
                 />
               );
             })}
@@ -6775,6 +6825,38 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         </form>
       </div>
     </div>
+
+    {/* Global image preview modal - unified style with ImageViewer */}
+    {globalPreviewImage && (
+      <div
+        className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+        onClick={() => setGlobalPreviewImage(null)}
+      >
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-4xl max-h-[90vh] w-full mx-4 overflow-hidden relative" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center justify-between p-4 border-b">
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white truncate">
+              {globalPreviewImage.alt || 'Image preview'}
+            </h3>
+            <button
+              onClick={() => setGlobalPreviewImage(null)}
+              className="h-8 w-8 p-0 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center justify-center"
+              title="Close (Esc)"
+            >
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          <div className="p-4 flex justify-center items-center bg-gray-50 dark:bg-gray-900 min-h-[400px]">
+            <img
+              src={globalPreviewImage.src}
+              alt={globalPreviewImage.alt || 'Image preview'}
+              className="max-w-full max-h-[70vh] object-contain rounded-lg shadow-md"
+            />
+          </div>
+        </div>
+      </div>
+    )}
     </>
   );
 }
