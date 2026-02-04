@@ -1183,14 +1183,14 @@ app.delete('/api/internal/projects/:projectName', localhostOnly, async (req, res
 
 // Internal: Add a project (for MCP)
 app.post('/api/internal/projects/add', localhostOnly, express.json(), async (req, res) => {
-    const { path: projectPath } = req.body;
+    const { path: projectPath, displayName } = req.body;
 
     if (!projectPath) {
         return res.status(400).json({ error: 'Project path is required' });
     }
 
     try {
-        const project = await addProjectManually(projectPath.trim());
+        const project = await addProjectManually(projectPath.trim(), displayName);
         res.json({
             success: true,
             projectName: project.name,
