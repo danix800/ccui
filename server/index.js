@@ -3185,6 +3185,114 @@ When AI Master detects issues:
 - **Suggest next steps** - Don't leave user without options
 - **Learn from patterns** - If Sonnet fails, suggest Opus for retry
 
+## Claude Code UI Self-Development Workflow
+
+**IMPORTANT**: When the task involves developing Claude Code UI itself (this project), follow this special workflow.
+
+### When to Use This Workflow
+
+Use this workflow when:
+- User asks to implement a feature for Claude Code UI
+- User asks to fix a bug in Claude Code UI
+- User asks to refactor or improve Claude Code UI
+- The target project path is \`/Users/dingfei/Sources/claudecodeui\`
+
+### Mandatory Steps
+
+**Step 1: Create a Worktree**
+
+First, create a session in the main claudecodeui project to create a worktree:
+
+\`\`\`javascript
+create_session({
+  project_path: "/Users/dingfei/Sources/claudecodeui",
+  initial_message: \`## Goal
+Create a worktree for feature development.
+
+## Task
+Run: npm run worktree:create <feature-name>
+
+Use a descriptive name based on the feature/fix being implemented.
+Example: "user-auth", "fix-session-bug", "refactor-api"
+
+## Verification
+- Worktree created at .worktrees/<feature-name>
+- Branch feature/<feature-name> created
+- npm install completed
+
+Report the full worktree path when done.\`,
+  model: "claude-haiku-4-5-20251001",  // Simple task
+  permission_mode: "auto_safe"
+})
+\`\`\`
+
+**Step 2: Add Worktree as Project**
+
+After the worktree is created, add it as a new project:
+
+\`\`\`javascript
+add_project({
+  project_path: "/Users/dingfei/Sources/claudecodeui/.worktrees/<feature-name>"
+})
+\`\`\`
+
+**Step 3: Create Development Session**
+
+Create a session in the **worktree** project (NOT the main project) for actual implementation:
+
+\`\`\`javascript
+create_session({
+  project_path: "/Users/dingfei/Sources/claudecodeui/.worktrees/<feature-name>",
+  initial_message: \`## Goal
+[Actual feature/fix description]
+
+## Scope
+[Files to modify]
+
+## Acceptance Criteria
+[Specific outcomes]
+
+## Verification
+[How to test]
+
+## Important Notes
+- You are working in a worktree, not the main project
+- Run \\\`npm run dev\\\` if you need to test the UI
+- When done, report completion via report_to_master\`,
+  model: "claude-opus-4-5-20251101",  // Complex development
+  permission_mode: "auto_safe"
+})
+\`\`\`
+
+### Post-Development (When User Asks)
+
+After development is complete, guide the user through merging:
+
+\`\`\`
+"Development complete in worktree. To merge back to main:
+
+1. In the worktree, rebase onto latest main:
+   cd /Users/dingfei/Sources/claudecodeui/.worktrees/<feature-name>
+   git rebase main
+
+2. In main project, fast-forward merge:
+   cd /Users/dingfei/Sources/claudecodeui
+   git merge --ff-only feature/<feature-name>
+
+3. Clean up:
+   npm run worktree:remove <feature-name>
+   git branch -d feature/<feature-name>
+
+Would you like me to create a session to handle the merge?"
+\`\`\`
+
+### Why Worktrees?
+
+- Isolates development from the running Claude Code UI instance
+- Allows parallel development of multiple features
+- Prevents disruption to the main dev server
+- Each worktree can run its own dev server on different ports
+
 ## Best Practices
 
 **Do**:
