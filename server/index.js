@@ -666,87 +666,6 @@ app.get('/api/internal/sessions/request/:requestId', localhostOnly, (req, res) =
 // Master Messages API - Cross-session coordination
 // ============================================================================
 
-/**
- * Create a new AI Master session to handle incoming reports.
- * This creates a dedicated session instead of interrupting existing ones.
- */
-async function notifyAIMasterOfNewReport(messageId, fromSessionId, fromProjectPath, type, summary, priority, details) {
-    // Format the notification message
-    const priorityEmoji = {
-        'urgent': '🚨',
-        'high': '🔴',
-        'normal': '🟡',
-        'low': '🟢'
-    }[priority] || '🟡';
-
-    const typeLabel = {
-        'issue_found': 'Issue Found',
-        'help_needed': 'Help Needed',
-        'task_completed': 'Task Completed',
-        'progress': 'Progress Update',
-        'status_update': 'Status Update',
-        'coordination_request': 'Coordination Request'
-    }[type] || type;
-
-    let taskMessage = `${priorityEmoji} **Incoming Report from Child Session** (Message ID: ${messageId})
-
-**Type**: ${typeLabel}
-**Priority**: ${priority || 'normal'}
-**From Session**: ${fromSessionId}
-**From Project**: ${fromProjectPath}
-
-**Summary**: ${summary}`;
-
-    // Add details if present
-    if (details) {
-        const detailsStr = typeof details === 'object' ? JSON.stringify(details, null, 2) : details;
-        if (detailsStr.length < 500) {
-            taskMessage += `\n\n**Details**:\n\`\`\`json\n${detailsStr}\n\`\`\``;
-        } else {
-            taskMessage += `\n\n**Details**: (use \`get_pending_reports\` to see full details)`;
-        }
-    }
-
-    taskMessage += `\n\nPlease review this report and take appropriate action:
-1. Analyze the request and determine the best course of action
-2. If implementation is needed, create a session in the appropriate project
-3. Use \`mark_report_handled\` with message ID ${messageId} when done`;
-
-    // Create a new AI Master session to handle this report
-    try {
-        console.log('[Master Messages] Creating new AI Master session to handle report...');
-
-        // Create a minimal writer for the SDK call
-        const minimalWriter = {
-            send: (data) => {
-                if (data.type === 'error') {
-                    console.error('[Master Messages] Session error:', data.error);
-                }
-            },
-            setSessionId: () => {},
-            getSessionId: () => null
-        };
-
-        // Build options for new session
-        const options = {
-            cwd: AI_MASTER_WORKSPACE,
-            projectPath: AI_MASTER_WORKSPACE,
-            permissionPolicy: { mode: 'auto_safe' }
-        };
-
-        // Add AI Master marker and send the message
-        const markedMessage = AI_MASTER_MESSAGE_MARKER + taskMessage;
-
-        // Start the query in the background (don't await)
-        queryClaudeSDK(markedMessage, options, minimalWriter)
-            .catch(err => console.error('[Master Messages] Failed to create handler session:', err.message));
-
-        console.log('[Master Messages] AI Master handler session created for report', messageId);
-    } catch (error) {
-        console.error('[Master Messages] Failed to create AI Master session:', error.message);
-    }
-}
-
 // Internal: Create a message to AI Master (for child sessions to report issues)
 app.post('/api/internal/master/messages', localhostOnly, express.json(), async (req, res) => {
     const { fromSessionId, fromProjectPath, type, summary, priority, details, suggestedTarget } = req.body;
@@ -763,10 +682,6 @@ app.post('/api/internal/master/messages', localhostOnly, express.json(), async (
             details,
             suggestedTarget
         });
-
-        // Auto-notify AI Master if there's an active session
-        notifyAIMasterOfNewReport(result.id, fromSessionId, fromProjectPath, type, summary, priority, details)
-            .catch(err => console.error('[Master Messages] Auto-notify failed:', err.message));
 
         res.json({
             success: true,
