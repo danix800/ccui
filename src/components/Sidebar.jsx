@@ -1,12 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import ReactDOM from 'react-dom';
 import { ScrollArea } from './ui/scroll-area';
-import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Input } from './ui/input';
 import { useTranslation } from 'react-i18next';
 
-import { FolderOpen, Folder, Plus, MessageSquare, Clock, ChevronDown, ChevronRight, Edit3, Check, X, Trash2, Settings, FolderPlus, RefreshCw, Sparkles, Edit2, Star, Search, AlertTriangle, Brain } from 'lucide-react';
 import { cn } from '../lib/utils';
 import ClaudeLogo from './ClaudeLogo';
 import CursorLogo from './CursorLogo.jsx';
@@ -29,6 +27,9 @@ import VersionUpdateNotification from './sidebar/VersionUpdateNotification';
 import ProjectItem from './sidebar/ProjectItem';
 import SidebarHeader from './sidebar/SidebarHeader';
 import SidebarSettings from './sidebar/SidebarSettings';
+import ActionButtons from './sidebar/ActionButtons';
+import LoadingState from './sidebar/LoadingState';
+import EmptyStates from './sidebar/EmptyStates';
 
 // AI Master 项目路径标识
 const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
@@ -768,39 +769,14 @@ function Sidebar({
       />
 
       {/* Action Buttons - Desktop only - Always show when not loading */}
-      {!isLoading && !isMobile && (
-        <div className="px-3 md:px-4 py-2 border-b border-border">
-          <div className="flex gap-2">
-            <Button
-              variant="default"
-              size="sm"
-              className="flex-1 h-8 text-xs bg-primary hover:bg-primary/90 transition-all duration-200"
-              onClick={() => setShowNewProject(true)}
-              title={t('tooltips.createProject')}
-            >
-              <FolderPlus className="w-3.5 h-3.5 mr-1.5" />
-              {t('projects.newProject')}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 w-8 px-0 hover:bg-accent transition-colors duration-200 group"
-              onClick={async () => {
-                setIsRefreshing(true);
-                try {
-                  await onRefresh();
-                } finally {
-                  setIsRefreshing(false);
-                }
-              }}
-              disabled={isRefreshing}
-              title={t('tooltips.refresh')}
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''} group-hover:rotate-180 transition-transform duration-300`} />
-            </Button>
-          </div>
-        </div>
-      )}
+      <ActionButtons
+        isLoading={isLoading}
+        isMobile={isMobile}
+        onRefresh={onRefresh}
+        setShowNewProject={setShowNewProject}
+        isRefreshing={isRefreshing}
+        setIsRefreshing={setIsRefreshing}
+      />
 
       {/* Search Filter - Only show when there are projects */}
       {projects.length > 0 && !isLoading && (
@@ -811,57 +787,11 @@ function Sidebar({
       <ScrollArea className="flex-1 md:px-2 md:py-3 overflow-y-auto overscroll-contain">
         <div className="md:space-y-1 pb-safe-area-inset-bottom">
           {isLoading ? (
-            <div className="text-center py-12 md:py-8 px-4">
-              <div className="w-12 h-12 bg-muted rounded-lg flex items-center justify-center mx-auto mb-4 md:mb-3">
-                <div className="w-6 h-6 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
-              </div>
-              <h3 className="text-base font-medium text-foreground mb-2 md:mb-1">{t('projects.loadingProjects')}</h3>
-              <p className="text-sm text-muted-foreground">
-                {t('projects.fetchingProjects')}
-              </p>
-              {loadingProgress && loadingProgress.total > 0 ? (
-                <div className="space-y-2">
-                  <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
-                    <div
-                      className="bg-primary h-full transition-all duration-300 ease-out"
-                      style={{ width: `${(loadingProgress.current / loadingProgress.total) * 100}%` }}
-                    />
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    {loadingProgress.current}/{loadingProgress.total} {t('projects.projects')}
-                  </p>
-                  {loadingProgress.currentProject && (
-                    <p className="text-xs text-muted-foreground/70 truncate max-w-[200px] mx-auto" title={loadingProgress.currentProject}>
-                      {loadingProgress.currentProject.split('-').slice(-2).join('/')}
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {t('projects.fetchingProjects')}
-                </p>
-              )}
-            </div>
+            <LoadingState loadingProgress={loadingProgress} />
           ) : projects.length === 0 ? (
-            <div className="text-center py-12 md:py-8 px-4">
-              <div className="w-12 h-12 bg-muted rounded-lg flex items-center justify-center mx-auto mb-4 md:mb-3">
-                <Folder className="w-6 h-6 text-muted-foreground" />
-              </div>
-              <h3 className="text-base font-medium text-foreground mb-2 md:mb-1">{t('projects.noProjects')}</h3>
-              <p className="text-sm text-muted-foreground">
-                {t('projects.runClaudeCli')}
-              </p>
-            </div>
+            <EmptyStates type="no-projects" />
           ) : filteredProjects.length === 0 ? (
-            <div className="text-center py-12 md:py-8 px-4">
-              <div className="w-12 h-12 bg-muted rounded-lg flex items-center justify-center mx-auto mb-4 md:mb-3">
-                <Search className="w-6 h-6 text-muted-foreground" />
-              </div>
-              <h3 className="text-base font-medium text-foreground mb-2 md:mb-1">{t('projects.noMatchingProjects')}</h3>
-              <p className="text-sm text-muted-foreground">
-                {t('projects.tryDifferentSearch')}
-              </p>
-            </div>
+            <EmptyStates type="no-matching" />
           ) : (
             filteredProjects.map((project) => {
               const isExpanded = expandedProjects.has(project.name);
