@@ -3,8 +3,8 @@ const WebSocket = require('ws');
 
 // Test configuration
 const TEST_CONFIG = {
-  BASE_URL: 'http://localhost:3003',
-  WS_URL: 'ws://localhost:3003',
+  BASE_URL: 'http://localhost:3002',
+  WS_URL: 'ws://localhost:3002',
   TEST_USER: {
     username: 'test',
     password: 'test1234'
