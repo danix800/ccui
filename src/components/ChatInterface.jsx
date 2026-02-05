@@ -28,6 +28,7 @@ import CodexLogo from './CodexLogo.jsx';
 import NextTaskBanner from './NextTaskBanner.jsx';
 import MessageComponent from './chat/MessageComponent';
 import ChatInput from './chat/ChatInput.jsx';
+import PermissionBanner from './chat/PermissionBanner.jsx';
 import { useTasksSettings } from '../contexts/TasksSettingsContext';
 import { useTranslation } from 'react-i18next';
 import LazyImage from './shared/LazyImage.jsx';
@@ -201,6 +202,7 @@ function getClaudeSettings() {
   }
 }
 
+// These functions are still used by getClaudePermissionSuggestion in ChatInterface
 function buildClaudeToolPermissionEntry(toolName, toolInput) {
   if (!toolName) return null;
   if (toolName !== 'Bash') return toolName;
@@ -261,6 +263,8 @@ function getClaudePermissionSuggestion(message, provider) {
   return { toolName, entry, isAllowed };
 }
 
+// Moved to PermissionBanner component:
+/*
 function grantClaudeToolPermission(entry) {
   if (!entry) return { success: false };
 
@@ -278,6 +282,7 @@ function grantClaudeToolPermission(entry) {
   safeLocalStorage.setItem(CLAUDE_SETTINGS_KEY, JSON.stringify(updatedSettings));
   return { success: true, alreadyAllowed, updatedSettings };
 }
+*/
 
 // Lazy-loading image component for images referenced by file path
 // This loads images through the backend API instead of directly from file system
@@ -3768,12 +3773,15 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   }, [input, isLoading, selectedProject, attachedImages, currentSessionId, selectedSession, provider, permissionMode, onSessionActive, cursorModel, claudeModel, codexModel, sendMessage, setInput, setAttachedImages, setUploadingImages, setImageErrors, setIsTextareaExpanded, textareaRef, setChatMessages, setIsLoading, setCanAbortSession, setClaudeStatus, setIsUserScrolledUp, scrollToBottom, thinkingMode]);
   */
 
+  // Moved to PermissionBanner component:
+  /*
   const handleGrantToolPermission = useCallback((suggestion) => {
     if (!suggestion || provider !== 'claude') {
       return { success: false };
     }
     return grantClaudeToolPermission(suggestion.entry);
   }, [provider]);
+  */
 
   // Send a UI decision back to the server (single or batched request IDs).
   // This does not validate tool inputs or permissions; the backend enforces rules.
@@ -4658,115 +4666,15 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
               </div>
         {/* Permission Mode Selector with scroll to bottom button - Above input, clickable for mobile */}
         <div ref={inputContainerRef} className="max-w-4xl mx-auto mb-3">
-          {(() => {
-            // Filter permission requests to only show those for the current session
-            const currentViewSessionId = selectedSession?.id || currentSessionId;
-            const pendingSessionId = pendingViewSessionRef.current?.sessionId;
-            const currentSessionRequests = pendingPermissionRequests.filter(req =>
-              req.sessionId === currentViewSessionId ||
-              (!req.sessionId && !currentViewSessionId) ||
-              // Also show unscoped (sessionId=null) permission requests when we're actively loading
-              // This handles the race condition where permission request arrives before session ID is captured
-              (!req.sessionId && isLoading) ||
-              // Also show permission requests for the pending session (race condition: sessionId captured
-              // in pendingViewSessionRef but React state currentSessionId hasn't updated yet)
-              (pendingSessionId && req.sessionId === pendingSessionId)
-            );
-            return currentSessionRequests.length > 0 && (
-            // Permission banner for tool approvals. This renders the input, allows
-            // "allow once" or "allow & remember", and supports batching similar requests.
-            // It does not persist permissions by itself; persistence is handled by
-            // the existing localStorage-based settings helpers, introduced to surface
-            // approvals before tool execution resumes.
-            <div className="mb-3 space-y-2">
-              {currentSessionRequests.map((request) => {
-                const rawInput = formatToolInputForDisplay(request.input);
-                const permissionEntry = buildClaudeToolPermissionEntry(request.toolName, rawInput);
-                const settings = getClaudeSettings();
-                const alreadyAllowed = permissionEntry
-                  ? settings.allowedTools.includes(permissionEntry)
-                  : false;
-                const rememberLabel = alreadyAllowed ? 'Allow (saved)' : 'Allow & remember';
-                // Group pending prompts that resolve to the same allow rule so
-                // a single "Allow & remember" can clear them in one click.
-                // This does not attempt fuzzy matching; it only batches identical rules.
-                const matchingRequestIds = permissionEntry
-                  ? currentSessionRequests
-                    .filter(item => buildClaudeToolPermissionEntry(item.toolName, formatToolInputForDisplay(item.input)) === permissionEntry)
-                    .map(item => item.requestId)
-                  : [request.requestId];
-
-                return (
-                  <div
-                    key={request.requestId}
-                    className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-3 shadow-sm"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <div className="text-sm font-semibold text-amber-900 dark:text-amber-100">
-                          Permission required
-                        </div>
-                        <div className="text-xs text-amber-800 dark:text-amber-200">
-                          Tool: <span className="font-mono">{request.toolName}</span>
-                        </div>
-                      </div>
-                      {permissionEntry && (
-                        <div className="text-xs text-amber-700 dark:text-amber-300">
-                          Allow rule: <span className="font-mono">{permissionEntry}</span>
-                        </div>
-                      )}
-                    </div>
-
-                    {rawInput && (
-                      <details className="mt-2">
-                        <summary className="cursor-pointer text-xs text-amber-800 dark:text-amber-200 hover:text-amber-900 dark:hover:text-amber-100">
-                          View tool input
-                        </summary>
-                        <pre className="mt-2 max-h-40 overflow-auto rounded-md bg-white/80 dark:bg-gray-900/60 border border-amber-200/60 dark:border-amber-800/60 p-2 text-xs text-amber-900 dark:text-amber-100 whitespace-pre-wrap">
-                          {rawInput}
-                        </pre>
-                      </details>
-                    )}
-
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handlePermissionDecision(request.requestId, { allow: true })}
-                        className="inline-flex items-center gap-2 rounded-md bg-amber-600 text-white text-xs font-medium px-3 py-1.5 hover:bg-amber-700 transition-colors"
-                      >
-                        Allow once
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (permissionEntry && !alreadyAllowed) {
-                            handleGrantToolPermission({ entry: permissionEntry, toolName: request.toolName });
-                          }
-                          handlePermissionDecision(matchingRequestIds, { allow: true, rememberEntry: permissionEntry });
-                        }}
-                        className={`inline-flex items-center gap-2 rounded-md text-xs font-medium px-3 py-1.5 border transition-colors ${
-                          permissionEntry
-                            ? 'border-amber-300 text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:text-amber-100 dark:hover:bg-amber-900/30'
-                            : 'border-gray-300 text-gray-400 cursor-not-allowed'
-                        }`}
-                        disabled={!permissionEntry}
-                      >
-                        {rememberLabel}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handlePermissionDecision(request.requestId, { allow: false, message: 'User denied tool use' })}
-                        className="inline-flex items-center gap-2 rounded-md text-xs font-medium px-3 py-1.5 border border-red-300 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-200 dark:hover:bg-red-900/30 transition-colors"
-                      >
-                        Deny
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          );
-          })()}
+          <PermissionBanner
+            pendingPermissionRequests={pendingPermissionRequests}
+            currentSessionId={currentSessionId}
+            selectedSession={selectedSession}
+            isLoading={isLoading}
+            pendingViewSessionRef={pendingViewSessionRef}
+            handlePermissionDecision={handlePermissionDecision}
+            provider={provider}
+          />
 
           {/* Mode selector row - hidden when loading or session is idle (controls shown in status bar) */}
           {!isLoading && !((currentSessionId || selectedSession?.id) && chatMessages.length > 0) && (
