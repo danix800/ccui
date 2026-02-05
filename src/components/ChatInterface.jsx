@@ -29,6 +29,7 @@ import NextTaskBanner from './NextTaskBanner.jsx';
 import MessageComponent from './chat/MessageComponent';
 import ChatInput from './chat/ChatInput.jsx';
 import PermissionBanner from './chat/PermissionBanner.jsx';
+import ProviderSelector from './chat/ProviderSelector.jsx';
 import { useTasksSettings } from '../contexts/TasksSettingsContext';
 import { useTranslation } from 'react-i18next';
 import LazyImage from './shared/LazyImage.jsx';
