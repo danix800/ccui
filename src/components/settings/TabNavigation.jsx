@@ -1,0 +1,52 @@
+import { GitBranch, Key } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+
+function TabNavigation({ activeTab, setActiveTab }) {
+  const { t } = useTranslation('settings');
+
+  const tabs = [
+    { id: 'agents', label: t('mainTabs.agents') },
+    { id: 'appearance', label: t('mainTabs.appearance') },
+    {
+      id: 'git',
+      label: (
+        <>
+          <GitBranch className="w-4 h-4 inline mr-2" />
+          {t('mainTabs.git')}
+        </>
+      )
+    },
+    {
+      id: 'api',
+      label: (
+        <>
+          <Key className="w-4 h-4 inline mr-2" />
+          {t('mainTabs.apiTokens')}
+        </>
+      )
+    },
+    { id: 'tasks', label: t('mainTabs.tasks') }
+  ];
+
+  return (
+    <div className="border-b border-border">
+      <div className="flex px-4 md:px-6">
+        {tabs.map(tab => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
+              activeTab === tab.id
+                ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default TabNavigation;
