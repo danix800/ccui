@@ -79,6 +79,11 @@ export const api = {
     authenticatedFetch(`/api/projects/${projectName}/sessions/${sessionId}`, {
       method: 'DELETE',
     }),
+  updateSessionSummary: (projectName, sessionId, summary) =>
+    authenticatedFetch(`/api/projects/${projectName}/sessions/${sessionId}/summary`, {
+      method: 'PUT',
+      body: JSON.stringify({ summary }),
+    }),
   deleteAllSessions: (projectName) =>
     authenticatedFetch(`/api/projects/${projectName}/sessions`, {
       method: 'DELETE',

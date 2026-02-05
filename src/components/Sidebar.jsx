@@ -512,9 +512,29 @@ function Sidebar({
     } catch (error) {
       console.error('Error renaming project:', error);
     }
-    
+
     setEditingProject(null);
     setEditingName('');
+  };
+
+  const updateSessionSummary = async (projectName, sessionId, newSummary) => {
+    try {
+      const response = await api.updateSessionSummary(projectName, sessionId, newSummary);
+
+      if (response.ok) {
+        // Refresh projects to get updated session data
+        if (window.refreshProjects) {
+          window.refreshProjects();
+        }
+      } else {
+        console.error('Failed to update session summary');
+      }
+    } catch (error) {
+      console.error('Error updating session summary:', error);
+    }
+
+    setEditingSession(null);
+    setEditingSessionName('');
   };
 
   const showDeleteSessionConfirmation = (projectName, sessionId, sessionTitle, provider = 'claude') => {
