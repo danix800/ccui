@@ -21,13 +21,13 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
-import { useDropzone } from 'react-dropzone';
 import TodoList from './TodoList';
 import ClaudeLogo from './ClaudeLogo.jsx';
 import CursorLogo from './CursorLogo.jsx';
 import CodexLogo from './CodexLogo.jsx';
 import NextTaskBanner from './NextTaskBanner.jsx';
 import MessageComponent from './chat/MessageComponent';
+import ChatInput from './chat/ChatInput.jsx';
 import { useTasksSettings } from '../contexts/TasksSettingsContext';
 import { useTranslation } from 'react-i18next';
 import LazyImage from './shared/LazyImage.jsx';
@@ -37,11 +37,9 @@ import ImageAttachment from './chat/ImageAttachment.jsx';
 
 import ClaudeStatus from './ClaudeStatus';
 import TokenUsagePie from './TokenUsagePie';
-import { MicButton } from './MicButton.jsx';
 import { api, authenticatedFetch } from '../utils/api';
 import ThinkingModeSelector, { thinkingModes } from './ThinkingModeSelector.jsx';
 import Fuse from 'fuse.js';
-import CommandMenu from './CommandMenu';
 import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS } from '../../shared/modelConstants';
 
 import { safeJsonParse } from '../lib/utils.js';
@@ -363,15 +361,17 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   // These are not persisted and do not survive a page refresh; introduced so
   // the UI can present pending approvals while the SDK waits.
   const [pendingPermissionRequests, setPendingPermissionRequests] = useState([]);
-  const [attachedImages, setAttachedImages] = useState([]);
-  const [uploadingImages, setUploadingImages] = useState(new Map());
-  const [imageErrors, setImageErrors] = useState(new Map());
+  // Moved to ChatInput component:
+  // const [attachedImages, setAttachedImages] = useState([]);
+  // const [uploadingImages, setUploadingImages] = useState(new Map());
+  // const [imageErrors, setImageErrors] = useState(new Map());
   const messagesEndRef = useRef(null);
   // Track the number of processed WebSocket messages to handle batched updates
   const processedMessagesCountRef = useRef(0);
-  const textareaRef = useRef(null);
+  // Moved to ChatInput component:
+  // const textareaRef = useRef(null);
   const inputContainerRef = useRef(null);
-  const inputHighlightRef = useRef(null);
+  // const inputHighlightRef = useRef(null);
   const scrollContainerRef = useRef(null);
   const isLoadingSessionRef = useRef(false); // Track session loading to prevent multiple scrolls
   const loadingTargetSessionIdRef = useRef(null); // Track which session ID we're loading to prevent stale updates
@@ -384,28 +384,32 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   // Track the session that this view expects when starting a brand‑new chat
   // (prevents background sessions from streaming into a different view).
   const pendingViewSessionRef = useRef(null);
-  const commandQueryTimerRef = useRef(null);
-  const [debouncedInput, setDebouncedInput] = useState('');
-  const [showFileDropdown, setShowFileDropdown] = useState(false);
-  const [fileList, setFileList] = useState([]);
-  const [fileMentions, setFileMentions] = useState([]);
-  const [filteredFiles, setFilteredFiles] = useState([]);
-  const [selectedFileIndex, setSelectedFileIndex] = useState(-1);
+  // Moved to ChatInput component:
+  // const commandQueryTimerRef = useRef(null);
+  // const [debouncedInput, setDebouncedInput] = useState('');
+  // const [showFileDropdown, setShowFileDropdown] = useState(false);
+  // const [fileList, setFileList] = useState([]);
+  // const [fileMentions, setFileMentions] = useState([]);
+  // const [filteredFiles, setFilteredFiles] = useState([]);
+  // const [selectedFileIndex, setSelectedFileIndex] = useState(-1);
   const [cursorPosition, setCursorPosition] = useState(0);
-  const [atSymbolPosition, setAtSymbolPosition] = useState(-1);
+  // Moved to ChatInput component:
+  // const [atSymbolPosition, setAtSymbolPosition] = useState(-1);
   const [canAbortSession, setCanAbortSession] = useState(false);
   const currentUserMessageIndexRef = useRef(-1); // Track current position in user message navigation (use ref to avoid re-renders)
   const isNavigatingRef = useRef(false); // Flag to prevent scroll handler from triggering during programmatic navigation
   const [isUserScrolledUp, setIsUserScrolledUp] = useState(false);
   const scrollPositionRef = useRef({ height: 0, top: 0 });
-  const [showCommandMenu, setShowCommandMenu] = useState(false);
-  const [slashCommands, setSlashCommands] = useState([]);
-  const [filteredCommands, setFilteredCommands] = useState([]);
-  const [commandQuery, setCommandQuery] = useState('');
+  // Moved to ChatInput component:
+  // const [showCommandMenu, setShowCommandMenu] = useState(false);
+  // const [slashCommands, setSlashCommands] = useState([]);
+  // const [filteredCommands, setFilteredCommands] = useState([]);
+  // Moved to ChatInput component:
+  // const [commandQuery, setCommandQuery] = useState('');
   const [isTextareaExpanded, setIsTextareaExpanded] = useState(false);
   const [tokenBudget, setTokenBudget] = useState(null);
-  const [selectedCommandIndex, setSelectedCommandIndex] = useState(-1);
-  const [slashPosition, setSlashPosition] = useState(-1);
+  // const [selectedCommandIndex, setSelectedCommandIndex] = useState(-1);
+  // const [slashPosition, setSlashPosition] = useState(-1);
   const [visibleMessageCount, setVisibleMessageCount] = useState(100);
   const [claudeStatus, setClaudeStatus] = useState(null);
   const [thinkingMode, setThinkingMode] = useState('none');
@@ -789,8 +793,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     }
   }, [onFileOpen, onShowSettings]);
 
-  // Ref to store handleSubmit so we can call it from handleCustomCommand
-  const handleSubmitRef = useRef(null);
+  // Moved to ChatInput component:
+  // const handleSubmitRef = useRef(null);
 
   // Handle custom command execution
   const handleCustomCommand = useCallback(async (result, args) => {
@@ -815,6 +819,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     setInput(content);
 
     // Wait for state to update, then directly call handleSubmit
+    // Moved to ChatInput - need to refactor command handling
+    /*
     setTimeout(() => {
       if (handleSubmitRef.current) {
         // Create a fake event to pass to handleSubmit
@@ -822,6 +828,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         handleSubmitRef.current(fakeEvent);
       }
     }, 50);
+    */
   }, []);
   const executeCommand = useCallback(async (command) => {
     if (!command || !selectedProject) return;
@@ -3293,6 +3300,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
 
   const fileMentionSet = useMemo(() => new Set(sortedFileMentions), [sortedFileMentions]);
 
+  // Moved to ChatInput component:
+  /*
   const renderInputWithMentions = useCallback((text) => {
     if (!text) return '';
     if (!fileMentionRegex) return text;
@@ -3310,6 +3319,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       )
     ));
   }, [fileMentionRegex, fileMentionSet]);
+  */
 
   // Debounced input handling
   useEffect(() => {
@@ -3475,6 +3485,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     fetchInitialTokenUsage();
   }, [selectedSession?.id, selectedSession?.__provider, selectedProject?.path]);
 
+  // Moved to ChatInput component:
+  /*
   const handleTranscript = useCallback((text) => {
     if (text.trim()) {
       setInput(prevInput => {
@@ -3497,6 +3509,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       });
     }
   }, []);
+  */
 
   // Load earlier messages by increasing the visible message count
   const loadEarlierMessages = useCallback(() => {
@@ -3504,6 +3517,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   }, []);
 
   // Handle image files from drag & drop or file picker
+  // Moved to ChatInput component:
+  /*
   const handleImageFiles = useCallback((files) => {
     const validFiles = files.filter(file => {
       try {
@@ -3539,11 +3554,14 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       setAttachedImages(prev => [...prev, ...validFiles].slice(0, 5)); // Max 5 images
     }
   }, []);
+  */
 
+  // Moved to ChatInput component:
+  /*
   // Handle clipboard paste for images
   const handlePaste = useCallback(async (e) => {
     const items = Array.from(e.clipboardData.items);
-    
+
     for (const item of items) {
       if (item.type.startsWith('image/')) {
         const file = item.getAsFile();
@@ -3552,7 +3570,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         }
       }
     }
-    
+
     // Fallback for some browsers/platforms
     if (items.length === 0 && e.clipboardData.files.length > 0) {
       const files = Array.from(e.clipboardData.files);
@@ -3562,7 +3580,10 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       }
     }
   }, [handleImageFiles]);
+  */
 
+  // Moved to ChatInput component:
+  /*
   // Setup dropzone
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
     accept: {
@@ -3574,7 +3595,10 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     noClick: true, // We'll use our own button
     noKeyboard: true
   });
+  */
 
+  // Moved to ChatInput component:
+  /*
   const handleSubmit = useCallback(async (e) => {
     e.preventDefault();
     if (!input.trim() || isLoading || !selectedProject) return;
@@ -3742,6 +3766,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       safeLocalStorage.removeItem(`draft_input_${selectedProject.name}`);
     }
   }, [input, isLoading, selectedProject, attachedImages, currentSessionId, selectedSession, provider, permissionMode, onSessionActive, cursorModel, claudeModel, codexModel, sendMessage, setInput, setAttachedImages, setUploadingImages, setImageErrors, setIsTextareaExpanded, textareaRef, setChatMessages, setIsLoading, setCanAbortSession, setClaudeStatus, setIsUserScrolledUp, scrollToBottom, thinkingMode]);
+  */
 
   const handleGrantToolPermission = useCallback((suggestion) => {
     if (!suggestion || provider !== 'claude') {
@@ -3780,10 +3805,13 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     });
   }, [sendMessage]);
 
+  // Moved to ChatInput component:
+  /*
   // Store handleSubmit in ref so handleCustomCommand can access it
   useEffect(() => {
     handleSubmitRef.current = handleSubmit;
   }, [handleSubmit]);
+  */
 
   const selectCommand = (command) => {
     if (!command) return;
@@ -3814,6 +3842,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     executeCommand(command);
   };
 
+  // Moved to ChatInput component:
+  /*
   const handleKeyDown = (e) => {
     // Handle command menu navigation
     if (showCommandMenu && filteredCommands.length > 0) {
@@ -3925,7 +3955,10 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       // Shift+Enter: Allow default behavior (new line)
     }
   };
+  */
 
+  // Moved to ChatInput component:
+  /*
   const selectFile = (file) => {
     const textBeforeAt = input.slice(0, atSymbolPosition);
     const textAfterAtQuery = input.slice(atSymbolPosition);
@@ -3963,7 +3996,10 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       });
     }
   };
+  */
 
+  // Moved to ChatInput component:
+  /*
   const handleInputChange = (e) => {
     const newValue = e.target.value;
     const cursorPos = e.target.selectionStart;
@@ -4036,7 +4072,10 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       }
     }
   };
+  */
 
+  // Moved to ChatInput component:
+  /*
   const syncInputOverlayScroll = useCallback((target) => {
     if (!inputHighlightRef.current || !target) return;
     inputHighlightRef.current.scrollTop = target.scrollTop;
@@ -4046,6 +4085,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   const handleTextareaClick = (e) => {
     setCursorPosition(e.target.selectionStart);
   };
+  */
 
 
 
@@ -4871,195 +4911,36 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           </div>
           )}
         </div>
-        
-        <form onSubmit={handleSubmit} className="relative max-w-4xl mx-auto">
-          {/* Drag overlay */}
-          {isDragActive && (
-            <div className="absolute inset-0 bg-blue-500/20 border-2 border-dashed border-blue-500 rounded-lg flex items-center justify-center z-50">
-              <div className="bg-white dark:bg-gray-800 rounded-lg p-4 shadow-lg">
-                <svg className="w-8 h-8 text-blue-500 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                </svg>
-                <p className="text-sm font-medium">Drop images here</p>
-              </div>
-            </div>
-          )}
-          
-          {/* Image attachments preview */}
-          {attachedImages.length > 0 && (
-            <div className="mb-2 p-2 bg-gray-50 dark:bg-gray-800 rounded-lg">
-              <div className="flex flex-wrap gap-2">
-                {attachedImages.map((file, index) => (
-                  <ImageAttachment
-                    key={index}
-                    file={file}
-                    onRemove={() => {
-                      setAttachedImages(prev => prev.filter((_, i) => i !== index));
-                    }}
-                    uploadProgress={uploadingImages.get(file.name)}
-                    error={imageErrors.get(file.name)}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-          
-          {/* File dropdown - positioned outside dropzone to avoid conflicts */}
-          {showFileDropdown && filteredFiles.length > 0 && (
-            <div className="absolute bottom-full left-0 right-0 mb-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg shadow-lg max-h-48 overflow-y-auto z-50 backdrop-blur-sm">
-              {filteredFiles.map((file, index) => (
-                <div
-                  key={file.path}
-                  className={`px-4 py-3 cursor-pointer border-b border-gray-100 dark:border-gray-700 last:border-b-0 touch-manipulation ${
-                    index === selectedFileIndex
-                      ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300'
-                      : 'hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300'
-                  }`}
-                  onMouseDown={(e) => {
-                    // Prevent textarea from losing focus on mobile
-                    e.preventDefault();
-                    e.stopPropagation();
-                  }}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    selectFile(file);
-                  }}
-                >
-                  <div className="font-medium text-sm">{file.name}</div>
-                  <div className="text-xs text-gray-500 dark:text-gray-400 font-mono">
-                    {file.path}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
 
-          {/* Command Menu */}
-          <CommandMenu
-            commands={filteredCommands}
-            selectedIndex={selectedCommandIndex}
-            onSelect={handleCommandSelect}
-            onClose={() => {
-              setShowCommandMenu(false);
-              setSlashPosition(-1);
-              setCommandQuery('');
-              setSelectedCommandIndex(-1);
-            }}
-            position={{
-              top: textareaRef.current
-                ? Math.max(16, textareaRef.current.getBoundingClientRect().top - 316)
-                : 0,
-              left: textareaRef.current
-                ? textareaRef.current.getBoundingClientRect().left
-                : 16,
-              bottom: textareaRef.current
-                ? window.innerHeight - textareaRef.current.getBoundingClientRect().top + 8
-                : 90
-            }}
-            isOpen={showCommandMenu}
-            frequentCommands={commandQuery ? [] : frequentCommands}
-          />
-
-          <div {...getRootProps()} className={`relative bg-white dark:bg-gray-800 rounded-2xl shadow-lg border border-gray-200 dark:border-gray-600 focus-within:ring-2 focus-within:ring-blue-500 dark:focus-within:ring-blue-500 focus-within:border-blue-500 transition-all duration-200 overflow-hidden ${isTextareaExpanded ? 'chat-input-expanded' : ''}`}>
-            <input {...getInputProps()} />
-            <div
-              ref={inputHighlightRef}
-              aria-hidden="true"
-              className="absolute inset-0 pointer-events-none overflow-hidden rounded-2xl"
-            >
-              <div className="chat-input-placeholder block w-full pl-12 pr-20 sm:pr-40 py-1.5 sm:py-4 text-transparent text-base leading-6 whitespace-pre-wrap break-words">
-                {renderInputWithMentions(input)}
-              </div>
-            </div>
-            <div className="relative z-10">
-            <textarea
-              ref={textareaRef}
-              value={input}
-              onChange={handleInputChange}
-              onClick={handleTextareaClick}
-              onKeyDown={handleKeyDown}
-              onPaste={handlePaste}
-              onScroll={(e) => syncInputOverlayScroll(e.target)}
-              onFocus={() => setIsInputFocused(true)}
-              onBlur={() => setIsInputFocused(false)}
-              onInput={(e) => {
-                // Immediate resize on input for better UX
-                e.target.style.height = 'auto';
-                e.target.style.height = e.target.scrollHeight + 'px';
-                setCursorPosition(e.target.selectionStart);
-                syncInputOverlayScroll(e.target);
-
-                // Check if textarea is expanded (more than 2 lines worth of height)
-                const lineHeight = parseInt(window.getComputedStyle(e.target).lineHeight);
-                const isExpanded = e.target.scrollHeight > lineHeight * 2;
-                setIsTextareaExpanded(isExpanded);
-              }}
-              placeholder={t('input.placeholder', { provider: provider === 'cursor' ? t('messageTypes.cursor') : provider === 'codex' ? t('messageTypes.codex') : t('messageTypes.claude') })}
-              disabled={isLoading}
-              className="chat-input-placeholder block w-full pl-12 pr-20 sm:pr-40 py-1.5 sm:py-4 bg-transparent rounded-2xl focus:outline-none text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 disabled:opacity-50 resize-none min-h-[50px] sm:min-h-[80px] max-h-[40vh] sm:max-h-[300px] overflow-y-auto text-base leading-6 transition-all duration-200"
-              style={{ height: '50px' }}
-            />
-            {/* Image upload button */}
-            <button
-              type="button"
-              onClick={open}
-              className="absolute left-2 top-1/2 transform -translate-y-1/2 p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
-              title={t('input.attachImages')}
-            >
-              <svg className="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-            </button>
-            
-            {/* Mic button - HIDDEN */}
-            <div className="absolute right-16 sm:right-16 top-1/2 transform -translate-y-1/2" style={{ display: 'none' }}>
-              <MicButton
-                onTranscript={handleTranscript}
-                className="w-10 h-10 sm:w-10 sm:h-10"
-              />
-            </div>
-
-            {/* Send button */}
-            <button
-              type="submit"
-              disabled={!input.trim() || isLoading}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                handleSubmit(e);
-              }}
-              onTouchStart={(e) => {
-                e.preventDefault();
-                handleSubmit(e);
-              }}
-              className="absolute right-2 top-1/2 transform -translate-y-1/2 w-12 h-12 sm:w-12 sm:h-12 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed rounded-full flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:ring-offset-gray-800"
-            >
-              <svg 
-                className="w-4 h-4 sm:w-5 sm:h-5 text-white transform rotate-90" 
-                fill="none" 
-                stroke="currentColor" 
-                viewBox="0 0 24 24"
-              >
-                <path 
-                  strokeLinecap="round" 
-                  strokeLinejoin="round" 
-                  strokeWidth={2} 
-                  d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" 
-                />
-              </svg>
-            </button>
-
-            {/* Hint text inside input box at bottom - Desktop only */}
-            <div className={`absolute bottom-1 left-12 right-14 sm:right-40 text-xs text-gray-400 dark:text-gray-500 pointer-events-none hidden sm:block transition-opacity duration-200 ${
-              input.trim() ? 'opacity-0' : 'opacity-100'
-            }`}>
-              {sendByCtrlEnter
-                ? t('input.hintText.ctrlEnter')
-                : t('input.hintText.enter')}
-            </div>
-            </div>
-          </div>
-        </form>
+        <ChatInput
+          selectedProject={selectedProject}
+          selectedSession={selectedSession}
+          currentSessionId={currentSessionId}
+          input={input}
+          setInput={setInput}
+          isLoading={isLoading}
+          provider={provider}
+          sendMessage={sendMessage}
+          onSessionActive={onSessionActive}
+          chatMessages={chatMessages}
+          setChatMessages={setChatMessages}
+          scrollToBottom={scrollToBottom}
+          cursorModel={cursorModel}
+          codexModel={codexModel}
+          claudeModel={claudeModel}
+          tokenBudget={tokenBudget}
+          permissionMode={permissionMode}
+          setPermissionMode={setPermissionMode}
+          sendByCtrlEnter={sendByCtrlEnter}
+          thinkingMode={thinkingMode}
+          setThinkingMode={setThinkingMode}
+          thinkingModes={thinkingModes}
+          pendingViewSessionRef={pendingViewSessionRef}
+          onInputFocusChange={onInputFocusChange}
+          safeLocalStorage={safeLocalStorage}
+          isTextareaExpanded={isTextareaExpanded}
+          setIsTextareaExpanded={setIsTextareaExpanded}
+        />
       </div>
     </div>
 
