@@ -27,6 +27,8 @@ import DeleteAllSessionsConfirmationModal from './sidebar/DeleteAllSessionsConfi
 import SearchFilter from './sidebar/SearchFilter';
 import VersionUpdateNotification from './sidebar/VersionUpdateNotification';
 import ProjectItem from './sidebar/ProjectItem';
+import SidebarHeader from './sidebar/SidebarHeader';
+import SidebarSettings from './sidebar/SidebarSettings';
 
 // AI Master 项目路径标识
 const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
@@ -755,110 +757,15 @@ function Sidebar({
         style={isPWA && isMobile ? { paddingTop: '44px' } : {}}
       >
       {/* Header */}
-      <div className="md:p-4 md:border-b md:border-border">
-        {/* Desktop Header */}
-        <div className="hidden md:flex items-center justify-between">
-          {import.meta.env.VITE_IS_PLATFORM === 'true' ? (
-            <a
-              href="https://cloudcli.ai/dashboard"
-              className="flex items-center gap-3 hover:opacity-80 transition-opacity group"
-              title={t('tooltips.viewEnvironments')}
-            >
-              <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center shadow-sm group-hover:shadow-md transition-shadow">
-                <MessageSquare className="w-4 h-4 text-primary-foreground" />
-              </div>
-              <div>
-                <h1 className="text-lg font-bold text-foreground">{t('app.title')}</h1>
-                <p className="text-sm text-muted-foreground">{t('app.subtitle')}</p>
-              </div>
-            </a>
-          ) : (
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center shadow-sm">
-                <MessageSquare className="w-4 h-4 text-primary-foreground" />
-              </div>
-              <div>
-                <h1 className="text-lg font-bold text-foreground">{t('app.title')}</h1>
-                <p className="text-sm text-muted-foreground">{t('app.subtitle')}</p>
-              </div>
-            </div>
-          )}
-          {onToggleSidebar && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 w-8 px-0 hover:bg-accent transition-colors duration-200"
-              onClick={onToggleSidebar}
-              title={t('tooltips.hideSidebar')}
-            >
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-              </svg>
-            </Button>
-          )}
-        </div>
-        
-        {/* Mobile Header */}
-        <div
-          className="md:hidden p-3 border-b border-border"
-          style={isPWA && isMobile ? { paddingTop: '16px' } : {}}
-        >
-          <div className="flex items-center justify-between">
-            {import.meta.env.VITE_IS_PLATFORM === 'true' ? (
-              <a
-                href="https://cloudcli.ai/dashboard"
-                className="flex items-center gap-3 active:opacity-70 transition-opacity"
-                title={t('tooltips.viewEnvironments')}
-              >
-                <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
-                  <MessageSquare className="w-4 h-4 text-primary-foreground" />
-                </div>
-                <div>
-                  <h1 className="text-lg font-semibold text-foreground">{t('app.title')}</h1>
-                  <p className="text-sm text-muted-foreground">{t('projects.title')}</p>
-                </div>
-              </a>
-            ) : (
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
-                  <MessageSquare className="w-4 h-4 text-primary-foreground" />
-                </div>
-                <div>
-                  <h1 className="text-lg font-semibold text-foreground">{t('app.title')}</h1>
-                  <p className="text-sm text-muted-foreground">{t('projects.title')}</p>
-                </div>
-              </div>
-            )}
-            <div className="flex gap-2">
-              <button
-                className="w-8 h-8 rounded-md bg-background border border-border flex items-center justify-center active:scale-95 transition-all duration-150"
-                onClick={async () => {
-                  setIsRefreshing(true);
-                  try {
-                    await onRefresh();
-                  } finally {
-                    setIsRefreshing(false);
-                  }
-                }}
-                disabled={isRefreshing}
-              >
-                <RefreshCw className={`w-4 h-4 text-foreground ${isRefreshing ? 'animate-spin' : ''}`} />
-              </button>
-              <button
-                className="w-8 h-8 rounded-md bg-primary text-primary-foreground flex items-center justify-center active:scale-95 transition-all duration-150"
-                onClick={() => setShowNewProject(true)}
-              >
-                <FolderPlus className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+      <SidebarHeader
+        isPWA={isPWA}
+        isMobile={isMobile}
+        onToggleSidebar={onToggleSidebar}
+        onRefresh={onRefresh}
+        setShowNewProject={setShowNewProject}
+        isRefreshing={isRefreshing}
+        setIsRefreshing={setIsRefreshing}
+      />
 
       {/* Action Buttons - Desktop only - Always show when not loading */}
       {!isLoading && !isMobile && (
@@ -1024,34 +931,7 @@ function Sidebar({
       />
       
       {/* Settings Section */}
-      <div className="md:p-2 md:border-t md:border-border flex-shrink-0">
-        {/* Mobile Settings */}
-        <div className="md:hidden p-4 pb-20 border-t border-border/50 space-y-2">
-          {/* Settings Button - Mobile */}
-          <button
-            className="w-full h-14 bg-muted/50 hover:bg-muted/70 rounded-2xl flex items-center justify-start gap-4 px-4 active:scale-[0.98] transition-all duration-150"
-            onClick={onShowSettings}
-          >
-            <div className="w-10 h-10 rounded-2xl bg-background/80 flex items-center justify-center">
-              <Settings className="w-5 h-5 text-muted-foreground" />
-            </div>
-            <span className="text-lg font-medium text-foreground">{t('actions.settings')}</span>
-          </button>
-        </div>
-
-        {/* Desktop Settings */}
-        <div className="hidden md:flex flex-col gap-1">
-          {/* Settings Button - Desktop */}
-          <Button
-            variant="ghost"
-            className="w-full justify-start gap-2 p-2 h-auto font-normal text-muted-foreground hover:text-foreground hover:bg-accent transition-colors duration-200"
-            onClick={onShowSettings}
-          >
-            <Settings className="w-3 h-3" />
-            <span className="text-xs">{t('actions.settings')}</span>
-          </Button>
-        </div>
-      </div>
+      <SidebarSettings onShowSettings={onShowSettings} />
     </div>
     </>
   );
