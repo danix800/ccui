@@ -1,10 +1,10 @@
-import request from 'supertest';
-import WebSocket from 'ws';
+const request = require('supertest');
+const WebSocket = require('ws');
 
 // Test configuration
 const TEST_CONFIG = {
-  BASE_URL: 'http://localhost:3002',
-  WS_URL: 'ws://localhost:3002',
+  BASE_URL: 'http://localhost:3003',
+  WS_URL: 'ws://localhost:3003',
   TEST_USER: {
     username: 'test',
     password: 'test1234'
@@ -137,4 +137,4 @@ afterAll(async () => {
 // Make utils available to tests
 global.testUtils = testUtils;
 
-export default testUtils;
+module.exports = testUtils;

@@ -134,4 +134,8 @@ dev-debug.log
 
 # Task files
 tasks.json
-tasks/ 
+tasks/
+
+# Playwright test reports
+playwright-report/
+test-results/

@@ -1,6 +1,7 @@
 module.exports = {
   testEnvironment: 'node',
   testMatch: ['**/server/__tests__/**/*.test.cjs'],
+  setupFilesAfterEnv: ['<rootDir>/server/__tests__/setup.cjs'],
   testTimeout: 30000,
   collectCoverageFrom: [
     'server/**/*.js',

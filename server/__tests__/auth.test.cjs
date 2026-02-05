@@ -1,5 +1,5 @@
-import request from 'supertest';
-const { TEST_CONFIG } = global.testUtils;
+const request = require('supertest');
+const { TEST_CONFIG } = global.testUtils || require('./setup.cjs');
 
 describe('Authentication API', () => {
   describe('GET /api/auth/status', () => {
