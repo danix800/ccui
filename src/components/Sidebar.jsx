@@ -18,6 +18,15 @@ import { api } from '../utils/api';
 import { useTaskMaster } from '../contexts/TaskMasterContext';
 import { useTasksSettings } from '../contexts/TasksSettingsContext';
 
+// Sidebar components
+import DeleteConfirmationModal from './sidebar/DeleteConfirmationModal';
+import ProjectContextMenu from './sidebar/ProjectContextMenu';
+import CopyToast from './sidebar/CopyToast';
+import SessionDeleteConfirmationModal from './sidebar/SessionDeleteConfirmationModal';
+import DeleteAllSessionsConfirmationModal from './sidebar/DeleteAllSessionsConfirmationModal';
+import SearchFilter from './sidebar/SearchFilter';
+import VersionUpdateNotification from './sidebar/VersionUpdateNotification';
+
 // AI Master 项目路径标识
 const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
 
@@ -706,229 +715,39 @@ function Sidebar({
       )}
 
       {/* Delete Confirmation Modal */}
-      {deleteConfirmation && ReactDOM.createPortal(
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-card border border-border rounded-xl shadow-2xl max-w-md w-full overflow-hidden">
-            <div className="p-6">
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center flex-shrink-0">
-                  <AlertTriangle className="w-6 h-6 text-red-600 dark:text-red-400" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-lg font-semibold text-foreground mb-2">
-                    {t('deleteConfirmation.deleteProject')}
-                  </h3>
-                  <p className="text-sm text-muted-foreground mb-1">
-                    {t('deleteConfirmation.confirmDelete')}{' '}
-                    <span className="font-medium text-foreground">
-                      {deleteConfirmation.project.displayName || deleteConfirmation.project.name}
-                    </span>?
-                  </p>
-                  {deleteConfirmation.sessionCount > 0 && (
-                    <div className="mt-3 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
-                      <p className="text-sm text-red-700 dark:text-red-300 font-medium">
-                        {t('deleteConfirmation.sessionCount', { count: deleteConfirmation.sessionCount })}
-                      </p>
-                      <p className="text-xs text-red-600 dark:text-red-400 mt-1">
-                        {t('deleteConfirmation.allConversationsDeleted')}
-                      </p>
-                    </div>
-                  )}
-                  <p className="text-xs text-muted-foreground mt-3">
-                    {t('deleteConfirmation.cannotUndo')}
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="flex gap-3 p-4 bg-muted/30 border-t border-border">
-              <Button
-                variant="outline"
-                className="flex-1"
-                onClick={() => setDeleteConfirmation(null)}
-              >
-                {t('actions.cancel')}
-              </Button>
-              <Button
-                variant="destructive"
-                className="flex-1 bg-red-600 hover:bg-red-700 text-white"
-                onClick={confirmDeleteProject}
-              >
-                <Trash2 className="w-4 h-4 mr-2" />
-                {t('actions.delete')}
-              </Button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      <DeleteConfirmationModal
+        deleteConfirmation={deleteConfirmation}
+        onCancel={() => setDeleteConfirmation(null)}
+        onConfirm={confirmDeleteProject}
+      />
 
       {/* Project Context Menu */}
-      {contextMenu && ReactDOM.createPortal(
-        <div
-          className="fixed bg-card border border-border rounded-lg shadow-xl py-1 z-50 min-w-[160px]"
-          style={{
-            left: Math.min(contextMenu.x, window.innerWidth - 180),
-            top: Math.min(contextMenu.y, window.innerHeight - 200)
-          }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            className="w-full px-3 py-2 text-sm text-left hover:bg-accent flex items-center gap-2"
-            onClick={() => handleContextMenuRename(contextMenu.project)}
-          >
-            <Edit3 className="w-4 h-4" />
-            {t('contextMenu.rename')}
-          </button>
-          <button
-            className="w-full px-3 py-2 text-sm text-left hover:bg-accent flex items-center gap-2"
-            onClick={() => handleContextMenuCopyName(contextMenu.project)}
-          >
-            <MessageSquare className="w-4 h-4" />
-            {t('contextMenu.copyName')}
-          </button>
-          <button
-            className="w-full px-3 py-2 text-sm text-left hover:bg-accent flex items-center gap-2"
-            onClick={() => handleContextMenuCopyPath(contextMenu.project)}
-          >
-            <Folder className="w-4 h-4" />
-            {t('contextMenu.copyPath')}
-          </button>
-          <div className="border-t border-border my-1" />
-          <button
-            className={cn(
-              "w-full px-3 py-2 text-sm text-left flex items-center gap-2",
-              getAllSessions(contextMenu.project).length > 0
-                ? "hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400"
-                : "text-muted-foreground/50 cursor-not-allowed"
-            )}
-            onClick={() => getAllSessions(contextMenu.project).length > 0 && handleContextMenuDeleteAllSessions(contextMenu.project)}
-            disabled={getAllSessions(contextMenu.project).length === 0}
-          >
-            <Trash2 className="w-4 h-4" />
-            {t('contextMenu.deleteAllSessions')}
-          </button>
-          <button
-            className="w-full px-3 py-2 text-sm text-left hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400 flex items-center gap-2"
-            onClick={() => handleContextMenuDelete(contextMenu.project)}
-          >
-            <Trash2 className="w-4 h-4" />
-            {t('contextMenu.delete')}
-          </button>
-        </div>,
-        document.body
-      )}
+      <ProjectContextMenu
+        contextMenu={contextMenu}
+        onRename={handleContextMenuRename}
+        onCopyName={handleContextMenuCopyName}
+        onCopyPath={handleContextMenuCopyPath}
+        onDeleteAllSessions={handleContextMenuDeleteAllSessions}
+        onDelete={handleContextMenuDelete}
+        getAllSessions={getAllSessions}
+      />
 
       {/* Copy Toast Notification */}
-      {copyToast && ReactDOM.createPortal(
-        <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 bg-foreground text-background px-4 py-2 rounded-lg shadow-lg text-sm z-50 animate-in fade-in slide-in-from-bottom-2">
-          {copyToast.message}
-        </div>,
-        document.body
-      )}
+      <CopyToast copyToast={copyToast} />
 
       {/* Session Delete Confirmation Modal */}
-      {sessionDeleteConfirmation && ReactDOM.createPortal(
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-card border border-border rounded-xl shadow-2xl max-w-md w-full overflow-hidden">
-            <div className="p-6">
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center flex-shrink-0">
-                  <AlertTriangle className="w-6 h-6 text-red-600 dark:text-red-400" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-lg font-semibold text-foreground mb-2">
-                    {t('deleteConfirmation.deleteSession')}
-                  </h3>
-                  <p className="text-sm text-muted-foreground mb-1">
-                    {t('deleteConfirmation.confirmDelete')}{' '}
-                    <span className="font-medium text-foreground">
-                      {sessionDeleteConfirmation.sessionTitle || t('sessions.unnamed')}
-                    </span>?
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-3">
-                    {t('deleteConfirmation.cannotUndo')}
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="flex gap-3 p-4 bg-muted/30 border-t border-border">
-              <Button
-                variant="outline"
-                className="flex-1"
-                onClick={() => setSessionDeleteConfirmation(null)}
-              >
-                {t('actions.cancel')}
-              </Button>
-              <Button
-                variant="destructive"
-                className="flex-1 bg-red-600 hover:bg-red-700 text-white"
-                onClick={confirmDeleteSession}
-              >
-                <Trash2 className="w-4 h-4 mr-2" />
-                {t('actions.delete')}
-              </Button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      <SessionDeleteConfirmationModal
+        sessionDeleteConfirmation={sessionDeleteConfirmation}
+        onCancel={() => setSessionDeleteConfirmation(null)}
+        onConfirm={confirmDeleteSession}
+      />
 
       {/* Delete All Sessions Confirmation Modal */}
-      {deleteAllSessionsConfirmation && ReactDOM.createPortal(
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-card border border-border rounded-xl shadow-2xl max-w-md w-full overflow-hidden">
-            <div className="p-6">
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center flex-shrink-0">
-                  <AlertTriangle className="w-6 h-6 text-red-600 dark:text-red-400" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-lg font-semibold text-foreground mb-2">
-                    {t('deleteConfirmation.deleteAllSessions')}
-                  </h3>
-                  <p className="text-sm text-muted-foreground mb-1">
-                    {t('deleteConfirmation.confirmDeleteAllSessions')}{' '}
-                    <span className="font-medium text-foreground">
-                      {deleteAllSessionsConfirmation.project.displayName || deleteAllSessionsConfirmation.project.name}
-                    </span>?
-                  </p>
-                  {deleteAllSessionsConfirmation.sessionCount > 0 && (
-                    <div className="mt-3 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
-                      <p className="text-sm text-red-700 dark:text-red-300 font-medium">
-                        {t('deleteConfirmation.sessionCount', { count: deleteAllSessionsConfirmation.sessionCount })}
-                      </p>
-                      <p className="text-xs text-red-600 dark:text-red-400 mt-1">
-                        {t('deleteConfirmation.allConversationsDeleted')}
-                      </p>
-                    </div>
-                  )}
-                  <p className="text-xs text-muted-foreground mt-3">
-                    {t('deleteConfirmation.cannotUndo')}
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="flex gap-3 p-4 bg-muted/30 border-t border-border">
-              <Button
-                variant="outline"
-                className="flex-1"
-                onClick={() => setDeleteAllSessionsConfirmation(null)}
-              >
-                {t('actions.cancel')}
-              </Button>
-              <Button
-                variant="destructive"
-                className="flex-1 bg-red-600 hover:bg-red-700 text-white"
-                onClick={confirmDeleteAllSessions}
-              >
-                <Trash2 className="w-4 h-4 mr-2" />
-                {t('actions.delete')}
-              </Button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      <DeleteAllSessionsConfirmationModal
+        deleteAllSessionsConfirmation={deleteAllSessionsConfirmation}
+        onCancel={() => setDeleteAllSessionsConfirmation(null)}
+        onConfirm={confirmDeleteAllSessions}
+      />
 
       <div
         className="h-full flex flex-col bg-card md:select-none"
@@ -1077,26 +896,7 @@ function Sidebar({
 
       {/* Search Filter - Only show when there are projects */}
       {projects.length > 0 && !isLoading && (
-        <div className="px-3 md:px-4 py-2 border-b border-border">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              type="text"
-              placeholder={t('projects.searchPlaceholder')}
-              value={searchFilter}
-              onChange={(e) => setSearchFilter(e.target.value)}
-              className="pl-9 h-9 text-sm bg-muted/50 border-0 focus:bg-background focus:ring-1 focus:ring-primary/20"
-            />
-            {searchFilter && (
-              <button
-                onClick={() => setSearchFilter('')}
-                className="absolute right-2 top-1/2 transform -translate-y-1/2 p-1 hover:bg-accent rounded"
-              >
-                <X className="w-3 h-3 text-muted-foreground" />
-              </button>
-            )}
-          </div>
-        </div>
+        <SearchFilter searchFilter={searchFilter} onSearchChange={setSearchFilter} />
       )}
       
       {/* Projects List */}
@@ -1821,52 +1621,12 @@ function Sidebar({
       </ScrollArea>
       
       {/* Version Update Notification */}
-      {updateAvailable && (
-        <div className="md:p-2 border-t border-border/50 flex-shrink-0">
-          {/* Desktop Version Notification */}
-          <div className="hidden md:block">
-            <Button
-              variant="ghost"
-              className="w-full justify-start gap-3 p-3 h-auto font-normal text-left hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors duration-200 border border-blue-200 dark:border-blue-700 rounded-lg mb-2"
-              onClick={onShowVersionModal}
-            >
-              <div className="relative">
-                <svg className="w-4 h-4 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" />
-                </svg>
-                <div className="absolute -top-1 -right-1 w-2 h-2 bg-blue-500 rounded-full animate-pulse" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-medium text-blue-700 dark:text-blue-300">
-                  {releaseInfo?.title || `Version ${latestVersion}`}
-                </div>
-                <div className="text-xs text-blue-600 dark:text-blue-400">{t('version.updateAvailable')}</div>
-              </div>
-            </Button>
-          </div>
-          
-          {/* Mobile Version Notification */}
-          <div className="md:hidden p-3 pb-2">
-            <button
-              className="w-full h-12 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-xl flex items-center justify-start gap-3 px-4 active:scale-[0.98] transition-all duration-150"
-              onClick={onShowVersionModal}
-            >
-              <div className="relative">
-                <svg className="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" />
-                </svg>
-                <div className="absolute -top-1 -right-1 w-2 h-2 bg-blue-500 rounded-full animate-pulse" />
-              </div>
-              <div className="min-w-0 flex-1 text-left">
-                <div className="text-sm font-medium text-blue-700 dark:text-blue-300">
-                  {releaseInfo?.title || `Version ${latestVersion}`}
-                </div>
-                <div className="text-xs text-blue-600 dark:text-blue-400">{t('version.updateAvailable')}</div>
-              </div>
-            </button>
-          </div>
-        </div>
-      )}
+      <VersionUpdateNotification
+        updateAvailable={updateAvailable}
+        onShowVersionModal={onShowVersionModal}
+        releaseInfo={releaseInfo}
+        latestVersion={latestVersion}
+      />
       
       {/* Settings Section */}
       <div className="md:p-2 md:border-t md:border-border flex-shrink-0">
