@@ -1,0 +1,185 @@
+/**
+ * System message handlers
+ * Handles system message types (user-message, session-created, token-budget, projects_updated)
+ */
+
+export function handleSystemMessages(latestMessage, deps) {
+  const {
+    setChatMessages,
+    setIsLoading,
+    setCanAbortSession,
+    setCurrentSessionId,
+    setIsSystemSessionChange,
+    setTokenBudget,
+    currentSessionId,
+    activeViewSessionId,
+    pendingViewSessionRef,
+    isSystemSessionChangeRef,
+    onReplaceTemporarySession,
+    onProjectsUpdated
+  } = deps;
+
+  switch (latestMessage.type) {
+    case 'user-message':
+      handleUserMessage(latestMessage, deps);
+      break;
+
+    case 'session-created':
+      handleSessionCreated(latestMessage, deps);
+      break;
+
+    case 'token-budget':
+      handleTokenBudget(latestMessage, deps);
+      break;
+
+    case 'projects_updated':
+      handleProjectsUpdated(latestMessage, deps);
+      break;
+  }
+}
+
+function handleUserMessage(latestMessage, deps) {
+  const { setChatMessages, setIsLoading, setCanAbortSession, activeViewSessionId } = deps;
+
+  // User message broadcast from another panel/window
+  // Add to chatMessages if it's for this session
+  if (latestMessage.sessionId === activeViewSessionId && latestMessage.content) {
+    setChatMessages(prev => {
+      // Check if this message already exists (avoid duplicates)
+      const exists = prev.some(msg =>
+        msg.type === 'user' &&
+        msg.content === latestMessage.content &&
+        Math.abs(new Date(msg.timestamp).getTime() - latestMessage.timestamp) < 5000
+      );
+      if (exists) return prev;
+
+      return [...prev, {
+        type: 'user',
+        content: latestMessage.content,
+        timestamp: new Date(latestMessage.timestamp)
+      }];
+    });
+
+    // Also set loading state for observer panels
+    setIsLoading(true);
+    setCanAbortSession(true);
+  }
+}
+
+function handleSessionCreated(latestMessage, deps) {
+  const {
+    setCurrentSessionId,
+    setIsSystemSessionChange,
+    setPendingPermissionRequests,
+    currentSessionId,
+    pendingViewSessionRef,
+    isSystemSessionChangeRef,
+    onReplaceTemporarySession
+  } = deps;
+
+  // New session created by Claude CLI - we receive the real session ID here
+  if (latestMessage.sessionId && !currentSessionId) {
+    sessionStorage.setItem('pendingSessionId', latestMessage.sessionId);
+
+    if (pendingViewSessionRef.current && !pendingViewSessionRef.current.sessionId) {
+      pendingViewSessionRef.current.sessionId = latestMessage.sessionId;
+    }
+
+    // Mark as system change to prevent clearing messages when session ID updates
+    isSystemSessionChangeRef.current = true;
+    setIsSystemSessionChange(true);
+
+    // Immediately update currentSessionId so permission requests can match
+    setCurrentSessionId(latestMessage.sessionId);
+
+    // Session Protection: Replace temporary "new-session-*" identifier with real session ID
+    if (onReplaceTemporarySession) {
+      onReplaceTemporarySession(latestMessage.sessionId);
+    }
+
+    // Attach the real session ID to any pending permission requests so they
+    // do not disappear during the "new-session -> real-session" transition.
+    setPendingPermissionRequests(prev => prev.map(req => (
+      req.sessionId ? req : { ...req, sessionId: latestMessage.sessionId }
+    )));
+
+    // Trigger a project refresh to update the sidebar
+    if (window.refreshProjects) {
+      setTimeout(() => window.refreshProjects(), 500);
+    }
+  }
+}
+
+function handleTokenBudget(latestMessage, deps) {
+  const { setTokenBudget } = deps;
+
+  // Use token budget from WebSocket for active sessions
+  if (latestMessage.data) {
+    setTokenBudget(latestMessage.data);
+  }
+}
+
+function handleProjectsUpdated(latestMessage, deps) {
+  const {
+    onProjectsUpdated,
+    currentSessionId,
+    isLoading,
+    autoReloadOnExternal,
+    chatMessages,
+    loadSessionMessages,
+    loadCursorSessionMessages,
+    selectedProject,
+    provider,
+    autoScrollToBottom,
+    scrollContainerRef,
+    isNearBottom,
+    scrollToBottom
+  } = deps;
+
+  // Handle external message updates for split view panels
+  // Each ChatInterface independently detects changes to its own session
+  if (latestMessage.data?.sessionId === currentSessionId) {
+    // Mark that this session has changes
+    if (onProjectsUpdated) {
+      onProjectsUpdated(latestMessage.data);
+    }
+
+    // Only reload messages if:
+    // 1. We are not loading (to avoid race conditions with ongoing messages)
+    // 2. Auto-reload is enabled in user settings
+    // 3. This is the current session being viewed
+    if (!isLoading && autoReloadOnExternal && currentSessionId === latestMessage.data.sessionId) {
+      // Check if we have new messages by comparing counts
+      const currentMessageCount = chatMessages.filter(msg =>
+        msg.type === 'user' || msg.type === 'assistant'
+      ).length;
+
+      if (latestMessage.data.messageCount && latestMessage.data.messageCount > currentMessageCount) {
+        // We have new messages, reload from the provider
+        const reloadMessages = async () => {
+          try {
+            if (provider === 'claude') {
+              await loadSessionMessages(latestMessage.data.sessionId, true);
+            } else if (provider === 'cursor' && selectedProject) {
+              await loadCursorSessionMessages({
+                projectPath: selectedProject.path,
+                sessionId: latestMessage.data.sessionId
+              }, true);
+            }
+
+            // Auto-scroll if enabled and user is near bottom
+            if (autoScrollToBottom && scrollContainerRef.current) {
+              const shouldAutoScroll = autoScrollToBottom && isNearBottom();
+              if (shouldAutoScroll) {
+                setTimeout(() => scrollToBottom(), 200);
+              }
+            }
+          } catch (error) {
+            console.error('[ChatInterface] Error reloading messages from projects_updated:', error);
+          }
+        };
+        reloadMessages();
+      }
+    }
+  }
+}
