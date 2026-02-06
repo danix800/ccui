@@ -60,27 +60,6 @@ const MESSAGES_PER_PAGE = 100;
 
 // safeLocalStorage is now imported from ../utils/storageManager.js
 
-// Moved to PermissionBanner component:
-/*
-function grantClaudeToolPermission(entry) {
-  if (!entry) return { success: false };
-
-  const settings = getClaudeSettings();
-  const alreadyAllowed = settings.allowedTools.includes(entry);
-  const nextAllowed = alreadyAllowed ? settings.allowedTools : [...settings.allowedTools, entry];
-  const nextDisallowed = settings.disallowedTools.filter(tool => tool !== entry);
-  const updatedSettings = {
-    ...settings,
-    allowedTools: nextAllowed,
-    disallowedTools: nextDisallowed,
-    lastUpdated: new Date().toISOString()
-  };
-
-  safeLocalStorage.setItem(CLAUDE_SETTINGS_KEY, JSON.stringify(updatedSettings));
-  return { success: true, alreadyAllowed, updatedSettings };
-}
-*/
-
 // Lazy-loading image component for images referenced by file path
 // This loads images through the backend API instead of directly from file system
 // ChatInterface: Main chat component with Session Protection System integration
@@ -163,9 +142,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   // the UI can present pending approvals while the SDK waits.
   const [pendingPermissionRequests, setPendingPermissionRequests] = useState([]);
   // Moved to ChatInput component:
-  // const [attachedImages, setAttachedImages] = useState([]);
-  // const [uploadingImages, setUploadingImages] = useState(new Map());
-  // const [imageErrors, setImageErrors] = useState(new Map());
   const messagesEndRef = useRef(null);
   // Track the number of processed WebSocket messages to handle batched updates
   const processedMessagesCountRef = useRef(0);
@@ -183,7 +159,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   const pendingViewSessionRef = useRef(null);
   // Moved to ChatInput component:
   const commandQueryTimerRef = useRef(null);
-  // const [debouncedInput, setDebouncedInput] = useState('');
   const [cursorPosition, setCursorPosition] = useState(0);
 
   // File mentions hook
@@ -216,7 +191,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   const [commandQuery, setCommandQuery] = useState('');
   const [isTextareaExpanded, setIsTextareaExpanded] = useState(false);
   const [selectedCommandIndex, setSelectedCommandIndex] = useState(-1);
-  // const [slashPosition, setSlashPosition] = useState(-1);
   const [visibleMessageCount, setVisibleMessageCount] = useState(100);
   const [claudeStatus, setClaudeStatus] = useState(null);
   const [thinkingMode, setThinkingMode] = useState('none');
@@ -412,7 +386,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     });
   }, [onFileOpen, onShowSettings]);
 
-  // Moved to ChatInput component:
   // const handleSubmitRef = useRef(null);
 
   // Handle custom command execution
@@ -1111,36 +1084,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   };
 
 
-  // Moved to ChatInput component:
-  /*
-  const renderInputWithMentions = useCallback((text) => {
-    if (!text) return '';
-    if (!fileMentionRegex) return text;
-    const parts = text.split(fileMentionRegex);
-    return parts.map((part, index) => (
-      fileMentionSet.has(part) ? (
-        <span
-          key={`mention-${index}`}
-          className="bg-blue-200/70 -ml-0.5 dark:bg-blue-300/40 px-0.5 rounded-md box-decoration-clone text-transparent"
-        >
-          {part}
-        </span>
-      ) : (
-        <span key={`text-${index}`}>{part}</span>
-      )
-    ));
-  }, [fileMentionRegex, fileMentionSet]);
-  */
-
-  // Debounced input handling - moved to ChatInput component
-  // useEffect(() => {
-  //   const timer = setTimeout(() => {
-  //     setDebouncedInput(input);
-  //   }, 150); // 150ms debounce
-  //
-  //   return () => clearTimeout(timer);
-  // }, [input]);
-
   // Show messages - when pagination is active or was used, show all loaded messages
   // The slice logic is only for non-paginated sessions that have all messages loaded at once
   const visibleMessages = useMemo(() => {
@@ -1292,287 +1235,12 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   }, [selectedSession?.id, selectedSession?.__provider, selectedProject?.path]);
 
   // Moved to ChatInput component:
-  /*
-  const handleTranscript = useCallback((text) => {
-    if (text.trim()) {
-      setInput(prevInput => {
-        const newInput = prevInput.trim() ? `${prevInput} ${text}` : text;
-
-        // Update textarea height after setting new content
-        setTimeout(() => {
-          if (textareaRef.current) {
-            textareaRef.current.style.height = 'auto';
-            textareaRef.current.style.height = textareaRef.current.scrollHeight + 'px';
-
-            // Check if expanded after transcript
-            const lineHeight = parseInt(window.getComputedStyle(textareaRef.current).lineHeight);
-            const isExpanded = textareaRef.current.scrollHeight > lineHeight * 2;
-            setIsTextareaExpanded(isExpanded);
-          }
-        }, 0);
-
-        return newInput;
-      });
-    }
-  }, []);
-  */
 
   // Load earlier messages by increasing the visible message count
   const loadEarlierMessages = useCallback(() => {
     setVisibleMessageCount(prevCount => prevCount + 100);
   }, []);
 
-  // Handle image files from drag & drop or file picker
-  // Moved to ChatInput component:
-  /*
-  const handleImageFiles = useCallback((files) => {
-    const validFiles = files.filter(file => {
-      try {
-        // Validate file object and properties
-        if (!file || typeof file !== 'object') {
-          console.warn('Invalid file object:', file);
-          return false;
-        }
-
-        if (!file.type || !file.type.startsWith('image/')) {
-          return false;
-        }
-
-        if (!file.size || file.size > 5 * 1024 * 1024) {
-          // Safely get file name with fallback
-          const fileName = file.name || 'Unknown file';
-          setImageErrors(prev => {
-            const newMap = new Map(prev);
-            newMap.set(fileName, 'File too large (max 5MB)');
-            return newMap;
-          });
-          return false;
-        }
-
-        return true;
-      } catch (error) {
-        console.error('Error validating file:', error, file);
-        return false;
-      }
-    });
-
-    if (validFiles.length > 0) {
-      setAttachedImages(prev => [...prev, ...validFiles].slice(0, 5)); // Max 5 images
-    }
-  }, []);
-  */
-
-  // Moved to ChatInput component:
-  /*
-  // Handle clipboard paste for images
-  const handlePaste = useCallback(async (e) => {
-    const items = Array.from(e.clipboardData.items);
-
-    for (const item of items) {
-      if (item.type.startsWith('image/')) {
-        const file = item.getAsFile();
-        if (file) {
-          handleImageFiles([file]);
-        }
-      }
-    }
-
-    // Fallback for some browsers/platforms
-    if (items.length === 0 && e.clipboardData.files.length > 0) {
-      const files = Array.from(e.clipboardData.files);
-      const imageFiles = files.filter(f => f.type.startsWith('image/'));
-      if (imageFiles.length > 0) {
-        handleImageFiles(imageFiles);
-      }
-    }
-  }, [handleImageFiles]);
-  */
-
-  // Moved to ChatInput component:
-  /*
-  // Setup dropzone
-  const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
-    accept: {
-      'image/*': ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg']
-    },
-    maxSize: 5 * 1024 * 1024, // 5MB
-    maxFiles: 5,
-    onDrop: handleImageFiles,
-    noClick: true, // We'll use our own button
-    noKeyboard: true
-  });
-  */
-
-  // Moved to ChatInput component:
-  /*
-  const handleSubmit = useCallback(async (e) => {
-    e.preventDefault();
-    if (!input.trim() || isLoading || !selectedProject) return;
-
-    // Apply thinking mode prefix if selected
-    let messageContent = input;
-    const selectedThinkingMode = thinkingModes.find(mode => mode.id === thinkingMode);
-    if (selectedThinkingMode && selectedThinkingMode.prefix) {
-      messageContent = `${selectedThinkingMode.prefix}: ${input}`;
-    }
-
-    // Upload images first if any
-    let uploadedImages = [];
-    if (attachedImages.length > 0) {
-      const formData = new FormData();
-      attachedImages.forEach(file => {
-        formData.append('images', file);
-      });
-      
-      try {
-        const response = await authenticatedFetch(`/api/projects/${selectedProject.name}/upload-images`, {
-          method: 'POST',
-          headers: {}, // Let browser set Content-Type for FormData
-          body: formData
-        });
-        
-        if (!response.ok) {
-          throw new Error('Failed to upload images');
-        }
-        
-        const result = await response.json();
-        uploadedImages = result.images;
-      } catch (error) {
-        console.error('Image upload failed:', error);
-        setChatMessages(prev => [...prev, {
-          type: 'error',
-          content: `Failed to upload images: ${error.message}`,
-          timestamp: new Date()
-        }]);
-        return;
-      }
-    }
-
-    const userMessage = {
-      type: 'user',
-      content: input,
-      images: uploadedImages,
-      timestamp: new Date()
-    };
-
-    setChatMessages(prev => [...prev, userMessage]);
-    setIsLoading(true);
-    setCanAbortSession(true);
-    // Set a default status when starting
-    setClaudeStatus({
-      text: 'Processing',
-      tokens: 0,
-      can_interrupt: true
-    });
-    
-    // Always scroll to bottom when user sends a message and reset scroll state
-    setIsUserScrolledUp(false); // Reset scroll state so auto-scroll works for Claude's response
-    setTimeout(() => scrollToBottom(), 100); // Longer delay to ensure message is rendered
-
-    // Determine effective session id for replies to avoid race on state updates
-    const effectiveSessionId = currentSessionId || selectedSession?.id || sessionStorage.getItem('cursorSessionId');
-
-    // Session Protection: Mark session as active to prevent automatic project updates during conversation
-    // Use existing session if available; otherwise a temporary placeholder until backend provides real ID
-    const sessionToActivate = effectiveSessionId || `new-session-${Date.now()}`;
-    if (!effectiveSessionId && !selectedSession?.id) {
-      // We are starting a brand-new session in this view. Track it so we only
-      // accept streaming updates for this run.
-      pendingViewSessionRef.current = { sessionId: null, startedAt: Date.now() };
-    }
-    if (onSessionActive) {
-      onSessionActive(sessionToActivate);
-    }
-
-    // Get tools settings from localStorage based on provider
-    const getToolsSettings = () => {
-      try {
-        const settingsKey = provider === 'cursor' ? 'cursor-tools-settings' : provider === 'codex' ? 'codex-settings' : 'claude-settings';
-        const savedSettings = safeLocalStorage.getItem(settingsKey);
-        if (savedSettings) {
-          return JSON.parse(savedSettings);
-        }
-      } catch (error) {
-        console.error('Error loading tools settings:', error);
-      }
-      return {
-        allowedTools: [],
-        disallowedTools: [],
-        skipPermissions: false
-      };
-    };
-
-    const toolsSettings = getToolsSettings();
-
-    // Send command based on provider
-    if (provider === 'cursor') {
-      // Send Cursor command (always use cursor-command; include resume/sessionId when replying)
-      sendMessage({
-        type: 'cursor-command',
-        command: messageContent,
-        sessionId: effectiveSessionId,
-        options: {
-          // Prefer fullPath (actual cwd for project), fallback to path
-          cwd: selectedProject.fullPath || selectedProject.path,
-          projectPath: selectedProject.fullPath || selectedProject.path,
-          sessionId: effectiveSessionId,
-          resume: !!effectiveSessionId,
-          model: cursorModel,
-          skipPermissions: toolsSettings?.skipPermissions || false,
-          toolsSettings: toolsSettings
-        }
-      });
-    } else if (provider === 'codex') {
-      // Send Codex command
-      sendMessage({
-        type: 'codex-command',
-        command: messageContent,
-        sessionId: effectiveSessionId,
-        options: {
-          cwd: selectedProject.fullPath || selectedProject.path,
-          projectPath: selectedProject.fullPath || selectedProject.path,
-          sessionId: effectiveSessionId,
-          resume: !!effectiveSessionId,
-          model: codexModel,
-          permissionMode: permissionMode === 'plan' ? 'default' : permissionMode
-        }
-      });
-    } else {
-      // Send Claude command (existing code)
-      sendMessage({
-        type: 'claude-command',
-        command: messageContent,
-        options: {
-          projectPath: selectedProject.path,
-          cwd: selectedProject.fullPath,
-          sessionId: effectiveSessionId,
-          resume: !!effectiveSessionId,
-          toolsSettings: toolsSettings,
-          permissionMode: permissionMode,
-          model: claudeModel,
-          images: uploadedImages // Pass images to backend
-        }
-      });
-    }
-
-    setInput('');
-    setAttachedImages([]);
-    setUploadingImages(new Map());
-    setImageErrors(new Map());
-    setIsTextareaExpanded(false);
-    setThinkingMode('none'); // Reset thinking mode after sending
-
-    // Reset textarea height
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-    }
-
-    // Clear the saved draft since message was sent
-    if (selectedProject) {
-      safeLocalStorage.removeItem(`draft_input_${selectedProject.name}`);
-    }
-  }, [input, isLoading, selectedProject, attachedImages, currentSessionId, selectedSession, provider, permissionMode, onSessionActive, cursorModel, claudeModel, codexModel, sendMessage, setInput, setAttachedImages, setUploadingImages, setImageErrors, setIsTextareaExpanded, textareaRef, setChatMessages, setIsLoading, setCanAbortSession, setClaudeStatus, setIsUserScrolledUp, scrollToBottom, thinkingMode]);
-  */
 
   // Handle granting tool permission - used by MessageComponent for permission error suggestions
   const handleGrantToolPermission = useCallback((suggestion) => {
@@ -1626,13 +1294,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     });
   }, [sendMessage]);
 
-  // Moved to ChatInput component:
-  /*
-  // Store handleSubmit in ref so handleCustomCommand can access it
-  useEffect(() => {
-    handleSubmitRef.current = handleSubmit;
-  }, [handleSubmit]);
-  */
 
   const selectCommand = (command) => {
     if (!command) return;
@@ -1664,249 +1325,12 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   };
 
   // Moved to ChatInput component:
-  /*
-  const handleKeyDown = (e) => {
-    // Handle command menu navigation
-    if (showCommandMenu && filteredCommands.length > 0) {
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setSelectedCommandIndex(prev =>
-          prev < filteredCommands.length - 1 ? prev + 1 : 0
-        );
-        return;
-      }
-      if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setSelectedCommandIndex(prev =>
-          prev > 0 ? prev - 1 : filteredCommands.length - 1
-        );
-        return;
-      }
-      if (e.key === 'Tab' || e.key === 'Enter') {
-        e.preventDefault();
-        if (selectedCommandIndex >= 0) {
-          selectCommand(filteredCommands[selectedCommandIndex]);
-        } else if (filteredCommands.length > 0) {
-          selectCommand(filteredCommands[0]);
-        }
-        return;
-      }
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setShowCommandMenu(false);
-        setSlashPosition(-1);
-        setCommandQuery('');
-        setSelectedCommandIndex(-1);
-        if (commandQueryTimerRef.current) {
-          clearTimeout(commandQueryTimerRef.current);
-        }
-        return;
-      }
-    }
-
-    // Handle file dropdown navigation
-    if (showFileDropdown && filteredFiles.length > 0) {
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setSelectedFileIndex(prev => 
-          prev < filteredFiles.length - 1 ? prev + 1 : 0
-        );
-        return;
-      }
-      if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setSelectedFileIndex(prev => 
-          prev > 0 ? prev - 1 : filteredFiles.length - 1
-        );
-        return;
-      }
-      if (e.key === 'Tab' || e.key === 'Enter') {
-        e.preventDefault();
-        if (selectedFileIndex >= 0) {
-          selectFile(filteredFiles[selectedFileIndex]);
-        } else if (filteredFiles.length > 0) {
-          selectFile(filteredFiles[0]);
-        }
-        return;
-      }
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setShowFileDropdown(false);
-        return;
-      }
-    }
-    
-    // Handle Tab key for mode switching (only when dropdowns are not showing)
-    if (e.key === 'Tab' && !showFileDropdown && !showCommandMenu) {
-      e.preventDefault();
-      // Codex doesn't support plan mode
-      const modes = provider === 'codex'
-        ? ['default', 'acceptEdits', 'bypassPermissions']
-        : ['default', 'acceptEdits', 'bypassPermissions', 'plan'];
-      const currentIndex = modes.indexOf(permissionMode);
-      const nextIndex = (currentIndex + 1) % modes.length;
-      const newMode = modes[nextIndex];
-      setPermissionMode(newMode);
-
-      // Save mode for this session
-      if (selectedSession?.id) {
-        localStorage.setItem(`permissionMode-${selectedSession.id}`, newMode);
-      }
-      return;
-    }
-    
-    // Handle Enter key: Ctrl+Enter (Cmd+Enter on Mac) sends, Shift+Enter creates new line
-    if (e.key === 'Enter') {
-      // If we're in composition, don't send message
-      if (e.nativeEvent.isComposing) {
-        return; // Let IME handle the Enter key
-      }
-      
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey) {
-        // Ctrl+Enter or Cmd+Enter: Send message
-        e.preventDefault();
-        handleSubmit(e);
-      } else if (!e.shiftKey && !e.ctrlKey && !e.metaKey) {
-        // Plain Enter: Send message only if not in IME composition
-        if (!sendByCtrlEnter) {
-          e.preventDefault();
-          handleSubmit(e);
-        }
-      }
-      // Shift+Enter: Allow default behavior (new line)
-    }
-  };
-  */
 
   // Moved to ChatInput component:
-  /*
-  const selectFile = (file) => {
-    const textBeforeAt = input.slice(0, atSymbolPosition);
-    const textAfterAtQuery = input.slice(atSymbolPosition);
-    const spaceIndex = textAfterAtQuery.indexOf(' ');
-    const textAfterQuery = spaceIndex !== -1 ? textAfterAtQuery.slice(spaceIndex) : '';
-    
-    const newInput = textBeforeAt + file.path + ' ' + textAfterQuery;
-    const newCursorPos = textBeforeAt.length + file.path.length + 1;
-    
-    // Immediately ensure focus is maintained
-    if (textareaRef.current && !textareaRef.current.matches(':focus')) {
-      textareaRef.current.focus();
-    }
-    
-    // Update input and cursor position
-    setInput(newInput);
-    setCursorPosition(newCursorPos);
-    setFileMentions(prev => (prev.includes(file.path) ? prev : [...prev, file.path]));
-    
-    // Hide dropdown
-    setShowFileDropdown(false);
-    setAtSymbolPosition(-1);
-    
-    // Set cursor position synchronously 
-    if (textareaRef.current) {
-      // Use requestAnimationFrame for smoother updates
-      requestAnimationFrame(() => {
-        if (textareaRef.current) {
-          textareaRef.current.setSelectionRange(newCursorPos, newCursorPos);
-          // Ensure focus is maintained
-          if (!textareaRef.current.matches(':focus')) {
-            textareaRef.current.focus();
-          }
-        }
-      });
-    }
-  };
-  */
 
   // Moved to ChatInput component:
-  /*
-  const handleInputChange = (e) => {
-    const newValue = e.target.value;
-    const cursorPos = e.target.selectionStart;
-
-    // Auto-select Claude provider if no session exists and user starts typing
-    if (!currentSessionId && newValue.trim() && provider === 'claude') {
-      // Provider is already set to 'claude' by default, so no need to change it
-      // The session will be created automatically when they submit
-    }
-
-    setInput(newValue);
-    setCursorPosition(cursorPos);
-
-    // Handle height reset when input becomes empty
-    if (!newValue.trim()) {
-      e.target.style.height = 'auto';
-      setIsTextareaExpanded(false);
-      setShowCommandMenu(false);
-      setSlashPosition(-1);
-      setCommandQuery('');
-      return;
-    }
-
-    // Detect slash command at cursor position
-    // Look backwards from cursor to find a slash that starts a command
-    const textBeforeCursor = newValue.slice(0, cursorPos);
-
-    // Check if we're in a code block (simple heuristic: between triple backticks)
-    const backticksBefore = (textBeforeCursor.match(/```/g) || []).length;
-    const inCodeBlock = backticksBefore % 2 === 1;
-
-    if (inCodeBlock) {
-      // Don't show command menu in code blocks
-      setShowCommandMenu(false);
-      setSlashPosition(-1);
-      setCommandQuery('');
-      return;
-    }
-
-    // Find the last slash before cursor that could start a command
-    // Slash is valid if it's at the start or preceded by whitespace
-    const slashPattern = /(^|\s)\/(\S*)$/;
-    const match = textBeforeCursor.match(slashPattern);
-
-    if (match) {
-      const slashPos = match.index + match[1].length; // Position of the slash
-      const query = match[2]; // Text after the slash
-
-      // Update states with debouncing for query
-      setSlashPosition(slashPos);
-      setShowCommandMenu(true);
-      setSelectedCommandIndex(-1);
-
-      // Debounce the command query update
-      if (commandQueryTimerRef.current) {
-        clearTimeout(commandQueryTimerRef.current);
-      }
-
-      commandQueryTimerRef.current = setTimeout(() => {
-        setCommandQuery(query);
-      }, 150); // 150ms debounce
-    } else {
-      // No slash command detected
-      setShowCommandMenu(false);
-      setSlashPosition(-1);
-      setCommandQuery('');
-
-      if (commandQueryTimerRef.current) {
-        clearTimeout(commandQueryTimerRef.current);
-      }
-    }
-  };
-  */
 
   // Moved to ChatInput component:
-  /*
-  const syncInputOverlayScroll = useCallback((target) => {
-    if (!inputHighlightRef.current || !target) return;
-    inputHighlightRef.current.scrollTop = target.scrollTop;
-    inputHighlightRef.current.scrollLeft = target.scrollLeft;
-  }, []);
-
-  const handleTextareaClick = (e) => {
-    setCursorPosition(e.target.selectionStart);
-  };
-  */
 
 
 
