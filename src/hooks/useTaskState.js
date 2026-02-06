@@ -138,6 +138,9 @@ export function useTaskState() {
     refreshTasks,
     setCurrentProject,
     shouldShowTasksTab,
+    tasksEnabled, // Add this missing property
+    isTaskMasterInstalled,
+    isTaskMasterReady,
 
     // Handlers
     handleTaskClick,
