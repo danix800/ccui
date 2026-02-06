@@ -1,0 +1,162 @@
+/**
+ * MCP (Model Context Protocol) configuration loading and management
+ */
+
+import { promises as fs } from 'fs';
+import path from 'path';
+import os from 'os';
+
+/**
+ * Checks if MCP servers include browser-related MCPs
+ * @param {Object} mcpServers - MCP servers configuration
+ * @returns {boolean} True if browser MCP is detected
+ */
+function hasBrowserMCP(mcpServers) {
+  if (!mcpServers) return false;
+  return Object.keys(mcpServers).some(name =>
+    name.toLowerCase().includes('playwright') ||
+    name.toLowerCase().includes('browser') ||
+    name.toLowerCase().includes('puppeteer')
+  );
+}
+
+/**
+ * Gets the claude-code-ui MCP server configuration for auto-injection
+ * This enables all sessions to have report_to_master capability
+ * @returns {Object|null} MCP server config or null if not available
+ */
+async function getClaudeCodeUIMcpConfig() {
+  try {
+    // Get the project root (where this server is running from)
+    const projectRoot = process.cwd();
+    const mcpServerPath = path.join(projectRoot, 'mcp-server', 'server.py');
+    const venvPythonPath = path.join(projectRoot, 'mcp-server', '.venv', 'bin', 'python');
+
+    // Check if MCP server exists
+    try {
+      await fs.access(mcpServerPath);
+      await fs.access(venvPythonPath);
+    } catch {
+      console.log('[MCP Auto-inject] claude-code-ui MCP server not found, skipping auto-injection');
+      return null;
+    }
+
+    // Get the backend URL from environment or .dev-server.json
+    let backendUrl = process.env.CLAUDE_CODE_UI_URL;
+
+    if (!backendUrl) {
+      // Try to read from .dev-server.json
+      const devServerPath = path.join(projectRoot, '.dev-server.json');
+      try {
+        const devServerContent = await fs.readFile(devServerPath, 'utf8');
+        const devServerConfig = JSON.parse(devServerContent);
+        if (devServerConfig.server && devServerConfig.server.port) {
+          backendUrl = `http://localhost:${devServerConfig.server.port}`;
+        }
+      } catch {
+        // Default to common port
+        backendUrl = 'http://localhost:3001';
+      }
+    }
+
+    console.log(`[MCP Auto-inject] claude-code-ui MCP: ${mcpServerPath}, backend: ${backendUrl}`);
+
+    return {
+      command: venvPythonPath,
+      args: [mcpServerPath],
+      env: {
+        CLAUDE_CODE_UI_URL: backendUrl
+      }
+    };
+  } catch (error) {
+    console.error('[MCP Auto-inject] Error getting claude-code-ui MCP config:', error.message);
+    return null;
+  }
+}
+
+/**
+ * Loads MCP server configurations from multiple sources:
+ * 1. Auto-injected claude-code-ui MCP (for cross-session coordination)
+ * 2. ~/.claude.json global config
+ * 3. ~/.claude.json project-specific config
+ * 4. Project-level .mcp.json (highest priority)
+ * @param {string} cwd - Current working directory for project-specific configs
+ * @returns {Object|null} MCP servers object or null if none found
+ */
+async function loadMcpConfig(cwd) {
+  try {
+    let mcpServers = {};
+
+    // 0. Auto-inject claude-code-ui MCP for cross-session coordination
+    // This gives all sessions the report_to_master tool without manual config
+    const claudeCodeUiMcp = await getClaudeCodeUIMcpConfig();
+    if (claudeCodeUiMcp) {
+      mcpServers['claude-code-ui'] = claudeCodeUiMcp;
+      console.log('[MCP Auto-inject] Added claude-code-ui MCP for cross-session coordination');
+    }
+
+    // 1. Load from ~/.claude.json (global and project-specific)
+    const claudeConfigPath = path.join(os.homedir(), '.claude.json');
+    try {
+      await fs.access(claudeConfigPath);
+      const configContent = await fs.readFile(claudeConfigPath, 'utf8');
+      const claudeConfig = JSON.parse(configContent);
+
+      // Add global MCP servers
+      if (claudeConfig.mcpServers && typeof claudeConfig.mcpServers === 'object') {
+        mcpServers = { ...mcpServers, ...claudeConfig.mcpServers };
+        console.log(`Loaded ${Object.keys(claudeConfig.mcpServers).length} global MCP servers from ~/.claude.json`);
+      }
+
+      // Add project-specific from claudeProjects
+      if (claudeConfig.claudeProjects && cwd) {
+        const projectConfig = claudeConfig.claudeProjects[cwd];
+        if (projectConfig && projectConfig.mcpServers && typeof projectConfig.mcpServers === 'object') {
+          mcpServers = { ...mcpServers, ...projectConfig.mcpServers };
+          console.log(`Loaded ${Object.keys(projectConfig.mcpServers).length} project-specific MCP servers from ~/.claude.json`);
+        }
+      }
+    } catch (error) {
+      if (error.code !== 'ENOENT') {
+        console.error('Failed to parse ~/.claude.json:', error.message);
+      }
+    }
+
+    // 2. Load from project-level .mcp.json (highest priority - overrides global)
+    if (cwd) {
+      const projectMcpPath = path.join(cwd, '.mcp.json');
+      try {
+        await fs.access(projectMcpPath);
+        const projectMcpContent = await fs.readFile(projectMcpPath, 'utf8');
+        const projectMcpConfig = JSON.parse(projectMcpContent);
+
+        if (projectMcpConfig.mcpServers && typeof projectMcpConfig.mcpServers === 'object') {
+          mcpServers = { ...mcpServers, ...projectMcpConfig.mcpServers };
+          console.log(`Loaded ${Object.keys(projectMcpConfig.mcpServers).length} MCP servers from ${projectMcpPath}`);
+        }
+      } catch (error) {
+        if (error.code !== 'ENOENT') {
+          console.error(`Failed to parse ${projectMcpPath}:`, error.message);
+        }
+      }
+    }
+
+    // Return null if no servers found
+    if (Object.keys(mcpServers).length === 0) {
+      console.log('No MCP servers configured');
+      return null;
+    }
+
+    console.log(`Total MCP servers loaded: ${Object.keys(mcpServers).length} - ${Object.keys(mcpServers).join(', ')}`);
+    return mcpServers;
+  } catch (error) {
+    console.error('Error loading MCP config:', error.message);
+    return null;
+  }
+}
+
+export {
+  hasBrowserMCP,
+  getClaudeCodeUIMcpConfig,
+  loadMcpConfig
+};
