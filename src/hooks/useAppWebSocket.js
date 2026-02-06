@@ -10,7 +10,8 @@ export const useAppWebSocket = (
   selectedSession,
   selectedProject,
   activeSessions,
-  setExternalMessageUpdate
+  setExternalMessageUpdate,
+  currentLoadId // Add currentLoadId parameter
 ) => {
   const { messages } = useWebSocketContext();
   const [loadingProgress, setLoadingProgress] = useState(null);
@@ -21,7 +22,29 @@ export const useAppWebSocket = (
 
       // Handle loading progress updates
       if (latestMessage.type === 'loading_progress') {
-        setLoadingProgress(latestMessage);
+        // Only process progress updates that match our current loadId
+        // If no currentLoadId is set yet, accept any progress updates (initial load)
+        // If currentLoadId is set but message has no loadId, ignore (old format)
+        // If both have loadIds but they don't match, ignore (other client's operation)
+        if (currentLoadId && latestMessage.loadId && latestMessage.loadId !== currentLoadId) {
+          return; // Ignore progress updates from other operations
+        }
+
+        // Use functional update to ensure monotonic progress
+        // This prevents race conditions when multiple parallel operations
+        // send progress updates that might arrive out of order
+        setLoadingProgress(prev => {
+          // Always accept 'complete' phase to ensure progress finishes
+          if (latestMessage.phase === 'complete') {
+            return latestMessage;
+          }
+          // Accept if no previous progress or if progress is increasing
+          if (!prev || latestMessage.current >= prev.current) {
+            return latestMessage;
+          }
+          // Ignore backward progress (out-of-order updates)
+          return prev;
+        });
         if (latestMessage.phase === 'complete') {
           setTimeout(() => {
             setLoadingProgress(null);
@@ -69,7 +92,8 @@ export const useAppWebSocket = (
     selectedSession,
     selectedProject,
     activeSessions,
-    setExternalMessageUpdate
+    setExternalMessageUpdate,
+    currentLoadId
   ]);
 
   return {
