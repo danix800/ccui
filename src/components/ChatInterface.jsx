@@ -372,6 +372,9 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   const [visibleMessageCount, setVisibleMessageCount] = useState(100);
   const [claudeStatus, setClaudeStatus] = useState(null);
   const [thinkingMode, setThinkingMode] = useState('none');
+  // Streaming status display (for message handlers)
+  const [streamingMessage, setStreamingMessage] = useState('');
+  const [streamingThinking, setStreamingThinking] = useState('');
   const [provider, setProvider] = useState(() => {
     return localStorage.getItem('selected-provider') || 'claude';
   });
