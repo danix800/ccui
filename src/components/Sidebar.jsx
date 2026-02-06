@@ -1,23 +1,17 @@
-import React, { useState, useEffect, useRef } from 'react';
-import ReactDOM from 'react-dom';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import ProjectCreationWizard from './ProjectCreationWizard';
 import { useTaskMaster } from '../contexts/TaskMasterContext';
 import { useTasksSettings } from '../contexts/TasksSettingsContext';
 
 // Sidebar components
-import DeleteConfirmationModal from './sidebar/DeleteConfirmationModal';
-import ProjectContextMenu from './sidebar/ProjectContextMenu';
-import CopyToast from './sidebar/CopyToast';
-import SessionDeleteConfirmationModal from './sidebar/SessionDeleteConfirmationModal';
-import DeleteAllSessionsConfirmationModal from './sidebar/DeleteAllSessionsConfirmationModal';
 import SearchFilter from './sidebar/SearchFilter';
 import VersionUpdateNotification from './sidebar/VersionUpdateNotification';
 import SidebarHeader from './sidebar/SidebarHeader';
 import SidebarSettings from './sidebar/SidebarSettings';
 import ActionButtons from './sidebar/ActionButtons';
 import ProjectsList from './sidebar/ProjectsList';
+import SidebarModals from './sidebar/SidebarModals';
 
 // Custom hooks
 import { useSidebarState } from '../hooks/useSidebarState';
@@ -26,6 +20,7 @@ import { useStarredProjects } from '../hooks/useStarredProjects';
 import { useProjectManagement } from '../hooks/useProjectManagement';
 import { useSessionManagement } from '../hooks/useSessionManagement';
 import { useContextMenu } from '../hooks/useContextMenu';
+import { useDeleteConfirmation } from '../hooks/useDeleteConfirmation';
 
 // Utility functions
 import {
@@ -111,6 +106,21 @@ function Sidebar({
     t
   );
 
+  // Delete confirmation handlers
+  const deleteConfirmationHandlers = useDeleteConfirmation({
+    deleteConfirmation: sidebarState.deleteConfirmation,
+    setDeleteConfirmation: sidebarState.setDeleteConfirmation,
+    sessionDeleteConfirmation: sidebarState.sessionDeleteConfirmation,
+    setSessionDeleteConfirmation: sidebarState.setSessionDeleteConfirmation,
+    deleteAllSessionsConfirmation: sidebarState.deleteAllSessionsConfirmation,
+    setDeleteAllSessionsConfirmation: sidebarState.setDeleteAllSessionsConfirmation,
+    deletingProjects: sidebarState.deletingProjects,
+    setDeletingProjects: sidebarState.setDeletingProjects,
+    onProjectDelete,
+    onSessionDelete,
+    t
+  });
+
   // TaskMaster context
   const { setCurrentProject, mcpServerStatus } = useTaskMaster();
   const { tasksEnabled } = useTasksSettings();
@@ -141,63 +151,54 @@ function Sidebar({
 
   return (
     <>
-      {/* Project Creation Wizard Modal - Rendered via Portal at document root for full-screen on mobile */}
-      {sidebarState.showNewProject && ReactDOM.createPortal(
-        <ProjectCreationWizard
-          onClose={() => sidebarState.setShowNewProject(false)}
-          onProjectCreated={(project) => {
-            // Refresh projects list after creation
-            if (window.refreshProjects) {
-              window.refreshProjects();
-            } else {
-              window.location.reload();
-            }
-          }}
-        />,
-        document.body
-      )}
+      {/* All Sidebar Modals and Overlays */}
+      <SidebarModals
+        // Project Creation Wizard
+        showNewProject={sidebarState.showNewProject}
+        onCloseNewProject={() => sidebarState.setShowNewProject(false)}
+        onProjectCreated={(project) => {
+          // Refresh projects list after creation
+          if (window.refreshProjects) {
+            window.refreshProjects();
+          } else {
+            window.location.reload();
+          }
+        }}
 
-      {/* Delete Confirmation Modal */}
-      <DeleteConfirmationModal
+        // Delete Confirmation Modal
         deleteConfirmation={sidebarState.deleteConfirmation}
-        onCancel={() => sidebarState.setDeleteConfirmation(null)}
-        onConfirm={() => projectManagement.confirmDeleteProject(onProjectDelete)}
-      />
+        onCancelDeleteProject={deleteConfirmationHandlers.cancelDeleteProject}
+        onConfirmDeleteProject={deleteConfirmationHandlers.confirmDeleteProject}
 
-      {/* Project Context Menu */}
-      <ProjectContextMenu
+        // Context Menu
         contextMenu={sidebarState.contextMenu}
-        onRename={(project) => contextMenuHandlers.handleContextMenuRename(project, projectManagement.startEditing)}
-        onCopyName={contextMenuHandlers.handleContextMenuCopyName}
-        onCopyPath={contextMenuHandlers.handleContextMenuCopyPath}
-        onDeleteAllSessions={(project) => contextMenuHandlers.handleContextMenuDeleteAllSessions(
+        onContextMenuRename={(project) => contextMenuHandlers.handleContextMenuRename(project, projectManagement.startEditing)}
+        onContextMenuCopyName={contextMenuHandlers.handleContextMenuCopyName}
+        onContextMenuCopyPath={contextMenuHandlers.handleContextMenuCopyPath}
+        onContextMenuDeleteAllSessions={(project) => contextMenuHandlers.handleContextMenuDeleteAllSessions(
           project,
           getAllSessionsForProject,
           sidebarState.setDeleteAllSessionsConfirmation
         )}
-        onDelete={(project) => contextMenuHandlers.handleContextMenuDelete(
+        onContextMenuDelete={(project) => contextMenuHandlers.handleContextMenuDelete(
           project,
           projectManagement.deleteProject,
           getAllSessionsForProject
         )}
         getAllSessions={getAllSessionsForProject}
-      />
 
-      {/* Copy Toast Notification */}
-      <CopyToast copyToast={sidebarState.copyToast} />
+        // Copy Toast
+        copyToast={sidebarState.copyToast}
 
-      {/* Session Delete Confirmation Modal */}
-      <SessionDeleteConfirmationModal
+        // Session Delete Modal
         sessionDeleteConfirmation={sidebarState.sessionDeleteConfirmation}
-        onCancel={() => sidebarState.setSessionDeleteConfirmation(null)}
-        onConfirm={() => sessionManagement.confirmDeleteSession(onSessionDelete)}
-      />
+        onCancelDeleteSession={deleteConfirmationHandlers.cancelDeleteSession}
+        onConfirmDeleteSession={deleteConfirmationHandlers.confirmDeleteSession}
 
-      {/* Delete All Sessions Confirmation Modal */}
-      <DeleteAllSessionsConfirmationModal
+        // Delete All Sessions Modal
         deleteAllSessionsConfirmation={sidebarState.deleteAllSessionsConfirmation}
-        onCancel={() => sidebarState.setDeleteAllSessionsConfirmation(null)}
-        onConfirm={projectManagement.confirmDeleteAllSessions}
+        onCancelDeleteAllSessions={deleteConfirmationHandlers.cancelDeleteAllSessions}
+        onConfirmDeleteAllSessions={deleteConfirmationHandlers.confirmDeleteAllSessions}
       />
 
       <div

@@ -5,6 +5,8 @@ import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import TodoList from '../TodoList';
 import { markdownComponents } from '../../utils/markdownComponents.jsx';
+import DetailsCollapsible from './DetailsCollapsible';
+import ToolResultCard, { SuccessIcon, FileIcon, QuestionIcon, FileButton } from './ToolResultCard';
 
 /**
  * Render TODO result content
@@ -20,22 +22,22 @@ export function renderTodoResult(content) {
     } else if (content.includes('Todos have been modified successfully')) {
       // For TodoWrite success messages, we don't have the data in the result
       return (
-        <div>
-          <div className="flex items-center gap-2 mb-2">
-            <span className="font-medium">Todo list has been updated successfully</span>
-          </div>
-        </div>
+        <ToolResultCard
+          title="Todo list has been updated successfully"
+          variant="success"
+          icon={<SuccessIcon />}
+        />
       );
     }
 
     if (todos && Array.isArray(todos)) {
       return (
-        <div>
-          <div className="flex items-center gap-2 mb-3">
-            <span className="font-medium">Current Todo List</span>
-          </div>
+        <ToolResultCard
+          title="Current Todo List"
+          variant="info"
+        >
           <TodoList todos={todos} isResult={true} />
-        </div>
+        </ToolResultCard>
       );
     }
   } catch (e) {
@@ -57,10 +59,10 @@ export function renderExitPlanModeResult(content) {
       // Replace escaped newlines with actual newlines
       const planContent = parsed.plan.replace(/\\n/g, '\n');
       return (
-        <div>
-          <div className="flex items-center gap-2 mb-3">
-            <span className="font-medium">Implementation Plan</span>
-          </div>
+        <ToolResultCard
+          title="Implementation Plan"
+          variant="info"
+        >
           <ReactMarkdown
             className="prose prose-sm max-w-none dark:prose-invert"
             remarkPlugins={[remarkGfm, remarkMath]}
@@ -68,7 +70,7 @@ export function renderExitPlanModeResult(content) {
           >
             {planContent}
           </ReactMarkdown>
-        </div>
+        </ToolResultCard>
       );
     }
   } catch (e) {
@@ -89,12 +91,11 @@ export function renderSearchResult(message, onFileOpen) {
   // Handle files_with_matches mode or any tool result with filenames array
   if (toolData.filenames && Array.isArray(toolData.filenames) && toolData.filenames.length > 0) {
     return (
-      <div>
-        <div className="flex items-center gap-2 mb-3">
-          <span className="font-medium">
-            Found {toolData.numFiles || toolData.filenames.length} {(toolData.numFiles === 1 || toolData.filenames.length === 1) ? 'file' : 'files'}
-          </span>
-        </div>
+      <ToolResultCard
+        title={`Found ${toolData.numFiles || toolData.filenames.length} ${(toolData.numFiles === 1 || toolData.filenames.length === 1) ? 'file' : 'files'}`}
+        variant="success"
+        icon={<FileIcon />}
+      >
         <div className="space-y-1 max-h-96 overflow-y-auto">
           {toolData.filenames.map((filePath, index) => {
             const fileName = filePath.split('/').pop();
@@ -110,9 +111,7 @@ export function renderSearchResult(message, onFileOpen) {
                 }}
                 className="group flex items-center gap-2 px-2 py-1.5 rounded hover:bg-green-100/50 dark:hover:bg-green-800/20 cursor-pointer transition-colors"
               >
-                <svg className="w-4 h-4 text-green-600 dark:text-green-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
+                <FileIcon className="flex-shrink-0" />
                 <div className="flex-1 min-w-0">
                   <div className="font-mono text-sm font-medium text-green-800 dark:text-green-200 truncate group-hover:text-green-900 dark:group-hover:text-green-100">
                     {fileName}
@@ -128,7 +127,7 @@ export function renderSearchResult(message, onFileOpen) {
             );
           })}
         </div>
-      </div>
+      </ToolResultCard>
     );
   }
   return null;
@@ -171,69 +170,67 @@ export function renderInteractivePromptResult(content) {
           <pre className="whitespace-pre-wrap break-words">{beforePrompt}</pre>
         </div>
       )}
-      <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4">
-        <div className="flex items-start gap-3">
-          <div className="w-8 h-8 bg-amber-500 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-            <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
+      <ToolResultCard
+        variant="warning"
+        icon={
+          <div className="w-8 h-8 bg-amber-500 rounded-full flex items-center justify-center">
+            <QuestionIcon />
           </div>
-          <div className="flex-1">
-            <h4 className="font-semibold text-amber-900 dark:text-amber-100 text-base mb-2">
-              Interactive Prompt
-            </h4>
-            <p className="text-sm text-amber-800 dark:text-amber-200 mb-4">
-              {questionLine}
-            </p>
+        }
+      >
+        <h4 className="font-semibold text-amber-900 dark:text-amber-100 text-base mb-2">
+          Interactive Prompt
+        </h4>
+        <p className="text-sm text-amber-800 dark:text-amber-200 mb-4">
+          {questionLine}
+        </p>
 
-            {/* Option buttons */}
-            <div className="space-y-2 mb-4">
-              {options.map((option) => (
-                <button
-                  key={option.number}
-                  className={`w-full text-left px-4 py-3 rounded-lg border-2 transition-all ${
-                    selectedOption === option.number
-                      ? 'bg-amber-600 dark:bg-amber-700 text-white border-amber-600 dark:border-amber-700 shadow-md'
-                      : 'bg-white dark:bg-gray-800 text-amber-900 dark:text-amber-100 border-amber-300 dark:border-amber-700 hover:border-amber-400 dark:hover:border-amber-600 hover:shadow-sm'
-                  } ${
-                    selectedOption ? 'cursor-default' : 'cursor-not-allowed opacity-75'
-                  }`}
-                  disabled
-                >
-                  <div className="flex items-center gap-3">
-                    <span className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
-                      selectedOption === option.number
-                        ? 'bg-white/20'
-                        : 'bg-amber-100 dark:bg-amber-800/50'
-                    }`}>
-                      {option.number}
-                    </span>
-                    <span className="text-sm sm:text-base font-medium flex-1">
-                      {option.text}
-                    </span>
-                    {selectedOption === option.number && (
-                      <svg className="w-5 h-5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                        <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                      </svg>
-                    )}
-                  </div>
-                </button>
-              ))}
-            </div>
-
-            {selectedOption && (
-              <div className="bg-amber-100 dark:bg-amber-800/30 rounded-lg p-3">
-                <p className="text-amber-900 dark:text-amber-100 text-sm font-medium mb-1">
-                  ✓ Claude selected option {selectedOption}
-                </p>
-                <p className="text-amber-800 dark:text-amber-200 text-xs">
-                  In the CLI, you would select this option interactively using arrow keys or by typing the number.
-                </p>
+        {/* Option buttons */}
+        <div className="space-y-2 mb-4">
+          {options.map((option) => (
+            <button
+              key={option.number}
+              className={`w-full text-left px-4 py-3 rounded-lg border-2 transition-all ${
+                selectedOption === option.number
+                  ? 'bg-amber-600 dark:bg-amber-700 text-white border-amber-600 dark:border-amber-700 shadow-md'
+                  : 'bg-white dark:bg-gray-800 text-amber-900 dark:text-amber-100 border-amber-300 dark:border-amber-700 hover:border-amber-400 dark:hover:border-amber-600 hover:shadow-sm'
+              } ${
+                selectedOption ? 'cursor-default' : 'cursor-not-allowed opacity-75'
+              }`}
+              disabled
+            >
+              <div className="flex items-center gap-3">
+                <span className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
+                  selectedOption === option.number
+                    ? 'bg-white/20'
+                    : 'bg-amber-100 dark:bg-amber-800/50'
+                }`}>
+                  {option.number}
+                </span>
+                <span className="text-sm sm:text-base font-medium flex-1">
+                  {option.text}
+                </span>
+                {selectedOption === option.number && (
+                  <svg className="w-5 h-5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                  </svg>
+                )}
               </div>
-            )}
-          </div>
+            </button>
+          ))}
         </div>
-      </div>
+
+        {selectedOption && (
+          <div className="bg-amber-100 dark:bg-amber-800/30 rounded-lg p-3">
+            <p className="text-amber-900 dark:text-amber-100 text-sm font-medium mb-1">
+              ✓ Claude selected option {selectedOption}
+            </p>
+            <p className="text-amber-800 dark:text-amber-200 text-xs">
+              In the CLI, you would select this option interactively using arrow keys or by typing the number.
+            </p>
+          </div>
+        )}
+      </ToolResultCard>
     </div>
   );
 }
@@ -241,38 +238,39 @@ export function renderInteractivePromptResult(content) {
 // Missing import for authenticatedFetch - need to add this parameter
 // This will be passed from MessageComponent
 export function renderFileEditResult(fileEditMatch, onFileOpen, selectedProject, authenticatedFetch) {
+  const handleFileClick = async () => {
+    if (!onFileOpen) return;
+
+    // Fetch FULL file content with diff from git
+    try {
+      const response = await authenticatedFetch(`/api/git/file-with-diff?project=${encodeURIComponent(selectedProject?.name)}&file=${encodeURIComponent(fileEditMatch[1])}`);
+      const data = await response.json();
+
+      if (!data.error && data.oldContent !== undefined && data.currentContent !== undefined) {
+        onFileOpen(fileEditMatch[1], {
+          old_string: data.oldContent || '',
+          new_string: data.currentContent || ''
+        });
+      } else {
+        onFileOpen(fileEditMatch[1]);
+      }
+    } catch (error) {
+      console.error('Error fetching file diff:', error);
+      onFileOpen(fileEditMatch[1]);
+    }
+  };
+
   return (
-    <div>
-      <div className="flex items-center gap-2 mb-2">
-        <span className="font-medium">File updated successfully</span>
-      </div>
-      <button
-        onClick={async () => {
-          if (!onFileOpen) return;
-
-          // Fetch FULL file content with diff from git
-          try {
-            const response = await authenticatedFetch(`/api/git/file-with-diff?project=${encodeURIComponent(selectedProject?.name)}&file=${encodeURIComponent(fileEditMatch[1])}`);
-            const data = await response.json();
-
-            if (!data.error && data.oldContent !== undefined && data.currentContent !== undefined) {
-              onFileOpen(fileEditMatch[1], {
-                old_string: data.oldContent || '',
-                new_string: data.currentContent || ''
-              });
-            } else {
-              onFileOpen(fileEditMatch[1]);
-            }
-          } catch (error) {
-            console.error('Error fetching file diff:', error);
-            onFileOpen(fileEditMatch[1]);
-          }
-        }}
-        className="text-xs font-mono bg-green-100 dark:bg-green-800/30 px-2 py-1 rounded text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 underline cursor-pointer"
-      >
-        {fileEditMatch[1]}
-      </button>
-    </div>
+    <ToolResultCard
+      title="File updated successfully"
+      variant="success"
+      icon={<SuccessIcon />}
+    >
+      <FileButton
+        filePath={fileEditMatch[1]}
+        onClick={handleFileClick}
+      />
+    </ToolResultCard>
   );
 }
 
@@ -284,38 +282,39 @@ export function renderFileEditResult(fileEditMatch, onFileOpen, selectedProject,
  * @returns {JSX.Element} Rendered file create result
  */
 export function renderFileCreateResult(fileCreateMatch, onFileOpen, selectedProject, authenticatedFetch) {
+  const handleFileClick = async () => {
+    if (!onFileOpen) return;
+
+    // Fetch FULL file content with diff from git
+    try {
+      const response = await authenticatedFetch(`/api/git/file-with-diff?project=${encodeURIComponent(selectedProject?.name)}&file=${encodeURIComponent(fileCreateMatch[1])}`);
+      const data = await response.json();
+
+      if (!data.error && data.oldContent !== undefined && data.currentContent !== undefined) {
+        onFileOpen(fileCreateMatch[1], {
+          old_string: data.oldContent || '',
+          new_string: data.currentContent || ''
+        });
+      } else {
+        onFileOpen(fileCreateMatch[1]);
+      }
+    } catch (error) {
+      console.error('Error fetching file diff:', error);
+      onFileOpen(fileCreateMatch[1]);
+    }
+  };
+
   return (
-    <div>
-      <div className="flex items-center gap-2 mb-2">
-        <span className="font-medium">File created successfully</span>
-      </div>
-      <button
-        onClick={async () => {
-          if (!onFileOpen) return;
-
-          // Fetch FULL file content with diff from git
-          try {
-            const response = await authenticatedFetch(`/api/git/file-with-diff?project=${encodeURIComponent(selectedProject?.name)}&file=${encodeURIComponent(fileCreateMatch[1])}`);
-            const data = await response.json();
-
-            if (!data.error && data.oldContent !== undefined && data.currentContent !== undefined) {
-              onFileOpen(fileCreateMatch[1], {
-                old_string: data.oldContent || '',
-                new_string: data.currentContent || ''
-              });
-            } else {
-              onFileOpen(fileCreateMatch[1]);
-            }
-          } catch (error) {
-            console.error('Error fetching file diff:', error);
-            onFileOpen(fileCreateMatch[1]);
-          }
-        }}
-        className="text-xs font-mono bg-green-100 dark:bg-green-800/30 px-2 py-1 rounded text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 underline cursor-pointer"
-      >
-        {fileCreateMatch[1]}
-      </button>
-    </div>
+    <ToolResultCard
+      title="File created successfully"
+      variant="success"
+      icon={<SuccessIcon />}
+    >
+      <FileButton
+        filePath={fileCreateMatch[1]}
+        onClick={handleFileClick}
+      />
+    </ToolResultCard>
   );
 }
 
@@ -327,9 +326,7 @@ export function renderWriteToolResult() {
   return (
     <div className="text-green-700 dark:text-green-300">
       <div className="flex items-center gap-2">
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
+        <SuccessIcon />
         <span className="font-medium">File written successfully</span>
       </div>
       <p className="text-xs mt-1 text-green-600 dark:text-green-400">
