@@ -38,6 +38,7 @@ import { useCommandMenu } from '../hooks/useCommandMenu';
 import { handleBuiltInCommand } from '../utils/builtInCommands';
 import { useSessionMessages } from '../hooks/useSessionMessages';
 import { useScrollManagement } from '../hooks/useScrollManagement';
+import { useFileMentions } from '../hooks/useFileMentions';
 import { getClaudePermissionSuggestion } from '../utils/claudePermissions';
 import Markdown from './chat/Markdown.jsx';
 import CopyButton from './shared/CopyButton.jsx';
@@ -53,10 +54,6 @@ import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS } from '../../shared/modelCo
 
 import { safeJsonParse } from '../lib/utils.js';
 import { safeLocalStorage } from '../utils/storageManager.js';
-
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 // Constants
 const MESSAGES_PER_PAGE = 100;
@@ -187,14 +184,28 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   // Moved to ChatInput component:
   const commandQueryTimerRef = useRef(null);
   // const [debouncedInput, setDebouncedInput] = useState('');
-  const [showFileDropdown, setShowFileDropdown] = useState(false);
-  const [fileList, setFileList] = useState([]);
-  const [fileMentions, setFileMentions] = useState([]);
-  const [filteredFiles, setFilteredFiles] = useState([]);
-  const [selectedFileIndex, setSelectedFileIndex] = useState(-1);
   const [cursorPosition, setCursorPosition] = useState(0);
-  // Moved to ChatInput component:
-  const [atSymbolPosition, setAtSymbolPosition] = useState(-1);
+
+  // File mentions hook
+  const {
+    showFileDropdown,
+    fileList,
+    fileMentions,
+    filteredFiles,
+    selectedFileIndex,
+    atSymbolPosition,
+    activeFileMentions,
+    sortedFileMentions,
+    fileMentionRegex,
+    fileMentionSet,
+    setShowFileDropdown,
+    setFileList,
+    setFileMentions,
+    setFilteredFiles,
+    setSelectedFileIndex,
+    setAtSymbolPosition
+  } = useFileMentions(input, cursorPosition);
+
   const [canAbortSession, setCanAbortSession] = useState(false);
   const scrollPositionRef = useRef({ height: 0, top: 0 });
   // Moved to ChatInput component:
@@ -1099,55 +1110,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     return result;
   };
 
-
-  // Handle @ symbol detection and file filtering
-  useEffect(() => {
-    const textBeforeCursor = input.slice(0, cursorPosition);
-    const lastAtIndex = textBeforeCursor.lastIndexOf('@');
-    
-    if (lastAtIndex !== -1) {
-      const textAfterAt = textBeforeCursor.slice(lastAtIndex + 1);
-      // Check if there's a space after the @ symbol (which would end the file reference)
-      if (!textAfterAt.includes(' ')) {
-        setAtSymbolPosition(lastAtIndex);
-        setShowFileDropdown(true);
-        
-        // Filter files based on the text after @
-        const filtered = fileList.filter(file => 
-          file.name.toLowerCase().includes(textAfterAt.toLowerCase()) ||
-          file.path.toLowerCase().includes(textAfterAt.toLowerCase())
-        ).slice(0, 10); // Limit to 10 results
-        
-        setFilteredFiles(filtered);
-        setSelectedFileIndex(-1);
-      } else {
-        setShowFileDropdown(false);
-        setAtSymbolPosition(-1);
-      }
-    } else {
-      setShowFileDropdown(false);
-      setAtSymbolPosition(-1);
-    }
-  }, [input, cursorPosition, fileList]);
-
-  const activeFileMentions = useMemo(() => {
-    if (!input || fileMentions.length === 0) return [];
-    return fileMentions.filter(path => input.includes(path));
-  }, [fileMentions, input]);
-
-  const sortedFileMentions = useMemo(() => {
-    if (activeFileMentions.length === 0) return [];
-    const unique = Array.from(new Set(activeFileMentions));
-    return unique.sort((a, b) => b.length - a.length);
-  }, [activeFileMentions]);
-
-  const fileMentionRegex = useMemo(() => {
-    if (sortedFileMentions.length === 0) return null;
-    const pattern = sortedFileMentions.map(escapeRegExp).join('|');
-    return new RegExp(`(${pattern})`, 'g');
-  }, [sortedFileMentions]);
-
-  const fileMentionSet = useMemo(() => new Set(sortedFileMentions), [sortedFileMentions]);
 
   // Moved to ChatInput component:
   /*
