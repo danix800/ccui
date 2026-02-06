@@ -1,8 +1,8 @@
 /**
- * TASKMASTER TASK ROUTES
- * ======================
+ * TASKMASTER TASK CRUD ENDPOINTS
+ * ===============================
  *
- * Routes for managing tasks within TaskMaster
+ * Routes for task CRUD operations within TaskMaster
  */
 
 import express from 'express';
@@ -11,7 +11,7 @@ import path from 'path';
 import { promises as fsPromises } from 'fs';
 import { extractProjectDirectory } from '../../projects.js';
 import { executeTaskMasterCommand, executeTaskMasterDirect } from './cli-utils.js';
-import { broadcastTaskMasterProjectUpdate, broadcastTaskMasterTasksUpdate } from '../../utils/taskmaster-websocket.js';
+import { broadcastTaskMasterTasksUpdate } from '../../utils/taskmaster-websocket.js';
 
 const router = express.Router();
 
@@ -433,6 +433,7 @@ router.post('/init/:projectName', async (req, res) => {
         if (result.code === 0) {
             // Broadcast TaskMaster project update via WebSocket
             if (req.app.locals.wss) {
+                const { broadcastTaskMasterProjectUpdate } = await import('../../utils/taskmaster-websocket.js');
                 broadcastTaskMasterProjectUpdate(
                     req.app.locals.wss,
                     projectName,
