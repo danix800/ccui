@@ -15,7 +15,7 @@ import { checkTaskMasterInstallation, detectTaskMasterFolder } from './taskmaste
 
 // Import sub-routers
 import prdRoutes from './taskmaster/prd-routes.js';
-import taskRoutes from './taskmaster/task-routes.js';
+import taskRoutes from './taskmaster/index.js';
 import templateRoutes from './taskmaster/template-routes.js';
 
 const router = express.Router();
