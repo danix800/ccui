@@ -1,0 +1,134 @@
+{
+  "name": "nl-e2e-testing",
+  "version": "1.0.0",
+  "description": "Natural Language E2E Testing Framework for Claude Code",
+
+  "directories": {
+    "test_scripts": "nl-tests/src/components",
+    "baselines": "nl-tests/baselines",
+    "reports": "nl-tests/reports",
+    "tools": "nl-tests/tools"
+  },
+
+  "placeholders": {
+    "client_url": {
+      "description": "Frontend application URL",
+      "example": "http://localhost:5173",
+      "required": true
+    },
+    "server_url": {
+      "description": "Backend API URL",
+      "example": "http://localhost:3000",
+      "required": false
+    },
+    "test_username": {
+      "description": "Test account username",
+      "default": "test",
+      "required": false
+    },
+    "test_password": {
+      "description": "Test account password",
+      "default": "test1234",
+      "required": false
+    }
+  },
+
+  "visual_regression": {
+    "enabled": true,
+    "default_threshold": 0.05,
+    "thresholds": {
+      "strict": 0.01,
+      "normal": 0.05,
+      "lenient": 0.10
+    },
+    "threshold_guidance": {
+      "0.01-0.02": "Pixel-exact matching - icons, buttons",
+      "0.03-0.05": "Minor differences allowed - general UI components",
+      "0.05-0.10": "Rendering differences allowed - complex layouts, text-heavy"
+    },
+    "diff_color": [255, 0, 0],
+    "include_anti_aliasing": false
+  },
+
+  "timeouts": {
+    "simple_test": 60000,
+    "login_test": 90000,
+    "complex_test": 120000,
+    "component_suite": 600000
+  },
+
+  "retry": {
+    "max_attempts": 5,
+    "strategy": [
+      "click_ref",
+      "refresh_snapshot",
+      "backup_selector",
+      "semantic_location",
+      "javascript_fallback"
+    ],
+    "wait_between_retries": 500
+  },
+
+  "screenshots": {
+    "on_failure": true,
+    "on_success": false,
+    "max_per_test": 2,
+    "naming_pattern": "[ComponentName]-[TestNumber]-[Step]-[Timestamp].png"
+  },
+
+  "reports": {
+    "generate_json": true,
+    "generate_markdown": true,
+    "include_timestamps": true,
+    "include_tool_call_count": true
+  },
+
+  "agent_browser": {
+    "session_naming": "[branch]-[component]-[intent]",
+    "always_close_session": true,
+    "default_wait_strategy": "conditional"
+  },
+
+  "selectors": {
+    "priority": [
+      "data-testid",
+      "aria-label",
+      "role",
+      "css_class",
+      "text_content"
+    ]
+  },
+
+  "wait_strategies": {
+    "theme_switch": {
+      "type": "conditional",
+      "condition": "document.documentElement.classList.contains('dark')",
+      "fallback_ms": 500
+    },
+    "modal_open": {
+      "type": "conditional",
+      "condition": "document.querySelector('[role=dialog]')",
+      "fallback_ms": 300
+    },
+    "form_submit": {
+      "type": "conditional",
+      "condition": "!document.querySelector('[type=submit][disabled]')",
+      "fallback_ms": 1000
+    },
+    "page_load": {
+      "type": "conditional",
+      "condition": "document.readyState === 'complete'",
+      "fallback_ms": 2000
+    }
+  },
+
+  "dependencies": {
+    "required": [
+      "agent-browser"
+    ],
+    "npm": [
+      "pixelmatch",
+      "pngjs"
+    ]
+  }
+}
