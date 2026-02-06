@@ -2,7 +2,7 @@
 
 ## 概述
 
-此工作流程用于让 Claude Code 分析前端组件并生成/执行自然语言测试脚本。
+此工作流程用于让 Claude Code 分析前端组件并生成/执行自然语言测试脚本。支持 Gherkin 语法、智能自愈机制和视觉回归测试。
 
 ---
 
@@ -87,6 +87,20 @@ Client:
 
 # 测试：[测试场景名称]
 
+## 测试场景 (Gherkin)
+```gherkin
+Feature: [功能名称]
+  As a [用户角色]
+  I want to [目标行为]
+  So that [预期价值]
+
+Scenario: [场景名称]
+  Given [前置条件]
+  When [用户操作]
+  Then [预期结果]
+  And [额外验证]
+```
+
 ## 前置条件
 - [需要的初始状态]
 - [环境要求]
@@ -116,11 +130,21 @@ agent-browser exec 'document.querySelector(...) !== null' --session [session-nam
 ```
 
 ## 元素定位
-| 元素描述 | CSS 选择器 | 备用定位 | data-testid（推荐） |
-|---------|-----------|---------|-------------------|
-| [元素名] | `[选择器]` | `[备用选择器或 XPath]` | `[data-testid值]` |
+| 元素描述 | 语义描述 | CSS 选择器 | 备用定位 | data-testid（推荐） |
+|---------|----------|-----------|---------|-------------------|
+| [元素名] | [语义描述，用于AI自愈定位] | `[选择器]` | `[备用选择器或 XPath]` | `[data-testid值]` |
 
 **定位优先级**：`data-testid` > `aria-label` > CSS 类选择器 > 文本内容
+
+## 自愈定位策略
+当 CSS 选择器失败时，按以下顺序尝试：
+1. **刷新 snapshot**，重新获取 ref
+2. **使用备用 CSS 选择器**
+3. **语义定位**：基于元素描述让 AI 在当前 DOM 中重新定位
+   - 提供元素的语义描述（如"深色模式切换按钮"、"用户头像下拉菜单"）
+   - AI 分析当前页面 snapshot 找到匹配元素
+   - 使用 `agent-browser find "语义描述" --session [session-name]` 命令
+4. **JavaScript 回退**：直接执行 DOM 操作
 
 ## 交互策略
 | 操作 | 首选方式 | 回退方式 (JS) | 重试次数 | 等待时间 |
@@ -150,6 +174,32 @@ agent-browser click --position "100,300" --session [session-name]
 - [ ] 失败时必须截图（用于调试）
 
 截图命名规范：`[组件名]-[测试编号]-[步骤]-[时间戳].png`
+
+## 视觉回归测试
+### 基线管理
+- **首次运行**：截图保存为基线 `nl-tests/baselines/[组件名]/[测试名].png`
+- **后续运行**：与基线对比，差异超过阈值则标记失败
+- **基线更新**：当 UI 有意更改时，手动更新基线图片
+
+### 对比命令示例
+```bash
+# 关键状态截图并保存为基线
+agent-browser screenshot --session [session-name] --output "nl-tests/baselines/DarkModeToggle/light-mode-baseline.png"
+
+# 后续测试中对比（使用 visual-diff.js 工具）
+node nl-tests/tools/visual-diff.js \
+  --baseline "nl-tests/baselines/DarkModeToggle/light-mode-baseline.png" \
+  --current "current-screenshot.png" \
+  --threshold 0.1 \
+  --output "nl-tests/reports/visual-diff-report.png"
+```
+
+### 视觉验证节点
+建议在以下关键节点进行视觉回归检查：
+- 组件初始渲染状态
+- 状态切换后（如深色/浅色模式）
+- 交互反馈状态（hover、focus、active）
+- 错误状态显示
 
 ## 备注
 - [特殊注意事项]
@@ -228,25 +278,36 @@ nl-tests/src/components/[组件名].test.md
 - 如果某个测试失败，记录失败原因但继续执行下一个测试
 - **必须执行脚本中的所有测试场景**，不要只执行第一个
 
-## 自动重试机制
+## 自动重试机制（增强版）
 
 当元素交互失败时，按以下流程重试：
 
 1. **首次尝试**：使用 `agent-browser click @ref`
 2. **等待 DOM 更新**：`await new Promise(r => setTimeout(r, 500))`（状态变化后）
 3. **重试 1**：刷新 snapshot，重新获取元素引用，再次尝试
-4. **重试 2**：使用 JS 回退方式 `agent-browser exec 'document.querySelector(...).click()'`
-5. **最终失败**：记录错误，截图保存，继续下一个测试
+4. **重试 2**：使用备用 CSS 选择器
+5. **重试 3**：**语义定位** - 使用 AI 基于元素描述重新定位
+   ```bash
+   agent-browser find "深色模式切换按钮" --session [session-name]
+   agent-browser click @found-element --session [session-name]
+   ```
+6. **重试 4**：使用 JS 回退方式 `agent-browser exec 'document.querySelector(...).click()'`
+7. **最终失败**：记录错误，截图保存，继续下一个测试
 
 ```
-重试流程伪代码：
-for attempt in [1, 2, 3]:
+增强重试流程伪代码：
+for attempt in [1, 2, 3, 4, 5]:
     if attempt == 1:
         try: agent-browser click @ref
     elif attempt == 2:
         sleep(500ms)  # 等待 DOM 更新
         agent-browser snapshot  # 刷新
         try: agent-browser click @new-ref
+    elif attempt == 3:
+        try: agent-browser click [备用选择器]
+    elif attempt == 4:
+        try: agent-browser find "语义描述"
+             agent-browser click @found-element
     else:
         try: agent-browser exec 'JS回退代码'
 
