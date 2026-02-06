@@ -8,8 +8,6 @@ export function handleClaudeComplete(latestMessage, deps) {
     setIsLoading,
     setCanAbortSession,
     currentSessionId,
-    authenticatedFetch,
-    selectedSession,
     streamBufferRef,
     streamTimerRef,
     setChatMessages
@@ -23,16 +21,6 @@ export function handleClaudeComplete(latestMessage, deps) {
 
   setIsLoading(false);
   setCanAbortSession(false);
-
-  // Update hasChanges via API only (selectedSession is a prop, not local state)
-  if (completedSessionId && selectedSession?.id === completedSessionId) {
-    if (authenticatedFetch) {
-      authenticatedFetch(`/api/sessions/claude/${completedSessionId}`, {
-        method: 'PUT',
-        body: JSON.stringify({ hasChanges: false })
-      }).catch(console.error);
-    }
-  }
 
   // Flush any buffered stream data
   if (streamTimerRef.current) {
