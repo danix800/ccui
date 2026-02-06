@@ -17,10 +17,6 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect, memo } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
-import rehypeKatex from 'rehype-katex';
 import TodoList from './TodoList';
 import ClaudeLogo from './ClaudeLogo.jsx';
 import CursorLogo from './CursorLogo.jsx';
@@ -40,6 +36,9 @@ import { decodeHtmlEntities } from '../utils/htmlUtils';
 import { calculateDiff } from '../utils/diffUtils';
 import { useCommandMenu } from '../hooks/useCommandMenu';
 import { handleBuiltInCommand } from '../utils/builtInCommands';
+import { useSessionMessages } from '../hooks/useSessionMessages';
+import { getClaudePermissionSuggestion } from '../utils/claudePermissions';
+import Markdown from './chat/Markdown.jsx';
 import CopyButton from './shared/CopyButton.jsx';
 import CodeBlock from './chat/CodeBlock.jsx';
 import ImageAttachment from './chat/ImageAttachment.jsx';
@@ -54,168 +53,14 @@ import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS } from '../../shared/modelCo
 import { safeJsonParse } from '../lib/utils.js';
 import { safeLocalStorage } from '../utils/storageManager.js';
 
-// Normalize markdown text where providers mistakenly wrap short inline code with single-line triple fences.
-// Only convert fences that do NOT contain any newline to avoid touching real code blocks.
-function normalizeInlineCodeFences(text) {
-  if (!text || typeof text !== 'string') return text;
-  try {
-    // ```code```  -> `code`
-    return text.replace(/```\s*([^\n\r]+?)\s*```/g, '`$1`');
-  } catch {
-    return text;
-  }
-}
-
-// Unescape \n, \t, \r while protecting LaTeX formulas ($...$ and $$...$$) from being corrupted
-function unescapeWithMathProtection(text) {
-  if (!text || typeof text !== 'string') return text;
-
-  const mathBlocks = [];
-  const PLACEHOLDER_PREFIX = '__MATH_BLOCK_';
-  const PLACEHOLDER_SUFFIX = '__';
-
-  // Extract and protect math formulas
-  let processedText = text.replace(/\$\$([\s\S]*?)\$\$|\$([^\$\n]+?)\$/g, (match) => {
-    const index = mathBlocks.length;
-    mathBlocks.push(match);
-    return `${PLACEHOLDER_PREFIX}${index}${PLACEHOLDER_SUFFIX}`;
-  });
-
-  // Process escape sequences on non-math content
-  processedText = processedText.replace(/\\n/g, '\n')
-                               .replace(/\\t/g, '\t')
-                               .replace(/\\r/g, '\r');
-
-  // Restore math formulas
-  processedText = processedText.replace(
-    new RegExp(`${PLACEHOLDER_PREFIX}(\\d+)${PLACEHOLDER_SUFFIX}`, 'g'),
-    (match, index) => {
-      return mathBlocks[parseInt(index)];
-    }
-  );
-
-  return processedText;
-}
-
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-// Small wrapper to keep markdown behavior consistent in one place
-const Markdown = ({ children, className }) => {
-  const content = normalizeInlineCodeFences(String(children ?? ''));
-  const remarkPlugins = useMemo(() => [remarkGfm, remarkMath], []);
-  // Configure KaTeX with strict: false to ignore malformed LaTeX instead of throwing warnings
-  const rehypePlugins = useMemo(() => [[rehypeKatex, { strict: false }]], []);
-
-  return (
-    <div className={className}>
-      <ReactMarkdown
-        remarkPlugins={remarkPlugins}
-        rehypePlugins={rehypePlugins}
-        components={markdownComponents}
-      >
-        {content}
-      </ReactMarkdown>
-    </div>
-  );
-};
+// Constants
+const MESSAGES_PER_PAGE = 100;
 
 // safeLocalStorage is now imported from ../utils/storageManager.js
-
-const CLAUDE_SETTINGS_KEY = 'claude-settings';
-
-
-function getClaudeSettings() {
-  const raw = safeLocalStorage.getItem(CLAUDE_SETTINGS_KEY);
-  if (!raw) {
-    return {
-      allowedTools: [],
-      disallowedTools: [],
-      skipPermissions: false,
-      projectSortOrder: 'name'
-    };
-  }
-
-  try {
-    const parsed = JSON.parse(raw);
-    return {
-      ...parsed,
-      allowedTools: Array.isArray(parsed.allowedTools) ? parsed.allowedTools : [],
-      disallowedTools: Array.isArray(parsed.disallowedTools) ? parsed.disallowedTools : [],
-      skipPermissions: Boolean(parsed.skipPermissions),
-      projectSortOrder: parsed.projectSortOrder || 'name'
-    };
-  } catch {
-    return {
-      allowedTools: [],
-      disallowedTools: [],
-      skipPermissions: false,
-      projectSortOrder: 'name'
-    };
-  }
-}
-
-// These functions are still used by getClaudePermissionSuggestion in ChatInterface
-function buildClaudeToolPermissionEntry(toolName, toolInput) {
-  if (!toolName) return null;
-  if (toolName !== 'Bash') return toolName;
-
-  const parsed = safeJsonParse(toolInput);
-  const command = typeof parsed?.command === 'string' ? parsed.command.trim() : '';
-  if (!command) return toolName;
-
-  const tokens = command.split(/\s+/);
-  if (tokens.length === 0) return toolName;
-
-  // For Bash, allow the command family instead of every Bash invocation.
-  if (tokens[0] === 'git' && tokens[1]) {
-    return `Bash(${tokens[0]} ${tokens[1]}:*)`;
-  }
-  return `Bash(${tokens[0]}:*)`;
-}
-
-// Normalize tool inputs for display in the permission banner.
-// This does not sanitize/redact secrets; it is strictly formatting so users
-// can see the raw input that triggered the permission prompt.
-function formatToolInputForDisplay(input) {
-  if (input === undefined || input === null) return '';
-  if (typeof input === 'string') return input;
-  try {
-    return JSON.stringify(input, null, 2);
-  } catch {
-    return String(input);
-  }
-}
-
-function getClaudePermissionSuggestion(message, provider) {
-  if (provider !== 'claude') return null;
-  if (!message?.toolResult?.isError) return null;
-
-  // Only show permission suggestion for permission-related errors
-  // (timeout, rejected, denied, not allowed, etc.)
-  const errorContent = message?.toolResult?.content || '';
-  const permissionErrorPatterns = [
-    /permission/i,
-    /AbortError/i,
-    /timed?\s*out/i,
-    /rejected/i,
-    /denied/i,
-    /not\s+allowed/i,
-    /user\s+(cancelled|canceled|refused)/i,
-  ];
-  const isPermissionError = permissionErrorPatterns.some(pattern => pattern.test(errorContent));
-  if (!isPermissionError) return null;
-
-  const toolName = message?.toolName;
-  const entry = buildClaudeToolPermissionEntry(toolName, message.toolInput);
-
-  if (!entry) return null;
-
-  const settings = getClaudeSettings();
-  const isAllowed = settings.allowedTools.includes(entry);
-  return { toolName, entry, isAllowed };
-}
 
 // Moved to PermissionBanner component:
 /*
@@ -240,41 +85,6 @@ function grantClaudeToolPermission(entry) {
 
 // Lazy-loading image component for images referenced by file path
 // This loads images through the backend API instead of directly from file system
-// Common markdown components to ensure consistent rendering (tables, inline code, links, etc.)
-const markdownComponents = {
-  code: CodeBlock,
-  blockquote: ({ children }) => (
-    <blockquote className="border-l-4 border-gray-300 dark:border-gray-600 pl-4 italic text-gray-600 dark:text-gray-400 my-2">
-      {children}
-    </blockquote>
-  ),
-  a: ({ href, children }) => (
-    <a href={href} className="text-blue-600 dark:text-blue-400 hover:underline" target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  ),
-  p: ({ children }) => <div className="mb-2 last:mb-0">{children}</div>,
-  // GFM tables
-  table: ({ children }) => (
-    <div className="overflow-x-auto my-2">
-      <table className="min-w-full border-collapse border border-gray-200 dark:border-gray-700">
-        {children}
-      </table>
-    </div>
-  ),
-  thead: ({ children }) => (
-    <thead className="bg-gray-50 dark:bg-gray-800">{children}</thead>
-  ),
-  th: ({ children }) => (
-    <th className="px-3 py-2 text-left text-sm font-semibold border border-gray-200 dark:border-gray-700">{children}</th>
-  ),
-  td: ({ children }) => (
-    <td className="px-3 py-2 align-top text-sm border border-gray-200 dark:border-gray-700">{children}</td>
-  )
-};
-
-
-// ImageAttachment component for displaying image previews with click-to-preview
 // ChatInterface: Main chat component with Session Protection System integration
 // 
 // Session Protection System prevents automatic project updates from interrupting active conversations:
@@ -295,6 +105,28 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   const [chatMessages, setChatMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [currentSessionId, setCurrentSessionId] = useState(selectedSession?.id || null);
+  const [tokenBudget, setTokenBudget] = useState(null);
+
+  // Use the extracted useSessionMessages hook
+  const {
+    sessionMessages,
+    setSessionMessages,
+    isLoadingSessionMessages,
+    isLoadingMoreMessages,
+    messagesOffset,
+    messagesOffsetRef,
+    hasMoreMessages,
+    totalMessages,
+    convertedMessages,
+    loadSessionMessages,
+    loadCursorSessionMessages,
+    setIsLoadingSessionMessages,
+    setIsLoadingMoreMessages,
+    setMessagesOffset,
+    setHasMoreMessages,
+    setTotalMessages
+  } = useSessionMessages(setTokenBudget);
+
   // Global image preview state for unified preview experience
   const [globalPreviewImage, setGlobalPreviewImage] = useState(null); // { src: string, alt?: string }
   // Track whether we've done the initial message load for this component instance
@@ -302,14 +134,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   // so currentSessionId is already set but messages haven't been loaded yet
   const hasInitialLoadRef = useRef(false);
   const [isInputFocused, setIsInputFocused] = useState(false);
-  const [sessionMessages, setSessionMessages] = useState([]);
-  const [isLoadingSessionMessages, setIsLoadingSessionMessages] = useState(false);
-  const [isLoadingMoreMessages, setIsLoadingMoreMessages] = useState(false);
-  const [messagesOffset, setMessagesOffset] = useState(0);
-  const messagesOffsetRef = useRef(0);  // Ref to track offset for stable callback
-  const [hasMoreMessages, setHasMoreMessages] = useState(false);
-  const [totalMessages, setTotalMessages] = useState(0);
-  const MESSAGES_PER_PAGE = 100;
   const [isSystemSessionChange, setIsSystemSessionChange] = useState(false);
   // Ref to track system session change without triggering useEffect re-runs
   // This prevents the race condition where isSystemSessionChange state change
@@ -366,7 +190,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   // Moved to ChatInput component:
   const [commandQuery, setCommandQuery] = useState('');
   const [isTextareaExpanded, setIsTextareaExpanded] = useState(false);
-  const [tokenBudget, setTokenBudget] = useState(null);
   const [selectedCommandIndex, setSelectedCommandIndex] = useState(-1);
   // const [slashPosition, setSlashPosition] = useState(-1);
   const [visibleMessageCount, setVisibleMessageCount] = useState(100);
@@ -688,321 +511,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       return result;
     };
   }, []);
-
-  // Load session messages from API with pagination
-  const loadSessionMessages = useCallback(async (projectName, sessionId, loadMore = false, provider = 'claude') => {
-    if (!projectName || !sessionId) return [];
-
-    const isInitialLoad = !loadMore;
-    if (isInitialLoad) {
-      setIsLoadingSessionMessages(true);
-    } else {
-      setIsLoadingMoreMessages(true);
-    }
-
-    try {
-      // For initial load, always use offset 0; for loadMore, use current offset from ref
-      const currentOffset = loadMore ? messagesOffsetRef.current : 0;
-      const response = await api.sessionMessages(projectName, sessionId, MESSAGES_PER_PAGE, currentOffset, provider);
-      if (!response.ok) {
-        throw new Error('Failed to load session messages');
-      }
-      const data = await response.json();
-
-      // Extract token usage if present (Codex includes it in messages response)
-      if (isInitialLoad && data.tokenUsage) {
-        setTokenBudget(data.tokenUsage);
-      }
-
-      // Handle paginated response
-      if (data.hasMore !== undefined) {
-        setHasMoreMessages(data.hasMore);
-        setTotalMessages(data.total);
-        const newOffset = loadMore
-          ? currentOffset + (data.messages?.length || 0)
-          : (data.messages?.length || 0);
-        messagesOffsetRef.current = newOffset;
-        setMessagesOffset(newOffset);
-        return data.messages || [];
-      } else {
-        // Backward compatibility for non-paginated response
-        const messages = data.messages || [];
-        setHasMoreMessages(false);
-        setTotalMessages(messages.length);
-        messagesOffsetRef.current = 0;
-        return messages;
-      }
-    } catch (error) {
-      console.error('Error loading session messages:', error);
-      return [];
-    } finally {
-      if (isInitialLoad) {
-        setIsLoadingSessionMessages(false);
-      } else {
-        setIsLoadingMoreMessages(false);
-      }
-    }
-  }, []);  // Empty deps - uses ref for offset
-
-  // Load Cursor session messages from SQLite via backend
-  const loadCursorSessionMessages = useCallback(async (projectPath, sessionId) => {
-    if (!projectPath || !sessionId) return [];
-    setIsLoadingSessionMessages(true);
-    try {
-      const url = `/api/cursor/sessions/${encodeURIComponent(sessionId)}?projectPath=${encodeURIComponent(projectPath)}`;
-      const res = await authenticatedFetch(url);
-      if (!res.ok) return [];
-      const data = await res.json();
-      const blobs = data?.session?.messages || [];
-
-      // Use the extracted converter
-      const converted = convertCursorMessages(projectPath, blobs);
-      return converted;
-    } catch (e) {
-      console.error('Error loading Cursor session messages:', e);
-      return [];
-    } finally {
-      setIsLoadingSessionMessages(false);
-    }
-  }, [authenticatedFetch]);
-
-  const convertSessionMessages = (rawMessages) => {
-    const converted = [];
-    const toolResults = new Map(); // Map tool_use_id to tool result
-    
-    // First pass: collect all tool results
-    for (const msg of rawMessages) {
-      if (msg.message?.role === 'user' && Array.isArray(msg.message?.content)) {
-        for (const part of msg.message.content) {
-          if (part.type === 'tool_result') {
-            toolResults.set(part.tool_use_id, {
-              content: part.content,
-              isError: part.is_error,
-              timestamp: new Date(msg.timestamp || Date.now()),
-              // Extract structured tool result data (e.g., for Grep, Glob)
-              toolUseResult: msg.toolUseResult || null
-            });
-          }
-        }
-      }
-    }
-
-    // Second pass: process messages and attach tool results to tool uses
-    for (const msg of rawMessages) {
-      // Handle user messages
-      if (msg.message?.role === 'user' && msg.message?.content) {
-        let content = '';
-        let messageType = 'user';
-
-        if (Array.isArray(msg.message.content)) {
-          // Handle array content, but skip tool results (they're attached to tool uses)
-          const textParts = [];
-          const imageParts = []; // Collect base64 images from content
-
-          for (const part of msg.message.content) {
-            if (part.type === 'text') {
-              textParts.push(decodeHtmlEntities(part.text));
-            } else if (part.type === 'image' && part.source?.type === 'base64') {
-              // Handle base64 image content blocks
-              imageParts.push({
-                type: 'base64',
-                mediaType: part.source.media_type,
-                data: part.source.data
-              });
-            }
-            // Skip tool_result parts - they're handled in the first pass
-          }
-
-          content = textParts.join('\n');
-
-          // Store images for later use
-          if (imageParts.length > 0) {
-            msg._extractedBase64Images = imageParts;
-          }
-        } else if (typeof msg.message.content === 'string') {
-          content = decodeHtmlEntities(msg.message.content);
-        } else {
-          content = decodeHtmlEntities(String(msg.message.content));
-        }
-
-        // Check if this message is from AI Master (has special marker)
-        const AI_MASTER_MARKER = '[AI Master] ';
-        const isFromAIMaster = content.startsWith(AI_MASTER_MARKER);
-        if (isFromAIMaster) {
-          // Remove the marker from content
-          content = content.slice(AI_MASTER_MARKER.length);
-        }
-
-        // Skip command messages, system messages, and empty content
-        const shouldSkip = !content ||
-                          content.startsWith('<command-name>') ||
-                          content.startsWith('<command-message>') ||
-                          content.startsWith('<command-args>') ||
-                          content.startsWith('<local-command-stdout>') ||
-                          content.startsWith('<system-reminder>') ||
-                          content.startsWith('Caveat:') ||
-                          content.startsWith('This session is being continued from a previous') ||
-                          content.startsWith('[Request interrupted');
-
-        if (!shouldSkip) {
-          // Check if this is skill content (injected by Claude Code after Skill tool call)
-          const isSkillContent = content.startsWith('Base directory for this skill:');
-
-          // Extract skill name from the content if it's skill content
-          let skillName = null;
-          if (isSkillContent) {
-            // Try to extract skill name from path like "/Users/.../skills/agent-browser"
-            const pathMatch = content.match(/Base directory for this skill:\s*([^\n]+)/);
-            if (pathMatch) {
-              const pathParts = pathMatch[1].trim().split('/');
-              skillName = pathParts[pathParts.length - 1] || 'Skill';
-            }
-          }
-
-          // Unescape with math formula protection
-          content = unescapeWithMathProtection(content);
-
-          // Extract image paths from the message content if present
-          // The Claude SDK adds image paths in the format:
-          // [Images provided at the following paths:]
-          // 1. /path/to/image_0.png
-          // 2. /path/to/image_1.png
-          let extractedImages = [];
-          let displayContent = content;
-          const imagePathsMatch = content.match(/\n\n\[Images provided at the following paths:\]\n([\s\S]*?)$/);
-          if (imagePathsMatch) {
-            // Remove the image paths section from display content
-            displayContent = content.replace(/\n\n\[Images provided at the following paths:\]\n[\s\S]*?$/, '');
-            // Extract individual image paths
-            const pathLines = imagePathsMatch[1].trim().split('\n');
-            for (const line of pathLines) {
-              // Match pattern like "1. /path/to/image.png" or just "/path/to/image.png"
-              const pathMatch = line.match(/^\d+\.\s*(.+)$/) || line.match(/^(.+\.(?:png|jpg|jpeg|gif|webp))$/i);
-              if (pathMatch) {
-                const imagePath = pathMatch[1].trim();
-                extractedImages.push({
-                  path: imagePath,
-                  name: imagePath.split('/').pop() || 'image'
-                });
-              }
-            }
-          }
-
-          converted.push({
-            type: messageType,
-            content: displayContent,
-            timestamp: msg.timestamp || new Date().toISOString(),
-            isSkillContent: isSkillContent,
-            skillName: skillName,
-            isFromAIMaster: isFromAIMaster,
-            // Include extracted image paths for lazy loading
-            imagePaths: extractedImages.length > 0 ? extractedImages : undefined,
-            // Include base64 images extracted from content blocks
-            base64Images: msg._extractedBase64Images || undefined
-          });
-        }
-      }
-      
-      // Handle thinking messages (Codex reasoning)
-      else if (msg.type === 'thinking' && msg.message?.content) {
-        converted.push({
-          type: 'assistant',
-          content: unescapeWithMathProtection(msg.message.content),
-          timestamp: msg.timestamp || new Date().toISOString(),
-          isThinking: true
-        });
-      }
-
-      // Handle tool_use messages (Codex function calls)
-      else if (msg.type === 'tool_use' && msg.toolName) {
-        converted.push({
-          type: 'assistant',
-          content: '',
-          timestamp: msg.timestamp || new Date().toISOString(),
-          isToolUse: true,
-          toolName: msg.toolName,
-          toolInput: msg.toolInput || '',
-          toolCallId: msg.toolCallId
-        });
-      }
-
-      // Handle tool_result messages (Codex function outputs)
-      else if (msg.type === 'tool_result') {
-        // Find the matching tool_use by callId, or the last tool_use without a result
-        for (let i = converted.length - 1; i >= 0; i--) {
-          if (converted[i].isToolUse && !converted[i].toolResult) {
-            if (!msg.toolCallId || converted[i].toolCallId === msg.toolCallId) {
-              converted[i].toolResult = {
-                content: msg.output || '',
-                isError: false
-              };
-              break;
-            }
-          }
-        }
-      }
-
-      // Handle assistant messages
-      else if (msg.message?.role === 'assistant' && msg.message?.content) {
-        if (Array.isArray(msg.message.content)) {
-          for (const part of msg.message.content) {
-            if (part.type === 'text') {
-              // Unescape with math formula protection
-              let text = part.text;
-              if (typeof text === 'string') {
-                text = unescapeWithMathProtection(text);
-              }
-              converted.push({
-                type: 'assistant',
-                content: text,
-                timestamp: msg.timestamp || new Date().toISOString()
-              });
-            } else if (part.type === 'tool_use') {
-              // Get the corresponding tool result
-              const toolResult = toolResults.get(part.id);
-
-              converted.push({
-                type: 'assistant',
-                content: '',
-                timestamp: msg.timestamp || new Date().toISOString(),
-                isToolUse: true,
-                toolName: part.name,
-                toolInput: JSON.stringify(part.input),
-                toolResult: toolResult ? {
-                  content: typeof toolResult.content === 'string' ? toolResult.content : JSON.stringify(toolResult.content),
-                  isError: toolResult.isError,
-                  toolUseResult: toolResult.toolUseResult
-                } : null,
-                toolError: toolResult?.isError || false,
-                toolResultTimestamp: toolResult?.timestamp || new Date()
-              });
-            }
-          }
-        } else if (typeof msg.message.content === 'string') {
-          // Unescape with math formula protection
-          let text = msg.message.content;
-          text = unescapeWithMathProtection(text);
-          converted.push({
-            type: 'assistant',
-            content: text,
-            timestamp: msg.timestamp || new Date().toISOString()
-          });
-        }
-      }
-    }
-
-    // Add unique IDs to all messages for stable React keys
-    converted.forEach((msg, idx) => {
-      msg.id = `${msg.timestamp || idx}-${idx}`;
-    });
-
-    return converted;
-  };
-
-  // Memoize expensive convertSessionMessages operation
-  const convertedMessages = useMemo(() => {
-    return convertSessionMessages(sessionMessages);
-  }, [sessionMessages]);
 
   // Note: Token budgets are not saved to JSONL files, only sent via WebSocket
   // So we don't try to extract them from loaded sessionMessages
