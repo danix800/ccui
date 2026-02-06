@@ -17,6 +17,13 @@ export const useProjects = () => {
   // Ref to store current AI Master workspace path for filtering
   const currentAIMasterPathRef = useRef(null);
 
+  // Ref to access current projects without creating callback dependency
+  // This prevents infinite loop when updateProjectsFromWebSocket is used in useEffect
+  const projectsRef = useRef(projects);
+  useEffect(() => {
+    projectsRef.current = projects;
+  }, [projects]);
+
   // Helper function to determine if an update is purely additive (new sessions/projects)
   // vs modifying existing selected items that would interfere with active conversations
   const isUpdateAdditive = useCallback((currentProjects, updatedProjects, selectedProject, selectedSession) => {
@@ -232,7 +239,8 @@ export const useProjects = () => {
     if (hasActiveSession) {
       // Allow updates but be selective: permit additions, prevent changes to existing items
       const filteredProjects = filterAIMasterProjects(updatedProjects);
-      const currentProjects = projects;
+      // Use ref to access current projects without creating dependency loop
+      const currentProjects = projectsRef.current;
 
       // Check if this is purely additive (new sessions/projects) vs modification of existing ones
       const isAdditiveUpdate = isUpdateAdditive(currentProjects, filteredProjects, selectedProject, selectedSession);
@@ -250,7 +258,7 @@ export const useProjects = () => {
     setProjects(filteredUpdatedProjects);
 
     return { shouldUpdate: true, projects: filteredUpdatedProjects };
-  }, [projects, filterAIMasterProjects, isUpdateAdditive]);
+  }, [filterAIMasterProjects, isUpdateAdditive]); // Removed 'projects' from dependencies - using projectsRef instead
 
   // Initialize projects on mount
   useEffect(() => {
