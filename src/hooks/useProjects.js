@@ -81,10 +81,6 @@ export const useProjects = () => {
 
   const fetchProjects = useCallback(async () => {
     try {
-      // Generate new load ID for this fetch operation
-      const loadId = generateLoadId();
-      setCurrentLoadId(loadId);
-
       setIsLoadingProjects(true);
       const response = await api.projects();
       let data = await response.json();
@@ -190,7 +186,7 @@ export const useProjects = () => {
     } finally {
       setIsLoadingProjects(false);
     }
-  }, [generateLoadId]);
+  }, []);
 
   const refreshProjects = useCallback(async () => {
     // Refresh only the sessions for all projects, don't change selected state

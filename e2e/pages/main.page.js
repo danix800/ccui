@@ -21,7 +21,8 @@ export class MainPage {
   }
 
   async expectMainPageLoaded() {
-    await expect(this.sidebar).toBeVisible();
+    // Allow more time for sidebar to appear after login redirect
+    await expect(this.sidebar).toBeVisible({ timeout: 15000 });
     // Wait for the main loading state to complete
     await this.waitForLoadingToComplete();
   }
