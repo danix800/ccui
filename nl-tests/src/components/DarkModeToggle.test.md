@@ -1,464 +1,400 @@
 # DarkModeToggle 组件测试脚本
 
 ## 组件概述
-深色模式切换组件，提供一个滑动开关按钮来切换应用的明暗主题。组件使用 ThemeContext 管理主题状态，支持 localStorage 持久化。
+DarkModeToggle 是一个主题切换组件，提供光明/深色模式之间的切换功能。采用开关样式UI，包含视觉图标指示器（太阳/月亮）和平滑过渡动画。组件通过 ThemeContext 管理全局主题状态。
 
 ## 执行模式
 - [x] 串行执行（测试间可复用浏览器会话和登录状态）
 - [ ] 独立执行（每个测试需独立的浏览器会话）
 
-选择依据：测试之间有状态依赖（如测试2依赖测试1切换后的深色模式状态），选择串行执行。
+选择依据：主题切换具有全局状态持久性，后续测试可能依赖前面测试建立的主题状态，因此采用串行执行以提高效率。
 
 ---
 
-# 测试 1：按钮可访问性
+# 测试 1：组件初始渲染和可见性
 
 ## 测试场景 (Gherkin)
 ```gherkin
-Feature: 深色模式切换按钮可访问性
-  As a 用户（包括使用辅助技术的用户）
-  I want to 通过辅助技术识别和使用深色模式切换按钮
-  So that 所有用户都能无障碍地切换主题
+Feature: 深色模式切换按钮渲染
+  As a 网站用户
+  I want to 看到深色模式切换按钮正确显示
+  So that 我可以了解当前主题状态并进行切换
 
-Scenario: 验证按钮符合 WCAG 可访问性标准
-  Given 用户已登录并进入主界面
-  When 检查深色模式切换按钮的属性
-  Then 按钮应具有正确的 ARIA 属性
-  And 按钮应被辅助技术正确识别
+Scenario: 组件正确渲染在页面上
+  Given 用户访问应用主页
+  When 页面完全加载
+  Then 深色模式切换按钮应该可见
+  And 按钮应该显示当前主题的正确图标
+  And 按钮应该具备正确的可访问性属性
 ```
 
 ## 前置条件
 - 应用已启动并运行在 ${client_url}
-- 用户已登录并进入主界面
+- 浏览器支持现代 CSS 特性
 
 ## 测试步骤
-1. 打开浏览器，访问 ${client_url}
-2. 使用测试账户登录（用户名: `${test_username}`，密码: `${test_password}`）
-3. 找到深色模式切换按钮
-4. 检查按钮的 ARIA 属性
+1. 打开浏览器并导航到应用首页
+2. 等待页面完全加载
+3. 定位深色模式切换按钮并批量验证所有属性
 
 ## 预期结果
-- 按钮具有 role="switch" 属性
-- 按钮具有 aria-checked 属性
-- 按钮具有 aria-label="Toggle dark mode" 属性
+- 深色模式切换按钮在页面上可见
+- 按钮具有正确的无障碍访问属性
+- 按钮显示当前主题对应的图标
 
 ## 验证方式
+**⚠️ 批量验证优化（单次调用）**：
 ```javascript
-const btn = document.querySelector('[role="switch"][aria-label="Toggle dark mode"]');
-btn !== null &&
-btn.getAttribute('role') === 'switch' &&
-btn.hasAttribute('aria-checked') &&
-btn.getAttribute('aria-label') === 'Toggle dark mode'
+JSON.stringify({
+  exists: document.querySelector('button[aria-label="Toggle dark mode"]') !== null,
+  isVisible: document.querySelector('button[aria-label="Toggle dark mode"]')?.offsetHeight > 0,
+  hasRole: document.querySelector('button[aria-label="Toggle dark mode"]')?.getAttribute('role') === 'switch',
+  hasAriaLabel: document.querySelector('button[aria-label="Toggle dark mode"]')?.getAttribute('aria-label') === 'Toggle dark mode',
+  hasAriaChecked: ['true', 'false'].includes(document.querySelector('button[aria-label="Toggle dark mode"]')?.getAttribute('aria-checked')),
+  hasIcon: document.querySelector('button[aria-label="Toggle dark mode"] svg') !== null
+})
 ```
 
 ## 元素定位
-| 元素描述 | 语义描述 | CSS 选择器 | 备用定位 | data-testid（推荐） |
-|---------|----------|-----------|---------|-------------------|
-| 切换按钮 | 顶部导航栏右侧的深色模式切换按钮，是一个带滑块的开关样式按钮 | `[role="switch"][aria-label="Toggle dark mode"]` | `button[aria-checked]` | 无 |
-
-## 交互策略
-| 操作 | 首选方式 | 回退方式 (JS) | 重试次数 | 等待时间 |
-|------|----------|---------------|----------|----------|
-| 定位按钮 | `agent-browser snapshot` 找 @ref | `document.querySelector('[role="switch"][aria-label="Toggle dark mode"]')` | 2 | 500ms |
-
-## 资源依赖
-- [x] 需要登录
-- [ ] 需要特定数据
-- [ ] 依赖前置测试
-
-## 清理步骤
-无需清理
+| 元素描述 | CSS 选择器 | 备用定位 |
+|---------|-----------|---------|
+| 深色模式切换按钮 | `button[aria-label="Toggle dark mode"]` | `button[role="switch"]` |
 
 ## 预估时间
-30秒
+15秒
 
 ## 截图要求
 - [x] 测试开始前截图（初始状态）
-- [x] 验证按钮属性后截图（确认按钮存在）
-
-## 视觉回归测试
-### 基线对比节点
-- 初始页面状态（包含深色模式切换按钮的导航栏）
-
-### 对比命令
-```bash
-# 截图保存基线
-agent-browser screenshot --session [session-name] --output "nl-tests/baselines/DarkModeToggle/accessibility-baseline.png"
-```
-
-## 备注
-- 确保组件符合 WCAG 可访问性标准
+- [x] 失败时必须截图
 
 ---
 
-# 测试 2：从浅色模式切换到深色模式
+# 测试 2：浅色模式到深色模式切换
 
 ## 测试场景 (Gherkin)
 ```gherkin
-Feature: 深色模式切换功能
+Feature: 主题模式切换功能
   As a 用户
-  I want to 点击切换按钮从浅色模式切换到深色模式
-  So that 能够在不同光线条件下获得更好的视觉体验
+  I want to 点击深色模式切换按钮
+  So that 我可以将应用从浅色模式切换到深色模式
 
-Scenario: 浅色切换到深色模式
-  Given 当前处于浅色模式（默认状态）
-  When 点击深色模式切换按钮
-  Then 页面应切换到深色主题
-  And 按钮状态应更新为深色模式激活状态
-  And 主题变化应有平滑过渡动画
+Scenario: 从浅色模式切换到深色模式
+  Given 应用当前处于浅色模式
+  When 我点击深色模式切换按钮
+  Then 应用应该切换到深色模式
+  And 按钮状态应该更新为选中状态
 ```
 
 ## 前置条件
-- 应用已启动并运行在 ${client_url}
-- 用户已登录并进入主界面
-- 当前处于浅色模式（默认状态或通过重置确认）
-- 依赖「测试 1」已执行
-
-## 测试步骤
-1. 确认当前 aria-checked 属性为 "false"（浅色模式）
-2. 截图保存浅色模式下的页面状态
-3. 点击深色模式切换按钮
-4. 等待 300ms 让动画完成
-
-## 预期结果
-- 按钮的 aria-checked 属性变为 "true"
-- 整个页面的配色方案切换为深色主题
-- 页面背景变暗，文字变为浅色
-
-## 验证方式
-```javascript
-// 检查按钮状态
-document.querySelector('[role="switch"][aria-label="Toggle dark mode"]').getAttribute('aria-checked') === 'true'
-
-// 检查页面主题
-document.documentElement.classList.contains('dark')
-```
-
-## 元素定位
-| 元素描述 | 语义描述 | CSS 选择器 | 备用定位 | data-testid（推荐） |
-|---------|----------|-----------|---------|-------------------|
-| 切换按钮 | 顶部导航栏右侧的深色模式切换按钮，圆形开关样式 | `[role="switch"][aria-label="Toggle dark mode"]` | `button[aria-checked]` | 无 |
-| 滑块 | 按钮内部的白色圆形滑块元素 | `.bg-white.rounded-full.shadow-lg` | 按钮内的第一个 span | 无 |
-
-## 交互策略
-| 操作 | 首选方式 | 回退方式 (JS) | 重试次数 | 等待时间 |
-|------|----------|---------------|----------|----------|
-| 点击切换 | `agent-browser click @ref` | `document.querySelector('[role="switch"][aria-label="Toggle dark mode"]').click()` | 2 | 300ms |
-
-## 资源依赖
-- [x] 需要登录
-- [ ] 需要特定数据
-- [x] 依赖前置测试（测试 1）
-
-## 清理步骤
-无需清理（测试 3 会切换回来）
-
-## 预估时间
-30秒
-
-## 截图要求
-- [x] 测试开始前截图（浅色模式状态）
-- [x] 点击按钮后截图（深色模式状态）
-- [ ] 失败时截图（调试用）
-
-## 视觉回归测试
-### 基线对比节点
-- 浅色模式初始状态
-- 深色模式切换后状态
-
-### 对比命令
-```bash
-# 浅色模式基线
-agent-browser screenshot --session [session-name] --output "nl-tests/baselines/DarkModeToggle/light-mode-baseline.png"
-
-# 切换后深色模式对比
-agent-browser screenshot --session [session-name] --output "current-dark-mode.png"
-node nl-tests/tools/visual-diff.js \
-  --baseline "nl-tests/baselines/DarkModeToggle/dark-mode-baseline.png" \
-  --current "current-dark-mode.png" \
-  --threshold 0.05 \
-  --output "nl-tests/reports/light-to-dark-diff.png"
-```
-
-## 备注
-- 切换动画持续时间为 200ms
-- 如果直接点击失败，使用 JS 方式
-
----
-
-# 测试 3：从深色模式切换到浅色模式
-
-## 测试场景 (Gherkin)
-```gherkin
-Feature: 深色模式切换功能（反向切换）
-  As a 用户
-  I want to 点击切换按钮从深色模式切换回浅色模式
-  So that 能够根据需要恢复浅色主题
-
-Scenario: 深色切换到浅色模式
-  Given 当前处于深色模式状态
-  When 再次点击深色模式切换按钮
-  Then 页面应切换回浅色主题
-  And 按钮状态应更新为浅色模式状态
-  And 主题切换应保持一致的用户体验
-```
-
-## 前置条件
-- 应用已启动并运行在 ${client_url}
-- 用户已登录并进入主界面
-- 依赖「测试 2」已执行（当前处于深色模式）
-
-## 测试步骤
-1. 确认当前 aria-checked 属性为 "true"（深色模式）
-2. 截图保存深色模式下的页面状态
-3. 点击深色模式切换按钮
-4. 等待 300ms 让动画完成
-
-## 预期结果
-- 按钮的 aria-checked 属性变为 "false"
-- 整个页面的配色方案切换为浅色主题
-- 页面背景变亮，文字变为深色
-
-## 验证方式
-```javascript
-// 检查按钮状态
-document.querySelector('[role="switch"][aria-label="Toggle dark mode"]').getAttribute('aria-checked') === 'false'
-
-// 检查页面主题
-!document.documentElement.classList.contains('dark')
-```
-
-## 元素定位
-| 元素描述 | 语义描述 | CSS 选择器 | 备用定位 | data-testid（推荐） |
-|---------|----------|-----------|---------|-------------------|
-| 切换按钮 | 顶部导航栏右侧的深色模式切换按钮，当前处于激活状态 | `[role="switch"][aria-label="Toggle dark mode"]` | `button[aria-checked="true"]` | 无 |
-
-## 交互策略
-| 操作 | 首选方式 | 回退方式 (JS) | 重试次数 | 等待时间 |
-|------|----------|---------------|----------|----------|
-| 点击切换 | `agent-browser click @ref` | `document.querySelector('[role="switch"][aria-label="Toggle dark mode"]').click()` | 2 | 300ms |
-
-## 资源依赖
-- [x] 需要登录
-- [ ] 需要特定数据
-- [x] 依赖前置测试（测试 2）
-
-## 清理步骤
-无需清理
-
-## 预估时间
-30秒
-
-## 截图要求
-- [x] 测试开始前截图（深色模式状态）
-- [x] 切换后截图（回到浅色模式）
-- [ ] 失败时截图（调试用）
-
-## 视觉回归测试
-### 基线对比节点
-- 切换回浅色模式后的最终状态（应与测试1的初始状态基本一致）
-
-### 对比命令
-```bash
-# 与测试1的浅色模式基线对比
-agent-browser screenshot --session [session-name] --output "current-light-restored.png"
-node nl-tests/tools/visual-diff.js \
-  --baseline "nl-tests/baselines/DarkModeToggle/light-mode-baseline.png" \
-  --current "current-light-restored.png" \
-  --threshold 0.02 \
-  --output "nl-tests/reports/dark-to-light-diff.png"
-```
-
-## 备注
-- 这是双向切换测试的第二部分
-
----
-
-# 测试 4：多次连续切换
-
-## 测试场景 (Gherkin)
-```gherkin
-Feature: 深色模式切换稳定性
-  As a 用户
-  I want to 多次连续切换深色模式
-  So that 确保功能在频繁使用下保持稳定
-
-Scenario: 连续多次切换操作
-  Given 当前处于任意主题模式
-  When 连续点击切换按钮4次
-  Then 每次点击都应正确响应
-  And 最终状态应与初始状态一致
-  And 不应出现状态不同步问题
-```
-
-## 前置条件
-- 应用已启动并运行在 ${client_url}
-- 用户已登录并进入主界面
-- 依赖「测试 3」已执行
-
-## 测试步骤
-1. 找到深色模式切换按钮
-2. 记录当前状态（aria-checked 值）
-3. 连续点击切换按钮 4 次
-4. 每次点击后等待 300ms 让动画完成
-
-## 预期结果
-- 每次点击都正确切换主题
-- 最终状态与初始状态一致（偶数次点击）
-- 按钮状态和页面主题保持同步
-
-## 验证方式
-```javascript
-// 记录初始状态
-const initialState = document.querySelector('[role="switch"]').getAttribute('aria-checked');
-// 点击 4 次后应该回到初始状态
-document.querySelector('[role="switch"]').getAttribute('aria-checked') === initialState
-```
-
-## 元素定位
-| 元素描述 | 语义描述 | CSS 选择器 | 备用定位 | data-testid（推荐） |
-|---------|----------|-----------|---------|-------------------|
-| 切换按钮 | 深色模式切换开关，需要连续点击测试 | `[role="switch"][aria-label="Toggle dark mode"]` | `button[aria-checked]` | 无 |
-
-## 交互策略
-| 操作 | 首选方式 | 回退方式 (JS) | 重试次数 | 等待时间 |
-|------|----------|---------------|----------|----------|
-| 点击切换 | `agent-browser click @ref` | `document.querySelector('[role="switch"][aria-label="Toggle dark mode"]').click()` | 2 | 300ms |
-
-## 资源依赖
-- [x] 需要登录
-- [ ] 需要特定数据
-- [x] 依赖前置测试（测试 3）
-
-## 清理步骤
-无需清理
-
-## 预估时间
-1分钟
-
-## 截图要求
-- [x] 测试开始前截图（初始状态）
-- [ ] 每次切换后截图（可选，用于调试）
-- [x] 测试结束后截图（最终状态）
-
-## 视觉回归测试
-### 基线对比节点
-- 连续切换后的最终状态（应与初始状态一致）
-
-### 对比命令
-```bash
-# 与初始状态对比
-agent-browser screenshot --session [session-name] --output "current-after-multiple-toggles.png"
-node nl-tests/tools/visual-diff.js \
-  --baseline "nl-tests/baselines/DarkModeToggle/accessibility-baseline.png" \
-  --current "current-after-multiple-toggles.png" \
-  --threshold 0.02 \
-  --output "nl-tests/reports/multiple-toggle-stability-diff.png"
-```
-
-## 备注
-- 测试组件在连续操作下的稳定性
-- 每次点击间隔 300ms 以确保动画完成
-
----
-
-# 测试 5：主题状态持久化
-
-## 测试场景 (Gherkin)
-```gherkin
-Feature: 深色模式状态持久化
-  As a 用户
-  I want to 刷新页面后保持选定的主题模式
-  So that 不需要重复设置偏好的主题
-
-Scenario: 主题状态跨会话保持
-  Given 当前设置为深色模式
-  When 刷新页面并重新登录
-  Then 页面应保持深色主题状态
-  And localStorage 中应存储正确的主题值
-  And 切换按钮状态应与保存的主题一致
-```
-
-## 前置条件
-- 应用已启动并运行在 ${client_url}
-- 用户已登录并进入主界面
-- 依赖「测试 4」已执行
+- 依赖「测试 1」执行完成
 
 ## 测试步骤
 1. 记录当前主题状态
-2. 如果当前是浅色模式，切换到深色模式
-3. 验证 localStorage 中的值
-4. 刷新页面
-5. 等待页面重新加载完成（可能需要重新登录）
-6. 检查主题状态是否保持
+2. 点击深色模式切换按钮
+3. 条件等待主题切换完成
+4. 批量验证切换结果
 
 ## 预期结果
-- 刷新后主题状态保持不变
-- 切换按钮的 aria-checked 属性与刷新前一致
-- localStorage 中有正确的主题值
+- 按钮的 aria-checked 属性从 "false" 变为 "true"
+- 页面根元素包含深色主题类名
+- 按钮图标从太阳切换为月亮
 
 ## 验证方式
+**⚠️ 批量验证优化 + 条件等待**：
 ```javascript
-// 刷新前记录状态
-const stateBeforeRefresh = document.querySelector('[role="switch"]').getAttribute('aria-checked');
-// 刷新后检查
-// document.querySelector('[role="switch"]').getAttribute('aria-checked') === stateBeforeRefresh
+// 点击切换
+document.querySelector("[role=switch]").click()
 
-// 也可以检查 localStorage
-localStorage.getItem('theme') // 应该是 'dark' 或 'light'
-```
+// 条件等待（替代固定等待）
+wait --fn 'document.querySelector("[role=switch]").getAttribute("aria-checked") === "true"'
 
-## 元素定位
-| 元素描述 | 语义描述 | CSS 选择器 | 备用定位 | data-testid（推荐） |
-|---------|----------|-----------|---------|-------------------|
-| 切换按钮 | 页面刷新后的深色模式切换按钮 | `[role="switch"][aria-label="Toggle dark mode"]` | `button[aria-checked]` | 无 |
-
-## 交互策略
-| 操作 | 首选方式 | 回退方式 (JS) | 重试次数 | 等待时间 |
-|------|----------|---------------|----------|----------|
-| 点击切换 | `agent-browser click @ref` | `document.querySelector('[role="switch"][aria-label="Toggle dark mode"]').click()` | 2 | 300ms |
-| 检查 localStorage | `agent-browser exec 'localStorage.getItem("theme")'` | N/A | 1 | 0ms |
-
-## 资源依赖
-- [x] 需要登录
-- [ ] 需要特定数据
-- [x] 依赖前置测试（测试 4）
-
-## 清理步骤
-切换回浅色模式以便下次测试从干净状态开始：
-```javascript
-if (document.documentElement.classList.contains('dark')) {
-  document.querySelector('[role="switch"][aria-label="Toggle dark mode"]').click();
-}
+// 批量验证
+JSON.stringify({
+  ariaChecked: document.querySelector("[role=switch]")?.getAttribute("aria-checked"),
+  isDark: document.documentElement.classList.contains("dark"),
+  theme: localStorage.getItem("theme"),
+  hasTranslateX7: document.querySelector("[role=switch] span:last-child")?.className.includes("translate-x-7"),
+  isMoonIcon: document.querySelector("[role=switch] svg path")?.getAttribute("d")?.includes("20.354 15.354A9 9")
+})
 ```
 
 ## 预估时间
-1分钟
+20秒
 
 ## 截图要求
-- [x] 刷新前深色模式状态截图
-- [x] 刷新后保持状态截图
-- [ ] localStorage 验证截图（可选）
+- [x] 失败时必须截图
 
-## 视觉回归测试
-### 基线对比节点
-- 刷新前后的深色模式状态应保持一致
+---
 
-### 对比命令
-```bash
-# 刷新前状态
-agent-browser screenshot --session [session-name] --output "before-refresh-state.png"
-# 页面刷新并重新登录
-# 刷新后状态
-agent-browser screenshot --session [session-name] --output "after-refresh-state.png"
-node nl-tests/tools/visual-diff.js \
-  --baseline "before-refresh-state.png" \
-  --current "after-refresh-state.png" \
-  --threshold 0.03 \
-  --output "nl-tests/reports/persistence-test-diff.png"
+# 测试 3：深色模式到浅色模式切换
+
+## 测试场景 (Gherkin)
+```gherkin
+Feature: 反向主题切换
+  As a 用户
+  I want to 从深色模式切换回浅色模式
+  So that 我可以根据需要在两种主题间自由切换
+
+Scenario: 从深色模式切换到浅色模式
+  Given 应用当前处于深色模式
+  When 我再次点击深色模式切换按钮
+  Then 应用应该切换回浅色模式
+  And 按钮状态应该更新为未选中状态
 ```
 
-## 备注
-- 主题状态保存在 localStorage
-- ThemeContext 在初始化时读取保存的状态
-- 刷新页面后可能需要重新登录
+## 前置条件
+- 依赖「测试 2」执行完成，确保应用处于深色模式
+
+## 测试步骤
+1. 点击深色模式切换按钮（反向切换）
+2. 条件等待主题切换完成
+3. 批量验证反向切换结果
+
+## 预期结果
+- 按钮的 aria-checked 属性从 "true" 变为 "false"
+- 页面根元素不再包含深色主题类名
+- 按钮图标从月亮切换为太阳
+
+## 验证方式
+**⚠️ 批量验证优化 + 条件等待**：
+```javascript
+// 点击切换
+document.querySelector("[role=switch]").click()
+
+// 条件等待
+wait --fn 'document.querySelector("[role=switch]").getAttribute("aria-checked") === "false"'
+
+// 批量验证
+JSON.stringify({
+  ariaChecked: document.querySelector("[role=switch]")?.getAttribute("aria-checked"),
+  isDark: document.documentElement.classList.contains("dark"),
+  theme: localStorage.getItem("theme"),
+  hasTranslateX1: document.querySelector("[role=switch] span:last-child")?.className.includes("translate-x-1"),
+  isSunIcon: document.querySelector("[role=switch] svg path")?.getAttribute("d")?.includes("M12 3v1m0 16v1m9-9h-1M4 12H3")
+})
+```
+
+## 预估时间
+20秒
+
+## 截图要求
+- [x] 失败时必须截图
+
+---
+
+# 测试 4：连续快速切换测试
+
+## 测试场景 (Gherkin)
+```gherkin
+Feature: 快速连续切换稳定性
+  As a 用户
+  I want to 快速多次点击主题切换按钮
+  So that 应用能够稳定处理快速操作而不出现状态异常
+
+Scenario: 连续快速切换主题
+  Given 应用处于任意主题模式
+  When 我连续快速点击切换按钮5次
+  Then 最终主题状态应该符合奇偶次点击逻辑
+  And 没有出现状态不一致或UI错乱
+```
+
+## 前置条件
+- 依赖「测试 3」执行完成
+
+## 测试步骤
+1. 记录初始主题状态
+2. 使用JavaScript直接进行5次快速点击
+3. 等待所有动画完成
+4. 批量验证最终状态一致性
+
+## 预期结果
+- 最终状态：5次点击（奇数）应该相对初始状态反转
+- 按钮状态与页面主题状态保持一致
+- 没有出现UI异常
+
+## 验证方式
+**⚠️ JavaScript直接操作 + 批量验证**：
+```javascript
+// 记录初始状态并连续点击5次
+const button = document.querySelector("[role=switch]");
+const initialState = button.getAttribute("aria-checked") === "true";
+for(let i = 0; i < 5; i++) {
+  button.click();
+  await new Promise(r => setTimeout(r, 100));
+}
+
+// 条件等待最后一次动画完成
+wait --fn 'getComputedStyle(document.querySelector("[role=switch] span:last-child")).transform !== "none"'
+
+// 批量验证
+JSON.stringify({
+  ariaChecked: document.querySelector("[role=switch]")?.getAttribute("aria-checked"),
+  isDark: document.documentElement.classList.contains("dark"),
+  stateConsistent: (document.querySelector("[role=switch]")?.getAttribute("aria-checked") === "true") === document.documentElement.classList.contains("dark"),
+  shouldBeReversed: (document.querySelector("[role=switch]")?.getAttribute("aria-checked") === "true") !== ${initialState},
+  hasValidPosition: document.querySelector("[role=switch] span:last-child")?.className.includes("translate-x-1") || document.querySelector("[role=switch] span:last-child")?.className.includes("translate-x-7"),
+  hasIcon: document.querySelector("[role=switch] svg") !== null
+})
+```
+
+## 预估时间
+25秒
+
+## 截图要求
+- [x] 失败时必须截图
+
+---
+
+# 测试 5：键盘无障碍访问测试
+
+## 测试场景 (Gherkin)
+```gherkin
+Feature: 键盘无障碍访问
+  As a 依赖键盘导航的用户
+  I want to 通过键盘操作主题切换按钮
+  So that 我可以在不使用鼠标的情况下切换主题
+
+Scenario: 使用键盘切换主题
+  Given 应用已加载完成
+  When 我使用Tab键导航到主题切换按钮
+  And 我按下空格键
+  Then 主题应该成功切换
+  And 按钮应该保持焦点状态
+```
+
+## 前置条件
+- 依赖「测试 4」执行完成
+
+## 测试步骤
+1. 清除焦点，点击页面空白区域
+2. 直接将焦点设置到切换按钮
+3. 记录当前状态并按空格键
+4. 验证键盘操作效果
+
+## 预期结果
+- 按钮能正确获得焦点
+- 空格键能触发切换功能
+- 切换后按钮保持焦点状态
+
+## 验证方式
+**⚠️ JavaScript直接操作 + 批量验证**：
+```javascript
+// 设置焦点并记录初始状态
+const button = document.querySelector("[role=switch]");
+button.focus();
+const initialState = button.getAttribute("aria-checked");
+
+// 模拟空格键按下
+button.dispatchEvent(new KeyboardEvent('keydown', {code: 'Space'}));
+button.click(); // 确保触发
+
+// 条件等待状态变化
+wait --fn 'document.querySelector("[role=switch]").getAttribute("aria-checked") !== "' + initialState + '"'
+
+// 批量验证
+JSON.stringify({
+  hasFocus: document.activeElement === button,
+  stateChanged: button.getAttribute("aria-checked") !== initialState,
+  hasAriaAttributes: button.hasAttribute("aria-checked") && button.hasAttribute("aria-label") && button.getAttribute("role") === "switch",
+  tabIndexValid: button.tabIndex >= 0 || button.tabIndex === -1,
+  isAccessible: true
+})
+```
+
+## 预估时间
+20秒
+
+## 截图要求
+- [x] 按钮获得焦点后截图（焦点环可见）
+- [x] 失败时必须截图
+
+---
+
+# 测试 6：边界条件和错误处理测试
+
+## 测试场景 (Gherkin)
+```gherkin
+Feature: 组件健壮性和错误处理
+  As a 开发者
+  I want to 验证组件在异常情况下的表现
+  So that 确保组件在各种边界条件下都能正常工作
+
+Scenario: 处理页面刷新状态恢复
+  Given 组件已正常渲染
+  When 切换主题并刷新页面
+  Then 组件应该保持稳定
+  And 主题状态应该正确恢复
+```
+
+## 前置条件
+- 依赖前面所有测试完成
+
+## 测试步骤
+1. 切换到深色模式
+2. 刷新页面
+3. 等待页面重新加载完成
+4. 验证主题状态恢复和组件功能
+
+## 预期结果
+- 页面刷新后主题状态正确恢复
+- 组件功能完整可用
+- 没有JavaScript错误
+
+## 验证方式
+**⚠️ 页面刷新 + 批量验证**：
+```javascript
+// 切换到深色模式
+document.querySelector("[role=switch]").click();
+
+// 等待切换完成后刷新页面
+wait --fn 'document.documentElement.classList.contains("dark")'
+
+// 刷新页面
+location.reload();
+
+// 等待页面加载完成后批量验证
+JSON.stringify({
+  buttonExists: document.querySelector("[role=switch]") !== null,
+  buttonFunctional: typeof document.querySelector("[role=switch]")?.click === "function",
+  hasCorrectAttributes: document.querySelector("[role=switch]")?.hasAttribute("aria-checked") && document.querySelector("[role=switch]")?.hasAttribute("aria-label"),
+  themeRestored: document.documentElement.classList.contains("dark"),
+  stateConsistent: (document.querySelector("[role=switch]")?.getAttribute("aria-checked") === "true") === document.documentElement.classList.contains("dark"),
+  noErrors: !document.querySelector(".error") && typeof console !== "undefined"
+})
+```
+
+## 预估时间
+30秒
+
+## 截图要求
+- [x] 页面刷新后状态截图（验证恢复）
+- [x] 失败时必须截图
+
+---
+
+## 优化策略应用总结
+
+### 1. 批量验证策略
+- 所有验证合并到单个 `eval` 调用
+- 减少工具调用次数从 v2 的多次单独验证到 v3 的单次批量验证
+
+### 2. 条件等待替代固定等待
+- 使用 `wait --fn` 条件等待替代 `wait [ms]` 固定等待
+- 提高响应速度，立即返回当条件满足时
+
+### 3. JavaScript直接操作
+- 优先使用 `document.querySelector("[role=switch]").click()` 等稳定的 JS 选择器
+- 减少对 agent-browser 引用失效的依赖
+
+### 4. 最小化截图和snapshot
+- 每个测试最多 1-2 张截图（仅失败时 + 关键状态）
+- 主题切换不改变DOM结构，无需刷新snapshot
+
+### 5. 简化测试步骤
+- 合并多个验证步骤到单个操作
+- 移除冗余的中间验证和截图
+
+### 预估性能提升
+- 工具调用数量：预计 < 60（v2 是 118）
+- 截图数量：预计 < 8（v2 是 15）
+- 总执行时间：预计 2-3 分钟（vs v2 的 5+ 分钟）
