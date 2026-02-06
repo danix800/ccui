@@ -12,6 +12,7 @@ function SidebarSettings({ onShowSettings }) {
       <div className="md:hidden p-4 pb-20 border-t border-border/50 space-y-2">
         {/* Settings Button - Mobile */}
         <button
+          data-testid="settings-button"
           className="w-full h-14 bg-muted/50 hover:bg-muted/70 rounded-2xl flex items-center justify-start gap-4 px-4 active:scale-[0.98] transition-all duration-150"
           onClick={onShowSettings}
         >
@@ -26,6 +27,7 @@ function SidebarSettings({ onShowSettings }) {
       <div className="hidden md:flex flex-col gap-1">
         {/* Settings Button - Desktop */}
         <Button
+          data-testid="settings-button"
           variant="ghost"
           className="w-full justify-start gap-2 p-2 h-auto font-normal text-muted-foreground hover:text-foreground hover:bg-accent transition-colors duration-200"
           onClick={onShowSettings}

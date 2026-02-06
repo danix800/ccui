@@ -859,6 +859,7 @@ function ChatInput({
         </div>
         <div className="relative z-10">
           <textarea
+            data-testid="message-input"
             ref={textareaRef}
             value={input}
             onChange={handleInputChange}
@@ -907,6 +908,7 @@ function ChatInput({
 
           {/* Send button */}
           <button
+            data-testid="send-button"
             type="submit"
             disabled={!input.trim() || isLoading}
             onMouseDown={(e) => {

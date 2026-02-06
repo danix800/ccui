@@ -101,7 +101,7 @@ function ProjectItem({
     : null;
 
   return (
-    <div key={project.name} className={cn("md:space-y-1", isDeleting && "opacity-50 pointer-events-none")}>
+    <div data-testid="project-item" key={project.name} className={cn("md:space-y-1", isDeleting && "opacity-50 pointer-events-none")}>
       {/* Project Header */}
       <div className="group md:group">
         {/* Mobile Project Item */}
@@ -421,7 +421,7 @@ function ProjectItem({
 
       {/* Sessions List */}
       {isExpanded && (
-        <div className="ml-3 space-y-1 border-l border-border pl-3">
+        <div data-testid="sessions-list" className="ml-3 space-y-1 border-l border-border pl-3">
           {!initialSessionsLoaded.has(project.name) ? (
             // Loading skeleton for sessions
             Array.from({ length: 3 }).map((_, i) => (
@@ -520,6 +520,7 @@ function ProjectItem({
           {/* Mobile New Session Button */}
           <div className="md:hidden px-3 py-2">
             <button
+              data-testid="new-session-button"
               className="w-full h-10 bg-primary text-primary-foreground rounded-lg flex items-center justify-center gap-2 text-sm font-medium active:scale-[0.98] transition-all duration-150"
               onClick={() => onNewSession(project)}
             >
@@ -530,6 +531,7 @@ function ProjectItem({
 
           {/* Desktop New Session Button */}
           <Button
+            data-testid="new-session-button"
             variant="default"
             size="sm"
             className="hidden md:flex w-full justify-start gap-2 mt-1 h-8 text-xs font-medium bg-primary hover:bg-primary/90 text-primary-foreground transition-colors"
@@ -572,7 +574,7 @@ function SessionItem({
   const isCodexSession = session.__provider === 'codex';
 
   return (
-    <div className="group relative">
+    <div data-testid="session-item" className="group relative">
       {/* Active session status indicator */}
       {hasActiveStatus && (
         <div className="absolute left-0 top-1/2 transform -translate-y-1/2 -translate-x-1">

@@ -230,6 +230,7 @@ const MessageComponent = memo(({
 
   return (
     <div
+      data-testid="message-item"
       ref={messageRef}
       data-role={message.type}
       className={`chat-message ${message.type} ${isGrouped ? 'grouped' : ''} ${message.type === 'user' && !message.isSkillContent ? 'flex justify-end px-3 sm:px-0' : 'px-3 sm:px-0'}`}
