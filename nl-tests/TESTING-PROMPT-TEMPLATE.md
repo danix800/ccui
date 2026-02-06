@@ -109,15 +109,28 @@ Client:
 - 网络请求：检查特定 API 是否被调用
 - 视觉验证：截图对比（作为补充）
 
+**验证前必须刷新 snapshot**：
+```bash
+agent-browser snapshot --session [session-name]
+agent-browser exec 'document.querySelector(...) !== null' --session [session-name]
+```
+
 ## 元素定位
-| 元素描述 | CSS 选择器 | 备用定位 |
-|---------|-----------|---------|
-| [元素名] | `[选择器]` | `[备用选择器或 XPath]` |
+| 元素描述 | CSS 选择器 | 备用定位 | data-testid（推荐） |
+|---------|-----------|---------|-------------------|
+| [元素名] | `[选择器]` | `[备用选择器或 XPath]` | `[data-testid值]` |
+
+**定位优先级**：`data-testid` > `aria-label` > CSS 类选择器 > 文本内容
 
 ## 交互策略
-| 操作 | 首选方式 | 回退方式 (JS) | 重试次数 |
-|------|----------|---------------|----------|
-| [操作名] | `agent-browser click @ref` | `document.querySelector('[selector]').click()` | 2 |
+| 操作 | 首选方式 | 回退方式 (JS) | 重试次数 | 等待时间 |
+|------|----------|---------------|----------|----------|
+| [操作名] | `agent-browser click @ref` | `document.querySelector('[selector]').click()` | 2 | 500ms |
+
+**遮罩层交互**：对于半透明遮罩层，使用坐标点击而非选择器：
+```bash
+agent-browser click --position "100,300" --session [session-name]
+```
 
 ## 资源依赖
 - [ ] 需要登录
@@ -220,9 +233,10 @@ nl-tests/src/components/[组件名].test.md
 当元素交互失败时，按以下流程重试：
 
 1. **首次尝试**：使用 `agent-browser click @ref`
-2. **重试 1**：刷新 snapshot，重新获取元素引用，再次尝试
-3. **重试 2**：使用 JS 回退方式 `agent-browser exec 'document.querySelector(...).click()'`
-4. **最终失败**：记录错误，截图保存，继续下一个测试
+2. **等待 DOM 更新**：`await new Promise(r => setTimeout(r, 500))`（状态变化后）
+3. **重试 1**：刷新 snapshot，重新获取元素引用，再次尝试
+4. **重试 2**：使用 JS 回退方式 `agent-browser exec 'document.querySelector(...).click()'`
+5. **最终失败**：记录错误，截图保存，继续下一个测试
 
 ```
 重试流程伪代码：
@@ -230,6 +244,7 @@ for attempt in [1, 2, 3]:
     if attempt == 1:
         try: agent-browser click @ref
     elif attempt == 2:
+        sleep(500ms)  # 等待 DOM 更新
         agent-browser snapshot  # 刷新
         try: agent-browser click @new-ref
     else:
@@ -237,6 +252,23 @@ for attempt in [1, 2, 3]:
 
     if success: break
     else: screenshot + log error
+```
+
+### 状态变化等待
+
+**重要**：在以下场景必须增加等待时间，确保 DOM 完成更新：
+
+| 场景 | 等待时间 | 说明 |
+|------|----------|------|
+| 主题切换后 | 300-500ms | CSS 变量和类名更新 |
+| 语言切换后 | 500-800ms | i18n 文本重新渲染 |
+| 模态框打开/关闭 | 300-500ms | 动画完成 |
+| 下拉菜单展开 | 200-300ms | 动画完成 |
+| 表单提交后 | 500-1000ms | API 响应和状态更新 |
+
+等待命令：
+```bash
+agent-browser exec 'await new Promise(r => setTimeout(r, 500))' --session [session-name]
 ```
 
 ## 截图策略
@@ -310,6 +342,30 @@ agent-browser exec 'const el = document.querySelector("input[name=\"username\"]"
 - 登录测试：确保应用处于登出状态，或在脚本中包含登出步骤
 - 设置测试：可能需要先导航到特定页面
 - 数据相关测试：可能需要先创建测试数据
+
+### 特殊交互处理
+
+#### 遮罩层/Overlay 点击
+遮罩层通常是半透明的覆盖层，CSS 选择器可能无法正确点击。使用坐标点击：
+```bash
+# 计算遮罩层可点击区域（通常在面板外侧）
+agent-browser click --position "50,300" --session [session-name]
+```
+
+#### 动态生成元素
+下拉菜单、模态框等动态元素在操作后需要刷新 snapshot：
+```bash
+agent-browser click @dropdown-button --session [session-name]
+agent-browser snapshot --session [session-name]  # 刷新获取新元素
+agent-browser click @menu-item --session [session-name]
+```
+
+#### 输入框交互
+某些输入框需要先聚焦再输入：
+```bash
+agent-browser exec 'document.querySelector("input").focus()' --session [session-name]
+agent-browser type "test input" --session [session-name]
+```
 
 ---
 
