@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useWebSocketContext } from '../contexts/WebSocketContext';
 
 /**
@@ -15,31 +15,60 @@ export const useAppWebSocket = (
   const { messages } = useWebSocketContext();
   const [loadingProgress, setLoadingProgress] = useState(null);
 
+  // Track the loadId we're following to filter out progress from other loading operations
+  const trackedLoadIdRef = useRef(null);
+
   useEffect(() => {
     if (messages.length > 0) {
       const latestMessage = messages[messages.length - 1];
 
       // Handle loading progress updates
       if (latestMessage.type === 'loading_progress') {
-        // Use functional update to ensure monotonic progress
-        // This prevents race conditions when multiple clients receive
-        // progress updates that might arrive out of order or from other clients
+        const messageLoadId = latestMessage.loadId;
+
+        // If we're not tracking any loadId yet, start tracking the first one we see
+        // that appears to be near the start of loading (current <= 3)
+        if (trackedLoadIdRef.current === null) {
+          if (latestMessage.current <= 3 && latestMessage.phase !== 'complete') {
+            trackedLoadIdRef.current = messageLoadId;
+          } else if (latestMessage.phase === 'complete') {
+            // If we see a complete signal while not tracking, just clear progress and don't track
+            setLoadingProgress(latestMessage);
+            setTimeout(() => setLoadingProgress(null), 500);
+            return;
+          } else {
+            // Mid-stream progress without tracking - ignore it
+            return;
+          }
+        }
+
+        // Only accept progress from the loadId we're tracking
+        if (messageLoadId !== trackedLoadIdRef.current) {
+          // Check if this looks like a new, fresher loading operation starting
+          if (latestMessage.current <= 2 && latestMessage.phase !== 'complete') {
+            // Switch to tracking the new loading operation
+            trackedLoadIdRef.current = messageLoadId;
+          } else {
+            // Ignore progress from other loading operations
+            return;
+          }
+        }
+
+        // Use functional update for monotonic progress within the same loadId
         setLoadingProgress(prev => {
-          // Always accept 'complete' phase to ensure progress finishes
           if (latestMessage.phase === 'complete') {
             return latestMessage;
           }
-          // Accept if no previous progress or if progress is increasing
           if (!prev || latestMessage.current >= prev.current) {
             return latestMessage;
           }
-          // Ignore backward progress (out-of-order updates from other clients)
           return prev;
         });
+
         if (latestMessage.phase === 'complete') {
-          setTimeout(() => {
-            setLoadingProgress(null);
-          }, 500);
+          // Reset tracking so next load operation can be tracked
+          trackedLoadIdRef.current = null;
+          setTimeout(() => setLoadingProgress(null), 500);
         }
         return;
       }
