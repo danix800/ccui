@@ -103,6 +103,7 @@
     "disabled": "Input disabled",
     "attachFiles": "Attach files",
     "attachImages": "Attach images",
+    "attachedImages": "{{count}} image(s) attached",
     "send": "Send",
     "stop": "Stop",
     "hintText": {
