@@ -118,6 +118,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     hasMoreMessages,
     totalMessages,
     convertedMessages,
+    convertSessionMessages,
     loadSessionMessages,
     loadCursorSessionMessages,
     setIsLoadingSessionMessages,
@@ -1359,14 +1360,14 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   }, [fileMentionRegex, fileMentionSet]);
   */
 
-  // Debounced input handling
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedInput(input);
-    }, 150); // 150ms debounce
-    
-    return () => clearTimeout(timer);
-  }, [input]);
+  // Debounced input handling - moved to ChatInput component
+  // useEffect(() => {
+  //   const timer = setTimeout(() => {
+  //     setDebouncedInput(input);
+  //   }, 150); // 150ms debounce
+  //
+  //   return () => clearTimeout(timer);
+  // }, [input]);
 
   // Show messages - when pagination is active or was used, show all loaded messages
   // The slice logic is only for non-paginated sessions that have all messages loaded at once
