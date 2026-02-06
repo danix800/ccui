@@ -327,8 +327,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   const messagesEndRef = useRef(null);
   // Track the number of processed WebSocket messages to handle batched updates
   const processedMessagesCountRef = useRef(0);
-  // Moved to ChatInput component:
-  // const textareaRef = useRef(null);
+  // Moved to ChatInput component, but still needed here for legacy code:
+  const textareaRef = useRef(null);
   const inputContainerRef = useRef(null);
   // const inputHighlightRef = useRef(null);
   const scrollContainerRef = useRef(null);
