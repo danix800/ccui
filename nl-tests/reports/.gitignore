@@ -1,0 +1,4 @@
+# Ignore all test reports (generated during test runs)
+*
+# But keep this directory
+!.gitignore
