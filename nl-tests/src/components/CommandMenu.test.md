@@ -43,7 +43,7 @@ commandMenu !== null && commandItems.length > 0
 ## 元素定位
 | 元素描述 | CSS 选择器 | 备用定位 |
 |---------|-----------|---------|
-| 消息输入框 | `textarea[placeholder*="message" i], textarea[placeholder*="Send" i]` | `.message-input textarea` |
+| 消息输入框 | `textarea[placeholder*="Type / for commands, @ for files, or ask Claude anything" i]` | `.message-input textarea` |
 | 命令菜单 | `.absolute.bottom-full, .absolute.top-full` | `[class*="CommandMenu"]` |
 | 命令项 | `[class*="px-3"][class*="py-2"]` | `[role="option"]` |
 
@@ -231,7 +231,7 @@ textarea.value.startsWith('/') && textarea.value.length > 1 && commandMenu === n
 ## 元素定位
 | 元素描述 | CSS 选择器 | 备用定位 |
 |---------|-----------|---------|
-| 消息输入框 | `textarea[placeholder*="message" i]` | `.message-input textarea` |
+| 消息输入框 | `textarea[placeholder*="Type / for commands, @ for files, or ask Claude anything" i]` | `.message-input textarea` |
 | 命令菜单 | `.absolute.bottom-full, .absolute.top-full` | 应为 null |
 
 ## 交互策略
@@ -297,7 +297,7 @@ commandItems.length === 0 || visibleCommands.length === commandItems.length
 ## 元素定位
 | 元素描述 | CSS 选择器 | 备用定位 |
 |---------|-----------|---------|
-| 消息输入框 | `textarea[placeholder*="message" i]` | `.message-input textarea` |
+| 消息输入框 | `textarea[placeholder*="Type / for commands, @ for files, or ask Claude anything" i]` | `.message-input textarea` |
 | 命令项 | `[class*="px-3"][class*="py-2"]` | 命令菜单内的列表项 |
 
 ## 交互策略

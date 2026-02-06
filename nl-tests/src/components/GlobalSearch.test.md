@@ -74,9 +74,8 @@ if (username && password) {
 // 条件等待登录完成
 wait --fn 'document.querySelector("input#username") === null && (document.querySelector("aside") !== null || document.querySelector("[class*=\"sidebar\"]") !== null)'
 
-// 查找并点击搜索按钮
-const searchBtn = document.querySelector('button[aria-label*="Search"]') || document.querySelector('button[title*="Search"]') || Array.from(document.querySelectorAll('button')).find(btn => btn.textContent.includes('Search') || btn.innerHTML.includes('search'));
-searchBtn?.click();
+// 使用 Ctrl+K 键盘快捷键触发搜索
+document.dispatchEvent(new KeyboardEvent('keydown', {key: 'k', ctrlKey: true, bubbles: true, cancelable: true}));
 
 // 条件等待模态框打开
 wait --fn 'document.querySelector(".fixed.inset-0") !== null && document.querySelector("input[placeholder*=\"Search\"]") !== null'
@@ -95,9 +94,9 @@ JSON.stringify({
 ## 元素定位
 | 元素描述 | 语义描述 | CSS 选择器 | 备用定位 |
 |---------|---------|-----------|---------|
-| 搜索按钮 | 全局搜索触发按钮 | `button[aria-label*="Search"]` | `button[title*="Search"]` |
+| 搜索触发 | 全局搜索触发操作 | `Ctrl+K` 键盘快捷键 | 按键事件触发 |
 | 搜索模态框 | 搜索界面覆盖层 | `.fixed.inset-0` | 包含搜索输入框的固定定位元素 |
-| 搜索输入框 | 消息搜索输入字段 | `input[placeholder*="Search messages"]` | `input[placeholder*="Search"]` |
+| 搜索输入框 | 消息搜索输入字段 | `input[placeholder*="Search messages across all sessions"]` | `input[placeholder*="Search"]` |
 
 ## 预估时间
 25秒
@@ -208,9 +207,8 @@ Scenario: 点击X按钮关闭搜索模态框
 ## 验证方式
 **⚠️ 批量验证优化 + 条件等待**：
 ```javascript
-// 重新打开搜索模态框
-const searchBtn = document.querySelector('button[aria-label*="Search"]') || document.querySelector('button[title*="Search"]') || Array.from(document.querySelectorAll('button')).find(btn => btn.textContent.includes('Search') || btn.innerHTML.includes('search'));
-searchBtn?.click();
+// 重新使用 Ctrl+K 打开搜索模态框
+document.dispatchEvent(new KeyboardEvent('keydown', {key: 'k', ctrlKey: true, bubbles: true, cancelable: true}));
 
 // 条件等待模态框打开
 wait --fn 'document.querySelector(".fixed.inset-0") !== null'
@@ -283,9 +281,8 @@ Scenario: 输入搜索关键词显示结果
 ## 验证方式
 **⚠️ 批量验证优化 + 条件等待**：
 ```javascript
-// 重新打开搜索模态框
-const searchBtn = document.querySelector('button[aria-label*="Search"]') || document.querySelector('button[title*="Search"]') || Array.from(document.querySelectorAll('button')).find(btn => btn.textContent.includes('Search') || btn.innerHTML.includes('search'));
-searchBtn?.click();
+// 重新使用 Ctrl+K 打开搜索模态框
+document.dispatchEvent(new KeyboardEvent('keydown', {key: 'k', ctrlKey: true, bubbles: true, cancelable: true}));
 
 // 条件等待模态框打开
 wait --fn 'document.querySelector("input[placeholder*=\"Search\"]") !== null'

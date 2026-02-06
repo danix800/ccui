@@ -31,15 +31,16 @@
 ## 验证方式
 ```javascript
 // 检查语言选择器是否存在
-const languageSelector = document.querySelector('[class*="LanguageSelector"]') ||
-                         document.querySelector('button svg[class*="lucide-globe"]')?.closest('button');
+const languageSelector = document.querySelector('combobox') ||
+                         document.querySelector('button svg[class*="lucide-globe"]')?.closest('button') ||
+                         document.querySelector('[class*="LanguageSelector"]');
 languageSelector !== null
 ```
 
 ## 元素定位
 | 元素描述 | CSS 选择器 | 备用定位 |
 |---------|-----------|---------|
-| 语言选择器按钮 | `button:has(svg[class*="lucide-globe"])` | `[aria-label*="language" i]` |
+| 语言选择器按钮 | `button:has(svg[class*="lucide-globe"]), combobox` | `svg[class*="lucide-globe"]` |
 | Globe 图标 | `svg[class*="lucide-globe"]` | Lucide Globe 图标 |
 | 当前语言文本 | 语言选择器按钮内的 span | `button span` |
 
@@ -109,7 +110,7 @@ dropdown !== null && languageOptions?.length >= 5
 ## 交互策略
 | 操作 | 首选方式 | 回退方式 (JS) | 重试次数 |
 |------|----------|---------------|----------|
-| 点击语言选择器 | `agent-browser click @ref` | `document.querySelector('button:has(svg[class*="globe"])').click()` | 2 |
+| 点击语言选择器 | `agent-browser click @ref` | `document.querySelector('combobox').click()` | 2 |
 
 ## 资源依赖
 - [x] 需要登录
@@ -227,13 +228,13 @@ i18nLang === 'zh' || i18nLang?.startsWith('zh')
 ## 元素定位
 | 元素描述 | CSS 选择器 | 备用定位 |
 |---------|-----------|---------|
-| 语言选择器 | `button:has(svg[class*="globe"])` | 包含 Globe 图标的按钮 |
+| 语言选择器 | `combobox, button:has(svg[class*="globe"])` | 包含 Globe 图标的按钮 |
 | 中文选项 | `button:contains("中文"), [role="menuitem"]:contains("中文")` | 包含 "中文" 文本的按钮 |
 
 ## 交互策略
 | 操作 | 首选方式 | 回退方式 (JS) | 重试次数 |
 |------|----------|---------------|----------|
-| 打开语言菜单 | `agent-browser click @ref` | `document.querySelector('button:has(svg[class*="globe"])').click()` | 2 |
+| 打开语言菜单 | `agent-browser click @ref` | `document.querySelector('combobox').click()` | 2 |
 | 点击中文选项 | `agent-browser click @ref` | `Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('中文'))?.click()` | 2 |
 
 ## 资源依赖
@@ -289,7 +290,7 @@ savedLang !== null && savedLang.length > 0
 ## 元素定位
 | 元素描述 | CSS 选择器 | 备用定位 |
 |---------|-----------|---------|
-| 语言选择器 | `button:has(svg[class*="globe"])` | 包含 Globe 图标的按钮 |
+| 语言选择器 | `combobox, button:has(svg[class*="globe"])` | 包含 Globe 图标的按钮 |
 
 ## 交互策略
 | 操作 | 首选方式 | 回退方式 (JS) | 重试次数 |
