@@ -1,7 +1,7 @@
 import request from 'supertest';
 
 describe('Simple API Test', () => {
-  const BASE_URL = 'http://localhost:3002';
+  const BASE_URL = process.env.TEST_PORT ? `http://localhost:${process.env.TEST_PORT}` : 'http://localhost:3001';
 
   it('should respond to health check endpoint', async () => {
     const response = await request(BASE_URL)
