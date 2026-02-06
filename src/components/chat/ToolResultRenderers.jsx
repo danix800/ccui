@@ -344,19 +344,16 @@ export function renderWriteToolResult() {
  */
 export function renderReadToolResult(content, autoExpandTools) {
   return (
-    <details open={autoExpandTools}>
-      <summary className="text-sm text-green-700 dark:text-green-300 cursor-pointer hover:text-green-800 dark:hover:text-green-200 mb-2 flex items-center gap-2">
-        <svg className="w-4 h-4 transition-transform details-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
-        View file content
-      </summary>
-      <div className="mt-2 bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
+    <DetailsCollapsible
+      title="View file content"
+      isOpen={autoExpandTools}
+    >
+      <div className="bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
         <div className="text-xs font-mono p-3 whitespace-pre-wrap break-words overflow-hidden">
           {content}
         </div>
       </div>
-    </details>
+    </DetailsCollapsible>
   );
 }
 
@@ -368,22 +365,12 @@ export function renderReadToolResult(content, autoExpandTools) {
  */
 export function renderLongContent(content, autoExpandTools) {
   return (
-    <details open={autoExpandTools}>
-      <summary className="text-sm text-green-700 dark:text-green-300 cursor-pointer hover:text-green-800 dark:hover:text-green-200 mb-2 flex items-center gap-2">
-        <svg className="w-4 h-4 transition-transform details-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
-        View full output ({content.length} chars)
-      </summary>
-      <div className="mt-2 prose prose-sm max-w-none prose-green dark:prose-invert">
-        <ReactMarkdown
-          remarkPlugins={[remarkGfm, remarkMath]}
-          rehypePlugins={[rehypeKatex]}
-          components={markdownComponents}
-        >
-          {content}
-        </ReactMarkdown>
-      </div>
-    </details>
+    <DetailsCollapsible
+      title="View full output"
+      isOpen={autoExpandTools}
+      useMarkdown={true}
+      showCharCount={true}
+      content={content}
+    />
   );
 }
