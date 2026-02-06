@@ -72,11 +72,18 @@ import { logger, c } from './utils/logger.js';
 let projectsWatcher = null;
 const connectedClients = new Set();
 let isGetProjectsRunning = false; // Flag to prevent reentrant calls
+let currentLoadId = null; // Unique ID for current loading operation
+
+// Generate unique load ID
+function generateLoadId() {
+    return Date.now().toString(36) + Math.random().toString(36).substr(2);
+}
 
 // Broadcast progress to all connected WebSocket clients
 function broadcastProgress(progress) {
     const message = JSON.stringify({
         type: 'loading_progress',
+        loadId: currentLoadId,
         ...progress
     });
     connectedClients.forEach(client => {
@@ -132,6 +139,9 @@ async function setupProjectsWatcher() {
 
                     // Clear project directory cache when files change
                     clearProjectDirectoryCache();
+
+                    // Generate new load ID for this operation
+                    currentLoadId = generateLoadId();
 
                     // Get updated projects list
                     const updatedProjects = await getProjects(broadcastProgress);
@@ -490,6 +500,9 @@ app.use(express.static(path.join(__dirname, '../dist'), {
 
 app.get('/api/projects', authenticateToken, async (req, res) => {
     try {
+        // Generate new load ID for this operation
+        currentLoadId = generateLoadId();
+
         const projects = await getProjects(broadcastProgress);
         res.json(projects);
     } catch (error) {
