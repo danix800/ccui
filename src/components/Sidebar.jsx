@@ -1,18 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import ReactDOM from 'react-dom';
-import { ScrollArea } from './ui/scroll-area';
-import { Badge } from './ui/badge';
-import { Input } from './ui/input';
 import { useTranslation } from 'react-i18next';
 
-import { cn } from '../lib/utils';
-import ClaudeLogo from './ClaudeLogo';
-import CursorLogo from './CursorLogo.jsx';
-import CodexLogo from './CodexLogo.jsx';
-import TaskIndicator from './TaskIndicator';
-import SessionStatusIndicator from './SessionStatusIndicator';
 import ProjectCreationWizard from './ProjectCreationWizard';
-import { api } from '../utils/api';
 import { useTaskMaster } from '../contexts/TaskMasterContext';
 import { useTasksSettings } from '../contexts/TasksSettingsContext';
 
@@ -24,51 +14,26 @@ import SessionDeleteConfirmationModal from './sidebar/SessionDeleteConfirmationM
 import DeleteAllSessionsConfirmationModal from './sidebar/DeleteAllSessionsConfirmationModal';
 import SearchFilter from './sidebar/SearchFilter';
 import VersionUpdateNotification from './sidebar/VersionUpdateNotification';
-import ProjectItem from './sidebar/ProjectItem';
 import SidebarHeader from './sidebar/SidebarHeader';
 import SidebarSettings from './sidebar/SidebarSettings';
 import ActionButtons from './sidebar/ActionButtons';
-import LoadingState from './sidebar/LoadingState';
-import EmptyStates from './sidebar/EmptyStates';
+import ProjectsList from './sidebar/ProjectsList';
 
-// AI Master 项目路径标识
-const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
+// Custom hooks
+import { useSidebarState } from '../hooks/useSidebarState';
+import { useActiveSessionsTracking } from '../hooks/useActiveSessionsTracking';
+import { useStarredProjects } from '../hooks/useStarredProjects';
+import { useProjectManagement } from '../hooks/useProjectManagement';
+import { useSessionManagement } from '../hooks/useSessionManagement';
+import { useContextMenu } from '../hooks/useContextMenu';
 
-// 检测是否为 AI Master 项目
-const isAIMasterProject = (project) => {
-  // Check by path
-  const path = project.path || project.projectPath || project.fullPath || '';
-  if (path.includes(AI_MASTER_PATH_MARKER)) return true;
-  // Check by virtual flag and name
-  if (project.isVirtual && project.displayName === 'AI Master') return true;
-  return false;
-};
-
-// Move formatTimeAgo outside component to avoid recreation on every render
-const formatTimeAgo = (dateString, currentTime, t) => {
-  const date = new Date(dateString);
-  const now = currentTime;
-
-  // Check if date is valid
-  if (isNaN(date.getTime())) {
-    return t ? t('status.unknown') : 'Unknown';
-  }
-
-  const diffInMs = now - date;
-  const diffInSeconds = Math.floor(diffInMs / 1000);
-  const diffInMinutes = Math.floor(diffInMs / (1000 * 60));
-  const diffInHours = Math.floor(diffInMs / (1000 * 60 * 60));
-  const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24));
-
-  if (diffInSeconds < 60) return t ? t('time.justNow') : 'Just now';
-  if (diffInMinutes === 1) return t ? t('time.oneMinuteAgo') : '1 min ago';
-  if (diffInMinutes < 60) return t ? t('time.minutesAgo', { count: diffInMinutes }) : `${diffInMinutes} mins ago`;
-  if (diffInHours === 1) return t ? t('time.oneHourAgo') : '1 hour ago';
-  if (diffInHours < 24) return t ? t('time.hoursAgo', { count: diffInHours }) : `${diffInHours} hours ago`;
-  if (diffInDays === 1) return t ? t('time.oneDayAgo') : '1 day ago';
-  if (diffInDays < 7) return t ? t('time.daysAgo', { count: diffInDays }) : `${diffInDays} days ago`;
-  return date.toLocaleDateString();
-};
+// Utility functions
+import {
+  getAllSessions,
+  sortProjects,
+  filterProjects,
+  createTouchHandler
+} from '../utils/sidebarUtils';
 
 function Sidebar({
   projects,
@@ -93,639 +58,93 @@ function Sidebar({
   onToggleSidebar
 }) {
   const { t } = useTranslation('sidebar');
-  const [expandedProjects, setExpandedProjects] = useState(new Set());
-  const [editingProject, setEditingProject] = useState(null);
-  const [showNewProject, setShowNewProject] = useState(false);
-  const [editingName, setEditingName] = useState('');
-  const [loadingSessions, setLoadingSessions] = useState({});
-  const [additionalSessions, setAdditionalSessions] = useState({});
-  const [initialSessionsLoaded, setInitialSessionsLoaded] = useState(new Set());
-  const [currentTime, setCurrentTime] = useState(new Date());
-  const [projectSortOrder, setProjectSortOrder] = useState('name');
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [editingSession, setEditingSession] = useState(null);
-  const [editingSessionName, setEditingSessionName] = useState('');
-  const [generatingSummary, setGeneratingSummary] = useState({});
-  const [searchFilter, setSearchFilter] = useState('');
-  const [deletingProjects, setDeletingProjects] = useState(new Set());
-  const [deleteConfirmation, setDeleteConfirmation] = useState(null); // { project, sessionCount }
-  const [sessionDeleteConfirmation, setSessionDeleteConfirmation] = useState(null); // { projectName, sessionId, sessionTitle, provider }
-  const [deleteAllSessionsConfirmation, setDeleteAllSessionsConfirmation] = useState(null); // { project, sessionCount }
-  const [activeSessions, setActiveSessions] = useState({}); // { sessionId: { status, projectPath } }
 
-  // Context menu state
-  const [contextMenu, setContextMenu] = useState(null); // { project, x, y }
-  const [copyToast, setCopyToast] = useState(null); // { message } - for copy feedback
+  // Custom hooks
+  const sidebarState = useSidebarState(projects);
+  const { isProjectStarred, toggleStarProject } = useStarredProjects();
+
+  // Use active sessions tracking
+  useActiveSessionsTracking(sidebarState.setActiveSessions);
+
+  // Project management
+  const projectManagement = useProjectManagement({
+    selectedProject,
+    selectedSession,
+    expandedProjects: sidebarState.expandedProjects,
+    setExpandedProjects: sidebarState.setExpandedProjects,
+    editingProject: sidebarState.editingProject,
+    setEditingProject: sidebarState.setEditingProject,
+    editingName: sidebarState.editingName,
+    setEditingName: sidebarState.setEditingName,
+    deleteConfirmation: sidebarState.deleteConfirmation,
+    setDeleteConfirmation: sidebarState.setDeleteConfirmation,
+    deletingProjects: sidebarState.deletingProjects,
+    setDeletingProjects: sidebarState.setDeletingProjects,
+    deleteAllSessionsConfirmation: sidebarState.deleteAllSessionsConfirmation,
+    setDeleteAllSessionsConfirmation: sidebarState.setDeleteAllSessionsConfirmation,
+    t
+  });
+
+  // Session management
+  const sessionManagement = useSessionManagement({
+    sessionDeleteConfirmation: sidebarState.sessionDeleteConfirmation,
+    setSessionDeleteConfirmation: sidebarState.setSessionDeleteConfirmation,
+    editingSession: sidebarState.editingSession,
+    setEditingSession: sidebarState.setEditingSession,
+    editingSessionName: sidebarState.editingSessionName,
+    setEditingSessionName: sidebarState.setEditingSessionName,
+    loadingSessions: sidebarState.loadingSessions,
+    setLoadingSessions: sidebarState.setLoadingSessions,
+    additionalSessions: sidebarState.additionalSessions,
+    setAdditionalSessions: sidebarState.setAdditionalSessions,
+    activeSessions: sidebarState.activeSessions,
+    setActiveSessions: sidebarState.setActiveSessions,
+    t
+  });
+
+  // Context menu
+  const contextMenuHandlers = useContextMenu(
+    sidebarState.contextMenu,
+    sidebarState.setContextMenu,
+    sidebarState.copyToast,
+    sidebarState.setCopyToast,
+    t
+  );
 
   // TaskMaster context
   const { setCurrentProject, mcpServerStatus } = useTaskMaster();
   const { tasksEnabled } = useTasksSettings();
 
-  
-  // Starred projects state - persisted in localStorage
-  const [starredProjects, setStarredProjects] = useState(() => {
-    try {
-      const saved = localStorage.getItem('starredProjects');
-      return saved ? new Set(JSON.parse(saved)) : new Set();
-    } catch (error) {
-      console.error('Error loading starred projects:', error);
-      return new Set();
-    }
-  });
-
-  // Touch handler to prevent double-tap issues on iPad (only for buttons, not scroll areas)
-  const handleTouchClick = (callback) => {
-    return (e) => {
-      // Only prevent default for buttons/clickable elements, not scrollable areas
-      if (e.target.closest('.overflow-y-auto') || e.target.closest('[data-scroll-container]')) {
-        return;
-      }
-      e.preventDefault();
-      e.stopPropagation();
-      callback();
-    };
+  // Helper function wrapper
+  const getAllSessionsForProject = (project) => {
+    return getAllSessions(project, sidebarState.additionalSessions);
   };
 
-  // Auto-update timestamps every minute
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentTime(new Date());
-    }, 60000); // Update every 60 seconds
-
-    return () => clearInterval(timer);
-  }, []);
-
-  // Fetch active sessions status periodically
-  useEffect(() => {
-    const fetchActiveSessions = async () => {
-      try {
-        const response = await api.activeSessions();
-        if (response.ok) {
-          const data = await response.json();
-          // Convert array to map by sessionId for quick lookup
-          const sessionsMap = {};
-          data.sessions.forEach(session => {
-            if (session.sessionId) {
-              sessionsMap[session.sessionId] = {
-                status: session.status,
-                projectPath: session.projectPath,
-                lastActivity: session.lastActivity
-              };
-            }
-          });
-          setActiveSessions(sessionsMap);
-        }
-      } catch (error) {
-        console.error('Error fetching active sessions:', error);
-      }
-    };
-
-    // Fetch immediately and then every 2 seconds
-    fetchActiveSessions();
-    const timer = setInterval(fetchActiveSessions, 2000);
-
-    return () => clearInterval(timer);
-  }, []);
-
-  // Ref to track previous project names for stable comparison
-  const prevProjectNamesRef = useRef(null);
-
-  // Clear additional sessions when projects list changes (e.g., after refresh)
-  useEffect(() => {
-    // Create a stable identifier for current projects
-    const currentProjectNames = projects.map(p => p.name).sort().join(',');
-
-    // Only reset if projects actually changed (not just reference)
-    if (prevProjectNamesRef.current !== null && prevProjectNamesRef.current !== currentProjectNames) {
-      setAdditionalSessions({});
-      setInitialSessionsLoaded(new Set());
-    }
-
-    prevProjectNamesRef.current = currentProjectNames;
-  }, [projects]);
-
-  // Auto-expand project folder when a session is selected
-  useEffect(() => {
-    if (selectedSession && selectedProject) {
-      setExpandedProjects(prev => {
-        // Only create a new Set if the project is not already expanded
-        if (prev.has(selectedProject.name)) {
-          return prev; // Return same reference to avoid re-render
-        }
-        return new Set([...prev, selectedProject.name]);
-      });
-    }
-  }, [selectedSession?.id, selectedProject?.name]); // Use stable properties instead of objects
-
-  // Mark sessions as loaded when projects come in
-  useEffect(() => {
-    if (projects.length > 0 && !isLoading) {
-      setInitialSessionsLoaded(prev => {
-        // Build list of project names that should be marked as loaded
-        const projectNamesToAdd = [];
-        projects.forEach(project => {
-          if (project.sessions && project.sessions.length >= 0 && !prev.has(project.name)) {
-            projectNamesToAdd.push(project.name);
-          }
-        });
-
-        // Only create new Set if there are new projects to add
-        if (projectNamesToAdd.length === 0) {
-          return prev; // Return same reference to avoid re-render
-        }
-
-        const newLoaded = new Set(prev);
-        projectNamesToAdd.forEach(name => newLoaded.add(name));
-        return newLoaded;
-      });
-    }
-  }, [projects, isLoading]);
-
-  // Load project sort order from settings
-  useEffect(() => {
-    const loadSortOrder = () => {
-      try {
-        const savedSettings = localStorage.getItem('claude-settings');
-        if (savedSettings) {
-          const settings = JSON.parse(savedSettings);
-          setProjectSortOrder(settings.projectSortOrder || 'name');
-        }
-      } catch (error) {
-        console.error('Error loading sort order:', error);
-      }
-    };
-
-    // Load initially
-    loadSortOrder();
-
-    // Listen for storage changes
-    const handleStorageChange = (e) => {
-      if (e.key === 'claude-settings') {
-        loadSortOrder();
-      }
-    };
-
-    window.addEventListener('storage', handleStorageChange);
-    
-    // Also check periodically when component is focused (for same-tab changes)
-    const checkInterval = setInterval(() => {
-      if (document.hasFocus()) {
-        loadSortOrder();
-      }
-    }, 1000);
-    
-    return () => {
-      window.removeEventListener('storage', handleStorageChange);
-      clearInterval(checkInterval);
-    };
-  }, []);
-
-
-  const toggleProject = (projectName) => {
-    const newExpanded = new Set();
-    // If clicking the already-expanded project, collapse it (newExpanded stays empty)
-    // If clicking a different project, expand only that one
-    if (!expandedProjects.has(projectName)) {
-      newExpanded.add(projectName);
-    }
-    setExpandedProjects(newExpanded);
-  };
-
-  // Wrapper to attach project context when session is clicked
-  const handleSessionClick = (session, projectName) => {
-    // If the session has a completed/failed status, acknowledge it to clear the indicator
-    const sessionStatus = activeSessions[session.id];
-    if (sessionStatus && (sessionStatus.status === 'completed' || sessionStatus.status === 'failed')) {
-      // Call API to acknowledge and remove from active sessions
-      api.acknowledgeSession(session.id).catch(err => {
-        console.error('Error acknowledging session:', err);
-      });
-      // Optimistically remove from local state
-      setActiveSessions(prev => {
-        const updated = { ...prev };
-        delete updated[session.id];
-        return updated;
-      });
-    }
-    onSessionSelect({ ...session, __projectName: projectName });
-  };
-
-  // Starred projects utility functions
-  const toggleStarProject = (projectName) => {
-    const newStarred = new Set(starredProjects);
-    if (newStarred.has(projectName)) {
-      newStarred.delete(projectName);
-    } else {
-      newStarred.add(projectName);
-    }
-    setStarredProjects(newStarred);
-    
-    // Persist to localStorage
-    try {
-      localStorage.setItem('starredProjects', JSON.stringify([...newStarred]));
-    } catch (error) {
-      console.error('Error saving starred projects:', error);
-    }
-  };
-
-  const isProjectStarred = (projectName) => {
-    return starredProjects.has(projectName);
-  };
-
-  // Context menu handlers
-  const handleContextMenu = (e, project) => {
-    e.preventDefault();
-    e.stopPropagation();
-    // Don't show context menu for AI Master projects
-    if (isAIMasterProject(project)) return;
-    setContextMenu({
-      project,
-      x: e.clientX,
-      y: e.clientY
-    });
-  };
-
-  const closeContextMenu = () => {
-    setContextMenu(null);
-  };
-
-  // Close context menu when clicking outside
-  useEffect(() => {
-    if (contextMenu) {
-      const handleClickOutside = () => closeContextMenu();
-      document.addEventListener('click', handleClickOutside);
-      document.addEventListener('contextmenu', handleClickOutside);
-      return () => {
-        document.removeEventListener('click', handleClickOutside);
-        document.removeEventListener('contextmenu', handleClickOutside);
-      };
-    }
-  }, [contextMenu]);
-
-  // Copy to clipboard with toast feedback
-  const copyToClipboard = async (text, message) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopyToast({ message });
-      setTimeout(() => setCopyToast(null), 2000);
-    } catch (error) {
-      console.error('Failed to copy:', error);
-    }
-  };
-
-  // Context menu item handlers
-  const handleContextMenuRename = (project) => {
-    closeContextMenu();
-    startEditing(project);
-  };
-
-  const handleContextMenuCopyName = (project) => {
-    closeContextMenu();
-    const name = project.displayName || project.name;
-    copyToClipboard(name, t('messages.copiedName'));
-  };
-
-  const handleContextMenuCopyPath = (project) => {
-    closeContextMenu();
-    copyToClipboard(project.fullPath, t('messages.copiedPath'));
-  };
-
-  const handleContextMenuDelete = (project) => {
-    closeContextMenu();
-    deleteProject(project);
-  };
-
-  const handleContextMenuDeleteAllSessions = (project) => {
-    closeContextMenu();
-    const sessionCount = getAllSessions(project).length;
-    setDeleteAllSessionsConfirmation({ project, sessionCount });
-  };
-
-  const confirmDeleteAllSessions = async () => {
-    if (!deleteAllSessionsConfirmation) return;
-
-    const { project } = deleteAllSessionsConfirmation;
-    setDeleteAllSessionsConfirmation(null);
-
-    try {
-      const response = await api.deleteAllSessions(project.name);
-
-      if (response.ok) {
-        // Refresh projects to update the UI
-        if (window.refreshProjects) {
-          window.refreshProjects();
-        }
-      } else {
-        const error = await response.json();
-        console.error('Failed to delete all sessions');
-        alert(error.error || t('messages.deleteAllSessionsFailed'));
-      }
-    } catch (error) {
-      console.error('Error deleting all sessions:', error);
-      alert(t('messages.deleteAllSessionsError'));
-    }
-  };
-
-  // Helper function to get all sessions for a project (initial + additional)
-  const getAllSessions = (project) => {
-    // Combine Claude, Cursor, and Codex sessions; Sidebar will display icon per row
-    const claudeSessions = [...(project.sessions || []), ...(additionalSessions[project.name] || [])].map(s => ({ ...s, __provider: 'claude' }));
-    const cursorSessions = (project.cursorSessions || []).map(s => ({ ...s, __provider: 'cursor' }));
-    const codexSessions = (project.codexSessions || []).map(s => ({ ...s, __provider: 'codex' }));
-    // Sort by most recent activity/date
-    const normalizeDate = (s) => {
-      if (s.__provider === 'cursor') return new Date(s.createdAt);
-      if (s.__provider === 'codex') return new Date(s.createdAt || s.lastActivity);
-      return new Date(s.lastActivity);
-    };
-    return [...claudeSessions, ...cursorSessions, ...codexSessions].sort((a, b) => normalizeDate(b) - normalizeDate(a));
-  };
-
-  // Helper function to get the last activity date for a project
-  const getProjectLastActivity = (project) => {
-    const allSessions = getAllSessions(project);
-    if (allSessions.length === 0) {
-      return new Date(0); // Return epoch date for projects with no sessions
-    }
-    
-    // Find the most recent session activity
-    const mostRecentDate = allSessions.reduce((latest, session) => {
-      const sessionDate = new Date(session.lastActivity);
-      return sessionDate > latest ? sessionDate : latest;
-    }, new Date(0));
-    
-    return mostRecentDate;
-  };
-
-  // Combined sorting: AI Master first, then starred projects, then by selected order
-  const sortedProjects = [...projects].sort((a, b) => {
-    const aIsAIMaster = isAIMasterProject(a);
-    const bIsAIMaster = isAIMasterProject(b);
-
-    // AI Master always first
-    if (aIsAIMaster && !bIsAIMaster) return -1;
-    if (!aIsAIMaster && bIsAIMaster) return 1;
-
-    const aStarred = isProjectStarred(a.name);
-    const bStarred = isProjectStarred(b.name);
-
-    // Then sort by starred status
-    if (aStarred && !bStarred) return -1;
-    if (!aStarred && bStarred) return 1;
-
-    // For projects with same starred status, sort by selected order
-    if (projectSortOrder === 'date') {
-      // Sort by most recent activity (descending)
-      return getProjectLastActivity(b) - getProjectLastActivity(a);
-    } else {
-      // Sort by display name (user-defined) or fallback to name (ascending)
-      const nameA = a.displayName || a.name;
-      const nameB = b.displayName || b.name;
-      return nameA.localeCompare(nameB);
-    }
-  });
-
-  const startEditing = (project) => {
-    setEditingProject(project.name);
-    setEditingName(project.displayName);
-  };
-
-  const cancelEditing = () => {
-    setEditingProject(null);
-    setEditingName('');
-  };
-
-  const saveProjectName = async (projectName) => {
-    try {
-      const response = await api.renameProject(projectName, editingName);
-
-      if (response.ok) {
-        // Refresh projects to get updated data
-        if (window.refreshProjects) {
-          window.refreshProjects();
-        } else {
-          window.location.reload();
-        }
-      } else {
-        console.error('Failed to rename project');
-      }
-    } catch (error) {
-      console.error('Error renaming project:', error);
-    }
-
-    setEditingProject(null);
-    setEditingName('');
-  };
-
-  const updateSessionSummary = async (projectName, sessionId, newSummary) => {
-    try {
-      const response = await api.updateSessionSummary(projectName, sessionId, newSummary);
-
-      if (response.ok) {
-        // Refresh projects to get updated session data
-        if (window.refreshProjects) {
-          window.refreshProjects();
-        }
-      } else {
-        console.error('Failed to update session summary');
-      }
-    } catch (error) {
-      console.error('Error updating session summary:', error);
-    }
-
-    setEditingSession(null);
-    setEditingSessionName('');
-  };
-
-  const showDeleteSessionConfirmation = (projectName, sessionId, sessionTitle, provider = 'claude') => {
-    setSessionDeleteConfirmation({ projectName, sessionId, sessionTitle, provider });
-  };
-
-  const confirmDeleteSession = async () => {
-    if (!sessionDeleteConfirmation) return;
-
-    const { projectName, sessionId, provider } = sessionDeleteConfirmation;
-    setSessionDeleteConfirmation(null);
-
-    try {
-      console.log('[Sidebar] Deleting session:', { projectName, sessionId, provider });
-
-      // Call the appropriate API based on provider
-      let response;
-      if (provider === 'codex') {
-        response = await api.deleteCodexSession(sessionId);
-      } else {
-        response = await api.deleteSession(projectName, sessionId);
-      }
-
-      console.log('[Sidebar] Delete response:', { ok: response.ok, status: response.status });
-
-      if (response.ok) {
-        console.log('[Sidebar] Session deleted successfully, calling callback');
-        // Call parent callback if provided
-        if (onSessionDelete) {
-          onSessionDelete(sessionId);
-        } else {
-          console.warn('[Sidebar] No onSessionDelete callback provided');
-        }
-      } else {
-        const errorText = await response.text();
-        console.error('[Sidebar] Failed to delete session:', { status: response.status, error: errorText });
-        alert(t('messages.deleteSessionFailed'));
-      }
-    } catch (error) {
-      console.error('[Sidebar] Error deleting session:', error);
-      alert(t('messages.deleteSessionError'));
-    }
-  };
-
-  const deleteProject = (project) => {
-    const sessionCount = getAllSessions(project).length;
-    setDeleteConfirmation({ project, sessionCount });
-  };
-
-  const confirmDeleteProject = async () => {
-    if (!deleteConfirmation) return;
-
-    const { project, sessionCount } = deleteConfirmation;
-    const isEmpty = sessionCount === 0;
-
-    setDeleteConfirmation(null);
-    setDeletingProjects(prev => new Set([...prev, project.name]));
-
-    try {
-      const response = await api.deleteProject(project.name, !isEmpty);
-
-      if (response.ok) {
-        if (onProjectDelete) {
-          onProjectDelete(project.name);
-        }
-      } else {
-        const error = await response.json();
-        console.error('Failed to delete project');
-        alert(error.error || t('messages.deleteProjectFailed'));
-      }
-    } catch (error) {
-      console.error('Error deleting project:', error);
-      alert(t('messages.deleteProjectError'));
-    } finally {
-      setDeletingProjects(prev => {
-        const next = new Set(prev);
-        next.delete(project.name);
-        return next;
-      });
-    }
-  };
-
-  const createNewProject = async () => {
-    if (!newProjectPath.trim()) {
-      alert(t('messages.enterProjectPath'));
-      return;
-    }
-
-    setCreatingProject(true);
-
-    try {
-      const response = await api.createProject(newProjectPath.trim());
-
-      if (response.ok) {
-        const result = await response.json();
-
-        // Save the path to recent paths before clearing
-        saveToRecentPaths(newProjectPath.trim());
-
-        setShowNewProject(false);
-        setNewProjectPath('');
-
-        // Refresh projects to show the new one
-        if (window.refreshProjects) {
-          window.refreshProjects();
-        } else {
-          window.location.reload();
-        }
-      } else {
-        const error = await response.json();
-        alert(error.error || t('messages.createProjectFailed'));
-      }
-    } catch (error) {
-      console.error('Error creating project:', error);
-      alert(t('messages.createProjectError'));
-    } finally {
-      setCreatingProject(false);
-    }
-  };
-
-  const cancelNewProject = () => {
-    setShowNewProject(false);
-    setNewProjectPath('');
-  };
-
-  const loadMoreSessions = async (project) => {
-    // Check if we can load more sessions
-    const canLoadMore = project.sessionMeta?.hasMore !== false;
-    
-    if (!canLoadMore || loadingSessions[project.name]) {
-      return;
-    }
-
-    setLoadingSessions(prev => ({ ...prev, [project.name]: true }));
-
-    try {
-      const currentSessionCount = (project.sessions?.length || 0) + (additionalSessions[project.name]?.length || 0);
-      const response = await api.sessions(project.name, 5, currentSessionCount);
-      
-      if (response.ok) {
-        const result = await response.json();
-        
-        // Store additional sessions locally
-        setAdditionalSessions(prev => ({
-          ...prev,
-          [project.name]: [
-            ...(prev[project.name] || []),
-            ...result.sessions
-          ]
-        }));
-        
-        // Update project metadata if needed
-        if (result.hasMore === false) {
-          // Mark that there are no more sessions to load
-          project.sessionMeta = { ...project.sessionMeta, hasMore: false };
-        }
-      }
-    } catch (error) {
-      console.error('Error loading more sessions:', error);
-    } finally {
-      setLoadingSessions(prev => ({ ...prev, [project.name]: false }));
-    }
-  };
-
-  // Filter projects based on search input
-  const filteredProjects = sortedProjects.filter(project => {
-    if (!searchFilter.trim()) return true;
-    
-    const searchLower = searchFilter.toLowerCase();
-    const displayName = (project.displayName || project.name).toLowerCase();
-    const projectName = project.name.toLowerCase();
-    
-    // Search in both display name and actual project name/path
-    return displayName.includes(searchLower) || projectName.includes(searchLower);
-  });
+  // Combined sorting and filtering
+  const sortedProjects = sortProjects(
+    projects,
+    sidebarState.projectSortOrder,
+    isProjectStarred,
+    sidebarState.additionalSessions
+  );
+
+  const filteredProjects = filterProjects(sortedProjects, sidebarState.searchFilter);
 
   // Enhanced project selection that updates both the main UI and TaskMaster context
   const handleProjectSelect = (project) => {
-    // Call the original project select handler
     onProjectSelect(project);
-    
-    // Update TaskMaster context with the selected project
     setCurrentProject(project);
   };
+
+  // Touch handler
+  const handleTouchClick = createTouchHandler;
 
   return (
     <>
       {/* Project Creation Wizard Modal - Rendered via Portal at document root for full-screen on mobile */}
-      {showNewProject && ReactDOM.createPortal(
+      {sidebarState.showNewProject && ReactDOM.createPortal(
         <ProjectCreationWizard
-          onClose={() => setShowNewProject(false)}
+          onClose={() => sidebarState.setShowNewProject(false)}
           onProjectCreated={(project) => {
             // Refresh projects list after creation
             if (window.refreshProjects) {
@@ -740,37 +159,45 @@ function Sidebar({
 
       {/* Delete Confirmation Modal */}
       <DeleteConfirmationModal
-        deleteConfirmation={deleteConfirmation}
-        onCancel={() => setDeleteConfirmation(null)}
-        onConfirm={confirmDeleteProject}
+        deleteConfirmation={sidebarState.deleteConfirmation}
+        onCancel={() => sidebarState.setDeleteConfirmation(null)}
+        onConfirm={() => projectManagement.confirmDeleteProject(onProjectDelete)}
       />
 
       {/* Project Context Menu */}
       <ProjectContextMenu
-        contextMenu={contextMenu}
-        onRename={handleContextMenuRename}
-        onCopyName={handleContextMenuCopyName}
-        onCopyPath={handleContextMenuCopyPath}
-        onDeleteAllSessions={handleContextMenuDeleteAllSessions}
-        onDelete={handleContextMenuDelete}
-        getAllSessions={getAllSessions}
+        contextMenu={sidebarState.contextMenu}
+        onRename={(project) => contextMenuHandlers.handleContextMenuRename(project, projectManagement.startEditing)}
+        onCopyName={contextMenuHandlers.handleContextMenuCopyName}
+        onCopyPath={contextMenuHandlers.handleContextMenuCopyPath}
+        onDeleteAllSessions={(project) => contextMenuHandlers.handleContextMenuDeleteAllSessions(
+          project,
+          getAllSessionsForProject,
+          sidebarState.setDeleteAllSessionsConfirmation
+        )}
+        onDelete={(project) => contextMenuHandlers.handleContextMenuDelete(
+          project,
+          projectManagement.deleteProject,
+          getAllSessionsForProject
+        )}
+        getAllSessions={getAllSessionsForProject}
       />
 
       {/* Copy Toast Notification */}
-      <CopyToast copyToast={copyToast} />
+      <CopyToast copyToast={sidebarState.copyToast} />
 
       {/* Session Delete Confirmation Modal */}
       <SessionDeleteConfirmationModal
-        sessionDeleteConfirmation={sessionDeleteConfirmation}
-        onCancel={() => setSessionDeleteConfirmation(null)}
-        onConfirm={confirmDeleteSession}
+        sessionDeleteConfirmation={sidebarState.sessionDeleteConfirmation}
+        onCancel={() => sidebarState.setSessionDeleteConfirmation(null)}
+        onConfirm={() => sessionManagement.confirmDeleteSession(onSessionDelete)}
       />
 
       {/* Delete All Sessions Confirmation Modal */}
       <DeleteAllSessionsConfirmationModal
-        deleteAllSessionsConfirmation={deleteAllSessionsConfirmation}
-        onCancel={() => setDeleteAllSessionsConfirmation(null)}
-        onConfirm={confirmDeleteAllSessions}
+        deleteAllSessionsConfirmation={sidebarState.deleteAllSessionsConfirmation}
+        onCancel={() => sidebarState.setDeleteAllSessionsConfirmation(null)}
+        onConfirm={projectManagement.confirmDeleteAllSessions}
       />
 
       <div
@@ -778,112 +205,97 @@ function Sidebar({
         className="h-full flex flex-col bg-card md:select-none"
         style={isPWA && isMobile ? { paddingTop: '44px' } : {}}
       >
-      {/* Header */}
-      <SidebarHeader
-        isPWA={isPWA}
-        isMobile={isMobile}
-        onToggleSidebar={onToggleSidebar}
-        onRefresh={onRefresh}
-        setShowNewProject={setShowNewProject}
-        isRefreshing={isRefreshing}
-        setIsRefreshing={setIsRefreshing}
-      />
+        {/* Header */}
+        <SidebarHeader
+          isPWA={isPWA}
+          isMobile={isMobile}
+          onToggleSidebar={onToggleSidebar}
+          onRefresh={onRefresh}
+          setShowNewProject={sidebarState.setShowNewProject}
+          isRefreshing={sidebarState.isRefreshing}
+          setIsRefreshing={sidebarState.setIsRefreshing}
+        />
 
-      {/* Action Buttons - Desktop only - Always show when not loading */}
-      <ActionButtons
-        isLoading={isLoading}
-        isMobile={isMobile}
-        onRefresh={onRefresh}
-        setShowNewProject={setShowNewProject}
-        isRefreshing={isRefreshing}
-        setIsRefreshing={setIsRefreshing}
-      />
+        {/* Action Buttons - Desktop only - Always show when not loading */}
+        <ActionButtons
+          isLoading={isLoading}
+          isMobile={isMobile}
+          onRefresh={onRefresh}
+          setShowNewProject={sidebarState.setShowNewProject}
+          isRefreshing={sidebarState.isRefreshing}
+          setIsRefreshing={sidebarState.setIsRefreshing}
+        />
 
-      {/* Search Filter - Only show when there are projects */}
-      {projects.length > 0 && !isLoading && (
-        <SearchFilter searchFilter={searchFilter} onSearchChange={setSearchFilter} />
-      )}
-      
-      {/* Projects List */}
-      <ScrollArea data-testid="projects-list" className="flex-1 md:px-2 md:py-3 overflow-y-auto overscroll-contain">
-        <div className="md:space-y-1 pb-safe-area-inset-bottom">
-          {isLoading ? (
-            <LoadingState loadingProgress={loadingProgress} />
-          ) : projects.length === 0 ? (
-            <EmptyStates type="no-projects" />
-          ) : filteredProjects.length === 0 ? (
-            <EmptyStates type="no-matching" />
-          ) : (
-            filteredProjects.map((project) => {
-              const isExpanded = expandedProjects.has(project.name);
-              const isSelected = selectedProject?.name === project.name;
-              const isStarred = isProjectStarred(project.name);
-              const isDeleting = deletingProjects.has(project.name);
+        {/* Search Filter - Only show when there are projects */}
+        {projects.length > 0 && !isLoading && (
+          <SearchFilter
+            searchFilter={sidebarState.searchFilter}
+            onSearchChange={sidebarState.setSearchFilter}
+          />
+        )}
 
-              return (
-                <ProjectItem
-                  key={project.name}
-                  project={project}
-                  isExpanded={isExpanded}
-                  isSelected={isSelected}
-                  isStarred={isStarred}
-                  isDeleting={isDeleting}
-                  editingProject={editingProject}
-                  editingName={editingName}
-                  editingSession={editingSession}
-                  editingSessionName={editingSessionName}
-                  activeSessions={activeSessions}
-                  selectedSession={selectedSession}
-                  tasksEnabled={tasksEnabled}
-                  mcpServerStatus={mcpServerStatus}
-                  currentTime={currentTime}
-                  getAllSessions={getAllSessions}
-                  onToggleProject={toggleProject}
-                  onProjectSelect={handleProjectSelect}
-                  onSessionClick={handleSessionClick}
-                  onEditingNameChange={setEditingName}
-                  onSaveProjectName={saveProjectName}
-                  onCancelEditing={cancelEditing}
-                  onToggleStarProject={toggleStarProject}
-                  onDeleteProject={deleteProject}
-                  onStartEditing={startEditing}
-                  onContextMenu={handleContextMenu}
-                  handleTouchClick={handleTouchClick}
-                  onNewSession={onNewSession}
-                  loadingSessions={loadingSessions}
-                  showDeleteSessionConfirmation={showDeleteSessionConfirmation}
-                  initialSessionsLoaded={initialSessionsLoaded}
-                  loadMoreSessions={loadMoreSessions}
-                  onEditingSessionNameChange={setEditingSessionName}
-                  onUpdateSessionSummary={updateSessionSummary}
-                  onStartEditingSession={(session) => {
-                    setEditingSession(session.id);
-                    setEditingSessionName(session.summary || t('projects.newSession'));
-                  }}
-                  onCancelEditingSession={() => {
-                    setEditingSession(null);
-                    setEditingSessionName('');
-                  }}
-                  selectedProject={selectedProject}
-                  isMobile={isMobile}
-                />
-              );
-            })
-          )}
-        </div>
-      </ScrollArea>
-      
-      {/* Version Update Notification */}
-      <VersionUpdateNotification
-        updateAvailable={updateAvailable}
-        onShowVersionModal={onShowVersionModal}
-        releaseInfo={releaseInfo}
-        latestVersion={latestVersion}
-      />
-      
-      {/* Settings Section */}
-      <SidebarSettings onShowSettings={onShowSettings} />
-    </div>
+        {/* Projects List */}
+        <ProjectsList
+          isLoading={isLoading}
+          loadingProgress={loadingProgress}
+          projects={projects}
+          filteredProjects={filteredProjects}
+          expandedProjects={sidebarState.expandedProjects}
+          selectedProject={selectedProject}
+          starredProjects={sidebarState.starredProjects}
+          deletingProjects={sidebarState.deletingProjects}
+          editingProject={sidebarState.editingProject}
+          editingName={sidebarState.editingName}
+          editingSession={sidebarState.editingSession}
+          editingSessionName={sidebarState.editingSessionName}
+          activeSessions={sidebarState.activeSessions}
+          selectedSession={selectedSession}
+          tasksEnabled={tasksEnabled}
+          mcpServerStatus={mcpServerStatus}
+          currentTime={sidebarState.currentTime}
+          getAllSessions={getAllSessionsForProject}
+          onToggleProject={projectManagement.toggleProject}
+          onProjectSelect={handleProjectSelect}
+          onSessionClick={(session, projectName) => sessionManagement.handleSessionClick(session, projectName, onSessionSelect)}
+          onEditingNameChange={sidebarState.setEditingName}
+          onSaveProjectName={projectManagement.saveProjectName}
+          onCancelEditing={projectManagement.cancelEditing}
+          onToggleStarProject={toggleStarProject}
+          onDeleteProject={projectManagement.deleteProject}
+          onStartEditing={projectManagement.startEditing}
+          onContextMenu={contextMenuHandlers.handleContextMenu}
+          handleTouchClick={handleTouchClick}
+          onNewSession={onNewSession}
+          loadingSessions={sidebarState.loadingSessions}
+          showDeleteSessionConfirmation={sessionManagement.showDeleteSessionConfirmation}
+          initialSessionsLoaded={sidebarState.initialSessionsLoaded}
+          loadMoreSessions={sessionManagement.loadMoreSessions}
+          onEditingSessionNameChange={sidebarState.setEditingSessionName}
+          onUpdateSessionSummary={sessionManagement.updateSessionSummary}
+          onStartEditingSession={(session) => {
+            sidebarState.setEditingSession(session.id);
+            sidebarState.setEditingSessionName(session.summary || t('projects.newSession'));
+          }}
+          onCancelEditingSession={() => {
+            sidebarState.setEditingSession(null);
+            sidebarState.setEditingSessionName('');
+          }}
+          isMobile={isMobile}
+          isProjectStarred={isProjectStarred}
+          t={t}
+        />
+
+        {/* Version Update Notification */}
+        <VersionUpdateNotification
+          updateAvailable={updateAvailable}
+          onShowVersionModal={onShowVersionModal}
+          releaseInfo={releaseInfo}
+          latestVersion={latestVersion}
+        />
+
+        {/* Settings Section */}
+        <SidebarSettings onShowSettings={onShowSettings} />
+      </div>
     </>
   );
 }

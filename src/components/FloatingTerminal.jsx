@@ -75,6 +75,69 @@ function FloatingTerminal({
     }
   }, [position, size, isMaximized, isDragging, isResizing]);
 
+  // 辅助函数：确保位置在视口边界内
+  const ensureWithinViewport = useCallback((pos, sz) => {
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+
+    // 确保至少有一半的终端宽度和高度在视口内
+    const minVisibleWidth = Math.min(sz.width / 2, 300); // 至少一半宽度或300px可见
+    const minVisibleHeight = Math.min(sz.height / 2, 200); // 至少一半高度或200px可见
+    const padding = 20; // 边距
+
+    let newX = pos.x;
+    let newY = pos.y;
+
+    // 确保左边界：窗口不能完全超出左侧（保留部分宽度可拖回）
+    if (newX < -sz.width + minVisibleWidth) {
+      newX = -sz.width + minVisibleWidth;
+    }
+
+    // 确保右边界：至少有 minVisibleWidth 像素可见
+    if (newX > viewportWidth - minVisibleWidth) {
+      newX = viewportWidth - minVisibleWidth;
+    }
+
+    // 确保上边界：窗口不能超出顶部
+    if (newY < 0) {
+      newY = 0;
+    }
+
+    // 确保下边界：至少有 minVisibleHeight 像素可见
+    if (newY > viewportHeight - minVisibleHeight) {
+      newY = viewportHeight - minVisibleHeight;
+    }
+
+    // 如果窗口尺寸允许，尽量完整显示在视口内
+    // 右边界优先保证完整可见
+    if (newX + sz.width > viewportWidth - padding && newX > padding) {
+      newX = Math.max(padding, viewportWidth - sz.width - padding);
+    }
+
+    // 下边界优先保证完整可见
+    if (newY + sz.height > viewportHeight - padding && newY > padding) {
+      newY = Math.max(padding, viewportHeight - sz.height - padding);
+    }
+
+    return { x: newX, y: newY };
+  }, []);
+
+  // 当窗口可见或视口大小改变时，确保终端在视口内
+  useEffect(() => {
+    if (!visible || isMaximized) return;
+
+    const handleResize = () => {
+      setPosition(prev => ensureWithinViewport(prev, size));
+    };
+
+    // 初始检查
+    handleResize();
+
+    // 监听窗口 resize
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [visible, isMaximized, size, ensureWithinViewport]);
+
   // 鼠标按下开始拖拽
   const handleMouseDown = useCallback((e) => {
     if (e.target.closest('.window-controls') || e.target.closest('.resize-handle')) {
