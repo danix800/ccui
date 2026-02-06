@@ -1,6 +1,8 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import StandaloneShell from './StandaloneShell.jsx';
 import { X, Minimize2, Maximize2, Terminal } from 'lucide-react';
+import { useDraggable } from '../hooks/useDraggable.js';
+import { useResizable } from '../hooks/useResizable.js';
 
 /**
  * FloatingTerminal - 可拖拽、可调整大小的悬浮终端窗口
@@ -23,111 +25,30 @@ function FloatingTerminal({
   // 窗口状态
   const [isMinimized, setIsMinimized] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
-
-  // 拖拽状态
-  const [isDragging, setIsDragging] = useState(false);
-  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
-
-  // 调整大小状态
-  const [isResizing, setIsResizing] = useState(false);
-  const [resizeDirection, setResizeDirection] = useState('');
-  const resizeStartRef = useRef({ x: 0, y: 0, width: 0, height: 0, posX: 0, posY: 0 });
-
-  // 窗口位置和尺寸
-  const [position, setPosition] = useState(() => {
-    const saved = localStorage.getItem('floatingTerminalPosition');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {
-        // ignore
-      }
-    }
-    // 默认居中偏下
-    return {
-      x: Math.max(50, (window.innerWidth - 700) / 2),
-      y: Math.max(50, window.innerHeight - 450)
-    };
-  });
-
-  const [size, setSize] = useState(() => {
-    const saved = localStorage.getItem('floatingTerminalSize');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {
-        // ignore
-      }
-    }
-    return { width: 700, height: 400 };
-  });
-
-  // 最大化前的状态保存
   const [beforeMaximize, setBeforeMaximize] = useState(null);
 
   const terminalRef = useRef(null);
 
-  // 保存位置和尺寸到 localStorage
-  useEffect(() => {
-    if (!isMaximized && !isDragging && !isResizing) {
-      localStorage.setItem('floatingTerminalPosition', JSON.stringify(position));
-      localStorage.setItem('floatingTerminalSize', JSON.stringify(size));
-    }
-  }, [position, size, isMaximized, isDragging, isResizing]);
+  // 默认位置和尺寸
+  const defaultPosition = {
+    x: Math.max(50, (window.innerWidth - 700) / 2),
+    y: Math.max(50, window.innerHeight - 450)
+  };
+  const defaultSize = { width: 700, height: 400 };
 
-  // 辅助函数：确保位置在视口边界内
-  const ensureWithinViewport = useCallback((pos, sz) => {
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
+  // 使用拖拽和调整大小钩子
+  const { isDragging, position, setPosition, handleMouseDown, adjustPositionForViewport } =
+    useDraggable(defaultPosition, isMaximized, 'floatingTerminalPosition');
 
-    // 确保至少有一半的终端宽度和高度在视口内
-    const minVisibleWidth = Math.min(sz.width / 2, 300); // 至少一半宽度或300px可见
-    const minVisibleHeight = Math.min(sz.height / 2, 200); // 至少一半高度或200px可见
-    const padding = 20; // 边距
-
-    let newX = pos.x;
-    let newY = pos.y;
-
-    // 确保左边界：窗口不能完全超出左侧（保留部分宽度可拖回）
-    if (newX < -sz.width + minVisibleWidth) {
-      newX = -sz.width + minVisibleWidth;
-    }
-
-    // 确保右边界：至少有 minVisibleWidth 像素可见
-    if (newX > viewportWidth - minVisibleWidth) {
-      newX = viewportWidth - minVisibleWidth;
-    }
-
-    // 确保上边界：窗口不能超出顶部
-    if (newY < 0) {
-      newY = 0;
-    }
-
-    // 确保下边界：至少有 minVisibleHeight 像素可见
-    if (newY > viewportHeight - minVisibleHeight) {
-      newY = viewportHeight - minVisibleHeight;
-    }
-
-    // 如果窗口尺寸允许，尽量完整显示在视口内
-    // 右边界优先保证完整可见
-    if (newX + sz.width > viewportWidth - padding && newX > padding) {
-      newX = Math.max(padding, viewportWidth - sz.width - padding);
-    }
-
-    // 下边界优先保证完整可见
-    if (newY + sz.height > viewportHeight - padding && newY > padding) {
-      newY = Math.max(padding, viewportHeight - sz.height - padding);
-    }
-
-    return { x: newX, y: newY };
-  }, []);
+  const { isResizing, size, setSize, handleResizeMouseDown, handleResizeMove } =
+    useResizable(defaultSize, isMaximized, 'floatingTerminalSize');
 
   // 当窗口可见或视口大小改变时，确保终端在视口内
   useEffect(() => {
     if (!visible || isMaximized) return;
 
     const handleResize = () => {
-      setPosition(prev => ensureWithinViewport(prev, size));
+      adjustPositionForViewport(size);
     };
 
     // 初始检查
@@ -136,107 +57,19 @@ function FloatingTerminal({
     // 监听窗口 resize
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, [visible, isMaximized, size, ensureWithinViewport]);
+  }, [visible, isMaximized, size, adjustPositionForViewport]);
 
-  // 鼠标按下开始拖拽
-  const handleMouseDown = useCallback((e) => {
-    if (e.target.closest('.window-controls') || e.target.closest('.resize-handle')) {
-      return;
-    }
-    if (isMaximized) return;
-
-    e.preventDefault();
-    setIsDragging(true);
-
-    const rect = terminalRef.current.getBoundingClientRect();
-    setDragOffset({
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top
-    });
-  }, [isMaximized]);
-
-  // 调整大小手柄鼠标按下
-  const handleResizeMouseDown = useCallback((e, direction) => {
-    if (isMaximized) return;
-    e.preventDefault();
-    e.stopPropagation();
-    setIsResizing(true);
-    setResizeDirection(direction);
-    resizeStartRef.current = {
-      x: e.clientX,
-      y: e.clientY,
-      width: size.width,
-      height: size.height,
-      posX: position.x,
-      posY: position.y
-    };
-  }, [isMaximized, size, position]);
-
-  // 鼠标移动处理拖拽和调整大小
+  // 处理调整大小时的位置更新
   useEffect(() => {
-    if (!isDragging && !isResizing) return;
+    if (!isResizing) return;
 
     const handleMouseMove = (e) => {
-      if (isDragging) {
-        const newX = Math.max(0, Math.min(window.innerWidth - 100, e.clientX - dragOffset.x));
-        const newY = Math.max(0, Math.min(window.innerHeight - 50, e.clientY - dragOffset.y));
-        setPosition({ x: newX, y: newY });
-      }
-
-      if (isResizing) {
-        const start = resizeStartRef.current;
-        const deltaX = e.clientX - start.x;
-        const deltaY = e.clientY - start.y;
-
-        let newWidth = start.width;
-        let newHeight = start.height;
-        let newX = start.posX;
-        let newY = start.posY;
-
-        if (resizeDirection.includes('right')) {
-          newWidth = Math.max(400, start.width + deltaX);
-        }
-        if (resizeDirection.includes('left')) {
-          const proposedWidth = start.width - deltaX;
-          if (proposedWidth >= 400) {
-            newWidth = proposedWidth;
-            newX = start.posX + deltaX;
-          }
-        }
-        if (resizeDirection.includes('bottom')) {
-          newHeight = Math.max(250, start.height + deltaY);
-        }
-        if (resizeDirection.includes('top')) {
-          const proposedHeight = start.height - deltaY;
-          if (proposedHeight >= 250) {
-            newHeight = proposedHeight;
-            newY = start.posY + deltaY;
-          }
-        }
-
-        setSize({ width: newWidth, height: newHeight });
-        setPosition({ x: newX, y: newY });
-      }
-    };
-
-    const handleMouseUp = () => {
-      setIsDragging(false);
-      setIsResizing(false);
-      setResizeDirection('');
+      handleResizeMove(e, setPosition);
     };
 
     document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
-    document.body.style.cursor = isDragging ? 'grabbing' : (isResizing ? 'nwse-resize' : 'auto');
-    document.body.style.userSelect = 'none';
-
-    return () => {
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
-      document.body.style.cursor = 'auto';
-      document.body.style.userSelect = 'auto';
-    };
-  }, [isDragging, isResizing, dragOffset, resizeDirection]);
+    return () => document.removeEventListener('mousemove', handleMouseMove);
+  }, [isResizing, handleResizeMove, setPosition]);
 
   // 最小化切换
   const toggleMinimize = useCallback(() => {
@@ -303,7 +136,7 @@ function FloatingTerminal({
           ${!isMaximized ? 'cursor-grab' : ''}
           ${isDragging ? 'cursor-grabbing' : ''}
         `}
-        onMouseDown={handleMouseDown}
+        onMouseDown={(e) => handleMouseDown(e, terminalRef)}
         onDoubleClick={handleTitleDoubleClick}
       >
         <div className="flex items-center space-x-3">
@@ -399,43 +232,43 @@ function FloatingTerminal({
           {/* 右边调整 */}
           <div
             className="absolute top-8 right-0 bottom-0 w-2 cursor-ew-resize resize-handle hover:bg-blue-500/30"
-            onMouseDown={(e) => handleResizeMouseDown(e, 'right')}
+            onMouseDown={(e) => handleResizeMouseDown(e, 'right', position)}
           />
           {/* 底边调整 */}
           <div
             className="absolute left-0 right-0 bottom-0 h-2 cursor-ns-resize resize-handle hover:bg-blue-500/30"
-            onMouseDown={(e) => handleResizeMouseDown(e, 'bottom')}
+            onMouseDown={(e) => handleResizeMouseDown(e, 'bottom', position)}
           />
           {/* 右下角调整 */}
           <div
             className="absolute bottom-0 right-0 w-4 h-4 cursor-nwse-resize resize-handle hover:bg-blue-500/30"
-            onMouseDown={(e) => handleResizeMouseDown(e, 'bottom-right')}
+            onMouseDown={(e) => handleResizeMouseDown(e, 'bottom-right', position)}
           />
           {/* 左边调整 */}
           <div
             className="absolute top-8 left-0 bottom-0 w-2 cursor-ew-resize resize-handle hover:bg-blue-500/30"
-            onMouseDown={(e) => handleResizeMouseDown(e, 'left')}
+            onMouseDown={(e) => handleResizeMouseDown(e, 'left', position)}
           />
           {/* 顶边调整（标题栏下方） */}
           <div
             className="absolute left-0 right-0 top-8 h-1 cursor-ns-resize resize-handle hover:bg-blue-500/30"
             style={{ top: '32px' }}
-            onMouseDown={(e) => handleResizeMouseDown(e, 'top')}
+            onMouseDown={(e) => handleResizeMouseDown(e, 'top', position)}
           />
           {/* 左上角调整 */}
           <div
             className="absolute top-8 left-0 w-4 h-4 cursor-nwse-resize resize-handle hover:bg-blue-500/30"
-            onMouseDown={(e) => handleResizeMouseDown(e, 'top-left')}
+            onMouseDown={(e) => handleResizeMouseDown(e, 'top-left', position)}
           />
           {/* 右上角调整 */}
           <div
             className="absolute top-8 right-0 w-4 h-4 cursor-nesw-resize resize-handle hover:bg-blue-500/30"
-            onMouseDown={(e) => handleResizeMouseDown(e, 'top-right')}
+            onMouseDown={(e) => handleResizeMouseDown(e, 'top-right', position)}
           />
           {/* 左下角调整 */}
           <div
             className="absolute bottom-0 left-0 w-4 h-4 cursor-nesw-resize resize-handle hover:bg-blue-500/30"
-            onMouseDown={(e) => handleResizeMouseDown(e, 'bottom-left')}
+            onMouseDown={(e) => handleResizeMouseDown(e, 'bottom-left', position)}
           />
         </>
       )}
