@@ -1,7 +1,9 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { api } from '../utils/api';
 import { useAuth } from './AuthContext';
 import { useWebSocketContext } from './WebSocketContext';
+import { TaskMasterProjectService } from '../services/taskMasterProjectService';
+import { TaskMasterTaskService } from '../services/taskMasterTaskService';
+import { useTaskMasterWebSocket } from '../hooks/useTaskMasterWebSocket';
 
 const TaskMasterContext = createContext({
   // TaskMaster project state
@@ -78,45 +80,23 @@ export const TaskMasterProvider = ({ children }) => {
 
   // Refresh projects with TaskMaster metadata
   const refreshProjects = useCallback(async () => {
-    // Only make API calls if user is authenticated
-    if (!user || !token) {
-      setProjects([]);
-      setCurrentProjectState(null); // This might be the problem!
-      return;
-    }
-
     try {
       setIsLoading(true);
       clearError();
-      const response = await api.get('/projects');
-      
-      if (!response.ok) {
-        throw new Error(`Failed to fetch projects: ${response.status}`);
-      }
-      
-      const projectsData = await response.json();
-      
-      // Check if projectsData is an array
-      if (!Array.isArray(projectsData)) {
-        console.error('Projects API returned non-array data:', projectsData);
-        setProjects([]);
-        return;
-      }
-      
-      // Filter and enrich projects with TaskMaster data
-      const enrichedProjects = projectsData.map(project => ({
-        ...project,
-        taskMasterConfigured: project.taskmaster?.hasTaskmaster || false,
-        taskMasterStatus: project.taskmaster?.status || 'not-configured',
-        taskCount: project.taskmaster?.metadata?.taskCount || 0,
-        completedCount: project.taskmaster?.metadata?.completed || 0
-      }));
-      
+
+      const enrichedProjects = await TaskMasterProjectService.fetchProjects({
+        user,
+        token
+      });
+
       setProjects(enrichedProjects);
-      
+
       // If current project is set, update its TaskMaster data
       if (currentProject) {
-        const updatedCurrent = enrichedProjects.find(p => p.name === currentProject.name);
+        const updatedCurrent = TaskMasterProjectService.updateCurrentProjectTaskMasterData(
+          currentProject,
+          enrichedProjects
+        );
         if (updatedCurrent) {
           setCurrentProjectState(updatedCurrent);
           setProjectTaskMaster(updatedCurrent.taskmaster);
@@ -134,8 +114,9 @@ export const TaskMasterProvider = ({ children }) => {
     try {
       setCurrentProjectState(project);
 
-      setTasks([]);
-      setNextTask(null);
+      const { tasks, nextTask } = TaskMasterTaskService.clearTasks();
+      setTasks(tasks);
+      setNextTask(nextTask);
 
       setProjectTaskMaster(project?.taskmaster || null);
     } catch (err) {
@@ -147,16 +128,15 @@ export const TaskMasterProvider = ({ children }) => {
 
   // Refresh MCP server status
   const refreshMCPStatus = useCallback(async () => {
-    // Only make API calls if user is authenticated
-    if (!user || !token) {
-      setMCPServerStatus(null);
-      return;
-    }
-
     try {
       setIsLoadingMCP(true);
       clearError();
-      const mcpStatus = await api.get('/mcp-utils/taskmaster-server');
+
+      const mcpStatus = await TaskMasterProjectService.fetchMCPStatus({
+        user,
+        token
+      });
+
       setMCPServerStatus(mcpStatus);
     } catch (err) {
       handleError(err, 'check MCP server status');
@@ -167,48 +147,25 @@ export const TaskMasterProvider = ({ children }) => {
 
   // Refresh tasks for current project - load real TaskMaster data
   const refreshTasks = useCallback(async () => {
-    if (!currentProject) {
-      setTasks([]);
-      setNextTask(null);
-      return;
-    }
-
-    // Only make API calls if user is authenticated
-    if (!user || !token) {
-      setTasks([]);
-      setNextTask(null);
-      return;
-    }
-
     try {
       setIsLoadingTasks(true);
       clearError();
-      
-      // Load tasks from the TaskMaster API endpoint
-      const response = await api.get(`/taskmaster/tasks/${encodeURIComponent(currentProject.name)}`);
-      
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to load tasks');
-      }
-      
-      const data = await response.json();
-      
-      setTasks(data.tasks || []);
-      
-      // Find next task (pending or in-progress)
-      const nextTask = data.tasks?.find(task => 
-        task.status === 'pending' || task.status === 'in-progress'
-      ) || null;
+
+      const { tasks, nextTask } = await TaskMasterTaskService.fetchTasks({
+        project: currentProject,
+        user,
+        token
+      });
+
+      setTasks(tasks);
       setNextTask(nextTask);
-      
-      
     } catch (err) {
       console.error('Error loading tasks:', err);
       handleError(err, 'load tasks');
       // Set empty state on error
-      setTasks([]);
-      setNextTask(null);
+      const { tasks, nextTask } = TaskMasterTaskService.clearTasks();
+      setTasks(tasks);
+      setNextTask(nextTask);
     } finally {
       setIsLoadingTasks(false);
     }
@@ -238,37 +195,12 @@ export const TaskMasterProvider = ({ children }) => {
     }
   }, [currentProject?.name, user, token, refreshTasks]);
 
-  // Handle WebSocket messages for TaskMaster updates
-  useEffect(() => {
-    const latestMessage = messages[messages.length - 1];
-    if (!latestMessage) return;
-
-
-    switch (latestMessage.type) {
-      case 'taskmaster-project-updated':
-        // Refresh projects when TaskMaster state changes
-        if (latestMessage.projectName) {
-          refreshProjects();
-        }
-        break;
-        
-      case 'taskmaster-tasks-updated':
-        // Refresh tasks for the current project
-        if (latestMessage.projectName === currentProject?.name) {
-          refreshTasks();
-        }
-        break;
-        
-      case 'taskmaster-mcp-status-changed':
-        // Refresh MCP server status
-        refreshMCPStatus();
-        break;
-        
-      default:
-        // Ignore non-TaskMaster messages
-        break;
-    }
-  }, [messages, refreshProjects, refreshTasks, refreshMCPStatus, currentProject]);
+  // Handle WebSocket messages for TaskMaster updates using custom hook
+  useTaskMasterWebSocket(messages, {
+    refreshProjects,
+    refreshTasks,
+    refreshMCPStatus
+  }, currentProject);
 
   // Context value
   const contextValue = {
