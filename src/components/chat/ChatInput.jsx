@@ -89,11 +89,17 @@ function ChatInput({
       try {
         const response = await authenticatedFetch(`/api/projects/${selectedProject.name}/slash-commands`);
         if (response.ok) {
-          const commands = await response.json();
-          setSlashCommands(commands);
+          const contentType = response.headers.get('content-type');
+          // Only parse JSON if response is actually JSON
+          if (contentType && contentType.includes('application/json')) {
+            const commands = await response.json();
+            setSlashCommands(commands);
+          }
         }
+        // Silently ignore 404 - slash commands endpoint may not exist
       } catch (error) {
-        console.error('Failed to load slash commands:', error);
+        // Silently ignore - slash commands are optional
+        // console.error('Failed to load slash commands:', error);
       }
     };
 
