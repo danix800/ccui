@@ -1,0 +1,157 @@
+/**
+ * PROJECT MANAGEMENT MODULE
+ * =========================
+ *
+ * Handles project addition, renaming, and deletion operations
+ */
+
+import { promises as fs } from 'fs';
+import path from 'path';
+import crypto from 'crypto';
+import os from 'os';
+import { loadProjectConfig, saveProjectConfig } from './config.js';
+import { extractProjectDirectory, generateDisplayName } from './discovery.js';
+import { getSessions } from './claude-sessions.js';
+import { getCodexSessions, deleteCodexSession } from './codex-sessions.js';
+
+// Add a project manually to the config (without creating folders)
+async function addProjectManually(projectPath, displayName = null) {
+  const absolutePath = path.resolve(projectPath);
+
+  try {
+    // Check if the path exists
+    await fs.access(absolutePath);
+  } catch (error) {
+    throw new Error(`Path does not exist: ${absolutePath}`);
+  }
+
+  // Generate project name (encode path for use as directory name)
+  const projectName = absolutePath.replace(/[\\/:\s~_]/g, '-');
+
+  // Check if project already exists in config
+  const config = await loadProjectConfig();
+  const projectDir = path.join(os.homedir(), '.claude', 'projects', projectName);
+
+  if (config[projectName]) {
+    throw new Error(`Project already configured for path: ${absolutePath}`);
+  }
+
+  // Allow adding projects even if the directory exists - this enables tracking
+  // existing Claude Code or Cursor projects in the UI
+
+  // Add to config as manually added project
+  config[projectName] = {
+    manuallyAdded: true,
+    originalPath: absolutePath
+  };
+
+  if (displayName) {
+    config[projectName].displayName = displayName;
+  }
+
+  await saveProjectConfig(config);
+
+
+  return {
+    name: projectName,
+    path: absolutePath,
+    fullPath: absolutePath,
+    displayName: displayName || await generateDisplayName(projectName, absolutePath),
+    isManuallyAdded: true,
+    sessions: [],
+    cursorSessions: []
+  };
+}
+
+// Rename a project's display name
+async function renameProject(projectName, newDisplayName) {
+  const config = await loadProjectConfig();
+
+  if (!newDisplayName || newDisplayName.trim() === '') {
+    // Remove custom name if empty, will fall back to auto-generated
+    delete config[projectName];
+  } else {
+    // Set custom display name
+    config[projectName] = {
+      displayName: newDisplayName.trim()
+    };
+  }
+
+  await saveProjectConfig(config);
+  return true;
+}
+
+// Check if a project is empty (has no sessions)
+async function isProjectEmpty(projectName) {
+  try {
+    const sessionsResult = await getSessions(projectName, 1, 0);
+    return sessionsResult.total === 0;
+  } catch (error) {
+    console.error(`Error checking if project ${projectName} is empty:`, error);
+    return false;
+  }
+}
+
+// Delete a project (force=true to delete even with sessions)
+async function deleteProject(projectName, force = false) {
+  const projectDir = path.join(os.homedir(), '.claude', 'projects', projectName);
+
+  try {
+    const isEmpty = await isProjectEmpty(projectName);
+    if (!isEmpty && !force) {
+      throw new Error('Cannot delete project with existing sessions');
+    }
+
+    const config = await loadProjectConfig();
+    let projectPath = config[projectName]?.path || config[projectName]?.originalPath;
+
+    // Fallback to extractProjectDirectory if projectPath is not in config
+    if (!projectPath) {
+      projectPath = await extractProjectDirectory(projectName);
+    }
+
+    // Remove the project directory (includes all Claude sessions)
+    await fs.rm(projectDir, { recursive: true, force: true });
+
+    // Delete all Codex sessions associated with this project
+    if (projectPath) {
+      try {
+        const codexSessions = await getCodexSessions(projectPath, { limit: 0 });
+        for (const session of codexSessions) {
+          try {
+            await deleteCodexSession(session.id);
+          } catch (err) {
+            console.warn(`Failed to delete Codex session ${session.id}:`, err.message);
+          }
+        }
+      } catch (err) {
+        console.warn('Failed to delete Codex sessions:', err.message);
+      }
+
+      // Delete Cursor sessions directory if it exists
+      try {
+        const hash = crypto.createHash('md5').update(projectPath).digest('hex');
+        const cursorProjectDir = path.join(os.homedir(), '.cursor', 'chats', hash);
+        await fs.rm(cursorProjectDir, { recursive: true, force: true });
+      } catch (err) {
+        // Cursor dir may not exist, ignore
+      }
+    }
+
+    // Remove from project config
+    delete config[projectName];
+    await saveProjectConfig(config);
+
+    return true;
+  } catch (error) {
+    console.error(`Error deleting project ${projectName}:`, error);
+    throw error;
+  }
+}
+
+export {
+  addProjectManually,
+  renameProject,
+  isProjectEmpty,
+  deleteProject
+};
