@@ -123,11 +123,27 @@ Scenario: [场景名称]
 - 网络请求：检查特定 API 是否被调用
 - 视觉验证：截图对比（作为补充）
 
-**验证前必须刷新 snapshot**：
+**⚠️ 批量验证优化（重要）**：
+将多个验证点合并到**单个 eval 调用**中，避免多次工具调用：
+
 ```bash
-agent-browser snapshot --session [session-name]
-agent-browser exec 'document.querySelector(...) !== null' --session [session-name]
+# ❌ 低效方式 - 每个验证一次调用
+agent-browser get attr @e1 aria-checked --session [session-name]
+agent-browser eval 'document.documentElement.classList.contains("dark")' --session [session-name]
+agent-browser eval 'localStorage.getItem("theme")' --session [session-name]
+
+# ✅ 高效方式 - 单次调用返回所有验证结果
+agent-browser eval 'JSON.stringify({
+  ariaChecked: document.querySelector("[role=switch]")?.getAttribute("aria-checked"),
+  isDark: document.documentElement.classList.contains("dark"),
+  theme: localStorage.getItem("theme"),
+  isVisible: document.querySelector("[role=switch]")?.offsetHeight > 0
+})' --session [session-name]
 ```
+
+**snapshot 刷新策略**：
+- ✅ 需要刷新：页面跳转、DOM 结构变化（打开模态框、展开菜单）
+- ❌ 不需要刷新：CSS 类变化、属性变化（主题切换、状态切换）
 
 ## 元素定位
 | 元素描述 | 语义描述 | CSS 选择器 | 备用定位 | data-testid（推荐） |
@@ -173,33 +189,83 @@ agent-browser click --position "100,300" --session [session-name]
 - [ ] 测试结束时截图（最终状态）
 - [ ] 失败时必须截图（用于调试）
 
+**⚠️ 截图优化策略**：
+- **最小化截图数量**：每个测试最多 2 张（初始 + 最终/失败）
+- **避免中间过程截图**：除非需要视觉回归对比
+- **失败时必须截图**：这是唯一强制的截图点
+
 截图命名规范：`[组件名]-[测试编号]-[步骤]-[时间戳].png`
 
 ## 视觉回归测试
-### 基线管理
-- **首次运行**：截图保存为基线 `nl-tests/baselines/[组件名]/[测试名].png`
-- **后续运行**：与基线对比，差异超过阈值则标记失败
-- **基线更新**：当 UI 有意更改时，手动更新基线图片
 
-### 对比命令示例
-```bash
-# 关键状态截图并保存为基线
-agent-browser screenshot --session [session-name] --output "nl-tests/baselines/DarkModeToggle/light-mode-baseline.png"
-
-# 后续测试中对比（使用 visual-diff.js 工具）
-node nl-tests/tools/visual-diff.js \
-  --baseline "nl-tests/baselines/DarkModeToggle/light-mode-baseline.png" \
-  --current "current-screenshot.png" \
-  --threshold 0.1 \
-  --output "nl-tests/reports/visual-diff-report.png"
+### 目录结构
+```
+nl-tests/
+├── baselines/                    # 基线截图库（提交到 git）
+│   └── [ComponentName]/          # 各组件的基线
+│       ├── light-mode.png        # 浅色模式基线
+│       ├── dark-mode.png         # 深色模式基线
+│       └── focus-state.png       # 焦点状态基线
+├── tools/
+│   └── visual-diff.js            # 视觉差异对比工具
+└── reports/                      # 测试报告（不提交到 git）
+    └── [ComponentName]/
+        ├── diff-light-mode.png   # 差异图片
+        └── report.json           # 测试报告
 ```
 
-### 视觉验证节点
-建议在以下关键节点进行视觉回归检查：
-- 组件初始渲染状态
-- 状态切换后（如深色/浅色模式）
-- 交互反馈状态（hover、focus、active）
-- 错误状态显示
+### 基线管理流程
+
+**首次运行（创建基线）**：
+```bash
+# 1. 截取关键状态截图
+agent-browser screenshot "nl-tests/baselines/[ComponentName]/light-mode.png" --session [session-name]
+
+# 2. 切换状态后截取
+agent-browser eval 'document.querySelector("[role=switch]").click()' --session [session-name]
+agent-browser wait --fn 'document.documentElement.classList.contains("dark")' --session [session-name]
+agent-browser screenshot "nl-tests/baselines/[ComponentName]/dark-mode.png" --session [session-name]
+```
+
+**后续运行（对比验证）**：
+```bash
+# 1. 截取当前状态到临时目录
+agent-browser screenshot "/tmp/current-light-mode.png" --session [session-name]
+
+# 2. 执行视觉对比
+node nl-tests/tools/visual-diff.js \
+  --baseline "nl-tests/baselines/[ComponentName]/light-mode.png" \
+  --current "/tmp/current-light-mode.png" \
+  --threshold 0.05 \
+  --output "nl-tests/reports/[ComponentName]/diff-light-mode.png"
+
+# 返回码：0=通过，1=失败（差异超阈值），2=错误
+```
+
+### 阈值设置建议
+| 组件类型 | 阈值 | 说明 |
+|---------|------|------|
+| 图标/按钮 | 0.01-0.02 | 像素精确匹配 |
+| 切换开关 | 0.03-0.05 | 允许轻微抗锯齿差异 |
+| 复杂布局 | 0.05-0.10 | 允许字体渲染差异 |
+
+### 测试脚本中的视觉回归节点
+
+在测试脚本中明确标记需要视觉回归验证的节点：
+
+```markdown
+## 视觉回归检查点
+| 节点 | 基线文件 | 阈值 | 说明 |
+|------|----------|------|------|
+| 初始浅色模式 | `light-mode.png` | 0.05 | 组件默认状态 |
+| 切换后深色模式 | `dark-mode.png` | 0.05 | 主题切换后状态 |
+| 焦点状态 | `focus-state.png` | 0.03 | 键盘焦点环可见 |
+```
+
+### 基线更新策略
+- **自动更新**：当测试脚本包含 `--update-baseline` 标记时，覆盖基线
+- **手动更新**：UI 有意更改后，手动复制新截图替换基线
+- **版本控制**：基线图片应提交到 git，便于追踪 UI 变化历史
 
 ## 备注
 - [特殊注意事项]
@@ -316,8 +382,20 @@ for attempt in [1, 2, 3, 4, 5]:
 ```
 
 ### 状态变化等待
+**⚠️ 优先使用条件等待而非固定等待**：
 
-**重要**：在以下场景必须增加等待时间，确保 DOM 完成更新：
+```bash
+# ❌ 低效方式 - 固定等待
+agent-browser wait 500 --session [session-name]
+
+# ✅ 高效方式 - 条件等待（立即返回当条件满足时）
+agent-browser wait --fn 'document.querySelector("[role=switch]").getAttribute("aria-checked") === "true"' --session [session-name]
+
+# ✅ 高效方式 - 等待元素出现
+agent-browser wait "[role=switch][aria-checked=true]" --session [session-name]
+```
+
+**仅在以下场景使用固定等待**（作为最后手段）：
 
 | 场景 | 等待时间 | 说明 |
 |------|----------|------|
@@ -327,22 +405,16 @@ for attempt in [1, 2, 3, 4, 5]:
 | 下拉菜单展开 | 200-300ms | 动画完成 |
 | 表单提交后 | 500-1000ms | API 响应和状态更新 |
 
-等待命令：
-```bash
-agent-browser exec 'await new Promise(r => setTimeout(r, 500))' --session [session-name]
-```
-
 ## 截图策略
 
-测试过程中必须在以下节点截图：
-
-| 节点 | 截图时机 | 用途 |
+**⚠️ 最小化截图原则**：
+| 节点 | 是否必须 | 用途 |
 |------|----------|------|
-| 初始状态 | 测试开始前 | 记录起始状态 |
-| 关键操作 | 状态变化后 | 验证操作效果 |
-| 验证点 | 断言执行前 | 对比预期结果 |
-| 失败点 | 任何失败时 | 调试和分析 |
-| 最终状态 | 测试结束时 | 确认最终结果 |
+| 初始状态 | ⚠️ 可选 | 仅首次建立基线时 |
+| 失败点 | ✅ 必须 | 调试和分析 |
+| 最终状态 | ⚠️ 可选 | 仅需视觉验证时 |
+
+**每个测试最多 2 张截图**（初始 + 最终/失败）
 
 截图命令：
 ```bash
@@ -461,3 +533,60 @@ nl-tests/
 ```
 依次执行 nl-tests/src/components/ 下所有测试脚本并生成汇总报告
 ```
+
+---
+
+## ⚠️ 执行效率优化指南
+
+### 核心优化原则
+
+1. **批量验证**：将多个验证合并到单个 eval 调用
+2. **条件等待**：用 `wait --fn` 替代 `wait [ms]`
+3. **最小化 snapshot**：仅在 DOM 结构变化时刷新
+4. **最小化截图**：每测试最多 2 张
+5. **优先 JavaScript**：直接使用稳定的 JS 选择器
+
+### 预定义 JavaScript 代码片段
+
+**主题切换组件批量验证**：
+```javascript
+JSON.stringify({
+  ariaChecked: document.querySelector("[role=switch]")?.getAttribute("aria-checked"),
+  isDark: document.documentElement.classList.contains("dark"),
+  theme: localStorage.getItem("theme"),
+  isVisible: document.querySelector("[role=switch]")?.offsetHeight > 0
+})
+```
+
+**主题切换点击**：
+```javascript
+document.querySelector("[role=switch]").click()
+```
+
+**等待主题切换完成**：
+```javascript
+document.querySelector("[role=switch]").getAttribute("aria-checked") === "true"
+```
+
+### 测试报告简化
+
+测试报告应简洁，使用结构化格式：
+```markdown
+## 测试报告：[组件名]
+
+| 测试 | 状态 | 耗时 | 备注 |
+|------|------|------|------|
+| Test 1 | ✅ | 30s | - |
+| Test 2 | ✅ | 45s | 使用JS回退 |
+
+**总计**：6/6 通过，总耗时 3m 20s
+```
+
+避免冗长的详细描述，除非测试失败需要记录错误信息。
+
+### TodoWrite 使用策略
+
+- **仅在测试开始和结束时更新**
+- **避免每个测试步骤都更新**
+- **批量更新状态**
+

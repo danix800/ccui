@@ -271,6 +271,28 @@ YOU **MUST USE** the `agent-browser` skill for frontend and E2E testing. This sk
    - Multiple leaked instances can cause port conflicts and unexpected behavior
    - If unsure whether instances are leaked, check with `ps aux | grep -i playwright`
 
+### Natural Language E2E Tests
+
+For natural language-based E2E testing with visual regression support, see `nl-tests/README.md`.
+
+**Quick Commands** (say these to AI Agent):
+
+| Command | Description |
+|---------|-------------|
+| `测试 [组件名]` | Run functional tests (fast, no screenshots) |
+| `测试 [组件名]，包含视觉回归` | Functional tests + compare to baseline screenshots |
+| `更新 [组件名] 的视觉基线` | Update baseline screenshots (no functional tests) |
+| `生成 [组件路径] 的测试脚本` | Analyze component and generate .test.md |
+
+**Directory Structure**:
+```
+nl-tests/
+├── scripts/          # Test scripts (.test.md files)
+├── baselines/        # Visual regression baselines (committed to git)
+├── tools/            # visual-diff.js and other utilities
+└── README.md         # Full documentation
+```
+
 ---
 
 ## File Organization
