@@ -375,6 +375,8 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   // Streaming status display (for message handlers)
   const [streamingMessage, setStreamingMessage] = useState('');
   const [streamingThinking, setStreamingThinking] = useState('');
+  // Permission banner visibility (for message handlers)
+  const [showPermissionBanner, setShowPermissionBanner] = useState(false);
   const [provider, setProvider] = useState(() => {
     return localStorage.getItem('selected-provider') || 'claude';
   });
@@ -1711,7 +1713,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         pendingViewSessionRef,
         isSystemSessionChangeRef,
         onReplaceTemporarySession,
-        onProjectsUpdated,
+        onProjectsUpdated: undefined, // Not passed from parent, optional in handlers
         onNavigateToSession,
         onSessionInactive,
         onSessionNotProcessing,
@@ -1724,7 +1726,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         streamTimerRef,
         isSystemInitForView,
         isLoading,
-        autoReloadOnExternal,
+        autoReloadOnExternal: false, // Default to false, not passed from parent
         chatMessages,
         loadSessionMessages,
         loadCursorSessionMessages,
