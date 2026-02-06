@@ -252,6 +252,9 @@ export function useSessionLoader({
   }, [selectedSession, selectedProject, loadCursorSessionMessages, resetStreamingState]);
 }
 
+// Constants
+const MESSAGES_PER_PAGE = 100;
+
 /**
  * Custom hook to handle external message updates
  * Extracted from ChatInterface.jsx to reduce component complexity
@@ -264,6 +267,10 @@ export function useExternalMessageUpdates({
   loadSessionMessages,
   convertSessionMessages,
   loadingTargetSessionIdRef,
+  messagesOffsetRef,
+  autoScrollToBottom,
+  isNearBottom,
+  scrollToBottom,
   setChatMessages,
   setSessionMessages
 }) {
@@ -290,18 +297,35 @@ export function useExternalMessageUpdates({
             setSessionMessages([]);
             setChatMessages(converted);
           } else {
-            // Reload Claude messages from API
-            const messages = await loadSessionMessages(selectedProject.name, selectedSession.id, false, selectedSession.__provider || 'claude');
+            // For Claude/Codex, check if user has loaded more messages via pagination
+            const currentOffset = messagesOffsetRef.current;
 
-            // Verify session hasn't changed during async load
-            if (loadingTargetSessionIdRef.current !== targetSessionId && loadingTargetSessionIdRef.current !== null) {
-              console.log('[INFO] Session changed during external message reload, discarding stale results');
-              return;
+            if (currentOffset > MESSAGES_PER_PAGE) {
+              // User has loaded older messages - skip the reload to preserve their loaded history
+              // This prevents losing all the messages they've scrolled through
+              // The new messages will be loaded when they scroll back to bottom or reload the session
+              console.log('[INFO] Skipping external message reload to preserve pagination state');
+            } else {
+              // User hasn't paginated - safe to reload normally
+              const messages = await loadSessionMessages(selectedProject.name, selectedSession.id, false, selectedSession.__provider || 'claude');
+
+              // Verify session hasn't changed during async load
+              if (loadingTargetSessionIdRef.current !== targetSessionId && loadingTargetSessionIdRef.current !== null) {
+                console.log('[INFO] Session changed during external message reload, discarding stale results');
+                return;
+              }
+
+              setSessionMessages(messages);
+              const converted = convertSessionMessages(messages);
+              setChatMessages(converted);
             }
 
-            setSessionMessages(messages);
-            const converted = convertSessionMessages(messages);
-            setChatMessages(converted);
+            // Smart scroll behavior: only auto-scroll if user is near bottom
+            const shouldAutoScroll = autoScrollToBottom && isNearBottom();
+            if (shouldAutoScroll) {
+              setTimeout(() => scrollToBottom(), 200);
+            }
+            // If user scrolled up, preserve their position (they're reading history)
           }
         } catch (error) {
           console.error('[ERROR] Failed to reload external messages:', error);
@@ -310,5 +334,5 @@ export function useExternalMessageUpdates({
 
       reloadExternalMessages();
     }
-  }, [externalMessageUpdate, selectedSession, selectedProject, loadCursorSessionMessages, loadSessionMessages, convertSessionMessages, loadingTargetSessionIdRef, setChatMessages, setSessionMessages]);
+  }, [externalMessageUpdate, selectedSession, selectedProject, loadCursorSessionMessages, loadSessionMessages, convertSessionMessages, loadingTargetSessionIdRef, messagesOffsetRef, autoScrollToBottom, isNearBottom, scrollToBottom, setChatMessages, setSessionMessages]);
 }

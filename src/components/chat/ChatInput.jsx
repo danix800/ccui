@@ -17,6 +17,7 @@ function ChatInput({
   input,
   setInput,
   isLoading,
+  setIsLoading,
   provider,
   sendMessage,
   onSessionActive,

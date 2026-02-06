@@ -1,18 +1,18 @@
 /*
  * ChatInterface.jsx - Chat Component with Session Protection Integration
- * 
+ *
  * SESSION PROTECTION INTEGRATION:
  * ===============================
- * 
+ *
  * This component integrates with the Session Protection System to prevent project updates
  * from interrupting active conversations:
- * 
+ *
  * Key Integration Points:
  * 1. handleSubmit() - Marks session as active when user sends message (including temp ID for new sessions)
- * 2. session-created handler - Replaces temporary session ID with real WebSocket session ID  
+ * 2. session-created handler - Replaces temporary session ID with real WebSocket session ID
  * 3. claude-complete handler - Marks session as inactive when conversation finishes
  * 4. session-aborted handler - Marks session as inactive when conversation is aborted
- * 
+ *
  * This ensures uninterrupted chat experience by coordinating with App.jsx to pause sidebar updates.
  */
 
@@ -21,8 +21,6 @@ import MessageComponent from './chat/MessageComponent';
 import ChatInput from './chat/ChatInput.jsx';
 import PermissionBanner from './chat/PermissionBanner.jsx';
 import { useTranslation } from 'react-i18next';
-import { createMessageHandler } from '../handlers/messageHandlers';
-import { decodeHtmlEntities } from '../utils/htmlUtils';
 import { calculateDiff } from '../utils/diffUtils';
 import { useSessionMessages } from '../hooks/useSessionMessages';
 import { useScrollManagement } from '../hooks/useScrollManagement';
@@ -30,7 +28,12 @@ import { useFileMentions } from '../hooks/useFileMentions';
 import { useProviderState } from '../hooks/useProviderState';
 import { useCommandHandling } from '../hooks/useCommandHandling';
 import { useFileManagement } from '../hooks/useFileManagement';
-import { getClaudePermissionSuggestion } from '../utils/claudePermissions';
+import { useSessionLoader, useExternalMessageUpdates } from '../hooks/useSessionLoader';
+import { useMessageProcessor } from '../hooks/useMessageProcessor';
+import { usePermissionHandling } from '../hooks/usePermissionHandling';
+import { useScrollEffects, useTextareaEffects } from '../hooks/useScrollEffects';
+import { useSessionActions } from '../hooks/useSessionActions';
+import { useImageTracking } from '../hooks/useImageTracking';
 import EmptyStateView from './chat/EmptyStateView.jsx';
 import ThinkingIndicator from './chat/ThinkingIndicator.jsx';
 import IdleSessionBar from './chat/IdleSessionBar.jsx';
@@ -42,6 +45,7 @@ import StatusBarControls from './chat/StatusBarControls.jsx';
 import ClaudeStatus from './ClaudeStatus';
 import { authenticatedFetch } from '../utils/api';
 import { thinkingModes } from './ThinkingModeSelector.jsx';
+import { decodeHtmlEntities } from '../utils/htmlUtils';
 
 import { safeJsonParse } from '../lib/utils.js';
 import { safeLocalStorage } from '../utils/storageManager.js';
@@ -49,12 +53,8 @@ import { safeLocalStorage } from '../utils/storageManager.js';
 // Constants
 const MESSAGES_PER_PAGE = 100;
 
-// safeLocalStorage is now imported from ../utils/storageManager.js
-
-// Lazy-loading image component for images referenced by file path
-// This loads images through the backend API instead of directly from file system
 // ChatInterface: Main chat component with Session Protection System integration
-// 
+//
 // Session Protection System prevents automatic project updates from interrupting active conversations:
 // - onSessionActive: Called when user sends message to mark session as protected
 // - onSessionInactive: Called when conversation completes/aborts to re-enable updates
@@ -98,7 +98,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   // Scroll management hook
   const [isUserScrolledUp, setIsUserScrolledUp] = useState(false);
   const {
-    scrollContainerRef: scrollContainerRefFromHook,
+    scrollContainerRef,
     scrollToBottom,
     isNearBottom,
     navigateUserMessages,
@@ -115,35 +115,26 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   });
 
   // Global image preview state for unified preview experience
-  const [globalPreviewImage, setGlobalPreviewImage] = useState(null); // { src: string, alt?: string }
+  const [globalPreviewImage, setGlobalPreviewImage] = useState(null);
   // Track whether we've done the initial message load for this component instance
-  // This handles the case where selectedSession is passed during initial render,
-  // so currentSessionId is already set but messages haven't been loaded yet
   const hasInitialLoadRef = useRef(false);
   const [isInputFocused, setIsInputFocused] = useState(false);
   const [isSystemSessionChange, setIsSystemSessionChange] = useState(false);
   // Ref to track system session change without triggering useEffect re-runs
-  // This prevents the race condition where isSystemSessionChange state change
-  // triggers useEffect which clears messages before selectedSession is updated
   const isSystemSessionChangeRef = useRef(false);
   const [permissionMode, setPermissionMode] = useState('default');
-  // In-memory queue of tool permission prompts for the current UI view.
-  // These are not persisted and do not survive a page refresh; introduced so
-  // the UI can present pending approvals while the SDK waits.
+  // In-memory queue of tool permission prompts for the current UI view
   const [pendingPermissionRequests, setPendingPermissionRequests] = useState([]);
   const messagesEndRef = useRef(null);
   // Track the number of processed WebSocket messages to handle batched updates
   const processedMessagesCountRef = useRef(0);
   const textareaRef = useRef(null);
   const inputContainerRef = useRef(null);
-  // Use scrollContainerRef from hook
-  const scrollContainerRef = scrollContainerRefFromHook;
-  const isLoadingSessionRef = useRef(false); // Track session loading to prevent multiple scrolls
+  const isLoadingSessionRef = useRef(false);
   // Streaming throttle buffers
   const streamBufferRef = useRef('');
   const streamTimerRef = useRef(null);
-  // Track the session that this view expects when starting a brand‑new chat
-  // (prevents background sessions from streaming into a different view).
+  // Track the session that this view expects when starting a brand-new chat
   const pendingViewSessionRef = useRef(null);
   const [cursorPosition, setCursorPosition] = useState(0);
 
@@ -167,14 +158,18 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     setAtSymbolPosition
   } = useFileMentions(input, cursorPosition);
 
-  const scrollPositionRef = useRef({ height: 0, top: 0 });
   const [canAbortSession, setCanAbortSession] = useState(false);
   const [isTextareaExpanded, setIsTextareaExpanded] = useState(false);
   const [visibleMessageCount, setVisibleMessageCount] = useState(100);
   const [claudeStatus, setClaudeStatus] = useState(null);
   const [thinkingMode, setThinkingMode] = useState('none');
-  // Streaming status display (for message handlers)
-  // Use extracted hooks
+  // Streaming status display
+  const [streamingMessage, setStreamingMessage] = useState('');
+  const [streamingThinking, setStreamingThinking] = useState('');
+  // Permission banner visibility
+  const [showPermissionBanner, setShowPermissionBanner] = useState(false);
+
+  // Provider state hook
   const {
     provider,
     cursorModel,
@@ -186,6 +181,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     setCodexModel
   } = useProviderState(selectedSession, setPendingPermissionRequests);
 
+  // Command handling hook
   const {
     showCommandMenu,
     slashCommands,
@@ -203,55 +199,16 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     toggleCommandMenu
   } = useCommandHandling(selectedProject, currentSessionId, provider, cursorModel, claudeModel, tokenBudget, input, setInput, setChatMessages, setSessionMessages, onFileOpen, onShowSettings);
 
+  // File management hook
   useFileManagement(selectedProject, setFileList);
 
-  // Stream status display (for message handlers)
-  const [streamingMessage, setStreamingMessage] = useState('');
-  const [streamingThinking, setStreamingThinking] = useState('');
-  // Permission banner visibility (for message handlers)
-  const [showPermissionBanner, setShowPermissionBanner] = useState(false);
+  // Image tracking hook
+  const {
+    registerImagePath,
+    handleFileOpenWithImages
+  } = useImageTracking({ selectedSession, onFileOpen });
 
-  // Helper function to extract all image paths from visible messages in DOM
-  // Ref to store image paths as they're rendered
-  const imagePathsRef = useRef([]);
-
-  // Function to register an image path when a Read tool renders
-  const registerImagePath = useCallback((filePath) => {
-    const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico'];
-    const isImage = imageExtensions.some(ext => filePath.toLowerCase().endsWith(ext));
-
-    if (isImage && !imagePathsRef.current.includes(filePath)) {
-      imagePathsRef.current = [...imagePathsRef.current, filePath];
-    }
-  }, []);
-
-  // Clear image paths when session changes
-  useEffect(() => {
-    imagePathsRef.current = [];
-  }, [selectedSession?.id]);
-
-  // Get all registered image paths
-  const getImagePaths = useCallback(() => {
-    return [...imagePathsRef.current];
-  }, []);
-
-  // Wrapped onFileOpen that includes image list for navigation
-  const handleFileOpenWithImages = useCallback((filePath, diffInfo = null) => {
-    if (!onFileOpen) return;
-
-    const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico'];
-    const isImage = imageExtensions.some(ext => filePath.toLowerCase().endsWith(ext));
-
-    if (isImage && !diffInfo) {
-      // Register this image path
-      registerImagePath(filePath);
-      const imageList = getImagePaths();
-      onFileOpen(filePath, diffInfo, imageList);
-    } else {
-      onFileOpen(filePath, diffInfo);
-    }
-  }, [onFileOpen, getImagePaths, registerImagePath]);
-
+  // Reset streaming state helper
   const resetStreamingState = useCallback(() => {
     if (streamTimerRef.current) {
       clearTimeout(streamTimerRef.current);
@@ -259,348 +216,160 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     }
     streamBufferRef.current = '';
   }, []);
-  // Load permission mode for the current session
-  useEffect(() => {
-    if (selectedSession?.id) {
-      const savedMode = localStorage.getItem(`permissionMode-${selectedSession.id}`);
-      if (savedMode) {
-        setPermissionMode(savedMode);
-      } else {
-        setPermissionMode('default');
-      }
-    }
-  }, [selectedSession?.id]);
 
-  // When the selected session changes, restore UI state if the session has pending permission requests.
-  // We keep permission requests for all sessions stored so users can see them when switching.
-  useEffect(() => {
-    const currentViewSessionId = selectedSession?.id || currentSessionId;
-    const hasPendingRequests = pendingPermissionRequests.some(req =>
-      req.sessionId === currentViewSessionId || (!req.sessionId && !currentViewSessionId)
-    );
-    if (hasPendingRequests) {
-      // Restore "waiting for permission" UI state for this session
-      setIsLoading(true);
-      setCanAbortSession(true);
-      setClaudeStatus({
-        text: 'Waiting for permission',
-        tokens: 0,
-        can_interrupt: true
-      });
-    }
-  }, [selectedSession?.id, currentSessionId]);
+  // Permission handling hook
+  const {
+    handleGrantToolPermission,
+    handlePermissionDecision
+  } = usePermissionHandling({
+    selectedSession,
+    currentSessionId,
+    pendingPermissionRequests,
+    isLoading,
+    provider,
+    sendMessage,
+    setPermissionMode,
+    setPendingPermissionRequests,
+    setIsLoading,
+    setCanAbortSession,
+    setClaudeStatus
+  });
 
-  // Handle built-in command actions
+  // Session actions hook
+  const {
+    handleNewSession,
+    handleAbortSession,
+    handleModeSwitch,
+    handleEndSession
+  } = useSessionActions({
+    currentSessionId,
+    selectedSession,
+    processingSessions,
+    isLoading,
+    canAbortSession,
+    provider,
+    permissionMode,
+    sendMessage,
+    onSessionProcessing,
+    setChatMessages,
+    setInput,
+    setIsLoading,
+    setCanAbortSession,
+    setPermissionMode,
+    setClaudeStatus
+  });
 
+  // Session loader hook
+  useSessionLoader({
+    selectedSession,
+    selectedProject,
+    currentSessionId,
+    ws,
+    sendMessage,
+    loadCursorSessionMessages,
+    loadSessionMessages,
+    convertSessionMessages,
+    resetStreamingState,
+    hasInitialLoadRef,
+    loadingTargetSessionIdRef,
+    isLoadingSessionRef,
+    isSystemSessionChangeRef,
+    messagesOffsetRef,
+    pendingViewSessionRef,
+    setChatMessages,
+    setSessionMessages,
+    setClaudeStatus,
+    setCanAbortSession,
+    setIsLoading,
+    setMessagesOffset,
+    setHasMoreMessages,
+    setTotalMessages,
+    setTokenBudget,
+    setCurrentSessionId,
+    setIsSystemSessionChange
+  });
 
-  // Memoized diff calculation to prevent recalculating on every render
-  const createDiff = useMemo(() => {
-    const cache = new Map();
-    return (oldStr, newStr) => {
-      const key = `${oldStr.length}-${newStr.length}-${oldStr.slice(0, 50)}`;
-      if (cache.has(key)) {
-        return cache.get(key);
-      }
-      
-      const result = calculateDiff(oldStr, newStr);
-      cache.set(key, result);
-      if (cache.size > 100) {
-        const firstKey = cache.keys().next().value;
-        cache.delete(firstKey);
-      }
-      return result;
-    };
-  }, []);
+  // External message updates hook
+  useExternalMessageUpdates({
+    externalMessageUpdate,
+    selectedSession,
+    selectedProject,
+    loadCursorSessionMessages,
+    loadSessionMessages,
+    convertSessionMessages,
+    loadingTargetSessionIdRef,
+    messagesOffsetRef,
+    autoScrollToBottom,
+    isNearBottom,
+    scrollToBottom,
+    setChatMessages,
+    setSessionMessages
+  });
 
-  // Note: Token budgets are not saved to JSONL files, only sent via WebSocket
-  // So we don't try to extract them from loaded sessionMessages
+  // Message processor hook
+  useMessageProcessor({
+    messages,
+    currentSessionId,
+    selectedSession,
+    processingSessions,
+    isLoading,
+    pendingViewSessionRef,
+    isSystemSessionChangeRef,
+    provider,
+    selectedProject,
+    autoScrollToBottom,
+    scrollContainerRef,
+    isNearBottom,
+    scrollToBottom,
+    chatMessages,
+    loadSessionMessages,
+    loadCursorSessionMessages,
+    authenticatedFetch,
+    decodeHtmlEntities,
+    safeJsonParse,
+    streamBufferRef,
+    streamTimerRef,
+    processedMessagesCountRef,
+    setIsLoading,
+    setCanAbortSession,
+    setChatMessages,
+    setPendingPermissionRequests,
+    setCurrentSessionId,
+    setIsSystemSessionChange,
+    setTokenBudget,
+    setStreamingMessage,
+    setStreamingThinking,
+    setClaudeStatus,
+    setShowPermissionBanner,
+    onReplaceTemporarySession,
+    onNavigateToSession,
+    onSessionInactive,
+    onSessionNotProcessing
+  });
 
-  useEffect(() => {
-    // Load session messages when session changes
-    const loadMessages = async () => {
-      if (selectedSession && selectedProject) {
-        const provider = localStorage.getItem('selected-provider') || 'claude';
+  // Scroll effects hook
+  useScrollEffects({
+    scrollContainerRef,
+    chatMessages,
+    selectedSession,
+    selectedProject,
+    autoScrollToBottom,
+    isUserScrolledUp,
+    isLoadingSessionRef,
+    setIsUserScrolledUp,
+    scrollToBottom,
+    handleScroll,
+    navigateUserMessages
+  });
 
-        // Capture the target session ID at the start - this prevents stale updates
-        // when user rapidly switches sessions during async API calls
-        const targetSessionId = selectedSession.id;
-        loadingTargetSessionIdRef.current = targetSessionId;
+  // Textarea effects hook
+  useTextareaEffects({
+    textareaRef,
+    input,
+    setIsTextareaExpanded
+  });
 
-        // Mark that we're loading a session to prevent multiple scroll triggers
-        isLoadingSessionRef.current = true;
-
-        // Only reset state if the session ID actually changed (not initial load)
-        const sessionChanged = currentSessionId !== null && currentSessionId !== selectedSession.id;
-
-        // Check if this is the initial load (component mounted with selectedSession already set)
-        // In this case, currentSessionId === selectedSession.id because of initial state,
-        // but we still need to load messages
-        const isInitialLoad = !hasInitialLoadRef.current && currentSessionId === selectedSession.id;
-
-        if (sessionChanged) {
-          if (!isSystemSessionChangeRef.current) {
-            // Clear any streaming leftovers from the previous session
-            resetStreamingState();
-            pendingViewSessionRef.current = null;
-            setChatMessages([]);
-            setSessionMessages([]);
-            setClaudeStatus(null);
-            setCanAbortSession(false);
-          }
-          // Reset pagination state when switching sessions
-          messagesOffsetRef.current = 0;
-          setMessagesOffset(0);
-          setHasMoreMessages(false);
-          setTotalMessages(0);
-          // Reset token budget when switching sessions
-          // It will update when user sends a message and receives new budget from WebSocket
-          setTokenBudget(null);
-          // Reset loading state when switching sessions (unless the new session is processing)
-          // The restore effect will set it back to true if needed
-          setIsLoading(false);
-
-          // Check if the session is currently processing on the backend
-          if (ws && sendMessage) {
-            sendMessage({
-              type: 'check-session-status',
-              sessionId: selectedSession.id,
-              provider
-            });
-          }
-        } else if (currentSessionId === null) {
-          // Initial load - reset pagination but not token budget
-          messagesOffsetRef.current = 0;
-          setMessagesOffset(0);
-          setHasMoreMessages(false);
-          setTotalMessages(0);
-
-          // Check if the session is currently processing on the backend
-          if (ws && sendMessage) {
-            sendMessage({
-              type: 'check-session-status',
-              sessionId: selectedSession.id,
-              provider
-            });
-          }
-        } else if (!isInitialLoad) {
-          // Session ID is the same and not initial load - skip reloading messages
-          // This prevents losing pagination state when effect re-runs due to other dependency changes
-          isLoadingSessionRef.current = false;
-          return;
-        }
-        // For initial load, continue to load messages below
-
-        // Mark initial load as complete
-        hasInitialLoadRef.current = true;
-
-        // For initial load scenario, also check session status and reset pagination
-        if (isInitialLoad) {
-          messagesOffsetRef.current = 0;
-          setMessagesOffset(0);
-          setHasMoreMessages(false);
-          setTotalMessages(0);
-
-          // Check if the session is currently processing on the backend
-          if (ws && sendMessage) {
-            sendMessage({
-              type: 'check-session-status',
-              sessionId: selectedSession.id,
-              provider
-            });
-          }
-        }
-
-        if (provider === 'cursor') {
-          // For Cursor, set the session ID for resuming
-          setCurrentSessionId(selectedSession.id);
-          sessionStorage.setItem('cursorSessionId', selectedSession.id);
-
-          // Only load messages from SQLite if this is NOT a system-initiated session change
-          // For system-initiated changes, preserve existing messages
-          if (!isSystemSessionChangeRef.current) {
-            // Load historical messages for Cursor session from SQLite
-            const projectPath = selectedProject.fullPath || selectedProject.path;
-            const converted = await loadCursorSessionMessages(projectPath, selectedSession.id);
-
-            // Verify we're still loading the same session - prevents stale updates
-            // when user rapidly switches between sessions during async load
-            if (loadingTargetSessionIdRef.current !== targetSessionId) {
-              console.log('[INFO] Session changed during Cursor message load, discarding stale results');
-              return;
-            }
-
-            setSessionMessages([]);
-            setChatMessages(converted);
-          } else {
-            // Reset both the ref and state after handling system session change
-            isSystemSessionChangeRef.current = false;
-            setIsSystemSessionChange(false);
-          }
-        } else {
-          // For Claude, load messages normally with pagination
-          setCurrentSessionId(selectedSession.id);
-
-          // Only load messages from API if this is a user-initiated session change
-          // For system-initiated changes, preserve existing messages and rely on WebSocket
-          if (!isSystemSessionChangeRef.current) {
-            const messages = await loadSessionMessages(selectedProject.name, selectedSession.id, false, selectedSession.__provider || 'claude');
-
-            // Verify we're still loading the same session - prevents stale updates
-            // when user rapidly switches between sessions during async load
-            if (loadingTargetSessionIdRef.current !== targetSessionId) {
-              console.log('[INFO] Session changed during message load, discarding stale results');
-              return;
-            }
-
-            setSessionMessages(messages);
-            // Directly convert and set chatMessages to ensure they display even when isLoading is true
-            // This is necessary because the useEffect that updates chatMessages skips when isLoading=true
-            // (to prevent duplicates during streaming), but during initial load we need the messages
-            const converted = convertSessionMessages(messages);
-            setChatMessages(converted);
-            // Scroll will be handled by the main scroll useEffect after messages are rendered
-          } else {
-            // Reset both the ref and state after handling system session change
-            isSystemSessionChangeRef.current = false;
-            setIsSystemSessionChange(false);
-          }
-        }
-      } else {
-        // New session view (no selected session)
-        // Two scenarios:
-        // 1. User explicitly navigated to create a new session (should clear UI and reset currentSessionId)
-        // 2. A new session was just created via session-created message (should preserve messages)
-        //
-        // We distinguish these by checking isSystemSessionChangeRef (not state):
-        // - If ref is true, preserve everything (session-created just fired)
-        // - If ref is false AND currentSessionId has a value, user navigated away
-        // Using ref instead of state prevents race condition where state change
-        // triggers useEffect re-run that clears messages prematurely
-
-        if (!isSystemSessionChangeRef.current && currentSessionId) {
-          // User explicitly navigated away from an existing session to create a new one
-          // Reset everything including currentSessionId
-          resetStreamingState();
-          pendingViewSessionRef.current = null;
-          setChatMessages([]);
-          setSessionMessages([]);
-          setClaudeStatus(null);
-          setCanAbortSession(false);
-          setIsLoading(false);
-          setCurrentSessionId(null);
-          sessionStorage.removeItem('cursorSessionId');
-          messagesOffsetRef.current = 0;
-          setMessagesOffset(0);
-          setHasMoreMessages(false);
-          setTotalMessages(0);
-          setTokenBudget(null);
-        } else if (!currentSessionId) {
-          // No existing session - fresh new session view
-          if (!isSystemSessionChangeRef.current) {
-            resetStreamingState();
-            pendingViewSessionRef.current = null;
-            setChatMessages([]);
-            setSessionMessages([]);
-            setClaudeStatus(null);
-            setCanAbortSession(false);
-            setIsLoading(false);
-          }
-          sessionStorage.removeItem('cursorSessionId');
-          messagesOffsetRef.current = 0;
-          setMessagesOffset(0);
-          setHasMoreMessages(false);
-          setTotalMessages(0);
-          setTokenBudget(null);
-        }
-        // Note: When isSystemSessionChangeRef is true AND currentSessionId has a value,
-        // we preserve everything because session-created just set currentSessionId
-        // and messages should remain visible until sidebar refreshes
-        if (isSystemSessionChangeRef.current) {
-          // Reset both the ref and state after handling system session change
-          isSystemSessionChangeRef.current = false;
-          setIsSystemSessionChange(false);
-        }
-      }
-
-      // Mark loading as complete after messages are set
-      // Use setTimeout to ensure state updates and DOM rendering are complete
-      setTimeout(() => {
-        isLoadingSessionRef.current = false;
-      }, 250);
-    };
-
-    loadMessages();
-  // Note: isSystemSessionChange removed from deps - we use isSystemSessionChangeRef instead
-  // to prevent re-runs when the state changes, which could cause message clearing race conditions
-  }, [selectedSession, selectedProject, loadCursorSessionMessages, scrollToBottom, resetStreamingState]);
-
-  // External Message Update Handler: Reload messages when external CLI modifies current session
-  // This triggers when App.jsx detects a JSONL file change for the currently-viewed session
-  // Only reloads if the session is NOT active (respecting Session Protection System)
-  useEffect(() => {
-    if (externalMessageUpdate > 0 && selectedSession && selectedProject) {
-      const reloadExternalMessages = async () => {
-        // Capture target session ID to prevent stale updates
-        const targetSessionId = selectedSession.id;
-
-        try {
-          const provider = localStorage.getItem('selected-provider') || 'claude';
-
-          if (provider === 'cursor') {
-            // Reload Cursor messages from SQLite
-            const projectPath = selectedProject.fullPath || selectedProject.path;
-            const converted = await loadCursorSessionMessages(projectPath, selectedSession.id);
-
-            // Verify session hasn't changed during async load
-            if (loadingTargetSessionIdRef.current !== targetSessionId && loadingTargetSessionIdRef.current !== null) {
-              console.log('[INFO] Session changed during external Cursor reload, discarding stale results');
-              return;
-            }
-
-            setSessionMessages([]);
-            setChatMessages(converted);
-          } else {
-            // For Claude/Codex, check if user has loaded more messages via pagination
-            const currentOffset = messagesOffsetRef.current;
-
-            if (currentOffset > MESSAGES_PER_PAGE) {
-              // User has loaded older messages - skip the reload to preserve their loaded history
-              // This prevents losing all the messages they've scrolled through
-              // The new messages will be loaded when they scroll back to bottom or reload the session
-              console.log('[INFO] Skipping external message reload to preserve pagination state');
-            } else {
-              // User hasn't paginated - safe to reload normally
-              const messages = await loadSessionMessages(selectedProject.name, selectedSession.id, false, selectedSession.__provider || 'claude');
-
-              // Verify session hasn't changed during async load
-              if (loadingTargetSessionIdRef.current !== targetSessionId && loadingTargetSessionIdRef.current !== null) {
-                console.log('[INFO] Session changed during external reload, discarding stale results');
-                return;
-              }
-
-              setSessionMessages(messages);
-              // Also update chatMessages directly to ensure display even when isLoading is true
-              const converted = convertSessionMessages(messages);
-              setChatMessages(converted);
-            }
-
-            // Smart scroll behavior: only auto-scroll if user is near bottom
-            const shouldAutoScroll = autoScrollToBottom && isNearBottom();
-            if (shouldAutoScroll) {
-              setTimeout(() => scrollToBottom(), 200);
-            }
-            // If user scrolled up, preserve their position (they're reading history)
-          }
-        } catch (error) {
-          console.error('Error reloading messages from external update:', error);
-        }
-      };
-
-      reloadExternalMessages();
-    }
-  }, [externalMessageUpdate, selectedSession, selectedProject, loadCursorSessionMessages, loadSessionMessages, isNearBottom, autoScrollToBottom, scrollToBottom]);
-
-  // When the user navigates to a specific session, clear any pending "new session" marker.
+  // When the user navigates to a specific session, clear any pending "new session" marker
   useEffect(() => {
     if (selectedSession?.id) {
       pendingViewSessionRef.current = null;
@@ -608,9 +377,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   }, [selectedSession?.id]);
 
   // Update chatMessages when convertedMessages changes
-  // IMPORTANT: Don't overwrite chatMessages while actively loading/streaming
-  // because WebSocket messages are being added in real-time. This prevents
-  // duplicate messages when both WebSocket and sessionMessages update simultaneously.
   useEffect(() => {
     if (sessionMessages.length > 0 && !isLoading) {
       setChatMessages(convertedMessages);
@@ -633,14 +399,9 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     }
   }, [input, selectedProject]);
 
-  // Note: Chat messages are no longer persisted to localStorage.
-  // They are stored in the file system (JSONL) and loaded via API.
-  // This avoids localStorage quota issues with large message content.
-
-  // Load saved state when project changes (but don't interfere with session loading)
+  // Load saved state when project changes
   useEffect(() => {
     if (selectedProject) {
-      // Always load saved input draft for the project
       const savedInput = safeLocalStorage.getItem(`draft_input_${selectedProject.name}`) || '';
       if (savedInput !== input) {
         setInput(savedInput);
@@ -648,321 +409,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     }
   }, [selectedProject?.name]);
 
-  // Track processing state: notify parent when isLoading becomes true
-  // Note: onSessionNotProcessing is called directly in completion message handlers
-  // This handles both direct session creation (currentSessionId) and
-  // split view session selection (selectedSession?.id)
-  useEffect(() => {
-    const activeSessionId = currentSessionId || selectedSession?.id;
-    if (activeSessionId && isLoading && onSessionProcessing) {
-      onSessionProcessing(activeSessionId);
-    }
-  }, [isLoading, currentSessionId, selectedSession?.id, onSessionProcessing]);
-
-  // Restore processing state when switching to a processing session
-  // This handles both direct session creation (currentSessionId) and
-  // split view session selection (selectedSession?.id)
-  useEffect(() => {
-    // Check both currentSessionId and selectedSession.id for split view support
-    const activeSessionId = currentSessionId || selectedSession?.id;
-
-    if (activeSessionId && processingSessions) {
-      const shouldBeProcessing = processingSessions.has(activeSessionId);
-      if (shouldBeProcessing && !isLoading) {
-        setIsLoading(true);
-        setCanAbortSession(true); // Assume processing sessions can be aborted
-      }
-    }
-  }, [currentSessionId, selectedSession?.id, processingSessions]);
-
-  useEffect(() => {
-    // Handle WebSocket messages - process all new messages since last update
-    // This fixes the issue where batched React state updates would cause messages to be skipped
-    const startIndex = processedMessagesCountRef.current;
-    const newMessages = messages.slice(startIndex);
-
-    if (newMessages.length === 0) {
-      return;
-    }
-
-    // Update the processed count
-    processedMessagesCountRef.current = messages.length;
-
-    // Process each new message
-    for (const latestMessage of newMessages) {
-      const messageData = latestMessage.data?.message || latestMessage.data;
-
-      // Filter messages by session ID to prevent cross-session interference
-      // Skip filtering for global messages that apply to all sessions
-      // session-status is included because it's a response to check-session-status request
-      const globalMessageTypes = ['projects_updated', 'taskmaster-project-updated', 'session-created', 'session-status'];
-      const isGlobalMessage = globalMessageTypes.includes(latestMessage.type);
-      const lifecycleMessageTypes = new Set([
-        'claude-complete',
-        'codex-complete',
-        'cursor-result',
-        'session-aborted',
-        'claude-error',
-        'cursor-error',
-        'codex-error'
-      ]);
-      // Permission messages should be stored for all sessions so users can see them when switching
-      const crossSessionMessageTypes = new Set([
-        'claude-permission-request',
-        'claude-permission-cancelled',
-        'claude-permission-auto-allowed',
-        'claude-permission-auto-denied',
-        'claude-permission-timeout-fallback'
-      ]);
-
-      const isClaudeSystemInit = latestMessage.type === 'claude-response' &&
-        messageData &&
-        messageData.type === 'system' &&
-        messageData.subtype === 'init';
-      const isCursorSystemInit = latestMessage.type === 'cursor-system' &&
-        latestMessage.data &&
-        latestMessage.data.type === 'system' &&
-        latestMessage.data.subtype === 'init';
-
-      const systemInitSessionId = isClaudeSystemInit
-        ? messageData?.session_id
-        : isCursorSystemInit
-          ? latestMessage.data?.session_id
-          : null;
-
-      const activeViewSessionId = selectedSession?.id || currentSessionId || pendingViewSessionRef.current?.sessionId || null;
-      const isSystemInitForView = systemInitSessionId && (!activeViewSessionId || systemInitSessionId === activeViewSessionId);
-      const shouldBypassSessionFilter = isGlobalMessage || isSystemInitForView;
-
-      const isUnscopedError = !latestMessage.sessionId &&
-        pendingViewSessionRef.current &&
-        !pendingViewSessionRef.current.sessionId &&
-        (latestMessage.type === 'claude-error' || latestMessage.type === 'cursor-error' || latestMessage.type === 'codex-error');
-
-      const handleBackgroundLifecycle = (sessionId) => {
-        if (!sessionId) return;
-        if (onSessionInactive) {
-          onSessionInactive(sessionId);
-        }
-        if (onSessionNotProcessing) {
-          onSessionNotProcessing(sessionId);
-        }
-      };
-
-      if (!shouldBypassSessionFilter) {
-        // Allow cross-session messages (like permission requests) to be processed regardless of current view
-        const isCrossSessionMessage = crossSessionMessageTypes.has(latestMessage.type) && latestMessage.sessionId;
-
-        // Permission requests without sessionId can arrive in new sessions before the session ID is captured.
-        // Allow them through when:
-        // 1. We have a pending view (user started a new conversation), OR
-        // 2. We're actively loading (user sent a message to an existing session but session ID hasn't been
-        //    captured yet in the permission request - race condition in canUseTool)
-        const isUnscopedPermissionRequest = !latestMessage.sessionId &&
-          (pendingViewSessionRef.current || isLoading) &&
-          crossSessionMessageTypes.has(latestMessage.type);
-
-        if (!activeViewSessionId) {
-          // No session in view; ignore session-scoped traffic (except cross-session messages).
-          if (latestMessage.sessionId && lifecycleMessageTypes.has(latestMessage.type)) {
-            handleBackgroundLifecycle(latestMessage.sessionId);
-          }
-          if (!isUnscopedError && !isCrossSessionMessage && !isUnscopedPermissionRequest) {
-            return;
-          }
-        }
-        if (!latestMessage.sessionId && !isUnscopedError && !isUnscopedPermissionRequest) {
-          // Drop unscoped messages to prevent cross-session bleed.
-          return;
-        }
-        // Check if this message is for a new session that we should adopt
-        // This handles the case where AI Master creates a session and we need to receive its messages
-        // even if the UI hasn't explicitly selected that session yet.
-        // When no session is currently active in this view, we accept messages from any session
-        // and adopt that session as our current session.
-        const shouldAdoptNewSession = latestMessage.sessionId &&
-          !activeViewSessionId &&  // No session currently selected in this view
-          !currentSessionId;       // No session currently being tracked
-
-        if (latestMessage.sessionId !== activeViewSessionId && !isCrossSessionMessage && !isUnscopedPermissionRequest && !shouldAdoptNewSession) {
-          if (latestMessage.sessionId && lifecycleMessageTypes.has(latestMessage.type)) {
-            handleBackgroundLifecycle(latestMessage.sessionId);
-          }
-          // Message is for a different session, ignore it
-          return;
-        }
-
-        // If we're adopting a new session, set it as our current session
-        // so subsequent messages are accepted
-        if (shouldAdoptNewSession) {
-          console.log('[INFO] Adopting new session:', latestMessage.sessionId);
-          setCurrentSessionId(latestMessage.sessionId);
-        }
-      }
-
-      // Create message handler with all required dependencies
-      const messageHandler = createMessageHandler({
-        setChatMessages,
-        setIsLoading,
-        setCanAbortSession,
-        setPendingPermissionRequests,
-        setCurrentSessionId,
-        setIsSystemSessionChange,
-        setTokenBudget,
-        setStreamingMessage,
-        setStreamingThinking,
-        setClaudeStatus,
-        setShowPermissionBanner,
-        currentSessionId,
-        activeViewSessionId,
-        pendingViewSessionRef,
-        isSystemSessionChangeRef,
-        onReplaceTemporarySession,
-        onProjectsUpdated: undefined, // Not passed from parent, optional in handlers
-        onNavigateToSession,
-        onSessionInactive,
-        onSessionNotProcessing,
-        provider,
-        selectedSession,
-        authenticatedFetch,
-        decodeHtmlEntities,
-        safeJsonParse,
-        streamBufferRef,
-        streamTimerRef,
-        isSystemInitForView,
-        isLoading,
-        autoReloadOnExternal: false, // Default to false, not passed from parent
-        chatMessages,
-        loadSessionMessages,
-        loadCursorSessionMessages,
-        selectedProject,
-        autoScrollToBottom,
-        scrollContainerRef,
-        isNearBottom,
-        scrollToBottom
-      });
-
-      // Handle the message
-      messageHandler(latestMessage);
-    }
-  }, [messages]);
-
-
-  // Show messages - when pagination is active or was used, show all loaded messages
-  // The slice logic is only for non-paginated sessions that have all messages loaded at once
-  const visibleMessages = useMemo(() => {
-    // When pagination is active (hasMoreMessages true) or was used (totalMessages > MESSAGES_PER_PAGE),
-    // show all loaded messages because pagination already controls how many are loaded
-    const usedPagination = totalMessages > MESSAGES_PER_PAGE;
-    if (hasMoreMessages || usedPagination || chatMessages.length <= visibleMessageCount) {
-      return chatMessages;
-    }
-    // Only slice for performance when NOT using pagination and have many messages
-    return chatMessages.slice(-visibleMessageCount);
-  }, [chatMessages, visibleMessageCount, hasMoreMessages, totalMessages]);
-
-  // Capture scroll position before render when auto-scroll is disabled
-  useEffect(() => {
-    if (!autoScrollToBottom && scrollContainerRef.current) {
-      const container = scrollContainerRef.current;
-      scrollPositionRef.current = {
-        height: container.scrollHeight,
-        top: container.scrollTop
-      };
-    }
-  });
-
-  useEffect(() => {
-    // Auto-scroll to bottom when new messages arrive
-    if (scrollContainerRef.current && chatMessages.length > 0) {
-      if (autoScrollToBottom) {
-        // If auto-scroll is enabled, always scroll to bottom unless user has manually scrolled up
-        if (!isUserScrolledUp) {
-          setTimeout(() => scrollToBottom(), 50); // Small delay to ensure DOM is updated
-        }
-      } else {
-        // When auto-scroll is disabled, preserve the visual position
-        const container = scrollContainerRef.current;
-        const prevHeight = scrollPositionRef.current.height;
-        const prevTop = scrollPositionRef.current.top;
-        const newHeight = container.scrollHeight;
-        const heightDiff = newHeight - prevHeight;
-
-        // If content was added above the current view, adjust scroll position
-        if (heightDiff > 0 && prevTop > 0) {
-          container.scrollTop = prevTop + heightDiff;
-        }
-      }
-    }
-  }, [chatMessages.length, isUserScrolledUp, scrollToBottom, autoScrollToBottom]);
-
-  // Scroll to bottom when messages first load after session switch
-  useEffect(() => {
-    if (scrollContainerRef.current && chatMessages.length > 0 && !isLoadingSessionRef.current) {
-      // Only scroll if we're not in the middle of loading a session
-      // This prevents the "double scroll" effect during session switching
-      // Reset scroll state when switching sessions
-      setIsUserScrolledUp(false);
-      setTimeout(() => {
-        scrollToBottom();
-        // After scrolling, the scroll event handler will naturally set isUserScrolledUp based on position
-      }, 200); // Delay to ensure full rendering
-    }
-  }, [selectedSession?.id, selectedProject?.name]); // Only trigger when session/project changes
-
-  // Add scroll event listener to detect user scrolling
-  useEffect(() => {
-    const scrollContainer = scrollContainerRef.current;
-    if (scrollContainer) {
-      scrollContainer.addEventListener('scroll', handleScroll);
-      return () => scrollContainer.removeEventListener('scroll', handleScroll);
-    }
-  }, [handleScroll]);
-
-  // Global keyboard shortcut: Cmd/Ctrl + U to navigate user messages
-  // Cmd/Ctrl + U: go to previous (older) user message
-  // Cmd/Ctrl + Shift + U: go to next (newer) user message
-  useEffect(() => {
-    const handleGlobalKeyDown = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'u') {
-        e.preventDefault();
-        if (e.shiftKey) {
-          // Cmd/Ctrl + Shift + U: go forward (to newer messages)
-          navigateUserMessages('forward');
-        } else {
-          // Cmd/Ctrl + U: go backward (to older messages)
-          navigateUserMessages('backward');
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleGlobalKeyDown);
-    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [navigateUserMessages]);
-
-  // Initial textarea setup - set to 2 rows height
-  useEffect(() => {
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = textareaRef.current.scrollHeight + 'px';
-
-      // Check if initially expanded
-      const lineHeight = parseInt(window.getComputedStyle(textareaRef.current).lineHeight);
-      const isExpanded = textareaRef.current.scrollHeight > lineHeight * 2;
-      setIsTextareaExpanded(isExpanded);
-    }
-  }, []); // Only run once on mount
-
-  // Reset textarea height when input is cleared programmatically
-  useEffect(() => {
-    if (textareaRef.current && !input.trim()) {
-      textareaRef.current.style.height = 'auto';
-      setIsTextareaExpanded(false);
-    }
-  }, [input]);
-
   // Load token usage when session changes for Claude sessions only
-  // (Codex token usage is included in messages response, Cursor doesn't support it)
   useEffect(() => {
     if (!selectedProject || !selectedSession?.id || selectedSession.id.startsWith('new-session-')) {
       setTokenBudget(null);
@@ -979,7 +426,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     // Fetch token usage for Claude sessions
     const fetchInitialTokenUsage = async () => {
       try {
-        // Properly encode project name and session ID for URL
         const encodedProjectName = encodeURIComponent(selectedProject.name);
         const encodedSessionId = encodeURIComponent(selectedSession.id);
         const url = `/api/projects/${encodedProjectName}/sessions/${encodedSessionId}/token-usage`;
@@ -998,96 +444,38 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     fetchInitialTokenUsage();
   }, [selectedSession?.id, selectedSession?.__provider, selectedProject?.path]);
 
+  // Memoized diff calculation to prevent recalculating on every render
+  const createDiff = useMemo(() => {
+    const cache = new Map();
+    return (oldStr, newStr) => {
+      const key = `${oldStr.length}-${newStr.length}-${oldStr.slice(0, 50)}`;
+      if (cache.has(key)) {
+        return cache.get(key);
+      }
+
+      const result = calculateDiff(oldStr, newStr);
+      cache.set(key, result);
+      if (cache.size > 100) {
+        const firstKey = cache.keys().next().value;
+        cache.delete(firstKey);
+      }
+      return result;
+    };
+  }, []);
+
+  // Show messages with pagination support
+  const visibleMessages = useMemo(() => {
+    const usedPagination = totalMessages > MESSAGES_PER_PAGE;
+    if (hasMoreMessages || usedPagination || chatMessages.length <= visibleMessageCount) {
+      return chatMessages;
+    }
+    return chatMessages.slice(-visibleMessageCount);
+  }, [chatMessages, visibleMessageCount, hasMoreMessages, totalMessages]);
+
   // Load earlier messages by increasing the visible message count
   const loadEarlierMessages = useCallback(() => {
     setVisibleMessageCount(prevCount => prevCount + 100);
   }, []);
-
-
-  // Handle granting tool permission - used by MessageComponent for permission error suggestions
-  const handleGrantToolPermission = useCallback((suggestion) => {
-    if (!suggestion || provider !== 'claude') {
-      return { success: false };
-    }
-    // grantClaudeToolPermission is in PermissionBanner, but we need to return a consistent interface
-    // This is used for displaying permission suggestions in error messages
-    const settings = getClaudeSettings();
-    const entry = suggestion.entry;
-    const alreadyAllowed = settings.allowedTools.includes(entry);
-    const nextAllowed = alreadyAllowed ? settings.allowedTools : [...settings.allowedTools, entry];
-    const nextDisallowed = settings.disallowedTools.filter(tool => tool !== entry);
-    const updatedSettings = {
-      ...settings,
-      allowedTools: nextAllowed,
-      disallowedTools: nextDisallowed,
-      lastUpdated: new Date().toISOString()
-    };
-    safeLocalStorage.setItem(CLAUDE_SETTINGS_KEY, JSON.stringify(updatedSettings));
-    return { success: true, alreadyAllowed, updatedSettings };
-  }, [provider]);
-
-  // Send a UI decision back to the server (single or batched request IDs).
-  // This does not validate tool inputs or permissions; the backend enforces rules.
-  // It exists so "Allow & remember" can resolve multiple queued prompts at once.
-  const handlePermissionDecision = useCallback((requestIds, decision) => {
-    const ids = Array.isArray(requestIds) ? requestIds : [requestIds];
-    const validIds = ids.filter(Boolean);
-    if (validIds.length === 0) {
-      return;
-    }
-
-    validIds.forEach((requestId) => {
-      sendMessage({
-        type: 'claude-permission-response',
-        requestId,
-        allow: Boolean(decision?.allow),
-        updatedInput: decision?.updatedInput,
-        message: decision?.message,
-        rememberEntry: decision?.rememberEntry
-      });
-    });
-
-    setPendingPermissionRequests(prev => {
-      const next = prev.filter(req => !validIds.includes(req.requestId));
-      if (next.length === 0) {
-        setClaudeStatus(null);
-      }
-      return next;
-    });
-  }, [sendMessage]);
-
-  const handleNewSession = () => {
-    setChatMessages([]);
-    setInput('');
-    setIsLoading(false);
-    setCanAbortSession(false);
-  };
-  
-  const handleAbortSession = () => {
-    if (currentSessionId && canAbortSession) {
-      sendMessage({
-        type: 'abort-session',
-        sessionId: currentSessionId,
-        provider: provider
-      });
-    }
-  };
-
-  const handleModeSwitch = () => {
-    // Codex doesn't support plan mode
-    const modes = provider === 'codex'
-      ? ['default', 'acceptEdits', 'bypassPermissions']
-      : ['default', 'acceptEdits', 'bypassPermissions', 'plan'];
-    const currentIndex = modes.indexOf(permissionMode);
-    const nextIndex = (currentIndex + 1) % modes.length;
-    const newMode = modes[nextIndex];
-    setPermissionMode(newMode);
-
-    // Save mode for this session
-    if (selectedSession?.id) {
-      localStorage.setItem(`permissionMode-${selectedSession.id}`, newMode);
-    }
-  };
 
   // Don't render if no project is selected
   if (!selectedProject) {
@@ -1111,7 +499,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       </style>
       <div className="h-full flex flex-col">
         {/* Messages Area - Scrollable Middle Section */}
-      <div 
+      <div
         ref={scrollContainerRef}
         onWheel={handleScroll}
         onTouchMove={handleScroll}
@@ -1247,19 +635,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
                     }
                   }}
                   slashCommands={slashCommands}
-                  onEndSession={() => {
-                    const sessionId = currentSessionId || selectedSession?.id;
-                    if (sessionId) {
-                      sendMessage({
-                        type: 'abort-session',
-                        sessionId,
-                        provider
-                      });
-                      setCanAbortSession(false);
-                      setIsLoading(false);
-                      setClaudeStatus(null);
-                    }
-                  }}
+                  onEndSession={handleEndSession}
                 />
               )}
               </div>
@@ -1326,6 +702,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           input={input}
           setInput={setInput}
           isLoading={isLoading}
+          setIsLoading={setIsLoading}
           provider={provider}
           sendMessage={sendMessage}
           onSessionActive={onSessionActive}
