@@ -25,7 +25,7 @@ export class LoginPage {
   async loginAndWaitForRedirect(username, password) {
     await this.login(username, password);
     // Wait for navigation to main page
-    await this.page.waitForURL('**/main', { timeout: waitTimes.medium });
+    await this.page.waitForURL('**/', { timeout: waitTimes.medium });
   }
 
   async expectLoginError() {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { MessageSquare } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -9,8 +9,16 @@ const LoginForm = () => {
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const usernameInputRef = useRef(null);
 
   const { login } = useAuth();
+
+  // Auto-focus username input on mount
+  useEffect(() => {
+    if (usernameInputRef.current) {
+      usernameInputRef.current.focus();
+    }
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -50,7 +58,7 @@ const LoginForm = () => {
           </div>
 
           {/* Login Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4" data-testid="login-form">
             <div>
               <label htmlFor="username" className="block text-sm font-medium text-foreground mb-1">
                 {t('login.username')}
@@ -58,12 +66,13 @@ const LoginForm = () => {
               <input
                 type="text"
                 id="username"
+                ref={usernameInputRef}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 className="w-full px-3 py-2 border border-border rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 placeholder={t('login.placeholders.username')}
-                required
                 disabled={isLoading}
+                data-testid="username-input"
               />
             </div>
 
@@ -78,13 +87,13 @@ const LoginForm = () => {
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full px-3 py-2 border border-border rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 placeholder={t('login.placeholders.password')}
-                required
                 disabled={isLoading}
+                data-testid="password-input"
               />
             </div>
 
             {error && (
-              <div className="p-3 bg-red-100 dark:bg-red-900/20 border border-red-300 dark:border-red-800 rounded-md">
+              <div className="p-3 bg-red-100 dark:bg-red-900/20 border border-red-300 dark:border-red-800 rounded-md" data-testid="login-error">
                 <p className="text-sm text-red-700 dark:text-red-400">{error}</p>
               </div>
             )}
@@ -93,6 +102,7 @@ const LoginForm = () => {
               type="submit"
               disabled={isLoading}
               className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white font-medium py-2 px-4 rounded-md transition-colors duration-200"
+              data-testid="login-button"
             >
               {isLoading ? t('login.loading') : t('login.submit')}
             </button>

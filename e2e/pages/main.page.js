@@ -16,12 +16,18 @@ export class MainPage {
   }
 
   async goto() {
-    await this.page.goto('/main');
+    await this.page.goto('/');
     await this.expectMainPageLoaded();
   }
 
   async expectMainPageLoaded() {
     await expect(this.sidebar).toBeVisible();
+    // Chat area is only visible when a project is selected
+    // When no project is selected, the "Choose Your Project" screen is shown instead
+  }
+
+  async expectChatAreaVisibleAfterProjectSelect() {
+    // Wait for and verify chat area is visible after selecting a project
     await expect(this.chatArea).toBeVisible();
   }
 

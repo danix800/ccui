@@ -581,7 +581,7 @@ function MainContent({
       <div className="flex-1 flex min-h-0 overflow-hidden">
         {/* Main Content */}
         <div className={`flex-1 flex flex-col min-h-0 overflow-hidden ${editingFile ? 'mr-0' : ''} ${editorExpanded ? 'hidden' : ''}`}>
-          <div className={`h-full ${activeTab === 'chat' ? 'block' : 'hidden'}`}>
+          <div data-testid="chat-area" className={`h-full ${activeTab === 'chat' ? 'block' : 'hidden'}`}>
             <ErrorBoundary showDetails={true}>
               <SplitSessionView
               projects={projects}

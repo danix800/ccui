@@ -774,6 +774,7 @@ function Sidebar({
       />
 
       <div
+        data-testid="sidebar"
         className="h-full flex flex-col bg-card md:select-none"
         style={isPWA && isMobile ? { paddingTop: '44px' } : {}}
       >
