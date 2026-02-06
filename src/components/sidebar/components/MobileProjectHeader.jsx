@@ -1,0 +1,208 @@
+import React from 'react';
+import { Brain, FolderOpen, Folder, Check, X, Star, Edit3, Trash2, ChevronDown, ChevronRight, Sparkles } from 'lucide-react';
+import { cn } from '../../../lib/utils';
+import SessionStatusIndicator from '../../SessionStatusIndicator';
+import TaskIndicator from '../../TaskIndicator';
+
+function MobileProjectHeader({
+  project,
+  isExpanded,
+  isSelected,
+  isStarred,
+  isAIMaster,
+  displayName,
+  editingProject,
+  editingName,
+  projectStatus,
+  tasksEnabled,
+  mcpServerStatus,
+  getAllSessions,
+  onToggleProject,
+  onEditingNameChange,
+  onSaveProjectName,
+  onCancelEditing,
+  onToggleStarProject,
+  onDeleteProject,
+  onStartEditing,
+  handleTouchClick,
+  t
+}) {
+  return (
+    <div className="md:hidden">
+      <div
+        className={cn(
+          "p-3 mx-3 my-1 rounded-lg bg-card border border-border/50 active:scale-[0.98] transition-all duration-150",
+          isSelected && "bg-primary/5 border-primary/20",
+          isStarred && !isSelected && "bg-yellow-50/50 dark:bg-yellow-900/5 border-yellow-200/30 dark:border-yellow-800/30"
+        )}
+        onClick={() => onToggleProject(project.name)}
+        onTouchEnd={handleTouchClick(() => onToggleProject(project.name))}
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className={cn(
+              "w-8 h-8 rounded-lg flex items-center justify-center transition-colors",
+              isAIMaster
+                ? "bg-purple-500/10 dark:bg-purple-900/30"
+                : isExpanded ? "bg-primary/10" : "bg-muted"
+            )}>
+              {isAIMaster ? (
+                <Brain className="w-4 h-4 text-purple-500" />
+              ) : isExpanded ? (
+                <FolderOpen className="w-4 h-4 text-primary" />
+              ) : (
+                <Folder className="w-4 h-4 text-muted-foreground" />
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              {editingProject === project.name ? (
+                <input
+                  type="text"
+                  value={editingName}
+                  onChange={(e) => onEditingNameChange(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border-2 border-primary/40 focus:border-primary rounded-lg bg-background text-foreground shadow-sm focus:shadow-md transition-all duration-200 focus:outline-none"
+                  placeholder={t('projects.projectNamePlaceholder')}
+                  autoFocus
+                  autoComplete="off"
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') onSaveProjectName(project.name);
+                    if (e.key === 'Escape') onCancelEditing();
+                  }}
+                  style={{
+                    fontSize: '16px',
+                    WebkitAppearance: 'none',
+                    borderRadius: '8px'
+                  }}
+                />
+              ) : (
+                <>
+                  <div className="flex items-center justify-between min-w-0 flex-1">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <h3 className={cn(
+                        "text-sm font-medium truncate",
+                        isAIMaster ? "text-purple-600 dark:text-purple-400" : "text-foreground"
+                      )}>
+                        {displayName}
+                      </h3>
+                      {isAIMaster && (
+                        <Sparkles className="w-3 h-3 text-purple-400 flex-shrink-0" />
+                      )}
+                      {projectStatus && (
+                        <SessionStatusIndicator status={projectStatus} size="xs" />
+                      )}
+                    </div>
+                    {tasksEnabled && (
+                      <TaskIndicator
+                        status={(() => {
+                          const projectConfigured = project.taskmaster?.hasTaskmaster;
+                          const mcpConfigured = mcpServerStatus?.hasMCPServer && mcpServerStatus?.isConfigured;
+                          if (projectConfigured && mcpConfigured) return 'fully-configured';
+                          if (projectConfigured) return 'taskmaster-only';
+                          if (mcpConfigured) return 'mcp-only';
+                          return 'not-configured';
+                        })()}
+                        size="xs"
+                        className="hidden md:inline-flex flex-shrink-0 ml-2"
+                      />
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {(() => {
+                      const sessionCount = getAllSessions(project).length;
+                      const hasMore = project.sessionMeta?.hasMore !== false;
+                      const count = hasMore && sessionCount >= 5 ? `${sessionCount}+` : sessionCount;
+                      return `${count} session${count === 1 ? '' : 's'}`;
+                    })()}
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-1">
+            {editingProject === project.name ? (
+              <>
+                <button
+                  className="w-8 h-8 rounded-lg bg-green-500 dark:bg-green-600 flex items-center justify-center active:scale-90 transition-all duration-150 shadow-sm active:shadow-none"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSaveProjectName(project.name);
+                  }}
+                >
+                  <Check className="w-4 h-4 text-white" />
+                </button>
+                <button
+                  className="w-8 h-8 rounded-lg bg-gray-500 dark:bg-gray-600 flex items-center justify-center active:scale-90 transition-all duration-150 shadow-sm active:shadow-none"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onCancelEditing();
+                  }}
+                >
+                  <X className="w-4 h-4 text-white" />
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  className={cn(
+                    "w-8 h-8 rounded-lg flex items-center justify-center active:scale-90 transition-all duration-150 border",
+                    isStarred
+                      ? "bg-yellow-500/10 dark:bg-yellow-900/30 border-yellow-200 dark:border-yellow-800"
+                      : "bg-gray-500/10 dark:bg-gray-900/30 border-gray-200 dark:border-gray-800",
+                    isAIMaster && "hidden"
+                  )}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleStarProject(project.name);
+                  }}
+                  onTouchEnd={handleTouchClick(() => onToggleStarProject(project.name))}
+                  title={isStarred ? t('tooltips.removeFromFavorites') : t('tooltips.addToFavorites')}
+                >
+                  <Star className={cn(
+                    "w-4 h-4 transition-colors",
+                    isStarred
+                      ? "text-yellow-600 dark:text-yellow-400 fill-current"
+                      : "text-gray-600 dark:text-gray-400"
+                  )} />
+                </button>
+                {!isAIMaster && (
+                <button
+                  className="w-8 h-8 rounded-lg bg-red-500/10 dark:bg-red-900/30 flex items-center justify-center active:scale-90 border border-red-200 dark:border-red-800"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDeleteProject(project);
+                  }}
+                  onTouchEnd={handleTouchClick(() => onDeleteProject(project))}
+                >
+                  <Trash2 className="w-4 h-4 text-red-600 dark:text-red-400" />
+                </button>
+                )}
+                {!isAIMaster && (
+                <button
+                  className="w-8 h-8 rounded-lg bg-primary/10 dark:bg-primary/20 flex items-center justify-center active:scale-90 border border-primary/20 dark:border-primary/30"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onStartEditing(project);
+                  }}
+                  onTouchEnd={handleTouchClick(() => onStartEditing(project))}
+                >
+                  <Edit3 className="w-4 h-4 text-primary" />
+                </button>
+                )}
+                <div className="w-6 h-6 rounded-md bg-muted/30 flex items-center justify-center">
+                  {isExpanded ? (
+                    <ChevronDown className="w-3 h-3 text-muted-foreground" />
+                  ) : (
+                    <ChevronRight className="w-3 h-3 text-muted-foreground" />
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default MobileProjectHeader;
