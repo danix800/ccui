@@ -267,6 +267,29 @@ node nl-tests/tools/visual-diff.js \
 - **手动更新**：UI 有意更改后，手动复制新截图替换基线
 - **版本控制**：基线图片应提交到 git，便于追踪 UI 变化历史
 
+### ⚠️ 视觉回归执行规则（强制）
+
+**即使基线刚创建，也必须运行 visual-diff.js！**
+
+常见错误推理（禁止）：
+- ❌ "既然基线是刚创建的，肯定匹配，不需要比较"
+- ❌ "这是首次运行，跳过视觉回归对比"
+- ❌ "基线和截图是同一文件，比较没意义"
+
+正确做法：
+- ✅ **始终运行 visual-diff.js**，无论基线是否刚创建
+- ✅ 这是验证工具链正常工作的关键步骤
+- ✅ 运行后会生成 `-report.json` 文件，证明对比已执行
+- ✅ 0% 差异也是有效的测试结果，必须记录
+
+**强制执行检查清单**：
+```
+□ 每个基线文件都执行了 visual-diff.js 对比
+□ 每个基线都生成了 reports/[ComponentName]/diff-xxx-report.json
+□ 所有报告文件都记录了差异百分比（包括 0%）
+□ 测试摘要包含视觉回归结果表格
+```
+
 ## 备注
 - [特殊注意事项]
 - [已知的交互问题，如需要使用 JS 方式点击]
@@ -589,4 +612,152 @@ document.querySelector("[role=switch]").getAttribute("aria-checked") === "true"
 - **仅在测试开始和结束时更新**
 - **避免每个测试步骤都更新**
 - **批量更新状态**
+
+---
+
+## ⚠️ 测试报告生成要求（重要）
+
+### 必须生成的报告文件
+
+每个组件测试**必须**生成以下报告：
+
+1. **视觉回归报告**（JSON 格式）
+   - 位置：`nl-tests/reports/[ComponentName]/`
+   - 命名：`diff-[baseline-name]-report.json`
+
+2. **测试摘要报告**（Markdown 格式）
+   - 位置：`nl-tests/reports/[ComponentName]/summary.md`
+
+### 视觉回归报告格式
+
+每次执行 `visual-diff.js` 后会自动生成 `-report.json` 文件。确保：
+- 基线对比命令使用 `--output` 参数指定报告位置
+- 所有基线都要进行对比（不能跳过）
+
+### 测试摘要报告格式
+
+```markdown
+# [ComponentName] 测试报告
+
+## 执行信息
+- 执行时间: [ISO timestamp]
+- 总耗时: [Xm Xs]
+- 会话名称: [session-name]
+
+## 测试结果汇总
+
+| 测试 | 状态 | 耗时 | 备注 |
+|------|------|------|------|
+| Test 1: xxx | ✅/❌ | Xs | - |
+| Test 2: xxx | ✅/❌ | Xs | 使用JS回退 |
+
+## 视觉回归结果
+
+| 基线 | 差异率 | 阈值 | 结果 |
+|------|--------|------|------|
+| light-mode.png | 0% | 5% | ✅ |
+| dark-mode.png | 0.5% | 5% | ✅ |
+
+## 统计
+- 功能测试: X/Y 通过
+- 视觉回归: X/Y 通过
+- 总工具调用: N 次
+- 总截图数: N 张
+
+## 失败详情（如有）
+[失败测试的详细信息和截图路径]
+```
+
+### report_to_master 报告要求
+
+测试完成后**必须**使用 `report_to_master` 工具向 AI Master 报告结果：
+
+```javascript
+// 使用 MCP 工具报告
+report_to_master({
+  from_session_id: "[当前会话ID]",
+  from_project_path: "[项目路径]",
+  type: "task_completed",
+  priority: "normal",
+  summary: "[组件名] 测试完成: X/Y 通过",
+  details: {
+    component: "[ComponentName]",
+    testsTotal: N,
+    testsPassed: N,
+    testsFailed: N,
+    visualRegressionResults: [
+      { baseline: "xxx.png", diffPercent: N, passed: true/false }
+    ],
+    toolCalls: N,
+    screenshots: N,
+    duration: "Xm Xs",
+    failedTests: ["test name if any"],
+    reportPath: "nl-tests/reports/[ComponentName]/summary.md"
+  }
+})
+```
+
+---
+
+## ⚠️ 测试超时与错误处理
+
+### 单个测试超时设置
+
+| 测试类型 | 最大时长 | 说明 |
+|---------|----------|------|
+| 简单验证（无登录） | 60s | 页面打开 + 单次验证 |
+| 需要登录的测试 | 90s | 包含登录流程 |
+| 复杂交互测试 | 120s | 多步骤操作 |
+| 整个组件测试 | 10min | 所有测试用例总和 |
+
+### 超时处理策略
+
+1. **单个测试超时**：
+   - 截图保存当前状态
+   - 记录超时错误
+   - 标记该测试为失败
+   - **继续执行下一个测试**（不要中断整个流程）
+
+2. **整体测试超时**：
+   - 保存已完成测试的结果
+   - 生成部分报告
+   - 向 AI Master 报告超时情况
+
+### 错误恢复策略
+
+当测试遇到错误时：
+
+```
+1. 捕获错误并截图
+2. 尝试关闭当前 agent-browser 会话
+3. 如果是串行执行模式，尝试重新打开会话继续
+4. 如果是独立执行模式，直接开始下一个测试
+5. 记录错误详情到报告
+```
+
+---
+
+## ⚠️ 测试进度日志
+
+### 日志输出格式
+
+在执行测试时，输出以下格式的进度日志：
+
+```
+[HH:MM:SS] 📋 开始测试: [ComponentName]
+[HH:MM:SS] 🔄 Test 1/6: [测试名称] - 开始
+[HH:MM:SS] ✅ Test 1/6: [测试名称] - 通过 (Xs)
+[HH:MM:SS] 🔄 Test 2/6: [测试名称] - 开始
+[HH:MM:SS] ❌ Test 2/6: [测试名称] - 失败: [错误原因]
+[HH:MM:SS] 📸 视觉回归: light-mode.png - 0% 差异 ✅
+[HH:MM:SS] 📊 测试完成: 5/6 通过, 总耗时 3m 20s
+```
+
+### 关键进度点
+
+必须输出日志的节点：
+1. 测试开始（组件名、测试数量）
+2. 每个测试开始/结束（编号、名称、结果）
+3. 视觉回归对比结果
+4. 测试完成（汇总统计）
 
