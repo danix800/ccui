@@ -16,25 +16,14 @@
  * This ensures uninterrupted chat experience by coordinating with App.jsx to pause sidebar updates.
  */
 
-import React, { useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect, memo } from 'react';
-import TodoList from './TodoList';
-import ClaudeLogo from './ClaudeLogo.jsx';
-import CursorLogo from './CursorLogo.jsx';
-import CodexLogo from './CodexLogo.jsx';
-import NextTaskBanner from './NextTaskBanner.jsx';
+import React, { useState, useEffect, useRef, useMemo, useCallback, memo } from 'react';
 import MessageComponent from './chat/MessageComponent';
 import ChatInput from './chat/ChatInput.jsx';
 import PermissionBanner from './chat/PermissionBanner.jsx';
-import ProviderSelector from './chat/ProviderSelector.jsx';
-import { useTasksSettings } from '../contexts/TasksSettingsContext';
 import { useTranslation } from 'react-i18next';
-import LazyImage from './shared/LazyImage.jsx';
 import { createMessageHandler } from '../handlers/messageHandlers';
-import { formatUsageLimitText } from '../utils/messageFormatting';
-import { convertCursorMessages } from '../utils/cursorMessageConverter';
 import { decodeHtmlEntities } from '../utils/htmlUtils';
 import { calculateDiff } from '../utils/diffUtils';
-import { useCommandMenu } from '../hooks/useCommandMenu';
 import { useSessionMessages } from '../hooks/useSessionMessages';
 import { useScrollManagement } from '../hooks/useScrollManagement';
 import { useFileMentions } from '../hooks/useFileMentions';
@@ -42,17 +31,17 @@ import { useProviderState } from '../hooks/useProviderState';
 import { useCommandHandling } from '../hooks/useCommandHandling';
 import { useFileManagement } from '../hooks/useFileManagement';
 import { getClaudePermissionSuggestion } from '../utils/claudePermissions';
-import Markdown from './chat/Markdown.jsx';
-import CopyButton from './shared/CopyButton.jsx';
-import CodeBlock from './chat/CodeBlock.jsx';
-import ImageAttachment from './chat/ImageAttachment.jsx';
 import EmptyStateView from './chat/EmptyStateView.jsx';
-import StatusBar from './chat/StatusBar.jsx';
+import ThinkingIndicator from './chat/ThinkingIndicator.jsx';
+import IdleSessionBar from './chat/IdleSessionBar.jsx';
+import ImagePreviewModal from './chat/ImagePreviewModal.jsx';
+import PaginationIndicators from './chat/PaginationIndicators.jsx';
+import ModeControlsRow from './chat/ModeControlsRow.jsx';
+import StatusBarControls from './chat/StatusBarControls.jsx';
 
 import ClaudeStatus from './ClaudeStatus';
-import TokenUsagePie from './TokenUsagePie';
-import { api, authenticatedFetch } from '../utils/api';
-import ThinkingModeSelector, { thinkingModes } from './ThinkingModeSelector.jsx';
+import { authenticatedFetch } from '../utils/api';
+import { thinkingModes } from './ThinkingModeSelector.jsx';
 
 import { safeJsonParse } from '../lib/utils.js';
 import { safeLocalStorage } from '../utils/storageManager.js';
@@ -73,7 +62,6 @@ const MESSAGES_PER_PAGE = 100;
 //
 // This ensures uninterrupted chat experience by pausing sidebar refreshes during conversations.
 function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, messages, onFileOpen, onInputFocusChange, onSessionActive, onSessionInactive, onSessionProcessing, onSessionNotProcessing, processingSessions, onReplaceTemporarySession, onNavigateToSession, onShowSettings, autoExpandTools, showRawParameters, showThinking, autoScrollToBottom, sendByCtrlEnter, externalMessageUpdate, onTaskClick, onShowAllTasks, panelId, isFocused = true }) {
-  const { tasksEnabled, isTaskMasterInstalled } = useTasksSettings();
   const { t } = useTranslation('chat');
   const [input, setInput] = useState(() => {
     if (typeof window !== 'undefined' && selectedProject) {
@@ -143,11 +131,9 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   // These are not persisted and do not survive a page refresh; introduced so
   // the UI can present pending approvals while the SDK waits.
   const [pendingPermissionRequests, setPendingPermissionRequests] = useState([]);
-  // Moved to ChatInput component:
   const messagesEndRef = useRef(null);
   // Track the number of processed WebSocket messages to handle batched updates
   const processedMessagesCountRef = useRef(0);
-  // Moved to ChatInput component, but still needed here for legacy code:
   const textareaRef = useRef(null);
   const inputContainerRef = useRef(null);
   // Use scrollContainerRef from hook
@@ -243,19 +229,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   useEffect(() => {
     imagePathsRef.current = [];
   }, [selectedSession?.id]);
-
-  // Handle Escape key for global image preview modal
-  useEffect(() => {
-    if (globalPreviewImage) {
-      const handleKeyDown = (e) => {
-        if (e.key === 'Escape') {
-          setGlobalPreviewImage(null);
-        }
-      };
-      document.addEventListener('keydown', handleKeyDown);
-      return () => document.removeEventListener('keydown', handleKeyDown);
-    }
-  }, [globalPreviewImage]);
 
   // Get all registered image paths
   const getImagePaths = useCallback(() => {
@@ -1025,8 +998,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     fetchInitialTokenUsage();
   }, [selectedSession?.id, selectedSession?.__provider, selectedProject?.path]);
 
-  // Moved to ChatInput component:
-
   // Load earlier messages by increasing the visible message count
   const loadEarlierMessages = useCallback(() => {
     setVisibleMessageCount(prevCount => prevCount + 100);
@@ -1084,16 +1055,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       return next;
     });
   }, [sendMessage]);
-
-  // Moved to ChatInput component:
-
-  // Moved to ChatInput component:
-
-  // Moved to ChatInput component:
-
-  // Moved to ChatInput component:
-
-
 
   const handleNewSession = () => {
     setChatMessages([]);
@@ -1181,50 +1142,16 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
           />
         ) : (
           <>
-            {/* Loading indicator for older messages */}
-            {isLoadingMoreMessages && (
-              <div className="text-center text-gray-500 dark:text-gray-400 py-3">
-                <div className="flex items-center justify-center space-x-2">
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-400"></div>
-                  <p className="text-sm">{t('session.loading.olderMessages')}</p>
-                </div>
-              </div>
-            )}
+            <PaginationIndicators
+              isLoadingMoreMessages={isLoadingMoreMessages}
+              hasMoreMessages={hasMoreMessages}
+              totalMessages={totalMessages}
+              sessionMessagesCount={sessionMessages.length}
+              chatMessagesCount={chatMessages.length}
+              visibleMessageCount={visibleMessageCount}
+              onLoadEarlierMessages={loadEarlierMessages}
+            />
 
-            {/* Indicator showing there are more messages to load */}
-            {hasMoreMessages && !isLoadingMoreMessages && (
-              <div className="text-center text-gray-500 dark:text-gray-400 text-sm py-2 border-b border-gray-200 dark:border-gray-700">
-                {totalMessages > 0 && (
-                  <span>
-                    {t('session.messages.showingOf', { shown: sessionMessages.length, total: totalMessages })} •
-                    <span className="text-xs">{t('session.messages.scrollToLoad')}</span>
-                  </span>
-                )}
-              </div>
-            )}
-
-            {/* Indicator when pagination completed (all messages loaded) */}
-            {!hasMoreMessages && totalMessages > MESSAGES_PER_PAGE && (
-              <div className="text-center text-gray-500 dark:text-gray-400 text-sm py-2 border-b border-gray-200 dark:border-gray-700">
-                <span>
-                  {t('session.messages.showingOf', { shown: sessionMessages.length, total: totalMessages })}
-                </span>
-              </div>
-            )}
-
-            {/* Legacy message count indicator (for non-paginated view only) */}
-            {!hasMoreMessages && totalMessages <= MESSAGES_PER_PAGE && chatMessages.length > visibleMessageCount && (
-              <div className="text-center text-gray-500 dark:text-gray-400 text-sm py-2 border-b border-gray-200 dark:border-gray-700">
-                {t('session.messages.showingLast', { count: visibleMessageCount, total: chatMessages.length })} •
-                <button
-                  className="ml-1 text-blue-600 hover:text-blue-700 underline"
-                  onClick={loadEarlierMessages}
-                >
-                  {t('session.messages.loadEarlier')}
-                </button>
-              </div>
-            )}
-            
             {visibleMessages.map((message, index) => {
               const prevMessage = index > 0 ? visibleMessages[index - 1] : null;
 
@@ -1250,35 +1177,9 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
             })}
           </>
         )}
-        
-        {isLoading && (
-          <div className="chat-message assistant">
-            <div className="w-full">
-              <div className="flex items-center space-x-3 mb-2">
-                <div className="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm flex-shrink-0 p-1 bg-transparent">
-                  {(localStorage.getItem('selected-provider') || 'claude') === 'cursor' ? (
-                    <CursorLogo className="w-full h-full" />
-                  ) : (localStorage.getItem('selected-provider') || 'claude') === 'codex' ? (
-                    <CodexLogo className="w-full h-full" />
-                  ) : (
-                    <ClaudeLogo className="w-full h-full" />
-                  )}
-                </div>
-                <div className="text-sm font-medium text-gray-900 dark:text-white">{(localStorage.getItem('selected-provider') || 'claude') === 'cursor' ? 'Cursor' : (localStorage.getItem('selected-provider') || 'claude') === 'codex' ? 'Codex' : 'Claude'}</div>
-                {/* Abort button removed - functionality not yet implemented at backend */}
-              </div>
-              <div className="w-full text-sm text-gray-500 dark:text-gray-400 pl-3 sm:pl-0">
-                <div className="flex items-center space-x-1">
-                  <div className="animate-pulse">●</div>
-                  <div className="animate-pulse" style={{ animationDelay: '0.2s' }}>●</div>
-                  <div className="animate-pulse" style={{ animationDelay: '0.4s' }}>●</div>
-                  <span className="ml-2">Thinking...</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-        
+
+        {isLoading && <ThinkingIndicator />}
+
         <div ref={messagesEndRef} />
       </div>
 
@@ -1287,7 +1188,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       <div className={`p-2 sm:p-4 md:p-4 flex-shrink-0 ${
         isInputFocused ? 'pb-2 sm:pb-4 md:pb-6' : 'pb-2 sm:pb-4 md:pb-6'
       }`}>
-    
+
         <div className="flex-1">
               <ClaudeStatus
                 status={claudeStatus}
@@ -1297,56 +1198,15 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
                 showThinking={showThinking}
                 isFocused={isFocused}
               >
-                {/* Permission Mode Button - shown in status bar when loading */}
-                <button
-                  type="button"
-                  onClick={handleModeSwitch}
-                  className={`px-2 py-1 rounded-md text-xs font-medium border transition-all duration-200 ${
-                    permissionMode === 'default'
-                      ? 'bg-gray-600 dark:bg-gray-600 text-white border-gray-500'
-                      : permissionMode === 'acceptEdits'
-                      ? 'bg-green-600 dark:bg-green-700 text-white border-green-500'
-                      : permissionMode === 'bypassPermissions'
-                      ? 'bg-orange-600 dark:bg-orange-700 text-white border-orange-500'
-                      : 'bg-blue-600 dark:bg-blue-700 text-white border-blue-500'
-                  }`}
-                  title={t('input.clickToChangeMode')}
-                >
-                  <div className="flex items-center gap-1.5">
-                    <div className={`w-1.5 h-1.5 rounded-full ${
-                      permissionMode === 'default'
-                        ? 'bg-gray-300'
-                        : permissionMode === 'acceptEdits'
-                        ? 'bg-green-300'
-                        : permissionMode === 'bypassPermissions'
-                        ? 'bg-orange-300'
-                        : 'bg-blue-300'
-                    }`} />
-                    <span>
-                      {permissionMode === 'default' && t('codex.modes.default')}
-                      {permissionMode === 'acceptEdits' && t('codex.modes.acceptEdits')}
-                      {permissionMode === 'bypassPermissions' && t('codex.modes.bypassPermissions')}
-                      {permissionMode === 'plan' && t('codex.modes.plan')}
-                    </span>
-                  </div>
-                </button>
-                {/* Thinking Mode Selector - shown in status bar when loading */}
-                {provider === 'claude' && (
-                  <ThinkingModeSelector
-                    selectedMode={thinkingMode}
-                    onModeChange={setThinkingMode}
-                    className=""
-                  />
-                )}
-                {/* Token usage pie chart - shown in status bar when loading */}
-                <TokenUsagePie
-                  used={tokenBudget?.used || 0}
-                  total={tokenBudget?.total || parseInt(import.meta.env.VITE_CONTEXT_WINDOW) || 160000}
-                />
-                {/* Slash commands button - shown in status bar when loading */}
-                <button
-                  type="button"
-                  onClick={() => {
+                <StatusBarControls
+                  provider={provider}
+                  permissionMode={permissionMode}
+                  onModeSwitch={handleModeSwitch}
+                  thinkingMode={thinkingMode}
+                  onThinkingModeChange={setThinkingMode}
+                  tokenBudget={tokenBudget}
+                  showCommandMenu={showCommandMenu}
+                  onToggleCommandMenu={() => {
                     const isOpening = !showCommandMenu;
                     setShowCommandMenu(isOpening);
                     setCommandQuery('');
@@ -1358,125 +1218,49 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
                       textareaRef.current.focus();
                     }
                   }}
-                  className="relative w-7 h-7 text-gray-300 hover:text-white rounded-full flex items-center justify-center transition-colors"
-                  title={t('input.showAllCommands')}
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
-                  </svg>
-                  {slashCommands.length > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-blue-500 text-white text-xs font-bold rounded-full w-4 h-4 flex items-center justify-center" style={{ fontSize: '9px' }}>
-                      {slashCommands.length}
-                    </span>
-                  )}
-                </button>
+                  slashCommands={slashCommands}
+                  variant="dark"
+                />
               </ClaudeStatus>
               {/* End Session button - shows when session exists but not loading (stuck state) */}
               {!isLoading && (currentSessionId || selectedSession?.id) && chatMessages.length > 0 && (
-                <div className="w-full mb-3 sm:mb-6">
-                  <div className="flex items-center justify-between max-w-4xl mx-auto bg-gray-100 dark:bg-gray-800 rounded-lg px-2.5 py-2 sm:px-4 sm:py-2.5 border border-gray-200 dark:border-gray-700">
-                    <div className="flex items-center gap-2 sm:gap-3 text-sm text-gray-600 dark:text-gray-400">
-                      <span className="w-2 h-2 rounded-full bg-gray-400 dark:bg-gray-500" />
-                      <span>Session idle</span>
-                    </div>
-                    <div className="flex items-center gap-2 sm:gap-3">
-                      {/* Permission Mode Button - shown in idle bar */}
-                      <button
-                        type="button"
-                        onClick={handleModeSwitch}
-                        className={`px-2 py-1 rounded-md text-xs font-medium border transition-all duration-200 ${
-                          permissionMode === 'default'
-                            ? 'bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-500'
-                            : permissionMode === 'acceptEdits'
-                            ? 'bg-green-100 dark:bg-green-800 text-green-700 dark:text-green-200 border-green-300 dark:border-green-600'
-                            : permissionMode === 'bypassPermissions'
-                            ? 'bg-orange-100 dark:bg-orange-800 text-orange-700 dark:text-orange-200 border-orange-300 dark:border-orange-600'
-                            : 'bg-blue-100 dark:bg-blue-800 text-blue-700 dark:text-blue-200 border-blue-300 dark:border-blue-600'
-                        }`}
-                        title={t('input.clickToChangeMode')}
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <div className={`w-1.5 h-1.5 rounded-full ${
-                            permissionMode === 'default'
-                              ? 'bg-gray-500'
-                              : permissionMode === 'acceptEdits'
-                              ? 'bg-green-500'
-                              : permissionMode === 'bypassPermissions'
-                              ? 'bg-orange-500'
-                              : 'bg-blue-500'
-                          }`} />
-                          <span>
-                            {permissionMode === 'default' && t('codex.modes.default')}
-                            {permissionMode === 'acceptEdits' && t('codex.modes.acceptEdits')}
-                            {permissionMode === 'bypassPermissions' && t('codex.modes.bypassPermissions')}
-                            {permissionMode === 'plan' && t('codex.modes.plan')}
-                          </span>
-                        </div>
-                      </button>
-                      {/* Thinking Mode Selector - shown in idle bar */}
-                      {provider === 'claude' && (
-                        <ThinkingModeSelector
-                          selectedMode={thinkingMode}
-                          onModeChange={setThinkingMode}
-                          className=""
-                        />
-                      )}
-                      {/* Token usage pie chart - shown in idle bar */}
-                      <TokenUsagePie
-                        used={tokenBudget?.used || 0}
-                        total={tokenBudget?.total || parseInt(import.meta.env.VITE_CONTEXT_WINDOW) || 160000}
-                      />
-                      {/* Slash commands button - shown in idle bar */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const isOpening = !showCommandMenu;
-                          setShowCommandMenu(isOpening);
-                          setCommandQuery('');
-                          setSelectedCommandIndex(-1);
-                          if (isOpening) {
-                            setFilteredCommands(slashCommands);
-                          }
-                          if (textareaRef.current) {
-                            textareaRef.current.focus();
-                          }
-                        }}
-                        className="relative w-7 h-7 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 rounded-full flex items-center justify-center transition-colors"
-                        title={t('input.showAllCommands')}
-                      >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
-                        </svg>
-                        {slashCommands.length > 0 && (
-                          <span className="absolute -top-1 -right-1 bg-blue-600 text-white text-xs font-bold rounded-full w-4 h-4 flex items-center justify-center" style={{ fontSize: '9px' }}>
-                            {slashCommands.length}
-                          </span>
-                        )}
-                      </button>
-                      <button
-                        onClick={() => {
-                          const sessionId = currentSessionId || selectedSession?.id;
-                          if (sessionId) {
-                            sendMessage({
-                              type: 'abort-session',
-                              sessionId,
-                              provider
-                            });
-                            setCanAbortSession(false);
-                            setIsLoading(false);
-                            setClaudeStatus(null);
-                          }
-                        }}
-                        className="text-xs bg-gray-500 hover:bg-gray-600 active:bg-gray-700 text-white px-2 py-1 sm:px-3 sm:py-1.5 rounded-md transition-colors flex items-center gap-1 sm:gap-1.5 font-medium"
-                      >
-                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                        <span>End Session</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                <IdleSessionBar
+                  currentSessionId={currentSessionId}
+                  selectedSession={selectedSession}
+                  provider={provider}
+                  permissionMode={permissionMode}
+                  onModeSwitch={handleModeSwitch}
+                  thinkingMode={thinkingMode}
+                  onThinkingModeChange={setThinkingMode}
+                  tokenBudget={tokenBudget}
+                  showCommandMenu={showCommandMenu}
+                  onToggleCommandMenu={() => {
+                    const isOpening = !showCommandMenu;
+                    setShowCommandMenu(isOpening);
+                    setCommandQuery('');
+                    setSelectedCommandIndex(-1);
+                    if (isOpening) {
+                      setFilteredCommands(slashCommands);
+                    }
+                    if (textareaRef.current) {
+                      textareaRef.current.focus();
+                    }
+                  }}
+                  slashCommands={slashCommands}
+                  onEndSession={() => {
+                    const sessionId = currentSessionId || selectedSession?.id;
+                    if (sessionId) {
+                      sendMessage({
+                        type: 'abort-session',
+                        sessionId,
+                        provider
+                      });
+                      setCanAbortSession(false);
+                      setIsLoading(false);
+                      setClaudeStatus(null);
+                    }
+                  }}
+                />
               )}
               </div>
         {/* Permission Mode Selector with scroll to bottom button - Above input, clickable for mobile */}
@@ -1493,145 +1277,45 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
 
           {/* Mode selector row - hidden when loading or session is idle (controls shown in status bar) */}
           {!isLoading && !((currentSessionId || selectedSession?.id) && chatMessages.length > 0) && (
-          <div className="flex items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={handleModeSwitch}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-all duration-200 ${
-                permissionMode === 'default'
-                  ? 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-600 hover:bg-gray-200 dark:hover:bg-gray-600'
-                  : permissionMode === 'acceptEdits'
-                  ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300 border-green-300 dark:border-green-600 hover:bg-green-100 dark:hover:bg-green-900/30'
-                  : permissionMode === 'bypassPermissions'
-                  ? 'bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-300 border-orange-300 dark:border-orange-600 hover:bg-orange-100 dark:hover:bg-orange-900/30'
-                  : 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-600 hover:bg-blue-100 dark:hover:bg-blue-900/30'
-              }`}
-              title={t('input.clickToChangeMode')}
-            >
-              <div className="flex items-center gap-2">
-                <div className={`w-2 h-2 rounded-full ${
-                  permissionMode === 'default'
-                    ? 'bg-gray-500'
-                    : permissionMode === 'acceptEdits'
-                    ? 'bg-green-500'
-                    : permissionMode === 'bypassPermissions'
-                    ? 'bg-orange-500'
-                    : 'bg-blue-500'
-                }`} />
-                <span>
-                  {permissionMode === 'default' && t('codex.modes.default')}
-                  {permissionMode === 'acceptEdits' && t('codex.modes.acceptEdits')}
-                  {permissionMode === 'bypassPermissions' && t('codex.modes.bypassPermissions')}
-                  {permissionMode === 'plan' && t('codex.modes.plan')}
-                </span>
-              </div>
-            </button>
-
-              {/* Thinking Mode Selector - shown only when no session */}
-              {provider === 'claude' && (
-                  <ThinkingModeSelector
-                    selectedMode={thinkingMode}
-                    onModeChange={setThinkingMode}
-                    className=""
-                  />
-                )}
-            {/* Token usage pie chart - shown only when no session */}
-            <TokenUsagePie
-              used={tokenBudget?.used || 0}
-              total={tokenBudget?.total || parseInt(import.meta.env.VITE_CONTEXT_WINDOW) || 160000}
-            />
-
-            {/* Slash commands button */}
-            <button
-              type="button"
-              onClick={() => {
+            <ModeControlsRow
+              provider={provider}
+              permissionMode={permissionMode}
+              onModeSwitch={handleModeSwitch}
+              thinkingMode={thinkingMode}
+              onThinkingModeChange={setThinkingMode}
+              tokenBudget={tokenBudget}
+              showCommandMenu={showCommandMenu}
+              onToggleCommandMenu={() => {
                 const isOpening = !showCommandMenu;
                 setShowCommandMenu(isOpening);
                 setCommandQuery('');
                 setSelectedCommandIndex(-1);
-
-                // When opening, ensure all commands are shown
                 if (isOpening) {
                   setFilteredCommands(slashCommands);
                 }
-
                 if (textareaRef.current) {
                   textareaRef.current.focus();
                 }
               }}
-              className="relative w-8 h-8 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 rounded-full flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:ring-offset-gray-800"
-              title={t('input.showAllCommands')}
-            >
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"
-                />
-              </svg>
-              {/* Command count badge */}
-              {slashCommands.length > 0 && (
-                <span
-                  className="absolute -top-1 -right-1 bg-blue-600 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center"
-                  style={{ fontSize: '10px' }}
-                >
-                  {slashCommands.length}
-                </span>
-              )}
-            </button>
-
-            {/* Clear input button - positioned to the right of token pie, only shows when there's input */}
-            {input.trim() && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setInput('');
-                  if (textareaRef.current) {
-                    textareaRef.current.style.height = 'auto';
-                    textareaRef.current.focus();
-                  }
-                  setIsTextareaExpanded(false);
-                }}
-                className="w-8 h-8 bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-full flex items-center justify-center transition-all duration-200 group shadow-sm"
-                title="Clear input"
-              >
-                <svg
-                  className="w-4 h-4 text-gray-600 dark:text-gray-300 group-hover:text-gray-800 dark:group-hover:text-gray-100 transition-colors"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
-              </button>
-            )}
-
-            {/* Scroll to bottom button - positioned next to mode indicator */}
-            {isUserScrolledUp && chatMessages.length > 0 && (
-              <button
-                onClick={scrollToBottom}
-                className="w-8 h-8 bg-blue-600 hover:bg-blue-700 text-white rounded-full shadow-lg flex items-center justify-center transition-all duration-200 hover:scale-105 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:ring-offset-gray-800"
-                title="Scroll to bottom"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-                </svg>
-              </button>
-            )}
-          </div>
+              slashCommands={slashCommands}
+              input={input}
+              onClearInput={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setInput('');
+                if (textareaRef.current) {
+                  textareaRef.current.style.height = 'auto';
+                  textareaRef.current.focus();
+                }
+                setIsTextareaExpanded(false);
+              }}
+              textareaRef={textareaRef}
+              isTextareaExpanded={isTextareaExpanded}
+              setIsTextareaExpanded={setIsTextareaExpanded}
+              isUserScrolledUp={isUserScrolledUp}
+              chatMessagesCount={chatMessages.length}
+              onScrollToBottom={scrollToBottom}
+            />
           )}
         </div>
 
@@ -1668,36 +1352,10 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     </div>
 
     {/* Global image preview modal - unified style with ImageViewer */}
-    {globalPreviewImage && (
-      <div
-        className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
-        onClick={() => setGlobalPreviewImage(null)}
-      >
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-4xl max-h-[90vh] w-full mx-4 overflow-hidden relative" onClick={(e) => e.stopPropagation()}>
-          <div className="flex items-center justify-between p-4 border-b">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white truncate">
-              {globalPreviewImage.alt || 'Image preview'}
-            </h3>
-            <button
-              onClick={() => setGlobalPreviewImage(null)}
-              className="h-8 w-8 p-0 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center justify-center"
-              title="Close (Esc)"
-            >
-              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-          <div className="p-4 flex justify-center items-center bg-gray-50 dark:bg-gray-900 min-h-[400px]">
-            <img
-              src={globalPreviewImage.src}
-              alt={globalPreviewImage.alt || 'Image preview'}
-              className="max-w-full max-h-[70vh] object-contain rounded-lg shadow-md"
-            />
-          </div>
-        </div>
-      </div>
-    )}
+    <ImagePreviewModal
+      image={globalPreviewImage}
+      onClose={() => setGlobalPreviewImage(null)}
+    />
     </>
   );
 }
