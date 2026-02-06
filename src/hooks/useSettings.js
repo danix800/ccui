@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import useLocalStorage from './useLocalStorage';
 
 /**
@@ -33,6 +33,11 @@ export const useSettings = () => {
     setShowSettings(true);
   }, []);
 
+  // Expose globally
+  useEffect(() => {
+    window.openSettings = openSettings;
+  }, [openSettings]);
+
   // Sidebar resize handlers
   const SIDEBAR_MIN_WIDTH = 200;
   const SIDEBAR_MAX_WIDTH = 600;
@@ -60,6 +65,18 @@ export const useSettings = () => {
   const handleResizeDoubleClick = useCallback(() => {
     setSidebarWidth(SIDEBAR_DEFAULT_WIDTH);
   }, [setSidebarWidth]);
+
+  // Add/remove mouse event listeners for resize
+  useEffect(() => {
+    if (isResizing) {
+      window.addEventListener('mousemove', handleResizeMove);
+      window.addEventListener('mouseup', handleResizeEnd);
+      return () => {
+        window.removeEventListener('mousemove', handleResizeMove);
+        window.removeEventListener('mouseup', handleResizeEnd);
+      };
+    }
+  }, [isResizing, handleResizeMove, handleResizeEnd]);
 
   return {
     // Settings UI state

@@ -1,11 +1,11 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 /**
  * Custom hook for managing session state and operations
  * Handles session selection, creation, deletion, and protection system
  */
-export const useSessions = () => {
+export const useSessions = (projects, selectedProject) => {
   const navigate = useNavigate();
   const [selectedSession, setSelectedSession] = useState(null);
 
@@ -167,6 +167,11 @@ export const useSessions = () => {
       }
     }
   }, [selectedSession]);
+
+  // Update selected session when projects change - moved from App.jsx
+  useEffect(() => {
+    updateSelectedSessionFromProject(projects, selectedProject);
+  }, [projects, selectedProject, updateSelectedSessionFromProject]);
 
   return {
     selectedSession,
