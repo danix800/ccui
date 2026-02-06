@@ -1,4 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
+import useMenuPositioning from '../hooks/useMenuPositioning';
+import useKeyboardNavigation from '../hooks/useKeyboardNavigation';
+import { processCommands, namespaceLabels, namespaceIcons } from '../utils/commandGrouper';
 
 /**
  * CommandMenu - Autocomplete dropdown for slash commands
@@ -13,72 +16,10 @@ import React, { useEffect, useRef } from 'react';
  */
 const CommandMenu = ({ commands = [], selectedIndex = -1, onSelect, onClose, position = { top: 0, left: 0 }, isOpen = false, frequentCommands = [] }) => {
   const menuRef = useRef(null);
-  const selectedItemRef = useRef(null);
 
-  // Calculate responsive positioning
-  const getMenuPosition = () => {
-    const isMobile = window.innerWidth < 640;
-    const viewportHeight = window.innerHeight;
-    const menuHeight = 300; // Max height of menu
-
-    if (isMobile) {
-      // On mobile, calculate bottom position dynamically to appear above the input
-      // Use the bottom value which is calculated as: window.innerHeight - textarea.top + spacing
-      const inputBottom = position.bottom || 90; // Use provided bottom or default
-
-      return {
-        position: 'fixed',
-        bottom: `${inputBottom}px`, // Position above the input with spacing already included
-        left: '16px',
-        right: '16px',
-        width: 'auto',
-        maxWidth: 'calc(100vw - 32px)',
-        maxHeight: 'min(50vh, 300px)' // Limit to smaller of 50vh or 300px
-      };
-    }
-
-    // On desktop, use provided position but ensure it stays on screen
-    return {
-      position: 'fixed',
-      top: `${Math.max(16, Math.min(position.top, viewportHeight - 316))}px`,
-      left: `${position.left}px`,
-      width: 'min(400px, calc(100vw - 32px))',
-      maxWidth: 'calc(100vw - 32px)',
-      maxHeight: '300px'
-    };
-  };
-
-  const menuPosition = getMenuPosition();
-
-  // Close menu when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (menuRef.current && !menuRef.current.contains(event.target) && isOpen) {
-        onClose();
-      }
-    };
-
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-      return () => {
-        document.removeEventListener('mousedown', handleClickOutside);
-      };
-    }
-  }, [isOpen, onClose]);
-
-  // Scroll selected item into view
-  useEffect(() => {
-    if (selectedItemRef.current && menuRef.current) {
-      const menuRect = menuRef.current.getBoundingClientRect();
-      const itemRect = selectedItemRef.current.getBoundingClientRect();
-
-      if (itemRect.bottom > menuRect.bottom) {
-        selectedItemRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      } else if (itemRect.top < menuRect.top) {
-        selectedItemRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      }
-    }
-  }, [selectedIndex]);
+  // Use custom hooks for positioning and navigation
+  const { menuPosition } = useMenuPositioning(position, isOpen, onClose, menuRef);
+  const selectedItemRef = useKeyboardNavigation(selectedIndex, menuRef);
 
   if (!isOpen) {
     return null;
@@ -108,50 +49,8 @@ const CommandMenu = ({ commands = [], selectedIndex = -1, onSelect, onClose, pos
     );
   }
 
-  // Add frequent commands as a special group if provided
-  const hasFrequentCommands = frequentCommands.length > 0;
-
-  // Group commands by namespace
-  const groupedCommands = commands.reduce((groups, command) => {
-    const namespace = command.namespace || command.type || 'other';
-    if (!groups[namespace]) {
-      groups[namespace] = [];
-    }
-    groups[namespace].push(command);
-    return groups;
-  }, {});
-
-  // Add frequent commands as a separate group
-  if (hasFrequentCommands) {
-    groupedCommands['frequent'] = frequentCommands;
-  }
-
-  // Order: frequent, builtin, project, user, other
-  const namespaceOrder = hasFrequentCommands
-    ? ['frequent', 'builtin', 'project', 'user', 'other']
-    : ['builtin', 'project', 'user', 'other'];
-  const orderedNamespaces = namespaceOrder.filter(ns => groupedCommands[ns]);
-
-  const namespaceLabels = {
-    frequent: '⭐ Frequently Used',
-    builtin: 'Built-in Commands',
-    project: 'Project Commands',
-    user: 'User Commands',
-    other: 'Other Commands'
-  };
-
-  // Calculate global index for each command
-  let globalIndex = 0;
-  const commandsWithIndex = [];
-  orderedNamespaces.forEach(namespace => {
-    groupedCommands[namespace].forEach(command => {
-      commandsWithIndex.push({
-        ...command,
-        globalIndex: globalIndex++,
-        namespace
-      });
-    });
-  });
+  // Process commands using utility
+  const { groupedCommands, orderedNamespaces, commandsWithIndex, hasFrequentCommands } = processCommands(commands, frequentCommands);
 
   return (
     <div
@@ -229,10 +128,7 @@ const CommandMenu = ({ commands = [], selectedIndex = -1, onSelect, onClose, pos
                         flexShrink: 0
                       }}
                     >
-                      {namespace === 'builtin' && '⚡'}
-                      {namespace === 'project' && '📁'}
-                      {namespace === 'user' && '👤'}
-                      {namespace === 'other' && '📝'}
+                      {namespaceIcons[namespace]}
                     </span>
 
                     {/* Command name */}
