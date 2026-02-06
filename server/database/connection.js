@@ -1,0 +1,221 @@
+import Database from 'better-sqlite3';
+import path from 'path';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
+import { dirname } from 'path';
+import { logger, c } from '../utils/logger.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+// Use DATABASE_PATH environment variable if set, otherwise use default location
+const DB_PATH = process.env.DATABASE_PATH || path.join(__dirname, 'auth.db');
+const INIT_SQL_PATH = path.join(__dirname, 'init.sql');
+
+// Ensure database directory exists if custom path is provided
+if (process.env.DATABASE_PATH) {
+  const dbDir = path.dirname(DB_PATH);
+  try {
+    if (!fs.existsSync(dbDir)) {
+      fs.mkdirSync(dbDir, { recursive: true });
+      console.log(`Created database directory: ${dbDir}`);
+    }
+  } catch (error) {
+    console.error(`Failed to create database directory ${dbDir}:`, error.message);
+    throw error;
+  }
+}
+
+// Create database connection
+const db = new Database(DB_PATH);
+
+// Show app installation path prominently
+const appInstallPath = path.join(__dirname, '../..');
+console.log('');
+console.log(c.dim('═'.repeat(60)));
+console.log(`${c.info('[INFO]')} App Installation: ${c.bright(appInstallPath)}`);
+console.log(`${c.info('[INFO]')} Database: ${c.dim(path.relative(appInstallPath, DB_PATH))}`);
+if (process.env.DATABASE_PATH) {
+  console.log(`       ${c.dim('(Using custom DATABASE_PATH from environment)')}`);
+}
+console.log(c.dim('═'.repeat(60)));
+console.log('');
+
+const runMigrations = () => {
+  try {
+    const tableInfo = db.prepare("PRAGMA table_info(users)").all();
+    const columnNames = tableInfo.map(col => col.name);
+
+    if (!columnNames.includes('git_name')) {
+      console.log('Running migration: Adding git_name column');
+      db.exec('ALTER TABLE users ADD COLUMN git_name TEXT');
+    }
+
+    if (!columnNames.includes('git_email')) {
+      console.log('Running migration: Adding git_email column');
+      db.exec('ALTER TABLE users ADD COLUMN git_email TEXT');
+    }
+
+    if (!columnNames.includes('has_completed_onboarding')) {
+      console.log('Running migration: Adding has_completed_onboarding column');
+      db.exec('ALTER TABLE users ADD COLUMN has_completed_onboarding BOOLEAN DEFAULT 0');
+    }
+
+    // Check if master_messages table exists, create if not
+    const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='master_messages'").all();
+    if (tables.length === 0) {
+      console.log('Running migration: Creating master_messages table');
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS master_messages (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          from_session_id TEXT NOT NULL,
+          from_project_path TEXT NOT NULL,
+          type TEXT NOT NULL,
+          priority TEXT DEFAULT 'normal',
+          summary TEXT NOT NULL,
+          details TEXT,
+          suggested_target TEXT,
+          status TEXT DEFAULT 'pending',
+          handled_by TEXT,
+          handled_at DATETIME,
+          response TEXT,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_master_messages_status ON master_messages(status);
+        CREATE INDEX IF NOT EXISTS idx_master_messages_priority ON master_messages(priority);
+        CREATE INDEX IF NOT EXISTS idx_master_messages_type ON master_messages(type);
+        CREATE INDEX IF NOT EXISTS idx_master_messages_from_session ON master_messages(from_session_id);
+        CREATE INDEX IF NOT EXISTS idx_master_messages_created_at ON master_messages(created_at);
+      `);
+    }
+
+    // Check if orchestration_tasks table exists, create if not
+    const orchTables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='orchestration_tasks'").all();
+    if (orchTables.length === 0) {
+      console.log('Running migration: Creating orchestration_tasks table');
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS orchestration_tasks (
+          id TEXT PRIMARY KEY,
+          parent_id TEXT,
+          title TEXT NOT NULL,
+          description TEXT,
+          status TEXT DEFAULT 'pending',
+          priority TEXT DEFAULT 'normal',
+          assigned_session_id TEXT,
+          assigned_project_path TEXT,
+          phase INTEGER DEFAULT 1,
+          depends_on TEXT,
+          result TEXT,
+          error TEXT,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          started_at DATETIME,
+          completed_at DATETIME,
+          FOREIGN KEY (parent_id) REFERENCES orchestration_tasks(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_orchestration_tasks_status ON orchestration_tasks(status);
+        CREATE INDEX IF NOT EXISTS idx_orchestration_tasks_parent ON orchestration_tasks(parent_id);
+        CREATE INDEX IF NOT EXISTS idx_orchestration_tasks_phase ON orchestration_tasks(phase);
+        CREATE INDEX IF NOT EXISTS idx_orchestration_tasks_session ON orchestration_tasks(assigned_session_id);
+        CREATE INDEX IF NOT EXISTS idx_orchestration_tasks_priority ON orchestration_tasks(priority);
+      `);
+    }
+
+    // Check if session_metadata table exists, create if not
+    const sessionMetaTables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='session_metadata'").all();
+    if (sessionMetaTables.length === 0) {
+      console.log('Running migration: Creating session_metadata table');
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS session_metadata (
+          session_id TEXT PRIMARY KEY,
+          project_path TEXT NOT NULL,
+          permission_policy TEXT,
+          model TEXT,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_session_metadata_project ON session_metadata(project_path);
+      `);
+    }
+
+    // Check if message_index table exists, create if not
+    const messageIndexTables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='message_index'").all();
+    if (messageIndexTables.length === 0) {
+      console.log('Running migration: Creating message_index and FTS tables');
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS message_index (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id TEXT NOT NULL,
+          project_path TEXT NOT NULL,
+          message_id TEXT NOT NULL,
+          role TEXT NOT NULL,
+          content TEXT NOT NULL,
+          tool_calls TEXT,
+          created_at DATETIME NOT NULL,
+          indexed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE(session_id, message_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_message_index_session ON message_index(session_id);
+        CREATE INDEX IF NOT EXISTS idx_message_index_project ON message_index(project_path);
+        CREATE INDEX IF NOT EXISTS idx_message_index_created ON message_index(created_at);
+
+        CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
+          session_id UNINDEXED,
+          project_path UNINDEXED,
+          message_id UNINDEXED,
+          role UNINDEXED,
+          content,
+          tokenize = 'porter'
+        );
+
+        CREATE TRIGGER IF NOT EXISTS message_index_ai AFTER INSERT ON message_index BEGIN
+          INSERT INTO messages_fts(rowid, session_id, project_path, message_id, role, content)
+          VALUES (new.id, new.session_id, new.project_path, new.message_id, new.role, new.content);
+        END;
+
+        CREATE TRIGGER IF NOT EXISTS message_index_ad AFTER DELETE ON message_index BEGIN
+          DELETE FROM messages_fts WHERE rowid = old.id;
+        END;
+
+        CREATE TRIGGER IF NOT EXISTS message_index_au AFTER UPDATE ON message_index BEGIN
+          DELETE FROM messages_fts WHERE rowid = old.id;
+          INSERT INTO messages_fts(rowid, session_id, project_path, message_id, role, content)
+          VALUES (new.id, new.session_id, new.project_path, new.message_id, new.role, new.content);
+        END;
+
+        CREATE TABLE IF NOT EXISTS index_status (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          project_path TEXT NOT NULL,
+          session_id TEXT NOT NULL,
+          last_indexed_at DATETIME,
+          last_message_id TEXT,
+          message_count INTEGER DEFAULT 0,
+          status TEXT DEFAULT 'pending',
+          error TEXT,
+          UNIQUE(project_path, session_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_index_status_project ON index_status(project_path);
+        CREATE INDEX IF NOT EXISTS idx_index_status_status ON index_status(status);
+      `);
+    }
+
+    console.log('Database migrations completed successfully');
+  } catch (error) {
+    console.error('Error running migrations:', error.message);
+    throw error;
+  }
+};
+
+// Initialize database with schema
+const initializeDatabase = async () => {
+  try {
+    const initSQL = fs.readFileSync(INIT_SQL_PATH, 'utf8');
+    db.exec(initSQL);
+    console.log('Database initialized successfully');
+    runMigrations();
+  } catch (error) {
+    console.error('Error initializing database:', error.message);
+    throw error;
+  }
+};
+
+export { db, initializeDatabase, runMigrations };
