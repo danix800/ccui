@@ -19,6 +19,8 @@ import { useMcpServers } from '../hooks/useMcpServers';
 import { useCodexMcp } from '../hooks/useCodexMcp';
 import { useCursorMcp } from '../hooks/useCursorMcp';
 import { useAuthStatus } from '../hooks/useAuthStatus';
+import { useSettingsPersistence } from '../hooks/useSettingsPersistence';
+import { useCodeEditorSettings } from '../hooks/useCodeEditorSettings';
 
 function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }) {
   const { t } = useTranslation('settings');
@@ -40,22 +42,23 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }) {
   const [selectedAgent, setSelectedAgent] = useState('claude');
   const [selectedCategory, setSelectedCategory] = useState('account');
 
-  // Code Editor settings
-  const [codeEditorTheme, setCodeEditorTheme] = useState(() =>
-    localStorage.getItem('codeEditorTheme') || 'dark'
-  );
-  const [codeEditorWordWrap, setCodeEditorWordWrap] = useState(() =>
-    localStorage.getItem('codeEditorWordWrap') === 'true'
-  );
-  const [codeEditorShowMinimap, setCodeEditorShowMinimap] = useState(() =>
-    localStorage.getItem('codeEditorShowMinimap') !== 'false'
-  );
-  const [codeEditorLineNumbers, setCodeEditorLineNumbers] = useState(() =>
-    localStorage.getItem('codeEditorLineNumbers') !== 'false'
-  );
-  const [codeEditorFontSize, setCodeEditorFontSize] = useState(() =>
-    localStorage.getItem('codeEditorFontSize') || '14'
-  );
+  // Code Editor settings (using existing hook)
+  const {
+    isDarkMode: codeEditorThemeIsDark,
+    setIsDarkMode: setCodeEditorThemeIsDark,
+    wordWrap: codeEditorWordWrap,
+    setWordWrap: setCodeEditorWordWrap,
+    minimapEnabled: codeEditorShowMinimap,
+    setMinimapEnabled: setCodeEditorShowMinimap,
+    showLineNumbers: codeEditorLineNumbers,
+    setShowLineNumbers: setCodeEditorLineNumbers,
+    fontSize: codeEditorFontSize,
+    setFontSize: setCodeEditorFontSize
+  } = useCodeEditorSettings();
+
+  // Convert boolean dark mode to theme string for compatibility
+  const codeEditorTheme = codeEditorThemeIsDark ? 'dark' : 'light';
+  const setCodeEditorTheme = (theme) => setCodeEditorThemeIsDark(theme === 'dark');
 
   // Cursor-specific states
   const [cursorAllowedCommands, setCursorAllowedCommands] = useState([]);
@@ -138,16 +141,6 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }) {
     }
   }, [isOpen, initialTab, checkAllAuthStatus]);
 
-  // Persist code editor settings to localStorage
-  useEffect(() => {
-    localStorage.setItem('codeEditorTheme', codeEditorTheme);
-    localStorage.setItem('codeEditorWordWrap', codeEditorWordWrap.toString());
-    localStorage.setItem('codeEditorShowMinimap', codeEditorShowMinimap.toString());
-    localStorage.setItem('codeEditorLineNumbers', codeEditorLineNumbers.toString());
-    localStorage.setItem('codeEditorFontSize', codeEditorFontSize);
-    window.dispatchEvent(new Event('codeEditorSettingsChanged'));
-  }, [codeEditorTheme, codeEditorWordWrap, codeEditorShowMinimap, codeEditorLineNumbers, codeEditorFontSize]);
-
   const loadSettings = async () => {
     try {
       // Load Claude settings from localStorage
@@ -208,39 +201,35 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }) {
     setSaveStatus(null);
 
     try {
-      // Save Claude settings
-      const claudeSettings = {
+      // Prepare settings data
+      const claudeData = {
         allowedTools,
         disallowedTools,
         skipPermissions,
-        projectSortOrder,
-        lastUpdated: new Date().toISOString()
+        projectSortOrder
       };
 
-      // Save Cursor settings
-      const cursorSettings = {
+      const cursorData = {
         allowedCommands: cursorAllowedCommands,
         disallowedCommands: cursorDisallowedCommands,
-        skipPermissions: cursorSkipPermissions,
-        lastUpdated: new Date().toISOString()
+        skipPermissions: cursorSkipPermissions
       };
 
-      // Save Codex settings
-      const codexSettings = {
-        permissionMode: codexPermissionMode,
-        lastUpdated: new Date().toISOString()
+      const codexData = {
+        permissionMode: codexPermissionMode
       };
 
-      // Save to localStorage
-      localStorage.setItem('claude-settings', JSON.stringify(claudeSettings));
-      localStorage.setItem('cursor-tools-settings', JSON.stringify(cursorSettings));
-      localStorage.setItem('codex-settings', JSON.stringify(codexSettings));
+      // Use the persistence hook
+      const success = persistSettings(claudeData, cursorData, codexData);
 
-      setSaveStatus('success');
-
-      setTimeout(() => {
-        onClose();
-      }, 1000);
+      if (success) {
+        setSaveStatus('success');
+        setTimeout(() => {
+          onClose();
+        }, 1000);
+      } else {
+        setSaveStatus('error');
+      }
     } catch (error) {
       console.error('Error saving tool settings:', error);
       setSaveStatus('error');
