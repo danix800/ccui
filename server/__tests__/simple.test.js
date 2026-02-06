@@ -1,4 +1,4 @@
-const request = require('supertest');
+import request from 'supertest';
 
 describe('Simple API Test', () => {
   const BASE_URL = 'http://localhost:3002';

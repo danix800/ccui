@@ -1,5 +1,5 @@
-const request = require('supertest');
-const WebSocket = require('ws');
+import request from 'supertest';
+import WebSocket from 'ws';
 
 // Test configuration
 const TEST_CONFIG = {
@@ -137,4 +137,4 @@ afterAll(async () => {
 // Make utils available to tests
 global.testUtils = testUtils;
 
-module.exports = testUtils;
+export default testUtils;
