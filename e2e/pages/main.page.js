@@ -22,8 +22,20 @@ export class MainPage {
 
   async expectMainPageLoaded() {
     await expect(this.sidebar).toBeVisible();
-    // Chat area is only visible when a project is selected
-    // When no project is selected, the "Choose Your Project" screen is shown instead
+    // Wait for the main loading state to complete
+    await this.waitForLoadingToComplete();
+  }
+
+  async waitForLoadingToComplete() {
+    // Wait for the "Loading Claude Code UI" text to disappear
+    const loadingText = this.page.locator('text=Loading Claude Code UI');
+    if (await loadingText.isVisible()) {
+      await expect(loadingText).not.toBeVisible({ timeout: 30000 });
+    }
+
+    // Also wait for the "Choose Your Project" screen to appear, which indicates loading is done
+    const chooseProjectText = this.page.locator('text=Choose Your Project');
+    await expect(chooseProjectText).toBeVisible({ timeout: 30000 });
   }
 
   async expectChatAreaVisibleAfterProjectSelect() {
@@ -34,6 +46,26 @@ export class MainPage {
   // Project management
   async expectProjectsListVisible() {
     await expect(this.projectsList).toBeVisible();
+  }
+
+  async createTestProject() {
+    // Click the "New Project" button using text content since there's no data-testid
+    const newProjectButton = this.page.locator('text=New Project');
+    await newProjectButton.click();
+
+    // Wait for the project creation modal to appear
+    await this.page.waitForTimeout(1000);
+
+    // Fill in the test-sessions directory path
+    const pathInput = this.page.locator('input[placeholder*="path"], input[placeholder*="directory"]').first();
+    await pathInput.fill('/Users/dingfei/Sources/claudecodeui/.claude-code-ui/test-sessions');
+
+    // Click create or add button
+    const createButton = this.page.locator('button:has-text("Create"), button:has-text("Add")').first();
+    await createButton.click();
+
+    // Wait for project to be added
+    await this.page.waitForTimeout(2000);
   }
 
   async getProjectItems() {
@@ -101,7 +133,8 @@ export class MainPage {
 
   async expectMessageSent(message) {
     const messageItem = this.page.locator(selectors.messageItem, { hasText: message });
-    await expect(messageItem).toBeVisible();
+    // Use .first() to avoid strict mode violation if message appears multiple times
+    await expect(messageItem.first()).toBeVisible();
   }
 
   async waitForResponse() {

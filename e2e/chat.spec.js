@@ -20,25 +20,38 @@ test.describe('Chat Functionality', () => {
     const projectItems = await mainPage.getProjectItems();
     const projectCount = await projectItems.count();
 
-    if (projectCount > 0) {
+    if (projectCount === 0) {
+      // Create a test project if none exists
+      await mainPage.createTestProject();
+      await page.waitForTimeout(waitTimes.medium);
+
+      // Get project items again after creation
+      const newProjectItems = await mainPage.getProjectItems();
+      const newProjectCount = await newProjectItems.count();
+
+      if (newProjectCount > 0) {
+        await newProjectItems.first().click();
+      }
+    } else {
       await projectItems.first().click();
+    }
+
+    await page.waitForTimeout(waitTimes.short);
+    await mainPage.expectSessionsListVisible();
+
+    // Create or select a session
+    const sessionItems = await mainPage.getSessionItems();
+    const sessionCount = await sessionItems.count();
+
+    if (sessionCount === 0) {
+      await mainPage.createNewSession();
+      await page.waitForTimeout(waitTimes.medium);
+    }
+
+    const sessions = await mainPage.getSessionItems();
+    if (await sessions.count() > 0) {
+      await sessions.first().click();
       await page.waitForTimeout(waitTimes.short);
-      await mainPage.expectSessionsListVisible();
-
-      // Create or select a session
-      const sessionItems = await mainPage.getSessionItems();
-      const sessionCount = await sessionItems.count();
-
-      if (sessionCount === 0) {
-        await mainPage.createNewSession();
-        await page.waitForTimeout(waitTimes.medium);
-      }
-
-      const sessions = await mainPage.getSessionItems();
-      if (await sessions.count() > 0) {
-        await sessions.first().click();
-        await page.waitForTimeout(waitTimes.short);
-      }
     }
 
     await mainPage.expectChatAreaVisible();

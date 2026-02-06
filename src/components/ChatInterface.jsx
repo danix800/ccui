@@ -35,22 +35,24 @@ import { convertCursorMessages } from '../utils/cursorMessageConverter';
 import { decodeHtmlEntities } from '../utils/htmlUtils';
 import { calculateDiff } from '../utils/diffUtils';
 import { useCommandMenu } from '../hooks/useCommandMenu';
-import { handleBuiltInCommand } from '../utils/builtInCommands';
 import { useSessionMessages } from '../hooks/useSessionMessages';
 import { useScrollManagement } from '../hooks/useScrollManagement';
 import { useFileMentions } from '../hooks/useFileMentions';
+import { useProviderState } from '../hooks/useProviderState';
+import { useCommandHandling } from '../hooks/useCommandHandling';
+import { useFileManagement } from '../hooks/useFileManagement';
 import { getClaudePermissionSuggestion } from '../utils/claudePermissions';
 import Markdown from './chat/Markdown.jsx';
 import CopyButton from './shared/CopyButton.jsx';
 import CodeBlock from './chat/CodeBlock.jsx';
 import ImageAttachment from './chat/ImageAttachment.jsx';
+import EmptyStateView from './chat/EmptyStateView.jsx';
+import StatusBar from './chat/StatusBar.jsx';
 
 import ClaudeStatus from './ClaudeStatus';
 import TokenUsagePie from './TokenUsagePie';
 import { api, authenticatedFetch } from '../utils/api';
 import ThinkingModeSelector, { thinkingModes } from './ThinkingModeSelector.jsx';
-import Fuse from 'fuse.js';
-import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS } from '../../shared/modelConstants';
 
 import { safeJsonParse } from '../lib/utils.js';
 import { safeLocalStorage } from '../utils/storageManager.js';
@@ -157,8 +159,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   // Track the session that this view expects when starting a brand‑new chat
   // (prevents background sessions from streaming into a different view).
   const pendingViewSessionRef = useRef(null);
-  // Moved to ChatInput component:
-  const commandQueryTimerRef = useRef(null);
   const [cursorPosition, setCursorPosition] = useState(0);
 
   // File mentions hook
@@ -181,39 +181,49 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     setAtSymbolPosition
   } = useFileMentions(input, cursorPosition);
 
-  const [canAbortSession, setCanAbortSession] = useState(false);
   const scrollPositionRef = useRef({ height: 0, top: 0 });
-  // Moved to ChatInput component:
-  const [showCommandMenu, setShowCommandMenu] = useState(false);
-  const [slashCommands, setSlashCommands] = useState([]);
-  const [filteredCommands, setFilteredCommands] = useState([]);
-  // Moved to ChatInput component:
-  const [commandQuery, setCommandQuery] = useState('');
+  const [canAbortSession, setCanAbortSession] = useState(false);
   const [isTextareaExpanded, setIsTextareaExpanded] = useState(false);
-  const [selectedCommandIndex, setSelectedCommandIndex] = useState(-1);
   const [visibleMessageCount, setVisibleMessageCount] = useState(100);
   const [claudeStatus, setClaudeStatus] = useState(null);
   const [thinkingMode, setThinkingMode] = useState('none');
   // Streaming status display (for message handlers)
+  // Use extracted hooks
+  const {
+    provider,
+    cursorModel,
+    claudeModel,
+    codexModel,
+    setProvider,
+    setCursorModel,
+    setClaudeModel,
+    setCodexModel
+  } = useProviderState(selectedSession, setPendingPermissionRequests);
+
+  const {
+    showCommandMenu,
+    slashCommands,
+    filteredCommands,
+    commandQuery,
+    selectedCommandIndex,
+    commandQueryTimerRef,
+    setShowCommandMenu,
+    setSlashCommands,
+    setFilteredCommands,
+    setCommandQuery,
+    setSelectedCommandIndex,
+    executeCommand,
+    selectCommand,
+    toggleCommandMenu
+  } = useCommandHandling(selectedProject, currentSessionId, provider, cursorModel, claudeModel, tokenBudget, input, setInput, setChatMessages, setSessionMessages, onFileOpen, onShowSettings);
+
+  useFileManagement(selectedProject, setFileList);
+
+  // Stream status display (for message handlers)
   const [streamingMessage, setStreamingMessage] = useState('');
   const [streamingThinking, setStreamingThinking] = useState('');
   // Permission banner visibility (for message handlers)
   const [showPermissionBanner, setShowPermissionBanner] = useState(false);
-  const [provider, setProvider] = useState(() => {
-    return localStorage.getItem('selected-provider') || 'claude';
-  });
-  const [cursorModel, setCursorModel] = useState(() => {
-    return localStorage.getItem('cursor-model') || CURSOR_MODELS.DEFAULT;
-  });
-  const [claudeModel, setClaudeModel] = useState(() => {
-    return localStorage.getItem('claude-model') || CLAUDE_MODELS.DEFAULT;
-  });
-  const [codexModel, setCodexModel] = useState(() => {
-    return localStorage.getItem('codex-model') || CODEX_MODELS.DEFAULT;
-  });
-  // Track provider transitions so we only clear approvals when provider truly changes.
-  // This does not sync with the backend; it just prevents UI prompts from disappearing.
-  const lastProviderRef = useRef(provider);
 
   // Helper function to extract all image paths from visible messages in DOM
   // Ref to store image paths as they're rendered
@@ -288,24 +298,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     }
   }, [selectedSession?.id]);
 
-  // When selecting a session from Sidebar, auto-switch provider to match session's origin
-  useEffect(() => {
-    if (selectedSession && selectedSession.__provider && selectedSession.__provider !== provider) {
-      setProvider(selectedSession.__provider);
-      localStorage.setItem('selected-provider', selectedSession.__provider);
-    }
-  }, [selectedSession]);
-
-  // Clear pending permission prompts when switching providers; filter when switching sessions.
-  // This does not preserve prompts across provider changes; it exists to keep the
-  // Claude approval flow intact while preventing prompts from a different provider.
-  useEffect(() => {
-    if (lastProviderRef.current !== provider) {
-      setPendingPermissionRequests([]);
-      lastProviderRef.current = provider;
-    }
-  }, [provider]);
-
   // When the selected session changes, restore UI state if the session has pending permission requests.
   // We keep permission requests for all sessions stored so users can see them when switching.
   useEffect(() => {
@@ -324,169 +316,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       });
     }
   }, [selectedSession?.id, currentSessionId]);
-  
-  // Load Cursor default model from config
-  useEffect(() => {
-    if (provider === 'cursor') {
-      authenticatedFetch('/api/cursor/config')
-      .then(res => res.json())
-      .then(data => {
-        if (data.success && data.config?.model?.modelId) {
-          // Use the model from config directly
-          const modelId = data.config.model.modelId;
-          if (!localStorage.getItem('cursor-model')) {
-            setCursorModel(modelId);
-          }
-        }
-      })
-      .catch(err => console.error('Error loading Cursor config:', err));
-    }
-  }, [provider]);
-
-
-  // Create Fuse instance for fuzzy search
-  const fuse = useMemo(() => {
-    if (!slashCommands.length) return null;
-
-    return new Fuse(slashCommands, {
-      keys: [
-        { name: 'name', weight: 2 },
-        { name: 'description', weight: 1 }
-      ],
-      threshold: 0.4,
-      includeScore: true,
-      minMatchCharLength: 1
-    });
-  }, [slashCommands]);
-
-  // Filter commands based on query
-  useEffect(() => {
-    if (!commandQuery) {
-      setFilteredCommands(slashCommands);
-      return;
-    }
-
-    if (!fuse) {
-      setFilteredCommands([]);
-      return;
-    }
-
-    const results = fuse.search(commandQuery);
-    setFilteredCommands(results.map(result => result.item));
-  }, [commandQuery, slashCommands, fuse]);
-
-  // Execute a command
-  // Wrapper for built-in command handler
-  const handleBuiltInCommandWrapper = useCallback((result) => {
-    handleBuiltInCommand(result, {
-      setChatMessages,
-      setSessionMessages,
-      onFileOpen,
-      onShowSettings
-    });
-  }, [onFileOpen, onShowSettings]);
-
-  // const handleSubmitRef = useRef(null);
-
-  // Handle custom command execution
-  const handleCustomCommand = useCallback(async (result, args) => {
-    const { content, hasBashCommands, hasFileIncludes } = result;
-
-    // Show confirmation for bash commands
-    if (hasBashCommands) {
-      const confirmed = window.confirm(
-        'This command contains bash commands that will be executed. Do you want to proceed?'
-      );
-      if (!confirmed) {
-        setChatMessages(prev => [...prev, {
-          role: 'assistant',
-          content: '❌ Command execution cancelled',
-          timestamp: Date.now()
-        }]);
-        return;
-      }
-    }
-
-    // Set the input to the command content
-    setInput(content);
-
-    // Wait for state to update, then directly call handleSubmit
-    // Moved to ChatInput - need to refactor command handling
-    /*
-    setTimeout(() => {
-      if (handleSubmitRef.current) {
-        // Create a fake event to pass to handleSubmit
-        const fakeEvent = { preventDefault: () => {} };
-        handleSubmitRef.current(fakeEvent);
-      }
-    }, 50);
-    */
-  }, []);
-  const executeCommand = useCallback(async (command) => {
-    if (!command || !selectedProject) return;
-
-    try {
-      // Parse command and arguments from current input
-      const commandMatch = input.match(new RegExp(`${command.name}\\s*(.*)`));
-      const args = commandMatch && commandMatch[1]
-        ? commandMatch[1].trim().split(/\s+/)
-        : [];
-
-      // Prepare context for command execution
-      const context = {
-        projectPath: selectedProject.path,
-        projectName: selectedProject.name,
-        sessionId: currentSessionId,
-        provider,
-        model: provider === 'cursor' ? cursorModel : claudeModel,
-        tokenUsage: tokenBudget
-      };
-
-      // Call the execute endpoint
-      const response = await authenticatedFetch('/api/commands/execute', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          commandName: command.name,
-          commandPath: command.path,
-          args,
-          context
-        })
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to execute command');
-      }
-
-      const result = await response.json();
-
-      // Handle built-in commands
-      if (result.type === 'builtin') {
-        handleBuiltInCommandWrapper(result);
-      } else if (result.type === 'custom') {
-        // Handle custom commands - inject as system message
-        await handleCustomCommand(result, args);
-      }
-
-      // Clear the input after successful execution
-      setInput('');
-      setShowCommandMenu(false);
-      setSlashPosition(-1);
-      setCommandQuery('');
-      setSelectedCommandIndex(-1);
-
-    } catch (error) {
-      console.error('Error executing command:', error);
-      // Show error message to user
-      setChatMessages(prev => [...prev, {
-        role: 'assistant',
-        content: `Error executing command: ${error.message}`,
-        timestamp: Date.now()
-      }]);
-    }
-  }, [input, selectedProject, currentSessionId, provider, cursorModel, tokenBudget]);
 
   // Handle built-in command actions
 
@@ -1045,44 +874,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     }
   }, [messages]);
 
-  // Load file list when project changes
-  useEffect(() => {
-    if (selectedProject) {
-      fetchProjectFiles();
-    }
-  }, [selectedProject]);
-
-  const fetchProjectFiles = async () => {
-    try {
-      const response = await api.getFiles(selectedProject.name);
-      if (response.ok) {
-        const files = await response.json();
-        // Flatten the file tree to get all file paths
-        const flatFiles = flattenFileTree(files);
-        setFileList(flatFiles);
-      }
-    } catch (error) {
-      console.error('Error fetching files:', error);
-    }
-  };
-
-  const flattenFileTree = (files, basePath = '') => {
-    let result = [];
-    for (const file of files) {
-      const fullPath = basePath ? `${basePath}/${file.name}` : file.name;
-      if (file.type === 'directory' && file.children) {
-        result = result.concat(flattenFileTree(file.children, fullPath));
-      } else if (file.type === 'file') {
-        result.push({
-          name: file.name,
-          path: fullPath,
-          relativePath: file.path
-        });
-      }
-    }
-    return result;
-  };
-
 
   // Show messages - when pagination is active or was used, show all loaded messages
   // The slice logic is only for non-paginated sessions that have all messages loaded at once
@@ -1294,36 +1085,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     });
   }, [sendMessage]);
 
-
-  const selectCommand = (command) => {
-    if (!command) return;
-
-    // Prepare the input with command name and any arguments that were already typed
-    const textBeforeSlash = input.slice(0, slashPosition);
-    const textAfterSlash = input.slice(slashPosition);
-    const spaceIndex = textAfterSlash.indexOf(' ');
-    const textAfterQuery = spaceIndex !==-1 ? textAfterSlash.slice(spaceIndex) : '';
-
-    const newInput = textBeforeSlash + command.name + ' ' + textAfterQuery;
-
-    // Update input temporarily so executeCommand can parse arguments
-    setInput(newInput);
-
-    // Hide command menu
-    setShowCommandMenu(false);
-    setSlashPosition(-1);
-    setCommandQuery('');
-    setSelectedCommandIndex(-1);
-
-    // Clear debounce timer
-    if (commandQueryTimerRef.current) {
-      clearTimeout(commandQueryTimerRef.current);
-    }
-
-    // Execute the command (which will load its content and send to Claude)
-    executeCommand(command);
-  };
-
   // Moved to ChatInput component:
 
   // Moved to ChatInput component:
@@ -1403,204 +1164,21 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
             </div>
           </div>
         ) : chatMessages.length === 0 ? (
-          <div className="flex items-center justify-center h-full">
-            {!selectedSession && !currentSessionId && (
-              <div className="text-center px-6 sm:px-4 py-8">
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">{t('providerSelection.title')}</h2>
-                <p className="text-gray-600 dark:text-gray-400 mb-8">
-                  {t('providerSelection.description')}
-                </p>
-                
-                <div className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-8">
-                  {/* Claude Button */}
-                  <button
-                    onClick={() => {
-                      setProvider('claude');
-                      localStorage.setItem('selected-provider', 'claude');
-                      // Focus input after selection
-                      setTimeout(() => textareaRef.current?.focus(), 100);
-                    }}
-                    className={`group relative w-64 h-32 bg-white dark:bg-gray-800 rounded-xl border-2 transition-all duration-200 hover:scale-105 hover:shadow-xl ${
-                      provider === 'claude' 
-                        ? 'border-blue-500 shadow-lg ring-2 ring-blue-500/20' 
-                        : 'border-gray-200 dark:border-gray-700 hover:border-blue-400'
-                    }`}
-                  >
-                    <div className="flex flex-col items-center justify-center h-full gap-3">
-                      <ClaudeLogo className="w-10 h-10" />
-                      <div>
-                        <p className="font-semibold text-gray-900 dark:text-white">Claude Code</p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">{t('providerSelection.providerInfo.anthropic')}</p>
-                      </div>
-                    </div>
-                    {provider === 'claude' && (
-                      <div className="absolute top-2 right-2">
-                        <div className="w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center">
-                          <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                          </svg>
-                        </div>
-                      </div>
-                    )}
-                  </button>
-                  
-                  {/* Cursor Button */}
-                  <button
-                    onClick={() => {
-                      setProvider('cursor');
-                      localStorage.setItem('selected-provider', 'cursor');
-                      // Focus input after selection
-                      setTimeout(() => textareaRef.current?.focus(), 100);
-                    }}
-                    className={`group relative w-64 h-32 bg-white dark:bg-gray-800 rounded-xl border-2 transition-all duration-200 hover:scale-105 hover:shadow-xl ${
-                      provider === 'cursor' 
-                        ? 'border-purple-500 shadow-lg ring-2 ring-purple-500/20' 
-                        : 'border-gray-200 dark:border-gray-700 hover:border-purple-400'
-                    }`}
-                  >
-                    <div className="flex flex-col items-center justify-center h-full gap-3">
-                      <CursorLogo className="w-10 h-10" />
-                      <div>
-                        <p className="font-semibold text-gray-900 dark:text-white">Cursor</p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">{t('providerSelection.providerInfo.cursorEditor')}</p>
-                      </div>
-                    </div>
-                    {provider === 'cursor' && (
-                      <div className="absolute top-2 right-2">
-                        <div className="w-5 h-5 bg-purple-500 rounded-full flex items-center justify-center">
-                          <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                          </svg>
-                        </div>
-                      </div>
-                    )}
-                  </button>
-
-                  {/* Codex Button */}
-                  <button
-                    onClick={() => {
-                      setProvider('codex');
-                      localStorage.setItem('selected-provider', 'codex');
-                      // Focus input after selection
-                      setTimeout(() => textareaRef.current?.focus(), 100);
-                    }}
-                    className={`group relative w-64 h-32 bg-white dark:bg-gray-800 rounded-xl border-2 transition-all duration-200 hover:scale-105 hover:shadow-xl ${
-                      provider === 'codex'
-                        ? 'border-gray-800 dark:border-gray-300 shadow-lg ring-2 ring-gray-800/20 dark:ring-gray-300/20'
-                        : 'border-gray-200 dark:border-gray-700 hover:border-gray-500 dark:hover:border-gray-400'
-                    }`}
-                  >
-                    <div className="flex flex-col items-center justify-center h-full gap-3">
-                      <CodexLogo className="w-10 h-10" />
-                      <div>
-                        <p className="font-semibold text-gray-900 dark:text-white">Codex</p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">{t('providerSelection.providerInfo.openai')}</p>
-                      </div>
-                    </div>
-                    {provider === 'codex' && (
-                      <div className="absolute top-2 right-2">
-                        <div className="w-5 h-5 bg-gray-800 dark:bg-gray-300 rounded-full flex items-center justify-center">
-                          <svg className="w-3 h-3 text-white dark:text-gray-800" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                          </svg>
-                        </div>
-                      </div>
-                    )}
-                  </button>
-                </div>
-
-                {/* Model Selection - Always reserve space to prevent jumping */}
-                <div className={`mb-6 transition-opacity duration-200 ${provider ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    {t('providerSelection.selectModel')}
-                  </label>
-                  {provider === 'claude' ? (
-                    <select
-                      value={claudeModel}
-                      onChange={(e) => {
-                        const newModel = e.target.value;
-                        setClaudeModel(newModel);
-                        localStorage.setItem('claude-model', newModel);
-                      }}
-                      className="pl-4 pr-10 py-2 text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 min-w-[140px]"
-                    >
-                      {CLAUDE_MODELS.OPTIONS.map(({ value, label }) => (
-                        <option key={value} value={value}>{label}</option>
-                      ))}
-                    </select>
-                  ) : provider === 'codex' ? (
-                    <select
-                      value={codexModel}
-                      onChange={(e) => {
-                        const newModel = e.target.value;
-                        setCodexModel(newModel);
-                        localStorage.setItem('codex-model', newModel);
-                      }}
-                      className="pl-4 pr-10 py-2 text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-gray-500 focus:border-gray-500 min-w-[140px]"
-                    >
-                      {CODEX_MODELS.OPTIONS.map(({ value, label }) => (
-                        <option key={value} value={value}>{label}</option>
-                      ))}
-                    </select>
-                  ) : (
-                    <select
-                      value={cursorModel}
-                      onChange={(e) => {
-                        const newModel = e.target.value;
-                        setCursorModel(newModel);
-                        localStorage.setItem('cursor-model', newModel);
-                      }}
-                      className="pl-4 pr-10 py-2 text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 min-w-[140px]"
-                      disabled={provider !== 'cursor'}
-                    >
-                      {CURSOR_MODELS.OPTIONS.map(({ value, label }) => (
-                        <option key={value} value={value}>{label}</option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-                
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {provider === 'claude'
-                    ? t('providerSelection.readyPrompt.claude', { model: claudeModel })
-                    : provider === 'cursor'
-                    ? t('providerSelection.readyPrompt.cursor', { model: cursorModel })
-                    : provider === 'codex'
-                    ? t('providerSelection.readyPrompt.codex', { model: codexModel })
-                    : t('providerSelection.readyPrompt.default')
-                  }
-                </p>
-                
-                {/* Show NextTaskBanner when provider is selected and ready, only if TaskMaster is installed */}
-                {provider && tasksEnabled && isTaskMasterInstalled && (
-                  <div className="mt-4 px-4 sm:px-0">
-                    <NextTaskBanner
-                      onStartTask={() => setInput('Start the next task')}
-                      onShowAllTasks={onShowAllTasks}
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-            {selectedSession && (
-              <div className="text-center text-gray-500 dark:text-gray-400 px-6 sm:px-4">
-                <p className="font-bold text-lg sm:text-xl mb-3">{t('session.continue.title')}</p>
-                <p className="text-sm sm:text-base leading-relaxed">
-                  {t('session.continue.description')}
-                </p>
-                
-                {/* Show NextTaskBanner for existing sessions too, only if TaskMaster is installed */}
-                {tasksEnabled && isTaskMasterInstalled && (
-                  <div className="mt-4 px-4 sm:px-0">
-                    <NextTaskBanner
-                      onStartTask={() => setInput('Start the next task')}
-                      onShowAllTasks={onShowAllTasks}
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+          <EmptyStateView
+            selectedSession={selectedSession}
+            currentSessionId={currentSessionId}
+            provider={provider}
+            setProvider={setProvider}
+            claudeModel={claudeModel}
+            setClaudeModel={setClaudeModel}
+            cursorModel={cursorModel}
+            setCursorModel={setCursorModel}
+            codexModel={codexModel}
+            setCodexModel={setCodexModel}
+            textareaRef={textareaRef}
+            setInput={setInput}
+            onShowAllTasks={onShowAllTasks}
+          />
         ) : (
           <>
             {/* Loading indicator for older messages */}
