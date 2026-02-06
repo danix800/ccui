@@ -255,7 +255,8 @@ export const useProjects = () => {
   // Initialize projects on mount
   useEffect(() => {
     fetchProjects();
-  }, [fetchProjects]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Cleanup loading progress timeout
   useEffect(() => {
@@ -270,7 +271,8 @@ export const useProjects = () => {
   // Expose fetchProjects globally for component access
   useEffect(() => {
     window.refreshProjects = fetchProjects;
-  }, [fetchProjects]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const setLoadingProgressWithTimeout = useCallback((progress) => {
     if (loadingProgressTimeoutRef.current) {
