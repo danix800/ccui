@@ -478,7 +478,6 @@ function handleClaudeComplete(latestMessage, deps) {
   const {
     setIsLoading,
     setCanAbortSession,
-    setSelectedSession,
     currentSessionId,
     authenticatedFetch,
     selectedSession,
@@ -496,12 +495,8 @@ function handleClaudeComplete(latestMessage, deps) {
   setIsLoading(false);
   setCanAbortSession(false);
 
+  // Update hasChanges via API only (selectedSession is a prop, not local state)
   if (completedSessionId && selectedSession?.id === completedSessionId) {
-    setSelectedSession(prev => ({
-      ...prev,
-      hasChanges: false
-    }));
-
     if (authenticatedFetch) {
       authenticatedFetch(`/api/sessions/claude/${completedSessionId}`, {
         method: 'PUT',

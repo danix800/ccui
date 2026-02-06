@@ -40,7 +40,6 @@ export function createMessageHandler(deps) {
  * @property {Function} setPendingPermissionRequests - Set permission requests
  * @property {Function} setCurrentSessionId - Update current session ID
  * @property {Function} setIsSystemSessionChange - Mark system session change
- * @property {Function} setSelectedSession - Update selected session
  * @property {Function} setTokenBudget - Update token budget
  * @property {Function} setStreamingMessage - Update streaming message
  * @property {Function} setStreamingThinking - Update thinking state

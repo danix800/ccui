@@ -1698,7 +1698,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
         setPendingPermissionRequests,
         setCurrentSessionId,
         setIsSystemSessionChange,
-        setSelectedSession,
         setTokenBudget,
         setStreamingMessage,
         setStreamingThinking,
