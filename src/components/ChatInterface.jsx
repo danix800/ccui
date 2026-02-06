@@ -2298,15 +2298,27 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   }, [input, isLoading, selectedProject, attachedImages, currentSessionId, selectedSession, provider, permissionMode, onSessionActive, cursorModel, claudeModel, codexModel, sendMessage, setInput, setAttachedImages, setUploadingImages, setImageErrors, setIsTextareaExpanded, textareaRef, setChatMessages, setIsLoading, setCanAbortSession, setClaudeStatus, setIsUserScrolledUp, scrollToBottom, thinkingMode]);
   */
 
-  // Moved to PermissionBanner component:
-  /*
+  // Handle granting tool permission - used by MessageComponent for permission error suggestions
   const handleGrantToolPermission = useCallback((suggestion) => {
     if (!suggestion || provider !== 'claude') {
       return { success: false };
     }
-    return grantClaudeToolPermission(suggestion.entry);
+    // grantClaudeToolPermission is in PermissionBanner, but we need to return a consistent interface
+    // This is used for displaying permission suggestions in error messages
+    const settings = getClaudeSettings();
+    const entry = suggestion.entry;
+    const alreadyAllowed = settings.allowedTools.includes(entry);
+    const nextAllowed = alreadyAllowed ? settings.allowedTools : [...settings.allowedTools, entry];
+    const nextDisallowed = settings.disallowedTools.filter(tool => tool !== entry);
+    const updatedSettings = {
+      ...settings,
+      allowedTools: nextAllowed,
+      disallowedTools: nextDisallowed,
+      lastUpdated: new Date().toISOString()
+    };
+    safeLocalStorage.setItem(CLAUDE_SETTINGS_KEY, JSON.stringify(updatedSettings));
+    return { success: true, alreadyAllowed, updatedSettings };
   }, [provider]);
-  */
 
   // Send a UI decision back to the server (single or batched request IDs).
   // This does not validate tool inputs or permissions; the backend enforces rules.
