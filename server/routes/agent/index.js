@@ -1,0 +1,17 @@
+import express from 'express';
+import { validateExternalApiKey } from './shared.js';
+import { handleAgentRequest } from './agent-endpoint.js';
+
+const router = express.Router();
+
+/**
+ * POST /api/agent
+ *
+ * Trigger an AI agent (Claude or Cursor) to work on a project.
+ * Supports automatic GitHub branch and pull request creation after successful completion.
+ *
+ * See agent-endpoint.js for detailed documentation of parameters and behavior.
+ */
+router.post('/', validateExternalApiKey, handleAgentRequest);
+
+export default router;
