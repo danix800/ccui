@@ -120,6 +120,9 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }) {
     closeLoginModal
   } = useAuthStatus(projects);
 
+  // Use settings persistence hook
+  const { saveSettings: persistSettings } = useSettingsPersistence();
+
   // Wrapper handlers that pass setSaveStatus
   const handleMcpSubmit = (e) => mcpSubmit(e, setSaveStatus);
   const handleMcpDelete = (serverId, scope) => mcpDelete(serverId, scope, setSaveStatus);
