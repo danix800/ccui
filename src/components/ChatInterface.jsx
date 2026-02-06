@@ -344,30 +344,30 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   // (prevents background sessions from streaming into a different view).
   const pendingViewSessionRef = useRef(null);
   // Moved to ChatInput component:
-  // const commandQueryTimerRef = useRef(null);
+  const commandQueryTimerRef = useRef(null);
   // const [debouncedInput, setDebouncedInput] = useState('');
-  // const [showFileDropdown, setShowFileDropdown] = useState(false);
-  // const [fileList, setFileList] = useState([]);
-  // const [fileMentions, setFileMentions] = useState([]);
-  // const [filteredFiles, setFilteredFiles] = useState([]);
-  // const [selectedFileIndex, setSelectedFileIndex] = useState(-1);
+  const [showFileDropdown, setShowFileDropdown] = useState(false);
+  const [fileList, setFileList] = useState([]);
+  const [fileMentions, setFileMentions] = useState([]);
+  const [filteredFiles, setFilteredFiles] = useState([]);
+  const [selectedFileIndex, setSelectedFileIndex] = useState(-1);
   const [cursorPosition, setCursorPosition] = useState(0);
   // Moved to ChatInput component:
-  // const [atSymbolPosition, setAtSymbolPosition] = useState(-1);
+  const [atSymbolPosition, setAtSymbolPosition] = useState(-1);
   const [canAbortSession, setCanAbortSession] = useState(false);
   const currentUserMessageIndexRef = useRef(-1); // Track current position in user message navigation (use ref to avoid re-renders)
   const isNavigatingRef = useRef(false); // Flag to prevent scroll handler from triggering during programmatic navigation
   const [isUserScrolledUp, setIsUserScrolledUp] = useState(false);
   const scrollPositionRef = useRef({ height: 0, top: 0 });
   // Moved to ChatInput component:
-  // const [showCommandMenu, setShowCommandMenu] = useState(false);
-  // const [slashCommands, setSlashCommands] = useState([]);
-  // const [filteredCommands, setFilteredCommands] = useState([]);
+  const [showCommandMenu, setShowCommandMenu] = useState(false);
+  const [slashCommands, setSlashCommands] = useState([]);
+  const [filteredCommands, setFilteredCommands] = useState([]);
   // Moved to ChatInput component:
-  // const [commandQuery, setCommandQuery] = useState('');
+  const [commandQuery, setCommandQuery] = useState('');
   const [isTextareaExpanded, setIsTextareaExpanded] = useState(false);
   const [tokenBudget, setTokenBudget] = useState(null);
-  // const [selectedCommandIndex, setSelectedCommandIndex] = useState(-1);
+  const [selectedCommandIndex, setSelectedCommandIndex] = useState(-1);
   // const [slashPosition, setSlashPosition] = useState(-1);
   const [visibleMessageCount, setVisibleMessageCount] = useState(100);
   const [claudeStatus, setClaudeStatus] = useState(null);
