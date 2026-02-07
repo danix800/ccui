@@ -1,0 +1,349 @@
+/**
+ * Tool execution and permission handling for Claude SDK
+ * Handles canUseTool callbacks and permission evaluation
+ */
+
+import { evaluator as permissionEvaluator } from '../permission-evaluator.js';
+import { createRequestId } from './utilities.js';
+import { updateSessionStatus } from './session-management.js';
+import {
+  waitForToolApproval,
+  generateFileRequestId,
+  waitForFileBasedApproval,
+  matchesToolPermission
+} from './permission-approval.js';
+
+/**
+ * AI Master orchestration tools that are auto-allowed
+ * These tools allow AI Master to manage sessions without circular permission dependencies
+ */
+const AI_MASTER_ORCHESTRATION_TOOLS = [
+  // Project and session management
+  'mcp__claude-code-ui__list_projects',
+  'mcp__claude-code-ui__add_project',
+  'mcp__claude-code-ui__delete_project',
+  'mcp__claude-code-ui__list_sessions',
+  'mcp__claude-code-ui__get_session_messages',
+  'mcp__claude-code-ui__get_active_sessions',
+  'mcp__claude-code-ui__create_session',
+  'mcp__claude-code-ui__send_message',
+  'mcp__claude-code-ui__abort_session',
+  'mcp__claude-code-ui__delete_session',
+  // Permission management
+  'mcp__claude-code-ui__get_pending_permissions',
+  'mcp__claude-code-ui__respond_to_permission',
+  // Cross-session coordination
+  'mcp__claude-code-ui__report_to_master',
+  'mcp__claude-code-ui__get_pending_reports',
+  'mcp__claude-code-ui__mark_report_handled',
+  'mcp__claude-code-ui__get_message_stats',
+  'mcp__claude-code-ui__set_session_summary',
+  // Task orchestration
+  'mcp__claude-code-ui__create_orchestration_task',
+  'mcp__claude-code-ui__update_orchestration_task',
+  'mcp__claude-code-ui__list_orchestration_tasks',
+  'mcp__claude-code-ui__get_ready_tasks',
+  'mcp__claude-code-ui__get_orchestration_stats',
+  // MCP resource reading (safe read-only operations)
+  'ListMcpResourcesTool',
+  'ReadMcpResourceTool',
+];
+
+/**
+ * Checks if the working directory indicates an AI Master session
+ * @param {string} cwd - Current working directory
+ * @returns {boolean} True if this is an AI Master session
+ */
+export function isAIMasterSession(cwd) {
+  return cwd?.includes('.claude-code-ui/ai-master');
+}
+
+/**
+ * Gets the AI Master orchestration tools list
+ * @returns {string[]} List of tool names
+ */
+export function getAIMasterOrchestrationTools() {
+  return [...AI_MASTER_ORCHESTRATION_TOOLS];
+}
+
+/**
+ * Creates a canUseTool callback for the SDK
+ * This gates tool usage with explicit UI approval when not auto-approved
+ *
+ * @param {Object} params - Parameters for the callback
+ * @param {Object} params.sdkOptions - SDK options containing allowedTools, disallowedTools, permissionMode
+ * @param {Object} params.options - Original query options
+ * @param {Object} params.ws - WebSocket connection for sending messages
+ * @param {Function} params.getSessionId - Function to get current session ID
+ * @returns {Function} canUseTool callback function
+ */
+export function createCanUseToolCallback({ sdkOptions, options, ws, getSessionId }) {
+  return async (toolName, input, context) => {
+    // Debug log to track permission mode
+    console.log(`[canUseTool] Tool: ${toolName}, permissionMode: ${sdkOptions.permissionMode}`);
+
+    // Bypass mode - allow all tools without checking
+    if (sdkOptions.permissionMode === 'bypassPermissions') {
+      console.log(`[canUseTool] BYPASS: ${toolName} - bypassPermissions mode active`);
+      return { behavior: 'allow', updatedInput: input };
+    }
+
+    // Check if tool is in disallowed list
+    const isDisallowed = (sdkOptions.disallowedTools || []).some(entry =>
+      matchesToolPermission(entry, toolName, input)
+    );
+    if (isDisallowed) {
+      return { behavior: 'deny', message: 'Tool disallowed by settings' };
+    }
+
+    // Check if tool is in allowed list
+    const isAllowed = (sdkOptions.allowedTools || []).some(entry =>
+      matchesToolPermission(entry, toolName, input)
+    );
+    if (isAllowed) {
+      return { behavior: 'allow', updatedInput: input };
+    }
+
+    // Auto-evaluate using permission policy (for AI Master sessions)
+    // This allows safe read-only operations without user intervention
+    const permissionPolicy = options.permissionPolicy || { mode: 'manual' };
+    if (permissionPolicy.mode && permissionPolicy.mode !== 'manual') {
+      const evalResult = permissionEvaluator.evaluate(toolName, input, permissionPolicy);
+
+      // Use ws.getSessionId() if available for dynamic session ID lookup
+      const evalSessionId = (ws.getSessionId && typeof ws.getSessionId === 'function')
+        ? ws.getSessionId()
+        : getSessionId();
+
+      if (evalResult.decision === 'allow') {
+        console.log(`[PermissionEval] ALLOW: ${toolName} - ${evalResult.reason}`);
+        ws.send({
+          type: 'claude-permission-auto-allowed',
+          toolName,
+          reason: evalResult.reason,
+          sessionId: evalSessionId
+        });
+        return { behavior: 'allow', updatedInput: input };
+      }
+
+      if (evalResult.decision === 'deny') {
+        console.log(`[PermissionEval] DENY: ${toolName} - ${evalResult.reason}`);
+        ws.send({
+          type: 'claude-permission-auto-denied',
+          toolName,
+          reason: evalResult.reason,
+          sessionId: evalSessionId
+        });
+        return { behavior: 'deny', message: evalResult.reason };
+      }
+
+      // decision === 'ask_user' falls through to the user approval flow below
+      console.log(`[PermissionEval] ASK_USER: ${toolName} - ${evalResult.reason}`);
+    }
+
+    const requestId = createRequestId();
+
+    // Use ws.getSessionId() if available for dynamic session ID lookup
+    // This handles persistent Query reuse where the closure's capturedSessionId may be stale
+    const currentSessionId = (ws.getSessionId && typeof ws.getSessionId === 'function')
+      ? ws.getSessionId()
+      : getSessionId();
+
+    console.log(`[DEBUG] Tool permission request: toolName=${toolName}, sessionId=${currentSessionId}, input=${JSON.stringify(input).slice(0, 100)}`);
+
+    // Update session status to waiting_input
+    if (currentSessionId) {
+      updateSessionStatus(currentSessionId, 'waiting_input');
+    }
+
+    // Ensure toolName is valid and not empty
+    const safeToolName = toolName && typeof toolName === 'string' && toolName.trim()
+      ? toolName.trim()
+      : 'UnknownTool';
+
+    console.log(`[PERMISSION] Requesting permission for tool: "${safeToolName}" (original: "${toolName}")`);
+
+    // Check if file-based permission hook is enabled (for AI Master managed sessions)
+    if (options.enablePermissionHook) {
+      const result = await handleFileBasedPermission({
+        safeToolName,
+        input,
+        currentSessionId,
+        requestId,
+        options,
+        ws,
+        context
+      });
+
+      if (result) {
+        return result;
+      }
+      // Fall through to UI-based approval if file hook times out
+    }
+
+    // UI-based permission approval
+    return handleUIPermission({
+      safeToolName,
+      input,
+      currentSessionId,
+      requestId,
+      sdkOptions,
+      ws,
+      context
+    });
+  };
+}
+
+/**
+ * Handles file-based permission approval (for AI Master managed sessions)
+ * @private
+ */
+async function handleFileBasedPermission({
+  safeToolName,
+  input,
+  currentSessionId,
+  requestId,
+  options,
+  ws,
+  context
+}) {
+  console.log(`[PERMISSION] Using file-based permission hook for: ${safeToolName}`);
+
+  const fileRequestId = generateFileRequestId(currentSessionId, requestId);
+
+  // Notify UI that a permission is pending (for monitoring)
+  ws.send({
+    type: 'claude-permission-request',
+    requestId: fileRequestId,
+    toolName: safeToolName,
+    input,
+    sessionId: currentSessionId,
+    fileBasedHook: true
+  });
+
+  // Wait for file-based decision from AI Master
+  const fileDecision = await waitForFileBasedApproval(
+    fileRequestId,
+    currentSessionId,
+    safeToolName,
+    input,
+    options.cwd,
+    {
+      signal: context?.signal,
+      onCancel: (reason) => {
+        ws.send({
+          type: 'claude-permission-cancelled',
+          requestId: fileRequestId,
+          reason,
+          sessionId: currentSessionId
+        });
+      }
+    }
+  );
+
+  // Restore session status
+  if (currentSessionId) {
+    updateSessionStatus(currentSessionId, 'running');
+  }
+
+  if (!fileDecision) {
+    // Timeout - fall back to normal permission flow
+    console.log(`[PERMISSION] File-based hook timeout, falling back to UI flow`);
+
+    // Cancel the file-based request so UI can remove it from pending list
+    ws.send({
+      type: 'claude-permission-cancelled',
+      requestId: fileRequestId,
+      reason: 'timeout_fallback_to_ui',
+      sessionId: currentSessionId
+    });
+
+    // Send a notification to help users understand what happened
+    ws.send({
+      type: 'claude-permission-timeout-fallback',
+      originalRequestId: fileRequestId,
+      toolName: safeToolName,
+      sessionId: currentSessionId,
+      message: 'AI Master did not respond in time. Please approve manually.'
+    });
+
+    return null; // Fall through to UI-based approval
+  }
+
+  if (fileDecision.cancelled) {
+    return { behavior: 'deny', message: 'Permission request cancelled' };
+  }
+
+  if (fileDecision.allow) {
+    return { behavior: 'allow', updatedInput: fileDecision.updatedInput ?? input };
+  }
+
+  return { behavior: 'deny', message: fileDecision.message ?? 'AI Master denied tool use' };
+}
+
+/**
+ * Handles UI-based permission approval
+ * @private
+ */
+async function handleUIPermission({
+  safeToolName,
+  input,
+  currentSessionId,
+  requestId,
+  sdkOptions,
+  ws,
+  context
+}) {
+  ws.send({
+    type: 'claude-permission-request',
+    requestId,
+    toolName: safeToolName,
+    input,
+    sessionId: currentSessionId
+  });
+
+  // Wait for the UI; if the SDK cancels, notify the UI so it can dismiss the banner.
+  // This does not retry or resurface the prompt; it just reflects the cancellation.
+  const decision = await waitForToolApproval(requestId, {
+    signal: context?.signal,
+    onCancel: (reason) => {
+      ws.send({
+        type: 'claude-permission-cancelled',
+        requestId,
+        reason,
+        sessionId: currentSessionId
+      });
+    }
+  });
+
+  // Restore session status to running after getting response
+  if (currentSessionId) {
+    updateSessionStatus(currentSessionId, 'running');
+  }
+
+  if (!decision) {
+    return { behavior: 'deny', message: 'Permission request timed out' };
+  }
+
+  if (decision.cancelled) {
+    return { behavior: 'deny', message: 'Permission request cancelled' };
+  }
+
+  if (decision.allow) {
+    // rememberEntry only updates this run's in-memory allowlist to prevent
+    // repeated prompts in the same session; persistence is handled by the UI.
+    if (decision.rememberEntry && typeof decision.rememberEntry === 'string') {
+      if (!sdkOptions.allowedTools.includes(decision.rememberEntry)) {
+        sdkOptions.allowedTools.push(decision.rememberEntry);
+      }
+      if (Array.isArray(sdkOptions.disallowedTools)) {
+        sdkOptions.disallowedTools = sdkOptions.disallowedTools.filter(
+          entry => entry !== decision.rememberEntry
+        );
+      }
+    }
+    return { behavior: 'allow', updatedInput: decision.updatedInput ?? input };
+  }
+
+  return { behavior: 'deny', message: decision.message ?? 'User denied tool use' };
+}

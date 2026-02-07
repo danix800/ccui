@@ -10,6 +10,29 @@ export {
   abortClaudeSDKSession
 } from './core.js';
 
+// Tool execution and permission handling
+export {
+  isAIMasterSession,
+  getAIMasterOrchestrationTools,
+  createCanUseToolCallback
+} from './tool-executor.js';
+
+// Message processing loops
+export {
+  runPersistentMessageLoop,
+  runRegularMessageLoop,
+  handleQueryCompletion,
+  handleQueryError
+} from './message-loop.js';
+
+// Stream handling and query creation
+export {
+  createRegularQuery,
+  createPersistentQuerySession,
+  sendCompletionEvent,
+  sendErrorEvent
+} from './stream-handler.js';
+
 // Session management
 export {
   addSession,
