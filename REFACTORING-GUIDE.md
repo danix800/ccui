@@ -1,0 +1,66 @@
+# Refactoring Project Guide
+
+## Project Architecture
+
+This is the refactoring worktree for Claude Code UI. All refactoring work happens here, **NOT in main**.
+
+```
+main (stable, DO NOT TOUCH until refactoring is complete)
+└── .worktrees/refactoring (feature/refactoring branch) ← YOU ARE HERE
+    ├── Sub-worktrees for parallel tasks (if needed)
+    └── All changes merge here first
+```
+
+## Critical Rules
+
+### 1. Main Branch Protection
+- **NEVER** merge to main until the entire refactoring is complete and verified
+- **NEVER** push to main
+- All work stays in `feature/refactoring` branch
+
+### 2. Worktree Usage
+- For parallel tasks that may conflict, create sub-worktrees from `feature/refactoring`
+- For simple independent tasks, work directly in this worktree
+- Sub-worktree changes merge back to `feature/refactoring`, NOT to main
+
+### 3. Session Management
+- Sessions working on refactoring should be created in the **refactoring project**
+- Do NOT create sessions in the main claudecodeui project for refactoring work
+- Each session's working directory should be the refactoring worktree
+
+### 4. Verification Before Merge
+- Run `npm run build` after any significant changes
+- Run tests if available
+- Verify manually if needed
+- Only after verification, consider merging
+
+## Current Phase 1 Tasks
+
+| Task | Branch | Status | Description |
+|------|--------|--------|-------------|
+| sdk-split | feature/sdk-split | Completed | Split server/claude-sdk/core.js |
+| websocket-split | feature/websocket-split | Completed | Split websocket-handler.js |
+| chatinput-split | feature/chatinput-split | Completed | Split ChatInput.jsx into components |
+| hook-consolidation | feature/hook-consolidation | Completed | Reduce hooks from 102 to <50 |
+
+## Merge Order
+
+1. Merge all feature branches into `feature/refactoring`
+2. Resolve any conflicts
+3. Verify build passes
+4. Continue to Phase 2 (or report completion)
+
+## Phase Overview
+
+- **Phase 1**: Split large files, consolidate hooks (Current)
+- **Phase 2**: Backend DDD-lite restructuring
+- **Phase 3**: Frontend feature-based organization
+- **Phase 4**: TypeScript migration (optional, based on decision)
+
+## Final Merge to Main
+
+Only when ALL phases are complete and verified:
+1. Rebase `feature/refactoring` onto latest main
+2. User reviews and approves
+3. Fast-forward merge to main
+4. Clean up worktree and branch
