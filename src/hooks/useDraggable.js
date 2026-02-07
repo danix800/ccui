@@ -1,15 +1,16 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 
 /**
- * useDraggable - 处理元素拖拽逻辑
+ * useDraggable - Handle element drag logic
+ * Consolidated from useDraggable and useResizable
  *
- * @param {Object} initialPosition - 初始位置 {x, y}
- * @param {boolean} isMaximized - 是否最大化状态
- * @param {string} localStorageKey - localStorage 存储键名
- * @returns {Object} 拖拽相关状态和处理函数
+ * @param {Object} initialPosition - Initial position {x, y}
+ * @param {boolean} isMaximized - Whether maximized state
+ * @param {string} localStorageKey - localStorage storage key name
+ * @returns {Object} Drag related state and handlers
  */
 export function useDraggable(initialPosition, isMaximized, localStorageKey) {
-  // 拖拽状态
+  // Drag state
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [position, setPosition] = useState(() => {
@@ -26,53 +27,53 @@ export function useDraggable(initialPosition, isMaximized, localStorageKey) {
     return initialPosition;
   });
 
-  // 保存位置到 localStorage
+  // Save position to localStorage
   useEffect(() => {
     if (!isMaximized && !isDragging && localStorageKey) {
       localStorage.setItem(localStorageKey, JSON.stringify(position));
     }
   }, [position, isMaximized, isDragging, localStorageKey]);
 
-  // 辅助函数：确保位置在视口边界内
+  // Helper function: ensure position within viewport bounds
   const ensureWithinViewport = useCallback((pos, size) => {
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
 
-    // 确保至少有一半的终端宽度和高度在视口内
-    const minVisibleWidth = Math.min(size.width / 2, 300); // 至少一半宽度或300px可见
-    const minVisibleHeight = Math.min(size.height / 2, 200); // 至少一半高度或200px可见
-    const padding = 20; // 边距
+    // Ensure at least half of terminal width and height is visible in viewport
+    const minVisibleWidth = Math.min(size.width / 2, 300); // At least half width or 300px visible
+    const minVisibleHeight = Math.min(size.height / 2, 200); // At least half height or 200px visible
+    const padding = 20; // Margin
 
     let newX = pos.x;
     let newY = pos.y;
 
-    // 确保左边界：窗口不能完全超出左侧（保留部分宽度可拖回）
+    // Ensure left boundary: window cannot completely exceed left side (keep some width draggable)
     if (newX < -size.width + minVisibleWidth) {
       newX = -size.width + minVisibleWidth;
     }
 
-    // 确保右边界：至少有 minVisibleWidth 像素可见
+    // Ensure right boundary: at least minVisibleWidth pixels visible
     if (newX > viewportWidth - minVisibleWidth) {
       newX = viewportWidth - minVisibleWidth;
     }
 
-    // 确保上边界：窗口不能超出顶部
+    // Ensure top boundary: window cannot exceed top
     if (newY < 0) {
       newY = 0;
     }
 
-    // 确保下边界：至少有 minVisibleHeight 像素可见
+    // Ensure bottom boundary: at least minVisibleHeight pixels visible
     if (newY > viewportHeight - minVisibleHeight) {
       newY = viewportHeight - minVisibleHeight;
     }
 
-    // 如果窗口尺寸允许，尽量完整显示在视口内
-    // 右边界优先保证完整可见
+    // If window size allows, try to fully show within viewport
+    // Right boundary priority to ensure full visibility
     if (newX + size.width > viewportWidth - padding && newX > padding) {
       newX = Math.max(padding, viewportWidth - size.width - padding);
     }
 
-    // 下边界优先保证完整可见
+    // Bottom boundary priority to ensure full visibility
     if (newY + size.height > viewportHeight - padding && newY > padding) {
       newY = Math.max(padding, viewportHeight - size.height - padding);
     }
@@ -80,12 +81,12 @@ export function useDraggable(initialPosition, isMaximized, localStorageKey) {
     return { x: newX, y: newY };
   }, []);
 
-  // 确保位置在视口内（当尺寸改变时调用）
+  // Ensure position within viewport (call when size changes)
   const adjustPositionForViewport = useCallback((size) => {
     setPosition(prev => ensureWithinViewport(prev, size));
   }, [ensureWithinViewport]);
 
-  // 鼠标按下开始拖拽
+  // Mouse down starts drag
   const handleMouseDown = useCallback((e, elementRef) => {
     if (e.target.closest('.window-controls') || e.target.closest('.resize-handle')) {
       return;
@@ -102,7 +103,7 @@ export function useDraggable(initialPosition, isMaximized, localStorageKey) {
     });
   }, [isMaximized]);
 
-  // 处理拖拽移动
+  // Handle drag move
   const handleDragMove = useCallback((e) => {
     if (!isDragging) return;
 
@@ -111,12 +112,12 @@ export function useDraggable(initialPosition, isMaximized, localStorageKey) {
     setPosition({ x: newX, y: newY });
   }, [isDragging, dragOffset]);
 
-  // 停止拖拽
+  // Stop dragging
   const handleDragEnd = useCallback(() => {
     setIsDragging(false);
   }, []);
 
-  // 监听全局鼠标事件进行拖拽
+  // Listen for global mouse events for dragging
   useEffect(() => {
     if (!isDragging) return;
 
@@ -150,3 +151,319 @@ export function useDraggable(initialPosition, isMaximized, localStorageKey) {
     ensureWithinViewport
   };
 }
+
+/**
+ * useResizable - Handle element resize logic
+ *
+ * @param {Object} initialSize - Initial size {width, height}
+ * @param {boolean} isMaximized - Whether maximized state
+ * @param {string} localStorageKey - localStorage storage key name
+ * @param {Object} constraints - Size constraints {minWidth, minHeight}
+ * @returns {Object} Resize related state and handlers
+ */
+export function useResizable(
+  initialSize,
+  isMaximized,
+  localStorageKey,
+  constraints = { minWidth: 400, minHeight: 250 }
+) {
+  // Resize state
+  const [isResizing, setIsResizing] = useState(false);
+  const [resizeDirection, setResizeDirection] = useState('');
+  const resizeStartRef = useRef({ x: 0, y: 0, width: 0, height: 0, posX: 0, posY: 0 });
+
+  const [size, setSize] = useState(() => {
+    if (localStorageKey) {
+      const saved = localStorage.getItem(localStorageKey);
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch (e) {
+          // ignore
+        }
+      }
+    }
+    return initialSize;
+  });
+
+  // Save size to localStorage
+  useEffect(() => {
+    if (!isMaximized && !isResizing && localStorageKey) {
+      localStorage.setItem(localStorageKey, JSON.stringify(size));
+    }
+  }, [size, isMaximized, isResizing, localStorageKey]);
+
+  // Resize handle mouse down
+  const handleResizeMouseDown = useCallback((e, direction, position) => {
+    if (isMaximized) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setIsResizing(true);
+    setResizeDirection(direction);
+    resizeStartRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      width: size.width,
+      height: size.height,
+      posX: position.x,
+      posY: position.y
+    };
+  }, [isMaximized, size]);
+
+  // Handle resize move
+  const handleResizeMove = useCallback((e, onPositionChange) => {
+    if (!isResizing) return;
+
+    const start = resizeStartRef.current;
+    const deltaX = e.clientX - start.x;
+    const deltaY = e.clientY - start.y;
+
+    let newWidth = start.width;
+    let newHeight = start.height;
+    let newX = start.posX;
+    let newY = start.posY;
+
+    if (resizeDirection.includes('right')) {
+      newWidth = Math.max(constraints.minWidth, start.width + deltaX);
+    }
+    if (resizeDirection.includes('left')) {
+      const proposedWidth = start.width - deltaX;
+      if (proposedWidth >= constraints.minWidth) {
+        newWidth = proposedWidth;
+        newX = start.posX + deltaX;
+      }
+    }
+    if (resizeDirection.includes('bottom')) {
+      newHeight = Math.max(constraints.minHeight, start.height + deltaY);
+    }
+    if (resizeDirection.includes('top')) {
+      const proposedHeight = start.height - deltaY;
+      if (proposedHeight >= constraints.minHeight) {
+        newHeight = proposedHeight;
+        newY = start.posY + deltaY;
+      }
+    }
+
+    setSize({ width: newWidth, height: newHeight });
+    if (onPositionChange && (newX !== start.posX || newY !== start.posY)) {
+      onPositionChange({ x: newX, y: newY });
+    }
+  }, [isResizing, resizeDirection, constraints]);
+
+  // Stop resizing
+  const handleResizeEnd = useCallback(() => {
+    setIsResizing(false);
+    setResizeDirection('');
+  }, []);
+
+  // Listen for global mouse events for resizing
+  useEffect(() => {
+    if (!isResizing) return;
+
+    const handleMouseMove = (e) => {
+      // Parent component needs to provide onPositionChange callback
+      handleResizeMove(e);
+    };
+
+    const handleMouseUp = () => {
+      handleResizeEnd();
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+    document.body.style.cursor = 'nwse-resize';
+    document.body.style.userSelect = 'none';
+
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+      document.body.style.cursor = 'auto';
+      document.body.style.userSelect = 'auto';
+    };
+  }, [isResizing, handleResizeMove, handleResizeEnd]);
+
+  return {
+    isResizing,
+    size,
+    setSize,
+    resizeDirection,
+    handleResizeMouseDown,
+    // For compatibility, also export move handler so parent can pass position update callback
+    handleResizeMove: useCallback((e, onPositionChange) =>
+      handleResizeMove(e, onPositionChange), [handleResizeMove])
+  };
+}
+
+/**
+ * useDragHandle - Manage draggable handle functionality
+ * Handles position tracking, drag events, and localStorage persistence
+ *
+ * @param {boolean} isMobile - Whether in mobile mode
+ * @returns {Object} Drag handle state and handlers
+ */
+export const useDragHandle = (isMobile) => {
+  // Handle position state (percentage from top/bottom)
+  const [handlePosition, setHandlePosition] = useState(() => {
+    const saved = localStorage.getItem('quickSettingsHandlePosition');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        return parsed.y ?? 50;
+      } catch {
+        // Remove corrupted data
+        localStorage.removeItem('quickSettingsHandlePosition');
+        return 50;
+      }
+    }
+    return 50; // Default to 50% (middle of screen)
+  });
+
+  // Drag state
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStartY, setDragStartY] = useState(0);
+  const [dragStartPosition, setDragStartPosition] = useState(0);
+  const [hasMoved, setHasMoved] = useState(false); // Track if user has moved during drag
+
+  const handleRef = useRef(null);
+  const constraintsRef = useRef({ min: 10, max: 90 }); // Percentage constraints
+  const dragThreshold = 5; // Pixels to move before it's considered a drag
+
+  // Save handle position to localStorage when it changes
+  useEffect(() => {
+    localStorage.setItem('quickSettingsHandlePosition', JSON.stringify({ y: handlePosition }));
+  }, [handlePosition]);
+
+  // Calculate position from percentage
+  const getPositionStyle = useCallback(() => {
+    if (isMobile) {
+      // On mobile, convert percentage to pixels from bottom
+      const bottomPixels = (window.innerHeight * handlePosition) / 100;
+      return { bottom: `${bottomPixels}px` };
+    } else {
+      // On desktop, use top with percentage
+      return { top: `${handlePosition}%`, transform: 'translateY(-50%)' };
+    }
+  }, [handlePosition, isMobile]);
+
+  // Handle mouse/touch start
+  const handleDragStart = useCallback((e) => {
+    // Don't prevent default yet - we want to allow click if no drag happens
+    e.stopPropagation();
+
+    const clientY = e.type.includes('touch') ? e.touches[0].clientY : e.clientY;
+    setDragStartY(clientY);
+    setDragStartPosition(handlePosition);
+    setHasMoved(false);
+    setIsDragging(false); // Don't set dragging until threshold is passed
+  }, [handlePosition]);
+
+  // Handle mouse/touch move
+  const handleDragMove = useCallback((e) => {
+    if (dragStartY === 0) return; // Not in a potential drag
+
+    const clientY = e.type.includes('touch') ? e.touches[0].clientY : e.clientY;
+    const deltaY = Math.abs(clientY - dragStartY);
+
+    // Check if we've moved past threshold
+    if (!isDragging && deltaY > dragThreshold) {
+      setIsDragging(true);
+      setHasMoved(true);
+      document.body.style.cursor = 'grabbing';
+      document.body.style.userSelect = 'none';
+
+      // Prevent body scroll on mobile during drag
+      if (e.type.includes('touch')) {
+        document.body.style.overflow = 'hidden';
+        document.body.style.position = 'fixed';
+        document.body.style.width = '100%';
+      }
+    }
+
+    if (!isDragging) return;
+
+    // Prevent scrolling on touch move
+    if (e.type.includes('touch')) {
+      e.preventDefault();
+    }
+
+    const actualDeltaY = clientY - dragStartY;
+
+    // For top-based positioning (desktop), moving down increases top percentage
+    // For bottom-based positioning (mobile), we need to invert
+    let percentageDelta;
+    if (isMobile) {
+      // On mobile, moving down should decrease bottom position (increase percentage from top)
+      percentageDelta = -(actualDeltaY / window.innerHeight) * 100;
+    } else {
+      // On desktop, moving down should increase top position
+      percentageDelta = (actualDeltaY / window.innerHeight) * 100;
+    }
+
+    let newPosition = dragStartPosition + percentageDelta;
+
+    // Apply constraints
+    newPosition = Math.max(constraintsRef.current.min, Math.min(constraintsRef.current.max, newPosition));
+
+    setHandlePosition(newPosition);
+  }, [isDragging, dragStartY, dragStartPosition, isMobile, dragThreshold]);
+
+  // Handle mouse/touch end
+  const handleDragEnd = useCallback(() => {
+    setIsDragging(false);
+    setDragStartY(0);
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+
+    // Restore body scroll on mobile
+    document.body.style.overflow = '';
+    document.body.style.position = '';
+    document.body.style.width = '';
+  }, []);
+
+  // Cleanup body styles on unmount in case component unmounts while dragging
+  useEffect(() => {
+    return () => {
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      document.body.style.overflow = '';
+      document.body.style.position = '';
+      document.body.style.width = '';
+    };
+  }, []);
+
+  // Set up global event listeners for drag
+  useEffect(() => {
+    if (dragStartY !== 0) {
+      // Mouse events
+      const handleMouseMove = (e) => handleDragMove(e);
+      const handleMouseUp = () => handleDragEnd();
+
+      // Touch events
+      const handleTouchMove = (e) => handleDragMove(e);
+      const handleTouchEnd = () => handleDragEnd();
+
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+      document.addEventListener('touchmove', handleTouchMove, { passive: false });
+      document.addEventListener('touchend', handleTouchEnd);
+
+      return () => {
+        document.removeEventListener('mousemove', handleMouseMove);
+        document.removeEventListener('mouseup', handleMouseUp);
+        document.removeEventListener('touchmove', handleTouchMove);
+        document.removeEventListener('touchend', handleTouchEnd);
+      };
+    }
+  }, [dragStartY, handleDragMove, handleDragEnd]);
+
+  return {
+    handleRef,
+    handlePosition,
+    isDragging,
+    hasMoved,
+    setHasMoved,
+    getPositionStyle,
+    handleDragStart,
+    handleDragEnd
+  };
+};

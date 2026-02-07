@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import useMenuPositioning from '../hooks/useMenuPositioning';
+import useMenuPositioning from '../hooks/useMenuOperations';
 import useKeyboardNavigation from '../hooks/useKeyboardNavigation';
 import { processCommands, namespaceLabels, namespaceIcons } from '../utils/commandGrouper';
 

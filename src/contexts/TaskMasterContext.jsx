@@ -3,7 +3,7 @@ import { useAuth } from './AuthContext';
 import { useWebSocketContext } from './WebSocketContext';
 import { TaskMasterProjectService } from '../services/taskMasterProjectService';
 import { TaskMasterTaskService } from '../services/taskMasterTaskService';
-import { useTaskMasterWebSocket } from '../hooks/useTaskMasterWebSocket';
+import { useTaskMasterWebSocket } from '../hooks/useTaskOperations';
 
 const TaskMasterContext = createContext({
   // TaskMaster project state

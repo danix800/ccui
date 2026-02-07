@@ -2,8 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { GitBranch, RefreshCw, History, FileText } from 'lucide-react';
 import { useGitOperations } from '../hooks/useGitOperations.js';
 import { useGitStatus } from '../hooks/git/useGitStatus.js';
-import { useCommitOperations } from '../hooks/git/useCommitOperations.js';
-import { useBranchOperations } from '../hooks/git/useBranchOperations.js';
+import { useGitPanelOperations } from '../hooks/git/useGitPanelOperations.js';
 import BranchSelector from './BranchSelector.jsx';
 import NewBranchModal from './NewBranchModal.jsx';
 import ConfirmationModal from './ConfirmationModal.jsx';
@@ -28,13 +27,13 @@ function GitPanel({ selectedProject, isMobile, onFileOpen }) {
 
   // Use extracted hooks
   const gitStatusHook = useGitStatus(selectedProject, gitOps, activeView);
-  const commitOpsHook = useCommitOperations(gitOps, gitStatusHook.loadGitData);
-  const branchOpsHook = useBranchOperations(gitOps, gitStatusHook.loadGitData);
+  // Consolidated hook for branch and commit operations
+  const gitPanelOps = useGitPanelOperations(gitOps, gitStatusHook.loadGitData);
 
   // Load commit history when switching to history view
   useEffect(() => {
     if (activeView === 'history') {
-      commitOpsHook.loadCommitHistory();
+      gitPanelOps.loadCommitHistory();
     }
   }, [activeView]);
 
@@ -90,7 +89,7 @@ function GitPanel({ selectedProject, isMobile, onFileOpen }) {
           await handleDeleteUntrackedFile(file);
           break;
         case 'commit':
-          await commitOpsHook.handleCommit(gitStatusHook.selectedFiles);
+          await gitPanelOps.handleCommit(gitStatusHook.selectedFiles);
           break;
         case 'pull':
           await handlePull();
@@ -124,15 +123,15 @@ function GitPanel({ selectedProject, isMobile, onFileOpen }) {
       {/* Header */}
       <div className={`flex items-center justify-between border-b border-gray-200 dark:border-gray-700 ${isMobile ? 'px-3 py-2' : 'px-4 py-3'}`}>
         <BranchSelector
-          ref={branchOpsHook.dropdownRef}
+          ref={gitPanelOps.dropdownRef}
           currentBranch={gitStatusHook.currentBranch}
           branches={gitStatusHook.branches}
           remoteStatus={gitStatusHook.remoteStatus}
-          showDropdown={branchOpsHook.showBranchDropdown}
+          showDropdown={gitPanelOps.showBranchDropdown}
           isMobile={isMobile}
-          onToggleDropdown={() => branchOpsHook.setShowBranchDropdown(!branchOpsHook.showBranchDropdown)}
-          onSwitchBranch={(branchName) => branchOpsHook.handleSwitchBranch(branchName, gitStatusHook.setCurrentBranch)}
-          onCreateNewBranch={branchOpsHook.openNewBranchModal}
+          onToggleDropdown={() => gitPanelOps.setShowBranchDropdown(!gitPanelOps.showBranchDropdown)}
+          onSwitchBranch={(branchName) => gitPanelOps.handleSwitchBranch(branchName, gitStatusHook.setCurrentBranch)}
+          onCreateNewBranch={gitPanelOps.openNewBranchModal}
         />
 
         <div className={`flex items-center ${isMobile ? 'gap-1' : 'gap-2'}`}>
@@ -214,19 +213,19 @@ function GitPanel({ selectedProject, isMobile, onFileOpen }) {
                   : 'max-h-0 opacity-0 -translate-y-2 overflow-hidden'
               }`}>
                 <CommitArea
-                  commitMessage={commitOpsHook.commitMessage}
+                  commitMessage={gitPanelOps.commitMessage}
                   selectedFiles={gitStatusHook.selectedFiles}
                   isCommitting={gitOps.isCommitting}
                   isGeneratingMessage={gitOps.isGeneratingMessage}
                   isCollapsed={isCommitAreaCollapsed}
                   isMobile={isMobile}
                   textareaRef={textareaRef}
-                  onCommitMessageChange={commitOpsHook.setCommitMessage}
+                  onCommitMessageChange={gitPanelOps.setCommitMessage}
                   onCommit={() => setConfirmAction({
                     type: 'commit',
-                    message: `Commit ${gitStatusHook.selectedFiles.size} file${gitStatusHook.selectedFiles.size !== 1 ? 's' : ''} with message: "${commitOpsHook.commitMessage.trim()}"?`
+                    message: `Commit ${gitStatusHook.selectedFiles.size} file${gitStatusHook.selectedFiles.size !== 1 ? 's' : ''} with message: "${gitPanelOps.commitMessage.trim()}"?`
                   })}
-                  onGenerateMessage={() => commitOpsHook.handleGenerateCommitMessage(gitStatusHook.selectedFiles)}
+                  onGenerateMessage={() => gitPanelOps.handleGenerateCommitMessage(gitStatusHook.selectedFiles)}
                   onToggleCollapsed={setIsCommitAreaCollapsed}
                 />
               </div>
@@ -266,7 +265,7 @@ function GitPanel({ selectedProject, isMobile, onFileOpen }) {
                 onFileOpen={handleFileOpen}
                 onConfirmAction={setConfirmAction}
                 onWrapToggle={setWrapText}
-                onCreateInitialCommit={() => commitOpsHook.handleCreateInitialCommit()}
+                onCreateInitialCommit={() => gitPanelOps.handleCreateInitialCommit()}
               />
             </div>
           )}
@@ -275,13 +274,13 @@ function GitPanel({ selectedProject, isMobile, onFileOpen }) {
           {activeView === 'history' && !gitStatusHook.gitStatus?.error && (
             <div className={`flex-1 overflow-y-auto ${isMobile ? 'pb-mobile-nav' : ''}`}>
               <GitHistoryView
-                recentCommits={commitOpsHook.recentCommits}
-                expandedCommits={commitOpsHook.expandedCommits}
-                commitDiffs={commitOpsHook.commitDiffs}
+                recentCommits={gitPanelOps.recentCommits}
+                expandedCommits={gitPanelOps.expandedCommits}
+                commitDiffs={gitPanelOps.commitDiffs}
                 isMobile={isMobile}
                 wrapText={wrapText}
                 gitOps={gitOps}
-                onToggleCommitExpanded={commitOpsHook.toggleCommitExpanded}
+                onToggleCommitExpanded={gitPanelOps.toggleCommitExpanded}
               />
             </div>
           )}
@@ -290,13 +289,13 @@ function GitPanel({ selectedProject, isMobile, onFileOpen }) {
 
       {/* Modals */}
       <NewBranchModal
-        isVisible={branchOpsHook.showNewBranchModal}
-        branchName={branchOpsHook.newBranchName}
+        isVisible={gitPanelOps.showNewBranchModal}
+        branchName={gitPanelOps.newBranchName}
         currentBranch={gitStatusHook.currentBranch}
         isCreating={gitOps.isCreatingBranch}
-        onBranchNameChange={branchOpsHook.setNewBranchName}
-        onCreateBranch={() => branchOpsHook.handleCreateBranch(gitStatusHook.setCurrentBranch)}
-        onClose={branchOpsHook.closeNewBranchModal}
+        onBranchNameChange={gitPanelOps.setNewBranchName}
+        onCreateBranch={() => gitPanelOps.handleCreateBranch(gitStatusHook.setCurrentBranch)}
+        onClose={gitPanelOps.closeNewBranchModal}
       />
 
       <ConfirmationModal

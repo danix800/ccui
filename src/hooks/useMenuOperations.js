@@ -1,11 +1,179 @@
 /**
- * Command menu hook for handling slash commands
- * Manages loading, filtering, and executing both built-in and custom commands
+ * Menu operations hooks consolidation
+ * Contains: useContextMenu, useMenuPositioning, useCommandMenu
  */
 
-import { useState, useCallback, useMemo, useEffect } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import Fuse from 'fuse.js';
 import { safeLocalStorage } from '../utils/storageManager';
+
+// ============================================================
+// useContextMenu
+// ============================================================
+
+export const useContextMenu = (contextMenu, setContextMenu, copyToast, setCopyToast, t) => {
+
+  // Close context menu when clicking outside
+  useEffect(() => {
+    if (contextMenu) {
+      const handleClickOutside = () => setContextMenu(null);
+      document.addEventListener('click', handleClickOutside);
+      document.addEventListener('contextmenu', handleClickOutside);
+      return () => {
+        document.removeEventListener('click', handleClickOutside);
+        document.removeEventListener('contextmenu', handleClickOutside);
+      };
+    }
+  }, [contextMenu, setContextMenu]);
+
+  const handleContextMenu = (e, project) => {
+    e.preventDefault();
+    e.stopPropagation();
+    // Don't show context menu for AI Master projects
+    const isAIMasterProject = (project) => {
+      const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
+      const path = project.path || project.projectPath || project.fullPath || '';
+      if (path.includes(AI_MASTER_PATH_MARKER)) return true;
+      if (project.isVirtual && project.displayName === 'AI Master') return true;
+      return false;
+    };
+
+    if (isAIMasterProject(project)) return;
+    setContextMenu({
+      project,
+      x: e.clientX,
+      y: e.clientY
+    });
+  };
+
+  const closeContextMenu = () => {
+    setContextMenu(null);
+  };
+
+  // Copy to clipboard with toast feedback
+  const copyToClipboard = async (text, message) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyToast({ message });
+      setTimeout(() => setCopyToast(null), 2000);
+    } catch (error) {
+      console.error('Failed to copy:', error);
+    }
+  };
+
+  // Context menu item handlers
+  const handleContextMenuRename = (project, startEditing) => {
+    closeContextMenu();
+    startEditing(project);
+  };
+
+  const handleContextMenuCopyName = (project) => {
+    closeContextMenu();
+    const name = project.displayName || project.name;
+    copyToClipboard(name, t('messages.copiedName'));
+  };
+
+  const handleContextMenuCopyPath = (project) => {
+    closeContextMenu();
+    copyToClipboard(project.fullPath, t('messages.copiedPath'));
+  };
+
+  const handleContextMenuDelete = (project, deleteProject, getAllSessions) => {
+    closeContextMenu();
+    deleteProject(project, getAllSessions);
+  };
+
+  const handleContextMenuDeleteAllSessions = (project, getAllSessions, setDeleteAllSessionsConfirmation) => {
+    closeContextMenu();
+    const sessionCount = getAllSessions(project).length;
+    setDeleteAllSessionsConfirmation({ project, sessionCount });
+  };
+
+  return {
+    handleContextMenu,
+    closeContextMenu,
+    copyToClipboard,
+    handleContextMenuRename,
+    handleContextMenuCopyName,
+    handleContextMenuCopyPath,
+    handleContextMenuDelete,
+    handleContextMenuDeleteAllSessions
+  };
+};
+
+// ============================================================
+// useMenuPositioning
+// ============================================================
+
+/**
+ * Custom hook for handling menu positioning and click-outside behavior
+ *
+ * @param {Object} position - Position object { top, left, bottom } for absolute positioning
+ * @param {boolean} isOpen - Whether the menu is open
+ * @param {Function} onClose - Callback when menu should close
+ * @param {React.RefObject} menuRef - Ref to the menu element
+ * @returns {Object} - Menu positioning styles and handlers
+ */
+const useMenuPositioning = (position, isOpen, onClose, menuRef) => {
+  // Calculate responsive positioning
+  const getMenuPosition = useCallback(() => {
+    const isMobile = window.innerWidth < 640;
+    const viewportHeight = window.innerHeight;
+
+    if (isMobile) {
+      // On mobile, calculate bottom position dynamically to appear above the input
+      // Use the bottom value which is calculated as: window.innerHeight - textarea.top + spacing
+      const inputBottom = position.bottom || 90; // Use provided bottom or default
+
+      return {
+        position: 'fixed',
+        bottom: `${inputBottom}px`, // Position above the input with spacing already included
+        left: '16px',
+        right: '16px',
+        width: 'auto',
+        maxWidth: 'calc(100vw - 32px)',
+        maxHeight: 'min(50vh, 300px)' // Limit to smaller of 50vh or 300px
+      };
+    }
+
+    // On desktop, use provided position but ensure it stays on screen
+    return {
+      position: 'fixed',
+      top: `${Math.max(16, Math.min(position.top, viewportHeight - 316))}px`,
+      left: `${position.left}px`,
+      width: 'min(400px, calc(100vw - 32px))',
+      maxWidth: 'calc(100vw - 32px)',
+      maxHeight: '300px'
+    };
+  }, [position]);
+
+  // Close menu when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target) && isOpen) {
+        onClose();
+      }
+    };
+
+    if (isOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => {
+        document.removeEventListener('mousedown', handleClickOutside);
+      };
+    }
+  }, [isOpen, onClose, menuRef]);
+
+  return {
+    menuPosition: getMenuPosition(),
+    getMenuPosition
+  };
+};
+
+export default useMenuPositioning;
+
+// ============================================================
+// useCommandMenu
+// ============================================================
 
 /**
  * Hook for managing command menu functionality

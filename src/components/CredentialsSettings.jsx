@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Key, Github } from 'lucide-react';
-import { useVersionCheck } from '../hooks/useVersionCheck';
+import { useVersionCheck } from '../hooks/useAppUtilities';
 import { version } from '../../package.json';
 import { authenticatedFetch } from '../utils/api';
 import { useTranslation } from 'react-i18next';

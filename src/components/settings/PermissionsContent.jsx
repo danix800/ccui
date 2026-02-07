@@ -1,6 +1,6 @@
 import { Shield } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { usePermissionManagement } from '../../hooks/usePermissionManagement';
+import { usePermissionManagement } from '../../hooks/usePermissions';
 import { commonClaudeTools, commonCursorCommands } from '../../constants/permissionTools';
 import { SkipPermissionsSection } from './permissions/SkipPermissionsSection';
 import { PermissionSection } from './permissions/PermissionSection';

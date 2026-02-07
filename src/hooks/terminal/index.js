@@ -1,2 +1,1 @@
-export { useTerminalConnection } from './useTerminalConnection.js';
-export { useTerminalSetup } from './useTerminalSetup.js';
+export { useTerminal, useTerminalConnection, useTerminalSetup } from './useTerminal.js';

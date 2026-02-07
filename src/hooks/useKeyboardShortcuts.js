@@ -1,16 +1,33 @@
 import { useEffect } from 'react';
 
-export function useKeyboardShortcuts({ handleSave, onClose, content }) {
-  // Handle keyboard shortcuts
+/**
+ * Hook for handling keyboard shortcuts (Ctrl/Cmd+S for save, Escape for close)
+ * Consolidated from useKeyboardShortcuts, useCodeEditorKeyboardShortcuts, and useGlobalKeyboardShortcuts
+ *
+ * @param {Object|*} options - Options object or content (for backward compatibility)
+ * @param {Function} options.handleSave - Save handler
+ * @param {Function} options.onClose - Close handler
+ * @param {*} options.content - Content dependency for effect (optional)
+ * @param {Function} handleSaveFn - Save handler (positional arg for backward compat)
+ * @param {Function} onCloseFn - Close handler (positional arg for backward compat)
+ */
+export function useKeyboardShortcuts(options, handleSaveFn, onCloseFn) {
+  // Support both object and positional argument signatures
+  const isObjectArgs = options && typeof options === 'object' && 'handleSave' in options;
+
+  const handleSave = isObjectArgs ? options.handleSave : handleSaveFn;
+  const onClose = isObjectArgs ? options.onClose : onCloseFn;
+  const content = isObjectArgs ? options.content : options;
+
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.ctrlKey || e.metaKey) {
         if (e.key === 's') {
           e.preventDefault();
-          handleSave();
+          handleSave?.();
         } else if (e.key === 'Escape') {
           e.preventDefault();
-          onClose();
+          onClose?.();
         }
       }
     };
@@ -18,4 +35,27 @@ export function useKeyboardShortcuts({ handleSave, onClose, content }) {
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [content, handleSave, onClose]);
+}
+
+// Backward compatibility alias
+export const useCodeEditorKeyboardShortcuts = useKeyboardShortcuts;
+
+/**
+ * Hook for managing global keyboard shortcuts
+ * Handles the global search shortcut (Cmd/Ctrl+K)
+ * Previously in useGlobalKeyboardShortcuts.js
+ */
+export function useGlobalKeyboardShortcuts({ setShowGlobalSearch }) {
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      // Check for Cmd+K on Mac or Ctrl+K on Windows/Linux
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        setShowGlobalSearch(prev => !prev);
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [setShowGlobalSearch]);
 }

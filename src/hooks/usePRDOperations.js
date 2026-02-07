@@ -1,4 +1,6 @@
-import { useState, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { authenticatedFetch, api } from '../utils/api';
+import { PRDFileLoader } from '../utils/PRDFileLoader';
 
 // Default PRD template
 export const PRD_TEMPLATE = `# Product Requirements Document - Example Project
@@ -303,5 +305,288 @@ export function usePRDTemplates() {
     applyTemplate,
     generateDefaultFileName,
     PRD_TEMPLATE
+  };
+}
+
+/**
+ * Hook for managing PRD conflict detection and resolution
+ * Handles fetching existing PRDs and detecting potential conflicts
+ */
+export function usePRDConflictDetector(project) {
+  const [existingPRDs, setExistingPRDs] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  // Fetch existing PRDs for conflict detection
+  useEffect(() => {
+    const fetchExistingPRDs = async () => {
+      if (!project?.name) {
+        console.log('No project name available:', project);
+        return;
+      }
+
+      try {
+        setLoading(true);
+        setError(null);
+        console.log('Fetching PRDs for project:', project.name);
+
+        const response = await api.get(`/taskmaster/prd/${encodeURIComponent(project.name)}`);
+
+        if (response.ok) {
+          const data = await response.json();
+          console.log('Fetched existing PRDs:', data.prds);
+          setExistingPRDs(data.prds || []);
+        } else {
+          console.log('Failed to fetch PRDs:', response.status, response.statusText);
+          setError(`Failed to fetch PRDs: ${response.status} ${response.statusText}`);
+        }
+      } catch (error) {
+        console.error('Error fetching existing PRDs:', error);
+        setError(error.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchExistingPRDs();
+  }, [project?.name]);
+
+  /**
+   * Check if a filename would conflict with existing PRDs
+   * @param {string} fileName - Filename to check
+   * @returns {boolean} True if conflict exists
+   */
+  const hasConflict = (fileName) => {
+    if (!fileName || !existingPRDs.length) return false;
+
+    return existingPRDs.some(prd =>
+      prd.name && prd.name.toLowerCase() === fileName.toLowerCase()
+    );
+  };
+
+  /**
+   * Get suggestions for resolving filename conflicts
+   * @param {string} fileName - Original filename
+   * @returns {string[]} Array of suggested filenames
+   */
+  const getConflictSuggestions = (fileName) => {
+    if (!hasConflict(fileName)) return [];
+
+    const suggestions = [];
+    const base = fileName.replace(/[-_]\d+$/, ''); // Remove existing number suffix
+
+    for (let i = 1; i <= 5; i++) {
+      const suggestion = `${base}-${i}`;
+      if (!hasConflict(suggestion)) {
+        suggestions.push(suggestion);
+      }
+    }
+
+    return suggestions;
+  };
+
+  /**
+   * Refresh the list of existing PRDs
+   */
+  const refreshPRDs = async () => {
+    if (!project?.name) return;
+
+    try {
+      setLoading(true);
+      setError(null);
+
+      const response = await api.get(`/taskmaster/prd/${encodeURIComponent(project.name)}`);
+
+      if (response.ok) {
+        const data = await response.json();
+        setExistingPRDs(data.prds || []);
+      } else {
+        setError(`Failed to refresh PRDs: ${response.status} ${response.statusText}`);
+      }
+    } catch (error) {
+      console.error('Error refreshing PRDs:', error);
+      setError(error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return {
+    existingPRDs,
+    setExistingPRDs,
+    loading,
+    error,
+    hasConflict,
+    getConflictSuggestions,
+    refreshPRDs
+  };
+}
+
+/**
+ * Hook for PRD file operations
+ * Handles saving, downloading, and overwrite confirmation
+ */
+export function usePRDFileOperations({ project, file, onSave, existingPRDs, setExistingPRDs }) {
+  const [saving, setSaving] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [showOverwriteConfirm, setShowOverwriteConfirm] = useState(false);
+
+  const handleSave = async (content, fileName) => {
+    if (!content.trim()) {
+      alert('Please add content before saving.');
+      return;
+    }
+
+    if (!fileName.trim()) {
+      alert('Please provide a filename for the PRD.');
+      return;
+    }
+
+    // Check if file already exists
+    const fullFileName = fileName.endsWith('.txt') || fileName.endsWith('.md') ? fileName : `${fileName}.txt`;
+    const existingFile = existingPRDs.find(prd => prd.name === fullFileName);
+
+    console.log('Save check:', {
+      fullFileName,
+      existingPRDs,
+      existingFile,
+      isExisting: file?.isExisting,
+      fileObject: file,
+      shouldShowModal: existingFile && !file?.isExisting
+    });
+
+    if (existingFile && !file?.isExisting) {
+      console.log('Showing overwrite confirmation modal');
+      // Show confirmation modal for overwrite
+      setShowOverwriteConfirm(true);
+      return;
+    }
+
+    await performSave(content, fileName);
+  };
+
+  const performSave = async (content, fileName) => {
+    setSaving(true);
+    try {
+      // Ensure filename has .txt extension
+      const fullFileName = fileName.endsWith('.txt') || fileName.endsWith('.md') ? fileName : `${fileName}.txt`;
+
+      const response = await authenticatedFetch(`/api/taskmaster/prd/${encodeURIComponent(project?.name)}`, {
+        method: 'POST',
+        body: JSON.stringify({
+          fileName: fullFileName,
+          content
+        })
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || `Save failed: ${response.status}`);
+      }
+
+      // Show success feedback
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 2000);
+
+      // Update existing PRDs list
+      const response2 = await api.get(`/taskmaster/prd/${encodeURIComponent(project.name)}`);
+      if (response2.ok) {
+        const data = await response2.json();
+        setExistingPRDs(data.prds || []);
+      }
+
+      // Call the onSave callback if provided (for UI updates)
+      if (onSave) {
+        await onSave();
+      }
+
+    } catch (error) {
+      console.error('Error saving PRD:', error);
+      alert(`Error saving PRD: ${error.message}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDownload = (content, fileName) => {
+    const blob = new Blob([content], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const downloadFileName = fileName ? `${fileName}.txt` : 'prd.txt';
+    a.download = downloadFileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleConfirmOverwrite = async (content, fileName) => {
+    setShowOverwriteConfirm(false);
+    await performSave(content, fileName);
+  };
+
+  return {
+    saving,
+    saveSuccess,
+    showOverwriteConfirm,
+    setShowOverwriteConfirm,
+    handleSave,
+    handleDownload,
+    handleConfirmOverwrite
+  };
+}
+
+/**
+ * Main PRD Editor hook - composes templates and conflict detection
+ * Used by PRDEditor component
+ */
+export function usePRDEditor({ file, projectPath, project, initialContent = '', isNewFile = false }) {
+  const [content, setContent] = useState(initialContent);
+  const [loading, setLoading] = useState(!isNewFile);
+  const [fileName, setFileName] = useState('');
+
+  // Use extracted hooks and utilities
+  const { PRD_TEMPLATE: template, initializeWithTemplate, generateDefaultFileName } = usePRDTemplates();
+  const { existingPRDs, setExistingPRDs } = usePRDConflictDetector(project);
+
+  // Initialize filename and load content
+  useEffect(() => {
+    const initializeEditor = async () => {
+      // Set initial filename using extracted utility
+      const initialFileName = PRDFileLoader.extractFileName(file, generateDefaultFileName);
+      setFileName(initialFileName);
+
+      // Load content
+      if (isNewFile) {
+        const templateContent = initializeWithTemplate();
+        setContent(templateContent);
+        setLoading(false);
+        return;
+      }
+
+      // Load content from file using extracted utility
+      setLoading(true);
+      const { content: loadedContent, error } = await PRDFileLoader.loadContent(file, template);
+
+      setContent(loadedContent);
+      if (error) {
+        console.error('File loading error:', error);
+      }
+      setLoading(false);
+    };
+
+    initializeEditor();
+  }, [file, projectPath, isNewFile, template, initializeWithTemplate, generateDefaultFileName]);
+
+  return {
+    content,
+    setContent,
+    loading,
+    fileName,
+    setFileName,
+    existingPRDs,
+    setExistingPRDs,
+    PRD_TEMPLATE: template
   };
 }

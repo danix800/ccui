@@ -1,5 +1,6 @@
-import { useCallback, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { getClaudePermissionSuggestion } from '../utils/claudePermissions';
+import { getClaudePermissionSuggestion as getMessagePermissionSuggestion } from '../utils/messageUtils';
 import { safeLocalStorage } from '../utils/storageManager.js';
 
 const CLAUDE_SETTINGS_KEY = 'claude-settings';
@@ -17,6 +18,40 @@ function getClaudeSettings() {
     }
   }
   return { allowedTools: [], disallowedTools: [] };
+}
+
+/**
+ * Hook to manage permission-related state for messages
+ * @param {Object} message - The message object
+ * @param {string} provider - The provider (claude, cursor, etc.)
+ * @returns {Object} Permission state and handlers
+ */
+export function useMessagePermissions(message, provider) {
+  const permissionSuggestion = getMessagePermissionSuggestion(message, provider);
+  const [permissionGrantState, setPermissionGrantState] = useState('idle');
+
+  useEffect(() => {
+    setPermissionGrantState('idle');
+  }, [permissionSuggestion?.entry, message.toolId]);
+
+  const handlePermissionGrant = (onGrantToolPermission) => {
+    return (suggestion) => {
+      if (!onGrantToolPermission) return null;
+      const result = onGrantToolPermission(suggestion);
+      if (result?.success) {
+        setPermissionGrantState('granted');
+      } else {
+        setPermissionGrantState('error');
+      }
+      return result;
+    };
+  };
+
+  return {
+    permissionSuggestion,
+    permissionGrantState,
+    handlePermissionGrant
+  };
 }
 
 /**
@@ -117,5 +152,30 @@ export function usePermissionHandling({
   return {
     handleGrantToolPermission,
     handlePermissionDecision
+  };
+}
+
+/**
+ * Hook for managing permission lists (allowed/disallowed tools or commands)
+ */
+export function usePermissionManagement() {
+  const createAddHandler = useCallback((items, setItems, setNewItem) => {
+    return (item) => {
+      if (item && !items.includes(item)) {
+        setItems([...items, item]);
+        setNewItem('');
+      }
+    };
+  }, []);
+
+  const createRemoveHandler = useCallback((items, setItems) => {
+    return (item) => {
+      setItems(items.filter(i => i !== item));
+    };
+  }, []);
+
+  return {
+    createAddHandler,
+    createRemoveHandler,
   };
 }

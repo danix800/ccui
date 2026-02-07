@@ -6,9 +6,7 @@ import { Input } from './ui/input';
 import { Folder, List, TableProperties, Eye, Search, X } from 'lucide-react';
 import CodeEditor from './CodeEditor';
 import ImageViewer from './ImageViewer';
-import { useFileTreeData } from '../hooks/useFileTreeData';
-import { useFileSearch } from '../hooks/useFileSearch';
-import { useFileTreeViewMode } from '../hooks/useFileTreeViewMode';
+import { useFileTreeData, useFileTreeViewMode, useFileSearch } from '../hooks/useFileOperations';
 import { FileTreeRenderers } from './FileTree/FileTreeRenderers';
 
 function FileTree({ selectedProject }) {

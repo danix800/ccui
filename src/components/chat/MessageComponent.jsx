@@ -15,7 +15,7 @@ import InteractivePrompt from './InteractivePrompt';
 import ThinkingMessage from './ThinkingMessage';
 import SearchTool from './SearchTool';
 import PermissionSuggestion from './PermissionSuggestion';
-import { useMessagePermissions } from '../../hooks/useMessagePermissions';
+import { useMessagePermissions } from '../../hooks/usePermissions';
 import { useToolAutoExpansion } from '../../hooks/useToolAutoExpansion';
 import { useMessageContentRenderer } from '../../hooks/useMessageContentRenderer.jsx';
 import { shouldGroupMessages } from '../../utils/messageGrouping';

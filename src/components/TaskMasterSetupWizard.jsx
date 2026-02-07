@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertCircle } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { useTaskMasterSetup } from '../hooks/useTaskMasterSetup';
+import { useTaskMasterSetup } from '../hooks/useTaskOperations';
 import WizardHeader from './WizardHeader';
 import ProgressBar from './ProgressBar';
 import StepContent from './StepContent';

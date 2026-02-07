@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { api, authenticatedFetch } from '../utils/api';
 import { createProjectFilter, AI_MASTER_PATH_MARKER } from '../utils/projectFilter';
 import { isUpdateAdditive, hasActiveSession } from '../utils/projectUpdateStrategy';
-import { useLoadingProgress } from './useLoadingProgress';
+import { useLoadingProgress } from './useAppUtilities';
+import { useTranslation } from 'react-i18next';
 
 /**
  * Custom hook for managing projects state and operations
@@ -199,3 +200,386 @@ export const useProjects = () => {
     updateProjectsFromWebSocket
   };
 };
+
+/**
+ * useStarredProjects - Manage starred/favorite projects
+ */
+export const useStarredProjects = () => {
+  // Starred projects state - persisted in localStorage
+  const [starredProjects, setStarredProjects] = useState(() => {
+    try {
+      const saved = localStorage.getItem('starredProjects');
+      return saved ? new Set(JSON.parse(saved)) : new Set();
+    } catch (error) {
+      console.error('Error loading starred projects:', error);
+      return new Set();
+    }
+  });
+
+  // Starred projects utility functions
+  const toggleStarProject = (projectName) => {
+    const newStarred = new Set(starredProjects);
+    if (newStarred.has(projectName)) {
+      newStarred.delete(projectName);
+    } else {
+      newStarred.add(projectName);
+    }
+    setStarredProjects(newStarred);
+
+    // Persist to localStorage
+    try {
+      localStorage.setItem('starredProjects', JSON.stringify([...newStarred]));
+    } catch (error) {
+      console.error('Error saving starred projects:', error);
+    }
+  };
+
+  const isProjectStarred = (projectName) => {
+    return starredProjects.has(projectName);
+  };
+
+  return {
+    starredProjects,
+    setStarredProjects,
+    toggleStarProject,
+    isProjectStarred
+  };
+};
+
+/**
+ * useProjectCreation - Handle project creation wizard logic
+ */
+export const useProjectCreation = () => {
+  const { t } = useTranslation();
+  const [isCreating, setIsCreating] = useState(false);
+  const [cloneProgress, setCloneProgress] = useState('');
+
+  const handleNext = (step, setStep, setError, workspaceType, workspacePath) => {
+    setError(null);
+
+    if (step === 1) {
+      if (!workspaceType) {
+        setError(t('projectWizard.errors.selectType'));
+        return;
+      }
+      setStep(2);
+    } else if (step === 2) {
+      if (!workspacePath.trim()) {
+        setError(t('projectWizard.errors.providePath'));
+        return;
+      }
+
+      // No validation for GitHub token - it's optional (only needed for private repos)
+      setStep(3);
+    }
+  };
+
+  const handleBack = (step, setStep, setError) => {
+    setError(null);
+    setStep(step - 1);
+  };
+
+  const handleCreate = async ({
+    workspaceType,
+    workspacePath,
+    githubUrl,
+    tokenMode,
+    selectedGithubToken,
+    newGithubToken,
+    onProjectCreated,
+    onClose,
+    setError
+  }) => {
+    setIsCreating(true);
+    setError(null);
+    setCloneProgress('');
+
+    try {
+      if (workspaceType === 'new' && githubUrl) {
+        const params = new URLSearchParams({
+          path: workspacePath.trim(),
+          githubUrl: githubUrl.trim(),
+        });
+
+        if (tokenMode === 'stored' && selectedGithubToken) {
+          params.append('githubTokenId', selectedGithubToken);
+        } else if (tokenMode === 'new' && newGithubToken) {
+          params.append('newGithubToken', newGithubToken.trim());
+        }
+
+        const token = localStorage.getItem('auth-token');
+        const url = `/api/projects/clone-progress?${params}${token ? `&token=${token}` : ''}`;
+
+        await new Promise((resolve, reject) => {
+          const eventSource = new EventSource(url);
+
+          eventSource.onmessage = (event) => {
+            try {
+              const data = JSON.parse(event.data);
+
+              if (data.type === 'progress') {
+                setCloneProgress(data.message);
+              } else if (data.type === 'complete') {
+                eventSource.close();
+                if (onProjectCreated) {
+                  onProjectCreated(data.project);
+                }
+                onClose();
+                resolve();
+              } else if (data.type === 'error') {
+                eventSource.close();
+                reject(new Error(data.message));
+              }
+            } catch (e) {
+              console.error('Error parsing SSE event:', e);
+            }
+          };
+
+          eventSource.onerror = () => {
+            eventSource.close();
+            reject(new Error('Connection lost during clone'));
+          };
+        });
+        return;
+      }
+
+      const payload = {
+        workspaceType,
+        path: workspacePath.trim(),
+      };
+
+      const response = await api.createWorkspace(payload);
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.details || data.error || t('projectWizard.errors.failedToCreate'));
+      }
+
+      if (onProjectCreated) {
+        onProjectCreated(data.project);
+      }
+
+      onClose();
+    } catch (error) {
+      console.error('Error creating workspace:', error);
+      setError(error.message || t('projectWizard.errors.failedToCreate'));
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  return {
+    isCreating,
+    cloneProgress,
+    handleNext,
+    handleBack,
+    handleCreate
+  };
+};
+
+/**
+ * useProjectManagement - Handle project editing, deletion, and organization
+ */
+export const useProjectManagement = ({
+  selectedProject,
+  selectedSession,
+  expandedProjects,
+  setExpandedProjects,
+  editingProject,
+  setEditingProject,
+  editingName,
+  setEditingName,
+  deleteConfirmation,
+  setDeleteConfirmation,
+  deletingProjects,
+  setDeletingProjects,
+  deleteAllSessionsConfirmation,
+  setDeleteAllSessionsConfirmation,
+  t
+}) => {
+
+  // Auto-expand project folder when a session is selected
+  useEffect(() => {
+    if (selectedSession && selectedProject) {
+      setExpandedProjects(prev => {
+        // Only create a new Set if the project is not already expanded
+        if (prev.has(selectedProject.name)) {
+          return prev; // Return same reference to avoid re-render
+        }
+        return new Set([...prev, selectedProject.name]);
+      });
+    }
+  }, [selectedSession?.id, selectedProject?.name, setExpandedProjects]);
+
+  const toggleProject = (projectName) => {
+    const newExpanded = new Set();
+    // If clicking the already-expanded project, collapse it (newExpanded stays empty)
+    // If clicking a different project, expand only that one
+    if (!expandedProjects.has(projectName)) {
+      newExpanded.add(projectName);
+    }
+    setExpandedProjects(newExpanded);
+  };
+
+  const startEditing = (project) => {
+    setEditingProject(project.name);
+    setEditingName(project.displayName);
+  };
+
+  const cancelEditing = () => {
+    setEditingProject(null);
+    setEditingName('');
+  };
+
+  const saveProjectName = async (projectName) => {
+    try {
+      const response = await api.renameProject(projectName, editingName);
+
+      if (response.ok) {
+        // Refresh projects to get updated data
+        if (window.refreshProjects) {
+          window.refreshProjects();
+        } else {
+          window.location.reload();
+        }
+      } else {
+        console.error('Failed to rename project');
+      }
+    } catch (error) {
+      console.error('Error renaming project:', error);
+    }
+
+    setEditingProject(null);
+    setEditingName('');
+  };
+
+  const deleteProject = (project, getAllSessions) => {
+    const sessionCount = getAllSessions(project).length;
+    setDeleteConfirmation({ project, sessionCount });
+  };
+
+  const confirmDeleteProject = async (onProjectDelete) => {
+    if (!deleteConfirmation) return;
+
+    const { project, sessionCount } = deleteConfirmation;
+    const isEmpty = sessionCount === 0;
+
+    setDeleteConfirmation(null);
+    setDeletingProjects(prev => new Set([...prev, project.name]));
+
+    try {
+      const response = await api.deleteProject(project.name, !isEmpty);
+
+      if (response.ok) {
+        if (onProjectDelete) {
+          onProjectDelete(project.name);
+        }
+      } else {
+        const error = await response.json();
+        console.error('Failed to delete project');
+        alert(error.error || t('messages.deleteProjectFailed'));
+      }
+    } catch (error) {
+      console.error('Error deleting project:', error);
+      alert(t('messages.deleteProjectError'));
+    } finally {
+      setDeletingProjects(prev => {
+        const next = new Set(prev);
+        next.delete(project.name);
+        return next;
+      });
+    }
+  };
+
+  const confirmDeleteAllSessions = async () => {
+    if (!deleteAllSessionsConfirmation) return;
+
+    const { project } = deleteAllSessionsConfirmation;
+    setDeleteAllSessionsConfirmation(null);
+
+    try {
+      const response = await api.deleteAllSessions(project.name);
+
+      if (response.ok) {
+        // Refresh projects to update the UI
+        if (window.refreshProjects) {
+          window.refreshProjects();
+        }
+      } else {
+        const error = await response.json();
+        console.error('Failed to delete all sessions');
+        alert(error.error || t('messages.deleteAllSessionsFailed'));
+      }
+    } catch (error) {
+      console.error('Error deleting all sessions:', error);
+      alert(t('messages.deleteAllSessionsError'));
+    }
+  };
+
+  return {
+    toggleProject,
+    startEditing,
+    cancelEditing,
+    saveProjectName,
+    deleteProject,
+    confirmDeleteProject,
+    confirmDeleteAllSessions
+  };
+};
+
+/**
+ * useProjectSessionSync - Handle external project/session selections from sidebar
+ */
+export function useProjectSessionSync(
+  isSplitEnabled,
+  externalProjectSelect,
+  externalSessionSelect,
+  focusedPanelId,
+  panels,
+  setPanels,
+  projects,
+  onExternalSelectHandled
+) {
+  // Handle external project selections from sidebar
+  useEffect(() => {
+    if (!isSplitEnabled) return;
+
+    if (externalProjectSelect) {
+      // Apply project selection to the focused panel
+      setPanels(prev => prev.map(row =>
+        row.map(p => {
+          if (p.id !== focusedPanelId) return p;
+          // If selecting the same project, preserve the session
+          if (p.project?.name === externalProjectSelect?.name) {
+            return { ...p, project: externalProjectSelect };
+          }
+          // Different project selected, clear the session
+          return { ...p, project: externalProjectSelect, session: null };
+        })
+      ));
+      // Defer clearing to avoid state update during render
+      setTimeout(() => onExternalSelectHandled?.(), 0);
+    }
+  }, [externalProjectSelect, focusedPanelId, isSplitEnabled, onExternalSelectHandled, setPanels]);
+
+  useEffect(() => {
+    if (!isSplitEnabled) return;
+
+    if (externalSessionSelect) {
+      // Apply session selection to the focused panel
+      // Also update the project based on the session's __projectName
+      const sessionProjectName = externalSessionSelect.__projectName;
+      const sessionProject = sessionProjectName
+        ? projects.find(p => p.name === sessionProjectName)
+        : null;
+
+      setPanels(prev => prev.map(row =>
+        row.map(p => p.id === focusedPanelId
+          ? { ...p, session: externalSessionSelect, project: sessionProject || p.project }
+          : p)
+      ));
+      // Defer clearing to avoid state update during render
+      setTimeout(() => onExternalSelectHandled?.(), 0);
+    }
+  }, [externalSessionSelect, focusedPanelId, isSplitEnabled, onExternalSelectHandled, projects, setPanels]);
+}

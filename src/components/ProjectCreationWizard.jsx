@@ -14,8 +14,8 @@ import FolderBrowserModal from './ProjectWizard/FolderBrowserModal';
 import { useWizardState } from '../hooks/useWizardState';
 import { useGithubTokens } from '../hooks/useGithubTokens';
 import { usePathSuggestions } from '../hooks/usePathSuggestions';
-import { useFolderBrowser } from '../hooks/useFolderBrowser';
-import { useProjectCreation } from '../hooks/useProjectCreation';
+import { useFolderBrowser } from '../hooks/useFileOperations';
+import { useProjectCreation } from '../hooks/useProjects';
 
 const ProjectCreationWizard = ({ onClose, onProjectCreated }) => {
   const { t } = useTranslation();

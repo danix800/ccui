@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import '@xterm/xterm/css/xterm.css';
 import { useTranslation } from 'react-i18next';
-import { useTerminalConnection, useTerminalSetup } from '../hooks/terminal';
+import { useTerminal } from '../hooks/terminal/useTerminal';
 
 const xtermStyles = `
   .xterm .xterm-screen {
@@ -28,7 +28,7 @@ function Shell({ selectedProject, selectedSession, initialCommand, isPlainShell 
   const [isRestarting, setIsRestarting] = useState(false);
   const [lastSessionId, setLastSessionId] = useState(null);
 
-  // Use the extracted terminal setup hook
+  // Use the consolidated terminal hook
   const {
     terminal,
     fitAddon,
@@ -36,37 +36,29 @@ function Shell({ selectedProject, selectedSession, initialCommand, isPlainShell 
     setupHandlers,
     fit: fitTerminal,
     clear: clearTerminal,
-    dispose: disposeTerminal
-  } = useTerminalSetup({
-    terminalRef,
-    selectedProject,
-    isRestarting
-  });
-
-  // Use the extracted terminal connection hook
-  const {
+    dispose: disposeTerminal,
     isConnected,
     isConnecting,
     connect: connectToShell,
     disconnect: disconnectFromShell,
     sendInput,
     sendResize
-  } = useTerminalConnection({
+  } = useTerminal({
+    terminalRef,
     selectedProject,
     selectedSession,
     initialCommand,
     isPlainShell,
-    onProcessComplete,
-    terminal,
-    fitAddon
+    isRestarting,
+    onProcessComplete
   });
 
   // Set up terminal handlers when connection functions are available
   useEffect(() => {
-    if (isInitialized && sendInput && sendResize && setupHandlers) {
-      setupHandlers(sendInput, sendResize);
+    if (isInitialized && setupHandlers) {
+      setupHandlers();
     }
-  }, [isInitialized, sendInput, sendResize, setupHandlers]);
+  }, [isInitialized, setupHandlers]);
 
   const sessionDisplayName = useMemo(() => {
     if (!selectedSession) return null;

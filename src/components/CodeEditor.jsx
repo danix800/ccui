@@ -6,11 +6,9 @@ import { api } from '../utils/api';
 import { useTranslation } from 'react-i18next';
 
 // Import extracted hooks
-import { useCodeEditorSettings } from '../hooks/useCodeEditorSettings';
-import { useFileContent } from '../hooks/useFileContent';
-import { useCodeEditorKeyboardShortcuts } from '../hooks/useCodeEditorKeyboardShortcuts';
-import { useCodeEditorExtensions } from '../hooks/useCodeEditorExtensions';
-import { useCodeEditorToolbar } from '../hooks/useCodeEditorToolbar';
+import { useCodeEditorSettings, useCodeEditorExtensions, useCodeEditorToolbar } from '../hooks/useCodeEditor';
+import { useFileContent } from '../hooks/useFileOperations';
+import { useCodeEditorKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 
 // Import extracted components
 import CodeEditorLoadingSpinner from './CodeEditor/CodeEditorLoadingSpinner';

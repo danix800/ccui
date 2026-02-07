@@ -1,8 +1,7 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import StandaloneShell from './StandaloneShell.jsx';
 import { X, Minimize2, Maximize2, Terminal } from 'lucide-react';
-import { useDraggable } from '../hooks/useDraggable.js';
-import { useResizable } from '../hooks/useResizable.js';
+import { useDraggable, useResizable } from '../hooks/useDraggable.js';
 
 /**
  * FloatingTerminal - 可拖拽、可调整大小的悬浮终端窗口

@@ -17,7 +17,7 @@ import SessionPanel from './split-view/SessionPanel';
 import SplitViewToolbar from './split-view/SplitViewToolbar';
 import SplitViewSidebar from './split-view/SplitViewSidebar';
 import { useSplitViewState } from '../hooks/useSplitViewState';
-import { useProjectSessionSync } from '../hooks/useProjectSessionSync';
+import { useProjectSessionSync } from '../hooks/useProjects';
 import { usePanelManagement } from '../hooks/usePanelManagement';
 
 // Minimum panel width in pixels

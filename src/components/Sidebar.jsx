@@ -14,12 +14,11 @@ import ProjectsList from './sidebar/ProjectsList';
 import SidebarModals from './sidebar/SidebarModals';
 
 // Custom hooks
-import { useSidebarState } from '../hooks/useSidebarState';
-import { useActiveSessionsTracking } from '../hooks/useActiveSessionsTracking';
-import { useStarredProjects } from '../hooks/useStarredProjects';
-import { useProjectManagement } from '../hooks/useProjectManagement';
+import { useSidebarState } from '../hooks/useSidebar';
+import { useActiveSessionsTracking } from '../hooks/useSessions';
+import { useStarredProjects, useProjectManagement } from '../hooks/useProjects';
 import { useSessionManagement } from '../hooks/useSessionManagement';
-import { useContextMenu } from '../hooks/useContextMenu';
+import { useContextMenu } from '../hooks/useMenuOperations';
 import { useDeleteConfirmation } from '../hooks/useDeleteConfirmation';
 
 // Utility functions

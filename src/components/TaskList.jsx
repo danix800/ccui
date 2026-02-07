@@ -5,7 +5,7 @@ import TaskCard from './TaskCard';
 import CreateTaskModal from './CreateTaskModal';
 import { useTaskMaster } from '../contexts/TaskMasterContext';
 import { api } from '../utils/api';
-import { useTaskFiltering } from '../hooks/useTaskFiltering';
+import { useTaskFiltering } from '../hooks/useTaskOperations';
 import {
   TaskMasterNotConfigured,
   TaskMasterGettingStarted,

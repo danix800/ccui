@@ -19,7 +19,7 @@ import TabNavigation from './TabNavigation';
 import ContentPanels from './ContentPanels';
 import ModalsAndOverlays from './ModalsAndOverlays';
 import { useEditorState } from '../hooks/useEditorState';
-import { useTaskState } from '../hooks/useTaskState';
+import { useTaskState } from '../hooks/useTaskOperations';
 import { useTerminalState } from '../hooks/useTerminalState';
 
 function MainContent({

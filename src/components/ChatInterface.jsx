@@ -23,17 +23,16 @@ import PermissionBanner from './chat/PermissionBanner.jsx';
 import { useTranslation } from 'react-i18next';
 import { calculateDiff } from '../utils/diffUtils';
 import { useSessionMessages } from '../hooks/useSessionMessages';
-import { useScrollManagement } from '../hooks/useScrollManagement';
+import { useChatScroll, useTextareaEffects } from '../hooks/useChatScroll';
 import { useFileMentions } from '../hooks/useFileMentions';
 import { useProviderState } from '../hooks/useProviderState';
 import { useCommandHandling } from '../hooks/useCommandHandling';
-import { useFileManagement } from '../hooks/useFileManagement';
+import { useFileManagement } from '../hooks/useFileOperations';
 import { useSessionLoader, useExternalMessageUpdates } from '../hooks/useSessionLoader';
 import { useMessageProcessor } from '../hooks/useMessageProcessor';
-import { usePermissionHandling } from '../hooks/usePermissionHandling';
-import { useScrollEffects, useTextareaEffects } from '../hooks/useScrollEffects';
+import { usePermissionHandling } from '../hooks/usePermissions';
 import { useSessionActions } from '../hooks/useSessionActions';
-import { useImageTracking } from '../hooks/useImageTracking';
+import { useImageTracking } from '../hooks/useImageOperations';
 import EmptyStateView from './chat/EmptyStateView.jsx';
 import ThinkingIndicator from './chat/ThinkingIndicator.jsx';
 import IdleSessionBar from './chat/IdleSessionBar.jsx';
@@ -95,7 +94,10 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     setTotalMessages
   } = useSessionMessages(setTokenBudget);
 
-  // Scroll management hook
+  // Refs needed by scroll management (must be declared before useChatScroll)
+  const isLoadingSessionRef = useRef(false);
+
+  // Scroll management hook (consolidated from useScrollManagement + useScrollEffects)
   const [isUserScrolledUp, setIsUserScrolledUp] = useState(false);
   const {
     scrollContainerRef,
@@ -104,14 +106,18 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     navigateUserMessages,
     handleScroll,
     loadingTargetSessionIdRef
-  } = useScrollManagement({
+  } = useChatScroll({
     hasMoreMessages,
     isLoadingMoreMessages,
     selectedSession,
     selectedProject,
     loadSessionMessages,
     setSessionMessages,
-    setIsUserScrolledUp
+    setIsUserScrolledUp,
+    chatMessages,
+    autoScrollToBottom,
+    isUserScrolledUp,
+    isLoadingSessionRef
   });
 
   // Global image preview state for unified preview experience
@@ -130,7 +136,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   const processedMessagesCountRef = useRef(0);
   const textareaRef = useRef(null);
   const inputContainerRef = useRef(null);
-  const isLoadingSessionRef = useRef(false);
   // Streaming throttle buffers
   const streamBufferRef = useRef('');
   const streamTimerRef = useRef(null);
@@ -345,21 +350,6 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     onNavigateToSession,
     onSessionInactive,
     onSessionNotProcessing
-  });
-
-  // Scroll effects hook
-  useScrollEffects({
-    scrollContainerRef,
-    chatMessages,
-    selectedSession,
-    selectedProject,
-    autoScrollToBottom,
-    isUserScrolledUp,
-    isLoadingSessionRef,
-    setIsUserScrolledUp,
-    scrollToBottom,
-    handleScroll,
-    navigateUserMessages
   });
 
   // Textarea effects hook

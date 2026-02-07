@@ -15,12 +15,10 @@ import SettingsFooter from './settings/SettingsFooter';
 import AgentsTab from './settings/AgentsTab';
 
 // Custom hooks
-import { useMcpServers } from '../hooks/useMcpServers';
-import { useCodexMcp } from '../hooks/useCodexMcp';
-import { useCursorMcp } from '../hooks/useCursorMcp';
+import { useMcpServers, useCodexMcp, useCursorMcp } from '../hooks/useMcpServers';
 import { useAuthStatus } from '../hooks/useAuthStatus';
-import { useSettingsPersistence } from '../hooks/useSettingsPersistence';
-import { useCodeEditorSettings } from '../hooks/useCodeEditorSettings';
+import { useSettingsPersistence } from '../hooks/useSettings';
+import { useCodeEditorSettings } from '../hooks/useCodeEditor';
 
 function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }) {
   const { t } = useTranslation('settings');

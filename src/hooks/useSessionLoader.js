@@ -1,7 +1,96 @@
-import { useEffect, useRef } from 'react';
-import { useSessionChangeDetector } from './useSessionChangeDetector.js';
-import { useMessagePagination } from './useMessagePagination.js';
+import { useEffect, useRef, useCallback } from 'react';
 import { SessionStatusChecker } from '../utils/SessionStatusChecker.js';
+
+const MESSAGES_PER_PAGE = 100;
+
+/**
+ * Pagination utilities - inlined from useMessagePagination
+ * Creates pagination helper functions for message loading
+ */
+function createPaginationManager({
+  messagesOffsetRef,
+  setMessagesOffset,
+  setHasMoreMessages,
+  setTotalMessages
+}) {
+  const resetPagination = () => {
+    messagesOffsetRef.current = 0;
+    setMessagesOffset(0);
+    setHasMoreMessages(false);
+    setTotalMessages(0);
+  };
+
+  const shouldPreservePagination = () => {
+    const currentOffset = messagesOffsetRef.current;
+    return currentOffset > MESSAGES_PER_PAGE;
+  };
+
+  const getCurrentOffset = () => {
+    return messagesOffsetRef.current;
+  };
+
+  return {
+    MESSAGES_PER_PAGE,
+    resetPagination,
+    shouldPreservePagination,
+    getCurrentOffset
+  };
+}
+
+/**
+ * Session change detection utilities - inlined from useSessionChangeDetector
+ * Creates helpers to detect and categorize session changes
+ */
+function createSessionChangeDetector({
+  selectedSession,
+  currentSessionId,
+  hasInitialLoadRef,
+  isSystemSessionChangeRef
+}) {
+  const getSessionChangeInfo = () => {
+    if (!selectedSession) {
+      return {
+        type: 'new_session',
+        sessionChanged: false,
+        isInitialLoad: false,
+        shouldLoadMessages: !isSystemSessionChangeRef.current && currentSessionId
+      };
+    }
+
+    // Check if this is the initial load (component mounted with selectedSession already set)
+    // In this case, currentSessionId === selectedSession.id because of initial state,
+    // but we still need to load messages
+    const isInitialLoad = !hasInitialLoadRef.current && currentSessionId === selectedSession.id;
+
+    // Only reset state if the session ID actually changed (not initial load)
+    const sessionChanged = currentSessionId !== null && currentSessionId !== selectedSession.id;
+
+    const isFirstLoad = currentSessionId === null;
+
+    return {
+      type: sessionChanged ? 'session_changed' : isFirstLoad ? 'first_load' : isInitialLoad ? 'initial_load' : 'same_session',
+      sessionChanged,
+      isInitialLoad,
+      isFirstLoad,
+      shouldLoadMessages: sessionChanged || isFirstLoad || isInitialLoad
+    };
+  };
+
+  const markInitialLoadComplete = () => {
+    hasInitialLoadRef.current = true;
+  };
+
+  const resetSystemSessionChange = (setIsSystemSessionChange) => {
+    isSystemSessionChangeRef.current = false;
+    setIsSystemSessionChange(false);
+  };
+
+  return {
+    getSessionChangeInfo,
+    markInitialLoadComplete,
+    resetSystemSessionChange
+  };
+}
 
 /**
  * Custom hook to handle session loading and switching logic
@@ -35,16 +124,16 @@ export function useSessionLoader({
   setCurrentSessionId,
   setIsSystemSessionChange
 }) {
-  // Initialize session change detector
-  const sessionChangeDetector = useSessionChangeDetector({
+  // Initialize session change detector (inlined from useSessionChangeDetector)
+  const sessionChangeDetector = createSessionChangeDetector({
     selectedSession,
     currentSessionId,
     hasInitialLoadRef,
     isSystemSessionChangeRef
   });
 
-  // Initialize pagination manager
-  const paginationManager = useMessagePagination({
+  // Initialize pagination manager (inlined from useMessagePagination)
+  const paginationManager = createPaginationManager({
     messagesOffsetRef,
     setMessagesOffset,
     setHasMoreMessages,
@@ -257,8 +346,8 @@ export function useExternalMessageUpdates({
   setChatMessages,
   setSessionMessages
 }) {
-  // Initialize pagination manager for this hook
-  const paginationManager = useMessagePagination({
+  // Initialize pagination manager for this hook (inlined from useMessagePagination)
+  const paginationManager = createPaginationManager({
     messagesOffsetRef,
     setMessagesOffset: () => {}, // Not needed for external updates
     setHasMoreMessages: () => {}, // Not needed for external updates

@@ -1,9 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 /**
- * Hook for managing commit operations and commit history
+ * Hook for managing Git panel operations - branch selector and commit history
+ * Consolidated from useBranchOperations and useCommitOperations
  */
-export function useCommitOperations(gitOps, loadGitData) {
+export function useGitPanelOperations(gitOps, loadGitData) {
+  // === Branch Operations State ===
+  const [showBranchDropdown, setShowBranchDropdown] = useState(false);
+  const [showNewBranchModal, setShowNewBranchModal] = useState(false);
+  const [newBranchName, setNewBranchName] = useState('');
+  const dropdownRef = useRef(null);
+
+  // === Commit Operations State ===
   const [commitMessage, setCommitMessage] = useState('');
   const [recentCommits, setRecentCommits] = useState([]);
   const [expandedCommits, setExpandedCommits] = useState(new Set());
@@ -13,6 +21,18 @@ export function useCommitOperations(gitOps, loadGitData) {
   const [provider, setProvider] = useState(() => {
     return localStorage.getItem('selected-provider') || 'claude';
   });
+
+  // Handle click outside dropdown
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setShowBranchDropdown(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   // Listen for provider changes in localStorage
   useEffect(() => {
@@ -25,6 +45,44 @@ export function useCommitOperations(gitOps, loadGitData) {
     return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
 
+  // === Branch Operations ===
+  const handleSwitchBranch = async (branchName, setCurrentBranch) => {
+    const success = await gitOps.switchBranch(branchName);
+    if (success) {
+      setCurrentBranch(branchName);
+      setShowBranchDropdown(false);
+      loadGitData(); // Refresh status after branch switch
+      return true;
+    }
+    return false;
+  };
+
+  const handleCreateBranch = async (setCurrentBranch) => {
+    if (!newBranchName.trim()) return false;
+
+    const success = await gitOps.createBranch(newBranchName.trim());
+    if (success) {
+      setCurrentBranch(newBranchName.trim());
+      setShowNewBranchModal(false);
+      setShowBranchDropdown(false);
+      setNewBranchName('');
+      loadGitData();
+      return true;
+    }
+    return false;
+  };
+
+  const openNewBranchModal = () => {
+    setShowNewBranchModal(true);
+    setShowBranchDropdown(false);
+  };
+
+  const closeNewBranchModal = () => {
+    setShowNewBranchModal(false);
+    setNewBranchName('');
+  };
+
+  // === Commit Operations ===
   const loadCommitHistory = async () => {
     const commits = await gitOps.fetchRecentCommits(10);
     setRecentCommits(commits);
@@ -88,14 +146,28 @@ export function useCommitOperations(gitOps, loadGitData) {
   };
 
   return {
-    // State
+    // === Branch State ===
+    showBranchDropdown,
+    showNewBranchModal,
+    newBranchName,
+    dropdownRef,
+
+    // === Branch Actions ===
+    setShowBranchDropdown,
+    setNewBranchName,
+    handleSwitchBranch,
+    handleCreateBranch,
+    openNewBranchModal,
+    closeNewBranchModal,
+
+    // === Commit State ===
     commitMessage,
     recentCommits,
     expandedCommits,
     commitDiffs,
     provider,
 
-    // Actions
+    // === Commit Actions ===
     setCommitMessage,
     loadCommitHistory,
     handleCommit,

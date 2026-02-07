@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import PermissionsContent from './PermissionsContent';
-import { useSettingsPersistence } from '../../hooks/useSettingsPersistence';
+import { useSettingsPersistence } from '../../hooks/useSettings';
 
 /**
  * Manages permission settings state for Claude, Cursor, and Codex

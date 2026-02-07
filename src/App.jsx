@@ -36,17 +36,17 @@ import { TaskMasterProvider } from './contexts/TaskMasterContext';
 import { TasksSettingsProvider } from './contexts/TasksSettingsContext';
 import { WebSocketProvider, useWebSocketContext } from './contexts/WebSocketContext';
 import ProtectedRoute from './components/ProtectedRoute';
-import { useVersionCheck } from './hooks/useVersionCheck';
+import useDocumentTitle, {
+  useVersionCheck,
+  useBrowserNotification,
+  useDeviceDetection
+} from './hooks/useAppUtilities';
 import { useProjects } from './hooks/useProjects';
-import { useSessions } from './hooks/useSessions';
+import { useSessions, useSessionStatusPolling } from './hooks/useSessions';
 import { useSettings } from './hooks/useSettings';
 import { useAppWebSocket } from './hooks/useAppWebSocket';
-import useDocumentTitle from './hooks/useDocumentTitle';
-import useBrowserNotification from './hooks/useBrowserNotification';
-import { useDeviceDetection } from './hooks/useDeviceDetection';
 import { useURLManagement } from './hooks/useURLManagement';
-import { useSessionStatusPolling } from './hooks/useSessionStatusPolling';
-import { useGlobalKeyboardShortcuts } from './hooks/useGlobalKeyboardShortcuts';
+import { useGlobalKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useAppUIState } from './hooks/useAppUIState';
 import { useSessionHandlers } from './hooks/useSessionHandlers';
 import { useMainContentProps } from './hooks/useMainContentProps';
