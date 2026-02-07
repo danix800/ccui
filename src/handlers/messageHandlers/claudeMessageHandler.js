@@ -11,7 +11,8 @@ import { handleClaudePermissionRequest } from './claude/permissionRequestHandler
 import {
   handleClaudePermissionApproved,
   handleClaudePermissionDenied,
-  handleClaudePermissionTimeoutFallback
+  handleClaudePermissionTimeoutFallback,
+  handleClaudePermissionCancelled
 } from './claude/permissionResponseHandlers';
 import { handleClaudeError } from './claude/errorHandler';
 import { handleClaudeComplete } from './claude/completeHandler';
@@ -54,6 +55,10 @@ export function handleClaudeMessages(latestMessage, deps) {
 
     case 'claude-permission-timeout-fallback':
       handleClaudePermissionTimeoutFallback(latestMessage, deps);
+      break;
+
+    case 'claude-permission-cancelled':
+      handleClaudePermissionCancelled(latestMessage, deps);
       break;
 
     case 'claude-error':

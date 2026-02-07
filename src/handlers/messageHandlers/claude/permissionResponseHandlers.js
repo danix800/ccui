@@ -61,3 +61,22 @@ export function handleClaudePermissionTimeoutFallback(latestMessage, deps) {
     setIsLoading(false);
   }
 }
+
+export function handleClaudePermissionCancelled(latestMessage, deps) {
+  const { setChatMessages, setPendingPermissionRequests, setIsLoading } = deps;
+
+  console.log('[DEBUG] Permission cancelled:', latestMessage.requestId);
+
+  setChatMessages(prev => prev.map(msg => {
+    if (msg.type === 'tool-permission' && msg.requestId === latestMessage.requestId) {
+      return { ...msg, status: 'cancelled' };
+    }
+    return msg;
+  }));
+
+  setPendingPermissionRequests(prev =>
+    prev.filter(req => req.requestId !== latestMessage.requestId)
+  );
+
+  setIsLoading(false);
+}
