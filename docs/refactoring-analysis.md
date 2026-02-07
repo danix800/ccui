@@ -9,6 +9,7 @@ This document provides a comprehensive analysis of the current codebase architec
 3. [Frontend Analysis](#frontend-analysis)
 4. [Architecture Design Principles](#architecture-design-principles)
 5. [Refactoring Roadmap](#refactoring-roadmap)
+6. [TypeScript Migration Evaluation](#phase-4-typescript-migration-optional-after-phase-2)
 
 ---
 
@@ -314,6 +315,115 @@ src/
 - [ ] Unify state management (consider Zustand/Jotai if needed)
 - [ ] Create domain models for frontend
 - [ ] Implement proper API layer
+
+### Phase 4: TypeScript Migration (Optional, After Phase 2)
+
+**Decision Point**: Evaluate after Phase 2 completion whether to proceed with TypeScript migration.
+
+#### Cost-Benefit Analysis
+
+**Benefits:**
+
+| Benefit | Impact | Description |
+|---------|--------|-------------|
+| Type Safety | High | Catch type errors at compile time instead of runtime |
+| IDE Support | High | Better autocomplete, refactoring, go-to-definition |
+| Interface Contracts | High | Domain layer entities and repositories become explicit contracts |
+| Refactoring Confidence | Medium | Type system provides safety net for large-scale changes |
+| Documentation | Medium | Types serve as inline documentation |
+| Onboarding | Medium | New developers understand codebase faster |
+
+**Costs:**
+
+| Cost | Estimate | Description |
+|------|----------|-------------|
+| File Conversion | ~200+ files | All `.js`/`.jsx` → `.ts`/`.tsx` |
+| Type Definitions | 2-3 weeks | Writing types for domain models, APIs, props |
+| Third-party Types | 1 week | Some libraries may lack `@types/*` packages |
+| Build Config | 2-3 days | tsconfig.json, Vite config updates |
+| Learning Curve | Varies | Team familiarity with TypeScript |
+| CI/CD Updates | 1-2 days | Add type checking to pipeline |
+
+**Total Estimated Effort**: 4-6 weeks (with experienced TS developers)
+
+#### Migration Strategy (If Approved)
+
+**Recommended: Incremental Migration**
+
+```
+Phase 4a: Foundation (Week 1-2)
+├── Add tsconfig.json with allowJs: true
+├── Configure Vite for TypeScript
+├── Add type checking to CI (errors as warnings initially)
+└── Create shared type definitions:
+    └── types/
+        ├── domain.d.ts      # Session, Project, Message
+        ├── api.d.ts         # API request/response types
+        └── components.d.ts  # Common prop types
+
+Phase 4b: Domain Layer First (Week 2-3)
+├── Convert domain entities to TypeScript
+├── Type repository interfaces
+└── Type service layer
+
+Phase 4c: API Layer (Week 3-4)
+├── Type HTTP client
+├── Type WebSocket handlers
+└── Type route handlers
+
+Phase 4d: UI Layer (Week 4-6)
+├── Convert shared components
+├── Convert feature components
+└── Convert hooks (with generic types where needed)
+
+Phase 4e: Strict Mode (Week 6+)
+├── Enable strict: true
+├── Fix all type errors
+└── Remove allowJs: true
+```
+
+#### Decision Criteria
+
+**Proceed with TypeScript if:**
+- [ ] Phase 2 architecture is stable
+- [ ] Team has TypeScript experience (or time to learn)
+- [ ] Long-term maintenance is a priority
+- [ ] Codebase will continue to grow
+
+**Delay or Skip TypeScript if:**
+- [ ] Rapid feature development is priority
+- [ ] Team prefers JavaScript
+- [ ] Project scope is limited/stable
+- [ ] Resource constraints
+
+#### Files Priority for Conversion
+
+**High Priority (Convert First):**
+```
+server/
+├── domain/           # New domain entities (start fresh in TS)
+├── claude-sdk/       # Complex types, SDK integration
+└── database/         # Data models
+
+src/
+├── shared/api/       # API client, request/response types
+├── features/*/services/  # Service layer
+└── contexts/         # Global state types
+```
+
+**Medium Priority:**
+```
+server/routes/        # Route handlers
+src/features/*/hooks/ # Custom hooks
+src/features/*/components/  # Feature components
+```
+
+**Low Priority (Convert Last):**
+```
+server/utils/         # Simple utilities
+src/utils/            # Helper functions
+scripts/              # Build scripts (may stay JS)
+```
 
 ### Success Metrics
 
