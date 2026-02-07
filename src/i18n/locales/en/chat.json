@@ -70,6 +70,14 @@
     "error": "Unable to update permissions. Please try again.",
     "openSettings": "Open settings"
   },
+  "permission": {
+    "required": "Permission required",
+    "tool": "Tool",
+    "allowRule": "Allow rule",
+    "viewInput": "View tool input",
+    "allowOnce": "Allow once",
+    "deny": "Deny"
+  },
   "todo": {
     "updated": "Todo list has been updated successfully",
     "current": "Current Todo List"
