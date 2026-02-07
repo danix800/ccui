@@ -48,8 +48,9 @@ describe('Internal API (Localhost Only)', () => {
           expect(project).toHaveProperty('name');
           expect(project).toHaveProperty('displayName');
           expect(project).toHaveProperty('fullPath');
-          expect(project).toHaveProperty('sessionMeta');
-          expect(project.sessionMeta).toHaveProperty('total');
+          // sessions array is returned instead of sessionMeta
+          expect(project).toHaveProperty('sessions');
+          expect(Array.isArray(project.sessions)).toBe(true);
         });
       });
     });

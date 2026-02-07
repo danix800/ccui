@@ -139,3 +139,7 @@ tasks/
 # Playwright test reports
 playwright-report/
 test-results/
+
+# Test files
+test.db
+.test-server-state.json

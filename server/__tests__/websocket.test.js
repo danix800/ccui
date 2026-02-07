@@ -22,23 +22,37 @@ describe('WebSocket API', () => {
     });
 
     it('should connect with valid token via query parameter', (done) => {
+      let finished = false;
+      const finish = (error) => {
+        if (finished) return;
+        finished = true;
+        done(error);
+      };
+
       ws = new WebSocket(`${TEST_CONFIG.WS_URL}/ws?token=${token}`);
 
       ws.on('open', () => {
         expect(ws.readyState).toBe(WebSocket.OPEN);
-        done();
+        finish();
       });
 
       ws.on('error', (error) => {
-        done(error);
+        finish(error);
       });
 
       setTimeout(() => {
-        done(new Error('WebSocket connection timeout'));
+        finish(new Error('WebSocket connection timeout'));
       }, 5000);
     });
 
     it('should connect with valid token via Authorization header', (done) => {
+      let finished = false;
+      const finish = (error) => {
+        if (finished) return;
+        finished = true;
+        done(error);
+      };
+
       ws = new WebSocket(`${TEST_CONFIG.WS_URL}/ws`, {
         headers: {
           'Authorization': `Bearer ${token}`
@@ -47,15 +61,15 @@ describe('WebSocket API', () => {
 
       ws.on('open', () => {
         expect(ws.readyState).toBe(WebSocket.OPEN);
-        done();
+        finish();
       });
 
       ws.on('error', (error) => {
-        done(error);
+        finish(error);
       });
 
       setTimeout(() => {
-        done(new Error('WebSocket connection timeout'));
+        finish(new Error('WebSocket connection timeout'));
       }, 5000);
     });
 
@@ -122,6 +136,13 @@ describe('WebSocket API', () => {
     });
 
     it('should handle get-active-sessions message', (done) => {
+      let finished = false;
+      const finish = (error) => {
+        if (finished) return;
+        finished = true;
+        done(error);
+      };
+
       ws = new WebSocket(`${TEST_CONFIG.WS_URL}/ws?token=${token}`);
 
       ws.on('open', () => {
@@ -151,23 +172,30 @@ describe('WebSocket API', () => {
               // New format: {sessions: [...], statuses: {...}}
               expect(Array.isArray(response.sessions) || typeof response.sessions === 'object').toBe(true);
             }
-            done();
+            finish();
           }
         } catch (error) {
-          done(error);
+          finish(error);
         }
       });
 
       ws.on('error', (error) => {
-        done(error);
+        finish(error);
       });
 
       setTimeout(() => {
-        done(new Error('WebSocket response timeout'));
+        finish(new Error('WebSocket response timeout'));
       }, 5000);
     });
 
     it('should handle check-session-status message', (done) => {
+      let finished = false;
+      const finish = (error) => {
+        if (finished) return;
+        finished = true;
+        done(error);
+      };
+
       ws = new WebSocket(`${TEST_CONFIG.WS_URL}/ws?token=${token}`);
 
       ws.on('open', () => {
@@ -191,23 +219,30 @@ describe('WebSocket API', () => {
             if (response.hasOwnProperty('isProcessing')) {
               expect(typeof response.isProcessing).toBe('boolean');
             }
-            done();
+            finish();
           }
         } catch (error) {
-          done(error);
+          finish(error);
         }
       });
 
       ws.on('error', (error) => {
-        done(error);
+        finish(error);
       });
 
       setTimeout(() => {
-        done(new Error('WebSocket response timeout'));
+        finish(new Error('WebSocket response timeout'));
       }, 5000);
     });
 
     it('should handle abort-session message', (done) => {
+      let finished = false;
+      const finish = (error) => {
+        if (finished) return;
+        finished = true;
+        done(error);
+      };
+
       ws = new WebSocket(`${TEST_CONFIG.WS_URL}/ws?token=${token}`);
 
       ws.on('open', () => {
@@ -229,19 +264,19 @@ describe('WebSocket API', () => {
             expect(response).toHaveProperty('provider', 'claude');
             expect(response).toHaveProperty('success');
             expect(typeof response.success).toBe('boolean');
-            done();
+            finish();
           }
         } catch (error) {
-          done(error);
+          finish(error);
         }
       });
 
       ws.on('error', (error) => {
-        done(error);
+        finish(error);
       });
 
       setTimeout(() => {
-        done(new Error('WebSocket response timeout'));
+        finish(new Error('WebSocket response timeout'));
       }, 5000);
     });
 
@@ -327,23 +362,37 @@ describe('WebSocket API', () => {
     });
 
     it('should connect with valid token via query parameter', (done) => {
+      let finished = false;
+      const finish = (error) => {
+        if (finished) return;
+        finished = true;
+        done(error);
+      };
+
       ws = new WebSocket(`${TEST_CONFIG.WS_URL}/shell?token=${token}`);
 
       ws.on('open', () => {
         expect(ws.readyState).toBe(WebSocket.OPEN);
-        done();
+        finish();
       });
 
       ws.on('error', (error) => {
-        done(error);
+        finish(error);
       });
 
       setTimeout(() => {
-        done(new Error('WebSocket connection timeout'));
+        finish(new Error('WebSocket connection timeout'));
       }, 5000);
     });
 
     it('should connect with valid token via Authorization header', (done) => {
+      let finished = false;
+      const finish = (error) => {
+        if (finished) return;
+        finished = true;
+        done(error);
+      };
+
       ws = new WebSocket(`${TEST_CONFIG.WS_URL}/shell`, {
         headers: {
           'Authorization': `Bearer ${token}`
@@ -352,15 +401,15 @@ describe('WebSocket API', () => {
 
       ws.on('open', () => {
         expect(ws.readyState).toBe(WebSocket.OPEN);
-        done();
+        finish();
       });
 
       ws.on('error', (error) => {
-        done(error);
+        finish(error);
       });
 
       setTimeout(() => {
-        done(new Error('WebSocket connection timeout'));
+        finish(new Error('WebSocket connection timeout'));
       }, 5000);
     });
 
@@ -396,6 +445,13 @@ describe('WebSocket API', () => {
     });
 
     it('should handle init message', (done) => {
+      let finished = false;
+      const finish = (error) => {
+        if (finished) return;
+        finished = true;
+        done(error);
+      };
+
       ws = new WebSocket(`${TEST_CONFIG.WS_URL}/shell?token=${token}`);
 
       ws.on('open', () => {
@@ -413,20 +469,27 @@ describe('WebSocket API', () => {
         // Wait a bit for initialization
         setTimeout(() => {
           expect(ws.readyState).toBe(WebSocket.OPEN);
-          done();
+          finish();
         }, 1000);
       });
 
       ws.on('error', (error) => {
-        done(error);
+        finish(error);
       });
 
       setTimeout(() => {
-        done(new Error('WebSocket init timeout'));
+        finish(new Error('WebSocket init timeout'));
       }, 5000);
     });
 
     it('should handle resize message', (done) => {
+      let finished = false;
+      const finish = (error) => {
+        if (finished) return;
+        finished = true;
+        done(error);
+      };
+
       ws = new WebSocket(`${TEST_CONFIG.WS_URL}/shell?token=${token}`);
 
       ws.on('open', () => {
@@ -453,21 +516,28 @@ describe('WebSocket API', () => {
           // Wait for resize to be processed
           setTimeout(() => {
             expect(ws.readyState).toBe(WebSocket.OPEN);
-            done();
+            finish();
           }, 500);
         }, 500);
       });
 
       ws.on('error', (error) => {
-        done(error);
+        finish(error);
       });
 
       setTimeout(() => {
-        done(new Error('WebSocket resize timeout'));
+        finish(new Error('WebSocket resize timeout'));
       }, 5000);
     });
 
     it('should handle input message', (done) => {
+      let finished = false;
+      const finish = (error) => {
+        if (finished) return;
+        finished = true;
+        done(error);
+      };
+
       ws = new WebSocket(`${TEST_CONFIG.WS_URL}/shell?token=${token}`);
 
       ws.on('open', () => {
@@ -493,7 +563,7 @@ describe('WebSocket API', () => {
           // Wait for input to be processed
           setTimeout(() => {
             expect(ws.readyState).toBe(WebSocket.OPEN);
-            done();
+            finish();
           }, 1000);
         }, 1000);
       });
@@ -512,11 +582,11 @@ describe('WebSocket API', () => {
       });
 
       ws.on('error', (error) => {
-        done(error);
+        finish(error);
       });
 
       setTimeout(() => {
-        done(new Error('WebSocket input timeout'));
+        finish(new Error('WebSocket input timeout'));
       }, 5000);
     });
   });

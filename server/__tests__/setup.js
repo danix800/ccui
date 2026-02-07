@@ -4,8 +4,8 @@ import WebSocket from 'ws';
 // Test configuration
 const TEST_PORT = process.env.TEST_PORT || '3001';
 const TEST_CONFIG = {
-  BASE_URL: `http://localhost:${TEST_PORT}`,
-  WS_URL: `ws://localhost:${TEST_PORT}`,
+  get BASE_URL() { return `http://localhost:${process.env.TEST_PORT || TEST_PORT}` },
+  get WS_URL() { return `ws://localhost:${process.env.TEST_PORT || TEST_PORT}` },
   TEST_USER: {
     username: 'test',
     password: 'test1234'

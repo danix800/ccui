@@ -2,6 +2,8 @@ export default {
   testEnvironment: 'node',
   testMatch: ['**/server/__tests__/**/*.test.js'],
   setupFilesAfterEnv: ['<rootDir>/server/__tests__/setup.js'],
+  globalSetup: '<rootDir>/jest.globalSetup.js',
+  globalTeardown: '<rootDir>/jest.globalTeardown.js',
   testTimeout: 30000,
   collectCoverageFrom: [
     'server/**/*.js',
