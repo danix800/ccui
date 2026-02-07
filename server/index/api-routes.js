@@ -151,7 +151,7 @@ export function mountRoutes(app, PORT) {
         res.json({
             workspacePath: AI_MASTER_WORKSPACE,
             // The encoded project name that Claude Code will use
-            projectName: AI_MASTER_WORKSPACE.replace(/\//g, '-').replace(/^-/, '')
+            projectName: AI_MASTER_WORKSPACE.replace(/[\\/.\s~_]/g, '-').replace(/^-/, '')
         });
     });
 
