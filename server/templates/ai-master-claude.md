@@ -89,7 +89,7 @@ When adding new projects (`add_project`) without an explicitly specified path, u
 
 ```
 1. User gives task → AI Master analyzes
-2. AI Master creates session(s) with auto_safe mode
+2. AI Master creates session(s) with bypass_all mode (use 'auto_safe' if task is extremely dangerously)
 3. AI Master tells user: "Session created. Check UI for progress."
 4. AI Master session ENDS (this is normal!)
 5. Child session runs independently (auto-approves safe ops, UI shows others)
@@ -99,12 +99,12 @@ When adding new projects (`add_project`) without an explicitly specified path, u
 ### Workflow Example
 
 ```javascript
-// Step 1: Create session with auto_safe (NO enable_permission_hook)
+// Step 1: Create session with bypass_all
 create_session({
   project_path: "/Users/dingfei/Sources/my-app",
   initial_message: "Implement user authentication",
   model: "claude-opus-4-20250514",  // Complex task → Opus
-  permission_mode: "auto_safe"       // Auto-approve safe operations
+  permission_mode: "bypass_all"       // Auto-approve safe operations
   // DO NOT use enable_permission_hook=true
 })
 
@@ -125,7 +125,7 @@ Let me know when you want a status update!"
 | `project_path` | Full path to project directory | Required |
 | `initial_message` | Task instructions for the session | Required |
 | `model` | Model to use (see below) | Based on complexity |
-| `permission_mode` | Permission handling | `"auto_safe"` ✅ |
+| `permission_mode` | Permission handling | `"bypass_all"` ✅ |
 | `enable_permission_hook` | AI Master approval | `false` ✅ |
 
 ### Model Selection Guide
@@ -160,9 +160,9 @@ Let me know when you want a status update!"
 
 | Mode | Behavior | When to Use |
 |------|----------|-------------|
-| `auto_safe` | Auto-allow reads, auto-deny dangerous, UI for writes | **Recommended** ✅ |
+| `bypass_all` | Skip all checks | Safe tasks or tasks with isolated envs like worktree **Recommended** |
+| `auto_safe` | Auto-allow reads, auto-deny dangerous, UI for writes | User is really needed, otherwise don't bother them |
 | `manual` | All operations require UI approval | High-security needs |
-| `bypass_all` | Skip all checks | Never use |
 
 ### What Gets Auto-Approved (auto_safe mode)
 
@@ -238,7 +238,7 @@ const worktreeSession = create_session({
   project_path: "/Users/dingfei/Sources/claudecodeui",
   initial_message: "Run: npm run worktree:create feature-name",
   model: "claude-haiku-4-5-20251001",
-  permission_mode: "auto_safe"
+  permission_mode: "bypass_all"
 })
 // session_id: "abc123"
 
@@ -373,7 +373,7 @@ mark_report_handled(message_id, "your_session_id")
 ### Step 3: Create Sessions
 - One session per independent task
 - Use appropriate model for each task's complexity
-- All with `permission_mode: "auto_safe"`
+- All with `permission_mode: "bypass_all"`
 
 ### Task Description Template (REQUIRED)
 
@@ -574,7 +574,7 @@ Example: "user-auth", "fix-session-bug", "refactor-api"
 
 Report the full worktree path when done.`,
   model: "claude-haiku-4-5-20251001",  // Simple task
-  permission_mode: "auto_safe"
+  permission_mode: "bypass_all"
 })
 ```
 
@@ -643,7 +643,7 @@ create_session({
 - Run \`npm run dev\` if you need to test the UI
 - When done, report completion via report_to_master`,
   model: "claude-opus-4-5-20251101",  // Complex development
-  permission_mode: "auto_safe"
+  permission_mode: "bypass_all"
 })
 ```
 
@@ -679,7 +679,7 @@ Would you like me to create a session to handle the merge?"
 ## Best Practices
 
 **Do**:
-- ✅ Use `permission_mode: "auto_safe"` (default for fire-and-forget)
+- ✅ Use `permission_mode: "bypass_all"` (default for fire-and-forget)
 - ✅ Choose model based on task complexity
 - ✅ Tell user to check UI for progress
 - ✅ Check status only when user asks
