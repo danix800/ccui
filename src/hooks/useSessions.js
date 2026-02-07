@@ -152,20 +152,13 @@ export const useSessions = (projects, selectedProject) => {
   }, []);
 
   const updateSelectedSessionFromProject = useCallback((projects, selectedProject) => {
-    if (selectedSession && selectedProject) {
-      const updatedSelectedProject = projects.find(p => p.name === selectedProject.name);
-      if (updatedSelectedProject) {
-        const allSessions = [
-          ...(updatedSelectedProject.sessions || []),
-          ...(updatedSelectedProject.codexSessions || []),
-          ...(updatedSelectedProject.cursorSessions || [])
-        ];
-        const updatedSelectedSession = allSessions.find(s => s.id === selectedSession.id);
-        if (!updatedSelectedSession) {
-          setSelectedSession(null);
-        }
-      }
-    }
+    // NOTE: This function intentionally does NOT clear selectedSession when a session
+    // isn't found in project.sessions. Sessions loaded via "Load More" are stored in
+    // additionalSessions (Sidebar state), not in project.sessions. Clearing selectedSession
+    // here would break navigation to those sessions.
+    //
+    // Session cleanup (when sessions are deleted) is handled by handleSessionDelete
+    // and server-side deletion callbacks, not by this function.
   }, [selectedSession]);
 
   // Update selected session when projects change - moved from App.jsx
