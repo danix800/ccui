@@ -18,7 +18,7 @@
 
 import React, { useState, useEffect, useRef, useMemo, useCallback, memo } from 'react';
 import MessageComponent from './chat/MessageComponent';
-import ChatInput from './chat/ChatInput.jsx';
+import ChatInput from './chat/ChatInput';
 import PermissionBanner from './chat/PermissionBanner.jsx';
 import { useTranslation } from 'react-i18next';
 import { calculateDiff } from '../utils/diffUtils';
