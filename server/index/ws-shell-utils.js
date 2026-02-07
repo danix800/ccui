@@ -1,0 +1,221 @@
+/**
+ * WebSocket Shell Utilities
+ *
+ * Helper functions for shell command preparation and process management.
+ */
+
+import os from 'os';
+import { WebSocket } from 'ws';
+import { SESSION_STATUS } from './config.js';
+import { detectSessionStatus, broadcastSessionStatus } from './ws-connection-manager.js';
+
+/**
+ * Prepare shell command based on provider and mode
+ * @param {string} projectPath - The project path
+ * @param {string} sessionId - The session ID
+ * @param {boolean} hasSession - Whether resuming a session
+ * @param {string} provider - The CLI provider
+ * @param {string} initialCommand - Optional initial command
+ * @param {boolean} isPlainShell - Whether this is plain shell mode
+ * @returns {Object} Shell configuration with shell, shellArgs, shellCwd
+ */
+export function prepareShellCommand(projectPath, sessionId, hasSession, provider, initialCommand, isPlainShell) {
+    let shellCommand;
+    let useInteractiveShell = false;
+
+    if (isPlainShell) {
+        if (initialCommand) {
+            // Plain shell mode with a specific command to run
+            if (os.platform() === 'win32') {
+                shellCommand = `Set-Location -Path "${projectPath}"; ${initialCommand}`;
+            } else {
+                shellCommand = `cd "${projectPath}" && ${initialCommand}`;
+            }
+        } else {
+            // Interactive shell mode - spawn shell directly in project directory
+            useInteractiveShell = true;
+        }
+    } else if (provider === 'cursor') {
+        // Use cursor-agent command
+        if (os.platform() === 'win32') {
+            if (hasSession && sessionId) {
+                shellCommand = `Set-Location -Path "${projectPath}"; cursor-agent --resume="${sessionId}"`;
+            } else {
+                shellCommand = `Set-Location -Path "${projectPath}"; cursor-agent`;
+            }
+        } else {
+            if (hasSession && sessionId) {
+                shellCommand = `cd "${projectPath}" && cursor-agent --resume="${sessionId}"`;
+            } else {
+                shellCommand = `cd "${projectPath}" && cursor-agent`;
+            }
+        }
+    } else {
+        // Use claude command (default) or initialCommand if provided
+        const command = initialCommand || 'claude';
+        if (os.platform() === 'win32') {
+            if (hasSession && sessionId) {
+                // Try to resume session, but with fallback to new session if it fails
+                shellCommand = `Set-Location -Path "${projectPath}"; claude --resume ${sessionId}; if ($LASTEXITCODE -ne 0) { claude }`;
+            } else {
+                shellCommand = `Set-Location -Path "${projectPath}"; ${command}`;
+            }
+        } else {
+            if (hasSession && sessionId) {
+                shellCommand = `cd "${projectPath}" && claude --resume ${sessionId} || claude`;
+            } else {
+                shellCommand = `cd "${projectPath}" && ${command}`;
+            }
+        }
+    }
+
+    console.log('Executing shell command:', useInteractiveShell ? '(interactive shell)' : shellCommand);
+
+    let shell, shellArgs, shellCwd;
+
+    if (useInteractiveShell) {
+        // Interactive shell mode - spawn user's default shell directly
+        if (os.platform() === 'win32') {
+            shell = 'powershell.exe';
+            shellArgs = [];
+        } else {
+            // Use user's default shell from SHELL env var, fallback to bash
+            shell = process.env.SHELL || '/bin/bash';
+            shellArgs = ['-l']; // Login shell for proper env setup
+        }
+        shellCwd = projectPath;
+    } else {
+        // Command mode - execute a specific command
+        shell = os.platform() === 'win32' ? 'powershell.exe' : 'bash';
+        shellArgs = os.platform() === 'win32' ? ['-Command', shellCommand] : ['-c', shellCommand];
+        shellCwd = os.homedir();
+    }
+
+    return { shell, shellArgs, shellCwd };
+}
+
+/**
+ * Setup handlers for shell process events
+ * @param {Object} shellProcess - The PTY process
+ * @param {string} ptySessionKey - The session key
+ * @param {Map} ptySessionsMap - The PTY sessions map
+ */
+export function setupShellProcessHandlers(shellProcess, ptySessionKey, ptySessionsMap) {
+    // Handle data output
+    shellProcess.onData((outputData) => {
+        const session = ptySessionsMap.get(ptySessionKey);
+        if (!session) return;
+
+        // Update session status based on output
+        const newStatus = detectSessionStatus(outputData, session.status);
+        if (newStatus !== session.status) {
+            session.status = newStatus;
+            // Broadcast status change to all connected clients
+            broadcastSessionStatus();
+        }
+        session.lastActivity = Date.now();
+
+        if (session.buffer.length < 5000) {
+            session.buffer.push(outputData);
+        } else {
+            session.buffer.shift();
+            session.buffer.push(outputData);
+        }
+
+        if (session.ws && session.ws.readyState === WebSocket.OPEN) {
+            let processedOutput = outputData;
+
+            // Check for various URL opening patterns
+            const patterns = [
+                // Direct browser opening commands
+                /(?:xdg-open|open|start)\s+(https?:\/\/[^\s\x1b\x07]+)/g,
+                // BROWSER environment variable override
+                /OPEN_URL:\s*(https?:\/\/[^\s\x1b\x07]+)/g,
+                // Git and other tools opening URLs
+                /Opening\s+(https?:\/\/[^\s\x1b\x07]+)/gi,
+                // General URL patterns that might be opened
+                /Visit:\s*(https?:\/\/[^\s\x1b\x07]+)/gi,
+                /View at:\s*(https?:\/\/[^\s\x1b\x07]+)/gi,
+                /Browse to:\s*(https?:\/\/[^\s\x1b\x07]+)/gi
+            ];
+
+            patterns.forEach(pattern => {
+                let match;
+                while ((match = pattern.exec(outputData)) !== null) {
+                    const url = match[1];
+                    console.log('[DEBUG] Detected URL for opening:', url);
+
+                    // Send URL opening message to client
+                    session.ws.send(JSON.stringify({
+                        type: 'url_open',
+                        url: url
+                    }));
+
+                    // Replace the OPEN_URL pattern with a user-friendly message
+                    if (pattern.source.includes('OPEN_URL')) {
+                        processedOutput = processedOutput.replace(match[0], `[INFO] Opening in browser: ${url}`);
+                    }
+                }
+            });
+
+            // Send regular output
+            session.ws.send(JSON.stringify({
+                type: 'output',
+                data: processedOutput
+            }));
+        }
+    });
+
+    // Handle process exit
+    shellProcess.onExit((exitCode) => {
+        console.log('Shell process exited with code:', exitCode.exitCode, 'signal:', exitCode.signal);
+        const session = ptySessionsMap.get(ptySessionKey);
+        if (session) {
+            // Set final status based on exit code
+            session.status = exitCode.exitCode === 0 ? SESSION_STATUS.COMPLETED : SESSION_STATUS.FAILED;
+            session.exitCode = exitCode.exitCode;
+
+            if (session.ws && session.ws.readyState === WebSocket.OPEN) {
+                session.ws.send(JSON.stringify({
+                    type: 'output',
+                    data: `\r\n\x1b[33mProcess exited with code ${exitCode.exitCode}${exitCode.signal ? ` (${exitCode.signal})` : ''}\x1b[0m\r\n`
+                }));
+            }
+            if (session.timeoutId) {
+                clearTimeout(session.timeoutId);
+            }
+        }
+        // Broadcast before deleting
+        broadcastSessionStatus();
+        ptySessionsMap.delete(ptySessionKey);
+    });
+}
+
+/**
+ * Handle input to shell process
+ * @param {Object} data - The input data
+ * @param {Object} shellProcess - The PTY process
+ */
+export function handleShellInput(data, shellProcess) {
+    if (shellProcess && shellProcess.write) {
+        try {
+            shellProcess.write(data.data);
+        } catch (error) {
+            console.error('Error writing to shell:', error);
+        }
+    } else {
+        console.warn('No active shell process to send input to');
+    }
+}
+
+/**
+ * Handle terminal resize
+ * @param {Object} data - The resize data
+ * @param {Object} shellProcess - The PTY process
+ */
+export function handleShellResize(data, shellProcess) {
+    if (shellProcess && shellProcess.resize) {
+        console.log('Terminal resize requested:', data.cols, 'x', data.rows);
+        shellProcess.resize(data.cols, data.rows);
+    }
+}
