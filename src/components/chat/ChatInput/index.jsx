@@ -1,6 +1,6 @@
 import React, { useCallback, useRef, useState, useEffect } from 'react';
 import { authenticatedFetch } from '../../../utils/api';
-import { useImageAttachments } from '../../../hooks/useImageAttachments';
+import { useImageAttachments } from '../../../hooks/useImageOperations';
 import { useChatInputCommands } from '../../../hooks/useChatInputCommands';
 import { useFileMentions } from '../../../hooks/useFileMentions';
 import { useMessageSubmit } from './useMessageSubmit';
