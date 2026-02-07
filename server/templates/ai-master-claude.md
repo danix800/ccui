@@ -103,7 +103,7 @@ When adding new projects (`add_project`) without an explicitly specified path, u
 create_session({
   project_path: "/Users/dingfei/Sources/my-app",
   initial_message: "Implement user authentication",
-  model: "claude-opus-4-6[1m]",  // Complex task → Opus
+  model: "claude-opus-4-20250514",  // Complex task → Opus
   permission_mode: "auto_safe"       // Auto-approve safe operations
   // DO NOT use enable_permission_hook=true
 })
@@ -132,9 +132,9 @@ Let me know when you want a status update!"
 
 | Complexity | Model | When to Use |
 |------------|-------|-------------|
-| **Simple** | `claude-sonnet-4-5-20250929` | Reading, formatting, simple searches |
-| **Medium** | `claude-opus-4-5-20251101` | Single-file edits, bug fixes, tests |
-| **Complex** | `claude-opus-4-6[1m]` | Multi-file changes, architecture, new features |
+| **Simple** | `claude-haiku-4-5-20251001` | Reading, formatting, simple searches |
+| **Medium** | `claude-sonnet-4-5-20250929` | Single-file edits, bug fixes, tests |
+| **Complex** | `claude-opus-4-5-20251101` | Multi-file changes, architecture, new features |
 
 **Use Opus for**:
 - Tasks touching 3+ files

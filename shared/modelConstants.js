@@ -21,7 +21,7 @@ export const CLAUDE_MODELS = {
   ],
 
   // Default model - can be overridden by CLAUDE_DEFAULT_MODEL env var on server
-  DEFAULT: 'claude-opus-4-6[1m]'
+  DEFAULT: 'claude-opus-4-5-20251101'
 };
 
 /**
