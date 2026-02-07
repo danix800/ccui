@@ -629,6 +629,13 @@ export function mountRoutes(app, PORT) {
         }
     });
 
+}
+
+/**
+ * Mount catch-all route for serving React app
+ * This must be called LAST to avoid blocking API routes
+ */
+export function mountCatchAllRoute(app) {
     // Serve React app for all other routes (excluding static files)
     app.get('*', (req, res) => {
         // Skip requests for static assets (files with extensions)

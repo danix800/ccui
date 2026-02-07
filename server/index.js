@@ -32,7 +32,7 @@ import { createExpressApp, setupStaticFiles } from './index/middleware.js';
 import { createWebSocketServer, WebSocketWriter, detectSessionStatus, broadcastSessionStatus } from './index/websocket-handler.js';
 
 // Import routes
-import { mountRoutes } from './index/api-routes.js';
+import { mountRoutes, mountCatchAllRoute } from './index/api-routes.js';
 
 // Import file operations
 import { mountFileOperationRoutes } from './index/file-operations.js';
@@ -75,6 +75,9 @@ mountRoutes(app, PORT);
 
 // Mount file operation routes (transcription, image upload, token usage)
 mountFileOperationRoutes(app);
+
+// Mount catch-all route LAST to avoid blocking API routes
+mountCatchAllRoute(app);
 
 // Setup shutdown handlers
 setupShutdownHandlers();
