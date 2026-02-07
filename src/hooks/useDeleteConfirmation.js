@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { api } from '../utils/api';
 
 /**
  * Custom hook for managing delete confirmation dialogs and operations
@@ -21,14 +22,28 @@ export const useDeleteConfirmation = ({
   const confirmDeleteProject = useCallback(async () => {
     if (!deleteConfirmation) return;
 
-    const project = deleteConfirmation;
+    const { project, sessionCount } = deleteConfirmation;
+    const force = sessionCount > 0;
+
     setDeleteConfirmation(null);
     setDeletingProjects(prev => new Set([...prev, project.name]));
 
     try {
-      await onProjectDelete(project);
+      const response = await api.deleteProject(project.name, force);
+
+      if (response.ok) {
+        // Update frontend state after successful backend deletion
+        if (onProjectDelete) {
+          onProjectDelete(project);
+        }
+      } else {
+        const error = await response.json();
+        console.error('Failed to delete project');
+        alert(error.error || t('messages.deleteProjectFailed'));
+      }
     } catch (error) {
       console.error('Error deleting project:', error);
+      alert(t('messages.deleteProjectError'));
     } finally {
       setDeletingProjects(prev => {
         const newSet = new Set(prev);
@@ -36,7 +51,7 @@ export const useDeleteConfirmation = ({
         return newSet;
       });
     }
-  }, [deleteConfirmation, setDeleteConfirmation, setDeletingProjects, onProjectDelete]);
+  }, [deleteConfirmation, setDeleteConfirmation, setDeletingProjects, onProjectDelete, t]);
 
   // Session delete confirmation handler
   const confirmDeleteSession = useCallback(async () => {
