@@ -65,15 +65,15 @@ All Phase 1 branches have been merged into `feature/refactoring`.
 
 ### Phase 2 Tasks
 
-| Task ID | Task | Description | Priority |
-|---------|------|-------------|----------|
-| P2-1 | Create providers/ directory | Create `server/providers/` for AI integrations (claude, cursor, codex) | High |
-| P2-2 | Define provider interface | Create unified interface for all AI providers | High |
-| P2-3 | Refactor Claude provider | Move Claude SDK logic to providers/claude/ | Medium |
-| P2-4 | Refactor Cursor provider | Move Cursor logic to providers/cursor/ | Medium |
-| P2-5 | Refactor Codex provider | Move Codex logic to providers/codex/ | Medium |
-| P2-6 | Create Service layer | Add service layer between routes and data access | Medium |
-| P2-7 | Define repository interfaces | Create interfaces for data repositories | Low |
+| Task ID | Task | Description | Priority | Status |
+|---------|------|-------------|----------|--------|
+| P2-1 | Create providers/ directory | Create `server/providers/` for AI integrations (claude, cursor, codex) | High | ✅ Completed |
+| P2-2 | Define provider interface | Create unified interface for all AI providers | High | ✅ Completed |
+| P2-3 | Refactor Claude provider | Move Claude SDK logic to providers/claude/ | Medium | ✅ Completed |
+| P2-4 | Refactor Cursor provider | Move Cursor logic to providers/cursor/ | Medium | ✅ Completed |
+| P2-5 | Refactor Codex provider | Move Codex logic to providers/codex/ | Medium | ✅ Completed |
+| P2-6 | Create Service layer | Add service layer between routes and data access | Medium | ✅ Completed |
+| P2-7 | Define repository interfaces | Create interfaces for data repositories | Low | 🔄 Pending |
 
 ## Final Merge to Main
 
