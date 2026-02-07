@@ -34,14 +34,16 @@ main (stable, DO NOT TOUCH until refactoring is complete)
 - Verify manually if needed
 - Only after verification, consider merging
 
-## Current Phase 1 Tasks
+## Phase 1 Tasks (COMPLETED ✅)
 
 | Task | Branch | Status | Description |
 |------|--------|--------|-------------|
-| sdk-split | feature/sdk-split | Completed | Split server/claude-sdk/core.js |
-| websocket-split | feature/websocket-split | Completed | Split websocket-handler.js |
-| chatinput-split | feature/chatinput-split | Completed | Split ChatInput.jsx into components |
-| hook-consolidation | feature/hook-consolidation | Completed | Reduce hooks from 102 to <50 |
+| sdk-split | feature/sdk-split | ✅ Completed | Split server/claude-sdk/core.js |
+| websocket-split | feature/websocket-split | ✅ Completed | Split websocket-handler.js |
+| chatinput-split | feature/chatinput-split | ✅ Completed | Split ChatInput.jsx into components |
+| hook-consolidation | feature/hook-consolidation | ✅ Completed | Reduce hooks from 102 to <50 |
+
+All Phase 1 branches have been merged into `feature/refactoring`.
 
 ## Merge Order
 
@@ -52,10 +54,26 @@ main (stable, DO NOT TOUCH until refactoring is complete)
 
 ## Phase Overview
 
-- **Phase 1**: Split large files, consolidate hooks (Current)
-- **Phase 2**: Backend DDD-lite restructuring
+- **Phase 1**: Split large files, consolidate hooks ✅ **COMPLETED**
+- **Phase 2**: Backend DDD-lite restructuring ⏳ **CURRENT**
 - **Phase 3**: Frontend feature-based organization
 - **Phase 4**: TypeScript migration (optional, based on decision)
+
+## Phase 2: Backend DDD-lite Restructuring
+
+**Goal**: Reorganize backend code to follow DDD-lite principles with clear domain boundaries.
+
+### Phase 2 Tasks
+
+| Task ID | Task | Description | Priority |
+|---------|------|-------------|----------|
+| P2-1 | Create providers/ directory | Create `server/providers/` for AI integrations (claude, cursor, codex) | High |
+| P2-2 | Define provider interface | Create unified interface for all AI providers | High |
+| P2-3 | Refactor Claude provider | Move Claude SDK logic to providers/claude/ | Medium |
+| P2-4 | Refactor Cursor provider | Move Cursor logic to providers/cursor/ | Medium |
+| P2-5 | Refactor Codex provider | Move Codex logic to providers/codex/ | Medium |
+| P2-6 | Create Service layer | Add service layer between routes and data access | Medium |
+| P2-7 | Define repository interfaces | Create interfaces for data repositories | Low |
 
 ## Final Merge to Main
 
