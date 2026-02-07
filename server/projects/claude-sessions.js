@@ -404,10 +404,25 @@ async function deleteSession(projectName, sessionId) {
           }
         });
 
-        // Write back the filtered content
-        await fs.writeFile(jsonlFile, filteredLines.join('\n') + (filteredLines.length > 0 ? '\n' : ''));
+        if (filteredLines.length === 0) {
+          // No entries left — delete the file entirely
+          await fs.unlink(jsonlFile);
+        } else {
+          // Write back the filtered content
+          await fs.writeFile(jsonlFile, filteredLines.join('\n') + '\n');
+        }
         return true;
       }
+    }
+
+    // Fallback: try deleting the JSONL file named after the sessionId directly
+    const directFile = path.join(projectDir, `${sessionId}.jsonl`);
+    try {
+      await fs.access(directFile);
+      await fs.unlink(directFile);
+      return true;
+    } catch {
+      // File doesn't exist either
     }
 
     throw new Error(`Session ${sessionId} not found in any files`);
@@ -428,8 +443,7 @@ async function deleteAllSessions(projectName) {
 
     for (const file of jsonlFiles) {
       const jsonlFile = path.join(projectDir, file);
-      // Empty the file instead of deleting it to preserve project structure
-      await fs.writeFile(jsonlFile, '');
+      await fs.unlink(jsonlFile);
     }
 
     return true;
