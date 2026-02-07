@@ -1,5 +1,5 @@
 import React from 'react';
-import ChatInterface from '../ChatInterface';
+import ChatInterface from '../../features/chat/components/ChatInterface';
 import ErrorBoundary from '../ErrorBoundary';
 import PanelHeader from './PanelHeader';
 

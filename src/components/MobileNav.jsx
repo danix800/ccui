@@ -1,6 +1,6 @@
 import React from 'react';
 import { MessageSquare, Folder, Terminal, GitBranch, Globe, CheckSquare, Sparkles } from 'lucide-react';
-import { useTasksSettings } from '../contexts/TasksSettingsContext';
+import { useTasksSettings } from '../features/taskmaster/contexts/TasksSettingsContext';
 
 function MobileNav({ activeTab, setActiveTab, isInputFocused }) {
   const { tasksEnabled } = useTasksSettings();

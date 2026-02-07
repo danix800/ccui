@@ -7,8 +7,8 @@ import ErrorBoundary from './ErrorBoundary';
 import SplitSessionView from './SplitSessionView';
 import FileTree from './FileTree';
 import StandaloneShell from './StandaloneShell';
-import GitPanel from './GitPanel';
-import TaskList from './TaskList';
+import GitPanel from '../features/git/components/GitPanel';
+import TaskList from '../features/taskmaster/components/TaskList';
 
 function ContentPanels({
   activeTab,

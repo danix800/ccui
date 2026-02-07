@@ -11,7 +11,7 @@
 
 import React, { useRef, memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import ChatInterface from './ChatInterface';
+import ChatInterface from '../features/chat/components/ChatInterface';
 import ErrorBoundary from './ErrorBoundary';
 import SessionPanel from './split-view/SessionPanel';
 import SplitViewToolbar from './split-view/SplitViewToolbar';

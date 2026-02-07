@@ -24,16 +24,16 @@ import Sidebar from './components/Sidebar';
 import MainContent from './components/MainContent';
 import MobileNav from './components/MobileNav';
 import MobileSidebarOverlay from './components/MobileSidebarOverlay';
-import Settings from './components/Settings';
-import QuickSettingsPanel from './components/QuickSettingsPanel';
+import Settings from './features/settings/components/Settings';
+import QuickSettingsPanel from './features/settings/components/QuickSettingsPanel';
 import GlobalSearch from './components/GlobalSearch';
 import CollapsedSidebar from './components/CollapsedSidebar';
 import { VersionUpgradeModal } from './components/VersionUpgradeModal';
 
 import { ThemeProvider } from './contexts/ThemeContext';
 import { AuthProvider } from './contexts/AuthContext';
-import { TaskMasterProvider } from './contexts/TaskMasterContext';
-import { TasksSettingsProvider } from './contexts/TasksSettingsContext';
+import { TaskMasterProvider } from './features/taskmaster/contexts/TaskMasterContext';
+import { TasksSettingsProvider } from './features/taskmaster/contexts/TasksSettingsContext';
 import { WebSocketProvider, useWebSocketContext } from './contexts/WebSocketContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import useDocumentTitle, {
@@ -42,15 +42,15 @@ import useDocumentTitle, {
   useDeviceDetection
 } from './hooks/useAppUtilities';
 import { useProjects } from './hooks/useProjects';
-import { useSessions, useSessionStatusPolling } from './hooks/useSessions';
-import { useSettings } from './hooks/useSettings';
-import { useAppWebSocket } from './hooks/useAppWebSocket';
+import { useSessions, useSessionStatusPolling } from './features/chat/hooks/useSessions';
+import { useSettings } from './features/settings/hooks/useSettings';
+import { useAppWebSocket } from './features/chat/hooks/useAppWebSocket';
 import { useURLManagement } from './hooks/useURLManagement';
 import { useGlobalKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useAppUIState } from './hooks/useAppUIState';
-import { useSessionHandlers } from './hooks/useSessionHandlers';
+import { useSessionHandlers } from './features/chat/hooks/useSessionHandlers';
 import { useMainContentProps } from './hooks/useMainContentProps';
-import { useQuickSettingsPanelProps } from './hooks/useQuickSettingsPanelProps';
+import { useQuickSettingsPanelProps } from './features/settings/hooks/useQuickSettingsPanelProps';
 import { api } from './utils/api';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import i18n from './i18n/config.js';

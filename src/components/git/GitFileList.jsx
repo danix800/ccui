@@ -1,6 +1,6 @@
 import React from 'react';
 import { GitCommit, GitBranch, RefreshCw } from 'lucide-react';
-import FileChangeItem from '../FileChangeItem.jsx';
+import FileChangeItem from '../../features/git/components/FileChangeItem.jsx';
 
 function GitFileList({
   gitStatus,

@@ -5,8 +5,8 @@
 import React from 'react';
 import CodeEditor from './CodeEditor';
 import ImageViewer from './ImageViewer';
-import TaskDetail from './TaskDetail';
-import PRDEditor from './PRDEditor';
+import TaskDetail from '../features/taskmaster/components/TaskDetail';
+import PRDEditor from '../features/taskmaster/components/PRDEditor';
 import FloatingTerminal from './FloatingTerminal';
 
 function ModalsAndOverlays({

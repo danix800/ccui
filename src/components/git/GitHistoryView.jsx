@@ -1,6 +1,6 @@
 import React from 'react';
 import { History, RefreshCw } from 'lucide-react';
-import CommitHistoryItem from '../CommitHistoryItem.jsx';
+import CommitHistoryItem from '../../features/git/components/CommitHistoryItem.jsx';
 
 function GitHistoryView({
   recentCommits,

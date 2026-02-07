@@ -12,7 +12,7 @@ import FolderBrowserModal from './ProjectWizard/FolderBrowserModal';
 
 // Extracted hooks
 import { useWizardState } from '../hooks/useWizardState';
-import { useGithubTokens } from '../hooks/useGithubTokens';
+import { useGithubTokens } from '../features/git/hooks/useGithubTokens';
 import { usePathSuggestions } from '../hooks/usePathSuggestions';
 import { useFolderBrowser } from '../hooks/useFileOperations';
 import { useProjectCreation } from '../hooks/useProjects';

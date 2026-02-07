@@ -1,5 +1,5 @@
 import React from 'react';
-import CodeBlock from '../components/chat/CodeBlock';
+import CodeBlock from '../features/chat/components/CodeBlock';
 
 /**
  * Markdown components configuration for ReactMarkdown

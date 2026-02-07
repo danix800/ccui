@@ -2,7 +2,7 @@ import React from 'react';
 import { Brain, FolderOpen, Folder, Check, X, Star, Edit3, Trash2, ChevronDown, ChevronRight, Sparkles } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import SessionStatusIndicator from '../../SessionStatusIndicator';
-import TaskIndicator from '../../TaskIndicator';
+import TaskIndicator from '../../../features/taskmaster/components/TaskIndicator';
 
 function MobileProjectHeader({
   project,

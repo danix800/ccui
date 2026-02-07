@@ -1,0 +1,416 @@
+import { useEffect, useRef, useCallback } from 'react';
+import { SessionStatusChecker } from '../../../utils/SessionStatusChecker.js';
+
+const MESSAGES_PER_PAGE = 100;
+
+/**
+ * Pagination utilities - inlined from useMessagePagination
+ * Creates pagination helper functions for message loading
+ */
+function createPaginationManager({
+  messagesOffsetRef,
+  setMessagesOffset,
+  setHasMoreMessages,
+  setTotalMessages
+}) {
+  const resetPagination = () => {
+    messagesOffsetRef.current = 0;
+    setMessagesOffset(0);
+    setHasMoreMessages(false);
+    setTotalMessages(0);
+  };
+
+  const shouldPreservePagination = () => {
+    const currentOffset = messagesOffsetRef.current;
+    return currentOffset > MESSAGES_PER_PAGE;
+  };
+
+  const getCurrentOffset = () => {
+    return messagesOffsetRef.current;
+  };
+
+  return {
+    MESSAGES_PER_PAGE,
+    resetPagination,
+    shouldPreservePagination,
+    getCurrentOffset
+  };
+}
+
+/**
+ * Session change detection utilities - inlined from useSessionChangeDetector
+ * Creates helpers to detect and categorize session changes
+ */
+function createSessionChangeDetector({
+  selectedSession,
+  currentSessionId,
+  hasInitialLoadRef,
+  isSystemSessionChangeRef
+}) {
+  const getSessionChangeInfo = () => {
+    if (!selectedSession) {
+      return {
+        type: 'new_session',
+        sessionChanged: false,
+        isInitialLoad: false,
+        shouldLoadMessages: !isSystemSessionChangeRef.current && currentSessionId
+      };
+    }
+
+    // Check if this is the initial load (component mounted with selectedSession already set)
+    // In this case, currentSessionId === selectedSession.id because of initial state,
+    // but we still need to load messages
+    const isInitialLoad = !hasInitialLoadRef.current && currentSessionId === selectedSession.id;
+
+    // Only reset state if the session ID actually changed (not initial load)
+    const sessionChanged = currentSessionId !== null && currentSessionId !== selectedSession.id;
+
+    const isFirstLoad = currentSessionId === null;
+
+    return {
+      type: sessionChanged ? 'session_changed' : isFirstLoad ? 'first_load' : isInitialLoad ? 'initial_load' : 'same_session',
+      sessionChanged,
+      isInitialLoad,
+      isFirstLoad,
+      shouldLoadMessages: sessionChanged || isFirstLoad || isInitialLoad
+    };
+  };
+
+  const markInitialLoadComplete = () => {
+    hasInitialLoadRef.current = true;
+  };
+
+  const resetSystemSessionChange = (setIsSystemSessionChange) => {
+    isSystemSessionChangeRef.current = false;
+    setIsSystemSessionChange(false);
+  };
+
+  return {
+    getSessionChangeInfo,
+    markInitialLoadComplete,
+    resetSystemSessionChange
+  };
+}
+
+/**
+ * Custom hook to handle session loading and switching logic
+ * Extracted from ChatInterface.jsx to reduce component complexity
+ */
+export function useSessionLoader({
+  selectedSession,
+  selectedProject,
+  currentSessionId,
+  ws,
+  sendMessage,
+  loadCursorSessionMessages,
+  loadSessionMessages,
+  convertSessionMessages,
+  resetStreamingState,
+  hasInitialLoadRef,
+  loadingTargetSessionIdRef,
+  isLoadingSessionRef,
+  isSystemSessionChangeRef,
+  messagesOffsetRef,
+  pendingViewSessionRef,
+  setChatMessages,
+  setSessionMessages,
+  setClaudeStatus,
+  setCanAbortSession,
+  setIsLoading,
+  setMessagesOffset,
+  setHasMoreMessages,
+  setTotalMessages,
+  setTokenBudget,
+  setCurrentSessionId,
+  setIsSystemSessionChange
+}) {
+  // Initialize session change detector (inlined from useSessionChangeDetector)
+  const sessionChangeDetector = createSessionChangeDetector({
+    selectedSession,
+    currentSessionId,
+    hasInitialLoadRef,
+    isSystemSessionChangeRef
+  });
+
+  // Initialize pagination manager (inlined from useMessagePagination)
+  const paginationManager = createPaginationManager({
+    messagesOffsetRef,
+    setMessagesOffset,
+    setHasMoreMessages,
+    setTotalMessages
+  });
+  useEffect(() => {
+    // Load session messages when session changes
+    const loadMessages = async () => {
+      if (selectedSession && selectedProject) {
+        const provider = SessionStatusChecker.getProvider();
+
+        // Capture the target session ID at the start - this prevents stale updates
+        // when user rapidly switches sessions during async API calls
+        const targetSessionId = selectedSession.id;
+        loadingTargetSessionIdRef.current = targetSessionId;
+
+        // Mark that we're loading a session to prevent multiple scroll triggers
+        isLoadingSessionRef.current = true;
+
+        // Get session change information
+        const changeInfo = sessionChangeDetector.getSessionChangeInfo();
+        const { sessionChanged, isInitialLoad, isFirstLoad, shouldLoadMessages } = changeInfo;
+
+        if (sessionChanged) {
+          if (!isSystemSessionChangeRef.current) {
+            // Clear any streaming leftovers from the previous session
+            resetStreamingState();
+            pendingViewSessionRef.current = null;
+            setChatMessages([]);
+            setSessionMessages([]);
+            setClaudeStatus(null);
+            setCanAbortSession(false);
+          }
+          // Reset pagination state when switching sessions
+          paginationManager.resetPagination();
+          // Reset token budget when switching sessions
+          // It will update when user sends a message and receives new budget from WebSocket
+          setTokenBudget(null);
+          // Reset loading state when switching sessions (unless the new session is processing)
+          // The restore effect will set it back to true if needed
+          setIsLoading(false);
+
+          // Check if the session is currently processing on the backend
+          SessionStatusChecker.checkSessionStatus(ws, sendMessage, selectedSession.id, provider);
+        } else if (isFirstLoad) {
+          // Initial load - reset pagination but not token budget
+          paginationManager.resetPagination();
+
+          // Check if the session is currently processing on the backend
+          SessionStatusChecker.checkSessionStatus(ws, sendMessage, selectedSession.id, provider);
+        } else if (!shouldLoadMessages) {
+          // Session ID is the same and not initial load - skip reloading messages
+          // This prevents losing pagination state when effect re-runs due to other dependency changes
+          isLoadingSessionRef.current = false;
+          return;
+        }
+        // For initial load, continue to load messages below
+
+        // Mark initial load as complete
+        sessionChangeDetector.markInitialLoadComplete();
+
+        // For initial load scenario, also check session status and reset pagination
+        if (isInitialLoad) {
+          paginationManager.resetPagination();
+
+          // Check if the session is currently processing on the backend
+          SessionStatusChecker.checkSessionStatus(ws, sendMessage, selectedSession.id, provider);
+        }
+
+        await handleProviderSpecificLoading(provider, selectedSession, selectedProject, targetSessionId);
+      } else {
+        await handleNewSessionView();
+      }
+
+      // Mark loading as complete after messages are set
+      // Use setTimeout to ensure state updates and DOM rendering are complete
+      setTimeout(() => {
+        isLoadingSessionRef.current = false;
+      }, 250);
+    };
+
+    const handleProviderSpecificLoading = async (provider, selectedSession, selectedProject, targetSessionId) => {
+      if (provider === 'cursor') {
+        // For Cursor, set the session ID for resuming
+        setCurrentSessionId(selectedSession.id);
+        SessionStatusChecker.setCursorSessionId(selectedSession.id);
+
+        // Only load messages from SQLite if this is NOT a system-initiated session change
+        // For system-initiated changes, preserve existing messages
+        if (!isSystemSessionChangeRef.current) {
+          // Load historical messages for Cursor session from SQLite
+          const projectPath = selectedProject.fullPath || selectedProject.path;
+          const converted = await loadCursorSessionMessages(projectPath, selectedSession.id);
+
+          // Verify we're still loading the same session - prevents stale updates
+          // when user rapidly switches between sessions during async load
+          if (loadingTargetSessionIdRef.current !== targetSessionId) {
+            console.log('[INFO] Session changed during Cursor message load, discarding stale results');
+            return;
+          }
+
+          setSessionMessages([]);
+          setChatMessages(converted);
+        } else {
+          // Reset both the ref and state after handling system session change
+          sessionChangeDetector.resetSystemSessionChange(setIsSystemSessionChange);
+        }
+      } else {
+        // For Claude, load messages normally with pagination
+        setCurrentSessionId(selectedSession.id);
+
+        // Only load messages from API if this is a user-initiated session change
+        // For system-initiated changes, preserve existing messages and rely on WebSocket
+        if (!isSystemSessionChangeRef.current) {
+          const messages = await loadSessionMessages(selectedProject.name, selectedSession.id, false, selectedSession.__provider || 'claude');
+
+          // Verify we're still loading the same session - prevents stale updates
+          // when user rapidly switches between sessions during async load
+          if (loadingTargetSessionIdRef.current !== targetSessionId) {
+            console.log('[INFO] Session changed during message load, discarding stale results');
+            return;
+          }
+
+          setSessionMessages(messages);
+          // Directly convert and set chatMessages to ensure they display even when isLoading is true
+          // This is necessary because the useEffect that updates chatMessages skips when isLoading=true
+          // (to prevent duplicates during streaming), but during initial load we need the messages
+          const converted = convertSessionMessages(messages);
+          setChatMessages(converted);
+          // Scroll will be handled by the main scroll useEffect after messages are rendered
+        } else {
+          // Reset both the ref and state after handling system session change
+          sessionChangeDetector.resetSystemSessionChange(setIsSystemSessionChange);
+        }
+      }
+    };
+
+    const handleNewSessionView = async () => {
+      // New session view (no selected session)
+      // Two scenarios:
+      // 1. User explicitly navigated to create a new session (should clear UI and reset currentSessionId)
+      // 2. A new session was just created via session-created message (should preserve messages)
+      //
+      // We distinguish these by checking isSystemSessionChangeRef (not state):
+      // - If ref is true, preserve everything (session-created just fired)
+      // - If ref is false AND currentSessionId has a value, user navigated away
+      // Using ref instead of state prevents race condition where state change
+      // triggers useEffect re-run that clears messages prematurely
+
+      if (!isSystemSessionChangeRef.current && currentSessionId) {
+        // User explicitly navigated away from an existing session to create a new one
+        // Reset everything including currentSessionId
+        resetStreamingState();
+        pendingViewSessionRef.current = null;
+        setChatMessages([]);
+        setSessionMessages([]);
+        setClaudeStatus(null);
+        setCanAbortSession(false);
+        setIsLoading(false);
+        setCurrentSessionId(null);
+        SessionStatusChecker.removeCursorSessionId();
+        paginationManager.resetPagination();
+        setTokenBudget(null);
+      } else if (!currentSessionId) {
+        // No existing session - fresh new session view
+        if (!isSystemSessionChangeRef.current) {
+          resetStreamingState();
+          pendingViewSessionRef.current = null;
+          setChatMessages([]);
+          setSessionMessages([]);
+          setClaudeStatus(null);
+          setCanAbortSession(false);
+          setIsLoading(false);
+        }
+        SessionStatusChecker.removeCursorSessionId();
+        paginationManager.resetPagination();
+        setTokenBudget(null);
+      }
+      // Note: When isSystemSessionChangeRef is true AND currentSessionId has a value,
+      // we preserve everything because session-created just set currentSessionId
+      // and messages should remain visible until sidebar refreshes
+      if (isSystemSessionChangeRef.current) {
+        // Reset both the ref and state after handling system session change
+        sessionChangeDetector.resetSystemSessionChange(setIsSystemSessionChange);
+      }
+    };
+
+    loadMessages();
+  // Note: isSystemSessionChange removed from deps - we use isSystemSessionChangeRef instead
+  // to prevent re-runs when the state changes, which could cause message clearing race conditions
+  }, [selectedSession, selectedProject, loadCursorSessionMessages, resetStreamingState]);
+}
+
+/**
+ * Custom hook to handle external message updates
+ * Extracted from ChatInterface.jsx to reduce component complexity
+ */
+export function useExternalMessageUpdates({
+  externalMessageUpdate,
+  selectedSession,
+  selectedProject,
+  loadCursorSessionMessages,
+  loadSessionMessages,
+  convertSessionMessages,
+  loadingTargetSessionIdRef,
+  messagesOffsetRef,
+  autoScrollToBottom,
+  isNearBottom,
+  scrollToBottom,
+  setChatMessages,
+  setSessionMessages
+}) {
+  // Initialize pagination manager for this hook (inlined from useMessagePagination)
+  const paginationManager = createPaginationManager({
+    messagesOffsetRef,
+    setMessagesOffset: () => {}, // Not needed for external updates
+    setHasMoreMessages: () => {}, // Not needed for external updates
+    setTotalMessages: () => {} // Not needed for external updates
+  });
+
+  useEffect(() => {
+    if (externalMessageUpdate > 0 && selectedSession && selectedProject) {
+      const reloadExternalMessages = async () => {
+        // Capture target session ID to prevent stale updates
+        const targetSessionId = selectedSession.id;
+
+        try {
+          const provider = SessionStatusChecker.getProvider();
+
+          if (provider === 'cursor') {
+            // Reload Cursor messages from SQLite
+            const projectPath = selectedProject.fullPath || selectedProject.path;
+            const converted = await loadCursorSessionMessages(projectPath, selectedSession.id);
+
+            // Verify session hasn't changed during async load
+            if (loadingTargetSessionIdRef.current !== targetSessionId && loadingTargetSessionIdRef.current !== null) {
+              console.log('[INFO] Session changed during external Cursor message reload, discarding stale results');
+              return;
+            }
+
+            setSessionMessages([]);
+            setChatMessages(converted);
+          } else {
+            // For Claude/Codex, check if user has loaded more messages via pagination
+            if (paginationManager.shouldPreservePagination()) {
+              // User has loaded older messages - skip the reload to preserve their loaded history
+              // This prevents losing all the messages they've scrolled through
+              // The new messages will be loaded when they scroll back to bottom or reload the session
+              console.log('[INFO] Skipping external message reload to preserve pagination state');
+            } else {
+              // User hasn't paginated - safe to reload normally
+              const messages = await loadSessionMessages(selectedProject.name, selectedSession.id, false, selectedSession.__provider || 'claude');
+
+              // Verify session hasn't changed during async load
+              if (loadingTargetSessionIdRef.current !== targetSessionId && loadingTargetSessionIdRef.current !== null) {
+                console.log('[INFO] Session changed during external message reload, discarding stale results');
+                return;
+              }
+
+              setSessionMessages(messages);
+              const converted = convertSessionMessages(messages);
+              setChatMessages(converted);
+            }
+
+            // Smart scroll behavior: only auto-scroll if user is near bottom
+            const shouldAutoScroll = autoScrollToBottom && isNearBottom();
+            if (shouldAutoScroll) {
+              setTimeout(() => scrollToBottom(), 200);
+            }
+            // If user scrolled up, preserve their position (they're reading history)
+          }
+        } catch (error) {
+          console.error('[ERROR] Failed to reload external messages:', error);
+        }
+      };
+
+      reloadExternalMessages();
+    }
+  }, [externalMessageUpdate, selectedSession, selectedProject, loadCursorSessionMessages, loadSessionMessages, convertSessionMessages, loadingTargetSessionIdRef, messagesOffsetRef, autoScrollToBottom, isNearBottom, scrollToBottom, setChatMessages, setSessionMessages]);
+}

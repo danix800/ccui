@@ -1,8 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useTaskMaster } from '../contexts/TaskMasterContext';
-import { useTasksSettings } from '../contexts/TasksSettingsContext';
+import { useTaskMaster } from '../features/taskmaster/contexts/TaskMasterContext';
+import { useTasksSettings } from '../features/taskmaster/contexts/TasksSettingsContext';
 
 // Sidebar components
 import SearchFilter from './sidebar/SearchFilter';
@@ -15,9 +15,9 @@ import SidebarModals from './sidebar/SidebarModals';
 
 // Custom hooks
 import { useSidebarState } from '../hooks/useSidebar';
-import { useActiveSessionsTracking } from '../hooks/useSessions';
+import { useActiveSessionsTracking } from '../features/chat/hooks/useSessions';
 import { useStarredProjects, useProjectManagement } from '../hooks/useProjects';
-import { useSessionManagement } from '../hooks/useSessionManagement';
+import { useSessionManagement } from '../features/chat/hooks/useSessionManagement';
 import { useContextMenu } from '../hooks/useMenuOperations';
 import { useDeleteConfirmation } from '../hooks/useDeleteConfirmation';
 

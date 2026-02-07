@@ -10,7 +10,7 @@
  */
 
 import { decodeHtmlEntities } from './htmlUtils';
-import { unescapeWithMathProtection } from '../components/chat/Markdown';
+import { unescapeWithMathProtection } from '../features/chat/components/Markdown';
 
 /**
  * Convert raw session messages to display format

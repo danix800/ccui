@@ -4,7 +4,7 @@ import LoginModal from './LoginModal';
 import { authenticatedFetch } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 import useAuthStatus from '../hooks/useAuthStatus';
-import useGitConfig from '../hooks/useGitConfig';
+import useGitConfig from '../features/git/hooks/useGitConfig';
 import ProgressSteps from './onboarding/ProgressSteps';
 import GitConfigStep from './onboarding/GitConfigStep';
 import ConnectAgentsStep from './onboarding/ConnectAgentsStep';
