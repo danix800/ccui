@@ -1,5 +1,12 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { useDropzone } from 'react-dropzone';
+
+/**
+ * Generate a unique ID for each file attachment
+ */
+function generateFileId() {
+  return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+}
 
 /**
  * Custom hook for managing image attachments in chat input
@@ -9,6 +16,8 @@ export function useImageAttachments() {
   const [attachedImages, setAttachedImages] = useState([]);
   const [uploadingImages, setUploadingImages] = useState(new Map());
   const [imageErrors, setImageErrors] = useState(new Map());
+  // Counter to ensure unique IDs even if called in same millisecond
+  const idCounterRef = useRef(0);
 
   const handleImageFiles = useCallback((files) => {
     const validFiles = files.filter(file => {
@@ -22,7 +31,16 @@ export function useImageAttachments() {
     });
 
     if (validFiles.length > 0) {
-      setAttachedImages(prev => [...prev, ...validFiles]);
+      // Wrap each file with a unique ID
+      const filesWithIds = validFiles.map(file => {
+        idCounterRef.current += 1;
+        return {
+          file,
+          id: `${generateFileId()}-${idCounterRef.current}`,
+          name: file.name
+        };
+      });
+      setAttachedImages(prev => [...prev, ...filesWithIds]);
       // Clear any previous errors for valid files
       setImageErrors(prev => {
         const newErrors = new Map(prev);
@@ -32,16 +50,16 @@ export function useImageAttachments() {
     }
   }, []);
 
-  const handleRemoveImage = useCallback((fileName) => {
-    setAttachedImages(prev => prev.filter(file => file.name !== fileName));
+  const handleRemoveImage = useCallback((fileId) => {
+    setAttachedImages(prev => prev.filter(item => item.id !== fileId));
     setUploadingImages(prev => {
       const newMap = new Map(prev);
-      newMap.delete(fileName);
+      newMap.delete(fileId);
       return newMap;
     });
     setImageErrors(prev => {
       const newMap = new Map(prev);
-      newMap.delete(fileName);
+      newMap.delete(fileId);
       return newMap;
     });
   }, []);

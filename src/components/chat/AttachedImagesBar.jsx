@@ -25,13 +25,14 @@ function AttachedImagesBar({
           {t('input.attachedImages', { count: attachedImages.length })}
         </div>
         <div className="flex flex-wrap gap-2">
-          {attachedImages.map((file) => (
+          {attachedImages.map((item) => (
             <ImageAttachment
-              key={file.name}
-              file={file}
+              key={item.id}
+              file={item.file}
+              fileId={item.id}
               onRemove={onRemoveImage}
-              uploading={uploadingImages.get(file.name)}
-              error={imageErrors.get(file.name)}
+              uploading={uploadingImages.get(item.id)}
+              error={imageErrors.get(item.id)}
             />
           ))}
         </div>

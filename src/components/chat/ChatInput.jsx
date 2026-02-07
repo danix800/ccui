@@ -200,8 +200,8 @@ function ChatInput({
     let uploadedImages = [];
     if (attachedImages.length > 0) {
       const formData = new FormData();
-      attachedImages.forEach(file => {
-        formData.append('images', file);
+      attachedImages.forEach(item => {
+        formData.append('images', item.file);
       });
 
       try {

@@ -4,11 +4,12 @@ import React, { useState, useEffect } from 'react';
  * ImageAttachment - Component for displaying image attachments with preview and upload progress
  *
  * @param {File} file - The image file object
- * @param {function} onRemove - Callback when image is removed
+ * @param {string} fileId - Unique identifier for the file
+ * @param {function} onRemove - Callback when image is removed, receives fileId
  * @param {number} uploadProgress - Upload progress percentage (0-100)
  * @param {string} error - Error message if upload failed
  */
-const ImageAttachment = ({ file, onRemove, uploadProgress, error }) => {
+const ImageAttachment = ({ file, fileId, onRemove, uploadProgress, error }) => {
   const [preview, setPreview] = useState(null);
   const [showFullPreview, setShowFullPreview] = useState(false);
 
@@ -57,7 +58,7 @@ const ImageAttachment = ({ file, onRemove, uploadProgress, error }) => {
         <button
           onClick={(e) => {
             e.stopPropagation();
-            onRemove();
+            onRemove(fileId);
           }}
           className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity z-10"
           title="Remove image"
