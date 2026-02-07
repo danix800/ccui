@@ -219,13 +219,13 @@ This ensures consistent testing across sessions. The account persists in the loc
 
 ### Test Session Location
 
-**IMPORTANT**: All test sessions must be created in the **main worktree's** `.claude-code-ui/test-sessions` directory.
+**IMPORTANT**: All test sessions must be created in the **git main worktree's** (project root) `.claude-code-ui/test-sessions` directory. The "main worktree" is the original repository root (`/Users/dingfei/Sources/claudecodeui`), NOT any secondary worktree under `.worktrees/`.
 
-- **Project path**: `<main-worktree>/.claude-code-ui/test-sessions`
+- **Project path**: `/Users/dingfei/Sources/claudecodeui/.claude-code-ui/test-sessions`
 - Do **NOT** create test sessions in:
-  - The main project directory itself
-  - Any worktree directory (`.worktrees/*`)
-  - Worktree's own `.claude-code-ui/` directory
+  - The main project directory itself (without `.claude-code-ui/test-sessions`)
+  - Any secondary worktree directory (`.worktrees/*`)
+  - A worktree's own `.claude-code-ui/` directory
 - This ensures test sessions are centralized and don't interfere with worktree development
 
 ### Frontend / E2E Testing
