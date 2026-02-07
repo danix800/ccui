@@ -42,7 +42,13 @@ export const formatTimeAgo = (dateString, currentTime, t) => {
 // Helper function to get all sessions for a project (initial + additional)
 export const getAllSessions = (project, additionalSessions) => {
   // Combine Claude, Cursor, and Codex sessions; Sidebar will display icon per row
-  const claudeSessions = [...(project.sessions || []), ...(additionalSessions[project.name] || [])].map(s => ({ ...s, __provider: 'claude' }));
+  // Deduplicate Claude sessions by id (additionalSessions may overlap with project.sessions)
+  const initialSessions = project.sessions || [];
+  const additionalSessionsList = additionalSessions[project.name] || [];
+  const seenIds = new Set(initialSessions.map(s => s.id));
+  const uniqueAdditional = additionalSessionsList.filter(s => !seenIds.has(s.id));
+  const claudeSessions = [...initialSessions, ...uniqueAdditional].map(s => ({ ...s, __provider: 'claude' }));
+
   const cursorSessions = (project.cursorSessions || []).map(s => ({ ...s, __provider: 'cursor' }));
   const codexSessions = (project.codexSessions || []).map(s => ({ ...s, __provider: 'codex' }));
   // Sort by most recent activity/date
