@@ -289,6 +289,12 @@ async function queryClaudeSDK(command, options = {}, ws) {
     // Clean up temporary image files on error
     await cleanupTempFiles(tempImagePaths, tempDir);
 
+    // Improve error message for common SDK errors
+    let errorMessage = error.message;
+    if (errorMessage && errorMessage.includes('Stream closed')) {
+      errorMessage = 'Tool permission request failed: The request timed out. Please try again.';
+    }
+
     // Send error to WebSocket
     sendErrorEvent({
       ws,

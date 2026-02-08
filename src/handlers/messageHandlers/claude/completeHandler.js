@@ -10,7 +10,9 @@ export function handleClaudeComplete(latestMessage, deps) {
     currentSessionId,
     streamBufferRef,
     streamTimerRef,
-    setChatMessages
+    setChatMessages,
+    setPendingPermissionRequests,
+    setClaudeStatus
   } = deps;
 
   const completedSessionId = latestMessage.sessionId || currentSessionId || sessionStorage.getItem('pendingSessionId');
@@ -21,6 +23,19 @@ export function handleClaudeComplete(latestMessage, deps) {
 
   setIsLoading(false);
   setCanAbortSession(false);
+
+  // Clear any pending permission requests for the completed session
+  // This handles edge cases where a permission request wasn't properly cleaned up
+  if (completedSessionId) {
+    setPendingPermissionRequests(prev =>
+      prev.filter(req => req.sessionId !== completedSessionId)
+    );
+  }
+
+  // Clear Claude status
+  if (setClaudeStatus) {
+    setClaudeStatus(null);
+  }
 
   // Flush any buffered stream data
   if (streamTimerRef.current) {
