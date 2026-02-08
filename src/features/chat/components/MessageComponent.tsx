@@ -302,7 +302,11 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(({
     // Skip for skill content which should be full width
     const isSkillContent = message?.isSkillContent;
     return (
-      <div className={`${isSkillContent ? 'px-3 sm:px-0' : 'flex justify-end px-3 sm:px-0'}`}>
+      <div
+        ref={messageRef}
+        data-role={message.type}
+        className={`chat-message ${message.type} ${isGrouped ? 'grouped' : ''} ${isSkillContent ? 'px-3 sm:px-0' : 'flex justify-end px-3 sm:px-0'}`}
+      >
         <UserMessage
           message={message}
           onRegisterImage={onRegisterImage}
@@ -329,9 +333,14 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(({
   const isAssistant = message?.type === 'assistant' || message?.role === 'assistant';
   const isError = message?.isError === true;
   const isToolUse = message?.isToolUse === true;
+  const messageType = isError ? 'error' : (isToolUse ? 'tool' : message?.type);
 
   return (
-    <div ref={messageRef} className={`${isGrouped ? 'mt-1' : 'mt-4'} group`}>
+    <div
+      ref={messageRef}
+      data-role={message?.type}
+      className={`chat-message ${messageType} ${isGrouped ? 'grouped' : ''} px-3 sm:px-0`}
+    >
       {!isGrouped && (
         <div className="flex items-center space-x-3 mb-2">
           <div className="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm flex-shrink-0 p-1">

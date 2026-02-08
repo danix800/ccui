@@ -1,116 +1,213 @@
-# Visual Regression Testing Methodology
+# Visual Regression Testing - AI Master Orchestration Guide
 
 ## Overview
 
-This document describes the methodology for detecting and fixing visual regressions when refactoring frontend code. The goal is to ensure that UI changes maintain visual parity with the baseline version.
+This document describes the **AI Master-orchestrated** visual regression testing workflow for ensuring UI parity between baseline and refactored versions. It includes role definitions, task templates, and step-by-step execution procedures.
+
+**To continue testing**: Tell AI Master to read this document and execute the workflow.
+
+---
+
+## Role Definitions
+
+### AI Master (Orchestrator)
+- **Identity**: The coordinating AI session running in `.claude-code-ui/ai-master`
+- **Responsibilities**:
+  - Plan and decompose testing tasks
+  - Dispatch parallel analysis tasks to child sessions
+  - Collect and aggregate difference reports
+  - Analyze fix dependencies and determine execution order
+  - Dispatch fix tasks in dependency-safe batches
+  - Monitor progress and verify fixes
+  - Commit successful fixes atomically
+
+### Child Session (Worker)
+- **Identity**: Sessions created via `create_session` in the refactoring worktree
+- **Responsibilities**:
+  - Execute specific analysis or fix tasks
+  - Report results back to AI Master via `report_to_master`
+  - Make atomic, isolated changes
+  - Verify changes don't break builds
+
+---
+
+## Architecture
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                       AI Master                              │
+│  - Reads this document                                       │
+│  - Plans batches                                             │
+│  - Dispatches tasks via create_session                       │
+│  - Collects reports via get_pending_reports                  │
+│  - Commits verified fixes                                    │
+└─────────────────────────┬───────────────────────────────────┘
+                          │
+          ┌───────────────┼───────────────┐
+          ▼               ▼               ▼
+    ┌──────────┐    ┌──────────┐    ┌──────────┐
+    │ Worker 1 │    │ Worker 2 │    │ Worker 3 │
+    │ Analyze  │    │ Analyze  │    │ Fix Task │
+    │ Page A   │    │ Page B   │    │ Issue X  │
+    └──────────┘    └──────────┘    └──────────┘
+```
+
+---
 
 ## Prerequisites
 
-- Two browser sessions running:
-  - **Baseline**: The reference version (e.g., `feature/v1-baseline` on port 5175)
-  - **Refactoring**: The version being modified (e.g., `feature/refactoring` on port 5174)
-  - **Note**: Ports are dynamically allocated. Check `.dev-server.json` in each worktree for actual ports.
-- Both sessions navigated to the same page/state for comparison
-- `agent-browser` tool available for DOM extraction
+### Environment Setup
 
-## Workflow
+1. **Two worktrees running**:
+   - `v1-baseline` - Reference version (check `.dev-server.json` for port, typically 5175)
+   - `refactoring` - Version being fixed (check `.dev-server.json` for port, typically 5174)
 
-### Phase 1: Setup
-
-1. Start both dev servers:
+2. **Browser sessions ready**:
    ```bash
-   # In v1-baseline worktree
-   cd /Users/dingfei/Sources/claudecodeui/.worktrees/v1-baseline
-   npm run dev  # Check .dev-server.json for actual port
-
-   # In refactoring worktree
-   cd /Users/dingfei/Sources/claudecodeui/.worktrees/refactoring
-   npm run dev  # Check .dev-server.json for actual port
+   agent-browser open http://localhost:5175 --headed --viewport null --session baseline
+   agent-browser open http://localhost:5174 --headed --viewport null --session refactoring
    ```
 
-2. Open browser sessions:
-   ```bash
-   agent-browser open http://localhost:5175 --session baseline-compare
-   agent-browser open http://localhost:5174 --session refactoring-compare
-   ```
+3. **Test credentials**: `test` / `test1234`
 
-3. Navigate both to the same test page/state (e.g., login, select project, view specific session) or user might do this for you.
+### Tool Scripts
 
-### Phase 2: DOM Extraction
+| Script | Location | Purpose |
+|--------|----------|---------|
+| `extract-dom-inline.sh` | `scripts/visual-regression/` | Extract DOM structure from browser |
+| `compare-dom.cjs` | `scripts/visual-regression/` | Compare two DOM structures |
+| `run-test.sh` | `scripts/visual-regression/` | Automated extraction + comparison |
 
-Use the DOM extraction helper script to capture the full page structure from both versions:
+---
 
-```bash
-# Extract from baseline
-./scripts/visual-regression/extract-dom-inline.sh baseline-compare > /tmp/baseline-full-dom.json
+## Script Limitations (IMPORTANT)
 
-# Extract from refactoring
-./scripts/visual-regression/extract-dom-inline.sh refactoring-compare > /tmp/refactoring-full-dom.json
+### compare-dom.cjs Limitations
+
+**Key Issue**: The comparison algorithm uses **index-based child matching**. If refactoring inserts a node, all subsequent siblings will be misreported as different.
+
+**Example**:
+```
+Baseline:    [A, B, C]
+Refactoring: [A, X, B, C]  (X inserted)
+Report:      A=A✓, X≠B✗, B≠C✗, C=missing✗  (3 false positives!)
 ```
 
-**DOM Extraction Helper**: Located at `scripts/visual-regression/extract-dom-inline.sh`. This helper avoids shell escaping issues that occur when using `$(cat scripts/visual-regression/extract-dom.js)`.
+**Correct Interpretation**:
+1. Focus on **lowest-level differences** first - these are often root causes
+2. Large numbers of ADDED/REMOVED at consecutive levels usually indicate **layer shift**
+3. After fixing a root cause, many "differences" will disappear automatically
 
-**Note**: The inline approach is used because shell variable interpolation causes issues with `$` characters in the JavaScript code when using `$(cat extract-dom.js)`.
+---
 
-### Phase 3: Comparison
+## Execution Workflow
 
-Run the comparison tool to generate a diff report:
+### Phase 1: Batch Analysis
 
-```bash
-node scripts/visual-regression/compare-dom.cjs /tmp/baseline-full-dom.json /tmp/refactoring-full-dom.json /tmp/dom-diff-report.md
+**AI Master** dispatches parallel analysis tasks for different pages/components.
+
+#### Test Pages to Cover
+
+| Batch | Page | Navigation Steps | Priority |
+|-------|------|------------------|----------|
+| 1 | Session Detail (Chat) | Login → Select project → Click session | Critical |
+| 2 | Project List | Login only | High |
+| 3 | Empty Session | Login → Select project → New session | Medium |
+| 4 | Settings Modal | Login → Click settings | Medium |
+| 5 | Login Page | No login needed | Low |
+
+#### Analysis Task Template
+
+```javascript
+create_session({
+  project_path: "/Users/dingfei/Sources/claudecodeui/.worktrees/refactoring",
+  initial_message: `## DOM Analysis Task
+
+### Objective
+Analyze visual differences for: [PAGE NAME]
+
+### Steps
+1. Open browsers:
+   - agent-browser open http://localhost:5175 --headed --viewport null --session baseline-[page]
+   - agent-browser open http://localhost:5174 --headed --viewport null --session refactoring-[page]
+
+2. Navigate to target page:
+   [NAVIGATION STEPS]
+
+3. Extract DOM:
+   ./scripts/visual-regression/extract-dom-inline.sh baseline-[page] > /tmp/baseline-[page].json
+   ./scripts/visual-regression/extract-dom-inline.sh refactoring-[page] > /tmp/refactoring-[page].json
+
+4. Compare:
+   node scripts/visual-regression/compare-dom.cjs /tmp/baseline-[page].json /tmp/refactoring-[page].json /tmp/diff-[page].json --json
+
+5. Close browsers:
+   agent-browser close --session baseline-[page]
+   agent-browser close --session refactoring-[page]
+
+### Report
+Use report_to_master with:
+- type: "task_completed"
+- summary: Brief description of findings
+- details: {
+    page: "[PAGE NAME]",
+    totalDifferences: N,
+    criticalDifferences: [...],  // Top 10 most important
+    suggestedFixes: [...]
+  }`,
+  model: "claude-sonnet-4-20250514",
+  permission_mode: "auto_safe"
+})
 ```
 
-**Comparison Tool**: Located at `scripts/visual-regression/compare-dom.cjs` (renamed from .js to .cjs to force CommonJS mode due to project having `"type": "module"`).
+### Phase 2: Difference Aggregation
 
-### Alternative: Automated Test Runner
+**AI Master** collects reports and categorizes differences:
 
-For convenience, you can use the automated test runner that performs phases 2 and 3 in one command:
+```javascript
+// Get all pending reports
+get_pending_reports()
 
-```bash
-./scripts/visual-regression/run-test.sh baseline-compare refactoring-compare
+// For each report, mark as handled after processing
+mark_report_handled(message_id, "ai-master-session-id")
 ```
 
-This script will:
-1. Extract DOM from both browser sessions
-2. Run the comparison automatically
-3. Generate both markdown and JSON reports with timestamps
-4. Save all files to `/tmp/visual-regression/` with unique filenames
+#### Difference Categories
 
-**Output**:
-- Markdown report: `/tmp/visual-regression/diff-report-YYYYMMDD_HHMMSS.md`
-- JSON report: `/tmp/visual-regression/diff-report-YYYYMMDD_HHMMSS.json`
-- DOM extracts: `/tmp/visual-regression/baseline-YYYYMMDD_HHMMSS.json` and `/tmp/visual-regression/refactoring-YYYYMMDD_HHMMSS.json`
+| Category | Characteristics | Action |
+|----------|-----------------|--------|
+| **Root Cause** | Lowest level, CLASS_CHANGED or STYLE_CHANGED | Fix first |
+| **Cascade Effect** | Higher levels, follows a root cause fix | Will resolve automatically |
+| **Structural Shift** | CHILD_COUNT_CHANGED at container level | Investigate wrapper layers |
+| **Intentional** | New features, improved structure | Document and skip |
 
-### Phase 4: Analysis
+### Phase 3: Fix Planning
 
-The diff report categorizes differences by type:
+**AI Master** analyzes dependencies and groups fixes:
 
-| Type | Priority | Description |
-|------|----------|-------------|
-| `STYLE_CHANGED` | High | Computed CSS values differ (colors, spacing, layout) |
-| `CLASS_CHANGED` | High | Tailwind/CSS classes differ |
-| `TAG_CHANGED` | Medium | HTML element type changed |
-| `CHILD_COUNT_CHANGED` | Medium | Number of child elements differs |
-| `ADDED_IN_REFACTORING` | Low | New elements in refactoring |
-| `REMOVED_IN_REFACTORING` | High | Elements missing in refactoring |
+#### Dependency Rules
 
-**Triage Process**:
+1. **Parent before child**: Fix container structure before content
+2. **Shared components first**: Fix shared utilities before page-specific
+3. **No overlapping files**: Parallel fixes must not touch same files
 
-1. **Critical (fix immediately)**: `STYLE_CHANGED` affecting colors, visibility, layout
-2. **Important (fix soon)**: `CLASS_CHANGED` with visual impact, `REMOVED_IN_REFACTORING`
-3. **Review needed**: Structural changes that may be intentional refactoring
-4. **Acceptable**: Minor spacing differences, animation-related classes
+#### Fix Batch Example
 
-### Phase 5: Fix Dispatch
+```
+Batch 1 (can parallelize):
+  - Fix MessageComponent.tsx (chat messages)
+  - Fix Sidebar.tsx (project list)
 
-For each identified issue:
+Batch 2 (depends on Batch 1):
+  - Fix UserMessage.tsx (uses MessageComponent structure)
+  - Fix SessionItem.tsx (uses Sidebar structure)
+```
 
-1. **Locate the component**: Use the DOM path to identify the React component
-2. **Compare source code**: Check baseline vs refactoring implementation
-3. **Apply fix**: Match baseline styling/structure
-4. **Verify**: Re-run DOM extraction and comparison
+### Phase 4: Fix Dispatch
 
-**Task Template for AI Master**:
+**AI Master** dispatches fix tasks:
+
+#### Fix Task Template
 
 ```javascript
 create_session({
@@ -120,85 +217,122 @@ create_session({
 ### Issue
 [Description from diff report]
 
-### Location
-- DOM Path: [path from report]
-- Likely Component: [component name]
+### Difference Details
+- Type: [CLASS_CHANGED/STYLE_CHANGED/etc]
+- Level: [N]
+- Path: [DOM path]
+- Baseline: [expected value]
+- Refactoring: [current value]
+
+### Target File
+[File path to modify]
 
 ### Baseline Reference
-[Relevant code from baseline]
+Check: /Users/dingfei/Sources/claudecodeui/.worktrees/v1-baseline/src/[path]
 
-### Expected Fix
-[What needs to change]
+### Fix Instructions
+1. Read the baseline file to understand expected structure
+2. Modify refactoring file to match baseline
+3. Run build to verify no errors: npm run build
+4. Report result via report_to_master
 
-### Verification
-After fix, confirm the DOM structure matches baseline.`,
+### Constraints
+- Make minimal, atomic changes
+- Do NOT modify other files
+- Do NOT refactor or "improve" - just match baseline
+- If fix requires structural changes, report back for guidance`,
   model: "claude-sonnet-4-20250514",
-  permission_mode: "bypass_all"
+  permission_mode: "auto_safe"
 })
 ```
 
-### Phase 6: Verification
+### Phase 5: Verification & Commit
 
-After fixes are applied:
+After each fix batch:
 
-1. Refresh both browser sessions
-2. Re-extract DOM from both versions
-3. Re-run comparison
-4. Confirm difference count decreased or reached zero for the fixed areas
+1. **Re-run analysis** for affected pages
+2. **Verify difference count decreased**
+3. **Commit successful fixes**:
+   ```bash
+   git add [fixed files]
+   git commit -m "fix: [component] restore baseline visual parity"
+   ```
 
-## Test Scenarios
+4. **Document remaining issues** for next batch
 
-### Minimum Test Coverage
+---
 
-| Page/State | Description |
-|------------|-------------|
-| Login page | Before authentication |
-| Project list | After login, sidebar visible |
-| Empty session | New session, no messages |
-| User message | Session with user message bubble |
-| Assistant message | Claude response with text |
-| Tool message | Tool use (Edit, Bash, TodoWrite, etc.) |
-| Error message | Error state display |
-| Settings modal | Settings dialog open |
+## Quick Start for AI Master
 
-### Recommended Test Credentials
+**To resume testing**, AI Master should:
 
-- Username: `test`
-- Password: `test1234`
-- Test project path: `/Users/dingfei/Sources/claudecodeui/.claude-code-ui/test-sessions`
-
-## AI Master Orchestration
-
-When running full visual regression testing:
-
-1. **Create extraction session**: Extract DOM from both browsers
-2. **Run comparison**: Generate diff report
-3. **Triage differences**: Group by component/severity
-4. **Dispatch fix tasks**: Create sessions with `bypass_all` mode
-5. **Verify fixes**: Re-run comparison after each batch
-6. **Iterate**: Repeat until all critical differences resolved
-
-**Session Parameters**:
-```javascript
-{
-  project_path: "/Users/dingfei/Sources/claudecodeui/.worktrees/refactoring",
-  permission_mode: "bypass_all",  // Required for fix tasks
-  model: "claude-sonnet-4-20250514"  // or opus for complex fixes
-}
+```
+1. Read this document
+2. Check current git status for pending changes
+3. Determine which batch to run next
+4. Execute the appropriate phase
 ```
 
-## Appendix: Tool Scripts Location
+### Starting Command
 
-- DOM extraction helper: `scripts/visual-regression/extract-dom-inline.sh` (executable script)
-- DOM extraction JavaScript: `scripts/visual-regression/extract-dom.js` (raw JavaScript for reference)
-- DOM comparison tool: `scripts/visual-regression/compare-dom.cjs` (CommonJS module)
-- Test runner script: `scripts/visual-regression/run-test.sh` (automated workflow)
-- Diff report output: `/tmp/visual-regression/diff-report-YYYYMMDD_HHMMSS.md`
+When user says "继续视觉回归测试" or similar:
+
+1. Read `/Users/dingfei/Sources/claudecodeui/.worktrees/refactoring/docs/visual-regression-testing.md`
+2. Check: `git -C /Users/dingfei/Sources/claudecodeui/.worktrees/refactoring status`
+3. If clean, start Phase 1 with Batch 1
+4. If pending changes, verify and commit first
+
+---
+
+## Completed Fixes Log
+
+| Date | Component | Issue | Status |
+|------|-----------|-------|--------|
+| 2026-02-09 | MessageComponent.tsx | Claude icon size (w-6→w-8), missing classes | Committed |
+| 2026-02-09 | TodoList.tsx | Priority badge conditional rendering | Committed |
+
+---
+
+## Known Issues & Workarounds
+
+### Issue: DOM comparison shows many false positives after structural fix
+
+**Cause**: Index-based comparison cascades errors
+**Workaround**:
+1. Make structural fix
+2. Re-extract DOM
+3. Re-compare to get accurate count
+4. Don't trust intermediate comparison during fix
+
+### Issue: ContentPanels has extra wrapper layers
+
+**Status**: Identified but not yet fixed
+**Details**: Refactoring has 2 extra div wrappers compared to baseline
+**Risk**: Fixing may cascade to child components
+
+---
+
+## Appendix: File Locations
+
+### Worktrees
+- Baseline: `/Users/dingfei/Sources/claudecodeui/.worktrees/v1-baseline`
+- Refactoring: `/Users/dingfei/Sources/claudecodeui/.worktrees/refactoring`
+
+### Key Directories
+- Chat components: `src/features/chat/components/`
+- Shared components: `src/components/`
+- Scripts: `scripts/visual-regression/`
+
+### Baseline References (for comparison)
+- ChatInterface: `.worktrees/v1-baseline/src/components/ChatInterface.jsx`
+- MainContent: `.worktrees/v1-baseline/src/components/MainContent.jsx`
+
+---
 
 ## Version History
 
 | Date | Author | Changes |
 |------|--------|---------|
-| 2026-02-09 | AI Master | Fixed ES module errors: renamed compare-dom.js to .cjs, created extract-dom-inline.sh helper to avoid shell escaping, updated run-test.sh |
-| 2026-02-09 | AI Master | Fixed script paths to use committed scripts, added run-test.sh docs, removed inline code |
+| 2026-02-09 | AI Master | Complete rewrite with orchestration workflow, role definitions, task templates |
+| 2026-02-09 | AI Master | Added script limitations section, fix planning methodology |
 | 2026-02-08 | AI Master | Initial methodology document |
