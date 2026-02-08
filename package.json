@@ -3,7 +3,7 @@
   "version": "1.16.3",
   "description": "A web-based UI for Claude Code CLI",
   "type": "module",
-  "main": "server/index.js",
+  "main": "server/index.ts",
   "bin": {
     "claude-code-ui": "server/cli.js",
     "cloudcli": "server/cli.js"
@@ -31,7 +31,7 @@
     "worktree:create": "node scripts/worktree-manager.js create",
     "worktree:list": "node scripts/worktree-manager.js list",
     "worktree:remove": "node scripts/worktree-manager.js remove",
-    "server": "node server/index.js",
+    "server": "npx tsx server/index.ts",
     "client": "vite --host",
     "build": "vite build",
     "preview": "vite preview",
@@ -140,6 +140,7 @@
     "sharp": "^0.34.2",
     "supertest": "^7.2.2",
     "tailwindcss": "^3.4.0",
+    "tsx": "^4.21.0",
     "typescript": "^5.9.3",
     "vite": "^7.0.4",
     "ws": "^8.19.0"

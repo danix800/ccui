@@ -1,11 +1,29 @@
 import request from 'supertest';
 import WebSocket from 'ws';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Read port from server state file (written by jest.globalSetup.js)
+function getTestPort() {
+  const stateFile = path.join(__dirname, '..', '..', '.test-server-state.json');
+  try {
+    const stateData = fs.readFileSync(stateFile, 'utf8');
+    const { port } = JSON.parse(stateData);
+    return port || 3001;
+  } catch (error) {
+    console.warn('Could not read test server state file, using default port 3001');
+    return 3001;
+  }
+}
 
 // Test configuration
-const TEST_PORT = process.env.TEST_PORT || '3001';
 const TEST_CONFIG = {
-  get BASE_URL() { return `http://localhost:${process.env.TEST_PORT || TEST_PORT}` },
-  get WS_URL() { return `ws://localhost:${process.env.TEST_PORT || TEST_PORT}` },
+  get BASE_URL() { return `http://localhost:${getTestPort()}` },
+  get WS_URL() { return `ws://localhost:${getTestPort()}` },
   TEST_USER: {
     username: 'test',
     password: 'test1234'

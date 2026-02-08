@@ -176,7 +176,7 @@ async function start() {
   };
 
   // Step 1: Start server first and wait for it to be ready
-  const serverProcess = spawn('node', ['server/index.js'], {
+  const serverProcess = spawn('npx', ['tsx', 'server/index.ts'], {
     cwd: PROJECT_ROOT,
     env: serverEnv,
     stdio: ['ignore', 'pipe', 'pipe'],  // ignore stdin for background compatibility

@@ -59,8 +59,8 @@ export async function setup() {
     return;
   }
 
-  // Start the server
-  const serverProcess = spawn('node', ['server/index.js'], {
+  // Start the server (use tsx to run TypeScript files)
+  const serverProcess = spawn('npx', ['tsx', 'server/index.ts'], {
     env: {
       ...process.env,
       PORT: TEST_PORT,
@@ -73,8 +73,8 @@ export async function setup() {
     stdio: 'pipe'
   });
 
-  // Save the PID for teardown
-  fs.writeFileSync(SERVER_STATE_FILE, JSON.stringify({ pid: serverProcess.pid }));
+  // Save the PID for teardown (will update with port later)
+  fs.writeFileSync(SERVER_STATE_FILE, JSON.stringify({ pid: serverProcess.pid, port: TEST_PORT }));
 
   // Parse server output to find actual port
   let serverReady = false;
@@ -94,6 +94,8 @@ export async function setup() {
         if (portMatch) {
           actualPort = parseInt(portMatch[1]);
           process.env.TEST_PORT = actualPort.toString();
+          // Update state file with actual port
+          fs.writeFileSync(SERVER_STATE_FILE, JSON.stringify({ pid: serverProcess.pid, port: actualPort }));
           serverReady = true;
           clearTimeout(timeout);
           console.log(`Test server is ready on port ${actualPort}`);

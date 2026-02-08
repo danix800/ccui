@@ -1,7 +1,25 @@
 import request from 'supertest';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Read port from server state file
+function getTestPort() {
+  const stateFile = path.join(__dirname, '..', '..', '.test-server-state.json');
+  try {
+    const stateData = fs.readFileSync(stateFile, 'utf8');
+    const { port } = JSON.parse(stateData);
+    return port || 3001;
+  } catch (error) {
+    return 3001;
+  }
+}
 
 describe('Simple API Test', () => {
-  const BASE_URL = process.env.TEST_PORT ? `http://localhost:${process.env.TEST_PORT}` : 'http://localhost:3001';
+  const BASE_URL = `http://localhost:${getTestPort()}`;
 
   it('should respond to health check endpoint', async () => {
     const response = await request(BASE_URL)
