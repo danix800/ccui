@@ -2,8 +2,34 @@ import React from 'react';
 import { Button } from '../../ui/button';
 import { Plus } from 'lucide-react';
 import SessionItem from './SessionItem';
+import type { Project, Session } from '../types/domain';
 
-function SessionsList({
+interface SessionsListProps {
+  activeSessions?: any[];
+  currentTime?: any;
+  editingSession?: any;
+  editingSessionName?: any;
+  formatTimeAgo?: any;
+  getAllSessions?: any[];
+  handleTouchClick?: any;
+  initialSessionsLoaded?: any;
+  loadMoreSessions?: any[];
+  loadingSessions?: any[];
+  onCancelEditingSession?: () => void;
+  onDeleteSession?: () => void;
+  onEditingSessionNameChange?: () => void;
+  onNewSession?: () => void;
+  onProjectSelect?: () => void;
+  onSessionClick?: () => void;
+  onStartEditingSession?: () => void;
+  onUpdateSessionSummary?: () => void;
+  processSessionData?: any;
+  project?: Project;
+  selectedSession?: any;
+  t?: any;
+}
+
+const SessionsList: React.FC<SessionsListProps> = ({ 
   project,
   initialSessionsLoaded,
   loadingSessions,
@@ -26,7 +52,7 @@ function SessionsList({
   processSessionData,
   formatTimeAgo,
   t
-}) {
+ }) => {
   return (
     <div data-testid="sessions-list" className="ml-3 space-y-1 border-l border-border pl-3">
       {!initialSessionsLoaded.has(project.name) ? (

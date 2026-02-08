@@ -3,8 +3,33 @@ import { Brain, FolderOpen, Folder, Check, X, Star, Edit3, Trash2, ChevronDown, 
 import { cn } from '../../../lib/utils';
 import SessionStatusIndicator from '../../SessionStatusIndicator';
 import TaskIndicator from '../../../features/taskmaster/components/TaskIndicator';
+import type { Project, Session, Task } from '../types/domain';
 
-function MobileProjectHeader({
+interface MobileProjectHeaderProps {
+  displayName?: any;
+  editingName?: any;
+  editingProject?: any;
+  getAllSessions?: any[];
+  handleTouchClick?: any;
+  isAIMaster?: boolean;
+  isExpanded?: boolean;
+  isSelected?: boolean;
+  isStarred?: boolean;
+  mcpServerStatus?: any[];
+  onCancelEditing?: () => void;
+  onDeleteProject?: () => void;
+  onEditingNameChange?: () => void;
+  onSaveProjectName?: () => void;
+  onStartEditing?: () => void;
+  onToggleProject?: () => void;
+  onToggleStarProject?: () => void;
+  project?: Project;
+  projectStatus?: any[];
+  t?: any;
+  tasksEnabled?: any;
+}
+
+const MobileProjectHeader: React.FC<MobileProjectHeaderProps> = ({ 
   project,
   isExpanded,
   isSelected,
@@ -26,7 +51,7 @@ function MobileProjectHeader({
   onStartEditing,
   handleTouchClick,
   t
-}) {
+ }) => {
   return (
     <div className="md:hidden">
       <div
@@ -59,7 +84,7 @@ function MobileProjectHeader({
                 <input
                   type="text"
                   value={editingName}
-                  onChange={(e) => onEditingNameChange(e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => onEditingNameChange(e.target.value)}
                   className="w-full px-3 py-2 text-sm border-2 border-primary/40 focus:border-primary rounded-lg bg-background text-foreground shadow-sm focus:shadow-md transition-all duration-200 focus:outline-none"
                   placeholder={t('projects.projectNamePlaceholder')}
                   autoFocus

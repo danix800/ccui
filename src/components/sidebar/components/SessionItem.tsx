@@ -7,8 +7,29 @@ import ClaudeLogo from '../../ClaudeLogo';
 import CursorLogo from '../../CursorLogo';
 import CodexLogo from '../../CodexLogo';
 import SessionStatusIndicator from '../../SessionStatusIndicator';
+import type { Project, Session } from '../types/domain';
 
-function SessionItem({
+interface SessionItemProps {
+  currentTime?: any;
+  editingSession?: any;
+  editingSessionName?: any;
+  formatTimeAgo?: any;
+  handleTouchClick?: any;
+  onCancelEditingSession?: () => void;
+  onDeleteSession?: () => void;
+  onEditingSessionNameChange?: () => void;
+  onProjectSelect?: () => void;
+  onSessionClick?: () => void;
+  onStartEditingSession?: () => void;
+  onUpdateSessionSummary?: () => void;
+  project?: Project;
+  selectedSession?: any;
+  session?: Session;
+  sessionData?: any;
+  t?: any;
+}
+
+const SessionItem: React.FC<SessionItemProps> = ({ 
   session,
   project,
   sessionData,
@@ -26,7 +47,7 @@ function SessionItem({
   onUpdateSessionSummary,
   onStartEditingSession,
   onCancelEditingSession
-}) {
+ }) => {
   const {
     isCursorSession,
     isCodexSession,
@@ -172,7 +193,7 @@ function SessionItem({
                 <input
                   type="text"
                   value={editingSessionName}
-                  onChange={(e) => onEditingSessionNameChange(e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => onEditingSessionNameChange(e.target.value)}
                   onKeyDown={(e) => {
                     e.stopPropagation();
                     if (e.key === 'Enter') {

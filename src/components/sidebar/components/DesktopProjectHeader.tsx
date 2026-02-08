@@ -3,8 +3,31 @@ import { Button } from '../../ui/button';
 import { Brain, FolderOpen, Folder, Check, X, Star, ChevronDown, ChevronRight, Sparkles } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import SessionStatusIndicator from '../../SessionStatusIndicator';
+import type { Project, Session } from '../types/domain';
 
-function DesktopProjectHeader({
+interface DesktopProjectHeaderProps {
+  displayName?: any;
+  editingName?: any;
+  editingProject?: any;
+  handleTouchClick?: any;
+  isAIMaster?: boolean;
+  isExpanded?: boolean;
+  isSelected?: boolean;
+  isStarred?: boolean;
+  onCancelEditing?: () => void;
+  onContextMenu?: () => void;
+  onEditingNameChange?: () => void;
+  onProjectSelect?: () => void;
+  onSaveProjectName?: () => void;
+  onToggleProject?: () => void;
+  onToggleStarProject?: () => void;
+  project?: Project;
+  projectStatus?: any[];
+  selectedProject?: any;
+  t?: any;
+}
+
+const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({ 
   project,
   isExpanded,
   isSelected,
@@ -24,7 +47,7 @@ function DesktopProjectHeader({
   onToggleStarProject,
   handleTouchClick,
   t
-}) {
+ }) => {
   return (
     <Button
       variant="ghost"
@@ -61,7 +84,7 @@ function DesktopProjectHeader({
               <input
                 type="text"
                 value={editingName}
-                onChange={(e) => onEditingNameChange(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => onEditingNameChange(e.target.value)}
                 className="w-full px-2 py-1 text-sm border border-border rounded bg-background text-foreground focus:ring-2 focus:ring-primary/20"
                 placeholder={t('projects.projectNamePlaceholder')}
                 autoFocus
