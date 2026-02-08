@@ -9,6 +9,7 @@ This document describes the methodology for detecting and fixing visual regressi
 - Two browser sessions running:
   - **Baseline**: The reference version (e.g., `feature/v1-baseline` on port 5175)
   - **Refactoring**: The version being modified (e.g., `feature/refactoring` on port 5174)
+  - **Note**: Ports are dynamically allocated. Check `.dev-server.json` in each worktree for actual ports.
 - Both sessions navigated to the same page/state for comparison
 - `agent-browser` tool available for DOM extraction
 
@@ -20,11 +21,11 @@ This document describes the methodology for detecting and fixing visual regressi
    ```bash
    # In v1-baseline worktree
    cd /Users/dingfei/Sources/claudecodeui/.worktrees/v1-baseline
-   npm run dev  # Usually port 5175
+   npm run dev  # Check .dev-server.json for actual port
 
    # In refactoring worktree
    cd /Users/dingfei/Sources/claudecodeui/.worktrees/refactoring
-   npm run dev  # Usually port 5174
+   npm run dev  # Check .dev-server.json for actual port
    ```
 
 2. Open browser sessions:
@@ -41,91 +42,42 @@ Use the DOM extraction script to capture the full page structure from both versi
 
 ```bash
 # Extract from baseline
-agent-browser eval "$(cat /tmp/extract-full-dom.js)" --session baseline-compare > /tmp/baseline-full-dom.json
+agent-browser eval "$(cat scripts/visual-regression/extract-dom.js)" --session baseline-compare > /tmp/baseline-full-dom.json
 
 # Extract from refactoring
-agent-browser eval "$(cat /tmp/extract-full-dom.js)" --session refactoring-compare > /tmp/refactoring-full-dom.json
+agent-browser eval "$(cat scripts/visual-regression/extract-dom.js)" --session refactoring-compare > /tmp/refactoring-full-dom.json
 ```
 
-**DOM Extraction Script** (`/tmp/extract-full-dom.js`):
-```javascript
-(function extractFullDOM(maxDepth) {
-  maxDepth = maxDepth || 15;
-
-  function getStructure(el, depth, index) {
-    if (depth > maxDepth || !el || el.nodeType !== 1) return null;
-
-    var tag = el.tagName ? el.tagName.toLowerCase() : null;
-    if (!tag) return null;
-    if (tag === 'script' || tag === 'style' || tag === 'noscript' || tag === 'svg') return null;
-
-    var classes = (el.className && el.className.toString ? el.className.toString() : '').trim();
-    var id = el.id || '';
-
-    var style = window.getComputedStyle(el);
-    var visualStyles = {
-      display: style.display,
-      visibility: style.visibility,
-      opacity: style.opacity,
-      position: style.position,
-      width: style.width,
-      height: style.height,
-      margin: style.margin,
-      padding: style.padding,
-      backgroundColor: style.backgroundColor,
-      color: style.color,
-      fontSize: style.fontSize,
-      fontWeight: style.fontWeight,
-      border: style.border,
-      borderRadius: style.borderRadius,
-      gap: style.gap,
-      flexDirection: style.flexDirection,
-      justifyContent: style.justifyContent,
-      alignItems: style.alignItems
-    };
-
-    var textContent = '';
-    for (var i = 0; i < el.childNodes.length; i++) {
-      if (el.childNodes[i].nodeType === 3) {
-        textContent += el.childNodes[i].textContent.trim();
-      }
-    }
-
-    var children = [];
-    var childElements = el.children || [];
-    for (var j = 0; j < childElements.length; j++) {
-      var child = getStructure(childElements[j], depth + 1, j);
-      if (child) children.push(child);
-    }
-
-    return {
-      tag: tag,
-      depth: depth,
-      index: index,
-      id: id || undefined,
-      class: classes || undefined,
-      styles: visualStyles,
-      text: textContent || undefined,
-      childCount: children.length,
-      children: children.length > 0 ? children : undefined
-    };
-  }
-
-  var body = document.body;
-  var structure = getStructure(body, 0, 0);
-  return JSON.stringify(structure);
-})()
-```
+**DOM Extraction Script**: Located at `scripts/visual-regression/extract-dom.js`.
 
 ### Phase 3: Comparison
 
 Run the comparison tool to generate a diff report:
 
 ```bash
-node /tmp/dom-compare-full.js /tmp/baseline-full-dom.json /tmp/refactoring-full-dom.json /tmp/dom-diff-report.md
+node scripts/visual-regression/compare-dom.js /tmp/baseline-full-dom.json /tmp/refactoring-full-dom.json /tmp/dom-diff-report.md
 ```
 
-**Comparison Tool** (`/tmp/dom-compare-full.js`): See appendix for full source.
+**Comparison Tool**: Located at `scripts/visual-regression/compare-dom.js`.
+
+### Alternative: Automated Test Runner
+
+For convenience, you can use the automated test runner that performs phases 2 and 3 in one command:
+
+```bash
+./scripts/visual-regression/run-test.sh baseline-compare refactoring-compare
+```
+
+This script will:
+1. Extract DOM from both browser sessions
+2. Run the comparison automatically
+3. Generate both markdown and JSON reports with timestamps
+4. Save all files to `/tmp/visual-regression/` with unique filenames
+
+**Output**:
+- Markdown report: `/tmp/visual-regression/diff-report-YYYYMMDD_HHMMSS.md`
+- JSON report: `/tmp/visual-regression/diff-report-YYYYMMDD_HHMMSS.json`
+- DOM extracts: `/tmp/visual-regression/baseline-YYYYMMDD_HHMMSS.json` and `/tmp/visual-regression/refactoring-YYYYMMDD_HHMMSS.json`
 
 ### Phase 4: Analysis
 
@@ -235,12 +187,14 @@ When running full visual regression testing:
 
 ## Appendix: Tool Scripts Location
 
-- DOM extraction script: `/tmp/extract-full-dom.js`
-- DOM comparison tool: `/tmp/dom-compare-full.js`
+- DOM extraction script: `scripts/visual-regression/extract-dom.js`
+- DOM comparison tool: `scripts/visual-regression/compare-dom.js`
+- Test runner script: `scripts/visual-regression/run-test.sh`
 - Diff report output: `/tmp/dom-diff-report.md`
 
 ## Version History
 
 | Date | Author | Changes |
 |------|--------|---------|
+| 2026-02-09 | AI Master | Fixed script paths to use committed scripts, added run-test.sh docs, removed inline code |
 | 2026-02-08 | AI Master | Initial methodology document |

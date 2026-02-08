@@ -125,10 +125,10 @@ const SidebarHeader: React.FC<SidebarHeaderProps> = ({
               />
             </button>
             <button
-              className="w-8 h-8 rounded-md bg-primary flex items-center justify-center shadow-md active:scale-95 transition-all duration-150"
+              className="w-8 h-8 rounded-md bg-primary text-primary-foreground flex items-center justify-center active:scale-95 transition-all duration-150"
               onClick={() => setShowNewProject(true)}
             >
-              <FolderPlus className="w-4 h-4 text-primary-foreground" />
+              <FolderPlus className="w-4 h-4" />
             </button>
           </div>
         </div>
