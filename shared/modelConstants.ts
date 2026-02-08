@@ -4,13 +4,29 @@
  */
 
 /**
+ * Type definition for model option
+ */
+export interface ModelOption {
+  value: string;
+  label: string;
+}
+
+/**
+ * Type definition for model configuration
+ */
+export interface ModelConfig {
+  OPTIONS: ModelOption[];
+  DEFAULT: string;
+}
+
+/**
  * Claude (Anthropic) Models
  *
  * Note: Claude uses two different formats:
  * - SDK format ('sonnet', 'opus') - used by the UI and claude-sdk.js
  * - API format ('claude-sonnet-4.5') - used by slash commands for display
  */
-export const CLAUDE_MODELS = {
+export const CLAUDE_MODELS: ModelConfig = {
   // Models in SDK format (what the actual SDK accepts)
   OPTIONS: [
     { value: 'opus', label: 'Opus' },
@@ -22,12 +38,12 @@ export const CLAUDE_MODELS = {
 
   // Default model - can be overridden by CLAUDE_DEFAULT_MODEL env var on server
   DEFAULT: 'claude-opus-4-5-20251101'
-};
+} as const;
 
 /**
  * Cursor Models
  */
-export const CURSOR_MODELS = {
+export const CURSOR_MODELS: ModelConfig = {
   OPTIONS: [
     { value: 'gpt-5.2-high', label: 'GPT-5.2 High' },
     { value: 'gemini-3-pro', label: 'Gemini 3 Pro' },
@@ -49,12 +65,12 @@ export const CURSOR_MODELS = {
   ],
 
   DEFAULT: 'gpt-5'
-};
+} as const;
 
 /**
  * Codex (OpenAI) Models
  */
-export const CODEX_MODELS = {
+export const CODEX_MODELS: ModelConfig = {
   OPTIONS: [
     { value: 'gpt-5.2', label: 'GPT-5.2' },
     { value: 'gpt-5.1-codex-max', label: 'GPT-5.1 Codex Max' },
@@ -63,4 +79,17 @@ export const CODEX_MODELS = {
   ],
 
   DEFAULT: 'gpt-5.2'
-};
+} as const;
+
+/**
+ * Type for all available model systems
+ */
+export type ModelSystem = 'claude' | 'cursor' | 'codex';
+
+/**
+ * Union type for all possible model values
+ */
+export type ClaudeModelValue = typeof CLAUDE_MODELS.OPTIONS[number]['value'];
+export type CursorModelValue = typeof CURSOR_MODELS.OPTIONS[number]['value'];
+export type CodexModelValue = typeof CODEX_MODELS.OPTIONS[number]['value'];
+export type ModelValue = ClaudeModelValue | CursorModelValue | CodexModelValue;
