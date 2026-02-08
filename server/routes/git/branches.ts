@@ -5,7 +5,7 @@ const router = express.Router();
 
 // Get list of branches
 router.get('/branches', async (req: Request, res: Response) => {
-  const { project } = req.query;
+  const { project } = req.query as { project?: string };
 
   if (!project) {
     return res.status(400).json({ error: 'Project name is required' });
@@ -41,13 +41,13 @@ router.get('/branches', async (req: Request, res: Response) => {
     res.json({ branches });
   } catch (error) {
     console.error('Git branches error:', error);
-    res.json({ error: error.message });
+    res.json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
 
 // Checkout branch
 router.post('/checkout', async (req: Request, res: Response) => {
-  const { project, branch } = req.body;
+  const { project, branch } = req.body as { project?: string; branch?: string };
 
   if (!project || !branch) {
     return res.status(400).json({ error: 'Project name and branch are required' });
@@ -62,13 +62,13 @@ router.post('/checkout', async (req: Request, res: Response) => {
     res.json({ success: true, output: stdout });
   } catch (error) {
     console.error('Git checkout error:', error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
 
 // Create new branch
 router.post('/create-branch', async (req: Request, res: Response) => {
-  const { project, branch } = req.body;
+  const { project, branch } = req.body as { project?: string; branch?: string };
 
   if (!project || !branch) {
     return res.status(400).json({ error: 'Project name and branch name are required' });
@@ -83,7 +83,7 @@ router.post('/create-branch', async (req: Request, res: Response) => {
     res.json({ success: true, output: stdout });
   } catch (error) {
     console.error('Git create branch error:', error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
 

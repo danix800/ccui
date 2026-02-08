@@ -8,20 +8,12 @@
  * @module providers/cursor
  */
 
-import BaseProvider, {
-  type ProviderCapabilities,
-  type SessionCreateOptions,
-  type SessionQueryOptions,
-  type MessageSendOptions,
-  type MessageQueryOptions,
-  type MessagesResponse
-} from '../base-provider.js';
-import type { Session } from '../../../types/index.js';
+import { BaseProvider, Session, SessionStatus, ProviderCapabilities, CreateSessionOptions, CreateSessionResponse, SessionOperationOptions, SessionQueryOptions, MessageOptions, SendMessageResponse, MessageQueryOptions, MessagesResponse, ResumeSessionOptions } from '../base-provider.js';
 import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
 import sqlite3 from 'sqlite3';
-import { open, Database } from 'sqlite';
+import { open } from 'sqlite';
 import crypto from 'crypto';
 import {
   calculateCwdId,
@@ -34,43 +26,44 @@ import {
 } from '../../routes/cursor/utils.js';
 
 /**
- * Cursor configuration response
+ * SQLite database interface
  */
-interface CursorConfigResponse {
-  success: boolean;
-  config: Record<string, any>;
-  path?: string;
-  isDefault?: boolean;
-  message?: string;
+interface SQLiteDatabase {
+  all: (sql: string, params?: any[]) => Promise<any[]>;
+  get: (sql: string, params?: any[]) => Promise<any>;
+  close: () => Promise<void>;
 }
 
 /**
- * MCP server configuration
+ * Cursor session metadata from meta table
  */
-interface McpServer {
-  id: string;
-  name: string;
-  type: string;
-  scope: string;
-  config: Record<string, any>;
-  raw: Record<string, any>;
+interface CursorSessionMeta {
+  key: string;
+  value: Buffer | string;
 }
 
 /**
- * MCP configuration response
+ * Cursor agent metadata
  */
-interface McpConfigResponse {
-  success: boolean;
-  servers: McpServer[];
-  path?: string;
-  isDefault?: boolean;
+interface CursorAgentMeta {
+  name?: string;
+  createdAt?: string;
+  mode?: string;
+  agentId?: string;
+}
+
+/**
+ * Cursor provider configuration interface
+ */
+interface CursorProviderConfig {
+  [key: string]: any;
 }
 
 /**
  * Cursor provider implementation
  */
 class CursorProvider extends BaseProvider {
-  constructor(config: Record<string, any> = {}) {
+  constructor(config: CursorProviderConfig = {}) {
     super(config);
     this.name = 'cursor';
   }
@@ -93,7 +86,7 @@ class CursorProvider extends BaseProvider {
   /**
    * Creates a new session - not supported for Cursor
    */
-  async createSession(projectPath: string, options: SessionCreateOptions = {}): Promise<Session> {
+  async createSession(projectPath: string, options: CreateSessionOptions = {}): Promise<CreateSessionResponse> {
     throw new Error('CursorProvider.createSession: Cursor sessions must be created through Cursor IDE');
   }
 
@@ -103,7 +96,7 @@ class CursorProvider extends BaseProvider {
    * @param options - Additional options
    * @returns Session data or null if not found
    */
-  async getSession(sessionId: string, options: SessionQueryOptions = {}): Promise<Session | null> {
+  async getSession(sessionId: string, options: SessionOperationOptions = {}): Promise<Session | null> {
     try {
       const { projectPath } = options;
       if (!projectPath) {
@@ -121,26 +114,23 @@ class CursorProvider extends BaseProvider {
       }
 
       // Open SQLite database
-      const db: Database = await open({
+      const db: SQLiteDatabase = await open({
         filename: storeDbPath,
         driver: sqlite3.Database,
         mode: sqlite3.OPEN_READONLY
       });
 
       // Get session metadata
-      const metaRows = await db.all(`SELECT key, value FROM meta`);
+      const metaRows: CursorSessionMeta[] = await db.all(`SELECT key, value FROM meta`);
 
       let sessionData: Session = {
         id: sessionId,
-        session_id: sessionId,
-        project_path: projectPath,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        status: 'completed' as const, // Cursor sessions are static
+        projectPath: projectPath,
+        status: 'completed', // Cursor sessions are static
+        createdAt: new Date(),
+        summary: 'Untitled Session',
         messageCount: 0,
-        metadata: {
-          summary: 'Untitled Session'
-        }
+        metadata: {}
       };
 
       // Parse meta table entries
@@ -151,12 +141,11 @@ class CursorProvider extends BaseProvider {
             sessionData.metadata![row.key] = parsed;
 
             if (row.key === 'agent' && typeof parsed === 'object') {
-              sessionData.metadata!.summary = parsed.name || sessionData.metadata!.summary;
-              if (parsed.createdAt) {
-                sessionData.created_at = normalizeTimestamp(parsed.createdAt);
-              }
-              sessionData.metadata!.mode = parsed.mode;
-              sessionData.metadata!.agentId = parsed.agentId;
+              const agentMeta = parsed as CursorAgentMeta;
+              sessionData.summary = agentMeta.name || sessionData.summary;
+              sessionData.createdAt = normalizeTimestamp(agentMeta.createdAt) || sessionData.createdAt;
+              sessionData.metadata!.mode = agentMeta.mode;
+              sessionData.metadata!.agentId = agentMeta.agentId;
             }
           } catch (e) {
             sessionData.metadata![row.key] = row.value.toString();
@@ -173,16 +162,16 @@ class CursorProvider extends BaseProvider {
       sessionData.messageCount = blobCount.count;
 
       // Fallback timestamp from DB file
-      if (!sessionData.created_at || sessionData.created_at === new Date().toISOString()) {
+      if (!sessionData.createdAt || sessionData.createdAt.getTime() === 0) {
         try {
           const stat = await fs.stat(storeDbPath);
-          sessionData.created_at = new Date(stat.mtimeMs).toISOString();
+          sessionData.createdAt = new Date(stat.mtimeMs);
         } catch {
-          sessionData.created_at = new Date().toISOString();
+          sessionData.createdAt = new Date();
         }
       }
 
-      sessionData.updated_at = sessionData.created_at;
+      sessionData.lastActivity = sessionData.createdAt;
 
       await db.close();
 
@@ -229,9 +218,9 @@ class CursorProvider extends BaseProvider {
 
       // Sort sessions by creation date (newest first)
       sessions.sort((a, b) => {
-        if (!a.created_at) return 1;
-        if (!b.created_at) return -1;
-        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        if (!a.createdAt) return 1;
+        if (!b.createdAt) return -1;
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
       });
 
       // Apply pagination
@@ -253,7 +242,7 @@ class CursorProvider extends BaseProvider {
    * @param options - Additional options
    * @returns True if deleted successfully
    */
-  async deleteSession(sessionId: string, options: SessionQueryOptions = {}): Promise<boolean> {
+  async deleteSession(sessionId: string, options: SessionOperationOptions = {}): Promise<boolean> {
     try {
       const { projectPath } = options;
       if (!projectPath) {
@@ -281,7 +270,7 @@ class CursorProvider extends BaseProvider {
   /**
    * Sends a message - not supported for read-only Cursor sessions
    */
-  async sendMessage(sessionId: string, message: string, options: MessageSendOptions = {}): Promise<any> {
+  async sendMessage(sessionId: string, message: string, options: MessageOptions = {}): Promise<SendMessageResponse> {
     throw new Error('CursorProvider.sendMessage: Cursor sessions are read-only');
   }
 
@@ -301,7 +290,7 @@ class CursorProvider extends BaseProvider {
       const storeDbPath = path.join(getCursorChatsPath(projectPath), sessionId, 'store.db');
 
       // Open SQLite database
-      const db: Database = await open({
+      const db: SQLiteDatabase = await open({
         filename: storeDbPath,
         driver: sqlite3.Database,
         mode: sqlite3.OPEN_READONLY
@@ -360,7 +349,7 @@ class CursorProvider extends BaseProvider {
       const visited = new Set();
       const sorted: any[] = [];
 
-      function visit(nodeId: string): void {
+      function visit(nodeId: string) {
         if (visited.has(nodeId)) return;
         visited.add(nodeId);
 
@@ -430,12 +419,9 @@ class CursorProvider extends BaseProvider {
             }
 
             allMessages.push({
-              id: blob.id,
-              session_id: sessionId,
-              project_path: projectPath,
-              role: role || 'unknown',
-              content: parsed,
-              created_at: new Date().toISOString(), // Cursor doesn't store timestamps per message
+              type: role || 'unknown',
+              timestamp: new Date(), // Cursor doesn't store timestamps per message
+              message: parsed,
               sequence: allMessages.length + 1
             });
           }
@@ -482,7 +468,7 @@ class CursorProvider extends BaseProvider {
    * @param sessionId - Session identifier
    * @returns Always returns 'completed'
    */
-  async getStatus(sessionId: string): Promise<string> {
+  async getStatus(sessionId: string): Promise<SessionStatus> {
     return 'completed';
   }
 
@@ -492,7 +478,13 @@ class CursorProvider extends BaseProvider {
    * Gets Cursor CLI configuration
    * @returns Cursor config
    */
-  async getCursorConfig(): Promise<CursorConfigResponse> {
+  async getCursorConfig(): Promise<{
+    success: boolean;
+    config?: any;
+    path?: string;
+    isDefault?: boolean;
+    message?: string;
+  }> {
     try {
       const configPath = getCursorConfigPath();
 
@@ -532,7 +524,11 @@ class CursorProvider extends BaseProvider {
    * @param configUpdates - Configuration updates
    * @returns Updated config
    */
-  async updateCursorConfig(configUpdates: Record<string, any>): Promise<CursorConfigResponse> {
+  async updateCursorConfig(configUpdates: Record<string, any>): Promise<{
+    success: boolean;
+    config: any;
+    message: string;
+  }> {
     try {
       const configPath = getCursorConfigPath();
 
@@ -579,7 +575,12 @@ class CursorProvider extends BaseProvider {
    * Gets Cursor MCP configuration
    * @returns MCP config
    */
-  async getMcpConfig(): Promise<McpConfigResponse> {
+  async getMcpConfig(): Promise<{
+    success: boolean;
+    servers: any[];
+    path?: string;
+    isDefault?: boolean;
+  }> {
     try {
       const mcpPath = getCursorMcpPath();
 
@@ -588,29 +589,29 @@ class CursorProvider extends BaseProvider {
         const mcpConfig = JSON.parse(mcpContent);
 
         // Convert to UI-friendly format
-        const servers: McpServer[] = [];
+        const servers: any[] = [];
         if (mcpConfig.mcpServers && typeof mcpConfig.mcpServers === 'object') {
           for (const [name, config] of Object.entries(mcpConfig.mcpServers)) {
-            const server: McpServer = {
+            const server: any = {
               id: name,
               name: name,
               type: 'stdio',
               scope: 'cursor',
               config: {},
-              raw: config as Record<string, any>
+              raw: config
             };
 
+            const configObj = config as any;
             // Determine transport type and extract config
-            const serverConfig = config as any;
-            if (serverConfig.command) {
+            if (configObj.command) {
               server.type = 'stdio';
-              server.config.command = serverConfig.command;
-              server.config.args = serverConfig.args || [];
-              server.config.env = serverConfig.env || {};
-            } else if (serverConfig.url) {
-              server.type = serverConfig.transport || 'http';
-              server.config.url = serverConfig.url;
-              server.config.headers = serverConfig.headers || {};
+              server.config.command = configObj.command;
+              server.config.args = configObj.args || [];
+              server.config.env = configObj.env || {};
+            } else if (configObj.url) {
+              server.type = configObj.transport || 'http';
+              server.config.url = configObj.url;
+              server.config.headers = configObj.headers || {};
             }
 
             servers.push(server);
@@ -632,6 +633,25 @@ class CursorProvider extends BaseProvider {
     } catch (error: any) {
       throw new Error(`Failed to get Cursor MCP config: ${error.message}`);
     }
+  }
+
+  /**
+   * Aborts a session - Not supported for Cursor
+   * @param sessionId - Session identifier
+   * @throws Always throws - sessions cannot be aborted
+   */
+  async abortSession(sessionId: string): Promise<boolean> {
+    throw new Error('Cursor sessions cannot be aborted - they are static SQLite databases');
+  }
+
+  /**
+   * Resumes a session - Not supported for Cursor
+   * @param sessionId - Session identifier
+   * @param options - Resume options
+   * @throws Always throws - sessions cannot be resumed
+   */
+  async resumeSession(sessionId: string, options: ResumeSessionOptions = {}): Promise<Session> {
+    throw new Error('Cursor sessions cannot be resumed - they are static SQLite databases');
   }
 }
 

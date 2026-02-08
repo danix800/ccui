@@ -2,18 +2,55 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
 import sqlite3 from 'sqlite3';
-import { open } from 'sqlite';
+import { open, Database } from 'sqlite';
 import crypto from 'crypto';
+import { Request, Response } from 'express';
+
+interface CursorSession {
+  id: string;
+  name: string;
+  createdAt: string | null;
+  mode: string | null;
+  projectPath: string;
+  lastMessage: string | null;
+  messageCount: number;
+  agentId?: string;
+  latestRootBlobId?: string;
+}
+
+interface CursorBlob {
+  rowid: number;
+  id: string;
+  data: Buffer;
+  parsed?: any;
+  sequence_num?: number;
+  original_rowid?: number;
+}
+
+interface CursorMessage {
+  id: string;
+  sequence: number;
+  rowid: number;
+  content: any;
+}
+
+interface CursorSessionDetail {
+  id: string;
+  projectPath: string;
+  messages: CursorMessage[];
+  metadata: Record<string, any>;
+  cwdId: string;
+}
 
 /**
  * GET /api/cursor/sessions - Get Cursor sessions from SQLite database
  */
-export async function getSessions(req: Request, res: Response) {
+export async function getSessions(req: Request, res: Response): Promise<void> {
   try {
-    const { projectPath } = req.query;
+    const { projectPath }: { projectPath?: string } = req.query;
 
     // Calculate cwdID hash for the project path (Cursor uses MD5 hash)
-    const cwdId = crypto.createHash('md5').update(projectPath || process.cwd()).digest('hex');
+    const cwdId = crypto.createHash('md5').update((projectPath as string) || process.cwd()).digest('hex');
     const cursorChatsPath = path.join(os.homedir(), '.cursor', 'chats', cwdId);
 
 
@@ -32,12 +69,12 @@ export async function getSessions(req: Request, res: Response) {
 
     // List all session directories
     const sessionDirs = await fs.readdir(cursorChatsPath);
-    const sessions = [];
+    const sessions: CursorSession[] = [];
 
     for (const sessionId of sessionDirs) {
       const sessionPath = path.join(cursorChatsPath, sessionId);
       const storeDbPath = path.join(sessionPath, 'store.db');
-      let dbStatMtimeMs = null;
+      let dbStatMtimeMs: number | null = null;
 
       try {
         // Check if store.db exists
@@ -54,19 +91,19 @@ export async function getSessions(req: Request, res: Response) {
           filename: storeDbPath,
           driver: sqlite3.Database,
           mode: sqlite3.OPEN_READONLY
-        });
+        }) as Database;
 
         // Get metadata from meta table
         const metaRows = await db.all(`
           SELECT key, value FROM meta
         `);
 
-        let sessionData = {
+        let sessionData: CursorSession = {
           id: sessionId,
           name: 'Untitled Session',
           createdAt: null,
           mode: null,
-          projectPath: projectPath,
+          projectPath: projectPath as string,
           lastMessage: null,
           messageCount: 0
         };
@@ -114,7 +151,7 @@ export async function getSessions(req: Request, res: Response) {
                 }
               }
             } catch (e) {
-              console.log(`Could not parse meta value for key ${row.key}:`, e.message);
+              console.log(`Could not parse meta value for key ${row.key}:`, (e as Error).message);
             }
           }
         }
@@ -182,11 +219,11 @@ export async function getSessions(req: Request, res: Response) {
                 sessionData.lastMessage = preview.substring(0, 100) + (preview.length > 100 ? '...' : '');
               }
             } catch (e) {
-              console.log('Could not parse blob data:', e.message);
+              console.log('Could not parse blob data:', (e as Error).message);
             }
           }
         } catch (e) {
-          console.log('Could not read blobs:', e.message);
+          console.log('Could not read blobs:', (e as Error).message);
         }
 
         await db.close();
@@ -201,7 +238,7 @@ export async function getSessions(req: Request, res: Response) {
         sessions.push(sessionData);
 
       } catch (error) {
-        console.log(`Could not read session ${sessionId}:`, error.message);
+        console.log(`Could not read session ${sessionId}:`, (error as Error).message);
       }
     }
 
@@ -221,7 +258,7 @@ export async function getSessions(req: Request, res: Response) {
     sessions.sort((a, b) => {
       if (!a.createdAt) return 1;
       if (!b.createdAt) return -1;
-      return new Date(b.createdAt) - new Date(a.createdAt);
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
 
     res.json({
@@ -235,7 +272,7 @@ export async function getSessions(req: Request, res: Response) {
     console.error('Error reading Cursor sessions:', error);
     res.status(500).json({
       error: 'Failed to read Cursor sessions',
-      details: error.message
+      details: (error as Error).message
     });
   }
 }
@@ -243,13 +280,13 @@ export async function getSessions(req: Request, res: Response) {
 /**
  * GET /api/cursor/sessions/:sessionId - Get specific Cursor session from SQLite
  */
-export async function getSession(req: Request, res: Response) {
+export async function getSession(req: Request, res: Response): Promise<void> {
   try {
     const { sessionId } = req.params;
-    const { projectPath } = req.query;
+    const { projectPath }: { projectPath?: string } = req.query;
 
     // Calculate cwdID hash for the project path
-    const cwdId = crypto.createHash('md5').update(projectPath || process.cwd()).digest('hex');
+    const cwdId = crypto.createHash('md5').update((projectPath as string) || process.cwd()).digest('hex');
     const storeDbPath = path.join(os.homedir(), '.cursor', 'chats', cwdId, sessionId, 'store.db');
 
 
@@ -258,18 +295,18 @@ export async function getSession(req: Request, res: Response) {
       filename: storeDbPath,
       driver: sqlite3.Database,
       mode: sqlite3.OPEN_READONLY
-    });
+    }) as Database;
 
     // Get all blobs to build the DAG structure
-    const allBlobs = await db.all(`
+    const allBlobs: CursorBlob[] = await db.all(`
       SELECT rowid, id, data FROM blobs
     `);
 
     // Build the DAG structure from parent-child relationships
-    const blobMap = new Map(); // id -> blob data
-    const parentRefs = new Map(); // blob id -> [parent blob ids]
-    const childRefs = new Map(); // blob id -> [child blob ids]
-    const jsonBlobs = []; // Clean JSON messages
+    const blobMap = new Map<string, CursorBlob>(); // id -> blob data
+    const parentRefs = new Map<string, string[]>(); // blob id -> [parent blob ids]
+    const childRefs = new Map<string, string[]>(); // blob id -> [child blob ids]
+    const jsonBlobs: CursorBlob[] = []; // Clean JSON messages
 
     for (const blob of allBlobs) {
       blobMap.set(blob.id, blob);
@@ -283,7 +320,7 @@ export async function getSession(req: Request, res: Response) {
           console.log('Failed to parse JSON blob:', blob.rowid);
         }
       } else if (blob.data) { // Protobuf blob - extract parent references
-        const parents = [];
+        const parents: string[] = [];
         let i = 0;
 
         // Scan for parent references (0x0A 0x20 followed by 32-byte hash)
@@ -306,18 +343,18 @@ export async function getSession(req: Request, res: Response) {
             if (!childRefs.has(parentId)) {
               childRefs.set(parentId, []);
             }
-            childRefs.get(parentId).push(blob.id);
+            childRefs.get(parentId)!.push(blob.id);
           }
         }
       }
     }
 
     // Perform topological sort to get chronological order
-    const visited = new Set();
-    const sorted = [];
+    const visited = new Set<string>();
+    const sorted: CursorBlob[] = [];
 
     // DFS-based topological sort
-    function visit(nodeId) {
+    function visit(nodeId: string): void {
       if (visited.has(nodeId)) return;
       visited.add(nodeId);
 
@@ -347,7 +384,7 @@ export async function getSession(req: Request, res: Response) {
     }
 
     // Now extract JSON messages in the order they appear in the sorted DAG
-    const messageOrder = new Map(); // JSON blob id -> order index
+    const messageOrder = new Map<string, number>(); // JSON blob id -> order index
     let orderIndex = 0;
 
     for (const blob of sorted) {
@@ -391,7 +428,7 @@ export async function getSession(req: Request, res: Response) {
     `);
 
     // Parse metadata
-    let metadata = {};
+    let metadata: Record<string, any> = {};
     for (const row of metaRows) {
       if (row.value) {
         try {
@@ -410,7 +447,7 @@ export async function getSession(req: Request, res: Response) {
     }
 
     // Extract messages from sorted JSON blobs
-    const messages = [];
+    const messages: CursorMessage[] = [];
     for (const blob of blobs) {
       try {
         // We already parsed JSON blobs earlier
@@ -432,7 +469,7 @@ export async function getSession(req: Request, res: Response) {
         }
       } catch (e) {
         // Skip blobs that cause errors
-        console.log(`Skipping blob ${blob.id}: ${e.message}`);
+        console.log(`Skipping blob ${blob.id}: ${(e as Error).message}`);
       }
     }
 
@@ -442,18 +479,18 @@ export async function getSession(req: Request, res: Response) {
       success: true,
       session: {
         id: sessionId,
-        projectPath: projectPath,
+        projectPath: projectPath as string,
         messages: messages,
         metadata: metadata,
         cwdId: cwdId
-      }
+      } as CursorSessionDetail
     });
 
   } catch (error) {
     console.error('Error reading Cursor session:', error);
     res.status(500).json({
       error: 'Failed to read Cursor session',
-      details: error.message
+      details: (error as Error).message
     });
   }
 }

@@ -5,11 +5,19 @@
  * Pre-defined PRD templates for different project types
  */
 
+export interface PrdTemplate {
+    id: string;
+    name: string;
+    description: string;
+    category: string;
+    content: string;
+}
+
 /**
  * Get available PRD templates
- * @returns {Promise<Array>} Array of template objects
+ * @returns Promise that resolves to array of template objects
  */
-export async function getAvailableTemplates() {
+export async function getAvailableTemplates(): Promise<PrdTemplate[]> {
     // This could be extended to read from files or database
     const currentDate = new Date().toISOString().split('T')[0];
 

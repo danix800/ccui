@@ -7,7 +7,10 @@ const router = express.Router();
 
 // Discard changes for a specific file
 router.post('/discard', async (req: Request, res: Response) => {
-  const { project, file } = req.body;
+  const { project, file } = req.body as {
+    project?: string;
+    file?: string;
+  };
 
   if (!project || !file) {
     return res.status(400).json({ error: 'Project name and file path are required' });
@@ -47,13 +50,16 @@ router.post('/discard', async (req: Request, res: Response) => {
     res.json({ success: true, message: `Changes discarded for ${file}` });
   } catch (error) {
     console.error('Git discard error:', error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
 
 // Delete untracked file
 router.post('/delete-untracked', async (req: Request, res: Response) => {
-  const { project, file } = req.body;
+  const { project, file } = req.body as {
+    project?: string;
+    file?: string;
+  };
 
   if (!project || !file) {
     return res.status(400).json({ error: 'Project name and file path are required' });
@@ -90,7 +96,7 @@ router.post('/delete-untracked', async (req: Request, res: Response) => {
     }
   } catch (error) {
     console.error('Git delete untracked error:', error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
 

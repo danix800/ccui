@@ -9,7 +9,7 @@ const router = express.Router();
 
 // Create initial commit
 router.post('/initial-commit', async (req: Request, res: Response) => {
-  const { project } = req.body;
+  const { project } = req.body as { project?: string };
 
   if (!project) {
     return res.status(400).json({ error: 'Project name is required' });
@@ -40,20 +40,24 @@ router.post('/initial-commit', async (req: Request, res: Response) => {
     console.error('Git initial commit error:', error);
 
     // Handle the case where there's nothing to commit
-    if (error.message.includes('nothing to commit')) {
+    if (error instanceof Error && error.message.includes('nothing to commit')) {
       return res.status(400).json({
         error: 'Nothing to commit',
         details: 'No files found in the repository. Add some files first.'
       });
     }
 
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
 
 // Commit changes
 router.post('/commit', async (req: Request, res: Response) => {
-  const { project, message, files } = req.body;
+  const { project, message, files } = req.body as {
+    project?: string;
+    message?: string;
+    files?: string[]
+  };
 
   if (!project || !message || !files || files.length === 0) {
     return res.status(400).json({ error: 'Project name, commit message, and files are required' });
@@ -76,13 +80,16 @@ router.post('/commit', async (req: Request, res: Response) => {
     res.json({ success: true, output: stdout });
   } catch (error) {
     console.error('Git commit error:', error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
 
 // Get recent commits
 router.get('/commits', async (req: Request, res: Response) => {
-  const { project, limit = 10 } = req.query;
+  const { project, limit = 10 } = req.query as {
+    project?: string;
+    limit?: string | number;
+  };
 
   if (!project) {
     return res.status(400).json({ error: 'Project name is required' });
@@ -107,7 +114,8 @@ router.get('/commits', async (req: Request, res: Response) => {
           author,
           email,
           date,
-          message: messageParts.join('|')
+          message: messageParts.join('|'),
+          stats: '' // Will be populated below
         };
       });
 
@@ -118,7 +126,7 @@ router.get('/commits', async (req: Request, res: Response) => {
           `git show --stat --format='' ${commit.hash}`,
           { cwd: projectPath }
         );
-        commit.stats = stats.trim().split('\n').pop(); // Get the summary line
+        commit.stats = stats.trim().split('\n').pop() || ''; // Get the summary line
       } catch (error) {
         commit.stats = '';
       }
@@ -127,13 +135,16 @@ router.get('/commits', async (req: Request, res: Response) => {
     res.json({ commits });
   } catch (error) {
     console.error('Git commits error:', error);
-    res.json({ error: error.message });
+    res.json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
 
 // Get diff for a specific commit
 router.get('/commit-diff', async (req: Request, res: Response) => {
-  const { project, commit } = req.query;
+  const { project, commit } = req.query as {
+    project?: string;
+    commit?: string;
+  };
 
   if (!project || !commit) {
     return res.status(400).json({ error: 'Project name and commit hash are required' });
@@ -151,13 +162,17 @@ router.get('/commit-diff', async (req: Request, res: Response) => {
     res.json({ diff: stdout });
   } catch (error) {
     console.error('Git commit diff error:', error);
-    res.json({ error: error.message });
+    res.json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
 
 // Generate commit message based on staged changes using AI
 router.post('/generate-commit-message', async (req: Request, res: Response) => {
-  const { project, files, provider = 'claude' } = req.body;
+  const { project, files, provider = 'claude' } = req.body as {
+    project?: string;
+    files?: string[];
+    provider?: string;
+  };
 
   if (!project || !files || files.length === 0) {
     return res.status(400).json({ error: 'Project name and files are required' });
@@ -213,19 +228,24 @@ router.post('/generate-commit-message', async (req: Request, res: Response) => {
     res.json({ message });
   } catch (error) {
     console.error('Generate commit message error:', error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
 
+interface Writer {
+  send: (data: unknown) => void;
+  setSessionId: () => void;
+}
+
 /**
  * Generates a commit message using AI (Claude SDK or Cursor CLI)
- * @param {Array<string>} files - List of changed files
- * @param {string} diffContext - Git diff content
- * @param {string} provider - 'claude' or 'cursor'
- * @param {string} projectPath - Project directory path
- * @returns {Promise<string>} Generated commit message
  */
-async function generateCommitMessageWithAI(files, diffContext, provider, projectPath) {
+async function generateCommitMessageWithAI(
+  files: string[],
+  diffContext: string,
+  provider: string,
+  projectPath: string
+): Promise<string> {
   // Create the prompt
   const prompt = `Generate a conventional commit message for these changes.
 
@@ -249,16 +269,16 @@ Generate the commit message:`;
   try {
     // Create a simple writer that collects the response
     let responseText = '';
-    const writer = {
-      send: (data) => {
+    const writer: Writer = {
+      send: (data: unknown) => {
         try {
           const parsed = typeof data === 'string' ? JSON.parse(data) : data;
-          console.log('🔍 Writer received message type:', parsed.type);
+          console.log('🔍 Writer received message type:', (parsed as any).type);
 
           // Handle different message formats from Claude SDK and Cursor CLI
           // Claude SDK sends: {type: 'claude-response', data: {message: {content: [...]}}}
-          if (parsed.type === 'claude-response' && parsed.data) {
-            const message = parsed.data.message || parsed.data;
+          if ((parsed as any).type === 'claude-response' && (parsed as any).data) {
+            const message = (parsed as any).data.message || (parsed as any).data;
             console.log('📦 Claude response message:', JSON.stringify(message, null, 2).substring(0, 500));
             if (message.content && Array.isArray(message.content)) {
               // Extract text from content array
@@ -271,14 +291,14 @@ Generate the commit message:`;
             }
           }
           // Cursor CLI sends: {type: 'cursor-output', output: '...'}
-          else if (parsed.type === 'cursor-output' && parsed.output) {
-            console.log('✅ Cursor output:', parsed.output.substring(0, 100));
-            responseText += parsed.output;
+          else if ((parsed as any).type === 'cursor-output' && (parsed as any).output) {
+            console.log('✅ Cursor output:', (parsed as any).output.substring(0, 100));
+            responseText += (parsed as any).output;
           }
           // Also handle direct text messages
-          else if (parsed.type === 'text' && parsed.text) {
-            console.log('✅ Direct text:', parsed.text.substring(0, 100));
-            responseText += parsed.text;
+          else if ((parsed as any).type === 'text' && (parsed as any).text) {
+            console.log('✅ Direct text:', (parsed as any).text.substring(0, 100));
+            responseText += (parsed as any).text;
           }
         } catch (e) {
           // Ignore parse errors
@@ -322,10 +342,8 @@ Generate the commit message:`;
 
 /**
  * Cleans the AI-generated commit message by removing markdown, code blocks, and extra formatting
- * @param {string} text - Raw AI response
- * @returns {string} Clean commit message
  */
-function cleanCommitMessage(text) {
+function cleanCommitMessage(text: string): string {
   if (!text || !text.trim()) {
     return '';
   }

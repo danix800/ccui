@@ -5,14 +5,14 @@ import os from 'os';
 /**
  * Calculate MD5 hash for project path (used by Cursor for session identification)
  */
-export function calculateCwdId(projectPath) {
+export function calculateCwdId(projectPath?: string): string {
   return crypto.createHash('md5').update(projectPath || process.cwd()).digest('hex');
 }
 
 /**
  * Get Cursor chats directory for a given project path
  */
-export function getCursorChatsPath(projectPath) {
+export function getCursorChatsPath(projectPath?: string): string {
   const cwdId = calculateCwdId(projectPath);
   return path.join(os.homedir(), '.cursor', 'chats', cwdId);
 }
@@ -20,28 +20,28 @@ export function getCursorChatsPath(projectPath) {
 /**
  * Get Cursor config directory path
  */
-export function getCursorConfigDir() {
+export function getCursorConfigDir(): string {
   return path.join(os.homedir(), '.cursor');
 }
 
 /**
  * Get Cursor CLI config file path
  */
-export function getCursorConfigPath() {
+export function getCursorConfigPath(): string {
   return path.join(getCursorConfigDir(), 'cli-config.json');
 }
 
 /**
  * Get Cursor MCP config file path
  */
-export function getCursorMcpPath() {
+export function getCursorMcpPath(): string {
   return path.join(getCursorConfigDir(), 'mcp.json');
 }
 
 /**
  * Parse hex-encoded JSON from Cursor SQLite values
  */
-export function parseHexJson(value) {
+export function parseHexJson(value: any): any {
   try {
     const hexMatch = value.toString().match(/^[0-9a-fA-F]+$/);
     if (hexMatch) {
@@ -57,7 +57,7 @@ export function parseHexJson(value) {
 /**
  * Normalize timestamp to ISO string (handles various Cursor timestamp formats)
  */
-export function normalizeTimestamp(timestamp) {
+export function normalizeTimestamp(timestamp: number | string | null | undefined): string | null {
   if (typeof timestamp === 'number') {
     if (timestamp < 1e12) {
       timestamp = timestamp * 1000; // seconds -> ms

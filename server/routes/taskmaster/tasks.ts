@@ -5,21 +5,57 @@
  * Routes for task CRUD operations within TaskMaster
  */
 
-import express, { Request, Response, NextFunction } from 'express';
+import express, { Request, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { promises as fsPromises } from 'fs';
 import { extractProjectDirectory } from '../../projects.js';
-import { executeTaskMasterCommand, executeTaskMasterDirect } from './cli-utils.js';
+import { executeTaskMasterCommand, executeTaskMasterDirect, TaskMasterResult } from './cli-utils.js';
 import { broadcastTaskMasterTasksUpdate } from '../../utils/taskmaster-websocket.js';
 
 const router = express.Router();
+
+interface Task {
+    id: string;
+    title: string;
+    description: string;
+    status: string;
+    priority: string;
+    dependencies: string[];
+    createdAt: string;
+    updatedAt: string;
+    details?: string;
+    testStrategy?: string;
+    subtasks?: any[];
+}
+
+interface TasksByStatus {
+    pending: number;
+    'in-progress': number;
+    done: number;
+    review: number;
+    deferred: number;
+    cancelled: number;
+}
+
+interface TasksResponse {
+    projectName: string;
+    projectPath?: string;
+    tasks: Task[];
+    currentTag?: string;
+    totalTasks: number;
+    tasksByStatus: TasksByStatus;
+    timestamp: string;
+    message?: string;
+    nextTask?: any;
+    fallback?: boolean;
+}
 
 /**
  * GET /api/taskmaster/next/:projectName
  * Get the next recommended task using task-master CLI
  */
-router.get('/next/:projectName', async (req: Request, res: Response) => {
+router.get('/next/:projectName', async (req: Request, res: Response): Promise<void> => {
     try {
         const { projectName } = req.params;
 
@@ -102,7 +138,7 @@ router.get('/next/:projectName', async (req: Request, res: Response) => {
  * GET /api/taskmaster/tasks/:projectName
  * Load actual tasks from .taskmaster/tasks/tasks.json
  */
-router.get('/:projectName', async (req: Request, res: Response) => {
+router.get('/:projectName', async (req: Request, res: Response): Promise<void> => {
     try {
         const { projectName } = req.params;
 
@@ -217,7 +253,7 @@ router.get('/:projectName', async (req: Request, res: Response) => {
  * POST /api/taskmaster/add-task/:projectName
  * Add a new task to the project
  */
-router.post('/add/:projectName', async (req: Request, res: Response) => {
+router.post('/add/:projectName', async (req: Request, res: Response): Promise<void> => {
     try {
         const { projectName } = req.params;
         const { prompt, title, description, priority = 'medium', dependencies } = req.body;
@@ -303,7 +339,7 @@ router.post('/add/:projectName', async (req: Request, res: Response) => {
  * PUT /api/taskmaster/update-task/:projectName/:taskId
  * Update a specific task using TaskMaster CLI
  */
-router.put('/update/:projectName/:taskId', async (req: Request, res: Response) => {
+router.put('/update/:projectName/:taskId', async (req: Request, res: Response): Promise<void> => {
     try {
         const { projectName, taskId } = req.params;
         const { title, description, status, priority, details } = req.body;
@@ -400,7 +436,7 @@ router.put('/update/:projectName/:taskId', async (req: Request, res: Response) =
  * POST /api/taskmaster/init/:projectName
  * Initialize TaskMaster in a project
  */
-router.post('/init/:projectName', async (req: Request, res: Response) => {
+router.post('/init/:projectName', async (req: Request, res: Response): Promise<void> => {
     try {
         const { projectName } = req.params;
 

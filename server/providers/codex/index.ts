@@ -8,15 +8,7 @@
  * @module providers/codex
  */
 
-import BaseProvider, {
-  type ProviderCapabilities,
-  type SessionCreateOptions,
-  type SessionQueryOptions,
-  type MessageSendOptions,
-  type MessageQueryOptions,
-  type MessagesResponse
-} from '../base-provider.js';
-import type { Session } from '../../../types/index.js';
+import { BaseProvider, Session, SessionStatus, ProviderCapabilities, CreateSessionOptions, CreateSessionResponse, SessionOperationOptions, SessionQueryOptions, MessageOptions, SendMessageResponse, MessageQueryOptions, MessagesResponse, ResumeSessionOptions } from '../base-provider.js';
 import {
   getCodexSessions,
   getCodexSessionMessages,
@@ -26,6 +18,32 @@ import {
 import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
+
+/**
+ * Codex session data from JSONL parser
+ */
+interface CodexSessionData {
+  id: string;
+  cwd: string;
+  timestamp: string;
+  summary?: string;
+  messageCount?: number;
+  model?: string;
+  git?: any;
+}
+
+/**
+ * Codex sessions list response
+ */
+interface CodexSessionsResponse {
+  id: string;
+  cwd: string;
+  lastActivity: string;
+  summary: string;
+  messageCount: number;
+  model?: string;
+  filePath: string;
+}
 
 /**
  * Codex provider implementation
@@ -55,9 +73,9 @@ class CodexProvider extends BaseProvider {
    * Creates a session - Not supported for Codex
    * @param projectPath - Project path
    * @param options - Session options
-   * @throws Error always throws - sessions must be created via Codex CLI
+   * @throws Always throws - sessions must be created via Codex CLI
    */
-  async createSession(projectPath: string, options: SessionCreateOptions = {}): Promise<Session> {
+  async createSession(projectPath: string, options: CreateSessionOptions = {}): Promise<CreateSessionResponse> {
     // Codex sessions are created through Codex CLI, not via API
     throw new Error('Codex sessions must be created through Codex CLI, not through this interface');
   }
@@ -68,7 +86,7 @@ class CodexProvider extends BaseProvider {
    * @param options - Additional options
    * @returns Session data or null if not found
    */
-  async getSession(sessionId: string, options: SessionQueryOptions = {}): Promise<Session | null> {
+  async getSession(sessionId: string, options: SessionOperationOptions = {}): Promise<Session | null> {
     try {
       const codexSessionsDir = path.join(os.homedir(), '.codex', 'sessions');
 
@@ -97,7 +115,7 @@ class CodexProvider extends BaseProvider {
       }
 
       // Parse the session file to get metadata
-      const sessionData = await parseCodexSessionFile(sessionFilePath);
+      const sessionData: CodexSessionData = await parseCodexSessionFile(sessionFilePath);
       if (!sessionData || sessionData.id !== sessionId) {
         return null;
       }
@@ -105,19 +123,17 @@ class CodexProvider extends BaseProvider {
       // Convert to provider format
       return {
         id: sessionData.id,
-        session_id: sessionData.id,
-        project_path: sessionData.cwd,
-        created_at: new Date(sessionData.timestamp).toISOString(),
-        updated_at: new Date(sessionData.timestamp).toISOString(),
-        status: 'completed' as const, // All Codex sessions are completed JSONL files
+        projectPath: sessionData.cwd,
+        status: 'completed', // All Codex sessions are completed JSONL files
+        createdAt: new Date(sessionData.timestamp),
+        lastActivity: new Date(sessionData.timestamp),
+        summary: sessionData.summary || 'Codex Session',
         messageCount: sessionData.messageCount || 0,
         model: sessionData.model,
         metadata: {
           filePath: sessionFilePath,
           provider: 'codex',
-          git: sessionData.git,
-          summary: sessionData.summary || 'Codex Session',
-          lastActivity: new Date(sessionData.timestamp).toISOString()
+          git: sessionData.git
         }
       };
 
@@ -138,7 +154,7 @@ class CodexProvider extends BaseProvider {
       const { limit = 5, offset = 0 } = options;
 
       // Use existing getCodexSessions function
-      const codexSessions = await getCodexSessions(projectPath, { limit: limit + offset });
+      const codexSessions: CodexSessionsResponse[] = await getCodexSessions(projectPath, { limit: limit + offset });
 
       // Apply offset by slicing the array
       const paginatedSessions = codexSessions.slice(offset, offset + limit);
@@ -146,18 +162,16 @@ class CodexProvider extends BaseProvider {
       // Convert to provider format
       return paginatedSessions.map(session => ({
         id: session.id,
-        session_id: session.id,
-        project_path: session.cwd,
-        created_at: new Date(session.lastActivity).toISOString(),
-        updated_at: new Date(session.lastActivity).toISOString(),
-        status: 'completed' as const,
+        projectPath: session.cwd,
+        status: 'completed' as SessionStatus,
+        createdAt: new Date(session.lastActivity),
+        lastActivity: new Date(session.lastActivity),
+        summary: session.summary,
         messageCount: session.messageCount,
         model: session.model,
         metadata: {
           filePath: session.filePath,
-          provider: 'codex',
-          summary: session.summary,
-          lastActivity: new Date(session.lastActivity).toISOString()
+          provider: 'codex'
         }
       }));
 
@@ -172,9 +186,9 @@ class CodexProvider extends BaseProvider {
    * @param sessionId - Session identifier
    * @param options - Additional options
    * @returns True if deleted successfully
-   * @throws Error if deletion fails
+   * @throws If deletion fails
    */
-  async deleteSession(sessionId: string, options: SessionQueryOptions = {}): Promise<boolean> {
+  async deleteSession(sessionId: string, options: SessionOperationOptions = {}): Promise<boolean> {
     try {
       await deleteCodexSession(sessionId);
       return true;
@@ -189,9 +203,9 @@ class CodexProvider extends BaseProvider {
    * @param sessionId - Session identifier
    * @param message - Message content
    * @param options - Message options
-   * @throws Error always throws - Codex sessions are read-only
+   * @throws Always throws - Codex sessions are read-only
    */
-  async sendMessage(sessionId: string, message: string, options: MessageSendOptions = {}): Promise<any> {
+  async sendMessage(sessionId: string, message: string, options: MessageOptions = {}): Promise<SendMessageResponse> {
     throw new Error('Codex sessions are read-only - messages cannot be sent to completed sessions');
   }
 
@@ -203,18 +217,18 @@ class CodexProvider extends BaseProvider {
    */
   async getMessages(sessionId: string, options: MessageQueryOptions = {}): Promise<MessagesResponse> {
     try {
-      const { limit = null, offset = 0 } = options;
+      const { limit, offset = 0 } = options;
 
       // Use existing getCodexSessionMessages function
-      const result = await getCodexSessionMessages(sessionId, limit, offset);
+      const result = await getCodexSessionMessages(sessionId, limit || undefined, offset);
 
       // Return in provider format (getCodexSessionMessages already returns correct format)
       return {
         messages: result.messages || [],
         total: result.total || 0,
         hasMore: result.hasMore || false,
-        tokenUsage: result.tokenUsage || null
-      } as MessagesResponse & { tokenUsage?: any };
+        tokenUsage: result.tokenUsage || undefined
+      };
 
     } catch (error: any) {
       console.error(`CodexProvider.getMessages error for ${sessionId}:`, error);
@@ -247,7 +261,7 @@ class CodexProvider extends BaseProvider {
    * @param sessionId - Session identifier
    * @returns Always returns 'completed' (Codex sessions are static JSONL files)
    */
-  async getStatus(sessionId: string): Promise<string> {
+  async getStatus(sessionId: string): Promise<SessionStatus> {
     // All Codex sessions are completed static files
     return 'completed';
   }
@@ -255,7 +269,7 @@ class CodexProvider extends BaseProvider {
   /**
    * Aborts a session - Not supported for Codex
    * @param sessionId - Session identifier
-   * @throws Error always throws - sessions cannot be aborted
+   * @throws Always throws - sessions cannot be aborted
    */
   async abortSession(sessionId: string): Promise<boolean> {
     throw new Error('Codex sessions cannot be aborted - they are static JSONL files');
@@ -265,9 +279,9 @@ class CodexProvider extends BaseProvider {
    * Resumes a session - Not supported for Codex
    * @param sessionId - Session identifier
    * @param options - Resume options
-   * @throws Error always throws - sessions cannot be resumed
+   * @throws Always throws - sessions cannot be resumed
    */
-  async resumeSession(sessionId: string, options: SessionCreateOptions = {}): Promise<Session> {
+  async resumeSession(sessionId: string, options: ResumeSessionOptions = {}): Promise<Session> {
     throw new Error('Codex sessions cannot be resumed - they are static JSONL files');
   }
 }

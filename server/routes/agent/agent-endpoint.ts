@@ -2,6 +2,7 @@ import path from 'path';
 import os from 'os';
 import crypto from 'crypto';
 import { promises as fs } from 'fs';
+import { Request, Response } from 'express';
 import { githubTokensDb } from '../../database/db.js';
 import { addProjectManually } from '../../projects.js';
 import { queryClaudeSDK } from '../../claude-sdk.js';
@@ -19,13 +20,67 @@ import {
   handleGitHubWorkflow
 } from './github-ops.js';
 
+// Types for request body
+interface AgentRequestBody {
+  githubUrl?: string;
+  projectPath?: string;
+  message: string;
+  provider?: 'claude' | 'cursor' | 'codex';
+  model?: string;
+  githubToken?: string;
+  branchName?: string;
+  stream?: boolean | string;
+  cleanup?: boolean | string;
+  createBranch?: boolean | string;
+  createPR?: boolean | string;
+}
+
+// Types for Express request with user
+interface AuthenticatedRequest extends Request {
+  user: {
+    id: number;
+    username: string;
+  };
+  body: AgentRequestBody;
+}
+
+// Types for response data
+interface BranchInfo {
+  name: string;
+  url: string;
+  error?: string;
+}
+
+interface PullRequestInfo {
+  number: number;
+  url: string;
+  error?: string;
+}
+
+interface AgentResponse {
+  success: boolean;
+  sessionId?: string;
+  messages?: any[];
+  tokens?: {
+    inputTokens: number;
+    outputTokens: number;
+    cacheReadTokens: number;
+    cacheCreationTokens: number;
+    totalTokens: number;
+  };
+  projectPath?: string;
+  branch?: BranchInfo;
+  pullRequest?: PullRequestInfo;
+  error?: string;
+}
+
 /**
  * Main agent endpoint handler - POST /api/agent
  *
  * Trigger an AI agent (Claude, Cursor, or Codex) to work on a project.
  * Supports automatic GitHub branch and pull request creation after successful completion.
  */
-export async function handleAgentRequest(req: Request, res: Response) {
+export async function handleAgentRequest(req: AuthenticatedRequest, res: Response<AgentResponse>): Promise<void> {
   const { githubUrl, projectPath, message, provider = 'claude', model, githubToken, branchName } = req.body;
 
   // Parse stream and cleanup as booleans (handle string "true"/"false" from curl)
@@ -38,25 +93,32 @@ export async function handleAgentRequest(req: Request, res: Response) {
 
   // Validate inputs
   if (!githubUrl && !projectPath) {
-    return res.status(400).json({ error: 'Either githubUrl or projectPath is required' });
+    res.status(400).json({ success: false, error: 'Either githubUrl or projectPath is required' });
+    return;
   }
 
   if (!message || !message.trim()) {
-    return res.status(400).json({ error: 'message is required' });
+    res.status(400).json({ success: false, error: 'message is required' });
+    return;
   }
 
   if (!['claude', 'cursor', 'codex'].includes(provider)) {
-    return res.status(400).json({ error: 'provider must be "claude", "cursor", or "codex"' });
+    res.status(400).json({ success: false, error: 'provider must be "claude", "cursor", or "codex"' });
+    return;
   }
 
   // Validate GitHub branch/PR creation requirements
   // Allow branch/PR creation with projectPath as long as it has a GitHub remote
   if ((createBranch || createPR) && !githubUrl && !projectPath) {
-    return res.status(400).json({ error: 'createBranch and createPR require either githubUrl or projectPath with a GitHub remote' });
+    res.status(400).json({
+      success: false,
+      error: 'createBranch and createPR require either githubUrl or projectPath with a GitHub remote'
+    });
+    return;
   }
 
-  let finalProjectPath = null;
-  let writer = null;
+  let finalProjectPath: string | null = null;
+  let writer: SSEStreamWriter | ResponseCollector | null = null;
 
   try {
     // Determine the final project path
@@ -64,7 +126,7 @@ export async function handleAgentRequest(req: Request, res: Response) {
       // Clone repository (to projectPath if provided, otherwise generate path)
       const tokenToUse = githubToken || githubTokensDb.getActiveGithubToken(req.user.id);
 
-      let targetPath;
+      let targetPath: string;
       if (projectPath) {
         targetPath = projectPath;
       } else {
@@ -76,7 +138,7 @@ export async function handleAgentRequest(req: Request, res: Response) {
       finalProjectPath = await cloneGitHubRepo(githubUrl.trim(), tokenToUse, targetPath);
     } else {
       // Use existing project path
-      finalProjectPath = path.resolve(projectPath);
+      finalProjectPath = path.resolve(projectPath!);
 
       // Verify the path exists
       try {
@@ -87,11 +149,11 @@ export async function handleAgentRequest(req: Request, res: Response) {
     }
 
     // Register the project (or use existing registration)
-    let project;
+    let project: { path: string };
     try {
       project = await addProjectManually(finalProjectPath);
       console.log('📦 Project registered:', project);
-    } catch (error) {
+    } catch (error: any) {
       // If project already exists, that's fine - continue with the existing registration
       if (error.message && error.message.includes('Project already configured')) {
         console.log('📦 Using existing project registration for:', finalProjectPath);
@@ -164,8 +226,8 @@ export async function handleAgentRequest(req: Request, res: Response) {
     }
 
     // Handle GitHub branch and PR creation after successful agent completion
-    let branchInfo = null;
-    let prInfo = null;
+    let branchInfo: BranchInfo | null = null;
+    let prInfo: PullRequestInfo | null = null;
 
     if (createBranch || createPR) {
       // Get GitHub token
@@ -203,15 +265,16 @@ export async function handleAgentRequest(req: Request, res: Response) {
     // Handle response based on streaming mode
     if (stream) {
       // Streaming mode: end the SSE stream
-      writer.end();
+      writer!.end();
     } else {
       // Non-streaming mode: send filtered messages and token summary as JSON
-      const assistantMessages = writer.getAssistantMessages();
-      const tokenSummary = writer.getTotalTokens();
+      const collector = writer as ResponseCollector;
+      const assistantMessages = collector.getAssistantMessages();
+      const tokenSummary = collector.getTotalTokens();
 
-      const response = {
+      const response: AgentResponse = {
         success: true,
-        sessionId: writer.getSessionId(),
+        sessionId: collector.getSessionId() || undefined,
         messages: assistantMessages,
         tokens: tokenSummary,
         projectPath: finalProjectPath
@@ -231,13 +294,13 @@ export async function handleAgentRequest(req: Request, res: Response) {
     // Clean up if requested
     if (cleanup && githubUrl) {
       // Only cleanup if we cloned a repo (not for existing project paths)
-      const sessionIdForCleanup = writer.getSessionId();
+      const sessionIdForCleanup = writer!.getSessionId();
       setTimeout(() => {
-        cleanupProject(finalProjectPath, sessionIdForCleanup);
+        cleanupProject(finalProjectPath!, sessionIdForCleanup);
       }, 5000);
     }
 
-  } catch (error) {
+  } catch (error: any) {
     console.error('❌ External session error:', error);
 
     // Clean up on error

@@ -15,11 +15,30 @@ import { broadcastTaskMasterTasksUpdate } from '../../utils/taskmaster-websocket
 
 const router = express.Router();
 
+interface PrdFile {
+    name: string;
+    path: string;
+    size: number;
+    modified: string;
+    created: string;
+}
+
+interface PrdRequest {
+    fileName: string;
+    content: string;
+}
+
+interface ParsePrdRequest {
+    fileName?: string;
+    numTasks?: number;
+    append?: boolean;
+}
+
 /**
  * GET /api/taskmaster/prd/:projectName
  * List all PRD files in the project's .taskmaster/docs directory
  */
-router.get('/:projectName', async (req: Request, res: Response) => {
+router.get('/:projectName', async (req: Request, res: Response): Promise<void> => {
     try {
         const { projectName } = req.params;
 
@@ -95,7 +114,7 @@ router.get('/:projectName', async (req: Request, res: Response) => {
  * POST /api/taskmaster/prd/:projectName
  * Create or update a PRD file in the project's .taskmaster/docs directory
  */
-router.post('/:projectName', async (req: Request, res: Response) => {
+router.post('/:projectName', async (req: Request, res: Response): Promise<void> => {
     try {
         const { projectName } = req.params;
         const { fileName, content } = req.body;
@@ -180,7 +199,7 @@ router.post('/:projectName', async (req: Request, res: Response) => {
  * GET /api/taskmaster/prd/:projectName/:fileName
  * Get content of a specific PRD file
  */
-router.get('/:projectName/:fileName', async (req: Request, res: Response) => {
+router.get('/:projectName/:fileName', async (req: Request, res: Response): Promise<void> => {
     try {
         const { projectName, fileName } = req.params;
 
@@ -245,7 +264,7 @@ router.get('/:projectName/:fileName', async (req: Request, res: Response) => {
  * DELETE /api/taskmaster/prd/:projectName/:fileName
  * Delete a specific PRD file
  */
-router.delete('/:projectName/:fileName', async (req: Request, res: Response) => {
+router.delete('/:projectName/:fileName', async (req: Request, res: Response): Promise<void> => {
     try {
         const { projectName, fileName } = req.params;
 
@@ -305,7 +324,7 @@ router.delete('/:projectName/:fileName', async (req: Request, res: Response) => 
  * POST /api/taskmaster/parse-prd/:projectName
  * Parse a PRD file to generate tasks
  */
-router.post('/parse-prd/:projectName', async (req: Request, res: Response) => {
+router.post('/parse-prd/:projectName', async (req: Request, res: Response): Promise<void> => {
     try {
         const { projectName } = req.params;
         const { fileName = 'prd.txt', numTasks, append = false } = req.body;

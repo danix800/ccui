@@ -7,14 +7,24 @@
 
 import { spawn } from 'child_process';
 
+export interface TaskMasterResult {
+    stdout: string;
+    stderr: string;
+    code: number | null;
+}
+
 /**
  * Execute a TaskMaster CLI command
- * @param {string[]} args - Command arguments
- * @param {string} cwd - Working directory
- * @param {boolean} sendInput - Whether to send input to stdin
- * @returns {Promise<{stdout: string, stderr: string, code: number}>}
+ * @param args - Command arguments
+ * @param cwd - Working directory
+ * @param sendInput - Whether to send input to stdin
+ * @returns Promise that resolves to command result
  */
-export function executeTaskMasterCommand(args, cwd, sendInput = false) {
+export function executeTaskMasterCommand(
+    args: string[],
+    cwd: string,
+    sendInput: boolean = false
+): Promise<TaskMasterResult> {
     return new Promise((resolve, reject) => {
         const taskMasterProcess = spawn('npx', args, {
             cwd,
@@ -24,38 +34,41 @@ export function executeTaskMasterCommand(args, cwd, sendInput = false) {
         let stdout = '';
         let stderr = '';
 
-        taskMasterProcess.stdout.on('data', (data) => {
+        taskMasterProcess.stdout.on('data', (data: Buffer) => {
             stdout += data.toString();
         });
 
-        taskMasterProcess.stderr.on('data', (data) => {
+        taskMasterProcess.stderr.on('data', (data: Buffer) => {
             stderr += data.toString();
         });
 
-        taskMasterProcess.on('close', (code) => {
+        taskMasterProcess.on('close', (code: number | null) => {
             resolve({ stdout, stderr, code });
         });
 
-        taskMasterProcess.on('error', (error) => {
+        taskMasterProcess.on('error', (error: Error) => {
             reject(error);
         });
 
         // Send input if needed (for automated prompts)
         if (sendInput) {
-            taskMasterProcess.stdin.write('yes\n');
+            taskMasterProcess.stdin?.write('yes\n');
         }
 
-        taskMasterProcess.stdin.end();
+        taskMasterProcess.stdin?.end();
     });
 }
 
 /**
  * Execute task-master CLI command directly (not via npx)
- * @param {string[]} args - Command arguments
- * @param {string} cwd - Working directory
- * @returns {Promise<{stdout: string, stderr: string, code: number}>}
+ * @param args - Command arguments
+ * @param cwd - Working directory
+ * @returns Promise that resolves to command result
  */
-export function executeTaskMasterDirect(args, cwd) {
+export function executeTaskMasterDirect(
+    args: string[],
+    cwd: string
+): Promise<TaskMasterResult> {
     return new Promise((resolve, reject) => {
         const taskMasterProcess = spawn('task-master', args, {
             cwd,
@@ -65,19 +78,19 @@ export function executeTaskMasterDirect(args, cwd) {
         let stdout = '';
         let stderr = '';
 
-        taskMasterProcess.stdout.on('data', (data) => {
+        taskMasterProcess.stdout.on('data', (data: Buffer) => {
             stdout += data.toString();
         });
 
-        taskMasterProcess.stderr.on('data', (data) => {
+        taskMasterProcess.stderr.on('data', (data: Buffer) => {
             stderr += data.toString();
         });
 
-        taskMasterProcess.on('close', (code) => {
+        taskMasterProcess.on('close', (code: number | null) => {
             resolve({ stdout, stderr, code });
         });
 
-        taskMasterProcess.on('error', (error) => {
+        taskMasterProcess.on('error', (error: Error) => {
             reject(error);
         });
     });

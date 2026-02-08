@@ -1,0 +1,199 @@
+/**
+ * Session management functions
+ */
+
+import { PermissionPolicy } from './core.js';
+
+// Type definitions
+export interface SessionData {
+  instance: any;
+  startTime: number;
+  status: 'running' | 'waiting_input' | 'completed' | 'failed';
+  tempImagePaths: string[];
+  tempDir: string | null;
+  projectPath: string | null;
+  lastUserInput: string | null;
+  permissionPolicy: PermissionPolicy | null;
+  completedAt?: number;
+  summary?: string;
+}
+
+export interface ActiveSessionInfo {
+  sessionId: string;
+  status: string;
+  startTime: number;
+  projectPath: string | null;
+  lastUserInput: string | null;
+}
+
+// Session tracking: Map of session IDs to active query instances
+const activeSessions = new Map<string, SessionData>();
+
+/**
+ * Adds a session to the active sessions map
+ */
+function addSession(
+  sessionId: string,
+  queryInstance: any,
+  tempImagePaths: string[] = [],
+  tempDir: string | null = null,
+  projectPath: string | null = null,
+  lastUserInput: string | null = null,
+  permissionPolicy: PermissionPolicy | null = null
+): void {
+  console.log(`[addSession] Storing session ${sessionId} with permissionPolicy:`, JSON.stringify(permissionPolicy));
+  activeSessions.set(sessionId, {
+    instance: queryInstance,
+    startTime: Date.now(),
+    status: 'running',
+    tempImagePaths,
+    tempDir,
+    projectPath,
+    lastUserInput,
+    permissionPolicy
+  });
+}
+
+/**
+ * Updates the status of an active session
+ */
+function updateSessionStatus(
+  sessionId: string,
+  status: SessionData['status'],
+  lastUserInput: string | null = null
+): void {
+  const session = activeSessions.get(sessionId);
+  if (session) {
+    session.status = status;
+    if (lastUserInput !== null) {
+      session.lastUserInput = lastUserInput;
+    }
+  }
+}
+
+/**
+ * Removes a session from the active sessions map
+ */
+function removeSession(sessionId: string): void {
+  console.log(`[removeSession] Removing session ${sessionId}`);
+  activeSessions.delete(sessionId);
+}
+
+/**
+ * Updates session status and schedules delayed removal
+ * This allows the frontend to see the final status (completed/failed) before cleanup
+ */
+function scheduleSessionRemoval(
+  sessionId: string,
+  finalStatus: 'completed' | 'failed',
+  delayMs: number = 0,
+  summary: string | null = null
+): void {
+  const session = activeSessions.get(sessionId);
+  if (session) {
+    session.status = finalStatus;
+    session.completedAt = Date.now();
+    if (summary) {
+      session.summary = summary;
+    }
+    // If delayMs > 0, auto-remove after delay; otherwise wait for manual acknowledgment
+    if (delayMs > 0) {
+      setTimeout(() => {
+        // Only remove if status hasn't changed (e.g., session wasn't resumed)
+        const currentSession = activeSessions.get(sessionId);
+        if (currentSession && currentSession.status === finalStatus) {
+          removeSession(sessionId);
+        }
+      }, delayMs);
+    }
+  }
+}
+
+/**
+ * Acknowledges a completed/failed session and removes it from active sessions
+ * Called when user views the session after completion
+ */
+function acknowledgeSessionCompletion(sessionId: string): boolean {
+  const session = activeSessions.get(sessionId);
+  if (session && (session.status === 'completed' || session.status === 'failed')) {
+    removeSession(sessionId);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Gets a session from the active sessions map
+ */
+function getSession(sessionId: string): SessionData | undefined {
+  return activeSessions.get(sessionId);
+}
+
+/**
+ * Sets a summary for a session (used when session completes)
+ */
+function setSessionSummary(sessionId: string, summary: string): boolean {
+  const session = activeSessions.get(sessionId);
+  if (session) {
+    session.summary = summary;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Gets the permissionPolicy for a session
+ */
+function getSessionPermissionPolicy(sessionId: string): PermissionPolicy | null {
+  const session = activeSessions.get(sessionId);
+  console.log(`[getSessionPermissionPolicy] Session ${sessionId}:`, session ? JSON.stringify(session.permissionPolicy) : 'NOT FOUND');
+  return session?.permissionPolicy || null;
+}
+
+/**
+ * Gets all active session IDs
+ */
+function getAllSessions(): string[] {
+  return Array.from(activeSessions.keys());
+}
+
+/**
+ * Checks if an SDK session is currently active
+ */
+function isClaudeSDKSessionActive(sessionId: string): boolean {
+  const session = getSession(sessionId);
+  // Check for 'running' status (session is actively processing)
+  // Also check 'waiting_input' for sessions waiting for permission approval
+  return session ? (session.status === 'running' || session.status === 'waiting_input') : false;
+}
+
+/**
+ * Gets all active SDK session IDs
+ */
+function getActiveClaudeSDKSessions(): ActiveSessionInfo[] {
+  const sessions: ActiveSessionInfo[] = [];
+  for (const [sessionId, sessionData] of activeSessions) {
+    sessions.push({
+      sessionId,
+      status: sessionData.status || 'active',
+      startTime: sessionData.startTime,
+      projectPath: sessionData.projectPath,
+      lastUserInput: sessionData.lastUserInput || null
+    });
+  }
+  return sessions;
+}
+
+export {
+  addSession,
+  updateSessionStatus,
+  removeSession,
+  scheduleSessionRemoval,
+  acknowledgeSessionCompletion,
+  getSession,
+  setSessionSummary,
+  getSessionPermissionPolicy,
+  getAllSessions,
+  isClaudeSDKSessionActive,
+  getActiveClaudeSDKSessions
+};

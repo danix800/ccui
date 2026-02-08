@@ -6,12 +6,43 @@ import os from 'os';
 import { Octokit } from '@octokit/rest';
 import { normalizeGitHubUrl, parseGitHubUrl } from './shared.js';
 
+// Types for GitHub workflow
+interface GitHubWorkflowOptions {
+  githubUrl?: string;
+  projectPath: string;
+  githubToken?: string | null;
+  branchName: string;
+  message: string;
+  createBranch: boolean;
+  createPR: boolean;
+  writer?: {
+    send: (data: any) => void;
+  } | null;
+}
+
+interface BranchInfo {
+  name: string;
+  url: string;
+  error?: string;
+}
+
+interface PullRequestInfo {
+  number: number;
+  url: string;
+  error?: string;
+}
+
+interface GitHubWorkflowResult {
+  branchInfo?: BranchInfo | null;
+  prInfo?: PullRequestInfo | null;
+}
+
 /**
  * Get the remote URL of a git repository
- * @param {string} repoPath - Path to the git repository
- * @returns {Promise<string>} - Remote URL of the repository
+ * @param repoPath - Path to the git repository
+ * @returns Remote URL of the repository
  */
-export async function getGitRemoteUrl(repoPath) {
+export async function getGitRemoteUrl(repoPath: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const gitProcess = spawn('git', ['config', '--get', 'remote.origin.url'], {
       cwd: repoPath,
@@ -21,15 +52,15 @@ export async function getGitRemoteUrl(repoPath) {
     let stdout = '';
     let stderr = '';
 
-    gitProcess.stdout.on('data', (data) => {
+    gitProcess.stdout.on('data', (data: Buffer) => {
       stdout += data.toString();
     });
 
-    gitProcess.stderr.on('data', (data) => {
+    gitProcess.stderr.on('data', (data: Buffer) => {
       stderr += data.toString();
     });
 
-    gitProcess.on('close', (code) => {
+    gitProcess.on('close', (code: number | null) => {
       if (code === 0) {
         resolve(stdout.trim());
       } else {
@@ -37,7 +68,7 @@ export async function getGitRemoteUrl(repoPath) {
       }
     });
 
-    gitProcess.on('error', (error) => {
+    gitProcess.on('error', (error: Error) => {
       reject(new Error(`Failed to execute git: ${error.message}`));
     });
   });
@@ -45,11 +76,11 @@ export async function getGitRemoteUrl(repoPath) {
 
 /**
  * Get recent commit messages from a repository
- * @param {string} projectPath - Path to the git repository
- * @param {number} limit - Number of commits to retrieve (default: 5)
- * @returns {Promise<string[]>} - Array of commit messages
+ * @param projectPath - Path to the git repository
+ * @param limit - Number of commits to retrieve (default: 5)
+ * @returns Array of commit messages
  */
-export async function getCommitMessages(projectPath, limit = 5) {
+export async function getCommitMessages(projectPath: string, limit: number = 5): Promise<string[]> {
   return new Promise((resolve, reject) => {
     const gitProcess = spawn('git', ['log', `-${limit}`, '--pretty=format:%s'], {
       cwd: projectPath,
@@ -59,15 +90,15 @@ export async function getCommitMessages(projectPath, limit = 5) {
     let stdout = '';
     let stderr = '';
 
-    gitProcess.stdout.on('data', (data) => {
+    gitProcess.stdout.on('data', (data: Buffer) => {
       stdout += data.toString();
     });
 
-    gitProcess.stderr.on('data', (data) => {
+    gitProcess.stderr.on('data', (data: Buffer) => {
       stderr += data.toString();
     });
 
-    gitProcess.on('close', (code) => {
+    gitProcess.on('close', (code: number | null) => {
       if (code === 0) {
         const messages = stdout.trim().split('\n').filter(msg => msg.length > 0);
         resolve(messages);
@@ -76,7 +107,7 @@ export async function getCommitMessages(projectPath, limit = 5) {
       }
     });
 
-    gitProcess.on('error', (error) => {
+    gitProcess.on('error', (error: Error) => {
       reject(new Error(`Failed to execute git: ${error.message}`));
     });
   });
@@ -84,14 +115,19 @@ export async function getCommitMessages(projectPath, limit = 5) {
 
 /**
  * Create a new branch on GitHub using the API
- * @param {Octokit} octokit - Octokit instance
- * @param {string} owner - Repository owner
- * @param {string} repo - Repository name
- * @param {string} branchName - Name of the new branch
- * @param {string} baseBranch - Base branch to branch from (default: 'main')
- * @returns {Promise<void>}
+ * @param octokit - Octokit instance
+ * @param owner - Repository owner
+ * @param repo - Repository name
+ * @param branchName - Name of the new branch
+ * @param baseBranch - Base branch to branch from (default: 'main')
  */
-export async function createGitHubBranch(octokit, owner, repo, branchName, baseBranch = 'main') {
+export async function createGitHubBranch(
+  octokit: Octokit,
+  owner: string,
+  repo: string,
+  branchName: string,
+  baseBranch: string = 'main'
+): Promise<void> {
   try {
     // Get the SHA of the base branch
     const { data: ref } = await octokit.git.getRef({
@@ -111,7 +147,7 @@ export async function createGitHubBranch(octokit, owner, repo, branchName, baseB
     });
 
     console.log(`✅ Created branch '${branchName}' on GitHub`);
-  } catch (error) {
+  } catch (error: any) {
     if (error.status === 422 && error.message.includes('Reference already exists')) {
       console.log(`ℹ️ Branch '${branchName}' already exists on GitHub`);
     } else {
@@ -122,16 +158,24 @@ export async function createGitHubBranch(octokit, owner, repo, branchName, baseB
 
 /**
  * Create a pull request on GitHub
- * @param {Octokit} octokit - Octokit instance
- * @param {string} owner - Repository owner
- * @param {string} repo - Repository name
- * @param {string} branchName - Head branch name
- * @param {string} title - PR title
- * @param {string} body - PR body/description
- * @param {string} baseBranch - Base branch (default: 'main')
- * @returns {Promise<{number: number, url: string}>} - PR number and URL
+ * @param octokit - Octokit instance
+ * @param owner - Repository owner
+ * @param repo - Repository name
+ * @param branchName - Head branch name
+ * @param title - PR title
+ * @param body - PR body/description
+ * @param baseBranch - Base branch (default: 'main')
+ * @returns PR number and URL
  */
-export async function createGitHubPR(octokit, owner, repo, branchName, title, body, baseBranch = 'main') {
+export async function createGitHubPR(
+  octokit: Octokit,
+  owner: string,
+  repo: string,
+  branchName: string,
+  title: string,
+  body: string,
+  baseBranch: string = 'main'
+): Promise<{ number: number; url: string }> {
   const { data: pr } = await octokit.pulls.create({
     owner,
     repo,
@@ -151,12 +195,16 @@ export async function createGitHubPR(octokit, owner, repo, branchName, title, bo
 
 /**
  * Clone a GitHub repository to a directory
- * @param {string} githubUrl - GitHub repository URL
- * @param {string} githubToken - Optional GitHub token for private repos
- * @param {string} projectPath - Path for cloning the repository
- * @returns {Promise<string>} - Path to the cloned repository
+ * @param githubUrl - GitHub repository URL
+ * @param githubToken - Optional GitHub token for private repos
+ * @param projectPath - Path for cloning the repository
+ * @returns Path to the cloned repository
  */
-export async function cloneGitHubRepo(githubUrl, githubToken = null, projectPath) {
+export async function cloneGitHubRepo(
+  githubUrl: string,
+  githubToken: string | null = null,
+  projectPath: string
+): Promise<string> {
   return new Promise(async (resolve, reject) => {
     try {
       // Validate GitHub URL
@@ -210,16 +258,16 @@ export async function cloneGitHubRepo(githubUrl, githubToken = null, projectPath
       let stdout = '';
       let stderr = '';
 
-      gitProcess.stdout.on('data', (data) => {
+      gitProcess.stdout.on('data', (data: Buffer) => {
         stdout += data.toString();
       });
 
-      gitProcess.stderr.on('data', (data) => {
+      gitProcess.stderr.on('data', (data: Buffer) => {
         stderr += data.toString();
         console.log('Git stderr:', data.toString());
       });
 
-      gitProcess.on('close', (code) => {
+      gitProcess.on('close', (code: number | null) => {
         if (code === 0) {
           console.log('✅ Repository cloned successfully');
           resolve(cloneDir);
@@ -229,7 +277,7 @@ export async function cloneGitHubRepo(githubUrl, githubToken = null, projectPath
         }
       });
 
-      gitProcess.on('error', (error) => {
+      gitProcess.on('error', (error: Error) => {
         reject(new Error(`Failed to execute git: ${error.message}`));
       });
     } catch (error) {
@@ -240,21 +288,23 @@ export async function cloneGitHubRepo(githubUrl, githubToken = null, projectPath
 
 /**
  * Create and checkout a new Git branch locally
- * @param {string} projectPath - Path to the git repository
- * @param {string} branchName - Name of the branch to create
- * @returns {Promise<void>}
+ * @param projectPath - Path to the git repository
+ * @param branchName - Name of the branch to create
  */
-export async function createLocalBranch(projectPath, branchName) {
+export async function createLocalBranch(projectPath: string, branchName: string): Promise<void> {
   console.log('🔄 Creating local branch...');
   const checkoutProcess = spawn('git', ['checkout', '-b', branchName], {
     cwd: projectPath,
     stdio: 'pipe'
   });
 
-  await new Promise((resolve, reject) => {
+  await new Promise<void>((resolve, reject) => {
     let stderr = '';
-    checkoutProcess.stderr.on('data', (data) => { stderr += data.toString(); });
-    checkoutProcess.on('close', (code) => {
+    checkoutProcess.stderr.on('data', (data: Buffer) => {
+      stderr += data.toString();
+    });
+
+    checkoutProcess.on('close', (code: number | null) => {
       if (code === 0) {
         console.log(`✅ Created and checked out local branch '${branchName}'`);
         resolve();
@@ -266,7 +316,7 @@ export async function createLocalBranch(projectPath, branchName) {
             cwd: projectPath,
             stdio: 'pipe'
           });
-          checkoutExisting.on('close', (checkoutCode) => {
+          checkoutExisting.on('close', (checkoutCode: number | null) => {
             if (checkoutCode === 0) {
               console.log(`✅ Checked out existing branch '${branchName}'`);
               resolve();
@@ -284,23 +334,29 @@ export async function createLocalBranch(projectPath, branchName) {
 
 /**
  * Push a branch to the remote repository
- * @param {string} projectPath - Path to the git repository
- * @param {string} branchName - Name of the branch to push
- * @returns {Promise<void>}
+ * @param projectPath - Path to the git repository
+ * @param branchName - Name of the branch to push
  */
-export async function pushBranch(projectPath, branchName) {
+export async function pushBranch(projectPath: string, branchName: string): Promise<void> {
   console.log('🔄 Pushing branch to remote...');
   const pushProcess = spawn('git', ['push', '-u', 'origin', branchName], {
     cwd: projectPath,
     stdio: 'pipe'
   });
 
-  await new Promise((resolve, reject) => {
+  await new Promise<void>((resolve, reject) => {
     let stderr = '';
     let stdout = '';
-    pushProcess.stdout.on('data', (data) => { stdout += data.toString(); });
-    pushProcess.stderr.on('data', (data) => { stderr += data.toString(); });
-    pushProcess.on('close', (code) => {
+
+    pushProcess.stdout.on('data', (data: Buffer) => {
+      stdout += data.toString();
+    });
+
+    pushProcess.stderr.on('data', (data: Buffer) => {
+      stderr += data.toString();
+    });
+
+    pushProcess.on('close', (code: number | null) => {
       if (code === 0) {
         console.log(`✅ Pushed branch '${branchName}' to remote`);
         resolve();
@@ -319,10 +375,10 @@ export async function pushBranch(projectPath, branchName) {
 
 /**
  * Handle complete GitHub branch/PR creation workflow
- * @param {Object} options - Configuration options
- * @returns {Promise<{branchInfo?: Object, prInfo?: Object}>}
+ * @param options - Configuration options
+ * @returns Branch and PR info
  */
-export async function handleGitHubWorkflow(options) {
+export async function handleGitHubWorkflow(options: GitHubWorkflowOptions): Promise<GitHubWorkflowResult> {
   const {
     githubUrl,
     projectPath,
@@ -334,8 +390,8 @@ export async function handleGitHubWorkflow(options) {
     writer
   } = options;
 
-  let branchInfo = null;
-  let prInfo = null;
+  let branchInfo: BranchInfo | null = null;
+  let prInfo: PullRequestInfo | null = null;
 
   try {
     console.log('🔄 Starting GitHub branch/PR creation workflow...');
@@ -357,7 +413,7 @@ export async function handleGitHubWorkflow(options) {
           throw new Error('Project does not have a GitHub remote configured');
         }
         console.log(`✅ Found GitHub remote: ${repoUrl}`);
-      } catch (error) {
+      } catch (error: any) {
         throw new Error(`Failed to get GitHub remote URL: ${error.message}`);
       }
     }
@@ -423,7 +479,7 @@ export async function handleGitHubWorkflow(options) {
 
     return { branchInfo, prInfo };
 
-  } catch (error) {
+  } catch (error: any) {
     console.error('❌ GitHub branch/PR creation error:', error);
 
     // Send error but don't fail the entire request
@@ -436,8 +492,8 @@ export async function handleGitHubWorkflow(options) {
 
     // Return error info for non-streaming response
     return {
-      branchInfo: { error: error.message },
-      prInfo: { error: error.message }
+      branchInfo: { name: branchName, url: '', error: error.message },
+      prInfo: { number: 0, url: '', error: error.message }
     };
   }
 }

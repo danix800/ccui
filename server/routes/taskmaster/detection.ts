@@ -10,11 +10,55 @@ import { promises as fsPromises } from 'fs';
 import fs from 'fs';
 import path from 'path';
 
+export interface TaskMasterInstallation {
+    isInstalled: boolean;
+    installPath: string | null;
+    version: string | null;
+    reason: string | null;
+}
+
+export interface TaskMetadata {
+    taskCount: number;
+    subtaskCount: number;
+    completed: number;
+    pending: number;
+    inProgress: number;
+    review: number;
+    completionPercentage: number;
+    lastModified: string;
+    error?: string;
+}
+
+export interface TaskMasterDetection {
+    hasTaskmaster: boolean;
+    hasEssentialFiles?: boolean;
+    files?: Record<string, boolean>;
+    metadata?: TaskMetadata | null;
+    path?: string;
+    reason?: string;
+}
+
+interface Task {
+    id: string;
+    status: string;
+    subtasks?: Subtask[];
+}
+
+interface Subtask {
+    id: string;
+    status: string;
+}
+
+interface TaskData {
+    tasks?: Task[];
+    [tagName: string]: any;
+}
+
 /**
  * Check if TaskMaster CLI is installed globally
- * @returns {Promise<Object>} Installation status result
+ * @returns Promise that resolves to installation status result
  */
-export async function checkTaskMasterInstallation() {
+export async function checkTaskMasterInstallation(): Promise<TaskMasterInstallation> {
     return new Promise((resolve) => {
         // Check if task-master command is available
         const child = spawn('which', ['task-master'], {
@@ -25,15 +69,15 @@ export async function checkTaskMasterInstallation() {
         let output = '';
         let errorOutput = '';
 
-        child.stdout.on('data', (data) => {
+        child.stdout.on('data', (data: Buffer) => {
             output += data.toString();
         });
 
-        child.stderr.on('data', (data) => {
+        child.stderr.on('data', (data: Buffer) => {
             errorOutput += data.toString();
         });
 
-        child.on('close', (code) => {
+        child.on('close', (code: number | null) => {
             if (code === 0 && output.trim()) {
                 // TaskMaster is installed, get version
                 const versionChild = spawn('task-master', ['--version'], {
@@ -43,11 +87,11 @@ export async function checkTaskMasterInstallation() {
 
                 let versionOutput = '';
 
-                versionChild.stdout.on('data', (data) => {
+                versionChild.stdout.on('data', (data: Buffer) => {
                     versionOutput += data.toString();
                 });
 
-                versionChild.on('close', (versionCode) => {
+                versionChild.on('close', (versionCode: number | null) => {
                     resolve({
                         isInstalled: true,
                         installPath: output.trim(),
@@ -74,7 +118,7 @@ export async function checkTaskMasterInstallation() {
             }
         });
 
-        child.on('error', (error) => {
+        child.on('error', (error: Error) => {
             resolve({
                 isInstalled: false,
                 installPath: null,
@@ -87,10 +131,10 @@ export async function checkTaskMasterInstallation() {
 
 /**
  * Detect .taskmaster folder presence in a given project directory
- * @param {string} projectPath - Absolute path to project directory
- * @returns {Promise<Object>} Detection result with status and metadata
+ * @param projectPath - Absolute path to project directory
+ * @returns Promise that resolves to detection result with status and metadata
  */
-export async function detectTaskMasterFolder(projectPath) {
+export async function detectTaskMasterFolder(projectPath: string): Promise<TaskMasterDetection> {
     try {
         const taskMasterPath = path.join(projectPath, '.taskmaster');
 
@@ -144,13 +188,13 @@ export async function detectTaskMasterFolder(projectPath) {
                 const tasksData = JSON.parse(tasksContent);
 
                 // Handle both tagged and legacy formats
-                let tasks = [];
-                if (tasksData.tasks) {
+                let tasks: Task[] = [];
+                if ((tasksData as TaskData).tasks) {
                     // Legacy format
-                    tasks = tasksData.tasks;
+                    tasks = (tasksData as TaskData).tasks!;
                 } else {
                     // Tagged format - get tasks from all tags
-                    Object.values(tasksData).forEach(tagData => {
+                    Object.values(tasksData as Record<string, TaskData>).forEach(tagData => {
                         if (tagData.tasks) {
                             tasks = tasks.concat(tagData.tasks);
                         }
@@ -158,7 +202,7 @@ export async function detectTaskMasterFolder(projectPath) {
                 }
 
                 // Calculate task statistics
-                const stats = tasks.reduce((acc, task) => {
+                const stats = tasks.reduce((acc: any, task) => {
                     acc.total++;
                     acc[task.status] = (acc[task.status] || 0) + 1;
 

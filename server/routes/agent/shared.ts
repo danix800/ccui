@@ -1,4 +1,25 @@
+import { Request, Response, NextFunction } from 'express';
 import { userDb, apiKeysDb, githubTokensDb } from '../../database/db.js';
+
+// Types for Express requests with user context
+interface AuthenticatedRequest extends Request {
+  user: {
+    id: number;
+    username: string;
+  };
+}
+
+// Types for validation result
+interface ValidationResult {
+  valid: boolean;
+  error?: string;
+}
+
+// Types for GitHub URL parsing result
+interface GitHubUrlParts {
+  owner: string;
+  repo: string;
+}
 
 /**
  * Middleware to authenticate agent API requests.
@@ -11,34 +32,39 @@ import { userDb, apiKeysDb, githubTokensDb } from '../../database/db.js';
  * 2. API key mode (default): For self-hosted deployments where users authenticate
  *    via API keys created in the UI. Keys are validated against the local database.
  */
-export const validateExternalApiKey = (req: Request, res: Response, next: NextFunction) => {
+export const validateExternalApiKey = (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
   // Platform mode: Authentication is handled externally (e.g., by a proxy layer).
   // Trust the request and use the default user context.
   if (process.env.VITE_IS_PLATFORM === 'true') {
     try {
       const user = userDb.getFirstUser();
       if (!user) {
-        return res.status(500).json({ error: 'Platform mode: No user found in database' });
+        res.status(500).json({ error: 'Platform mode: No user found in database' });
+        return;
       }
       req.user = user;
-      return next();
+      next();
+      return;
     } catch (error) {
       console.error('Platform mode error:', error);
-      return res.status(500).json({ error: 'Platform mode: Failed to fetch user' });
+      res.status(500).json({ error: 'Platform mode: Failed to fetch user' });
+      return;
     }
   }
 
   // Self-hosted mode: Validate API key from header or query parameter
   const apiKey = req.headers['x-api-key'] || req.query.apiKey;
 
-  if (!apiKey) {
-    return res.status(401).json({ error: 'API key required' });
+  if (!apiKey || typeof apiKey !== 'string') {
+    res.status(401).json({ error: 'API key required' });
+    return;
   }
 
   const user = apiKeysDb.validateApiKey(apiKey);
 
   if (!user) {
-    return res.status(401).json({ error: 'Invalid or inactive API key' });
+    res.status(401).json({ error: 'Invalid or inactive API key' });
+    return;
   }
 
   req.user = user;
@@ -47,10 +73,10 @@ export const validateExternalApiKey = (req: Request, res: Response, next: NextFu
 
 /**
  * Auto-generate a branch name from a message
- * @param {string} message - The agent message
- * @returns {string} - Generated branch name
+ * @param message - The agent message
+ * @returns Generated branch name
  */
-export function autogenerateBranchName(message) {
+export function autogenerateBranchName(message: string): string {
   // Convert to lowercase, replace spaces/special chars with hyphens
   let branchName = message
     .toLowerCase()
@@ -96,10 +122,10 @@ export function autogenerateBranchName(message) {
 
 /**
  * Validate a Git branch name
- * @param {string} branchName - Branch name to validate
- * @returns {{valid: boolean, error?: string}} - Validation result
+ * @param branchName - Branch name to validate
+ * @returns Validation result
  */
-export function validateBranchName(branchName) {
+export function validateBranchName(branchName: string): ValidationResult {
   if (!branchName || branchName.trim() === '') {
     return { valid: false, error: 'Branch name cannot be empty' };
   }
@@ -134,10 +160,10 @@ export function validateBranchName(branchName) {
 
 /**
  * Normalize GitHub URLs for comparison
- * @param {string} url - GitHub URL
- * @returns {string} - Normalized URL
+ * @param url - GitHub URL
+ * @returns Normalized URL
  */
-export function normalizeGitHubUrl(url) {
+export function normalizeGitHubUrl(url: string): string {
   // Remove .git suffix
   let normalized = url.replace(/\.git$/, '');
   // Convert SSH to HTTPS format for comparison
@@ -149,10 +175,10 @@ export function normalizeGitHubUrl(url) {
 
 /**
  * Parse GitHub URL to extract owner and repo
- * @param {string} url - GitHub URL (HTTPS or SSH)
- * @returns {{owner: string, repo: string}} - Parsed owner and repo
+ * @param url - GitHub URL (HTTPS or SSH)
+ * @returns Parsed owner and repo
  */
-export function parseGitHubUrl(url) {
+export function parseGitHubUrl(url: string): GitHubUrlParts {
   // Handle HTTPS URLs: https://github.com/owner/repo or https://github.com/owner/repo.git
   // Handle SSH URLs: git@github.com:owner/repo or git@github.com:owner/repo.git
   const match = url.match(/github\.com[:/]([^/]+)\/([^/]+?)(?:\.git)?$/);
@@ -167,10 +193,10 @@ export function parseGitHubUrl(url) {
 
 /**
  * Clean up a temporary project directory and its Claude session
- * @param {string} projectPath - Path to the project directory
- * @param {string} sessionId - Session ID to clean up
+ * @param projectPath - Path to the project directory
+ * @param sessionId - Session ID to clean up
  */
-export async function cleanupProject(projectPath, sessionId = null) {
+export async function cleanupProject(projectPath: string, sessionId: string | null = null): Promise<void> {
   const { promises: fs } = await import('fs');
   const path = await import('path');
   const os = await import('os');
@@ -193,11 +219,11 @@ export async function cleanupProject(projectPath, sessionId = null) {
         console.log('🧹 Cleaning up session directory:', sessionPath);
         await fs.rm(sessionPath, { recursive: true, force: true });
         console.log('✅ Session directory cleaned up');
-      } catch (error) {
+      } catch (error: any) {
         console.error('⚠️ Failed to clean up session directory:', error.message);
       }
     }
-  } catch (error) {
+  } catch (error: any) {
     console.error('❌ Failed to clean up project:', error);
   }
 }

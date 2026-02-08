@@ -6,15 +6,29 @@ import matter from 'gray-matter';
 
 const router = express.Router();
 
+// Type definitions
+interface CommandMetadata {
+  [key: string]: any;
+}
+
+interface Command {
+  name: string;
+  path: string;
+  relativePath: string;
+  description: string;
+  namespace: string;
+  metadata: CommandMetadata;
+}
+
 /**
  * Recursively scan directory for command files (.md)
- * @param {string} dir - Directory to scan
- * @param {string} baseDir - Base directory for relative paths
- * @param {string} namespace - Namespace for commands (e.g., 'project', 'user')
- * @returns {Promise<Array>} Array of command objects
+ * @param dir - Directory to scan
+ * @param baseDir - Base directory for relative paths
+ * @param namespace - Namespace for commands (e.g., 'project', 'user')
+ * @returns Array of command objects
  */
-export async function scanCommandsDirectory(dir, baseDir, namespace) {
-  const commands = [];
+export async function scanCommandsDirectory(dir: string, baseDir: string, namespace: string): Promise<Command[]> {
+  const commands: Command[] = [];
 
   try {
     // Check if directory exists
@@ -55,12 +69,12 @@ export async function scanCommandsDirectory(dir, baseDir, namespace) {
             namespace,
             metadata: frontmatter
           });
-        } catch (err) {
+        } catch (err: any) {
           console.error(`Error parsing command file ${fullPath}:`, err.message);
         }
       }
     }
-  } catch (err) {
+  } catch (err: any) {
     // Directory doesn't exist or can't be accessed - this is okay
     if (err.code !== 'ENOENT' && err.code !== 'EACCES') {
       console.error(`Error scanning directory ${dir}:`, err.message);
@@ -74,7 +88,7 @@ export async function scanCommandsDirectory(dir, baseDir, namespace) {
  * POST /api/commands/load
  * Load a specific command file and return its content and metadata
  */
-router.post('/load', async (req: Request, res: Response) => {
+router.post('/load', async (req: Request, res: Response): Promise<void> => {
   try {
     const { commandPath } = req.body;
 
@@ -103,7 +117,7 @@ router.post('/load', async (req: Request, res: Response) => {
       metadata,
       content: commandContent
     });
-  } catch (error) {
+  } catch (error: any) {
     if (error.code === 'ENOENT') {
       return res.status(404).json({
         error: 'Command not found',

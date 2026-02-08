@@ -1,4 +1,4 @@
-import express, { Response } from 'express';
+import express from 'express';
 import repoInfoRouter from './repo-info.js';
 import commitsRouter from './commits.js';
 import branchesRouter from './branches.js';

@@ -9,15 +9,21 @@ import express, { Request, Response } from 'express';
 import path from 'path';
 import { promises as fsPromises } from 'fs';
 import { extractProjectDirectory } from '../../projects.js';
-import { getAvailableTemplates } from './templates.js';
+import { getAvailableTemplates, PrdTemplate } from './templates.js';
 
 const router = express.Router();
+
+interface ApplyTemplateRequest {
+    templateId: string;
+    fileName?: string;
+    customizations?: Record<string, string>;
+}
 
 /**
  * GET /api/taskmaster/prd-templates
  * Get available PRD templates
  */
-router.get('/', async (req: Request, res: Response) => {
+router.get('/', async (req: Request, res: Response): Promise<void> => {
     try {
         const templates = await getAvailableTemplates();
 
@@ -30,7 +36,7 @@ router.get('/', async (req: Request, res: Response) => {
         console.error('PRD templates error:', error);
         res.status(500).json({
             error: 'Failed to get PRD templates',
-            message: error.message
+            message: (error as Error).message
         });
     }
 });
@@ -39,38 +45,41 @@ router.get('/', async (req: Request, res: Response) => {
  * POST /api/taskmaster/apply-template/:projectName
  * Apply a PRD template to create a new PRD file
  */
-router.post('/:projectName', async (req: Request, res: Response) => {
+router.post('/:projectName', async (req: Request, res: Response): Promise<void> => {
     try {
         const { projectName } = req.params;
-        const { templateId, fileName = 'prd.txt', customizations = {} } = req.body;
+        const { templateId, fileName = 'prd.txt', customizations = {} }: ApplyTemplateRequest = req.body;
 
         if (!templateId) {
-            return res.status(400).json({
+            res.status(400).json({
                 error: 'Missing required parameter',
                 message: 'templateId is required'
             });
+            return;
         }
 
         // Get project path
-        let projectPath;
+        let projectPath: string;
         try {
             projectPath = await extractProjectDirectory(projectName);
         } catch (error) {
-            return res.status(404).json({
+            res.status(404).json({
                 error: 'Project not found',
                 message: `Project "${projectName}" does not exist`
             });
+            return;
         }
 
         // Get the template content
         const templates = await getAvailableTemplates();
-        const template = templates.find(t => t.id === templateId);
+        const template = templates.find((t: PrdTemplate) => t.id === templateId);
 
         if (!template) {
-            return res.status(404).json({
+            res.status(404).json({
                 error: 'Template not found',
                 message: `Template "${templateId}" does not exist`
             });
+            return;
         }
 
         // Apply customizations to template content
@@ -109,9 +118,9 @@ router.post('/:projectName', async (req: Request, res: Response) => {
 
         } catch (writeError) {
             console.error('Failed to write PRD template:', writeError);
-            return res.status(500).json({
+            res.status(500).json({
                 error: 'Failed to write PRD template',
-                message: writeError.message
+                message: (writeError as Error).message
             });
         }
 
@@ -119,7 +128,7 @@ router.post('/:projectName', async (req: Request, res: Response) => {
         console.error('Apply template error:', error);
         res.status(500).json({
             error: 'Failed to apply PRD template',
-            message: error.message
+            message: (error as Error).message
         });
     }
 });

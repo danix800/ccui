@@ -17,7 +17,7 @@ const router = express.Router();
  * GET /api/taskmaster/steps/:projectName/:taskId
  * Get steps for a specific task (placeholder)
  */
-router.get('/:projectName/:taskId', async (req: Request, res: Response) => {
+router.get('/:projectName/:taskId', async (req: Request, res: Response): Promise<void> => {
     res.status(501).json({
         error: 'Not implemented',
         message: 'Step management functionality is not yet implemented'
@@ -28,7 +28,7 @@ router.get('/:projectName/:taskId', async (req: Request, res: Response) => {
  * POST /api/taskmaster/steps/:projectName/:taskId
  * Add a new step to a task (placeholder)
  */
-router.post('/:projectName/:taskId', async (req: Request, res: Response) => {
+router.post('/:projectName/:taskId', async (req: Request, res: Response): Promise<void> => {
     res.status(501).json({
         error: 'Not implemented',
         message: 'Step management functionality is not yet implemented'
@@ -39,7 +39,7 @@ router.post('/:projectName/:taskId', async (req: Request, res: Response) => {
  * PUT /api/taskmaster/steps/:projectName/:taskId/:stepId
  * Update a specific step (placeholder)
  */
-router.put('/:projectName/:taskId/:stepId', async (req: Request, res: Response) => {
+router.put('/:projectName/:taskId/:stepId', async (req: Request, res: Response): Promise<void> => {
     res.status(501).json({
         error: 'Not implemented',
         message: 'Step management functionality is not yet implemented'
@@ -50,7 +50,7 @@ router.put('/:projectName/:taskId/:stepId', async (req: Request, res: Response) 
  * DELETE /api/taskmaster/steps/:projectName/:taskId/:stepId
  * Delete a specific step (placeholder)
  */
-router.delete('/:projectName/:taskId/:stepId', async (req: Request, res: Response) => {
+router.delete('/:projectName/:taskId/:stepId', async (req: Request, res: Response): Promise<void> => {
     res.status(501).json({
         error: 'Not implemented',
         message: 'Step management functionality is not yet implemented'

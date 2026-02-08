@@ -1,8 +1,12 @@
-import express, { Request, Response } from 'express';
+import express, { Request, Response, Router } from 'express';
 import { masterMessagesDb } from '../../database/db.js';
 
+interface MessageDependencies {
+    localhostOnly: (req: Request, res: Response, next: express.NextFunction) => void;
+}
+
 // Export a factory function that creates the router with dependencies
-export default function createMessagesRouter(dependencies) {
+export default function createMessagesRouter(dependencies: MessageDependencies): Router {
     const { localhostOnly } = dependencies;
 
     const router = express.Router();
@@ -12,7 +16,7 @@ export default function createMessagesRouter(dependencies) {
     // ============================================================================
 
     // Create a message to AI Master
-    router.post('/master/messages', localhostOnly, express.json(), async (req, res) => {
+    router.post('/master/messages', localhostOnly, express.json(), async (req: Request, res: Response) => {
         const { fromSessionId, fromProjectPath, type, summary, priority, details, suggestedTarget } = req.body;
 
         console.log('[Master Messages] Create message:', { fromSessionId, fromProjectPath, type, summary, priority });
@@ -35,19 +39,19 @@ export default function createMessagesRouter(dependencies) {
             });
         } catch (error) {
             console.error('[Master Messages] Create error:', error);
-            res.status(500).json({ error: error.message });
+            res.status(500).json({ error: (error as Error).message });
         }
     });
 
     // Get pending messages
-    router.get('/master/messages/pending', localhostOnly, (req, res) => {
+    router.get('/master/messages/pending', localhostOnly, (req: Request, res: Response) => {
         const { limit, priority, type } = req.query;
 
         try {
             const messages = masterMessagesDb.getPendingMessages({
-                limit: limit ? parseInt(limit) : 50,
-                priority,
-                type
+                limit: limit ? parseInt(limit as string) : 50,
+                priority: priority as string,
+                type: type as string
             });
 
             res.json({
@@ -57,27 +61,27 @@ export default function createMessagesRouter(dependencies) {
             });
         } catch (error) {
             console.error('[Master Messages] Get pending error:', error);
-            res.status(500).json({ error: error.message });
+            res.status(500).json({ error: (error as Error).message });
         }
     });
 
     // Get message statistics
-    router.get('/master/messages/stats', localhostOnly, (req, res) => {
+    router.get('/master/messages/stats', localhostOnly, (req: Request, res: Response) => {
         try {
             const stats = masterMessagesDb.getStats();
             res.json({ success: true, stats });
         } catch (error) {
             console.error('[Master Messages] Stats error:', error);
-            res.status(500).json({ error: error.message });
+            res.status(500).json({ error: (error as Error).message });
         }
     });
 
     // Get recent messages
-    router.get('/master/messages/recent', localhostOnly, (req, res) => {
+    router.get('/master/messages/recent', localhostOnly, (req: Request, res: Response) => {
         const { limit } = req.query;
 
         try {
-            const messages = masterMessagesDb.getRecentMessages(limit ? parseInt(limit) : 100);
+            const messages = masterMessagesDb.getRecentMessages(limit ? parseInt(limit as string) : 100);
             res.json({
                 success: true,
                 count: messages.length,
@@ -85,12 +89,12 @@ export default function createMessagesRouter(dependencies) {
             });
         } catch (error) {
             console.error('[Master Messages] Recent error:', error);
-            res.status(500).json({ error: error.message });
+            res.status(500).json({ error: (error as Error).message });
         }
     });
 
     // Get message by ID
-    router.get('/master/messages/:messageId', localhostOnly, (req, res) => {
+    router.get('/master/messages/:messageId', localhostOnly, (req: Request, res: Response) => {
         const { messageId } = req.params;
 
         try {
@@ -101,12 +105,12 @@ export default function createMessagesRouter(dependencies) {
             res.json({ success: true, message });
         } catch (error) {
             console.error('[Master Messages] Get message error:', error);
-            res.status(500).json({ error: error.message });
+            res.status(500).json({ error: (error as Error).message });
         }
     });
 
     // Update message status
-    router.patch('/master/messages/:messageId', localhostOnly, express.json(), (req, res) => {
+    router.patch('/master/messages/:messageId', localhostOnly, express.json(), (req: Request, res: Response) => {
         const { messageId } = req.params;
         const { status, handledBy, response } = req.body;
 
@@ -141,7 +145,7 @@ export default function createMessagesRouter(dependencies) {
             res.json({ success: true, message: `Message marked as ${status}` });
         } catch (error) {
             console.error('[Master Messages] Update error:', error);
-            res.status(500).json({ error: error.message });
+            res.status(500).json({ error: (error as Error).message });
         }
     });
 

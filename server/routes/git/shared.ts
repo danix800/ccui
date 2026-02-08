@@ -7,7 +7,7 @@ import { extractProjectDirectory } from '../../projects.js';
 const execAsync = promisify(exec);
 
 // Helper function to get the actual project path from the encoded project name
-export async function getActualProjectPath(projectName) {
+export async function getActualProjectPath(projectName: string): Promise<string> {
   try {
     return await extractProjectDirectory(projectName);
   } catch (error) {
@@ -18,11 +18,11 @@ export async function getActualProjectPath(projectName) {
 }
 
 // Helper function to strip git diff headers
-export function stripDiffHeaders(diff) {
+export function stripDiffHeaders(diff: string): string {
   if (!diff) return '';
 
   const lines = diff.split('\n');
-  const filteredLines = [];
+  const filteredLines: string[] = [];
   let startIncluding = false;
 
   for (const line of lines) {
@@ -47,7 +47,7 @@ export function stripDiffHeaders(diff) {
 }
 
 // Helper function to validate git repository
-export async function validateGitRepository(projectPath) {
+export async function validateGitRepository(projectPath: string): Promise<void> {
   try {
     // Check if directory exists
     await fs.access(projectPath);
@@ -66,7 +66,7 @@ export async function validateGitRepository(projectPath) {
       throw new Error(`Project directory is not a git repository. This directory is inside a git repository at ${normalizedGitRoot}, but git operations should be run from the repository root.`);
     }
   } catch (error) {
-    if (error.message.includes('Project directory is not a git repository')) {
+    if (error instanceof Error && error.message.includes('Project directory is not a git repository')) {
       throw error;
     }
     throw new Error('Not a git repository. This directory does not contain a .git folder. Initialize a git repository with "git init" to use source control features.');

@@ -1,11 +1,48 @@
-import express, { Request, Response } from 'express';
-import { spawn } from 'child_process';
+import * as express from 'express';
+import { Request, Response } from 'express';
+import { spawn, ChildProcess, SpawnOptions } from 'child_process';
 
 const router = express.Router();
 
+// Type definitions
+interface McpServer {
+  name: string;
+  type: 'stdio' | 'http' | 'sse';
+  status: 'connected' | 'failed' | 'active' | 'unknown';
+  description: string;
+}
+
+interface ParsedServerDetails {
+  raw_output: string;
+  name?: string;
+  type?: string;
+  command?: string;
+  url?: string;
+  parse_error?: string;
+}
+
+interface AddServerRequest {
+  name: string;
+  type?: 'stdio' | 'http' | 'sse';
+  command?: string;
+  args?: string[];
+  url?: string;
+  headers?: Record<string, string>;
+  env?: Record<string, string>;
+  scope?: 'user' | 'local';
+  projectPath?: string;
+}
+
+interface AddServerJsonRequest {
+  name: string;
+  jsonConfig: object | string;
+  scope?: 'user' | 'local';
+  projectPath?: string;
+}
+
 // Helper functions to parse Claude CLI output
-function parseClaudeListOutput(output) {
-  const servers = [];
+function parseClaudeListOutput(output: string): McpServer[] {
+  const servers: McpServer[] = [];
   const lines = output.split('\n').filter(line => line.trim());
 
   for (const line of lines) {
@@ -25,9 +62,9 @@ function parseClaudeListOutput(output) {
       const rest = line.substring(colonIndex + 1).trim();
 
       // Try to extract description and status
-      let description = rest;
-      let status = 'unknown';
-      let type = 'stdio'; // default type
+      let description: string = rest;
+      let status: 'connected' | 'failed' | 'active' | 'unknown' = 'unknown';
+      let type: 'stdio' | 'http' | 'sse' = 'stdio'; // default type
 
       // Check for status indicators
       if (rest.includes('✓') || rest.includes('✗')) {
@@ -56,7 +93,7 @@ function parseClaudeListOutput(output) {
   return servers;
 }
 
-function parseClaudeGetOutput(output) {
+function parseClaudeGetOutput(output: string): ParsedServerDetails {
   // Parse the output from 'claude mcp get <name>' command
   // This is a simple parser - might need adjustment based on actual output format
   try {
@@ -67,7 +104,7 @@ function parseClaudeGetOutput(output) {
     }
 
     // Otherwise, parse as text
-    const server = { raw_output: output };
+    const server: ParsedServerDetails = { raw_output: output };
     const lines = output.split('\n');
 
     for (const line of lines) {
@@ -83,7 +120,7 @@ function parseClaudeGetOutput(output) {
     }
 
     return server;
-  } catch (error) {
+  } catch (error: any) {
     return { raw_output: output, parse_error: error.message };
   }
 }
@@ -97,18 +134,18 @@ router.get('/cli/list', async (req: Request, res: Response) => {
     const { promisify } = await import('util');
     const exec = promisify(spawn);
 
-    const process = spawn('claude', ['mcp', 'list'], {
+    const process: ChildProcess = spawn('claude', ['mcp', 'list'], {
       stdio: ['pipe', 'pipe', 'pipe']
     });
 
     let stdout = '';
     let stderr = '';
 
-    process.stdout.on('data', (data) => {
+    process.stdout?.on('data', (data) => {
       stdout += data.toString();
     });
 
-    process.stderr.on('data', (data) => {
+    process.stderr?.on('data', (data) => {
       stderr += data.toString();
     });
 
@@ -125,14 +162,14 @@ router.get('/cli/list', async (req: Request, res: Response) => {
       console.error('Error running Claude CLI:', error);
       res.status(500).json({ error: 'Failed to run Claude CLI', details: error.message });
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error listing MCP servers via CLI:', error);
     res.status(500).json({ error: 'Failed to list MCP servers', details: error.message });
   }
 });
 
 // POST /api/mcp/cli/add - Add MCP server using Claude CLI
-router.post('/cli/add', async (req: Request, res: Response) => {
+router.post('/cli/add', async (req: Request<{}, {}, AddServerRequest>, res: Response) => {
   try {
     const { name, type = 'stdio', command, args = [], url, headers = {}, env = {}, scope = 'user', projectPath } = req.body;
 
@@ -140,7 +177,7 @@ router.post('/cli/add', async (req: Request, res: Response) => {
 
     const { spawn } = await import('child_process');
 
-    let cliArgs = ['mcp', 'add'];
+    let cliArgs: string[] = ['mcp', 'add'];
 
     // Add scope flag
     cliArgs.push('--scope', scope);
@@ -173,7 +210,7 @@ router.post('/cli/add', async (req: Request, res: Response) => {
     console.log('🔧 Running Claude CLI command:', 'claude', cliArgs.join(' '));
 
     // For local scope, we need to run the command in the project directory
-    const spawnOptions = {
+    const spawnOptions: SpawnOptions = {
       stdio: ['pipe', 'pipe', 'pipe']
     };
 
@@ -187,11 +224,11 @@ router.post('/cli/add', async (req: Request, res: Response) => {
     let stdout = '';
     let stderr = '';
 
-    process.stdout.on('data', (data) => {
+    process.stdout?.on('data', (data) => {
       stdout += data.toString();
     });
 
-    process.stderr.on('data', (data) => {
+    process.stderr?.on('data', (data) => {
       stderr += data.toString();
     });
 
@@ -208,24 +245,24 @@ router.post('/cli/add', async (req: Request, res: Response) => {
       console.error('Error running Claude CLI:', error);
       res.status(500).json({ error: 'Failed to run Claude CLI', details: error.message });
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error adding MCP server via CLI:', error);
     res.status(500).json({ error: 'Failed to add MCP server', details: error.message });
   }
 });
 
 // POST /api/mcp/cli/add-json - Add MCP server using JSON format
-router.post('/cli/add-json', async (req: Request, res: Response) => {
+router.post('/cli/add-json', async (req: Request<{}, {}, AddServerJsonRequest>, res: Response) => {
   try {
     const { name, jsonConfig, scope = 'user', projectPath } = req.body;
 
     console.log('➕ Adding MCP server using JSON format:', name);
 
     // Validate and parse JSON config
-    let parsedConfig;
+    let parsedConfig: any;
     try {
       parsedConfig = typeof jsonConfig === 'string' ? JSON.parse(jsonConfig) : jsonConfig;
-    } catch (parseError) {
+    } catch (parseError: any) {
       return res.status(400).json({
         error: 'Invalid JSON configuration',
         details: parseError.message
@@ -266,7 +303,7 @@ router.post('/cli/add-json', async (req: Request, res: Response) => {
     console.log('🔧 Running Claude CLI command:', 'claude', cliArgs[0], cliArgs[1], cliArgs[2], cliArgs[3], cliArgs[4], jsonString);
 
     // For local scope, we need to run the command in the project directory
-    const spawnOptions = {
+    const spawnOptions: SpawnOptions = {
       stdio: ['pipe', 'pipe', 'pipe']
     };
 
@@ -280,11 +317,11 @@ router.post('/cli/add-json', async (req: Request, res: Response) => {
     let stdout = '';
     let stderr = '';
 
-    process.stdout.on('data', (data) => {
+    process.stdout?.on('data', (data) => {
       stdout += data.toString();
     });
 
-    process.stderr.on('data', (data) => {
+    process.stderr?.on('data', (data) => {
       stderr += data.toString();
     });
 
@@ -301,7 +338,7 @@ router.post('/cli/add-json', async (req: Request, res: Response) => {
       console.error('Error running Claude CLI:', error);
       res.status(500).json({ error: 'Failed to run Claude CLI', details: error.message });
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error adding MCP server via JSON:', error);
     res.status(500).json({ error: 'Failed to add MCP server', details: error.message });
   }
@@ -314,8 +351,8 @@ router.delete('/cli/remove/:name', async (req: Request, res: Response) => {
     const { scope } = req.query; // Get scope from query params
 
     // Handle the ID format (remove scope prefix if present)
-    let actualName = name;
-    let actualScope = scope;
+    let actualName: string = name;
+    let actualScope: string | undefined = scope as string;
 
     // If the name includes a scope prefix like "local:test", extract it
     if (name.includes(':')) {
@@ -329,7 +366,7 @@ router.delete('/cli/remove/:name', async (req: Request, res: Response) => {
     const { spawn } = await import('child_process');
 
     // Build command args based on scope
-    let cliArgs = ['mcp', 'remove'];
+    let cliArgs: string[] = ['mcp', 'remove'];
 
     // Add scope flag if it's local scope
     if (actualScope === 'local') {
@@ -350,11 +387,11 @@ router.delete('/cli/remove/:name', async (req: Request, res: Response) => {
     let stdout = '';
     let stderr = '';
 
-    process.stdout.on('data', (data) => {
+    process.stdout?.on('data', (data) => {
       stdout += data.toString();
     });
 
-    process.stderr.on('data', (data) => {
+    process.stderr?.on('data', (data) => {
       stderr += data.toString();
     });
 
@@ -371,7 +408,7 @@ router.delete('/cli/remove/:name', async (req: Request, res: Response) => {
       console.error('Error running Claude CLI:', error);
       res.status(500).json({ error: 'Failed to run Claude CLI', details: error.message });
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error removing MCP server via CLI:', error);
     res.status(500).json({ error: 'Failed to remove MCP server', details: error.message });
   }
@@ -393,11 +430,11 @@ router.get('/cli/get/:name', async (req: Request, res: Response) => {
     let stdout = '';
     let stderr = '';
 
-    process.stdout.on('data', (data) => {
+    process.stdout?.on('data', (data) => {
       stdout += data.toString();
     });
 
-    process.stderr.on('data', (data) => {
+    process.stderr?.on('data', (data) => {
       stderr += data.toString();
     });
 
@@ -414,7 +451,7 @@ router.get('/cli/get/:name', async (req: Request, res: Response) => {
       console.error('Error running Claude CLI:', error);
       res.status(500).json({ error: 'Failed to run Claude CLI', details: error.message });
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error getting MCP server details via CLI:', error);
     res.status(500).json({ error: 'Failed to get MCP server details', details: error.message });
   }

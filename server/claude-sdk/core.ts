@@ -1,0 +1,422 @@
+/**
+ * Core SDK query functionality - the main queryClaudeSDK function and mapCliOptionsToSDK
+ * This module orchestrates the other modules for Claude SDK integration
+ */
+
+import { CLAUDE_MODELS } from '../../shared/modelConstants.js';
+import { WebSocket } from 'ws';
+
+// Import from our modular components
+import {
+  addSession,
+  getSession,
+  scheduleSessionRemoval
+} from './session-management.js';
+import { loadMcpConfig, hasBrowserMCP } from './mcp-config.js';
+import { handleImages, cleanupTempFiles } from './image-handling.js';
+
+// Import from the new split modules
+import {
+  isAIMasterSession,
+  getAIMasterOrchestrationTools,
+  createCanUseToolCallback
+} from './tool-executor.js';
+import {
+  runPersistentMessageLoop,
+  runRegularMessageLoop,
+  handleQueryCompletion,
+  handleQueryError
+} from './message-loop.js';
+import {
+  createRegularQuery,
+  createPersistentQuerySession,
+  sendCompletionEvent,
+  sendErrorEvent
+} from './stream-handler.js';
+
+// Type definitions
+export interface ToolSettings {
+  allowedTools?: string[];
+  disallowedTools?: string[];
+  skipPermissions?: boolean;
+}
+
+export interface PermissionPolicy {
+  mode?: 'manual' | 'auto_safe' | 'bypass_all';
+  allowList?: string[];
+  denyList?: string[];
+  [key: string]: any;
+}
+
+export interface ClaudeOptions {
+  sessionId?: string;
+  cwd?: string;
+  toolsSettings?: ToolSettings;
+  permissionMode?: string;
+  permissionPolicy?: PermissionPolicy;
+  images?: any[];
+  model?: string;
+}
+
+export interface SDKOptions {
+  cwd?: string;
+  permissionMode?: string;
+  allowedTools?: string[];
+  disallowedTools?: string[];
+  model?: string;
+  systemPrompt?: {
+    type: string;
+    preset: string;
+  };
+  settingSources?: string[];
+  resume?: string;
+  mcpServers?: any;
+  canUseTool?: Function;
+}
+
+/**
+ * Maps CLI options to SDK-compatible options format
+ */
+function mapCliOptionsToSDK(options: ClaudeOptions = {}): SDKOptions {
+  const { sessionId, cwd, toolsSettings, permissionMode, permissionPolicy, images } = options;
+
+  // Debug log to verify permissionPolicy is received
+  console.log('[mapCliOptionsToSDK] Received permissionPolicy:', JSON.stringify(permissionPolicy));
+
+  const sdkOptions: SDKOptions = {};
+
+  // Map working directory
+  if (cwd) {
+    sdkOptions.cwd = cwd;
+  }
+
+  // Map permission mode
+  if (permissionMode && permissionMode !== 'default') {
+    sdkOptions.permissionMode = permissionMode;
+  }
+
+  // Map tool settings
+  const settings: ToolSettings = toolsSettings || {
+    allowedTools: [],
+    disallowedTools: [],
+    skipPermissions: false
+  };
+
+  // Handle tool permissions
+  if (settings.skipPermissions && permissionMode !== 'plan') {
+    // When skipping permissions, use bypassPermissions mode
+    sdkOptions.permissionMode = 'bypassPermissions';
+  }
+
+  // Handle permissionPolicy.mode === 'bypass_all' from MCP create_session
+  // This allows child sessions to bypass all permission checks when requested
+  if (permissionPolicy?.mode === 'bypass_all') {
+    sdkOptions.permissionMode = 'bypassPermissions';
+    console.log('[PermissionPolicy] bypass_all mode enabled - all permissions will be auto-approved');
+  }
+
+  // Map allowed tools (always set to avoid implicit "allow all" defaults).
+  // This does not grant permissions by itself; it just configures the SDK,
+  // introduced because leaving it undefined made the SDK treat it as "all tools allowed."
+  let allowedTools = [...(settings.allowedTools || [])];
+
+  // Add plan mode default tools
+  if (permissionMode === 'plan') {
+    const planModeTools = ['Read', 'Task', 'exit_plan_mode', 'TodoRead', 'TodoWrite', 'WebFetch', 'WebSearch'];
+    for (const tool of planModeTools) {
+      if (!allowedTools.includes(tool)) {
+        allowedTools.push(tool);
+      }
+    }
+  }
+
+  sdkOptions.allowedTools = allowedTools;
+
+  // Map disallowed tools (always set so the SDK doesn't treat "undefined" as permissive).
+  // This does not override allowlists; it only feeds the canUseTool gate.
+  sdkOptions.disallowedTools = settings.disallowedTools || [];
+
+  // Map model - check environment variable first, then options, then default
+  // Valid models: sonnet, opus, haiku, opusplan, sonnet[1m]
+  const defaultModel = process.env.CLAUDE_DEFAULT_MODEL || CLAUDE_MODELS.DEFAULT;
+  sdkOptions.model = options.model || defaultModel;
+  console.log(`Using model: ${sdkOptions.model}`);
+
+  // Map system prompt configuration
+  sdkOptions.systemPrompt = {
+    type: 'preset',
+    preset: 'claude_code'  // Required to use CLAUDE.md
+  };
+
+  // Map setting sources for CLAUDE.md loading
+  // This loads CLAUDE.md from project, user (~/.config/claude/CLAUDE.md), and local directories
+  sdkOptions.settingSources = ['project', 'user', 'local'];
+
+  // Map resume session
+  if (sessionId) {
+    sdkOptions.resume = sessionId;
+  }
+
+  return sdkOptions;
+}
+
+/**
+ * Executes a Claude query using the SDK
+ */
+async function queryClaudeSDK(command: string, options: ClaudeOptions = {}, ws: WebSocket): Promise<void> {
+  const { sessionId } = options;
+  let capturedSessionId: string | undefined = sessionId;
+  let sessionCreatedSent = false;
+  let tempImagePaths: string[] = [];
+  let tempDir: string | null = null;
+  let browserMCP = false;
+  let persistentWrapper: any = null;
+
+  try {
+    // Map CLI options to SDK format
+    const sdkOptions = mapCliOptionsToSDK(options);
+
+    // AI Master session detection and auto-allow orchestration tools
+    // This allows AI Master to use MCP tools without UI approval, solving the
+    // circular dependency where AI Master needs to approve child session permissions
+    // but its own MCP tool calls would also need approval.
+    if (isAIMasterSession(options.cwd)) {
+      sdkOptions.allowedTools = [
+        ...(sdkOptions.allowedTools || []),
+        ...getAIMasterOrchestrationTools()
+      ];
+      console.log('[AI Master] Auto-allowing orchestration tools for AI Master session');
+    }
+
+    // Load MCP configuration
+    const mcpServers = await loadMcpConfig(options.cwd);
+    if (mcpServers) {
+      sdkOptions.mcpServers = mcpServers;
+    }
+
+    // Handle images - save to persistent files and create base64 content blocks
+    const imageResult = await handleImages(command, options.images, options.cwd, options.sessionId);
+    const finalCommand = imageResult.modifiedCommand;
+    const imageContentBlocks = imageResult.imageContentBlocks || [];
+    // Note: We no longer store these for cleanup since images are now persistent
+    // Keep variables for backwards compatibility with session tracking
+    tempImagePaths = imageResult.imagePaths;
+    tempDir = imageResult.imageDir;
+
+    // Create the canUseTool callback using the tool-executor module
+    sdkOptions.canUseTool = createCanUseToolCallback({
+      sdkOptions,
+      options,
+      ws,
+      getSessionId: () => capturedSessionId || sessionId || null
+    });
+
+    // Check if we should use persistent Query for browser MCPs
+    browserMCP = hasBrowserMCP(mcpServers);
+    let queryInstance: any;
+    let input: any = null;
+    let tempSessionKey: string | null = null;
+
+    if (browserMCP) {
+      // For browser MCPs, use Pushable-based persistent Query
+      const result = createPersistentQuerySession({
+        finalCommand,
+        imageContentBlocks,
+        sdkOptions,
+        sessionId,
+        options,
+        ws
+      });
+      queryInstance = result.queryInstance;
+      input = result.input;
+      persistentWrapper = result.persistentWrapper;
+      tempSessionKey = result.tempSessionKey;
+    } else {
+      // Regular non-persistent Query for non-browser MCPs
+      queryInstance = createRegularQuery({
+        finalCommand,
+        imageContentBlocks,
+        sdkOptions
+      });
+    }
+
+    // Track the query instance for abort capability
+    if (capturedSessionId) {
+      addSession(
+        capturedSessionId,
+        queryInstance,
+        tempImagePaths,
+        tempDir,
+        options.cwd,
+        finalCommand || command,
+        options.permissionPolicy
+      );
+    }
+
+    // Process streaming messages
+    console.log('Starting async generator loop for session:', capturedSessionId || 'NEW');
+    console.log(`📌 Is browser MCP: ${browserMCP}, Is persistent: ${!!persistentWrapper}`);
+
+    // Run the appropriate message loop
+    let loopResult: any;
+    if (persistentWrapper) {
+      loopResult = await runPersistentMessageLoop({
+        queryInstance,
+        ws,
+        options,
+        finalCommand: finalCommand || command,
+        sessionId,
+        capturedSessionId,
+        sessionCreatedSent,
+        tempImagePaths,
+        tempDir,
+        persistentWrapper,
+        tempSessionKey
+      });
+    } else {
+      loopResult = await runRegularMessageLoop({
+        queryInstance,
+        ws,
+        options,
+        finalCommand: finalCommand || command,
+        sessionId,
+        capturedSessionId,
+        sessionCreatedSent,
+        tempImagePaths,
+        tempDir
+      });
+    }
+
+    capturedSessionId = loopResult.capturedSessionId;
+    sessionCreatedSent = loopResult.sessionCreatedSent;
+
+    // Handle completion
+    handleQueryCompletion({
+      isPersistent: !!persistentWrapper,
+      persistentWrapper,
+      capturedSessionId,
+      sessionId,
+      options
+    });
+
+    // Clean up temporary image files
+    await cleanupTempFiles(tempImagePaths, tempDir);
+
+    // Send completion event
+    sendCompletionEvent({
+      ws,
+      capturedSessionId,
+      sessionId,
+      command
+    });
+
+  } catch (error: any) {
+    console.error('SDK query error:', error);
+
+    // Handle error completion
+    handleQueryError({
+      isPersistent: !!(persistentWrapper && browserMCP),
+      capturedSessionId,
+      sessionId,
+      options
+    });
+
+    // Clean up temporary image files on error
+    await cleanupTempFiles(tempImagePaths, tempDir);
+
+    // Improve error message for common SDK errors
+    let errorMessage = error.message;
+    if (errorMessage && errorMessage.includes('Stream closed')) {
+      errorMessage = 'Tool permission request failed: The request timed out. Please try again.';
+    }
+
+    // Send error to WebSocket
+    sendErrorEvent({
+      ws,
+      error,
+      capturedSessionId,
+      sessionId
+    });
+
+    throw error;
+  }
+}
+
+/**
+ * Aborts an active SDK session
+ */
+async function abortClaudeSDKSession(sessionId: string): Promise<boolean> {
+  const session = getSession(sessionId);
+
+  if (!session) {
+    console.log(`Session ${sessionId} not found`);
+    return false;
+  }
+
+  // Check if the session is already completed or failed - no need to abort
+  if (session.status === 'completed' || session.status === 'failed') {
+    console.log(`Session ${sessionId} already ${session.status}, skipping abort`);
+    return true;
+  }
+
+  try {
+    console.log(`Aborting SDK session: ${sessionId}`);
+
+    // Check if the query instance and transport are still available for writing
+    // The transport may have already closed if the underlying process exited
+    const query = session.instance;
+    const transport = query?.transport;
+
+    // Check transport readiness before attempting interrupt
+    // transport.ready is false if the transport was never started or has been closed
+    // transport.child?.killed or exitCode !== null means the process has terminated
+    const transportReady = transport?.ready &&
+                          !transport?.child?.killed &&
+                          transport?.child?.exitCode === null;
+
+    if (!transportReady) {
+      console.log(`Session ${sessionId} transport is no longer ready, cleaning up without interrupt`);
+    } else {
+      // Call interrupt() on the query instance
+      try {
+        await query.interrupt();
+      } catch (interruptError: any) {
+        // Handle specific transport errors gracefully
+        // These occur when the process exits between our check and the interrupt call
+        if (interruptError.message?.includes('ProcessTransport is not ready') ||
+            interruptError.message?.includes('Cannot write to terminated process') ||
+            interruptError.message?.includes('Operation aborted')) {
+          console.log(`Session ${sessionId} transport closed during abort, continuing with cleanup`);
+        } else {
+          // Re-throw unexpected errors
+          throw interruptError;
+        }
+      }
+    }
+
+    // Clean up temporary image files
+    await cleanupTempFiles(session.tempImagePaths, session.tempDir);
+
+    // Mark session as failed (aborted) and schedule delayed cleanup
+    // This allows frontend to see the final status before removal
+    scheduleSessionRemoval(sessionId, 'failed');
+
+    return true;
+  } catch (error: any) {
+    console.error(`Error aborting session ${sessionId}:`, error);
+    // Even on error, try to clean up the session state
+    try {
+      await cleanupTempFiles(session.tempImagePaths, session.tempDir);
+      scheduleSessionRemoval(sessionId, 'failed');
+    } catch (cleanupError: any) {
+      console.error(`Error during cleanup of session ${sessionId}:`, cleanupError);
+    }
+    return false;
+  }
+}
+
+export {
+  mapCliOptionsToSDK,
+  queryClaudeSDK,
+  abortClaudeSDKSession
+};

@@ -5,12 +5,55 @@
  * Shared utility functions for TaskMaster routes
  */
 
+export interface NormalizedTask {
+    id: string;
+    title: string;
+    description: string;
+    status: string;
+    priority: string;
+    dependencies: string[];
+    createdAt: string;
+    updatedAt: string;
+    details: string;
+    testStrategy: string;
+    subtasks: any[];
+}
+
+export interface RawTask {
+    id: string;
+    title?: string;
+    description?: string;
+    status?: string;
+    priority?: string;
+    dependencies?: string[];
+    createdAt?: string;
+    created?: string;
+    updatedAt?: string;
+    updated?: string;
+    details?: string;
+    testStrategy?: string;
+    test_strategy?: string;
+    subtasks?: any[];
+}
+
+export interface ErrorResponse {
+    error: string;
+    message: string;
+    code?: number;
+}
+
+export interface SuccessResponse {
+    [key: string]: any;
+    timestamp: string;
+    message?: string;
+}
+
 /**
  * Validate project name format
- * @param {string} projectName - The project name to validate
- * @returns {boolean} - True if valid, false otherwise
+ * @param projectName - The project name to validate
+ * @returns True if valid, false otherwise
  */
-export function validateProjectName(projectName) {
+export function validateProjectName(projectName: string | null | undefined): boolean {
     if (!projectName || typeof projectName !== 'string') {
         return false;
     }
@@ -21,10 +64,10 @@ export function validateProjectName(projectName) {
 
 /**
  * Validate task ID format
- * @param {string} taskId - The task ID to validate
- * @returns {boolean} - True if valid, false otherwise
+ * @param taskId - The task ID to validate
+ * @returns True if valid, false otherwise
  */
-export function validateTaskId(taskId) {
+export function validateTaskId(taskId: string | null | undefined): boolean {
     if (!taskId || typeof taskId !== 'string') {
         return false;
     }
@@ -35,14 +78,14 @@ export function validateTaskId(taskId) {
 
 /**
  * Format error response
- * @param {string} error - Error type
- * @param {string} message - Error message
- * @param {number} [code] - Optional error code
- * @returns {object} - Formatted error response
+ * @param error - Error type
+ * @param message - Error message
+ * @param code - Optional error code
+ * @returns Formatted error response
  */
-export function formatErrorResponse(error, message, code = null) {
-    const response = { error, message };
-    if (code !== null) {
+export function formatErrorResponse(error: string, message: string, code?: number): ErrorResponse {
+    const response: ErrorResponse = { error, message };
+    if (code !== undefined) {
         response.code = code;
     }
     return response;
@@ -50,12 +93,12 @@ export function formatErrorResponse(error, message, code = null) {
 
 /**
  * Format success response
- * @param {object} data - Success data
- * @param {string} [message] - Optional success message
- * @returns {object} - Formatted success response
+ * @param data - Success data
+ * @param message - Optional success message
+ * @returns Formatted success response
  */
-export function formatSuccessResponse(data, message = null) {
-    const response = {
+export function formatSuccessResponse(data: Record<string, any>, message?: string): SuccessResponse {
+    const response: SuccessResponse = {
         ...data,
         timestamp: new Date().toISOString()
     };
@@ -69,10 +112,10 @@ export function formatSuccessResponse(data, message = null) {
 
 /**
  * Parse task data and ensure required fields
- * @param {object} rawTask - Raw task data
- * @returns {object} - Normalized task object
+ * @param rawTask - Raw task data
+ * @returns Normalized task object
  */
-export function normalizeTask(rawTask) {
+export function normalizeTask(rawTask: RawTask): NormalizedTask {
     return {
         id: rawTask.id,
         title: rawTask.title || 'Untitled Task',
@@ -90,20 +133,20 @@ export function normalizeTask(rawTask) {
 
 /**
  * Validate task status
- * @param {string} status - Status to validate
- * @returns {boolean} - True if valid status
+ * @param status - Status to validate
+ * @returns True if valid status
  */
-export function isValidTaskStatus(status) {
+export function isValidTaskStatus(status: string): boolean {
     const validStatuses = ['pending', 'in-progress', 'done', 'review', 'deferred', 'cancelled'];
     return validStatuses.includes(status);
 }
 
 /**
  * Validate task priority
- * @param {string} priority - Priority to validate
- * @returns {boolean} - True if valid priority
+ * @param priority - Priority to validate
+ * @returns True if valid priority
  */
-export function isValidTaskPriority(priority) {
+export function isValidTaskPriority(priority: string): boolean {
     const validPriorities = ['low', 'medium', 'high', 'urgent'];
     return validPriorities.includes(priority);
 }

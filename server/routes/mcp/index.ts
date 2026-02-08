@@ -1,4 +1,4 @@
-import express, { Response } from 'express';
+import * as express from 'express';
 import serversRouter from './servers.js';
 import configRouter from './config.js';
 

@@ -1,14 +1,44 @@
+import { Response } from 'express';
+
+// Types for message data
+interface MessageData {
+  type?: string;
+  sessionId?: string;
+  data?: any;
+  message?: {
+    usage?: {
+      input_tokens?: number;
+      output_tokens?: number;
+      cache_read_input_tokens?: number;
+      cache_creation_input_tokens?: number;
+    };
+  };
+}
+
+// Types for token summary
+interface TokenSummary {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheCreationTokens: number;
+  totalTokens: number;
+}
+
 /**
  * SSE Stream Writer - Adapts SDK/CLI output to Server-Sent Events
  */
 export class SSEStreamWriter {
-  constructor(res) {
+  private res: Response;
+  private sessionId: string | null;
+  public readonly isSSEStreamWriter: boolean;
+
+  constructor(res: Response) {
     this.res = res;
     this.sessionId = null;
     this.isSSEStreamWriter = true;  // Marker for transport detection
   }
 
-  send(data) {
+  send(data: any): void {
     if (this.res.writableEnded) {
       return;
     }
@@ -17,18 +47,18 @@ export class SSEStreamWriter {
     this.res.write(`data: ${JSON.stringify(data)}\n\n`);
   }
 
-  end() {
+  end(): void {
     if (!this.res.writableEnded) {
       this.res.write('data: {"type":"done"}\n\n');
       this.res.end();
     }
   }
 
-  setSessionId(sessionId) {
+  setSessionId(sessionId: string): void {
     this.sessionId = sessionId;
   }
 
-  getSessionId() {
+  getSessionId(): string | null {
     return this.sessionId;
   }
 }
@@ -37,19 +67,22 @@ export class SSEStreamWriter {
  * Non-streaming response collector
  */
 export class ResponseCollector {
+  private messages: (string | MessageData)[];
+  private sessionId: string | null;
+
   constructor() {
     this.messages = [];
     this.sessionId = null;
   }
 
-  send(data) {
+  send(data: string | MessageData): void {
     // Store ALL messages for now - we'll filter when returning
     this.messages.push(data);
 
     // Extract sessionId if present
     if (typeof data === 'string') {
       try {
-        const parsed = JSON.parse(data);
+        const parsed = JSON.parse(data) as MessageData;
         if (parsed.sessionId) {
           this.sessionId = parsed.sessionId;
         }
@@ -61,38 +94,38 @@ export class ResponseCollector {
     }
   }
 
-  end() {
+  end(): void {
     // Do nothing - we'll collect all messages
   }
 
-  setSessionId(sessionId) {
+  setSessionId(sessionId: string): void {
     this.sessionId = sessionId;
   }
 
-  getSessionId() {
+  getSessionId(): string | null {
     return this.sessionId;
   }
 
-  getMessages() {
+  getMessages(): (string | MessageData)[] {
     return this.messages;
   }
 
   /**
    * Get filtered assistant messages only
    */
-  getAssistantMessages() {
-    const assistantMessages = [];
+  getAssistantMessages(): any[] {
+    const assistantMessages: any[] = [];
 
     for (const msg of this.messages) {
       // Skip initial status message
-      if (msg && msg.type === 'status') {
+      if (msg && typeof msg === 'object' && msg.type === 'status') {
         continue;
       }
 
       // Handle JSON strings
       if (typeof msg === 'string') {
         try {
-          const parsed = JSON.parse(msg);
+          const parsed = JSON.parse(msg) as MessageData;
           // Only include claude-response messages with assistant type
           if (parsed.type === 'claude-response' && parsed.data && parsed.data.type === 'assistant') {
             assistantMessages.push(parsed.data);
@@ -109,19 +142,19 @@ export class ResponseCollector {
   /**
    * Calculate total tokens from all messages
    */
-  getTotalTokens() {
+  getTotalTokens(): TokenSummary {
     let totalInput = 0;
     let totalOutput = 0;
     let totalCacheRead = 0;
     let totalCacheCreation = 0;
 
     for (const msg of this.messages) {
-      let data = msg;
+      let data: MessageData = msg as MessageData;
 
       // Parse if string
       if (typeof msg === 'string') {
         try {
-          data = JSON.parse(msg);
+          data = JSON.parse(msg) as MessageData;
         } catch (e) {
           continue;
         }

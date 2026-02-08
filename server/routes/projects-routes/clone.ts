@@ -1,17 +1,41 @@
-import express, { Request, Response } from 'express';
+import * as express from 'express';
+import { Request, Response } from 'express';
 import { promises as fs } from 'fs';
-import path from 'path';
+import * as path from 'path';
 import { spawn } from 'child_process';
 import { addProjectManually } from '../../projects.js';
 import { validateWorkspacePath, getGithubTokenById, sanitizeGitError } from './utils.js';
 
-const router = express.Router();
+const router: express.Router = express.Router();
+
+// Define interfaces for request types
+interface CloneQueryParams {
+  path: string;
+  githubUrl: string;
+  githubTokenId?: string;
+  newGithubToken?: string;
+  [key: string]: string | undefined;
+}
+
+interface AuthenticatedRequest extends Request {
+  user: {
+    id: number;
+  };
+  query: CloneQueryParams;
+}
+
+// Define SSE event types
+interface SSEEvent {
+  type: 'progress' | 'complete' | 'error';
+  message?: string;
+  project?: any;
+}
 
 /**
  * Clone repository with progress streaming (SSE)
  * GET /api/projects/clone-progress
  */
-router.get('/clone-progress', async (req: Request, res: Response) => {
+router.get('/clone-progress', async (req: AuthenticatedRequest, res: Response) => {
   const { path: workspacePath, githubUrl, githubTokenId, newGithubToken } = req.query;
 
   res.setHeader('Content-Type', 'text/event-stream');
@@ -19,7 +43,7 @@ router.get('/clone-progress', async (req: Request, res: Response) => {
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders();
 
-  const sendEvent = (type, data) => {
+  const sendEvent = (type: SSEEvent['type'], data: Omit<SSEEvent, 'type'>) => {
     res.write(`data: ${JSON.stringify({ type, ...data })}\n\n`);
   };
 
@@ -41,7 +65,7 @@ router.get('/clone-progress', async (req: Request, res: Response) => {
 
     await fs.mkdir(absolutePath, { recursive: true });
 
-    let githubToken = null;
+    let githubToken: string | null = null;
     if (githubTokenId) {
       const token = await getGithubTokenById(parseInt(githubTokenId), req.user.id);
       if (!token) {
@@ -69,7 +93,7 @@ router.get('/clone-progress', async (req: Request, res: Response) => {
       // Directory doesn't exist, which is what we want
     }
 
-    let cloneUrl = githubUrl;
+    let cloneUrl: string = githubUrl;
     if (githubToken) {
       try {
         const url = new URL(githubUrl);
@@ -91,7 +115,7 @@ router.get('/clone-progress', async (req: Request, res: Response) => {
       }
     });
 
-    let lastError = '';
+    let lastError: string = '';
 
     gitProcess.stdout.on('data', (data) => {
       const message = data.toString().trim();
@@ -108,12 +132,12 @@ router.get('/clone-progress', async (req: Request, res: Response) => {
       }
     });
 
-    gitProcess.on('close', async (code) => {
+    gitProcess.on('close', async (code: number | null) => {
       if (code === 0) {
         try {
           const project = await addProjectManually(clonePath);
           sendEvent('complete', { project, message: 'Repository cloned successfully' });
-        } catch (error) {
+        } catch (error: any) {
           sendEvent('error', { message: `Clone succeeded but failed to add project: ${error.message}` });
         }
       } else {
@@ -130,7 +154,7 @@ router.get('/clone-progress', async (req: Request, res: Response) => {
         }
         try {
           await fs.rm(clonePath, { recursive: true, force: true });
-        } catch (cleanupError) {
+        } catch (cleanupError: any) {
           console.error('Failed to clean up after clone failure:', sanitizeGitError(cleanupError.message, githubToken));
         }
         sendEvent('error', { message: errorMessage });
@@ -138,7 +162,7 @@ router.get('/clone-progress', async (req: Request, res: Response) => {
       res.end();
     });
 
-    gitProcess.on('error', (error) => {
+    gitProcess.on('error', (error: any) => {
       if (error.code === 'ENOENT') {
         sendEvent('error', { message: 'Git is not installed or not in PATH' });
       } else {
@@ -151,7 +175,7 @@ router.get('/clone-progress', async (req: Request, res: Response) => {
       gitProcess.kill();
     });
 
-  } catch (error) {
+  } catch (error: any) {
     sendEvent('error', { message: error.message });
     res.end();
   }

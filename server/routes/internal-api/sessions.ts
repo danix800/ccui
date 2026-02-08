@@ -1,11 +1,23 @@
-import express, { Request, Response } from 'express';
+import express, { Request, Response, Router } from 'express';
 import path from 'path';
 import { promises as fsPromises } from 'fs';
 import { queryClaudeSDK, abortClaudeSDKSession, getActiveClaudeSDKSessions, setSessionSummary, getSessionPermissionPolicy } from '../../claude-sdk.js';
 import { sessionMetadataDb } from '../../database/db.js';
 
+interface SessionsDependencies {
+    ptySessionsMap: Map<string, any>;
+    AI_MASTER_WORKSPACE: string;
+    SESSION_STATUS: {
+        RUNNING: string;
+        WAITING_INPUT: string;
+        [key: string]: string;
+    };
+    wss: any; // WebSocket server
+    localhostOnly: (req: Request, res: Response, next: express.NextFunction) => void;
+}
+
 // Export a factory function that creates the router with dependencies
-export default function createSessionsRouter(dependencies) {
+export default function createSessionsRouter(dependencies: SessionsDependencies): Router {
     const { ptySessionsMap, AI_MASTER_WORKSPACE, SESSION_STATUS, wss, localhostOnly } = dependencies;
 
     const router = express.Router();
@@ -14,7 +26,13 @@ export default function createSessionsRouter(dependencies) {
     const AI_MASTER_MESSAGE_MARKER = '[AI Master] ';
 
     // Track pending session requests (requestId -> sessionId mapping)
-    const pendingSessionRequests = new Map();
+    const pendingSessionRequests = new Map<string, {
+        projectPath: string;
+        sessionId: string | null;
+        status: string;
+        createdAt: number;
+        error: string | null;
+    }>();
 
     // Cleanup old pending requests after 5 minutes
     setInterval(() => {
@@ -27,7 +45,14 @@ export default function createSessionsRouter(dependencies) {
     }, 60000);
 
     // Helper function to get active sessions info
-    function getActiveSessions() {
+    function getActiveSessions(): Array<{
+        key: string;
+        projectPath: any;
+        sessionId: any;
+        status: any;
+        lastActivity: any;
+        exitCode: any;
+    }> {
         const sessions = [];
         for (const [key, session] of ptySessionsMap) {
             sessions.push({
@@ -43,7 +68,7 @@ export default function createSessionsRouter(dependencies) {
     }
 
     // Setup permission hook for AI Master
-    async function setupPermissionHook(projectPath) {
+    async function setupPermissionHook(projectPath: string): Promise<boolean> {
         try {
             const claudeDir = path.join(projectPath, '.claude');
             await fsPromises.mkdir(claudeDir, { recursive: true });
@@ -97,7 +122,7 @@ export default function createSessionsRouter(dependencies) {
     // ============================================================================
 
     // Get active sessions
-    router.get('/active-sessions', localhostOnly, (req, res) => {
+    router.get('/active-sessions', localhostOnly, (req: Request, res: Response) => {
         // Note: This needs access to ptySessionsMap from parent
         const ptySessions = getActiveSessions();
         const sdkSessions = getActiveClaudeSDKSessions().map(session => ({
@@ -112,7 +137,7 @@ export default function createSessionsRouter(dependencies) {
     });
 
     // Create a session and send initial message
-    router.post('/sessions/create', localhostOnly, express.json(), async (req, res) => {
+    router.post('/sessions/create', localhostOnly, express.json(), async (req: Request, res: Response) => {
         const { projectPath, message, sessionId, model, permissionPolicy, enablePermissionHook } = req.body;
 
         console.log('[MCP Internal] Create session request:', { projectPath, message: message?.substring(0, 50), sessionId, model, permissionMode: permissionPolicy?.mode, enablePermissionHook });
@@ -146,10 +171,10 @@ export default function createSessionsRouter(dependencies) {
             const wsServer = req.app.locals.wss;
 
             // Broadcast a message to all connected WebSocket clients
-            const broadcastToClients = (data) => {
+            const broadcastToClients = (data: any): void => {
                 const message = JSON.stringify(data);
                 if (wsServer && wsServer.clients) {
-                    wsServer.clients.forEach(client => {
+                    wsServer.clients.forEach((client: any) => {
                         if (client.readyState === 1) { // WebSocket.OPEN
                             client.send(message);
                         }
@@ -158,7 +183,7 @@ export default function createSessionsRouter(dependencies) {
             };
 
             const minimalWriter = {
-                send: (data) => {
+                send: (data: any): void => {
                     // Capture session ID from session-created event
                     if (data.type === 'session-created' && data.sessionId) {
                         console.log('[MCP Internal] Session created:', data.sessionId);
@@ -215,7 +240,7 @@ export default function createSessionsRouter(dependencies) {
                         broadcastToClients(data);
                     }
                 },
-                setSessionId: (id) => {
+                setSessionId: (id: string): void => {
                     console.log('[MCP Internal] setSessionId called:', id);
                     capturedSessionId = id;
                     const pending = pendingSessionRequests.get(requestId);
@@ -231,10 +256,10 @@ export default function createSessionsRouter(dependencies) {
                         });
                         console.log('[MCP Internal] Saved session metadata to database:', id);
                     } catch (dbErr) {
-                        console.error('[MCP Internal] Failed to save session metadata:', dbErr.message);
+                        console.error('[MCP Internal] Failed to save session metadata:', (dbErr as Error).message);
                     }
                 },
-                getSessionId: () => capturedSessionId
+                getSessionId: (): string | null => capturedSessionId
             };
 
             // Build options
@@ -288,12 +313,12 @@ export default function createSessionsRouter(dependencies) {
             });
         } catch (error) {
             console.error('[MCP Internal] Create session error:', error);
-            res.status(500).json({ error: error.message });
+            res.status(500).json({ error: (error as Error).message });
         }
     });
 
     // Get session info by request ID
-    router.get('/sessions/request/:requestId', localhostOnly, (req, res) => {
+    router.get('/sessions/request/:requestId', localhostOnly, (req: Request, res: Response) => {
         const { requestId } = req.params;
         const pending = pendingSessionRequests.get(requestId);
 
@@ -312,7 +337,7 @@ export default function createSessionsRouter(dependencies) {
     });
 
     // Send message to existing session
-    router.post('/sessions/:sessionId/message', localhostOnly, express.json(), async (req, res) => {
+    router.post('/sessions/:sessionId/message', localhostOnly, express.json(), async (req: Request, res: Response) => {
         const { sessionId } = req.params;
         const { projectPath, message, permissionMode } = req.body;
 
@@ -377,12 +402,12 @@ export default function createSessionsRouter(dependencies) {
             });
         } catch (error) {
             console.error('[MCP Internal] Send message error:', error);
-            res.status(500).json({ error: error.message });
+            res.status(500).json({ error: (error as Error).message });
         }
     });
 
     // Set session summary
-    router.post('/sessions/:sessionId/summary', localhostOnly, express.json(), (req, res) => {
+    router.post('/sessions/:sessionId/summary', localhostOnly, express.json(), (req: Request, res: Response) => {
         const { sessionId } = req.params;
         const { summary } = req.body;
 
@@ -401,7 +426,7 @@ export default function createSessionsRouter(dependencies) {
     });
 
     // Abort a session
-    router.post('/sessions/:sessionId/abort', localhostOnly, async (req, res) => {
+    router.post('/sessions/:sessionId/abort', localhostOnly, async (req: Request, res: Response) => {
         const { sessionId } = req.params;
 
         try {
@@ -413,7 +438,7 @@ export default function createSessionsRouter(dependencies) {
             });
         } catch (error) {
             console.error('[MCP Internal] Abort session error:', error);
-            res.status(500).json({ error: error.message });
+            res.status(500).json({ error: (error as Error).message });
         }
     });
 

@@ -5,7 +5,7 @@ const router = express.Router();
 
 // Fetch from remote (using smart remote detection)
 router.post('/fetch', async (req: Request, res: Response) => {
-  const { project } = req.body;
+  const { project } = req.body as { project?: string };
 
   if (!project) {
     return res.status(400).json({ error: 'Project name is required' });
@@ -33,20 +33,21 @@ router.post('/fetch', async (req: Request, res: Response) => {
     res.json({ success: true, output: stdout || 'Fetch completed successfully', remoteName });
   } catch (error) {
     console.error('Git fetch error:', error);
+    const errorMsg = error instanceof Error ? error.message : 'Unknown error';
     res.status(500).json({
       error: 'Fetch failed',
-      details: error.message.includes('Could not resolve hostname')
+      details: errorMsg.includes('Could not resolve hostname')
         ? 'Unable to connect to remote repository. Check your internet connection.'
-        : error.message.includes('fatal: \'origin\' does not appear to be a git repository')
+        : errorMsg.includes('fatal: \'origin\' does not appear to be a git repository')
         ? 'No remote repository configured. Add a remote with: git remote add origin <url>'
-        : error.message
+        : errorMsg
     });
   }
 });
 
 // Pull from remote (fetch + merge using smart remote detection)
 router.post('/pull', async (req: Request, res: Response) => {
-  const { project } = req.body;
+  const { project } = req.body as { project?: string };
 
   if (!project) {
     return res.status(400).json({ error: 'Project name is required' });
@@ -85,21 +86,22 @@ router.post('/pull', async (req: Request, res: Response) => {
 
     // Enhanced error handling for common pull scenarios
     let errorMessage = 'Pull failed';
-    let details = error.message;
+    const errorMsg = error instanceof Error ? error.message : 'Unknown error';
+    let details = errorMsg;
 
-    if (error.message.includes('CONFLICT')) {
+    if (errorMsg.includes('CONFLICT')) {
       errorMessage = 'Merge conflicts detected';
       details = 'Pull created merge conflicts. Please resolve conflicts manually in the editor, then commit the changes.';
-    } else if (error.message.includes('Please commit your changes or stash them')) {
+    } else if (errorMsg.includes('Please commit your changes or stash them')) {
       errorMessage = 'Uncommitted changes detected';
       details = 'Please commit or stash your local changes before pulling.';
-    } else if (error.message.includes('Could not resolve hostname')) {
+    } else if (errorMsg.includes('Could not resolve hostname')) {
       errorMessage = 'Network error';
       details = 'Unable to connect to remote repository. Check your internet connection.';
-    } else if (error.message.includes('fatal: \'origin\' does not appear to be a git repository')) {
+    } else if (errorMsg.includes('fatal: \'origin\' does not appear to be a git repository')) {
       errorMessage = 'Remote not configured';
       details = 'No remote repository configured. Add a remote with: git remote add origin <url>';
-    } else if (error.message.includes('diverged')) {
+    } else if (errorMsg.includes('diverged')) {
       errorMessage = 'Branches have diverged';
       details = 'Your local branch and remote branch have diverged. Consider fetching first to review changes.';
     }
@@ -113,7 +115,7 @@ router.post('/pull', async (req: Request, res: Response) => {
 
 // Push commits to remote repository
 router.post('/push', async (req: Request, res: Response) => {
-  const { project } = req.body;
+  const { project } = req.body as { project?: string };
 
   if (!project) {
     return res.status(400).json({ error: 'Project name is required' });
@@ -152,24 +154,24 @@ router.post('/push', async (req: Request, res: Response) => {
 
     // Enhanced error handling for common push scenarios
     let errorMessage = 'Push failed';
-    let details = error.message;
+    let details = error instanceof Error ? error.message : 'Unknown error';
 
-    if (error.message.includes('rejected')) {
+    if (details.includes('rejected')) {
       errorMessage = 'Push rejected';
       details = 'The remote has newer commits. Pull first to merge changes before pushing.';
-    } else if (error.message.includes('non-fast-forward')) {
+    } else if (details.includes('non-fast-forward')) {
       errorMessage = 'Non-fast-forward push';
       details = 'Your branch is behind the remote. Pull the latest changes first.';
-    } else if (error.message.includes('Could not resolve hostname')) {
+    } else if (details.includes('Could not resolve hostname')) {
       errorMessage = 'Network error';
       details = 'Unable to connect to remote repository. Check your internet connection.';
-    } else if (error.message.includes('fatal: \'origin\' does not appear to be a git repository')) {
+    } else if (details.includes('fatal: \'origin\' does not appear to be a git repository')) {
       errorMessage = 'Remote not configured';
       details = 'No remote repository configured. Add a remote with: git remote add origin <url>';
-    } else if (error.message.includes('Permission denied')) {
+    } else if (details.includes('Permission denied')) {
       errorMessage = 'Authentication failed';
       details = 'Permission denied. Check your credentials or SSH keys.';
-    } else if (error.message.includes('no upstream branch')) {
+    } else if (details.includes('no upstream branch')) {
       errorMessage = 'No upstream branch';
       details = 'No upstream branch configured. Use: git push --set-upstream origin <branch>';
     }
@@ -183,7 +185,10 @@ router.post('/push', async (req: Request, res: Response) => {
 
 // Publish branch to remote (set upstream and push)
 router.post('/publish', async (req: Request, res: Response) => {
-  const { project, branch } = req.body;
+  const { project, branch } = req.body as {
+    project?: string;
+    branch?: string;
+  };
 
   if (!project || !branch) {
     return res.status(400).json({ error: 'Project name and branch are required' });
@@ -234,18 +239,18 @@ router.post('/publish', async (req: Request, res: Response) => {
 
     // Enhanced error handling for common publish scenarios
     let errorMessage = 'Publish failed';
-    let details = error.message;
+    let details = error instanceof Error ? error.message : 'Unknown error';
 
-    if (error.message.includes('rejected')) {
+    if (details.includes('rejected')) {
       errorMessage = 'Publish rejected';
       details = 'The remote branch already exists and has different commits. Use push instead.';
-    } else if (error.message.includes('Could not resolve hostname')) {
+    } else if (details.includes('Could not resolve hostname')) {
       errorMessage = 'Network error';
       details = 'Unable to connect to remote repository. Check your internet connection.';
-    } else if (error.message.includes('Permission denied')) {
+    } else if (details.includes('Permission denied')) {
       errorMessage = 'Authentication failed';
       details = 'Permission denied. Check your credentials or SSH keys.';
-    } else if (error.message.includes('fatal:') && error.message.includes('does not appear to be a git repository')) {
+    } else if (details.includes('fatal:') && details.includes('does not appear to be a git repository')) {
       errorMessage = 'Remote not configured';
       details = 'Remote repository not properly configured. Check your remote URL.';
     }

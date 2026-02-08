@@ -7,15 +7,28 @@ import { builtInHandlers } from './claude-commands.js';
 
 const router = express.Router();
 
+// Type definitions
+interface CommandContext {
+  projectPath?: string;
+  [key: string]: any;
+}
+
+interface CommandExecuteRequestBody {
+  commandName: string;
+  commandPath?: string;
+  args?: string[];
+  context?: CommandContext;
+}
+
 /**
  * POST /api/commands/execute
  * Execute a command with argument replacement
  * This endpoint prepares the command content but doesn't execute bash commands yet
  * (that will be handled in the command parser utility)
  */
-router.post('/execute', async (req: Request, res: Response) => {
+router.post('/execute', async (req: Request, res: Response): Promise<void> => {
   try {
-    const { commandName, commandPath, args = [], context = {} } = req.body;
+    const { commandName, commandPath, args = [], context = {} }: CommandExecuteRequestBody = req.body;
 
     if (!commandName) {
       return res.status(400).json({
@@ -32,7 +45,7 @@ router.post('/execute', async (req: Request, res: Response) => {
           ...result,
           command: commandName
         });
-      } catch (error) {
+      } catch (error: any) {
         console.error(`Error executing built-in command ${commandName}:`, error);
         return res.status(500).json({
           error: 'Command execution failed',
@@ -57,7 +70,7 @@ router.post('/execute', async (req: Request, res: Response) => {
       const projectBase = context?.projectPath
         ? path.resolve(path.join(context.projectPath, '.claude', 'commands'))
         : null;
-      const isUnder = (base) => {
+      const isUnder = (base: string) => {
         const rel = path.relative(base, resolvedPath);
         return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
       };
@@ -91,7 +104,7 @@ router.post('/execute', async (req: Request, res: Response) => {
       hasFileIncludes: processedContent.includes('@'),
       hasBashCommands: processedContent.includes('!')
     });
-  } catch (error) {
+  } catch (error: any) {
     if (error.code === 'ENOENT') {
       return res.status(404).json({
         error: 'Command not found',

@@ -11,10 +11,46 @@ const __dirname = path.dirname(__filename);
 
 const router = express.Router();
 
+// Type definitions
+interface CommandMetadata {
+  type: string;
+  [key: string]: any;
+}
+
+interface Command {
+  name: string;
+  description: string;
+  namespace: string;
+  metadata: CommandMetadata;
+}
+
+interface CommandContext {
+  projectPath?: string;
+  provider?: string;
+  model?: string;
+  [key: string]: any;
+}
+
+interface CommandResult {
+  type: string;
+  action: string;
+  data: {
+    [key: string]: any;
+  };
+}
+
+interface CommandHandler {
+  (args: string[], context: CommandContext): Promise<CommandResult>;
+}
+
+interface BuiltInHandlers {
+  [commandName: string]: CommandHandler;
+}
+
 /**
  * Built-in commands that are always available
  */
-export const builtInCommands = [
+export const builtInCommands: Command[] = [
   {
     name: '/help',
     description: 'Show help documentation for Claude Code',
@@ -69,8 +105,8 @@ export const builtInCommands = [
  * Built-in command handlers
  * Each handler returns { type: 'builtin', action: string, data: any }
  */
-export const builtInHandlers = {
-  '/help': async (args, context) => {
+export const builtInHandlers: BuiltInHandlers = {
+  '/help': async (args: string[], context: CommandContext): Promise<CommandResult> => {
     const helpText = `# Claude Code Commands
 
 ## Built-in Commands
@@ -108,7 +144,7 @@ Custom commands can be created in:
     };
   },
 
-  '/clear': async (args, context) => {
+  '/clear': async (args: string[], context: CommandContext): Promise<CommandResult> => {
     return {
       type: 'builtin',
       action: 'clear',
@@ -118,7 +154,7 @@ Custom commands can be created in:
     };
   },
 
-  '/model': async (args, context) => {
+  '/model': async (args: string[], context: CommandContext): Promise<CommandResult> => {
     // Read available models from centralized constants
     const availableModels = {
       claude: CLAUDE_MODELS.OPTIONS.map(o => o.value),
@@ -146,7 +182,7 @@ Custom commands can be created in:
     };
   },
 
-  '/status': async (args, context) => {
+  '/status': async (args: string[], context: CommandContext): Promise<CommandResult> => {
     // Read version from package.json
     const packageJsonPath = path.join(path.dirname(__dirname), '..', '..', 'package.json');
     let version = 'unknown';
@@ -183,7 +219,7 @@ Custom commands can be created in:
     };
   },
 
-  '/memory': async (args, context) => {
+  '/memory': async (args: string[], context: CommandContext): Promise<CommandResult> => {
     const projectPath = context?.projectPath;
 
     if (!projectPath) {
@@ -221,7 +257,7 @@ Custom commands can be created in:
     };
   },
 
-  '/config': async (args, context) => {
+  '/config': async (args: string[], context: CommandContext): Promise<CommandResult> => {
     return {
       type: 'builtin',
       action: 'config',
@@ -231,7 +267,7 @@ Custom commands can be created in:
     };
   },
 
-  '/rewind': async (args, context) => {
+  '/rewind': async (args: string[], context: CommandContext): Promise<CommandResult> => {
     const steps = args[0] ? parseInt(args[0]) : 1;
 
     if (isNaN(steps) || steps < 1) {
@@ -260,10 +296,10 @@ Custom commands can be created in:
  * POST /api/commands/list
  * List all available commands from project and user directories
  */
-router.post('/list', async (req: Request, res: Response) => {
+router.post('/list', async (req: Request, res: Response): Promise<void> => {
   try {
     const { projectPath } = req.body;
-    const allCommands = [...builtInCommands];
+    const allCommands: Command[] = [...builtInCommands];
 
     // Scan project-level commands (.claude/commands/)
     if (projectPath) {
@@ -297,7 +333,7 @@ router.post('/list', async (req: Request, res: Response) => {
       custom: customCommands,
       count: allCommands.length
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error listing commands:', error);
     res.status(500).json({
       error: 'Failed to list commands',

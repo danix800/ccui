@@ -1,8 +1,19 @@
-import express, { Request, Response } from 'express';
+import express, { Request, Response, Router } from 'express';
 import { queryClaudeSDK } from '../../claude-sdk.js';
 
+interface AiMasterDependencies {
+    ptySessionsMap: Map<string, any>;
+    AI_MASTER_WORKSPACE: string;
+    SESSION_STATUS: {
+        RUNNING: string;
+        WAITING_INPUT: string;
+        [key: string]: string;
+    };
+    localhostOnly: (req: Request, res: Response, next: express.NextFunction) => void;
+}
+
 // Export a factory function that creates the router with dependencies
-export default function createAiMasterRouter(dependencies) {
+export default function createAiMasterRouter(dependencies: AiMasterDependencies): Router {
     const { ptySessionsMap, AI_MASTER_WORKSPACE, SESSION_STATUS, localhostOnly } = dependencies;
 
     const router = express.Router();
@@ -15,7 +26,7 @@ export default function createAiMasterRouter(dependencies) {
     // ============================================================================
 
     // Send message to AI Master (finds or creates session)
-    router.post('/ai-master/send', localhostOnly, express.json(), async (req, res) => {
+    router.post('/ai-master/send', localhostOnly, express.json(), async (req: Request, res: Response) => {
         const { fromSessionId, fromProjectPath, message, createIfNotExists = true } = req.body;
 
         if (!fromSessionId || !message) {
@@ -26,7 +37,7 @@ export default function createAiMasterRouter(dependencies) {
 
         try {
             // Find active AI Master session
-            let aiMasterSession = null;
+            let aiMasterSession: any = null;
             for (const [key, session] of ptySessionsMap) {
                 if (session.projectPath && session.projectPath.includes('.claude-code-ui/ai-master')) {
                     if (session.status === SESSION_STATUS.RUNNING || session.status === SESSION_STATUS.WAITING_INPUT) {
@@ -49,7 +60,7 @@ ${message}`;
                 console.log('[AI Master Send] Found active session:', aiMasterSession.sessionId);
 
                 const minimalWriter = {
-                    send: (data) => {
+                    send: (data: any) => {
                         if (data.type === 'error') {
                             console.error('[AI Master Send] Error:', data.error);
                         }
@@ -81,7 +92,7 @@ ${message}`;
                 console.log('[AI Master Send] No active session, creating new one...');
 
                 const minimalWriter = {
-                    send: (data) => {
+                    send: (data: any) => {
                         if (data.type === 'error') {
                             console.error('[AI Master Send] Error:', data.error);
                         }
@@ -115,7 +126,7 @@ ${message}`;
             }
         } catch (error) {
             console.error('[AI Master Send] Error:', error);
-            res.status(500).json({ error: error.message });
+            res.status(500).json({ error: (error as Error).message });
         }
     });
 

@@ -1,13 +1,13 @@
 import { promises as fs } from 'fs';
-import path from 'path';
-import os from 'os';
+import * as path from 'path';
+import * as os from 'os';
 import { spawn } from 'child_process';
 
 // Configure allowed workspace root (defaults to user's home directory)
-export const WORKSPACES_ROOT = process.env.WORKSPACES_ROOT || os.homedir();
+export const WORKSPACES_ROOT: string = process.env.WORKSPACES_ROOT || os.homedir();
 
 // System-critical paths that should never be used as workspace directories
-export const FORBIDDEN_PATHS = [
+export const FORBIDDEN_PATHS: string[] = [
   // Unix
   '/',
   '/etc',
@@ -34,23 +34,44 @@ export const FORBIDDEN_PATHS = [
   'C:\\$Recycle.Bin'
 ];
 
+// Define interfaces for return types
+interface ValidationResult {
+  valid: boolean;
+  resolvedPath?: string;
+  error?: string;
+}
+
+interface GitHubToken {
+  id: number;
+  user_id: number;
+  credential_type: string;
+  credential_value: string;
+  is_active: number;
+  github_token: string;
+}
+
+interface CloneResult {
+  stdout: string;
+  stderr: string;
+}
+
 /**
  * Sanitize git error messages to remove sensitive tokens
- * @param {string} message - The error message
- * @param {string} token - The token to sanitize
- * @returns {string} Sanitized message
+ * @param message - The error message
+ * @param token - The token to sanitize
+ * @returns Sanitized message
  */
-export function sanitizeGitError(message, token) {
+export function sanitizeGitError(message: string, token?: string | null): string {
   if (!message || !token) return message;
   return message.replace(new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '***');
 }
 
 /**
  * Validates that a path is safe for workspace operations
- * @param {string} requestedPath - The path to validate
- * @returns {Promise<{valid: boolean, resolvedPath?: string, error?: string}>}
+ * @param requestedPath - The path to validate
+ * @returns Promise with validation result
  */
-export async function validateWorkspacePath(requestedPath) {
+export async function validateWorkspacePath(requestedPath: string): Promise<ValidationResult> {
   try {
     // Resolve to absolute path
     let absolutePath = path.resolve(requestedPath);
@@ -84,12 +105,12 @@ export async function validateWorkspacePath(requestedPath) {
     }
 
     // Try to resolve the real path (following symlinks)
-    let realPath;
+    let realPath: string;
     try {
       // Check if path exists to resolve real path
       await fs.access(absolutePath);
       realPath = await fs.realpath(absolutePath);
-    } catch (error) {
+    } catch (error: any) {
       if (error.code === 'ENOENT') {
         // Path doesn't exist yet - check parent directory
         let parentPath = path.dirname(absolutePath);
@@ -98,7 +119,7 @@ export async function validateWorkspacePath(requestedPath) {
 
           // Reconstruct the full path with real parent
           realPath = path.join(parentRealPath, path.basename(absolutePath));
-        } catch (parentError) {
+        } catch (parentError: any) {
           if (parentError.code === 'ENOENT') {
             // Parent doesn't exist either - use the absolute path as-is
             // We'll validate it's within allowed root
@@ -143,7 +164,7 @@ export async function validateWorkspacePath(requestedPath) {
           };
         }
       }
-    } catch (error) {
+    } catch (error: any) {
       if (error.code !== 'ENOENT') {
         throw error;
       }
@@ -155,7 +176,7 @@ export async function validateWorkspacePath(requestedPath) {
       resolvedPath: realPath
     };
 
-  } catch (error) {
+  } catch (error: any) {
     return {
       valid: false,
       error: `Path validation failed: ${error.message}`
@@ -166,9 +187,8 @@ export async function validateWorkspacePath(requestedPath) {
 /**
  * Helper function to get GitHub token from database
  */
-export async function getGithubTokenById(tokenId, userId) {
-  const { getDatabase } = await import('../../database/db.js');
-  const db = await getDatabase();
+export async function getGithubTokenById(tokenId: number, userId: number): Promise<GitHubToken | null> {
+  const { db } = await import('../../database/db.js');
 
   const credential = await db.get(
     'SELECT * FROM user_credentials WHERE id = ? AND user_id = ? AND credential_type = ? AND is_active = 1',
@@ -189,9 +209,13 @@ export async function getGithubTokenById(tokenId, userId) {
 /**
  * Helper function to clone a GitHub repository
  */
-export function cloneGitHubRepository(githubUrl, destinationPath, githubToken = null) {
+export function cloneGitHubRepository(
+  githubUrl: string,
+  destinationPath: string,
+  githubToken: string | null = null
+): Promise<CloneResult> {
   return new Promise((resolve, reject) => {
-    let cloneUrl = githubUrl;
+    let cloneUrl: string = githubUrl;
 
     if (githubToken) {
       try {
@@ -212,8 +236,8 @@ export function cloneGitHubRepository(githubUrl, destinationPath, githubToken = 
       }
     });
 
-    let stdout = '';
-    let stderr = '';
+    let stdout: string = '';
+    let stderr: string = '';
 
     gitProcess.stdout.on('data', (data) => {
       stdout += data.toString();
@@ -223,7 +247,7 @@ export function cloneGitHubRepository(githubUrl, destinationPath, githubToken = 
       stderr += data.toString();
     });
 
-    gitProcess.on('close', (code) => {
+    gitProcess.on('close', (code: number | null) => {
       if (code === 0) {
         resolve({ stdout, stderr });
       } else {
@@ -243,7 +267,7 @@ export function cloneGitHubRepository(githubUrl, destinationPath, githubToken = 
       }
     });
 
-    gitProcess.on('error', (error) => {
+    gitProcess.on('error', (error: any) => {
       if (error.code === 'ENOENT') {
         reject(new Error('Git is not installed or not in PATH'));
       } else {

@@ -7,7 +7,7 @@ const router = express.Router();
 
 // Get git status for a project
 router.get('/status', async (req: Request, res: Response) => {
-  const { project } = req.query;
+  const { project } = req.query as { project?: string };
 
   if (!project) {
     return res.status(400).json({ error: 'Project name is required' });
@@ -27,7 +27,8 @@ router.get('/status', async (req: Request, res: Response) => {
       branch = branchOutput.trim();
     } catch (error) {
       // No HEAD exists - repository has no commits yet
-      if (error.message.includes('unknown revision') || error.message.includes('ambiguous argument')) {
+      const errorMsg = error instanceof Error ? error.message : 'Unknown error';
+      if (errorMsg.includes('unknown revision') || errorMsg.includes('ambiguous argument')) {
         hasCommits = false;
         branch = 'main';
       } else {
@@ -38,10 +39,10 @@ router.get('/status', async (req: Request, res: Response) => {
     // Get git status
     const { stdout: statusOutput } = await execAsync('git status --porcelain', { cwd: projectPath });
 
-    const modified = [];
-    const added = [];
-    const deleted = [];
-    const untracked = [];
+    const modified: string[] = [];
+    const added: string[] = [];
+    const deleted: string[] = [];
+    const untracked: string[] = [];
 
     statusOutput.split('\n').forEach(line => {
       if (!line.trim()) return;
@@ -70,20 +71,24 @@ router.get('/status', async (req: Request, res: Response) => {
     });
   } catch (error) {
     console.error('Git status error:', error);
+    const errorMsg = error instanceof Error ? error.message : 'Unknown error';
     res.json({
-      error: error.message.includes('not a git repository') || error.message.includes('Project directory is not a git repository')
-        ? error.message
+      error: errorMsg.includes('not a git repository') || errorMsg.includes('Project directory is not a git repository')
+        ? errorMsg
         : 'Git operation failed',
-      details: error.message.includes('not a git repository') || error.message.includes('Project directory is not a git repository')
-        ? error.message
-        : `Failed to get git status: ${error.message}`
+      details: errorMsg.includes('not a git repository') || errorMsg.includes('Project directory is not a git repository')
+        ? errorMsg
+        : `Failed to get git status: ${errorMsg}`
     });
   }
 });
 
 // Get diff for a specific file
 router.get('/diff', async (req: Request, res: Response) => {
-  const { project, file } = req.query;
+  const { project, file } = req.query as {
+    project?: string;
+    file?: string;
+  };
 
   if (!project || !file) {
     return res.status(400).json({ error: 'Project name and file path are required' });
@@ -100,7 +105,7 @@ router.get('/diff', async (req: Request, res: Response) => {
     const isUntracked = statusOutput.startsWith('??');
     const isDeleted = statusOutput.trim().startsWith('D ') || statusOutput.trim().startsWith(' D');
 
-    let diff;
+    let diff: string;
     if (isUntracked) {
       // For untracked files, show the entire file content as additions
       const filePath = path.join(projectPath, file);
@@ -139,13 +144,16 @@ router.get('/diff', async (req: Request, res: Response) => {
     res.json({ diff });
   } catch (error) {
     console.error('Git diff error:', error);
-    res.json({ error: error.message });
+    res.json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
 
 // Get file content with diff information for CodeEditor
 router.get('/file-with-diff', async (req: Request, res: Response) => {
-  const { project, file } = req.query;
+  const { project, file } = req.query as {
+    project?: string;
+    file?: string;
+  };
 
   if (!project || !file) {
     return res.status(400).json({ error: 'Project name and file path are required' });
@@ -202,13 +210,13 @@ router.get('/file-with-diff', async (req: Request, res: Response) => {
     });
   } catch (error) {
     console.error('Git file-with-diff error:', error);
-    res.json({ error: error.message });
+    res.json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
 
 // Get remote status (ahead/behind commits with smart remote detection)
 router.get('/remote-status', async (req: Request, res: Response) => {
-  const { project } = req.query;
+  const { project } = req.query as { project?: string };
 
   if (!project) {
     return res.status(400).json({ error: 'Project name is required' });
@@ -273,7 +281,7 @@ router.get('/remote-status', async (req: Request, res: Response) => {
     });
   } catch (error) {
     console.error('Git remote status error:', error);
-    res.json({ error: error.message });
+    res.json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
 

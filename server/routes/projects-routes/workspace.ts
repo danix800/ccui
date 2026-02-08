@@ -1,11 +1,28 @@
-import express, { Request, Response } from 'express';
+import * as express from 'express';
+import { Request, Response } from 'express';
 import { promises as fs } from 'fs';
-import path from 'path';
-import os from 'os';
+import * as path from 'path';
+import * as os from 'os';
 import { addProjectManually } from '../../projects.js';
 import { validateWorkspacePath, cloneGitHubRepository, getGithubTokenById } from './utils.js';
 
-const router = express.Router();
+const router: express.Router = express.Router();
+
+// Define interfaces for request body types
+interface CreateWorkspaceRequest {
+  workspaceType: 'existing' | 'new';
+  path: string;
+  githubUrl?: string;
+  githubTokenId?: number;
+  newGithubToken?: string;
+}
+
+interface AuthenticatedRequest extends Request {
+  user: {
+    id: number;
+  };
+  body: CreateWorkspaceRequest;
+}
 
 /**
  * Create a new workspace
@@ -18,7 +35,7 @@ const router = express.Router();
  * - githubTokenId?: number (optional, ID of stored token)
  * - newGithubToken?: string (optional, one-time token)
  */
-router.post('/create-workspace', async (req: Request, res: Response) => {
+router.post('/create-workspace', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { workspaceType, path: workspacePath, githubUrl, githubTokenId, newGithubToken } = req.body;
 
@@ -52,7 +69,7 @@ router.post('/create-workspace', async (req: Request, res: Response) => {
         if (!stats.isDirectory()) {
           return res.status(400).json({ error: 'Path exists but is not a directory' });
         }
-      } catch (error) {
+      } catch (error: any) {
         if (error.code === 'ENOENT') {
           return res.status(404).json({ error: 'Workspace path does not exist' });
         }
@@ -111,7 +128,7 @@ router.post('/create-workspace', async (req: Request, res: Response) => {
         // Clone the repository into a subfolder
         try {
           await cloneGitHubRepository(githubUrl, clonePath, githubToken);
-        } catch (error) {
+        } catch (error: any) {
           // Only clean up if clone created partial data (check if dir exists and is empty or partial)
           try {
             const stats = await fs.stat(clonePath);
@@ -144,7 +161,7 @@ router.post('/create-workspace', async (req: Request, res: Response) => {
       });
     }
 
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error creating workspace:', error);
     res.status(500).json({
       error: error.message || 'Failed to create workspace',

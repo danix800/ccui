@@ -6,7 +6,7 @@
  * Maintains backward compatibility with original task-routes.js
  */
 
-import express, { Response } from 'express';
+import express from 'express';
 import tasksRouter from './tasks.js';
 import stepsRouter from './steps.js';
 import analysisRouter from './analysis.js';

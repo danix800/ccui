@@ -1,18 +1,72 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
+import { Request, Response } from 'express';
 import { CURSOR_MODELS } from '../../../shared/modelConstants.js';
+
+interface CursorModel {
+  modelId: string;
+  displayName: string;
+}
+
+interface CursorPermissions {
+  allow: string[];
+  deny: string[];
+}
+
+interface CursorConfig {
+  version: number;
+  model?: CursorModel;
+  permissions?: CursorPermissions;
+  editor?: {
+    vimMode: boolean;
+  };
+  hasChangedDefaultModel?: boolean;
+  privacyCache?: {
+    ghostMode: boolean;
+    privacyMode: number;
+    updatedAt: number;
+  };
+}
+
+interface McpServerConfig {
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
+  url?: string;
+  transport?: string;
+  headers?: Record<string, string>;
+}
+
+interface McpConfig {
+  mcpServers: Record<string, McpServerConfig>;
+}
+
+interface McpServer {
+  id: string;
+  name: string;
+  type: string;
+  scope: string;
+  config: {
+    command?: string;
+    args?: string[];
+    env?: Record<string, string>;
+    url?: string;
+    headers?: Record<string, string>;
+  };
+  raw: McpServerConfig;
+}
 
 /**
  * GET /api/cursor/config - Read Cursor CLI configuration
  */
-export async function getConfig(req: Request, res: Response) {
+export async function getConfig(req: Request, res: Response): Promise<void> {
   try {
     const configPath = path.join(os.homedir(), '.cursor', 'cli-config.json');
 
     try {
       const configContent = await fs.readFile(configPath, 'utf8');
-      const config = JSON.parse(configContent);
+      const config = JSON.parse(configContent) as CursorConfig;
 
       res.json({
         success: true,
@@ -21,7 +75,7 @@ export async function getConfig(req: Request, res: Response) {
       });
     } catch (error) {
       // Config doesn't exist or is invalid
-      console.log('Cursor config not found or invalid:', error.message);
+      console.log('Cursor config not found or invalid:', (error as Error).message);
 
       // Return default config
       res.json({
@@ -44,7 +98,7 @@ export async function getConfig(req: Request, res: Response) {
     console.error('Error reading Cursor config:', error);
     res.status(500).json({
       error: 'Failed to read Cursor configuration',
-      details: error.message
+      details: (error as Error).message
     });
   }
 }
@@ -52,13 +106,13 @@ export async function getConfig(req: Request, res: Response) {
 /**
  * POST /api/cursor/config - Update Cursor CLI configuration
  */
-export async function updateConfig(req: Request, res: Response) {
+export async function updateConfig(req: Request, res: Response): Promise<void> {
   try {
-    const { permissions, model } = req.body;
+    const { permissions, model }: { permissions?: CursorPermissions; model?: CursorModel } = req.body;
     const configPath = path.join(os.homedir(), '.cursor', 'cli-config.json');
 
     // Read existing config or create default
-    let config = {
+    let config: CursorConfig = {
       version: 1,
       editor: {
         vimMode: false
@@ -73,7 +127,7 @@ export async function updateConfig(req: Request, res: Response) {
 
     try {
       const existing = await fs.readFile(configPath, 'utf8');
-      config = JSON.parse(existing);
+      config = JSON.parse(existing) as CursorConfig;
     } catch (error) {
       // Config doesn't exist, use defaults
       console.log('Creating new Cursor config');
@@ -109,7 +163,7 @@ export async function updateConfig(req: Request, res: Response) {
     console.error('Error updating Cursor config:', error);
     res.status(500).json({
       error: 'Failed to update Cursor configuration',
-      details: error.message
+      details: (error as Error).message
     });
   }
 }
@@ -117,19 +171,19 @@ export async function updateConfig(req: Request, res: Response) {
 /**
  * GET /api/cursor/mcp - Read Cursor MCP servers configuration
  */
-export async function getMcpConfig(req: Request, res: Response) {
+export async function getMcpConfig(req: Request, res: Response): Promise<void> {
   try {
     const mcpPath = path.join(os.homedir(), '.cursor', 'mcp.json');
 
     try {
       const mcpContent = await fs.readFile(mcpPath, 'utf8');
-      const mcpConfig = JSON.parse(mcpContent);
+      const mcpConfig = JSON.parse(mcpContent) as McpConfig;
 
       // Convert to UI-friendly format
-      const servers = [];
+      const servers: McpServer[] = [];
       if (mcpConfig.mcpServers && typeof mcpConfig.mcpServers === 'object') {
         for (const [name, config] of Object.entries(mcpConfig.mcpServers)) {
-          const server = {
+          const server: McpServer = {
             id: name,
             name: name,
             type: 'stdio',
@@ -161,7 +215,7 @@ export async function getMcpConfig(req: Request, res: Response) {
       });
     } catch (error) {
       // MCP config doesn't exist
-      console.log('Cursor MCP config not found:', error.message);
+      console.log('Cursor MCP config not found:', (error as Error).message);
       res.json({
         success: true,
         servers: [],
@@ -172,7 +226,7 @@ export async function getMcpConfig(req: Request, res: Response) {
     console.error('Error reading Cursor MCP config:', error);
     res.status(500).json({
       error: 'Failed to read Cursor MCP configuration',
-      details: error.message
+      details: (error as Error).message
     });
   }
 }
@@ -180,19 +234,27 @@ export async function getMcpConfig(req: Request, res: Response) {
 /**
  * POST /api/cursor/mcp/add - Add MCP server to Cursor configuration
  */
-export async function addMcpServer(req: Request, res: Response) {
+export async function addMcpServer(req: Request, res: Response): Promise<void> {
   try {
-    const { name, type = 'stdio', command, args = [], url, headers = {}, env = {} } = req.body;
+    const { name, type = 'stdio', command, args = [], url, headers = {}, env = {} }: {
+      name: string;
+      type?: string;
+      command?: string;
+      args?: string[];
+      url?: string;
+      headers?: Record<string, string>;
+      env?: Record<string, string>;
+    } = req.body;
     const mcpPath = path.join(os.homedir(), '.cursor', 'mcp.json');
 
     console.log(`➕ Adding MCP server to Cursor config: ${name}`);
 
     // Read existing config or create new
-    let mcpConfig = { mcpServers: {} };
+    let mcpConfig: McpConfig = { mcpServers: {} };
 
     try {
       const existing = await fs.readFile(mcpPath, 'utf8');
-      mcpConfig = JSON.parse(existing);
+      mcpConfig = JSON.parse(existing) as McpConfig;
       if (!mcpConfig.mcpServers) {
         mcpConfig.mcpServers = {};
       }
@@ -201,7 +263,7 @@ export async function addMcpServer(req: Request, res: Response) {
     }
 
     // Build server config based on type
-    let serverConfig = {};
+    let serverConfig: McpServerConfig = {};
 
     if (type === 'stdio') {
       serverConfig = {
@@ -236,7 +298,7 @@ export async function addMcpServer(req: Request, res: Response) {
     console.error('Error adding MCP server to Cursor:', error);
     res.status(500).json({
       error: 'Failed to add MCP server',
-      details: error.message
+      details: (error as Error).message
     });
   }
 }
@@ -244,7 +306,7 @@ export async function addMcpServer(req: Request, res: Response) {
 /**
  * DELETE /api/cursor/mcp/:name - Remove MCP server from Cursor configuration
  */
-export async function removeMcpServer(req: Request, res: Response) {
+export async function removeMcpServer(req: Request, res: Response): Promise<void> {
   try {
     const { name } = req.params;
     const mcpPath = path.join(os.homedir(), '.cursor', 'mcp.json');
@@ -252,11 +314,11 @@ export async function removeMcpServer(req: Request, res: Response) {
     console.log(`🗑️ Removing MCP server from Cursor config: ${name}`);
 
     // Read existing config
-    let mcpConfig = { mcpServers: {} };
+    let mcpConfig: McpConfig = { mcpServers: {} };
 
     try {
       const existing = await fs.readFile(mcpPath, 'utf8');
-      mcpConfig = JSON.parse(existing);
+      mcpConfig = JSON.parse(existing) as McpConfig;
     } catch (error) {
       return res.status(404).json({
         error: 'Cursor MCP configuration not found'
@@ -285,7 +347,7 @@ export async function removeMcpServer(req: Request, res: Response) {
     console.error('Error removing MCP server from Cursor:', error);
     res.status(500).json({
       error: 'Failed to remove MCP server',
-      details: error.message
+      details: (error as Error).message
     });
   }
 }
@@ -293,30 +355,30 @@ export async function removeMcpServer(req: Request, res: Response) {
 /**
  * POST /api/cursor/mcp/add-json - Add MCP server using JSON format
  */
-export async function addMcpServerJson(req: Request, res: Response) {
+export async function addMcpServerJson(req: Request, res: Response): Promise<void> {
   try {
-    const { name, jsonConfig } = req.body;
+    const { name, jsonConfig }: { name: string; jsonConfig: string | object } = req.body;
     const mcpPath = path.join(os.homedir(), '.cursor', 'mcp.json');
 
     console.log(`➕ Adding MCP server to Cursor config via JSON: ${name}`);
 
     // Validate and parse JSON config
-    let parsedConfig;
+    let parsedConfig: McpServerConfig;
     try {
-      parsedConfig = typeof jsonConfig === 'string' ? JSON.parse(jsonConfig) : jsonConfig;
+      parsedConfig = typeof jsonConfig === 'string' ? JSON.parse(jsonConfig) as McpServerConfig : jsonConfig as McpServerConfig;
     } catch (parseError) {
       return res.status(400).json({
         error: 'Invalid JSON configuration',
-        details: parseError.message
+        details: (parseError as Error).message
       });
     }
 
     // Read existing config or create new
-    let mcpConfig = { mcpServers: {} };
+    let mcpConfig: McpConfig = { mcpServers: {} };
 
     try {
       const existing = await fs.readFile(mcpPath, 'utf8');
-      mcpConfig = JSON.parse(existing);
+      mcpConfig = JSON.parse(existing) as McpConfig;
       if (!mcpConfig.mcpServers) {
         mcpConfig.mcpServers = {};
       }
@@ -343,7 +405,7 @@ export async function addMcpServerJson(req: Request, res: Response) {
     console.error('Error adding MCP server to Cursor via JSON:', error);
     res.status(500).json({
       error: 'Failed to add MCP server',
-      details: error.message
+      details: (error as Error).message
     });
   }
 }
