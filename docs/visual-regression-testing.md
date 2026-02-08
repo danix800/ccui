@@ -38,27 +38,29 @@ This document describes the methodology for detecting and fixing visual regressi
 
 ### Phase 2: DOM Extraction
 
-Use the DOM extraction script to capture the full page structure from both versions:
+Use the DOM extraction helper script to capture the full page structure from both versions:
 
 ```bash
 # Extract from baseline
-agent-browser eval "$(cat scripts/visual-regression/extract-dom.js)" --session baseline-compare > /tmp/baseline-full-dom.json
+./scripts/visual-regression/extract-dom-inline.sh baseline-compare > /tmp/baseline-full-dom.json
 
 # Extract from refactoring
-agent-browser eval "$(cat scripts/visual-regression/extract-dom.js)" --session refactoring-compare > /tmp/refactoring-full-dom.json
+./scripts/visual-regression/extract-dom-inline.sh refactoring-compare > /tmp/refactoring-full-dom.json
 ```
 
-**DOM Extraction Script**: Located at `scripts/visual-regression/extract-dom.js`.
+**DOM Extraction Helper**: Located at `scripts/visual-regression/extract-dom-inline.sh`. This helper avoids shell escaping issues that occur when using `$(cat scripts/visual-regression/extract-dom.js)`.
+
+**Note**: The inline approach is used because shell variable interpolation causes issues with `$` characters in the JavaScript code when using `$(cat extract-dom.js)`.
 
 ### Phase 3: Comparison
 
 Run the comparison tool to generate a diff report:
 
 ```bash
-node scripts/visual-regression/compare-dom.js /tmp/baseline-full-dom.json /tmp/refactoring-full-dom.json /tmp/dom-diff-report.md
+node scripts/visual-regression/compare-dom.cjs /tmp/baseline-full-dom.json /tmp/refactoring-full-dom.json /tmp/dom-diff-report.md
 ```
 
-**Comparison Tool**: Located at `scripts/visual-regression/compare-dom.js`.
+**Comparison Tool**: Located at `scripts/visual-regression/compare-dom.cjs` (renamed from .js to .cjs to force CommonJS mode due to project having `"type": "module"`).
 
 ### Alternative: Automated Test Runner
 
@@ -187,14 +189,16 @@ When running full visual regression testing:
 
 ## Appendix: Tool Scripts Location
 
-- DOM extraction script: `scripts/visual-regression/extract-dom.js`
-- DOM comparison tool: `scripts/visual-regression/compare-dom.js`
-- Test runner script: `scripts/visual-regression/run-test.sh`
-- Diff report output: `/tmp/dom-diff-report.md`
+- DOM extraction helper: `scripts/visual-regression/extract-dom-inline.sh` (executable script)
+- DOM extraction JavaScript: `scripts/visual-regression/extract-dom.js` (raw JavaScript for reference)
+- DOM comparison tool: `scripts/visual-regression/compare-dom.cjs` (CommonJS module)
+- Test runner script: `scripts/visual-regression/run-test.sh` (automated workflow)
+- Diff report output: `/tmp/visual-regression/diff-report-YYYYMMDD_HHMMSS.md`
 
 ## Version History
 
 | Date | Author | Changes |
 |------|--------|---------|
+| 2026-02-09 | AI Master | Fixed ES module errors: renamed compare-dom.js to .cjs, created extract-dom-inline.sh helper to avoid shell escaping, updated run-test.sh |
 | 2026-02-09 | AI Master | Fixed script paths to use committed scripts, added run-test.sh docs, removed inline code |
 | 2026-02-08 | AI Master | Initial methodology document |

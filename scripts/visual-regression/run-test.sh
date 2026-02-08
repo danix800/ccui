@@ -19,7 +19,7 @@ mkdir -p "$OUTPUT_DIR"
 
 # Extract DOM from baseline
 echo "[1/4] Extracting DOM from baseline..."
-agent-browser eval "$(cat $SCRIPT_DIR/extract-dom.js)" --session "$BASELINE_SESSION" > "$OUTPUT_DIR/baseline-${TIMESTAMP}.json" 2>&1
+"$SCRIPT_DIR/extract-dom-inline.sh" "$BASELINE_SESSION" > "$OUTPUT_DIR/baseline-${TIMESTAMP}.json" 2>&1
 if [ $? -ne 0 ]; then
     echo "ERROR: Failed to extract baseline DOM"
     exit 1
@@ -28,7 +28,7 @@ echo "  Saved to $OUTPUT_DIR/baseline-${TIMESTAMP}.json"
 
 # Extract DOM from refactoring
 echo "[2/4] Extracting DOM from refactoring..."
-agent-browser eval "$(cat $SCRIPT_DIR/extract-dom.js)" --session "$REFACTORING_SESSION" > "$OUTPUT_DIR/refactoring-${TIMESTAMP}.json" 2>&1
+"$SCRIPT_DIR/extract-dom-inline.sh" "$REFACTORING_SESSION" > "$OUTPUT_DIR/refactoring-${TIMESTAMP}.json" 2>&1
 if [ $? -ne 0 ]; then
     echo "ERROR: Failed to extract refactoring DOM"
     exit 1
@@ -37,14 +37,14 @@ echo "  Saved to $OUTPUT_DIR/refactoring-${TIMESTAMP}.json"
 
 # Run comparison
 echo "[3/4] Comparing DOM structures..."
-node "$SCRIPT_DIR/compare-dom.js" \
+node "$SCRIPT_DIR/compare-dom.cjs" \
     "$OUTPUT_DIR/baseline-${TIMESTAMP}.json" \
     "$OUTPUT_DIR/refactoring-${TIMESTAMP}.json" \
     "$OUTPUT_DIR/diff-report-${TIMESTAMP}.md"
 
 # Also generate JSON for programmatic access
 echo "[4/4] Generating JSON report..."
-node "$SCRIPT_DIR/compare-dom.js" \
+node "$SCRIPT_DIR/compare-dom.cjs" \
     "$OUTPUT_DIR/baseline-${TIMESTAMP}.json" \
     "$OUTPUT_DIR/refactoring-${TIMESTAMP}.json" \
     "$OUTPUT_DIR/diff-report-${TIMESTAMP}.json" \
