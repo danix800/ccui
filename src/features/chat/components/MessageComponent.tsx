@@ -333,16 +333,14 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(({
   return (
     <div ref={messageRef} className={`${isGrouped ? 'mt-1' : 'mt-4'} group`}>
       {!isGrouped && (
-        <div className="flex items-start gap-3 mb-2">
-          <div className="w-6 h-6 flex-shrink-0 mt-0.5">
-            {isAssistant && provider === 'cursor' && <CursorLogo size="sm" />}
-            {isAssistant && provider === 'codex' && <CodexLogo size="sm" />}
-            {isAssistant && provider !== 'cursor' && provider !== 'codex' && <ClaudeLogo size="sm" />}
+        <div className="flex items-center space-x-3 mb-2">
+          <div className="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm flex-shrink-0 p-1">
+            {isAssistant && provider === 'cursor' && <CursorLogo className="w-full h-full" />}
+            {isAssistant && provider === 'codex' && <CodexLogo className="w-full h-full" />}
+            {isAssistant && provider !== 'cursor' && provider !== 'codex' && <ClaudeLogo className="w-full h-full" />}
           </div>
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-sm dark:text-gray-200">
-              {provider === 'cursor' ? 'Cursor' : provider === 'codex' ? 'Codex' : 'Claude'}
-            </span>
+          <div className="text-sm font-medium text-gray-900 dark:text-white">
+            {provider === 'cursor' ? 'Cursor' : provider === 'codex' ? 'Codex' : 'Claude'}
           </div>
         </div>
       )}

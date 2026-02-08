@@ -67,14 +67,12 @@ const TodoList = ({ todos, isResult = false }) => {
               </p>
 
               <div className="flex gap-1 flex-shrink-0">
-                {todo.priority && (
-                  <Badge
-                    variant="outline"
-                    className={`text-xs px-2 py-0.5 ${getPriorityColor(todo.priority)}`}
-                  >
-                    {todo.priority}
-                  </Badge>
-                )}
+                <Badge
+                  variant="outline"
+                  className={`text-xs px-2 py-0.5 ${getPriorityColor(todo.priority)}`}
+                >
+                  {todo.priority}
+                </Badge>
                 <Badge
                   variant="outline"
                   className={`text-xs px-2 py-0.5 ${getStatusColor(todo.status)}`}
