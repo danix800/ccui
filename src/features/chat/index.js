@@ -2,10 +2,10 @@
 export const FEATURE_NAME = 'chat';
 
 // Main components
-export { default as ChatInterface } from './components/ChatInterface.jsx';
-export { default as MessageComponent } from './components/MessageComponent.jsx';
+export { default as ChatInterface } from './components/ChatInterface';
+export { default as MessageComponent } from './components/MessageComponent';
 export { default as EmptyStateView } from './components/EmptyStateView.jsx';
-export { default as ThinkingIndicator } from './components/ThinkingIndicator.jsx';
+export { default as ThinkingIndicator } from './components/ThinkingIndicator';
 
 // Key hooks
 export { useSessionMessages } from './hooks/useSessionMessages.js';

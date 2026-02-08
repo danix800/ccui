@@ -1,0 +1,32 @@
+import React from 'react';
+import { useTranslation } from 'react-i18next';
+import type { Message } from '../../../types/domain';
+
+interface MessageTimestampProps {
+  CopyButton?: any;
+  isGrouped?: boolean;
+  message?: Message;
+}
+
+/**
+ * MessageTimestamp component - Displays timestamp and copy button for messages
+ * @component
+ */
+const MessageTimestamp: React.FC<MessageTimestampProps> = ({  message, isGrouped, CopyButton  }: MessageTimestampProps) => {
+  // Guard against undefined message
+  if (!message) {
+    return null;
+  }
+
+  return (
+    <div className={`flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 mt-1 ${isGrouped ? 'opacity-0 group-hover:opacity-100' : ''}`}>
+      <span>{message.timestamp ? new Date(message.timestamp).toLocaleTimeString() : ''}</span>
+      {/* Copy button for assistant messages with content */}
+      {message.type === 'assistant' && message.content && !message.isToolUse && CopyButton && (
+        <CopyButton text={String(message.content)} variant="message" className="opacity-0 group-hover:opacity-100 transition-opacity" />
+      )}
+    </div>
+  );
+};
+
+export default MessageTimestamp;

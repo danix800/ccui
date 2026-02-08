@@ -1,0 +1,126 @@
+import React from 'react';
+import CopyButton from '../../../components/shared/CopyButton';
+import LazyImage from '../../../components/shared/LazyImage';
+import type { Message, Project, User } from '../../../types/domain';
+
+interface UserMessageProps {
+  isGrouped?: boolean;
+  message?: Message;
+  onPreviewImage?: () => void;
+  selectedProject?: any;
+}
+
+/**
+ * UserMessage component - Displays user messages with images
+ * @component
+ */
+const UserMessage: React.FC<UserMessageProps> = ({ 
+  message,
+  isGrouped,
+  selectedProject,
+  onPreviewImage
+ }: UserMessageProps) => {
+  if (message.isSkillContent) {
+    return (
+      <div className="w-full px-3 sm:px-0">
+        <details className="group my-2">
+          <summary className="list-none cursor-pointer bg-purple-50/50 dark:bg-purple-900/20 border-l-2 border-purple-400 dark:border-purple-500 pl-3 py-2 hover:bg-purple-100/50 dark:hover:bg-purple-800/30 transition-colors rounded-r">
+            <div className="flex items-center gap-2">
+              <svg className="w-4 h-4 text-purple-600 dark:text-purple-400 transition-transform group-open:rotate-90" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+              </svg>
+              <span className="text-sm font-medium text-purple-700 dark:text-purple-300">
+                Skill: {message.skillName || 'Unknown'}
+              </span>
+              <span className="text-xs text-purple-500 dark:text-purple-400">
+                (Skill documentation injected into conversation)
+              </span>
+            </div>
+          </summary>
+          <div className="mt-2 pl-3 border-l-2 border-purple-200 dark:border-purple-700">
+            <pre className="text-xs text-gray-600 dark:text-gray-400 whitespace-pre-wrap overflow-x-auto max-h-64 overflow-y-auto bg-gray-50 dark:bg-gray-800/50 p-2 rounded">
+              {message.content}
+            </pre>
+          </div>
+        </details>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-end space-x-0 sm:space-x-3 w-full sm:w-auto sm:max-w-[85%] md:max-w-md lg:max-w-lg xl:max-w-xl group">
+      <div className={`${message.isFromAIMaster ? 'bg-purple-600' : 'bg-blue-600'} text-white rounded-2xl rounded-br-md px-3 sm:px-4 py-2 shadow-sm flex-1 sm:flex-initial`}>
+        <div className="text-sm whitespace-pre-wrap break-words">
+          {message.content}
+        </div>
+
+        {/* Display base64 images (from current session) */}
+        {message.images && message.images.length > 0 && (
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {message.images.map((img, idx) => (
+              <img
+                key={idx}
+                src={img.data}
+                alt={img.name}
+                className="rounded-lg max-w-full h-auto cursor-pointer hover:opacity-90 transition-opacity"
+                onClick={() => onPreviewImage && onPreviewImage({ src: img.data, alt: img.name })}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Display images from file paths (loaded from session history) */}
+        {message.imagePaths && message.imagePaths.length > 0 && selectedProject && (
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {message.imagePaths.map((img, idx) => (
+              <LazyImage
+                key={idx}
+                imagePath={img.path}
+                projectName={selectedProject.name}
+                alt={img.name}
+                onPreviewImage={onPreviewImage}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Display base64 images (from jsonl content blocks) */}
+        {message.base64Images && message.base64Images.length > 0 && (
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {message.base64Images.map((img, idx) => (
+              <img
+                key={idx}
+                src={`data:${img.mediaType};base64,${img.data}`}
+                alt={`Image ${idx + 1}`}
+                className="max-w-full rounded-lg border border-gray-700 cursor-pointer hover:opacity-90 transition-opacity"
+                style={{ maxHeight: '300px', objectFit: 'contain' }}
+                onClick={() => onPreviewImage && onPreviewImage({
+                  src: `data:${img.mediaType};base64,${img.data}`,
+                  alt: `Image ${idx + 1}`
+                })}
+              />
+            ))}
+          </div>
+        )}
+
+        <div className={`flex items-center justify-end gap-2 text-xs ${message.isFromAIMaster ? 'text-purple-100' : 'text-blue-100'} mt-1`}>
+          <span>{new Date(message.timestamp).toLocaleTimeString()}</span>
+          {message.content && (
+            <CopyButton text={String(message.content)} variant="user" className="opacity-0 group-hover:opacity-100 transition-opacity" />
+          )}
+        </div>
+      </div>
+
+      {!isGrouped && (
+        <div
+          className={`hidden sm:flex w-8 h-8 ${message.isFromAIMaster ? 'bg-purple-600' : 'bg-blue-600'} rounded-full items-center justify-center text-white text-sm flex-shrink-0`}
+          title={message.isFromAIMaster ? 'Message from AI Master' : 'User message'}
+        >
+          {message.isFromAIMaster ? 'M' : 'U'}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default UserMessage;

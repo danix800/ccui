@@ -1,14 +1,14 @@
 // Git feature public API
 
 // Main components
-export { default as GitPanel } from './components/GitPanel.jsx';
-export { default as GitSettings } from './components/GitSettings.jsx';
-export { default as BranchSelector } from './components/BranchSelector.jsx';
-export { default as NewBranchModal } from './components/NewBranchModal.jsx';
-export { default as CommitArea } from './components/CommitArea.jsx';
-export { default as CommitHistoryItem } from './components/CommitHistoryItem.jsx';
-export { default as DiffViewer } from './components/DiffViewer.jsx';
-export { default as FileChangeItem } from './components/FileChangeItem.jsx';
+export { default as GitPanel } from './components/GitPanel';
+export { default as GitSettings } from './components/GitSettings';
+export { default as BranchSelector } from './components/BranchSelector';
+export { default as NewBranchModal } from './components/NewBranchModal';
+export { default as CommitArea } from './components/CommitArea';
+export { default as CommitHistoryItem } from './components/CommitHistoryItem';
+export { default as DiffViewer } from './components/DiffViewer';
+export { default as FileChangeItem } from './components/FileChangeItem';
 
 // Hooks
 export { default as useGitConfig } from './hooks/useGitConfig.js';

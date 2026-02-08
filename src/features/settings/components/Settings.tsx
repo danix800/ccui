@@ -1,0 +1,397 @@
+import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import CredentialsSettings from './CredentialsSettings';
+import GitSettings from '../../git/components/GitSettings';
+import LoginModal from '../../../components/LoginModal';
+import React from 'react';
+import type { Credential, McpServer, Permission, Project, Provider, Task } from '../../../types/domain';
+
+interface SettingsProps {
+  initialTab?: any;
+  isOpen?: boolean;
+  onClose?: () => void;
+  projects?: Project[];
+}
+
+// Settings components
+import AppearanceTab from './AppearanceTab';
+import McpServerFormModal from './McpServerFormModal';
+import CodexMcpServerFormModal from './CodexMcpServerFormModal';
+import SettingsHeader from './SettingsHeader';
+import TabNavigation from './TabNavigation';
+import SettingsFooter from './SettingsFooter';
+import AgentsTab from './AgentsTab';
+
+// Custom hooks
+import { useMcpServers, useCodexMcp, useCursorMcp } from '../../../hooks/useMcpServers';
+import { useAuthStatus } from '../../../hooks/useAuthStatus';
+import { useSettingsPersistence } from '../hooks/useSettings';
+import { useCodeEditorSettings } from '../../../hooks/useCodeEditor';
+
+const Settings: React.FC<SettingsProps> = ({  isOpen, onClose, projects = [], initialTab = 'agents'  }) => {
+  const { t } = useTranslation('settings');
+
+  // Claude permission settings
+  const [allowedTools, setAllowedTools] = useState<any[]>([]);
+  const [disallowedTools, setDisallowedTools] = useState<any[]>([]);
+  const [newAllowedTool, setNewAllowedTool] = useState<string>('');
+  const [newDisallowedTool, setNewDisallowedTool] = useState<string>('');
+  const [skipPermissions, setSkipPermissions] = useState<boolean>(false);
+
+  // Save state
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [saveStatus, setSaveStatus] = useState<any | null>(null);
+
+  // UI state
+  const [projectSortOrder, setProjectSortOrder] = useState<string>('name');
+  const [activeTab, setActiveTab] = useState<any>(initialTab);
+  const [selectedAgent, setSelectedAgent] = useState<string>('claude');
+  const [selectedCategory, setSelectedCategory] = useState<string>('account');
+
+  // Code Editor settings (using existing hook)
+  const {
+    isDarkMode: codeEditorThemeIsDark,
+    setIsDarkMode: setCodeEditorThemeIsDark,
+    wordWrap: codeEditorWordWrap,
+    setWordWrap: setCodeEditorWordWrap,
+    minimapEnabled: codeEditorShowMinimap,
+    setMinimapEnabled: setCodeEditorShowMinimap,
+    showLineNumbers: codeEditorLineNumbers,
+    setShowLineNumbers: setCodeEditorLineNumbers,
+    fontSize: codeEditorFontSize,
+    setFontSize: setCodeEditorFontSize
+  } = useCodeEditorSettings();
+
+  // Convert boolean dark mode to theme string for compatibility
+  const codeEditorTheme = codeEditorThemeIsDark ? 'dark' : 'light';
+  const setCodeEditorTheme = (theme) => setCodeEditorThemeIsDark(theme === 'dark');
+
+  // Cursor-specific states
+  const [cursorAllowedCommands, setCursorAllowedCommands] = useState<any[]>([]);
+  const [cursorDisallowedCommands, setCursorDisallowedCommands] = useState<any[]>([]);
+  const [cursorSkipPermissions, setCursorSkipPermissions] = useState<boolean>(false);
+  const [newCursorCommand, setNewCursorCommand] = useState<string>('');
+  const [newCursorDisallowedCommand, setNewCursorDisallowedCommand] = useState<string>('');
+
+  // Codex permission mode
+  const [codexPermissionMode, setCodexPermissionMode] = useState<string>('default');
+
+  // Use custom hooks
+  const {
+    mcpServers,
+    showMcpForm,
+    editingMcpServer,
+    mcpFormData,
+    mcpLoading,
+    mcpTestResults,
+    mcpServerTools,
+    mcpToolsLoading,
+    jsonValidationError,
+    setMcpFormData,
+    setJsonValidationError,
+    fetchMcpServers,
+    openMcpForm,
+    resetMcpForm,
+    handleMcpSubmit: mcpSubmit,
+    handleMcpDelete: mcpDelete,
+    handleMcpTest,
+    handleMcpToolsDiscovery
+  } = useMcpServers();
+
+  const {
+    codexMcpServers,
+    showCodexMcpForm,
+    codexMcpFormData,
+    editingCodexMcpServer,
+    codexMcpLoading,
+    setCodexMcpFormData,
+    fetchCodexMcpServers,
+    openCodexMcpForm,
+    resetCodexMcpForm,
+    handleCodexMcpSubmit: codexMcpSubmit,
+    handleCodexMcpDelete: codexMcpDelete
+  } = useCodexMcp();
+
+  const { cursorMcpServers, fetchCursorMcpServers } = useCursorMcp();
+
+  const {
+    claudeAuthStatus,
+    cursorAuthStatus,
+    codexAuthStatus,
+    showLoginModal,
+    loginProvider,
+    selectedProject,
+    checkAllAuthStatus,
+    handleClaudeLogin,
+    handleCursorLogin,
+    handleCodexLogin,
+    handleLoginComplete: authLoginComplete,
+    closeLoginModal
+  } = useAuthStatus(projects);
+
+  // Use settings persistence hook
+  const { saveSettings: persistSettings } = useSettingsPersistence();
+
+  // Wrapper handlers that pass setSaveStatus
+  const handleMcpSubmit = (e) => mcpSubmit(e, setSaveStatus);
+  const handleMcpDelete = (serverId, scope) => mcpDelete(serverId, scope, setSaveStatus);
+  const handleCodexMcpSubmit = (e) => codexMcpSubmit(e, setSaveStatus);
+  const handleCodexMcpDelete = (serverName) => codexMcpDelete(serverName, setSaveStatus);
+  const handleLoginComplete = (exitCode) => authLoginComplete(exitCode, setSaveStatus);
+
+  useEffect(() => {
+    if (isOpen) {
+      loadSettings();
+      checkAllAuthStatus();
+      setActiveTab(initialTab);
+    }
+  }, [isOpen, initialTab, checkAllAuthStatus]);
+
+  const loadSettings = async () => {
+    try {
+      // Load Claude settings from localStorage
+      const savedSettings = localStorage.getItem('claude-settings');
+
+      if (savedSettings) {
+        const settings = JSON.parse(savedSettings);
+        setAllowedTools(settings.allowedTools || []);
+        setDisallowedTools(settings.disallowedTools || []);
+        setSkipPermissions(settings.skipPermissions || false);
+        setProjectSortOrder(settings.projectSortOrder || 'name');
+      } else {
+        setAllowedTools([]);
+        setDisallowedTools([]);
+        setSkipPermissions(false);
+        setProjectSortOrder('name');
+      }
+
+      // Load Cursor settings from localStorage
+      const savedCursorSettings = localStorage.getItem('cursor-tools-settings');
+
+      if (savedCursorSettings) {
+        const cursorSettings = JSON.parse(savedCursorSettings);
+        setCursorAllowedCommands(cursorSettings.allowedCommands || []);
+        setCursorDisallowedCommands(cursorSettings.disallowedCommands || []);
+        setCursorSkipPermissions(cursorSettings.skipPermissions || false);
+      } else {
+        setCursorAllowedCommands([]);
+        setCursorDisallowedCommands([]);
+        setCursorSkipPermissions(false);
+      }
+
+      // Load Codex settings from localStorage
+      const savedCodexSettings = localStorage.getItem('codex-settings');
+
+      if (savedCodexSettings) {
+        const codexSettings = JSON.parse(savedCodexSettings);
+        setCodexPermissionMode(codexSettings.permissionMode || 'default');
+      } else {
+        setCodexPermissionMode('default');
+      }
+
+      // Load MCP servers from API
+      await fetchMcpServers();
+      await fetchCursorMcpServers();
+      await fetchCodexMcpServers();
+    } catch (error) {
+      console.error('Error loading tool settings:', error);
+      setAllowedTools([]);
+      setDisallowedTools([]);
+      setSkipPermissions(false);
+      setProjectSortOrder('name');
+    }
+  };
+
+  const saveSettings = () => {
+    setIsSaving(true);
+    setSaveStatus(null);
+
+    try {
+      // Prepare settings data
+      const claudeData = {
+        allowedTools,
+        disallowedTools,
+        skipPermissions,
+        projectSortOrder
+      };
+
+      const cursorData = {
+        allowedCommands: cursorAllowedCommands,
+        disallowedCommands: cursorDisallowedCommands,
+        skipPermissions: cursorSkipPermissions
+      };
+
+      const codexData = {
+        permissionMode: codexPermissionMode
+      };
+
+      // Use the persistence hook
+      const success = persistSettings(claudeData, cursorData, codexData);
+
+      if (success) {
+        setSaveStatus('success');
+        setTimeout(() => {
+          onClose();
+        }, 1000);
+      } else {
+        setSaveStatus('error');
+      }
+    } catch (error) {
+      console.error('Error saving tool settings:', error);
+      setSaveStatus('error');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="modal-backdrop fixed inset-0 flex items-center justify-center z-[9999] md:p-4 bg-background/95">
+      <div className="bg-background border border-border md:rounded-lg shadow-xl w-full md:max-w-4xl h-full md:h-[90vh] flex flex-col">
+        <SettingsHeader onClose={onClose} />
+
+        <div className="flex-1 overflow-y-auto">
+          <TabNavigation activeTab={activeTab} setActiveTab={setActiveTab} />
+          <div className="p-4 md:p-6 space-y-6 md:space-y-8 pb-safe-area-inset-bottom">
+
+            {/* Appearance Tab */}
+            {activeTab === 'appearance' && (
+              <AppearanceTab
+                projectSortOrder={projectSortOrder}
+                setProjectSortOrder={setProjectSortOrder}
+                codeEditorTheme={codeEditorTheme}
+                setCodeEditorTheme={setCodeEditorTheme}
+                codeEditorWordWrap={codeEditorWordWrap}
+                setCodeEditorWordWrap={setCodeEditorWordWrap}
+                codeEditorShowMinimap={codeEditorShowMinimap}
+                setCodeEditorShowMinimap={setCodeEditorShowMinimap}
+                codeEditorLineNumbers={codeEditorLineNumbers}
+                setCodeEditorLineNumbers={setCodeEditorLineNumbers}
+                codeEditorFontSize={codeEditorFontSize}
+                setCodeEditorFontSize={setCodeEditorFontSize}
+              />
+            )}
+
+            {/* Git Tab */}
+            {activeTab === 'git' && <GitSettings />}
+
+            {/* Agents Tab */}
+            {activeTab === 'agents' && (
+              <AgentsTab
+                selectedAgent={selectedAgent}
+                setSelectedAgent={setSelectedAgent}
+                selectedCategory={selectedCategory}
+                setSelectedCategory={setSelectedCategory}
+                claudeAuthStatus={claudeAuthStatus}
+                cursorAuthStatus={cursorAuthStatus}
+                codexAuthStatus={codexAuthStatus}
+                handleClaudeLogin={handleClaudeLogin}
+                handleCursorLogin={handleCursorLogin}
+                handleCodexLogin={handleCodexLogin}
+                skipPermissions={skipPermissions}
+                setSkipPermissions={setSkipPermissions}
+                allowedTools={allowedTools}
+                setAllowedTools={setAllowedTools}
+                disallowedTools={disallowedTools}
+                setDisallowedTools={setDisallowedTools}
+                newAllowedTool={newAllowedTool}
+                setNewAllowedTool={setNewAllowedTool}
+                newDisallowedTool={newDisallowedTool}
+                setNewDisallowedTool={setNewDisallowedTool}
+                cursorSkipPermissions={cursorSkipPermissions}
+                setCursorSkipPermissions={setCursorSkipPermissions}
+                cursorAllowedCommands={cursorAllowedCommands}
+                setCursorAllowedCommands={setCursorAllowedCommands}
+                cursorDisallowedCommands={cursorDisallowedCommands}
+                setCursorDisallowedCommands={setCursorDisallowedCommands}
+                newCursorCommand={newCursorCommand}
+                setNewCursorCommand={setNewCursorCommand}
+                newCursorDisallowedCommand={newCursorDisallowedCommand}
+                setNewCursorDisallowedCommand={setNewCursorDisallowedCommand}
+                codexPermissionMode={codexPermissionMode}
+                setCodexPermissionMode={setCodexPermissionMode}
+                mcpServers={mcpServers}
+                openMcpForm={openMcpForm}
+                handleMcpDelete={handleMcpDelete}
+                handleMcpTest={handleMcpTest}
+                handleMcpToolsDiscovery={handleMcpToolsDiscovery}
+                mcpTestResults={mcpTestResults}
+                mcpServerTools={mcpServerTools}
+                mcpToolsLoading={mcpToolsLoading}
+                cursorMcpServers={cursorMcpServers}
+                codexMcpServers={codexMcpServers}
+                openCodexMcpForm={openCodexMcpForm}
+                handleCodexMcpDelete={handleCodexMcpDelete}
+              />
+            )}
+
+            {/* MCP Server Form Modal */}
+            <McpServerFormModal
+              showMcpForm={showMcpForm}
+              editingMcpServer={editingMcpServer}
+              mcpFormData={mcpFormData}
+              setMcpFormData={setMcpFormData}
+              mcpLoading={mcpLoading}
+              handleMcpSubmit={handleMcpSubmit}
+              resetMcpForm={resetMcpForm}
+              jsonValidationError={jsonValidationError}
+              setJsonValidationError={setJsonValidationError}
+              projects={projects}
+            />
+
+            {/* Codex MCP Server Form Modal */}
+            <CodexMcpServerFormModal
+              showCodexMcpForm={showCodexMcpForm}
+              editingCodexMcpServer={editingCodexMcpServer}
+              codexMcpFormData={codexMcpFormData}
+              setCodexMcpFormData={setCodexMcpFormData}
+              codexMcpLoading={codexMcpLoading}
+              handleCodexMcpSubmit={handleCodexMcpSubmit}
+              resetCodexMcpForm={resetCodexMcpForm}
+            />
+
+            {/* Tasks Tab */}
+            {activeTab === 'tasks' && (
+              <div className="space-y-6 md:space-y-8">
+                <TasksSettings />
+              </div>
+            )}
+
+            {/* API & Tokens Tab */}
+            {activeTab === 'api' && (
+              <div className="space-y-6 md:space-y-8">
+                <CredentialsSettings />
+              </div>
+            )}
+          </div>
+        </div>
+
+        <SettingsFooter
+          saveStatus={saveStatus}
+          isSaving={isSaving}
+          onClose={onClose}
+          saveSettings={saveSettings}
+        />
+      </div>
+
+      {/* Login Modal */}
+      <LoginModal
+        key={loginProvider}
+        isOpen={showLoginModal}
+        onClose={closeLoginModal}
+        provider={loginProvider}
+        project={selectedProject}
+        onComplete={handleLoginComplete}
+        isAuthenticated={
+          loginProvider === 'claude' ? claudeAuthStatus.authenticated :
+          loginProvider === 'cursor' ? cursorAuthStatus.authenticated :
+          loginProvider === 'codex' ? codexAuthStatus.authenticated :
+          false
+        }
+      />
+    </div>
+  );
+}
+
+export default Settings;
