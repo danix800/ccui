@@ -9,6 +9,7 @@ interface DesktopProjectHeaderProps {
   displayName?: any;
   editingName?: any;
   editingProject?: any;
+  getAllSessions?: any[];
   handleTouchClick?: any;
   isAIMaster?: boolean;
   isExpanded?: boolean;
@@ -27,7 +28,7 @@ interface DesktopProjectHeaderProps {
   t?: any;
 }
 
-const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({ 
+const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
   project,
   isExpanded,
   isSelected,
@@ -38,6 +39,7 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
   editingName,
   projectStatus,
   selectedProject,
+  getAllSessions,
   onProjectSelect,
   onToggleProject,
   onContextMenu,
@@ -115,7 +117,7 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
               </div>
               <div className="text-xs text-muted-foreground">
                 {(() => {
-                  const sessionCount = project.sessions?.length || 0;
+                  const sessionCount = getAllSessions(project).length;
                   const hasMore = project.sessionMeta?.hasMore !== false;
                   return hasMore && sessionCount >= 5 ? `${sessionCount}+` : sessionCount;
                 })()}

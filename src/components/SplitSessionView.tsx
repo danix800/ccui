@@ -23,39 +23,52 @@ import type { Message, Project, Session, Task } from '../types/domain';
 
 interface SplitSessionViewProps {
   // All available projects
-  selectedProject?: any;
-  // External selection update props (from sidebar)
-  externalProjectSelect?: string;
-  // Primary session (used for first panel by default)
-  ws?: any[];
-  // Project selected from sidebar
-  externalSessionSelect?: string;
-  // Session selected from sidebar
-  onExternalSelectHandled  // Callback to clear the external selection after handling?: string;
-  // Split view specific props
-  isSplitEnabled?: any;
-  autoExpandTools?: any[];
-  autoScrollToBottom?: any;
-  externalMessageUpdate?: any;
-  messages?: Message[];
-  onFileOpen?: () => void;
-  onInputFocusChange?: () => void;
-  onNavigateToSession?: () => void;
-  onReplaceTemporarySession?: () => void;
-  onSessionActive?: () => void;
-  onSessionInactive?: () => void;
-  onSessionNotProcessing?: () => void;
-  onSessionProcessing?: () => void;
+  projects: Project[];
+  selectedProject: Project | null;
+  selectedSession: Session | null;
+
+  // WebSocket and messaging
+  ws: WebSocket | null;
+  sendMessage: (message: any) => void;
+  messages: Message[];
+
+  // File handling
+  onFileOpen: (filePath: string, diffInfo?: any, imageList?: any) => void;
+
+  // Input focus
+  onInputFocusChange: (focused: boolean) => void;
+
+  // Session Protection Props - properly typed
+  onSessionActive: (sessionId: string) => void;
+  onSessionInactive: (sessionId: string) => void;
+  onSessionProcessing: (sessionId: string) => void;
+  onSessionNotProcessing: (sessionId: string) => void;
+  processingSessions: Set<string>;
+  onReplaceTemporarySession: (tempId: string, realId: string) => void;
+
+  // Navigation and settings
+  onNavigateToSession: (sessionId: string) => void;
+  onShowSettings: () => void;
   onShowAllTasks?: () => void;
-  onShowSettings?: () => void;
-  onSplitChange?: () => void;
-  processingSessions?: any[];
-  projects?: Project[];
-  selectedSession?: any;
-  sendByCtrlEnter?: any;
-  sendMessage?: any;
-  showRawParameters?: boolean;
-  showThinking?: boolean;
+
+  // Chat settings
+  autoExpandTools: boolean;
+  showRawParameters: boolean;
+  showThinking: boolean;
+  autoScrollToBottom: boolean;
+  sendByCtrlEnter: boolean;
+
+  // External updates
+  externalMessageUpdate: any;
+
+  // Split view specific props
+  isSplitEnabled: boolean;
+  onSplitChange: (enabled: boolean) => void;
+
+  // External selection update props (from sidebar)
+  externalProjectSelect: Project | null;  // Project selected from sidebar
+  externalSessionSelect: Session | null;  // Session selected from sidebar
+  onExternalSelectHandled: () => void;     // Callback to clear the external selection after handling
 }
 
 // Minimum panel width in pixels
@@ -67,10 +80,10 @@ const MAX_PANELS = 6;
 /**
  * SplitSessionView - Main container for multi-panel view
  */
-const SplitSessionView: React.FC<SplitSessionViewProps> = ({ 
-  projects, // All available projects
+const SplitSessionView: React.FC<SplitSessionViewProps> = ({
+  projects,           // All available projects
   selectedProject,
-  selectedSession, // Primary session (used for first panel by default)
+  selectedSession,    // Primary session (used for first panel by default)
   ws,
   sendMessage,
   messages,

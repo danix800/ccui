@@ -5,31 +5,41 @@ import PanelHeader from './PanelHeader';
 import type { Message, Project, Session } from '../types/domain';
 
 interface SessionPanelProps {
-  autoExpandTools?: any[];
-  autoScrollToBottom?: any;
-  externalMessageUpdate?: any;
-  isFocused?: boolean;
-  messages?: Message[];
-  onFileOpen?: () => void;
-  onNavigateToSession?: () => void;
-  onNewSession?: () => void;
-  onProjectSelect?: () => void;
-  onReplaceTemporarySession?: () => void;
-  onSessionActive?: () => void;
-  onSessionInactive?: () => void;
-  onSessionNotProcessing?: () => void;
-  onSessionProcessing?: () => void;
-  onSessionSelect?: () => void;
-  onShowSettings?: () => void;
-  panel?: any;
-  panelIndex?: number;
-  processingSessions?: any[];
-  projects?: Project[];
-  sendByCtrlEnter?: any;
-  sendMessage?: any;
-  showRawParameters?: boolean;
-  showThinking?: boolean;
-  ws?: any[];
+  panel: any;  // Panel state object
+  panelIndex: number;
+  projects: Project[];
+  ws: WebSocket | null;
+  sendMessage: (message: any) => void;
+  messages: Message[];
+
+  // Panel management callbacks
+  onProjectSelect: (panelId: string, project: Project) => void;
+  onSessionSelect: (panelId: string, session: Session) => void;
+  onNewSession: (panelId: string) => void;
+
+  // Session Protection Props - properly typed
+  onSessionActive: (sessionId: string) => void;
+  onSessionInactive: (sessionId: string) => void;
+  onSessionProcessing: (sessionId: string) => void;
+  onSessionNotProcessing: (sessionId: string) => void;
+  processingSessions: Set<string>;
+  onReplaceTemporarySession: (tempId: string, realId: string) => void;
+
+  // Navigation and file handling
+  onNavigateToSession: (sessionId: string) => void;
+  onFileOpen: (filePath: string, diffInfo?: any, imageList?: any) => void;
+  onShowSettings: () => void;
+
+  // Chat settings
+  autoExpandTools: boolean;
+  showRawParameters: boolean;
+  showThinking: boolean;
+  autoScrollToBottom: boolean;
+  sendByCtrlEnter: boolean;
+
+  // External updates and focus state
+  externalMessageUpdate: any;
+  isFocused: boolean;
 }
 
 /**

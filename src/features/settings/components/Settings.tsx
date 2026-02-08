@@ -21,6 +21,7 @@ import SettingsHeader from './SettingsHeader';
 import TabNavigation from './TabNavigation';
 import SettingsFooter from './SettingsFooter';
 import AgentsTab from './AgentsTab';
+import TasksSettings from '../../taskmaster/components/TasksSettings';
 
 // Custom hooks
 import { useMcpServers, useCodexMcp, useCursorMcp } from '../../../hooks/useMcpServers';

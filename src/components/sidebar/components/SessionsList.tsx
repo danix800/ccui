@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button } from '../../ui/button';
-import { Plus } from 'lucide-react';
+import { Plus, ChevronDown } from 'lucide-react';
 import SessionItem from './SessionItem';
 import type { Project, Session } from '../types/domain';
 
@@ -103,20 +103,25 @@ const SessionsList: React.FC<SessionsListProps> = ({
 
       {/* Load More Sessions */}
       {project.sessionMeta?.hasMore !== false && (
-        <button
-          className="w-full py-2 px-3 text-xs text-muted-foreground hover:text-foreground hover:bg-accent rounded-md transition-colors flex items-center justify-center gap-1 group"
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-full justify-center gap-2 mt-2 text-muted-foreground"
           onClick={() => loadMoreSessions(project)}
           disabled={loadingSessions[project.name]}
         >
           {loadingSessions[project.name] ? (
-            <div className="w-3 h-3 animate-spin rounded-full border border-muted-foreground border-t-transparent" />
+            <>
+              <div className="w-3 h-3 animate-spin rounded-full border border-muted-foreground border-t-transparent" />
+              {t('sessions.loading')}
+            </>
           ) : (
             <>
-              <Plus className="w-3 h-3" />
-              <span>{t('sessions.loadMore')}</span>
+              <ChevronDown className="w-3 h-3" />
+              {t('sessions.showMore')}
             </>
           )}
-        </button>
+        </Button>
       )}
 
       {/* Mobile New Session Button */}

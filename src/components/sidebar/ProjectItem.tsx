@@ -132,6 +132,7 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
           editingName={editingName}
           projectStatus={projectStatus}
           selectedProject={selectedProject}
+          getAllSessions={getAllSessions}
           onProjectSelect={onProjectSelect}
           onToggleProject={onToggleProject}
           onContextMenu={onContextMenu}

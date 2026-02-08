@@ -367,10 +367,9 @@ export function renderReadToolResult(content, autoExpandTools) {
 export function renderLongContent(content, autoExpandTools) {
   return (
     <DetailsCollapsible
-      title="View full output"
+      title={`View full output (${content.length} chars)`}
       isOpen={autoExpandTools}
       useMarkdown={true}
-      showCharCount={true}
       content={content}
     />
   );

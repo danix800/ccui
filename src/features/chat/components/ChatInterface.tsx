@@ -43,31 +43,45 @@ import StatusBarControls from './StatusBarControls';
 import type { Message, Model, Permission, Project, Provider, Session, Task, User } from '../../../types/domain';
 
 interface ChatInterfaceProps {
-  autoExpandTools?: any[];
-  autoScrollToBottom?: any;
-  externalMessageUpdate?: any;
-  isFocused?: boolean;
-  messages?: Message[];
-  onFileOpen?: () => void;
-  onInputFocusChange?: () => void;
-  onNavigateToSession?: () => void;
-  onReplaceTemporarySession?: () => void;
-  onSessionActive?: () => void;
-  onSessionInactive?: () => void;
-  onSessionNotProcessing?: () => void;
-  onSessionProcessing?: () => void;
+  selectedProject: Project | null;
+  selectedSession: Session | null;
+  ws: WebSocket | null;
+  sendMessage: (message: any) => void;
+  messages: Message[];
+
+  // File handling
+  onFileOpen: (filePath: string, diffInfo?: any, imageList?: any) => void;
+
+  // Input focus
+  onInputFocusChange?: (focused: boolean) => void;
+
+  // Session Protection Props - properly typed
+  onSessionActive: (sessionId: string) => void;
+  onSessionInactive: (sessionId: string) => void;
+  onSessionProcessing: (sessionId: string) => void;
+  onSessionNotProcessing: (sessionId: string) => void;
+  processingSessions: Set<string>;
+  onReplaceTemporarySession: (tempId: string, realId: string) => void;
+
+  // Navigation and settings
+  onNavigateToSession: (sessionId: string) => void;
+  onShowSettings: () => void;
   onShowAllTasks?: () => void;
-  onShowSettings?: () => void;
-  onTaskClick?: () => void;
+  onTaskClick?: (task: any) => void;
+
+  // Chat settings
+  autoExpandTools: boolean;
+  showRawParameters: boolean;
+  showThinking: boolean;
+  autoScrollToBottom: boolean;
+  sendByCtrlEnter: boolean;
+
+  // External updates
+  externalMessageUpdate: any;
+
+  // Panel-specific props (for split view)
   panelId?: string;
-  processingSessions?: any[];
-  selectedProject?: any;
-  selectedSession?: any;
-  sendByCtrlEnter?: any;
-  sendMessage?: any;
-  showRawParameters?: boolean;
-  showThinking?: boolean;
-  ws?: any[];
+  isFocused?: boolean;
 }
 
 import ClaudeStatus from '../../../components/ClaudeStatus';

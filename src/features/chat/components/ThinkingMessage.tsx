@@ -8,13 +8,15 @@ import type { Message } from '../../../types/domain';
 
 interface ThinkingMessageProps {
   message?: Message;
+  provider?: string;
 }
 
 /**
  * ThinkingMessage component - Renders thinking/reasoning content in a collapsible format
+ * Matches v1-baseline styling for consistency
  * @component
  */
-const ThinkingMessage: React.FC<ThinkingMessageProps> = ({  message  }: ThinkingMessageProps) => {
+const ThinkingMessage: React.FC<ThinkingMessageProps> = ({  message, provider  }: ThinkingMessageProps) => {
   return (
     <div className="text-sm text-gray-700 dark:text-gray-300">
       <details className="group">

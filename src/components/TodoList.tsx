@@ -2,12 +2,7 @@ import React from 'react';
 import { Badge } from './ui/badge';
 import { CheckCircle2, Clock, Circle } from 'lucide-react';
 
-interface TodoListProps {
-  isResult?: boolean;
-  todos?: any[];
-}
-
-const TodoList: React.FC<TodoListProps> = ({   todos, isResult = false   }) => {
+const TodoList = ({ todos, isResult = false }) => {
   if (!todos || !Array.isArray(todos)) {
     return null;
   }
@@ -55,7 +50,7 @@ const TodoList: React.FC<TodoListProps> = ({   todos, isResult = false   }) => {
           Todo List ({todos.length} {todos.length === 1 ? 'item' : 'items'})
         </div>
       )}
-      
+
       {todos.map((todo, index) => (
         <div
           key={todo.id || `todo-${index}`}
@@ -64,20 +59,22 @@ const TodoList: React.FC<TodoListProps> = ({   todos, isResult = false   }) => {
           <div className="flex-shrink-0 mt-0.5">
             {getStatusIcon(todo.status)}
           </div>
-          
+
           <div className="flex-1 min-w-0">
             <div className="flex items-start justify-between gap-2 mb-2">
               <p className={`text-sm font-medium ${todo.status === 'completed' ? 'line-through text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-gray-100'}`}>
                 {todo.content}
               </p>
-              
+
               <div className="flex gap-1 flex-shrink-0">
-                <Badge
-                  variant="outline"
-                  className={`text-xs px-2 py-0.5 ${getPriorityColor(todo.priority)}`}
-                >
-                  {todo.priority}
-                </Badge>
+                {todo.priority && (
+                  <Badge
+                    variant="outline"
+                    className={`text-xs px-2 py-0.5 ${getPriorityColor(todo.priority)}`}
+                  >
+                    {todo.priority}
+                  </Badge>
+                )}
                 <Badge
                   variant="outline"
                   className={`text-xs px-2 py-0.5 ${getStatusColor(todo.status)}`}

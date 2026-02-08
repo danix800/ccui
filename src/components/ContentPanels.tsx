@@ -12,46 +12,62 @@ import TaskList from '../features/taskmaster/components/TaskList';
 import type { Message, Project, Session, Task } from '../types/domain';
 
 interface ContentPanelsProps {
-  // Task-related props
-  tasks?: any[];
-  activeTab?: any;
-  autoExpandTools?: any[];
-  autoScrollToBottom?: any;
-  currentProject?: any;
-  existingPRDs?: any[];
-  externalMessageUpdate?: any;
-  externalProjectSelect?: any;
-  externalSessionSelect?: any;
-  handleFileOpen?: any;
-  handleRefreshPRDs?: any[];
-  handleShowPRDEditor?: any;
-  handleTaskClick?: any;
-  isMobile?: boolean;
-  isSplitEnabled?: boolean;
-  messages?: Message[];
-  onExternalSelectHandled?: () => void;
-  onInputFocusChange?: () => void;
-  onNavigateToSession?: () => void;
-  onReplaceTemporarySession?: () => void;
-  onSessionActive?: () => void;
-  onSessionInactive?: () => void;
-  onSessionNotProcessing?: () => void;
-  onSessionProcessing?: () => void;
-  onShowSettings?: () => void;
-  onSplitChange?: () => void;
-  processingSessions?: any[];
-  projects?: Project[];
-  refreshTasks?: any[];
-  selectedProject?: any;
-  selectedSession?: any;
-  sendByCtrlEnter?: any;
-  sendMessage?: any;
-  setActiveTab?: any;
+  // Core props
+  activeTab: string;
   shouldShowTasksTab?: boolean;
-  showRawParameters?: boolean;
-  showThinking?: boolean;
-  tasksEnabled?: any;
-  ws?: any[];
+  projects: Project[];
+  selectedProject: Project | null;
+  selectedSession: Session | null;
+  ws: WebSocket | null;
+  sendMessage: (message: any) => void;
+  messages: Message[];
+  isMobile: boolean;
+  isSplitEnabled: boolean;
+
+  // File handling
+  handleFileOpen: (filePath: string, diffInfo?: any, imageList?: any) => void;
+
+  // Input focus
+  onInputFocusChange: (focused: boolean) => void;
+
+  // Session Protection Props - properly typed to match MainContent
+  onSessionActive: (sessionId: string) => void;
+  onSessionInactive: (sessionId: string) => void;
+  onSessionProcessing: (sessionId: string) => void;
+  onSessionNotProcessing: (sessionId: string) => void;
+  processingSessions: Set<string>;
+  onReplaceTemporarySession: (tempId: string, realId: string) => void;
+
+  // Navigation and settings
+  onNavigateToSession: (sessionId: string) => void;
+  onShowSettings: () => void;
+
+  // Chat settings
+  autoExpandTools: boolean;
+  showRawParameters: boolean;
+  showThinking: boolean;
+  autoScrollToBottom: boolean;
+  sendByCtrlEnter: boolean;
+
+  // External updates
+  externalMessageUpdate: any;
+
+  // Split view
+  onSplitChange: (enabled: boolean) => void;
+  externalProjectSelect: Project | null;
+  externalSessionSelect: Session | null;
+  onExternalSelectHandled: () => void;
+
+  // Tasks
+  tasksEnabled: boolean;
+  setActiveTab: (tab: string) => void;
+  tasks?: any[];
+  handleTaskClick?: (task: any) => void;
+  currentProject?: Project;
+  refreshTasks?: () => void;
+  handleShowPRDEditor?: () => void;
+  existingPRDs?: any[];
+  handleRefreshPRDs?: () => void;
 }
 
 const ContentPanels: React.FC<ContentPanelsProps> = ({ 
