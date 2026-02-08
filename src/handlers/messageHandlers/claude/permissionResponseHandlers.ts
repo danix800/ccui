@@ -1,9 +1,41 @@
 /**
  * Claude permission response handlers
- * Handles permission approved/denied/timeout message types from WebSocket
+ * Handles permission approved/denied/timeout/cancelled message types from WebSocket
  */
 
-export function handleClaudePermissionApproved(latestMessage, deps) {
+interface WebSocketMessage {
+  sessionId?: string;
+  type: string;
+  data?: any;
+  requestId?: string;
+  toolName?: string;
+  input?: Record<string, any>;
+  decision?: string;
+  [key: string]: any;
+}
+
+interface Message {
+  type: 'assistant' | 'user' | 'error' | 'tool-permission';
+  content: string;
+  timestamp: Date;
+  requestId?: string;
+  status?: string;
+  autoReason?: string;
+  [key: string]: any;
+}
+
+interface PermissionRequest {
+  requestId: string;
+  [key: string]: any;
+}
+
+interface PermissionResponseHandlerDeps {
+  setChatMessages: React.Dispatch<React.SetStateAction<Message[]>>;
+  setPendingPermissionRequests: React.Dispatch<React.SetStateAction<PermissionRequest[]>>;
+  setIsLoading?: (loading: boolean) => void;
+}
+
+export function handleClaudePermissionApproved(latestMessage: WebSocketMessage, deps: PermissionResponseHandlerDeps): void {
   const { setChatMessages, setPendingPermissionRequests } = deps;
 
   console.log('[DEBUG] Permission approved:', latestMessage.requestId);
@@ -20,7 +52,7 @@ export function handleClaudePermissionApproved(latestMessage, deps) {
   );
 }
 
-export function handleClaudePermissionDenied(latestMessage, deps) {
+export function handleClaudePermissionDenied(latestMessage: WebSocketMessage, deps: PermissionResponseHandlerDeps): void {
   const { setChatMessages, setPendingPermissionRequests, setIsLoading } = deps;
 
   console.log('[DEBUG] Permission denied:', latestMessage.requestId);
@@ -36,10 +68,12 @@ export function handleClaudePermissionDenied(latestMessage, deps) {
     prev.filter(req => req.requestId !== latestMessage.requestId)
   );
 
-  setIsLoading(false);
+  if (setIsLoading) {
+    setIsLoading(false);
+  }
 }
 
-export function handleClaudePermissionTimeoutFallback(latestMessage, deps) {
+export function handleClaudePermissionTimeoutFallback(latestMessage: WebSocketMessage, deps: PermissionResponseHandlerDeps): void {
   const { setChatMessages, setIsLoading } = deps;
 
   console.log('[DEBUG] Permission timeout fallback - using auto-allowed decision');
@@ -57,12 +91,12 @@ export function handleClaudePermissionTimeoutFallback(latestMessage, deps) {
     return msg;
   }));
 
-  if (decision === 'denied') {
+  if (decision === 'denied' && setIsLoading) {
     setIsLoading(false);
   }
 }
 
-export function handleClaudePermissionCancelled(latestMessage, deps) {
+export function handleClaudePermissionCancelled(latestMessage: WebSocketMessage, deps: PermissionResponseHandlerDeps): void {
   const { setChatMessages, setPendingPermissionRequests, setIsLoading } = deps;
 
   console.log('[DEBUG] Permission cancelled:', latestMessage.requestId);
@@ -78,5 +112,7 @@ export function handleClaudePermissionCancelled(latestMessage, deps) {
     prev.filter(req => req.requestId !== latestMessage.requestId)
   );
 
-  setIsLoading(false);
+  if (setIsLoading) {
+    setIsLoading(false);
+  }
 }

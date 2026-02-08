@@ -1,6 +1,80 @@
 import { useCallback } from 'react';
 import { authenticatedFetch } from '../../../../utils/api';
 
+interface Project {
+  name: string;
+  fullPath?: string;
+  path: string;
+}
+
+interface Session {
+  id: string;
+}
+
+interface ThinkingMode {
+  id: string;
+  prefix?: string;
+}
+
+interface ChatMessage {
+  type: 'user' | 'error';
+  content: string;
+  images?: Array<{ url: string; filename: string }>;
+  timestamp: Date;
+}
+
+interface ToolsSettings {
+  allowedTools: string[];
+  disallowedTools: string[];
+  skipPermissions: boolean;
+}
+
+interface PendingViewSession {
+  sessionId: string | null;
+  startedAt: number;
+}
+
+interface SafeLocalStorage {
+  getItem: (key: string) => string | null;
+}
+
+interface SendMessageOptions {
+  type: 'cursor-command' | 'codex-command' | 'claude-command';
+  command: string;
+  sessionId?: string;
+  options?: any;
+}
+
+interface UseMessageSubmitParams {
+  selectedProject: Project | null;
+  selectedSession: Session | null;
+  currentSessionId: string | null;
+  provider: string;
+  thinkingModes: ThinkingMode[];
+  thinkingMode: string;
+  setChatMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
+  scrollToBottom: () => void;
+  onSessionActive?: (sessionId: string) => void;
+  sendMessage: (options: SendMessageOptions) => void;
+  cursorModel: string;
+  codexModel: string;
+  claudeModel: string;
+  permissionMode: string;
+  setInput: React.Dispatch<React.SetStateAction<string>>;
+  setIsLoading: React.Dispatch<React.SetStateAction<boolean>>;
+  setIsTextareaExpanded: React.Dispatch<React.SetStateAction<boolean>>;
+  setThinkingMode: React.Dispatch<React.SetStateAction<string>>;
+  pendingViewSessionRef: React.MutableRefObject<PendingViewSession | null>;
+  safeLocalStorage: SafeLocalStorage;
+  clearImages: () => void;
+  setFileMentions: React.Dispatch<React.SetStateAction<string[]>>;
+  textareaRef: React.RefObject<HTMLTextAreaElement>;
+}
+
+interface UseMessageSubmitReturn {
+  handleSubmit: (e: React.FormEvent | React.KeyboardEvent, input: string, attachedImages: File[]) => Promise<boolean>;
+}
+
 /**
  * Hook for handling message submission logic
  */
@@ -28,8 +102,12 @@ export function useMessageSubmit({
   clearImages,
   setFileMentions,
   textareaRef,
-}) {
-  const handleSubmit = useCallback(async (e, input, attachedImages) => {
+}: UseMessageSubmitParams): UseMessageSubmitReturn {
+  const handleSubmit = useCallback(async (
+    e: React.FormEvent | React.KeyboardEvent,
+    input: string,
+    attachedImages: File[]
+  ): Promise<boolean> => {
     e.preventDefault();
     if (!input.trim() || !selectedProject) return false;
 
@@ -41,7 +119,7 @@ export function useMessageSubmit({
     }
 
     // Upload images first if any
-    let uploadedImages = [];
+    let uploadedImages: Array<{ url: string; filename: string }> = [];
     if (attachedImages.length > 0) {
       const formData = new FormData();
       attachedImages.forEach(file => {
@@ -65,14 +143,14 @@ export function useMessageSubmit({
         console.error('Image upload failed:', error);
         setChatMessages(prev => [...prev, {
           type: 'error',
-          content: `Failed to upload images: ${error.message}`,
+          content: `Failed to upload images: ${error instanceof Error ? error.message : 'Unknown error'}`,
           timestamp: new Date()
         }]);
         return false;
       }
     }
 
-    const userMessage = {
+    const userMessage: ChatMessage = {
       type: 'user',
       content: input,
       images: uploadedImages,
@@ -93,7 +171,7 @@ export function useMessageSubmit({
       onSessionActive(sessionToActivate);
     }
 
-    const getToolsSettings = () => {
+    const getToolsSettings = (): ToolsSettings => {
       try {
         const settingsKey = provider === 'cursor' ? 'cursor-tools-settings' : provider === 'codex' ? 'codex-settings' : 'claude-settings';
         const savedSettings = safeLocalStorage.getItem(settingsKey);

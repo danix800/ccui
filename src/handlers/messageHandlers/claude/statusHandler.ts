@@ -3,7 +3,25 @@
  * Handles claude-status message type from WebSocket
  */
 
-export function handleClaudeStatus(latestMessage, deps) {
+interface WebSocketMessage {
+  sessionId?: string;
+  type: string;
+  data?: StatusData;
+  [key: string]: any;
+}
+
+interface StatusData {
+  status?: string;
+  message?: string;
+  [key: string]: any;
+}
+
+interface StatusHandlerDeps {
+  setStreamingMessage: (message: string) => void;
+  setStreamingThinking: (thinking: string) => void;
+}
+
+export function handleClaudeStatus(latestMessage: WebSocketMessage, deps: StatusHandlerDeps): void {
   const { setStreamingMessage, setStreamingThinking } = deps;
 
   const statusData = latestMessage.data;

@@ -1,5 +1,5 @@
 // Common tool patterns for Claude
-export const commonClaudeTools = [
+export const commonClaudeTools: readonly string[] = [
   'Bash(git log:*)',
   'Bash(git diff:*)',
   'Bash(git status:*)',
@@ -14,10 +14,10 @@ export const commonClaudeTools = [
   'TodoRead',
   'WebFetch',
   'WebSearch'
-];
+] as const;
 
 // Common shell commands for Cursor
-export const commonCursorCommands = [
+export const commonCursorCommands: readonly string[] = [
   'Shell(ls)',
   'Shell(mkdir)',
   'Shell(cd)',
@@ -30,4 +30,4 @@ export const commonCursorCommands = [
   'Shell(npm run)',
   'Shell(python)',
   'Shell(node)'
-];
+] as const;

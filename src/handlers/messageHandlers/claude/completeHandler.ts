@@ -3,7 +3,42 @@
  * Handles claude-complete message type from WebSocket
  */
 
-export function handleClaudeComplete(latestMessage, deps) {
+import { MutableRefObject } from 'react';
+
+interface WebSocketMessage {
+  sessionId?: string;
+  type: string;
+  data?: any;
+  [key: string]: any;
+}
+
+interface Message {
+  type: 'assistant' | 'user' | 'error' | 'tool-permission';
+  content: string;
+  timestamp: Date;
+  isStreaming?: boolean;
+  isToolUse?: boolean;
+  [key: string]: any;
+}
+
+interface PermissionRequest {
+  sessionId: string;
+  requestId: string;
+  [key: string]: any;
+}
+
+interface CompleteHandlerDeps {
+  setIsLoading: (loading: boolean) => void;
+  setCanAbortSession: (canAbort: boolean) => void;
+  currentSessionId: string | null;
+  streamBufferRef: MutableRefObject<string>;
+  streamTimerRef: MutableRefObject<NodeJS.Timeout | null>;
+  setChatMessages: React.Dispatch<React.SetStateAction<Message[]>>;
+  setPendingPermissionRequests: React.Dispatch<React.SetStateAction<PermissionRequest[]>>;
+  setClaudeStatus?: (status: any) => void;
+}
+
+export function handleClaudeComplete(latestMessage: WebSocketMessage, deps: CompleteHandlerDeps): void {
   const {
     setIsLoading,
     setCanAbortSession,

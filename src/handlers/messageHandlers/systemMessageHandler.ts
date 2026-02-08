@@ -3,7 +3,9 @@
  * Handles system message types (user-message, session-created, token-budget, projects_updated)
  */
 
-export function handleSystemMessages(latestMessage, deps) {
+import { SystemMessage, MessageHandlerDeps, ChatMessage, PermissionRequest, TokenBudget } from '../../types/messageHandlers';
+
+export function handleSystemMessages(latestMessage: SystemMessage, deps: MessageHandlerDeps): void {
   const {
     setChatMessages,
     setIsLoading,
@@ -38,25 +40,25 @@ export function handleSystemMessages(latestMessage, deps) {
   }
 }
 
-function handleUserMessage(latestMessage, deps) {
+function handleUserMessage(latestMessage: SystemMessage, deps: MessageHandlerDeps): void {
   const { setChatMessages, setIsLoading, setCanAbortSession, activeViewSessionId } = deps;
 
   // User message broadcast from another panel/window
   // Add to chatMessages if it's for this session
   if (latestMessage.sessionId === activeViewSessionId && latestMessage.content) {
-    setChatMessages(prev => {
+    setChatMessages((prev: ChatMessage[]) => {
       // Check if this message already exists (avoid duplicates)
       const exists = prev.some(msg =>
         msg.type === 'user' &&
         msg.content === latestMessage.content &&
-        Math.abs(new Date(msg.timestamp).getTime() - latestMessage.timestamp) < 5000
+        Math.abs(new Date(msg.timestamp).getTime() - (latestMessage.timestamp || 0)) < 5000
       );
       if (exists) return prev;
 
       return [...prev, {
         type: 'user',
         content: latestMessage.content,
-        timestamp: new Date(latestMessage.timestamp)
+        timestamp: new Date(latestMessage.timestamp || Date.now())
       }];
     });
 
@@ -66,7 +68,7 @@ function handleUserMessage(latestMessage, deps) {
   }
 }
 
-function handleSessionCreated(latestMessage, deps) {
+function handleSessionCreated(latestMessage: SystemMessage, deps: MessageHandlerDeps): void {
   const {
     setCurrentSessionId,
     setIsSystemSessionChange,
@@ -99,7 +101,7 @@ function handleSessionCreated(latestMessage, deps) {
 
     // Attach the real session ID to any pending permission requests so they
     // do not disappear during the "new-session -> real-session" transition.
-    setPendingPermissionRequests(prev => prev.map(req => (
+    setPendingPermissionRequests((prev: PermissionRequest[]) => prev.map(req => (
       req.sessionId ? req : { ...req, sessionId: latestMessage.sessionId }
     )));
 
@@ -110,16 +112,16 @@ function handleSessionCreated(latestMessage, deps) {
   }
 }
 
-function handleTokenBudget(latestMessage, deps) {
+function handleTokenBudget(latestMessage: SystemMessage, deps: MessageHandlerDeps): void {
   const { setTokenBudget } = deps;
 
   // Use token budget from WebSocket for active sessions
   if (latestMessage.data) {
-    setTokenBudget(latestMessage.data);
+    setTokenBudget(latestMessage.data as TokenBudget);
   }
 }
 
-function handleProjectsUpdated(latestMessage, deps) {
+function handleProjectsUpdated(latestMessage: SystemMessage, deps: MessageHandlerDeps): void {
   const {
     onProjectsUpdated,
     currentSessionId,
@@ -156,7 +158,7 @@ function handleProjectsUpdated(latestMessage, deps) {
 
       if (latestMessage.data.messageCount && latestMessage.data.messageCount > currentMessageCount) {
         // We have new messages, reload from the provider
-        const reloadMessages = async () => {
+        const reloadMessages = async (): Promise<void> => {
           try {
             if (provider === 'claude') {
               await loadSessionMessages(latestMessage.data.sessionId, true);

@@ -3,7 +3,35 @@
  * Handles claude-error message type from WebSocket
  */
 
-export function handleClaudeError(latestMessage, deps) {
+interface WebSocketMessage {
+  sessionId?: string;
+  type: string;
+  data?: string;
+  [key: string]: any;
+}
+
+interface Message {
+  type: 'assistant' | 'user' | 'error' | 'tool-permission';
+  content: string;
+  timestamp: Date;
+  [key: string]: any;
+}
+
+interface PermissionRequest {
+  sessionId: string;
+  requestId: string;
+  [key: string]: any;
+}
+
+interface ErrorHandlerDeps {
+  setIsLoading: (loading: boolean) => void;
+  setCanAbortSession: (canAbort: boolean) => void;
+  setChatMessages: React.Dispatch<React.SetStateAction<Message[]>>;
+  setPendingPermissionRequests: React.Dispatch<React.SetStateAction<PermissionRequest[]>>;
+  setClaudeStatus?: (status: any) => void;
+}
+
+export function handleClaudeError(latestMessage: WebSocketMessage, deps: ErrorHandlerDeps): void {
   const { setIsLoading, setCanAbortSession, setChatMessages, setPendingPermissionRequests, setClaudeStatus } = deps;
 
   setIsLoading(false);

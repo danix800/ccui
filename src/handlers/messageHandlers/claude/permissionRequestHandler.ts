@@ -3,7 +3,55 @@
  * Handles claude-permission-request message type from WebSocket
  */
 
-export function handleClaudePermissionRequest(latestMessage, deps) {
+interface WebSocketMessage {
+  sessionId?: string;
+  type: string;
+  data?: any;
+  requestId?: string;
+  toolName?: string;
+  input?: Record<string, any>;
+  context?: string;
+  viewSessionId?: string;
+  [key: string]: any;
+}
+
+interface Message {
+  type: 'assistant' | 'user' | 'error' | 'tool-permission';
+  content: string;
+  timestamp: Date;
+  requestId?: string;
+  toolName?: string;
+  input?: Record<string, any>;
+  context?: string;
+  [key: string]: any;
+}
+
+interface PermissionRequest {
+  requestId: string;
+  toolName: string;
+  input?: Record<string, any>;
+  context?: string;
+  sessionId: string | null;
+  receivedAt: Date;
+}
+
+interface Session {
+  id: string;
+  [key: string]: any;
+}
+
+interface PermissionRequestHandlerDeps {
+  setPendingPermissionRequests: React.Dispatch<React.SetStateAction<PermissionRequest[]>>;
+  setIsLoading: (loading: boolean) => void;
+  setCanAbortSession: (canAbort: boolean) => void;
+  setChatMessages: React.Dispatch<React.SetStateAction<Message[]>>;
+  setShowPermissionBanner: (show: boolean) => void;
+  provider: string;
+  selectedSession: Session | null;
+  currentSessionId: string | null;
+}
+
+export function handleClaudePermissionRequest(latestMessage: WebSocketMessage, deps: PermissionRequestHandlerDeps): void {
   const {
     setPendingPermissionRequests,
     setIsLoading,

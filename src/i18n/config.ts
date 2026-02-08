@@ -32,7 +32,7 @@ import zhCodeEditor from './locales/zh-CN/codeEditor.json';
 import { languages } from './languages.js';
 
 // Get saved language preference from localStorage
-const getSavedLanguage = () => {
+const getSavedLanguage = (): string => {
   try {
     const saved = localStorage.getItem('userLanguage');
     // Validate that the saved language is supported
@@ -118,7 +118,7 @@ i18n
   });
 
 // Save language preference when it changes
-i18n.on('languageChanged', (lng) => {
+i18n.on('languageChanged', (lng: string) => {
   try {
     localStorage.setItem('userLanguage', lng);
   } catch (error) {

@@ -3,7 +3,9 @@
  * Handles all codex-* message types from WebSocket
  */
 
-export function handleCodexMessages(latestMessage, deps) {
+import { CodexMessage, MessageHandlerDeps, ChatMessage } from '../../types/messageHandlers';
+
+export function handleCodexMessages(latestMessage: CodexMessage, deps: MessageHandlerDeps): void {
   const {
     setChatMessages,
     setIsLoading,
@@ -34,7 +36,7 @@ export function handleCodexMessages(latestMessage, deps) {
   }
 }
 
-function handleCodexResponse(latestMessage, deps) {
+function handleCodexResponse(latestMessage: CodexMessage, deps: MessageHandlerDeps): void {
   const { setChatMessages, setIsLoading, decodeHtmlEntities } = deps;
 
   const codexData = latestMessage.data;
@@ -46,7 +48,7 @@ function handleCodexResponse(latestMessage, deps) {
       case 'agent_message':
         if (codexData.message?.content?.trim()) {
           const content = decodeHtmlEntities(codexData.message.content);
-          setChatMessages(prev => [...prev, {
+          setChatMessages((prev: ChatMessage[]) => [...prev, {
             type: 'assistant',
             content: content,
             timestamp: new Date()
@@ -57,7 +59,7 @@ function handleCodexResponse(latestMessage, deps) {
       case 'reasoning':
         if (codexData.message?.content?.trim()) {
           const content = decodeHtmlEntities(codexData.message.content);
-          setChatMessages(prev => [...prev, {
+          setChatMessages((prev: ChatMessage[]) => [...prev, {
             type: 'assistant',
             content: content,
             timestamp: new Date(),
@@ -68,7 +70,7 @@ function handleCodexResponse(latestMessage, deps) {
 
       case 'command_execution':
         if (codexData.command) {
-          setChatMessages(prev => [...prev, {
+          setChatMessages((prev: ChatMessage[]) => [...prev, {
             type: 'assistant',
             content: '',
             timestamp: new Date(),
@@ -82,11 +84,11 @@ function handleCodexResponse(latestMessage, deps) {
         break;
 
       case 'file_change':
-        if (codexData.changes?.length > 0) {
+        if (codexData.changes?.length && codexData.changes.length > 0) {
           const changesList = codexData.changes
             .map(c => `${c.kind}: ${c.path}`)
             .join('\n');
-          setChatMessages(prev => [...prev, {
+          setChatMessages((prev: ChatMessage[]) => [...prev, {
             type: 'assistant',
             content: '',
             timestamp: new Date(),
@@ -99,7 +101,7 @@ function handleCodexResponse(latestMessage, deps) {
         break;
 
       case 'mcp_tool_call':
-        setChatMessages(prev => [...prev, {
+        setChatMessages((prev: ChatMessage[]) => [...prev, {
           type: 'assistant',
           content: '',
           timestamp: new Date(),
@@ -114,7 +116,7 @@ function handleCodexResponse(latestMessage, deps) {
 
       case 'error':
         if (codexData.message?.content) {
-          setChatMessages(prev => [...prev, {
+          setChatMessages((prev: ChatMessage[]) => [...prev, {
             type: 'error',
             content: codexData.message.content,
             timestamp: new Date()
@@ -135,7 +137,7 @@ function handleCodexResponse(latestMessage, deps) {
   // Handle turn failed
   if (codexData.type === 'turn_failed') {
     setIsLoading(false);
-    setChatMessages(prev => [...prev, {
+    setChatMessages((prev: ChatMessage[]) => [...prev, {
       type: 'error',
       content: codexData.error?.message || 'Turn failed',
       timestamp: new Date()
@@ -143,7 +145,7 @@ function handleCodexResponse(latestMessage, deps) {
   }
 }
 
-function handleCodexComplete(latestMessage, deps) {
+function handleCodexComplete(latestMessage: CodexMessage, deps: MessageHandlerDeps): void {
   const {
     setIsLoading,
     setCanAbortSession,
@@ -196,14 +198,14 @@ function handleCodexComplete(latestMessage, deps) {
   }
 }
 
-function handleCodexError(latestMessage, deps) {
+function handleCodexError(latestMessage: CodexMessage, deps: MessageHandlerDeps): void {
   const { setIsLoading, setCanAbortSession, setClaudeStatus, setChatMessages } = deps;
 
   setIsLoading(false);
   setCanAbortSession(false);
   setClaudeStatus(null);
 
-  setChatMessages(prev => [...prev, {
+  setChatMessages((prev: ChatMessage[]) => [...prev, {
     type: 'error',
     content: latestMessage.error || 'An error occurred with Codex',
     timestamp: new Date()

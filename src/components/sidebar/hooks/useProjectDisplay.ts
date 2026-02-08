@@ -3,12 +3,26 @@ import { useMemo } from 'react';
 // AI Master project path marker
 const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
 
+// Type definitions
+interface Project {
+  path?: string;
+  projectPath?: string;
+  fullPath?: string;
+  displayName?: string;
+  isVirtual?: boolean;
+}
+
+interface ProjectDisplay {
+  isAIMaster: boolean;
+  displayName: string;
+}
+
+type TranslationFunction = (key: string, params?: Record<string, any>) => string;
+
 /**
  * Check if project is AI Master
- * @param {Object} project - The project object
- * @returns {boolean} Whether the project is an AI Master project
  */
-export const isAIMasterProject = (project) => {
+export const isAIMasterProject = (project: Project): boolean => {
   const path = project.path || project.projectPath || project.fullPath || '';
   if (path.includes(AI_MASTER_PATH_MARKER)) return true;
   if (project.isVirtual && project.displayName === 'AI Master') return true;
@@ -17,12 +31,8 @@ export const isAIMasterProject = (project) => {
 
 /**
  * Format time ago helper
- * @param {string} dateString - Date string to format
- * @param {number} currentTime - Current timestamp
- * @param {Function} t - Translation function
- * @returns {string} Formatted time ago string
  */
-export const formatTimeAgo = (dateString, currentTime, t) => {
+export const formatTimeAgo = (dateString: string, currentTime: number, t?: TranslationFunction): string => {
   const date = new Date(dateString);
   const now = currentTime;
 
@@ -30,7 +40,7 @@ export const formatTimeAgo = (dateString, currentTime, t) => {
     return t ? t('status.unknown') : 'Unknown';
   }
 
-  const diffInMs = now - date;
+  const diffInMs = now - date.getTime();
   const diffInSeconds = Math.floor(diffInMs / 1000);
   const diffInMinutes = Math.floor(diffInMs / (1000 * 60));
   const diffInHours = Math.floor(diffInMs / (1000 * 60 * 60));
@@ -48,13 +58,11 @@ export const formatTimeAgo = (dateString, currentTime, t) => {
 
 /**
  * Custom hook for project display utilities
- * @param {Object} project - The project object
- * @returns {Object} Project display utilities
  */
-export const useProjectDisplay = (project) => {
+export const useProjectDisplay = (project: Project): ProjectDisplay => {
   const isAIMaster = useMemo(() => isAIMasterProject(project), [project]);
   const displayName = useMemo(() =>
-    isAIMaster ? 'AI Master' : project.displayName,
+    isAIMaster ? 'AI Master' : (project.displayName || ''),
     [isAIMaster, project.displayName]
   );
 

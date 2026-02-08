@@ -3,7 +3,31 @@
  * Handles claude-output message type from WebSocket
  */
 
-export function handleClaudeOutput(latestMessage, deps) {
+import { MutableRefObject } from 'react';
+
+interface WebSocketMessage {
+  sessionId?: string;
+  type: string;
+  data?: string | any;
+  [key: string]: any;
+}
+
+interface Message {
+  type: 'assistant' | 'user' | 'error' | 'tool-permission';
+  content: string;
+  timestamp: Date;
+  isStreaming?: boolean;
+  isToolUse?: boolean;
+  [key: string]: any;
+}
+
+interface OutputHandlerDeps {
+  setChatMessages: React.Dispatch<React.SetStateAction<Message[]>>;
+  streamBufferRef: MutableRefObject<string>;
+  streamTimerRef: MutableRefObject<NodeJS.Timeout | null>;
+}
+
+export function handleClaudeOutput(latestMessage: WebSocketMessage, deps: OutputHandlerDeps): void {
   const { setChatMessages, streamBufferRef, streamTimerRef } = deps;
 
   const cleaned = String(latestMessage.data || '');

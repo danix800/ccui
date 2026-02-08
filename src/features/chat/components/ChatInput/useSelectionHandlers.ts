@@ -1,5 +1,33 @@
 import { useCallback } from 'react';
 
+interface FileItem {
+  path: string;
+}
+
+interface Command {
+  name: string;
+}
+
+interface UseSelectionHandlersParams {
+  input: string;
+  atSymbolPosition: number;
+  slashPosition: number;
+  cursorPosition: number;
+  setInput: React.Dispatch<React.SetStateAction<string>>;
+  setCursorPosition: React.Dispatch<React.SetStateAction<number>>;
+  setFileMentions: React.Dispatch<React.SetStateAction<string[]>>;
+  setShowFileDropdown: React.Dispatch<React.SetStateAction<boolean>>;
+  setAtSymbolPosition: React.Dispatch<React.SetStateAction<number>>;
+  resetCommandMenu: () => void;
+  updateCommandStats: (commandName: string) => void;
+  textareaRef: React.RefObject<HTMLTextAreaElement>;
+}
+
+interface UseSelectionHandlersReturn {
+  selectFile: (file: FileItem) => void;
+  selectCommand: (command: Command) => void;
+}
+
 /**
  * Hook for handling file and command selection in chat input
  */
@@ -16,8 +44,8 @@ export function useSelectionHandlers({
   resetCommandMenu,
   updateCommandStats,
   textareaRef,
-}) {
-  const selectFile = useCallback((file) => {
+}: UseSelectionHandlersParams): UseSelectionHandlersReturn {
+  const selectFile = useCallback((file: FileItem) => {
     const textBeforeAt = input.slice(0, atSymbolPosition);
     const textAfterAtQuery = input.slice(atSymbolPosition);
     const spaceIndex = textAfterAtQuery.indexOf(' ');
@@ -44,7 +72,7 @@ export function useSelectionHandlers({
     }
   }, [input, atSymbolPosition, setInput, setCursorPosition, setFileMentions, setShowFileDropdown, setAtSymbolPosition, textareaRef]);
 
-  const selectCommand = useCallback((command) => {
+  const selectCommand = useCallback((command: Command) => {
     const beforeSlash = input.slice(0, slashPosition);
     const afterCommand = input.slice(cursorPosition);
     const newInput = beforeSlash + '/' + command.name + ' ' + afterCommand;

@@ -1,5 +1,41 @@
 import { useCallback } from 'react';
 
+interface Command {
+  name: string;
+}
+
+interface FileItem {
+  path: string;
+}
+
+interface Session {
+  id: string;
+}
+
+interface UseKeyboardHandlersParams {
+  showCommandMenu: boolean;
+  filteredCommands: Command[];
+  selectedCommandIndex: number;
+  handleCommandKeyDown: (e: React.KeyboardEvent) => boolean;
+  selectCommand: (command: Command) => void;
+  showFileDropdown: boolean;
+  filteredFiles: FileItem[];
+  selectedFileIndex: number;
+  setSelectedFileIndex: React.Dispatch<React.SetStateAction<number>>;
+  selectFile: (file: FileItem) => void;
+  setShowFileDropdown: React.Dispatch<React.SetStateAction<boolean>>;
+  provider: string;
+  permissionMode: string;
+  setPermissionMode: React.Dispatch<React.SetStateAction<string>>;
+  selectedSession: Session | null;
+  sendByCtrlEnter: boolean;
+  handleSubmit: (e: React.FormEvent | React.KeyboardEvent) => void;
+}
+
+interface UseKeyboardHandlersReturn {
+  handleKeyDown: (e: React.KeyboardEvent) => void;
+}
+
 /**
  * Hook for handling keyboard events in chat input
  */
@@ -21,8 +57,8 @@ export function useKeyboardHandlers({
   selectedSession,
   sendByCtrlEnter,
   handleSubmit,
-}) {
-  const handleKeyDown = useCallback((e) => {
+}: UseKeyboardHandlersParams): UseKeyboardHandlersReturn {
+  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     // Handle command menu navigation
     if (showCommandMenu && filteredCommands.length > 0) {
       if (handleCommandKeyDown(e)) return;
@@ -88,7 +124,7 @@ export function useKeyboardHandlers({
 
     // Handle Enter key
     if (e.key === 'Enter') {
-      if (e.nativeEvent.isComposing) return;
+      if ((e.nativeEvent as KeyboardEvent).isComposing) return;
 
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey) {
         e.preventDefault();

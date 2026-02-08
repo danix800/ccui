@@ -18,12 +18,43 @@ import { handleClaudeError } from './claude/errorHandler';
 import { handleClaudeComplete } from './claude/completeHandler';
 import { handleClaudeStatus } from './claude/statusHandler';
 
+interface WebSocketMessage {
+  sessionId?: string;
+  type: string;
+  data?: any;
+  isSystemInit?: boolean;
+  viewSessionId?: string;
+  [key: string]: any;
+}
+
+interface ClaudeHandlerDeps {
+  // Common interface that includes all properties needed by various Claude handlers
+  activeViewSessionId?: string;
+  setChatMessages: React.Dispatch<React.SetStateAction<any[]>>;
+  setIsLoading: (loading: boolean) => void;
+  setCanAbortSession: (canAbort: boolean) => void;
+  setPendingPermissionRequests: React.Dispatch<React.SetStateAction<any[]>>;
+  setClaudeStatus?: (status: any) => void;
+  setCurrentSessionId: (sessionId: string) => void;
+  setIsSystemSessionChange: (isChange: boolean) => void;
+  currentSessionId: string | null;
+  isSystemSessionChangeRef: React.MutableRefObject<boolean>;
+  onNavigateToSession?: (sessionId: string) => void;
+  decodeHtmlEntities: (text: string) => string;
+  streamBufferRef: React.MutableRefObject<string>;
+  streamTimerRef: React.MutableRefObject<NodeJS.Timeout | null>;
+  setStreamingMessage: (message: string) => void;
+  setStreamingThinking: (thinking: string) => void;
+  setShowPermissionBanner: (show: boolean) => void;
+  provider: string;
+  selectedSession: any;
+  [key: string]: any;
+}
+
 /**
  * Main dispatcher for all claude message types
- * @param {Object} latestMessage - The WebSocket message
- * @param {Object} deps - Dependencies object containing all required handlers and state
  */
-export function handleClaudeMessages(latestMessage, deps) {
+export function handleClaudeMessages(latestMessage: WebSocketMessage, deps: ClaudeHandlerDeps): void {
   const messageData = latestMessage.data;
   const isSystemInitForView = latestMessage.isSystemInit && latestMessage.viewSessionId === deps.activeViewSessionId;
 
@@ -77,4 +108,3 @@ export function handleClaudeMessages(latestMessage, deps) {
       console.warn('Unknown claude message type:', latestMessage.type);
   }
 }
-

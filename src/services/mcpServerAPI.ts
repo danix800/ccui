@@ -1,21 +1,81 @@
 import { authenticatedFetch } from '../utils/api';
 
 /**
+ * MCP Server configuration interface
+ */
+interface McpServerConfig {
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
+  url?: string;
+  headers?: Record<string, string>;
+  timeout?: number;
+}
+
+/**
+ * MCP Server data interface
+ */
+interface McpServer {
+  id: string;
+  name: string;
+  type: string;
+  scope: string;
+  config: McpServerConfig;
+  created: string;
+  updated: string;
+  projectPath?: string;
+}
+
+/**
+ * Server data for creation/updates
+ */
+interface McpServerData {
+  name: string;
+  type: string;
+  scope: string;
+  projectPath?: string;
+  config?: McpServerConfig;
+}
+
+/**
+ * API response wrapper
+ */
+interface ApiResponse<T = any> {
+  success: boolean;
+  error?: string;
+  servers?: T;
+  [key: string]: any;
+}
+
+/**
+ * CLI server format (from Claude CLI)
+ */
+interface CliServer {
+  name: string;
+  type: string;
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
+  url?: string;
+  headers?: Record<string, string>;
+}
+
+/**
  * Service for MCP Server CRUD operations
  * Handles all API calls for managing MCP servers
  */
 class McpServerAPI {
   /**
    * Fetch MCP servers from multiple sources with fallback strategy
-   * @returns {Promise<Array>} Array of MCP server objects
+   * @returns Array of MCP server objects
    */
-  static async fetchServers() {
+  static async fetchServers(): Promise<McpServer[]> {
     try {
       // Try to read directly from config files for complete details
       const configResponse = await authenticatedFetch('/api/mcp/config/read');
 
       if (configResponse.ok) {
-        const configData = await configResponse.json();
+        const configData: ApiResponse<McpServer[]> = await configResponse.json();
         if (configData.success && configData.servers) {
           return configData.servers;
         }
@@ -25,10 +85,10 @@ class McpServerAPI {
       const cliResponse = await authenticatedFetch('/api/mcp/cli/list');
 
       if (cliResponse.ok) {
-        const cliData = await cliResponse.json();
+        const cliData: ApiResponse<CliServer[]> = await cliResponse.json();
         if (cliData.success && cliData.servers) {
           // Convert CLI format to our format
-          const servers = cliData.servers.map(server => ({
+          const servers: McpServer[] = cliData.servers.map((server: CliServer) => ({
             id: server.name,
             name: server.name,
             type: server.type,
@@ -52,7 +112,7 @@ class McpServerAPI {
       const response = await authenticatedFetch('/api/mcp/servers?scope=user');
 
       if (response.ok) {
-        const data = await response.json();
+        const data: ApiResponse<McpServer[]> = await response.json();
         return data.servers || [];
       } else {
         console.error('Failed to fetch MCP servers');
@@ -66,11 +126,11 @@ class McpServerAPI {
 
   /**
    * Save MCP server (create or update)
-   * @param {Object} serverData - Server configuration data
-   * @param {Object|null} editingServer - Existing server being edited (null for new)
-   * @returns {Promise<boolean>} Success status
+   * @param serverData - Server configuration data
+   * @param editingServer - Existing server being edited (null for new)
+   * @returns Success status
    */
-  static async saveServer(serverData, editingServer = null) {
+  static async saveServer(serverData: McpServerData, editingServer: McpServer | null = null): Promise<boolean> {
     try {
       if (editingServer) {
         // For editing, remove old server and add new one
@@ -94,14 +154,14 @@ class McpServerAPI {
       });
 
       if (response.ok) {
-        const result = await response.json();
+        const result: ApiResponse = await response.json();
         if (result.success) {
           return true;
         } else {
           throw new Error(result.error || 'Failed to save server via Claude CLI');
         }
       } else {
-        const error = await response.json();
+        const error: ApiResponse = await response.json();
         throw new Error(error.error || 'Failed to save server');
       }
     } catch (error) {
@@ -112,13 +172,13 @@ class McpServerAPI {
 
   /**
    * Save MCP server from JSON configuration
-   * @param {string} name - Server name
-   * @param {string} jsonConfig - JSON configuration string
-   * @param {string} scope - Server scope
-   * @param {string} projectPath - Project path
-   * @returns {Promise<boolean>} Success status
+   * @param name - Server name
+   * @param jsonConfig - JSON configuration string
+   * @param scope - Server scope
+   * @param projectPath - Project path
+   * @returns Success status
    */
-  static async saveServerFromJson(name, jsonConfig, scope, projectPath) {
+  static async saveServerFromJson(name: string, jsonConfig: string, scope: string, projectPath: string): Promise<boolean> {
     try {
       const response = await authenticatedFetch('/api/mcp/cli/add-json', {
         method: 'POST',
@@ -131,14 +191,14 @@ class McpServerAPI {
       });
 
       if (response.ok) {
-        const result = await response.json();
+        const result: ApiResponse = await response.json();
         if (result.success) {
           return true;
         } else {
           throw new Error(result.error || 'Failed to add server via JSON');
         }
       } else {
-        const error = await response.json();
+        const error: ApiResponse = await response.json();
         throw new Error(error.error || 'Failed to add server');
       }
     } catch (error) {
@@ -149,11 +209,11 @@ class McpServerAPI {
 
   /**
    * Delete MCP server
-   * @param {string} serverId - Server ID to delete
-   * @param {string} scope - Server scope (default: 'user')
-   * @returns {Promise<boolean>} Success status
+   * @param serverId - Server ID to delete
+   * @param scope - Server scope (default: 'user')
+   * @returns Success status
    */
-  static async deleteServer(serverId, scope = 'user') {
+  static async deleteServer(serverId: string, scope: string = 'user'): Promise<boolean> {
     try {
       // Use Claude CLI to remove the server with proper scope
       const response = await authenticatedFetch(`/api/mcp/cli/remove/${serverId}?scope=${scope}`, {
@@ -161,14 +221,14 @@ class McpServerAPI {
       });
 
       if (response.ok) {
-        const result = await response.json();
+        const result: ApiResponse = await response.json();
         if (result.success) {
           return true;
         } else {
           throw new Error(result.error || 'Failed to delete server via Claude CLI');
         }
       } else {
-        const error = await response.json();
+        const error: ApiResponse = await response.json();
         throw new Error(error.error || 'Failed to delete server');
       }
     } catch (error) {
@@ -179,3 +239,4 @@ class McpServerAPI {
 }
 
 export default McpServerAPI;
+export type { McpServer, McpServerData, McpServerConfig };

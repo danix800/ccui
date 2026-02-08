@@ -3,9 +3,69 @@
  * Handles claude-response message type from WebSocket
  */
 
+import { MutableRefObject } from 'react';
 import { formatUsageLimitText } from '../../../utils/messageFormatting';
 
-export function handleClaudeResponse(latestMessage, messageData, isSystemInitForView, deps) {
+interface WebSocketMessage {
+  sessionId?: string;
+  type: string;
+  data?: any;
+  isSystemInit?: boolean;
+  viewSessionId?: string;
+  [key: string]: any;
+}
+
+interface MessageData {
+  type?: string;
+  subtype?: string;
+  session_id?: string;
+  content?: string | ContentBlock[];
+  role?: string;
+  delta?: { text?: string };
+  [key: string]: any;
+}
+
+interface ContentBlock {
+  type: string;
+  text?: string;
+  id?: string;
+  name?: string;
+  input?: Record<string, any>;
+  tool_use_id?: string;
+  content?: string;
+  is_error?: boolean;
+}
+
+interface Message {
+  type: 'assistant' | 'user' | 'error' | 'tool-permission';
+  content: string;
+  timestamp: Date;
+  isStreaming?: boolean;
+  isToolUse?: boolean;
+  toolName?: string;
+  toolInput?: string;
+  toolId?: string;
+  toolResult?: {
+    content: string;
+    isError: boolean;
+    timestamp: Date;
+  } | null;
+  [key: string]: any;
+}
+
+interface ResponseHandlerDeps {
+  setChatMessages: React.Dispatch<React.SetStateAction<Message[]>>;
+  setCurrentSessionId: (sessionId: string) => void;
+  setIsSystemSessionChange: (isChange: boolean) => void;
+  currentSessionId: string | null;
+  isSystemSessionChangeRef: MutableRefObject<boolean>;
+  onNavigateToSession?: (sessionId: string) => void;
+  decodeHtmlEntities: (text: string) => string;
+  streamBufferRef: MutableRefObject<string>;
+  streamTimerRef: MutableRefObject<NodeJS.Timeout | null>;
+}
+
+export function handleClaudeResponse(latestMessage: WebSocketMessage, messageData: MessageData, isSystemInitForView: boolean, deps: ResponseHandlerDeps): void {
   const {
     setChatMessages,
     setCurrentSessionId,
@@ -206,8 +266,8 @@ export function handleClaudeResponse(latestMessage, messageData, isSystemInitFor
             return {
               ...msg,
               toolResult: {
-                content: part.content,
-                isError: part.is_error,
+                content: part.content || '',
+                isError: part.is_error || false,
                 timestamp: new Date()
               }
             };

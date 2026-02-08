@@ -3,7 +3,9 @@
  * Handles all cursor-* message types from WebSocket
  */
 
-export function handleCursorMessages(latestMessage, deps) {
+import { CursorMessage, MessageHandlerDeps, ChatMessage } from '../../types/messageHandlers';
+
+export function handleCursorMessages(latestMessage: CursorMessage, deps: MessageHandlerDeps): void {
   const {
     setChatMessages,
     setIsLoading,
@@ -17,10 +19,11 @@ export function handleCursorMessages(latestMessage, deps) {
     onSessionInactive,
     onSessionNotProcessing,
     streamBufferRef,
-    streamTimerRef
+    streamTimerRef,
+    activeViewSessionId
   } = deps;
 
-  const isSystemInitForView = latestMessage.isSystemInit && latestMessage.viewSessionId === deps.activeViewSessionId;
+  const isSystemInitForView = latestMessage.isSystemInit && latestMessage.viewSessionId === activeViewSessionId;
 
   switch (latestMessage.type) {
     case 'cursor-system':
@@ -50,7 +53,7 @@ export function handleCursorMessages(latestMessage, deps) {
   }
 }
 
-function handleCursorSystem(latestMessage, isSystemInitForView, deps) {
+function handleCursorSystem(latestMessage: CursorMessage, isSystemInitForView: boolean, deps: MessageHandlerDeps): void {
   const {
     setIsSystemSessionChange,
     currentSessionId,
@@ -98,20 +101,20 @@ function handleCursorSystem(latestMessage, isSystemInitForView, deps) {
   }
 }
 
-function handleCursorToolUse(latestMessage, deps) {
+function handleCursorToolUse(latestMessage: CursorMessage, deps: MessageHandlerDeps): void {
   const { setChatMessages } = deps;
 
-  setChatMessages(prev => [...prev, {
+  setChatMessages((prev: ChatMessage[]) => [...prev, {
     type: 'assistant',
     content: `Using tool: ${latestMessage.tool} ${latestMessage.input ? `with ${latestMessage.input}` : ''}`,
     timestamp: new Date(),
     isToolUse: true,
-    toolName: latestMessage.tool,
-    toolInput: latestMessage.input
+    toolName: latestMessage.tool || '',
+    toolInput: latestMessage.input || ''
   }]);
 }
 
-function handleCursorError(latestMessage, deps) {
+function handleCursorError(latestMessage: CursorMessage, deps: MessageHandlerDeps): void {
   const { setIsLoading, setCanAbortSession, setClaudeStatus, setChatMessages } = deps;
 
   setIsLoading(false);
@@ -119,14 +122,14 @@ function handleCursorError(latestMessage, deps) {
   setClaudeStatus(null);
 
   // Show Cursor errors as error messages in chat
-  setChatMessages(prev => [...prev, {
+  setChatMessages((prev: ChatMessage[]) => [...prev, {
     type: 'error',
     content: `Cursor error: ${latestMessage.error || 'Unknown error'}`,
     timestamp: new Date()
   }]);
 }
 
-function handleCursorResult(latestMessage, deps) {
+function handleCursorResult(latestMessage: CursorMessage, deps: MessageHandlerDeps): void {
   const {
     setIsLoading,
     setCanAbortSession,
@@ -174,7 +177,7 @@ function handleCursorResult(latestMessage, deps) {
       const pendingChunk = streamBufferRef.current;
       streamBufferRef.current = '';
 
-      setChatMessages(prev => {
+      setChatMessages((prev: ChatMessage[]) => {
         const updated = [...prev];
         // Try to consolidate into the last streaming assistant message
         const last = updated[updated.length - 1];
@@ -213,7 +216,7 @@ function handleCursorResult(latestMessage, deps) {
   }
 }
 
-function handleCursorOutput(latestMessage, deps) {
+function handleCursorOutput(latestMessage: CursorMessage, deps: MessageHandlerDeps): void {
   const { setChatMessages, streamBufferRef, streamTimerRef } = deps;
 
   try {
@@ -234,7 +237,7 @@ function handleCursorOutput(latestMessage, deps) {
 
           if (!chunk) return;
 
-          setChatMessages(prev => {
+          setChatMessages((prev: ChatMessage[]) => {
             const updated = [...prev];
             const last = updated[updated.length - 1];
 

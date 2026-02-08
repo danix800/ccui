@@ -11,8 +11,8 @@ export { default as DiffViewer } from './components/DiffViewer';
 export { default as FileChangeItem } from './components/FileChangeItem';
 
 // Hooks
-export { default as useGitConfig } from './hooks/useGitConfig.js';
-export { useGitOperations } from './hooks/useGitOperations.js';
-export { useGithubTokens } from './hooks/useGithubTokens.js';
+export { default as useGitConfig } from './hooks/useGitConfig';
+export { useGitOperations } from './hooks/useGitOperations';
+export { useGithubTokens } from './hooks/useGithubTokens';
 
 export const FEATURE_NAME = 'git';
