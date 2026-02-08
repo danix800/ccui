@@ -1,0 +1,68 @@
+import { useState, useCallback } from 'react';
+
+interface AppUIStateReturn {
+  // Tab and UI state
+  activeTab: string;
+  setActiveTab: (tab: string) => void;
+  sidebarOpen: boolean;
+  setSidebarOpen: (open: boolean) => void;
+  isInputFocused: boolean;
+  setIsInputFocused: (focused: boolean) => void;
+
+  // External message updates
+  externalMessageUpdate: number;
+  setExternalMessageUpdate: (update: number | ((prev: number) => number)) => void;
+
+  // External selection state
+  externalProjectSelect: any;
+  setExternalProjectSelect: (project: any) => void;
+  externalSessionSelect: any;
+  setExternalSessionSelect: (session: any) => void;
+  clearExternalSelection: () => void;
+}
+
+/**
+ * Hook for managing App component's local UI state
+ * Handles tab state, sidebar state, input focus, and external selection state
+ */
+export function useAppUIState(): AppUIStateReturn {
+  // Local state
+  const [activeTab, setActiveTab] = useState<string>('chat'); // 'chat' or 'files'
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
+  const [isInputFocused, setIsInputFocused] = useState<boolean>(false);
+
+  // External Message Update Trigger: Incremented when external CLI modifies current session's JSONL
+  // Triggers ChatInterface to reload messages without switching sessions
+  const [externalMessageUpdate, setExternalMessageUpdate] = useState<number>(0);
+
+  // External selection state for split view: routes sidebar clicks to focused panel
+  const [externalProjectSelect, setExternalProjectSelect] = useState<any>(null);
+  const [externalSessionSelect, setExternalSessionSelect] = useState<any>(null);
+
+  // Clear external selection after it's been handled by SplitSessionView
+  const clearExternalSelection = useCallback((): void => {
+    setExternalProjectSelect(null);
+    setExternalSessionSelect(null);
+  }, []);
+
+  return {
+    // Tab and UI state
+    activeTab,
+    setActiveTab,
+    sidebarOpen,
+    setSidebarOpen,
+    isInputFocused,
+    setIsInputFocused,
+
+    // External message updates
+    externalMessageUpdate,
+    setExternalMessageUpdate,
+
+    // External selection state
+    externalProjectSelect,
+    setExternalProjectSelect,
+    externalSessionSelect,
+    setExternalSessionSelect,
+    clearExternalSelection
+  };
+}

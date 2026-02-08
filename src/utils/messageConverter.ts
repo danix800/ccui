@@ -1,0 +1,356 @@
+/**
+ * messageConverter.ts - Utility for converting raw session messages to display format
+ *
+ * Handles:
+ * - Converting raw API messages to display format
+ * - Processing tool uses and linking with tool results (2-pass algorithm)
+ * - Extracting images from messages (both base64 and file paths)
+ * - Filtering out system/command messages
+ * - Handling special message types (AI Master, skill content, thinking)
+ */
+
+import { decodeHtmlEntities } from './htmlUtils';
+import { unescapeWithMathProtection } from '../features/chat/components/Markdown';
+import type { MessageRole, ContentBlock } from 'types/domain';
+
+// Types for message conversion
+export interface RawMessage {
+  timestamp?: string;
+  type?: string;
+  message?: {
+    role: MessageRole | string;
+    content: string | ContentBlock[];
+  };
+  toolName?: string;
+  toolInput?: any;
+  toolCallId?: string;
+  output?: string;
+  toolUseResult?: any;
+  _extractedBase64Images?: Base64Image[];
+}
+
+export interface Base64Image {
+  type: 'base64';
+  mediaType: string;
+  data: string;
+}
+
+export interface ImagePath {
+  path: string;
+  name: string;
+}
+
+export interface ToolResult {
+  content: string;
+  isError?: boolean;
+  timestamp?: Date;
+  toolUseResult?: any;
+}
+
+export interface ToolResultDisplay {
+  content: string;
+  isError: boolean;
+  toolUseResult?: any;
+}
+
+export interface ConvertedMessage {
+  type: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+  id?: string;
+  isThinking?: boolean;
+  isToolUse?: boolean;
+  toolName?: string;
+  toolInput?: string;
+  toolCallId?: string;
+  toolResult?: ToolResultDisplay | null;
+  toolError?: boolean;
+  toolResultTimestamp?: Date;
+  isSkillContent?: boolean;
+  skillName?: string | null;
+  isFromAIMaster?: boolean;
+  imagePaths?: ImagePath[];
+  base64Images?: Base64Image[];
+}
+
+export interface ExtractImageResult {
+  displayContent: string;
+  extractedImages: ImagePath[];
+}
+
+/**
+ * Convert raw session messages to display format
+ */
+export function convertSessionMessages(rawMessages: RawMessage[]): ConvertedMessage[] {
+  const converted: ConvertedMessage[] = [];
+  const toolResults = new Map<string, ToolResult>(); // Map tool_use_id to tool result
+
+  // First pass: collect all tool results
+  for (const msg of rawMessages) {
+    if (msg.message?.role === 'user' && Array.isArray(msg.message?.content)) {
+      for (const part of msg.message.content) {
+        if (part.type === 'tool_result' && part.tool_use_id) {
+          toolResults.set(part.tool_use_id, {
+            content: part.content || '',
+            isError: part.is_error,
+            timestamp: new Date(msg.timestamp || Date.now()),
+            // Extract structured tool result data (e.g., for Grep, Glob)
+            toolUseResult: msg.toolUseResult || null
+          });
+        }
+      }
+    }
+  }
+
+  // Second pass: process messages and attach tool results to tool uses
+  for (const msg of rawMessages) {
+    // Handle user messages
+    if (msg.message?.role === 'user' && msg.message?.content) {
+      const processedUserMessage = processUserMessage(msg);
+      if (processedUserMessage) {
+        converted.push(processedUserMessage);
+      }
+    }
+
+    // Handle thinking messages (Codex reasoning)
+    else if (msg.type === 'thinking' && msg.message?.content) {
+      converted.push({
+        type: 'assistant',
+        content: unescapeWithMathProtection(String(msg.message.content)),
+        timestamp: msg.timestamp || new Date().toISOString(),
+        isThinking: true
+      });
+    }
+
+    // Handle tool_use messages (Codex function calls)
+    else if (msg.type === 'tool_use' && msg.toolName) {
+      converted.push({
+        type: 'assistant',
+        content: '',
+        timestamp: msg.timestamp || new Date().toISOString(),
+        isToolUse: true,
+        toolName: msg.toolName,
+        toolInput: msg.toolInput || '',
+        toolCallId: msg.toolCallId
+      });
+    }
+
+    // Handle tool_result messages (Codex function outputs)
+    else if (msg.type === 'tool_result') {
+      linkToolResult(converted, msg);
+    }
+
+    // Handle assistant messages
+    else if (msg.message?.role === 'assistant' && msg.message?.content) {
+      const processedAssistantMessages = processAssistantMessage(msg, toolResults);
+      converted.push(...processedAssistantMessages);
+    }
+  }
+
+  // Add unique IDs to all messages for stable React keys
+  converted.forEach((msg, idx) => {
+    msg.id = `${msg.timestamp || idx}-${idx}`;
+  });
+
+  return converted;
+}
+
+/**
+ * Process user message content and extract relevant data
+ */
+function processUserMessage(msg: RawMessage): ConvertedMessage | null {
+  let content = '';
+  const messageType: 'user' = 'user';
+
+  if (Array.isArray(msg.message?.content)) {
+    // Handle array content, but skip tool results (they're attached to tool uses)
+    const textParts: string[] = [];
+    const imageParts: Base64Image[] = []; // Collect base64 images from content
+
+    for (const part of msg.message.content) {
+      if (part.type === 'text' && part.text) {
+        textParts.push(decodeHtmlEntities(part.text));
+      } else if (part.type === 'image' && part.source?.type === 'base64') {
+        // Handle base64 image content blocks
+        imageParts.push({
+          type: 'base64',
+          mediaType: part.source.media_type,
+          data: part.source.data
+        });
+      }
+      // Skip tool_result parts - they're handled in the first pass
+    }
+
+    content = textParts.join('\n');
+
+    // Store images for later use
+    if (imageParts.length > 0) {
+      msg._extractedBase64Images = imageParts;
+    }
+  } else if (typeof msg.message?.content === 'string') {
+    content = decodeHtmlEntities(msg.message.content);
+  } else {
+    content = decodeHtmlEntities(String(msg.message?.content || ''));
+  }
+
+  // Check if this message is from AI Master (has special marker)
+  const AI_MASTER_MARKER = '[AI Master] ';
+  const isFromAIMaster = content.startsWith(AI_MASTER_MARKER);
+  if (isFromAIMaster) {
+    // Remove the marker from content
+    content = content.slice(AI_MASTER_MARKER.length);
+  }
+
+  // Skip command messages, system messages, and empty content
+  const shouldSkip = !content ||
+                    content.startsWith('<command-name>') ||
+                    content.startsWith('<command-message>') ||
+                    content.startsWith('<command-args>') ||
+                    content.startsWith('<local-command-stdout>') ||
+                    content.startsWith('<system-reminder>') ||
+                    content.startsWith('Caveat:') ||
+                    content.startsWith('This session is being continued from a previous') ||
+                    content.startsWith('[Request interrupted');
+
+  if (shouldSkip) {
+    return null;
+  }
+
+  // Check if this is skill content (injected by Claude Code after Skill tool call)
+  const isSkillContent = content.startsWith('Base directory for this skill:');
+
+  // Extract skill name from the content if it's skill content
+  let skillName: string | null = null;
+  if (isSkillContent) {
+    // Try to extract skill name from path like "/Users/.../skills/agent-browser"
+    const pathMatch = content.match(/Base directory for this skill:\s*([^\n]+)/);
+    if (pathMatch) {
+      const pathParts = pathMatch[1].trim().split('/');
+      skillName = pathParts[pathParts.length - 1] || 'Skill';
+    }
+  }
+
+  // Unescape with math formula protection
+  content = unescapeWithMathProtection(content);
+
+  // Extract image paths from the message content if present
+  const { displayContent, extractedImages } = extractImagePaths(content);
+
+  return {
+    type: messageType,
+    content: displayContent,
+    timestamp: msg.timestamp || new Date().toISOString(),
+    isSkillContent: isSkillContent,
+    skillName: skillName,
+    isFromAIMaster: isFromAIMaster,
+    // Include extracted image paths for lazy loading
+    imagePaths: extractedImages.length > 0 ? extractedImages : undefined,
+    // Include base64 images extracted from content blocks
+    base64Images: msg._extractedBase64Images || undefined
+  };
+}
+
+/**
+ * Process assistant message and handle both text and tool use content
+ */
+function processAssistantMessage(msg: RawMessage, toolResults: Map<string, ToolResult>): ConvertedMessage[] {
+  const converted: ConvertedMessage[] = [];
+
+  if (Array.isArray(msg.message?.content)) {
+    for (const part of msg.message.content) {
+      if (part.type === 'text' && part.text) {
+        // Unescape with math formula protection
+        let text = part.text;
+        if (typeof text === 'string') {
+          text = unescapeWithMathProtection(text);
+        }
+        converted.push({
+          type: 'assistant',
+          content: text,
+          timestamp: msg.timestamp || new Date().toISOString()
+        });
+      } else if (part.type === 'tool_use' && part.id && part.name) {
+        // Get the corresponding tool result
+        const toolResult = toolResults.get(part.id);
+
+        converted.push({
+          type: 'assistant',
+          content: '',
+          timestamp: msg.timestamp || new Date().toISOString(),
+          isToolUse: true,
+          toolName: part.name,
+          toolInput: JSON.stringify(part.input),
+          toolResult: toolResult ? {
+            content: typeof toolResult.content === 'string' ? toolResult.content : JSON.stringify(toolResult.content),
+            isError: toolResult.isError || false,
+            toolUseResult: toolResult.toolUseResult
+          } : null,
+          toolError: toolResult?.isError || false,
+          toolResultTimestamp: toolResult?.timestamp || new Date()
+        });
+      }
+    }
+  } else if (typeof msg.message?.content === 'string') {
+    // Unescape with math formula protection
+    let text = msg.message.content;
+    text = unescapeWithMathProtection(text);
+    converted.push({
+      type: 'assistant',
+      content: text,
+      timestamp: msg.timestamp || new Date().toISOString()
+    });
+  }
+
+  return converted;
+}
+
+/**
+ * Link tool result to its corresponding tool use message
+ */
+function linkToolResult(converted: ConvertedMessage[], msg: RawMessage): void {
+  // Find the matching tool_use by callId, or the last tool_use without a result
+  for (let i = converted.length - 1; i >= 0; i--) {
+    if (converted[i].isToolUse && !converted[i].toolResult) {
+      if (!msg.toolCallId || converted[i].toolCallId === msg.toolCallId) {
+        converted[i].toolResult = {
+          content: msg.output || '',
+          isError: false
+        };
+        break;
+      }
+    }
+  }
+}
+
+/**
+ * Extract image paths from message content
+ */
+function extractImagePaths(content: string): ExtractImageResult {
+  // Extract image paths from the message content if present
+  // The Claude SDK adds image paths in the format:
+  // [Images provided at the following paths:]
+  // 1. /path/to/image_0.png
+  // 2. /path/to/image_1.png
+  let extractedImages: ImagePath[] = [];
+  let displayContent = content;
+  const imagePathsMatch = content.match(/\n\n\[Images provided at the following paths:\]\n([\s\S]*?)$/);
+  if (imagePathsMatch) {
+    // Remove the image paths section from display content
+    displayContent = content.replace(/\n\n\[Images provided at the following paths:\]\n[\s\S]*?$/, '');
+    // Extract individual image paths
+    const pathLines = imagePathsMatch[1].trim().split('\n');
+    for (const line of pathLines) {
+      // Match pattern like "1. /path/to/image.png" or just "/path/to/image.png"
+      const pathMatch = line.match(/^\d+\.\s*(.+)$/) || line.match(/^(.+\.(?:png|jpg|jpeg|gif|webp))$/i);
+      if (pathMatch) {
+        const imagePath = pathMatch[1].trim();
+        extractedImages.push({
+          path: imagePath,
+          name: imagePath.split('/').pop() || 'image'
+        });
+      }
+    }
+  }
+
+  return { displayContent, extractedImages };
+}

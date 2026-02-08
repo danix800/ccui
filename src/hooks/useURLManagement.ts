@@ -1,0 +1,100 @@
+import { useEffect } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
+
+
+interface UseURLManagementReturn {
+  sessionId: any;
+  searchParams: any;
+}
+
+/**
+ * Hook for managing URL parameters and session routing
+ * Handles project and session selection from URL parameters
+ */
+export function useURLManagement({
+  projects,
+  setSelectedProject,
+  setSelectedSession,
+  selectedSession,
+  setActiveTab
+}): UseURLManagementReturn {
+  const { sessionId } = useParams();
+  const [searchParams] = useSearchParams();
+
+  // Handle URL parameters for project/session selection
+  useEffect(() => {
+    const projectParam = searchParams.get('project');
+    const sessionParam = searchParams.get('session');
+
+    if (projectParam && projects.length > 0) {
+      // Find the project by path
+      const project = projects.find(p => p.name === projectParam || p.fullPath === projectParam);
+
+      if (project) {
+        setSelectedProject(project);
+
+        if (sessionParam) {
+          // Search in all session types
+          const allSessions = [
+            ...(project.sessions || []),
+            ...(project.cursorSessions || []),
+            ...(project.codexSessions || [])
+          ];
+
+          // Find the session
+          let session = allSessions.find(s => s.id === sessionParam);
+
+          if (session) {
+            setSelectedSession(session);
+          } else {
+            // Session not in loaded list - create minimal session object
+            // The ChatInterface will load the full session when rendered
+            setSelectedSession({
+              id: sessionParam,
+              title: 'Loading...',
+              __fromSearch: true  // Mark as coming from search
+            });
+          }
+        }
+      }
+    }
+  }, [searchParams, projects, setSelectedProject, setSelectedSession]);
+
+  // Handle URL-based session loading
+  useEffect(() => {
+    if (sessionId && projects.length > 0) {
+      // Skip if this session is already selected - prevents infinite re-renders
+      if (selectedSession?.id === sessionId) {
+        return;
+      }
+
+      // Find the session across all projects
+      for (const project of projects) {
+        let session = project.sessions?.find(s => s.id === sessionId);
+        if (session) {
+          setSelectedProject(project);
+          setSelectedSession({ ...session, __provider: 'claude' });
+          setActiveTab('chat');
+          return;
+        }
+        // Also check Cursor sessions
+        const cSession = project.cursorSessions?.find(s => s.id === sessionId);
+        if (cSession) {
+          setSelectedProject(project);
+          setSelectedSession({ ...cSession, __provider: 'cursor' });
+          setActiveTab('chat');
+          return;
+        }
+      }
+
+      // If session not found, it might be a newly created session
+      // Just navigate to it and it will be found when the sidebar refreshes
+      // Don't redirect to home, let the session load naturally
+    }
+  }, [sessionId, projects, selectedSession, setSelectedProject, setSelectedSession, setActiveTab]);
+
+  return {
+    sessionId,
+    searchParams
+  };
+}
