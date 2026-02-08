@@ -1,0 +1,204 @@
+import React, { useState, useRef } from 'react';
+import CodeMirror from '@uiw/react-codemirror';
+import { oneDark } from '@codemirror/theme-one-dark';
+import { EditorView } from '@codemirror/view';
+import { api } from '../utils/api';
+import { useTranslation } from 'react-i18next';
+
+interface CodeEditorProps {
+  file?: FileItem;
+  isExpanded?: boolean;
+  isSidebar?: boolean;
+  onClose?: () => void;
+  onToggleExpand?: () => void;
+  projectPath?: any;
+}
+
+// Import extracted hooks
+import { useCodeEditorSettings, useCodeEditorExtensions, useCodeEditorToolbar } from '../hooks/useCodeEditor';
+import { useFileContent } from '../hooks/useFileOperations';
+import { useCodeEditorKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
+
+// Import extracted components
+import CodeEditorLoadingSpinner from './CodeEditor/CodeEditorLoadingSpinner';
+import CodeEditorHeader from './CodeEditor/CodeEditorHeader';
+import CodeEditorFooter from './CodeEditor/CodeEditorFooter';
+import CodeEditorStyles from './CodeEditor/CodeEditorStyles';
+
+const CodeEditor: React.FC<CodeEditorProps> = ({  file, onClose, projectPath, isSidebar = false, isExpanded = false, onToggleExpand = null  }) => {
+  const { t } = useTranslation('codeEditor');
+  const [saving, setSaving] = useState<boolean>(false);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
+  const [showDiff, setShowDiff] = useState<any>(!!file.diffInfo);
+  const editorRef = useRef<HTMLDivElement>(null);
+
+  // Use extracted hooks
+  const { content, setContent, loading } = useFileContent(file, projectPath);
+  const {
+    isDarkMode,
+    wordWrap,
+    minimapEnabled,
+    showLineNumbers,
+    fontSize
+  } = useCodeEditorSettings();
+
+  const { getLanguageExtension, getMergeExtensions, getWordWrapExtensions } = useCodeEditorExtensions(
+    file,
+    showDiff,
+    minimapEnabled,
+    isDarkMode
+  );
+
+  const editorToolbarPanel = useCodeEditorToolbar(
+    file,
+    showDiff,
+    setShowDiff,
+    isSidebar,
+    isExpanded,
+    onToggleExpand,
+    t
+  );
+
+  const handleSave = async (): Promise<void> => {
+    setSaving(true);
+    try {
+      console.log('Saving file:', {
+        projectName: file.projectName,
+        path: file.path,
+        contentLength: content?.length
+      });
+
+      const response = await api.saveFile(file.projectName, file.path, content);
+
+      console.log('Save response:', {
+        status: response.status,
+        ok: response.ok,
+        contentType: response.headers.get('content-type')
+      });
+
+      if (!response.ok) {
+        const contentType = response.headers.get('content-type');
+        if (contentType && contentType.includes('application/json')) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || `Save failed: ${response.status}`);
+        } else {
+          const textError = await response.text();
+          console.error('Non-JSON error response:', textError);
+          throw new Error(`Save failed: ${response.status} ${response.statusText}`);
+        }
+      }
+
+      const result = await response.json();
+      console.log('Save successful:', result);
+
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 2000);
+
+    } catch (error) {
+      console.error('Error saving file:', error);
+      alert(`Error saving file: ${error.message}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDownload = async (): Promise<void> => {
+    const blob = new Blob([content], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const toggleFullscreen = () => {
+    setIsFullscreen(!isFullscreen);
+  };
+
+  // Add keyboard shortcuts
+  useCodeEditorKeyboardShortcuts(content, handleSave, onClose);
+
+  if (loading) {
+    return (
+      <CodeEditorLoadingSpinner file={file} isSidebar={isSidebar} isDarkMode={isDarkMode} />
+    );
+  }
+
+  return (
+    <>
+      <CodeEditorStyles isDarkMode={isDarkMode} />
+      <div className={isSidebar ?
+        'w-full h-full flex flex-col' :
+        `fixed inset-0 z-40 ${
+          // Mobile: native fullscreen, Desktop: modal with backdrop
+          'md:bg-black/50 md:flex md:items-center md:justify-center md:p-4'
+        } ${isFullscreen ? 'md:p-0' : ''}`}>
+        <div className={isSidebar ?
+          'bg-background flex flex-col w-full h-full' :
+          `bg-background shadow-2xl flex flex-col ${
+          // Mobile: always fullscreen, Desktop: modal sizing
+          'w-full h-full md:rounded-lg md:shadow-2xl' +
+          (isFullscreen ? ' md:w-full md:h-full md:rounded-none' : ' md:w-full md:max-w-6xl md:h-[80vh] md:max-h-[80vh]')
+        }`}>
+
+        {/* Header */}
+        <CodeEditorHeader
+          file={file}
+          handleDownload={handleDownload}
+          handleSave={handleSave}
+          saving={saving}
+          saveSuccess={saveSuccess}
+          isSidebar={isSidebar}
+          isFullscreen={isFullscreen}
+          toggleFullscreen={toggleFullscreen}
+          onClose={onClose}
+        />
+
+        {/* Editor */}
+        <div className="flex-1 overflow-hidden">
+          <CodeMirror
+            ref={editorRef}
+            value={content}
+            onChange={setContent}
+            extensions={[
+              ...getLanguageExtension(file.name),
+              // Always show the toolbar
+              ...editorToolbarPanel,
+              // Only show diff-related extensions when diff is enabled
+              ...getMergeExtensions(),
+              ...getWordWrapExtensions(wordWrap)
+            ]}
+            theme={isDarkMode ? oneDark : undefined}
+            height="100%"
+            style={{
+              fontSize: `${fontSize}px`,
+              height: '100%',
+            }}
+            basicSetup={{
+              lineNumbers: showLineNumbers,
+              foldGutter: true,
+              dropCursor: false,
+              allowMultipleSelections: false,
+              indentOnInput: true,
+              bracketMatching: true,
+              closeBrackets: true,
+              autocompletion: true,
+              highlightSelectionMatches: true,
+              searchKeymap: true,
+            }}
+          />
+        </div>
+
+        {/* Footer */}
+        <CodeEditorFooter content={content} />
+      </div>
+    </div>
+    </>
+  );
+}
+
+export default CodeEditor;

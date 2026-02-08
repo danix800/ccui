@@ -1,0 +1,89 @@
+import React from 'react';
+import ReactDOM from 'react-dom';
+import { Edit3, MessageSquare, Folder, Trash2 } from 'lucide-react';
+import { cn } from '../../lib/utils';
+import { useTranslation } from 'react-i18next';
+import type { Message, Project, Session } from '../types/domain';
+
+interface ProjectContextMenuProps {
+  contextMenu?: any;
+  getAllSessions?: any[];
+  onCopyName?: () => void;
+  onCopyPath?: () => void;
+  onDelete?: () => void;
+  onDeleteAllSessions?: () => void;
+  onRename?: () => void;
+}
+
+const ProjectContextMenu: React.FC<ProjectContextMenuProps> = ({ 
+  contextMenu,
+  onRename,
+  onCopyName,
+  onCopyPath,
+  onDeleteAllSessions,
+  onDelete,
+  getAllSessions
+ }) => {
+  const { t } = useTranslation('sidebar');
+
+  if (!contextMenu) return null;
+
+  const sessionCount = getAllSessions(contextMenu.project).length;
+
+  return ReactDOM.createPortal(
+    <div
+      className="fixed bg-card border border-border rounded-lg shadow-xl py-1 z-50 min-w-[160px]"
+      style={{
+        left: Math.min(contextMenu.x, window.innerWidth - 180),
+        top: Math.min(contextMenu.y, window.innerHeight - 200)
+      }}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <button
+        className="w-full px-3 py-2 text-sm text-left hover:bg-accent flex items-center gap-2"
+        onClick={() => onRename(contextMenu.project)}
+      >
+        <Edit3 className="w-4 h-4" />
+        {t('contextMenu.rename')}
+      </button>
+      <button
+        className="w-full px-3 py-2 text-sm text-left hover:bg-accent flex items-center gap-2"
+        onClick={() => onCopyName(contextMenu.project)}
+      >
+        <MessageSquare className="w-4 h-4" />
+        {t('contextMenu.copyName')}
+      </button>
+      <button
+        className="w-full px-3 py-2 text-sm text-left hover:bg-accent flex items-center gap-2"
+        onClick={() => onCopyPath(contextMenu.project)}
+      >
+        <Folder className="w-4 h-4" />
+        {t('contextMenu.copyPath')}
+      </button>
+      <div className="border-t border-border my-1" />
+      <button
+        className={cn(
+          "w-full px-3 py-2 text-sm text-left flex items-center gap-2",
+          sessionCount > 0
+            ? "hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400"
+            : "text-muted-foreground/50 cursor-not-allowed"
+        )}
+        onClick={() => sessionCount > 0 && onDeleteAllSessions(contextMenu.project)}
+        disabled={sessionCount === 0}
+      >
+        <Trash2 className="w-4 h-4" />
+        {t('contextMenu.deleteAllSessions')}
+      </button>
+      <button
+        className="w-full px-3 py-2 text-sm text-left hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400 flex items-center gap-2"
+        onClick={() => onDelete(contextMenu.project)}
+      >
+        <Trash2 className="w-4 h-4" />
+        {t('contextMenu.delete')}
+      </button>
+    </div>,
+    document.body
+  );
+}
+
+export default ProjectContextMenu;

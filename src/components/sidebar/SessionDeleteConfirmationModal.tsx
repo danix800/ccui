@@ -1,0 +1,66 @@
+import React from 'react';
+import ReactDOM from 'react-dom';
+import { AlertTriangle, Trash2 } from 'lucide-react';
+import { Button } from '../ui/button';
+import { useTranslation } from 'react-i18next';
+import type { Session } from '../types/domain';
+
+interface SessionDeleteConfirmationModalProps {
+  onCancel?: () => void;
+  onConfirm?: () => void;
+  sessionDeleteConfirmation?: any;
+}
+
+const SessionDeleteConfirmationModal: React.FC<SessionDeleteConfirmationModalProps> = ({  sessionDeleteConfirmation, onCancel, onConfirm  }) => {
+  const { t } = useTranslation('sidebar');
+
+  if (!sessionDeleteConfirmation) return null;
+
+  return ReactDOM.createPortal(
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      <div className="bg-card border border-border rounded-xl shadow-2xl max-w-md w-full overflow-hidden">
+        <div className="p-6">
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center flex-shrink-0">
+              <AlertTriangle className="w-6 h-6 text-red-600 dark:text-red-400" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <h3 className="text-lg font-semibold text-foreground mb-2">
+                {t('deleteConfirmation.deleteSession')}
+              </h3>
+              <p className="text-sm text-muted-foreground mb-1">
+                {t('deleteConfirmation.confirmDelete')}{' '}
+                <span className="font-medium text-foreground">
+                  {sessionDeleteConfirmation.sessionTitle || t('sessions.unnamed')}
+                </span>?
+              </p>
+              <p className="text-xs text-muted-foreground mt-3">
+                {t('deleteConfirmation.cannotUndo')}
+              </p>
+            </div>
+          </div>
+        </div>
+        <div className="flex gap-3 p-4 bg-muted/30 border-t border-border">
+          <Button
+            variant="outline"
+            className="flex-1"
+            onClick={onCancel}
+          >
+            {t('actions.cancel')}
+          </Button>
+          <Button
+            variant="destructive"
+            className="flex-1 bg-red-600 hover:bg-red-700 text-white"
+            onClick={onConfirm}
+          >
+            <Trash2 className="w-4 h-4 mr-2" />
+            {t('actions.delete')}
+          </Button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+export default SessionDeleteConfirmationModal;

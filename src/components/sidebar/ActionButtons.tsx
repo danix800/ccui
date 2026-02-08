@@ -1,0 +1,63 @@
+import React from 'react';
+import { Button } from '../ui/button';
+import { FolderPlus, RefreshCw } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import type { Project } from '../types/domain';
+
+interface ActionButtonsProps {
+  isLoading?: boolean;
+  isMobile?: boolean;
+  isRefreshing?: boolean;
+  onRefresh?: () => void;
+  setIsRefreshing?: any;
+  setShowNewProject?: any;
+}
+
+const ActionButtons: React.FC<ActionButtonsProps> = ({ 
+  isLoading,
+  isMobile,
+  onRefresh,
+  setShowNewProject,
+  isRefreshing,
+  setIsRefreshing
+ }) => {
+  const { t } = useTranslation('sidebar');
+
+  if (isLoading || isMobile) return null;
+
+  return (
+    <div className="px-3 md:px-4 py-2 border-b border-border">
+      <div className="flex gap-2">
+        <Button
+          variant="default"
+          size="sm"
+          className="flex-1 h-8 text-xs bg-primary hover:bg-primary/90 transition-all duration-200"
+          onClick={() => setShowNewProject(true)}
+          title={t('tooltips.createProject')}
+        >
+          <FolderPlus className="w-3.5 h-3.5 mr-1.5" />
+          {t('projects.newProject')}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 w-8 px-0 hover:bg-accent transition-colors duration-200 group"
+          onClick={async () => {
+            setIsRefreshing(true);
+            try {
+              await onRefresh();
+            } finally {
+              setIsRefreshing(false);
+            }
+          }}
+          disabled={isRefreshing}
+          title={t('tooltips.refresh')}
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''} group-hover:rotate-180 transition-transform duration-300`} />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export default ActionButtons;
