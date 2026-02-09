@@ -333,7 +333,8 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(({
   const isAssistant = message?.type === 'assistant' || message?.role === 'assistant';
   const isError = message?.isError === true;
   const isToolUse = message?.isToolUse === true;
-  const messageType = isError ? 'error' : (isToolUse ? 'tool' : message?.type);
+  // Use message.type for CSS class to match baseline - tool results should still use 'assistant' class
+  const messageType = isError ? 'error' : message?.type;
 
   return (
     <div
@@ -341,20 +342,21 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(({
       data-role={message?.type}
       className={`chat-message ${messageType} ${isGrouped ? 'grouped' : ''} px-3 sm:px-0`}
     >
-      {!isGrouped && (
-        <div className="flex items-center space-x-3 mb-2">
-          <div className="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm flex-shrink-0 p-1">
-            {isAssistant && provider === 'cursor' && <CursorLogo className="w-full h-full" />}
-            {isAssistant && provider === 'codex' && <CodexLogo className="w-full h-full" />}
-            {isAssistant && provider !== 'cursor' && provider !== 'codex' && <ClaudeLogo className="w-full h-full" />}
+      <div className="w-full group">
+        {!isGrouped && (
+          <div className="flex items-center space-x-3 mb-2">
+            <div className="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm flex-shrink-0 p-1">
+              {isAssistant && provider === 'cursor' && <CursorLogo className="w-full h-full" />}
+              {isAssistant && provider === 'codex' && <CodexLogo className="w-full h-full" />}
+              {isAssistant && provider !== 'cursor' && provider !== 'codex' && <ClaudeLogo className="w-full h-full" />}
+            </div>
+            <div className="text-sm font-medium text-gray-900 dark:text-white">
+              {provider === 'cursor' ? 'Cursor' : provider === 'codex' ? 'Codex' : 'Claude'}
+            </div>
           </div>
-          <div className="text-sm font-medium text-gray-900 dark:text-white">
-            {provider === 'cursor' ? 'Cursor' : provider === 'codex' ? 'Codex' : 'Claude'}
-          </div>
-        </div>
-      )}
+        )}
 
-      <div className="w-full">
+        <div className="w-full">
         {permissionSuggestion && (
           <PermissionSuggestion
             permissionSuggestion={permissionSuggestion}
@@ -388,6 +390,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(({
 
         {/* Timestamp and copy button - aligned right, copy button shows on hover */}
         <MessageTimestamp message={message} isGrouped={isGrouped} CopyButton={CopyButton} />
+        </div>
       </div>
     </div>
   );
