@@ -332,7 +332,7 @@ When user says "继续视觉回归测试" or similar:
 
 | Batch | Page | Differences | Status |
 |-------|------|-------------|--------|
-| 1 | Session Detail (Chat) | 145 → TBD | 🔄 In Progress (Grep/Glob + permissionSuggestion fixed in 29a2ffa) |
+| 1 | Session Detail (Chat) | 145 → 1 | ✅ Complete (1 remaining is runtime state: chat-input-expanded class) |
 | 2 | Project List | 0 | ✅ Complete |
 | 3 | Empty Session | 3 structural | ✅ Complete (2 intentional, 1 minor - see notes) |
 | 4 | Settings Modal | 0 | ✅ Complete |
