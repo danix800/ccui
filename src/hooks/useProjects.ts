@@ -416,11 +416,19 @@ export const useProjectManagement = ({
   t
 }) => {
 
+  // Track projects that user manually collapsed - don't auto-expand these
+  const manuallyCollapsedRef = useRef<Set<string>>(new Set());
+
   // Auto-expand project folder when a session is selected
   // Only expand the project that contains the selected session
+  // But respect user's manual collapse preference
   useEffect(() => {
     const projectName = selectedSession?.__projectName;
     if (selectedSession && projectName) {
+      // Don't auto-expand if user manually collapsed this project
+      if (manuallyCollapsedRef.current.has(projectName)) {
+        return;
+      }
       setExpandedProjects(prev => {
         // Skip update if already expanded
         if (prev.has(projectName)) {
@@ -436,8 +444,12 @@ export const useProjectManagement = ({
     setExpandedProjects(prev => {
       const newExpanded = new Set(prev);
       if (newExpanded.has(projectName)) {
+        // User is collapsing - remember this preference
+        manuallyCollapsedRef.current.add(projectName);
         newExpanded.delete(projectName);
       } else {
+        // User is expanding - clear the manual collapse flag
+        manuallyCollapsedRef.current.delete(projectName);
         newExpanded.add(projectName);
       }
       return newExpanded;
