@@ -143,13 +143,34 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(({
     // Handle tool inputs for display
     if (showRawParameters || (!toolResult && input)) {
       if (toolName === 'str_replace_based_edit_tool' || toolName === 'str_replace_editor' || toolName === 'Edit') {
-        return renderEditToolInput(input, t);
+        return renderEditToolInput(
+          { toolInput: message.toolInput },  // message-like object
+          autoExpandTools,
+          onFileOpen,
+          selectedProject,
+          createDiff,
+          showRawParameters,
+          null  // renderRawParameters not used
+        );
       }
       if (toolName === 'write_file' || toolName === 'Write' || toolName === 'create_file') {
-        return renderWriteToolInput(input, t);
+        return renderWriteToolInput(
+          { toolInput: message.toolInput },  // message-like object
+          autoExpandTools,
+          onFileOpen,
+          selectedProject,
+          createDiff,
+          showRawParameters,
+          null  // renderRawParameters not used
+        );
       }
       if (toolName === 'TodoWrite') {
-        return renderTodoWriteInput(input, t);
+        return renderTodoWriteInput(
+          { toolInput: message.toolInput },  // message-like object
+          autoExpandTools,
+          showRawParameters,
+          null  // renderRawParameters not used
+        );
       }
       if (toolName === 'read_file' || toolName === 'Read' || toolName === 'view_file') {
         return renderReadToolInput(input, t);
