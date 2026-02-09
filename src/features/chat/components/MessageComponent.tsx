@@ -244,7 +244,60 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(({
       return renderTodoReadTool({ name: toolName, input, output: toolResult }, t);
     }
 
-    // For all other tools, wrap in the blue gradient card (matching baseline)
+    // Minimize Grep and Glob tools since they happen frequently
+    const isSearchTool = ['Grep', 'Glob'].includes(toolName);
+
+    if (isSearchTool) {
+      return (
+        <details className="group my-2">
+          <summary className="list-none cursor-pointer bg-gray-50/50 dark:bg-gray-800/30 border-l-2 border-blue-400 dark:border-blue-500 pl-3 py-2 hover:bg-gray-100/50 dark:hover:bg-gray-700/30 transition-colors">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400 flex-1 min-w-0">
+                <svg className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <span className="font-medium flex-shrink-0">{toolName}</span>
+                <span className="text-gray-400 dark:text-gray-500 flex-shrink-0">•</span>
+                {toolInput && (() => {
+                  try {
+                    const parsedInput = JSON.parse(toolInput);
+                    return (
+                      <span className="font-mono truncate flex-1 min-w-0">
+                        {parsedInput.pattern && <span>模式: <span className="text-blue-600 dark:text-blue-400">{parsedInput.pattern}</span></span>}
+                        {parsedInput.path && <span className="ml-2">在: {parsedInput.path}</span>}
+                      </span>
+                    );
+                  } catch (e) {
+                    return null;
+                  }
+                })()}
+              </div>
+              {toolResult && (
+                <span className="flex-shrink-0 text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium transition-colors flex items-center gap-1">
+                  <span>结果</span>
+                  <svg className="w-3 h-3 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </span>
+              )}
+            </div>
+          </summary>
+          {toolResult && (
+            <div className={`mt-2 ml-3 p-3 rounded-lg border text-xs ${
+              toolResult.isError
+                ? 'bg-red-50/50 dark:bg-red-950/20 border-red-200/60 dark:border-red-800/60'
+                : 'bg-green-50/50 dark:bg-green-950/20 border-green-200/60 dark:border-green-800/60'
+            }`}>
+              <pre className="whitespace-pre-wrap break-words font-mono text-gray-700 dark:text-gray-300 max-h-64 overflow-auto">
+                {toolResult.content}
+              </pre>
+            </div>
+          )}
+        </details>
+      );
+    }
+
+    // Full display for other tools - keep the gradient card style
     return (
       <div className="group relative bg-gradient-to-br from-blue-50/50 to-indigo-50/50 dark:from-blue-950/20 dark:to-indigo-950/20 border border-blue-100/30 dark:border-blue-800/30 rounded-lg p-3 mb-2">
         {/* Decorative gradient overlay */}
@@ -292,6 +345,51 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(({
 
         {/* Tool result/error card */}
         {toolResult && toolResult.isError && renderToolResultCard(toolResult, toolId)}
+
+        {/* Permission suggestion - rendered inside tool card */}
+        {permissionSuggestion && (
+          <div className="mt-4 border-t border-red-200/60 dark:border-red-800/60 pt-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleGrantPermission}
+                className={`text-xs px-3 py-1.5 rounded-lg border transition-all duration-200 ${
+                  permissionSuggestion.isAllowed || permissionGrantState === 'granted'
+                    ? 'bg-green-100 dark:bg-green-900/30 border-green-300/70 dark:border-green-800/70 text-green-800 dark:text-green-200'
+                    : 'bg-white/80 dark:bg-gray-900/40 border-red-300/70 dark:border-red-800/70 text-red-700 dark:text-red-200 hover:bg-red-50/50 dark:hover:bg-red-950/20'
+                }`}
+              >
+                {permissionSuggestion.isAllowed || permissionGrantState === 'granted'
+                  ? 'Permission added'
+                  : `Grant permission for ${permissionSuggestion.toolName}`}
+              </button>
+              {onShowSettings && (
+                <button
+                  type="button"
+                  onClick={onShowSettings}
+                  className="text-xs text-red-700 dark:text-red-200 underline hover:text-red-800 dark:hover:text-red-100 transition-colors"
+                >
+                  Open settings
+                </button>
+              )}
+            </div>
+            {permissionSuggestion.entry && (
+              <div className="mt-2 text-xs text-red-700/90 dark:text-red-200/80">
+                Adds <span className="font-mono bg-red-100 dark:bg-red-900/30 px-1.5 py-0.5 rounded">{permissionSuggestion.entry}</span> to Allowed Tools.
+              </div>
+            )}
+            {permissionGrantState === 'error' && (
+              <div className="mt-2 text-xs text-red-700 dark:text-red-200">
+                Unable to update permissions. Please try again.
+              </div>
+            )}
+            {(permissionSuggestion.isAllowed || permissionGrantState === 'granted') && (
+              <div className="mt-2 text-xs text-green-700 dark:text-green-200">
+                Permission saved. Retry the request to use the tool.
+              </div>
+            )}
+          </div>
+        )}
       </div>
     );
   };
@@ -357,15 +455,6 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(({
         )}
 
         <div className="w-full">
-        {permissionSuggestion && (
-          <PermissionSuggestion
-            permissionSuggestion={permissionSuggestion}
-            permissionGrantState={permissionGrantState}
-            onGrantPermission={handleGrantPermission}
-            onShowSettings={onShowSettings}
-            t={t}
-          />
-        )}
 
         {isError && (
           <div className="rounded-lg p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
