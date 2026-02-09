@@ -72,7 +72,7 @@ const StatusBarControls: React.FC<StatusBarControlsProps> = ({
     : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200';
 
   const badgeClass = variant === 'dark'
-    ? 'bg-blue-500'
+    ? 'bg-blue-600'
     : 'bg-blue-600';
 
   return (

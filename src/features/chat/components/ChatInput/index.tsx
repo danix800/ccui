@@ -178,7 +178,7 @@ function ChatInput({
         isOpen={showCommandMenu}
         frequentCommands={commandQuery ? [] : frequentCommands}
       />
-      <div {...getRootProps()} className={`relative bg-white dark:bg-gray-800 rounded-2xl shadow-lg border border-gray-200 dark:border-gray-600 focus-within:ring-2 focus-within:ring-blue-500 dark:focus-within:ring-blue-500 focus-within:border-blue-500 transition-all duration-200 overflow-hidden ${isTextareaExpanded ? 'chat-input-expanded' : ''}`}>
+      <div {...getRootProps()} className={`relative bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-600 focus-within:ring-2 focus-within:ring-blue-500 dark:focus-within:ring-blue-500 focus-within:border-blue-500 transition-all duration-200 overflow-hidden ${isTextareaExpanded ? 'chat-input-expanded' : ''}`} style={{ boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)' }}>
         <input {...getInputProps()} />
         <TextareaWithHighlight
           ref={textareaRef} input={input} onInputChange={handleInputChange}

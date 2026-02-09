@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef, Dispatch, SetStateAction, MutableRefObject, RefObject } from 'react';
 import { authenticatedFetch } from '../utils/api';
 import { handleBuiltInCommand } from '../utils/builtInCommands';
+import { safeLocalStorage } from '../utils/storageManager';
 import Fuse from 'fuse.js';
 
 interface Command {
@@ -80,6 +81,62 @@ export function useCommandHandling(
   const [commandQuery, setCommandQuery] = useState<string>('');
   const [selectedCommandIndex, setSelectedCommandIndex] = useState<number>(-1);
   const commandQueryTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Fetch commands when project changes
+  useEffect(() => {
+    const fetchCommands = async () => {
+      if (!selectedProject) return;
+
+      try {
+        const response = await authenticatedFetch('/api/commands/list', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            projectPath: selectedProject.path
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to fetch commands');
+        }
+
+        const data = await response.json();
+
+        // Combine built-in and custom commands
+        const allCommands = [
+          ...(data.builtIn || []).map((cmd: any) => ({ ...cmd, type: 'built-in' })),
+          ...(data.custom || []).map((cmd: any) => ({ ...cmd, type: 'custom' }))
+        ];
+
+        setSlashCommands(allCommands);
+
+        // Load command history from localStorage
+        const historyKey = `command_history_${selectedProject.name}`;
+        const history = safeLocalStorage.getItem(historyKey);
+        if (history) {
+          try {
+            const parsedHistory = JSON.parse(history);
+            // Sort commands by usage frequency
+            const sortedCommands = allCommands.sort((a: any, b: any) => {
+              const aCount = parsedHistory[a.name] || 0;
+              const bCount = parsedHistory[b.name] || 0;
+              return bCount - aCount;
+            });
+            setSlashCommands(sortedCommands);
+          } catch (e) {
+            console.error('Error parsing command history:', e);
+          }
+        }
+      } catch (error) {
+        console.error('Error fetching slash commands:', error);
+        setSlashCommands([]);
+      }
+    };
+
+    fetchCommands();
+  }, [selectedProject]);
 
   // Create Fuse instance for fuzzy search
   const fuse = useMemo(() => {
