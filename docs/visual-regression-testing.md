@@ -180,7 +180,7 @@ Use report_to_master with:
     suggestedFixes: [...]
   }`,
   model: "claude-sonnet-4-20250514",
-  permission_mode: "auto_safe"
+  permission_mode: "bypass_all"
 })
 ```
 
@@ -266,7 +266,7 @@ Check: /Users/dingfei/Sources/claudecodeui/.worktrees/v1-baseline/src/[path]
 - Do NOT refactor or "improve" - just match baseline
 - If fix requires structural changes, report back for guidance`,
   model: "claude-sonnet-4-20250514",
-  permission_mode: "auto_safe"
+  permission_mode: "bypass_all"
 })
 ```
 
