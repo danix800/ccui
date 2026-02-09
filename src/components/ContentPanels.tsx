@@ -113,43 +113,41 @@ const ContentPanels: React.FC<ContentPanelsProps> = ({
   handleRefreshPRDs
  }) => {
   return (
-    <div className="flex-1 flex min-h-0 overflow-hidden">
+    <>
       {/* Chat Tab Content */}
-      <div className={`h-full ${activeTab === 'chat' ? 'block' : 'hidden'} flex-1 flex flex-col min-h-0 overflow-hidden`}>
-        <div data-testid="chat-area" className="h-full">
-          <ErrorBoundary showDetails={true}>
-            <SplitSessionView
-              projects={projects}
-              selectedProject={selectedProject}
-              selectedSession={selectedSession}
-              ws={ws}
-              sendMessage={sendMessage}
-              messages={messages}
-              onFileOpen={handleFileOpen}
-              onInputFocusChange={onInputFocusChange}
-              onSessionActive={onSessionActive}
-              onSessionInactive={onSessionInactive}
-              onSessionProcessing={onSessionProcessing}
-              onSessionNotProcessing={onSessionNotProcessing}
-              processingSessions={processingSessions}
-              onReplaceTemporarySession={onReplaceTemporarySession}
-              onNavigateToSession={onNavigateToSession}
-              onShowSettings={onShowSettings}
-              autoExpandTools={autoExpandTools}
-              showRawParameters={showRawParameters}
-              showThinking={showThinking}
-              autoScrollToBottom={autoScrollToBottom}
-              sendByCtrlEnter={sendByCtrlEnter}
-              externalMessageUpdate={externalMessageUpdate}
-              onShowAllTasks={tasksEnabled ? () => setActiveTab('tasks') : null}
-              isSplitEnabled={isSplitEnabled && !isMobile}
-              onSplitChange={onSplitChange}
-              externalProjectSelect={externalProjectSelect}
-              externalSessionSelect={externalSessionSelect}
-              onExternalSelectHandled={onExternalSelectHandled}
-            />
-          </ErrorBoundary>
-        </div>
+      <div className={`h-full ${activeTab === 'chat' ? 'block' : 'hidden'}`}>
+        <ErrorBoundary showDetails={true}>
+          <SplitSessionView
+            projects={projects}
+            selectedProject={selectedProject}
+            selectedSession={selectedSession}
+            ws={ws}
+            sendMessage={sendMessage}
+            messages={messages}
+            onFileOpen={handleFileOpen}
+            onInputFocusChange={onInputFocusChange}
+            onSessionActive={onSessionActive}
+            onSessionInactive={onSessionInactive}
+            onSessionProcessing={onSessionProcessing}
+            onSessionNotProcessing={onSessionNotProcessing}
+            processingSessions={processingSessions}
+            onReplaceTemporarySession={onReplaceTemporarySession}
+            onNavigateToSession={onNavigateToSession}
+            onShowSettings={onShowSettings}
+            autoExpandTools={autoExpandTools}
+            showRawParameters={showRawParameters}
+            showThinking={showThinking}
+            autoScrollToBottom={autoScrollToBottom}
+            sendByCtrlEnter={sendByCtrlEnter}
+            externalMessageUpdate={externalMessageUpdate}
+            onShowAllTasks={tasksEnabled ? () => setActiveTab('tasks') : null}
+            isSplitEnabled={isSplitEnabled && !isMobile}
+            onSplitChange={onSplitChange}
+            externalProjectSelect={externalProjectSelect}
+            externalSessionSelect={externalSessionSelect}
+            onExternalSelectHandled={onExternalSelectHandled}
+          />
+        </ErrorBoundary>
       </div>
 
       {/* Files Tab Content */}
@@ -200,7 +198,7 @@ const ContentPanels: React.FC<ContentPanelsProps> = ({
       <div className={`h-full overflow-hidden ${activeTab === 'preview' ? 'block' : 'hidden'}`}>
         {/* Preview content would go here */}
       </div>
-    </div>
+    </>
   );
 }
 

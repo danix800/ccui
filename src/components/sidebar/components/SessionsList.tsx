@@ -125,10 +125,10 @@ const SessionsList: React.FC<SessionsListProps> = ({
       )}
 
       {/* Mobile New Session Button */}
-      <div className="md:hidden px-3 py-2">
+      <div className="md:hidden px-3 pb-2">
         <button
           data-testid="new-session-button"
-          className="w-full h-10 bg-primary text-primary-foreground rounded-lg flex items-center justify-center gap-2 text-sm font-medium active:scale-[0.98] transition-all duration-150"
+          className="w-full h-8 bg-primary hover:bg-primary/90 text-primary-foreground rounded-md flex items-center justify-center gap-2 text-xs font-medium active:scale-[0.98] transition-all duration-150"
           onClick={() => onNewSession(project)}
         >
           <Plus className="w-3 h-3" />
