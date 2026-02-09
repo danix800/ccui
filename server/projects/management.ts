@@ -24,6 +24,7 @@ interface AddProjectResult {
   isManuallyAdded: boolean;
   sessions: any[];
   cursorSessions: any[];
+  sessionMeta: { hasMore: boolean; total: number };
 }
 
 // ======================= Functions ========================
@@ -72,7 +73,8 @@ async function addProjectManually(projectPath: string, displayName: string | nul
     displayName: displayName || await generateDisplayName(projectName, absolutePath),
     isManuallyAdded: true,
     sessions: [],
-    cursorSessions: []
+    cursorSessions: [],
+    sessionMeta: { hasMore: false, total: 0 }
   };
 }
 

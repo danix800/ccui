@@ -553,6 +553,7 @@ async function getProjects(progressCallback: ProgressCallback | null = null): Pr
         sessions: [],
         cursorSessions: [],
         codexSessions: [],
+        sessionMeta: { hasMore: false, total: 0 },
         taskmaster: {
           hasTaskmaster: false,
           hasEssentialFiles: false,
