@@ -1,0 +1,296 @@
+CLAUDE CODE UI - SESSION MANAGEMENT ARCHITECTURE
+=================================================
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                              BROWSER (React)                                 │
+│                                                                              │
+│  ┌─────────────────────┐          ┌──────────────────────┐                 │
+│  │  Chat Interface     │          │  Input/Output Mgmt   │                 │
+│  ├─────────────────────┤          ├──────────────────────┤                 │
+│  │ - ChatInterface.tsx │          │ - useMessageSubmit   │                 │
+│  │ - Displays messages │          │ - Image upload       │                 │
+│  │ - Tool requests     │          │ - Permission UI      │                 │
+│  │ - Progress updates  │          │ - Command execution  │                 │
+│  └──────────┬──────────┘          └──────────┬───────────┘                 │
+│             │                                 │                             │
+│             │ Display                         │ Send                        │
+│             │ Messages                        │ Commands                    │
+│             │                                 │                             │
+│             └─────────────────┬───────────────┘                             │
+│                               │                                             │
+│                    ┌──────────▼───────────┐                                │
+│                    │ WebSocketContext     │                                │
+│                    ├─────────────────────┤                                │
+│                    │ - ws (raw socket)   │                                │
+│                    │ - sendMessage()     │                                │
+│                    │ - messages[] array  │                                │
+│                    └────────────┬────────┘                                │
+│                                 │                                          │
+└─────────────────────────────────┼──────────────────────────────────────────┘
+                                  │
+                    WebSocket.send(JSON)
+                    WebSocket.onmessage
+                                  │
+              ┌───────────────────▼─────────────────────┐
+              │   HTTP/WebSocket Upgrade                │
+              │   (Transport Layer)                     │
+              │   wss://localhost:PORT/ws               │
+              └───────────────────┬─────────────────────┘
+                                  │
+┌─────────────────────────────────┼──────────────────────────────────────────┐
+│                                 │                                          │
+│          EXPRESS SERVER          │   (Node.js Backend)                    │
+│                                 │                                          │
+│  ┌──────────────────────────────▼──────────────────────────────────────┐  │
+│  │ WebSocket Connection Manager (ws-connection-manager.ts)            │  │
+│  ├────────────────────────────────────────────────────────────────────┤  │
+│  │ - Creates WebSocketServer                                          │  │
+│  │ - Handles authentication                                           │  │
+│  │ - Routes by message type:                                          │  │
+│  │   * claude-command → handleChatConnection()                        │  │
+│  │   * shell-command → handleShellConnection()                        │  │
+│  │   * cursor-command → handleCursorCommand()                         │  │
+│  └──────────────────────────┬──────────────────────────────────────┬──┘  │
+│                             │                                      │       │
+│                      claude-command                         Other commands│
+│                             │                                      │       │
+│  ┌──────────────────────────▼─────────────────────────────────────▼──┐   │
+│  │ WebSocketWriter (Message Distributor)                            │   │
+│  ├────────────────────────────────────────────────────────────────┤   │
+│  │ - Chunks large messages                                        │   │
+│  │ - Handles backpressure                                         │   │
+│  │ - Queue management                                             │   │
+│  └──────────────────────────┬───────────────────────────────────┬─┘   │
+│                             │                                   │       │
+│      ┌──────────────────────┘                                   │       │
+│      │                                                          │       │
+│      │                    ┌─ handlePermissionResponse()       │       │
+│      │                    │                                    │       │
+│  ┌───▼─────────────────────────────────────────────────────────▼──┐   │
+│  │ Chat Handler (ws-chat-handler.ts)                             │   │
+│  ├────────────────────────────────────────────────────────────────┤   │
+│  │ - Parse incoming message                                       │   │
+│  │ - Dispatch to queryClaudeSDK() or other providers              │   │
+│  │ - Handle permission responses                                  │   │
+│  │ - Session abort requests                                       │   │
+│  └──────────────────┬─────────────────────────────────────────────┘   │
+│                    │                                                    │
+│                    │ Pass message & writer to SDK                      │
+│                    │                                                    │
+│  ┌─────────────────▼────────────────────────────────────────────────┐  │
+│  │ CLAUDE SDK INTEGRATION (server/claude-sdk/core.ts)              │  │
+│  ├──────────────────────────────────────────────────────────────────┤  │
+│  │                                                                  │  │
+│  │  queryClaudeSDK(command, options, writer)                       │  │
+│  │   ├─ mapCliOptionsToSDK(options)                                │  │
+│  │   │  ├─ Load MCP configuration                                  │  │
+│  │   │  ├─ Set permission mode & allowed tools                     │  │
+│  │   │  ├─ Configure system prompt (claude_code preset)            │  │
+│  │   │  ├─ Get permission policy from sessionMetadataDb            │  │
+│  │   │  └─ Create canUseTool callback                              │  │
+│  │   │                                                              │  │
+│  │   ├─ Create Query instance                                       │  │
+│  │   │  ├─ createRegularQuery() - for normal MCPs                  │  │
+│  │   │  └─ createPersistentQuerySession() - for browser MCPs       │  │
+│  │   │                                                              │  │
+│  │   ├─ addSession(sessionId, queryInstance, ...)                  │  │
+│  │   │  └─ Track in activeSessions map                             │  │
+│  │   │                                                              │  │
+│  │   └─ Run message loop:                                           │  │
+│  │      ├─ runRegularMessageLoop() or runPersistentMessageLoop()  │  │
+│  │      └─ for await (chunk of generator):                         │  │
+│  │         ├─ Handle content_block_start/delta/stop               │  │
+│  │         ├─ Accumulate deltas, send via writer                  │  │
+│  │         ├─ Detect tool use:                                     │  │
+│  │         │  ├─ canUseTool() checks permission_policy            │  │
+│  │         │  ├─ If manual: send tool-use to frontend             │  │
+│  │         │  │            wait for approval                       │  │
+│  │         │  └─ Execute tool, resume generator                    │  │
+│  │         └─ On completion:                                       │  │
+│  │            ├─ Update message_index (for search)                 │  │
+│  │            ├─ Save session_metadata                             │  │
+│  │            ├─ Schedule session removal                          │  │
+│  │            └─ Send completion event                             │  │
+│  │                                                                  │  │
+│  └──────────────────────────────────────────────────────────────────┘  │
+│                                                                         │
+└─────────────────────────────────────────────────────────────────────────┘
+
+DATABASE LAYER (SQLite)
+=======================
+
+┌──────────────────────────────────────────────────────────────────────┐
+│                     SQLite Database (auth.db)                        │
+├──────────────────────────────────────────────────────────────────────┤
+│                                                                      │
+│  ┌─────────────────────────────────────────────────────────────┐   │
+│  │ session_metadata (Persists settings)                        │   │
+│  ├─────────────────────────────────────────────────────────────┤   │
+│  │ - session_id (PK)                                           │   │
+│  │ - project_path                                              │   │
+│  │ - permission_policy (JSON)  ← Loaded by SDK                │   │
+│  │ - model                                                     │   │
+│  │ - created_at, updated_at                                    │   │
+│  └─────────────────────────────────────────────────────────────┘   │
+│                                                                      │
+│  ┌─────────────────────────────────────────────────────────────┐   │
+│  │ message_index (For search & history)                        │   │
+│  ├─────────────────────────────────────────────────────────────┤   │
+│  │ - id (PK)                                                   │   │
+│  │ - session_id (FK to session_metadata)                       │   │
+│  │ - project_path                                              │   │
+│  │ - message_id                                                │   │
+│  │ - role (user/assistant/system)                              │   │
+│  │ - content                                                   │   │
+│  │ - tool_calls (JSON)                                         │   │
+│  │ - created_at                                                │   │
+│  │                                                              │   │
+│  │ TRIGGERS sync with messages_fts FTS5 table                 │   │
+│  └─────────────────────────────────────────────────────────────┘   │
+│                                                                      │
+│  ┌─────────────────────────────────────────────────────────────┐   │
+│  │ messages_fts (FTS5 Virtual Table for full-text search)      │   │
+│  ├─────────────────────────────────────────────────────────────┤   │
+│  │ - Porter stemming tokenizer                                 │   │
+│  │ - Enables /api/search/messages endpoint                     │   │
+│  └─────────────────────────────────────────────────────────────┘   │
+│                                                                      │
+│  ┌─────────────────────────────────────────────────────────────┐   │
+│  │ master_messages (Cross-session coordination)                │   │
+│  ├─────────────────────────────────────────────────────────────┤   │
+│  │ - id (PK)                                                   │   │
+│  │ - from_session_id                                           │   │
+│  │ - type (issue_found, help_needed, task_completed, etc.)    │   │
+│  │ - priority (low/normal/high/urgent)                         │   │
+│  │ - status (pending/processing/handled)                       │   │
+│  │ - response                                                  │   │
+│  └─────────────────────────────────────────────────────────────┘   │
+│                                                                      │
+│  ┌─────────────────────────────────────────────────────────────┐   │
+│  │ orchestration_tasks (AI Master task tracking)               │   │
+│  ├─────────────────────────────────────────────────────────────┤   │
+│  │ - id (UUID)                                                 │   │
+│  │ - parent_id (for subtasks)                                  │   │
+│  │ - title, description                                        │   │
+│  │ - status (pending/in_progress/completed/failed)             │   │
+│  │ - assigned_session_id                                       │   │
+│  │ - phase (for parallel execution)                            │   │
+│  │ - depends_on (JSON array)                                   │   │
+│  │ - result (JSON)                                             │   │
+│  └─────────────────────────────────────────────────────────────┘   │
+│                                                                      │
+└──────────────────────────────────────────────────────────────────────┘
+
+REST API ENDPOINTS
+==================
+
+Session Management:
+  GET    /api/projects                    → List all projects with sessions
+  GET    /api/projects/:name/messages     → Get session messages (paginated)
+  DELETE /api/projects/:name/sessions/:id → Delete specific session
+  DELETE /api/projects/:name/sessions     → Delete all sessions
+
+Search:
+  POST   /api/search/messages             → Full-text search
+
+Internal (localhost only):
+  GET    /api/internal/sessions           → Get active sessions (for AI Master)
+
+MEMORY STATE
+============
+
+┌────────────────────────────────────────────────────────────────┐
+│ activeSessions Map (in memory, cleared on restart)            │
+├────────────────────────────────────────────────────────────────┤
+│ sessionId → {                                                  │
+│   queryInstance,        // SDK generator object               │
+│   imagePaths,          // Temp file paths                      │
+│   imageDir,            // Temp directory                       │
+│   cwd,                 // Working directory                    │
+│   lastInput,           // Last user message                    │
+│   permissionPolicy     // Saved from session_metadata          │
+│ }                                                              │
+└────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────┐
+│ pendingApprovals Map (tool permission requests)               │
+├────────────────────────────────────────────────────────────────┤
+│ requestId → {                                                  │
+│   resolve: (response) => void,  // Resume generator            │
+│   timeout: NodeJS.Timeout       // Auto-reject after 5 min     │
+│ }                                                              │
+└────────────────────────────────────────────────────────────────┘
+
+MESSAGE FLOW EXAMPLE
+====================
+
+User Types: "Build a React component"
+                │
+                ├─ handleSubmit() called
+                │  ├─ Creates user message
+                │  ├─ Updates UI immediately
+                │  └─ Sends WebSocket message
+                │
+                └─ WebSocket message:
+                   {
+                     type: "claude-command",
+                     command: "Build a React component",
+                     options: {
+                       projectPath: "/home/user/project",
+                       sessionId: "new" or "existing-123",
+                       model: "claude-3-5-sonnet",
+                       permissionMode: "auto_safe"
+                     }
+                   }
+                        │
+                        ▼ (Network)
+                Backend receives:
+                        │
+                handleChatCommand() called
+                        │
+                queryClaudeSDK() called
+                        │
+                mapCliOptionsToSDK():
+                  ├─ Load permission_policy from DB
+                  ├─ Get MCP servers
+                  ├─ Configure tools
+                  └─ Create canUseTool callback
+                        │
+                Create Query instance
+                        │
+                addSession() - track in activeSessions
+                        │
+                runMessageLoop():
+                  for await (chunk of generator):
+                    ├─ Collect content deltas
+                    ├─ Send WebSocket update:
+                    │  {
+                    │    type: "message",
+                    │    role: "assistant",
+                    │    content: "partial...",
+                    │    sessionId: "session-123"
+                    │  }
+                    │
+                    ├─ If tool use detected:
+                    │  ├─ canUseTool() checks permission_policy
+                    │  ├─ If "bypass_all" → auto-approve
+                    │  ├─ If "manual" → send tool-use to UI
+                    │  │              wait for approval
+                    │  └─ Execute tool, continue
+                    │
+                    └─ On completion:
+                       ├─ Save to message_index
+                       ├─ Update session_metadata
+                       └─ Send completion event
+                        │
+                        ▼ (WebSocket)
+                Frontend receives messages
+                        │
+                useAppWebSocket() updates:
+                  ├─ ChatMessages state
+                  ├─ Session status
+                  └─ Progress indicators
+                        │
+                        ▼
+                UI re-renders with streamed response
+
