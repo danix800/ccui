@@ -8,6 +8,30 @@ This document describes the **AI Master-orchestrated** visual regression testing
 
 ---
 
+## CRITICAL: Context Compression Recovery
+
+**When session context is compressed**, the AI session MUST:
+
+1. **Immediately re-read this document** at the start of the resumed conversation
+2. **Check current state** by running:
+   ```bash
+   git -C /Users/dingfei/Sources/claudecodeui/.worktrees/refactoring log --oneline -10
+   git -C /Users/dingfei/Sources/claudecodeui/.worktrees/refactoring status
+   ```
+3. **Review the Completed Fixes Log** section below to understand what has been done
+
+**Why this is mandatory**: Context compression loses detailed execution state. Without re-reading this document, the AI will:
+- Forget the testing methodology and tool locations
+- Not know which batches have been completed
+- Potentially duplicate work or skip important steps
+
+**For conversation summaries**: When generating a context summary for compression, include:
+- "MUST re-read `/Users/dingfei/Sources/claudecodeui/.worktrees/refactoring/docs/visual-regression-testing.md` before continuing"
+- Current batch number and completion status
+- Any in-progress fixes not yet committed
+
+---
+
 ## Role Definitions
 
 ### AI Master (Orchestrator)
@@ -286,10 +310,26 @@ When user says "继续视觉回归测试" or similar:
 
 ## Completed Fixes Log
 
-| Date | Component | Issue | Status |
+| Date | Component | Issue | Commit |
 |------|-----------|-------|--------|
-| 2026-02-09 | MessageComponent.tsx | Claude icon size (w-6→w-8), missing classes | Committed |
-| 2026-02-09 | TodoList.tsx | Priority badge conditional rendering | Committed |
+| 2026-02-09 | MessageComponent.tsx | Claude icon size (w-6→w-8), missing classes | Earlier |
+| 2026-02-09 | TodoList.tsx | Priority badge conditional rendering | Earlier |
+| 2026-02-09 | ContentPanels.tsx | Closing tag fix (`</div>` → `</>`) | e5254d6 |
+| 2026-02-09 | SessionsList.tsx | Mobile button styling | e5254d6 |
+| 2026-02-09 | MessageComponent.tsx | DOM structure: messageType logic, w-full group wrapper | d11630d |
+| 2026-02-09 | MessageComponent.tsx | Remove tool output space-y-2 wrapper | bc4d570 |
+| 2026-02-09 | ChatInput/TextareaWithHighlight.tsx | Restructure: overlay outside z-10, children prop | 2e94583 |
+| 2026-02-09 | ChatInput/index.tsx | Pass InputControls as children | 2e94583 |
+
+### Batch Completion Status
+
+| Batch | Page | Differences | Status |
+|-------|------|-------------|--------|
+| 1 | Session Detail (Chat) | 95 → 1 | ✅ Complete (1 remaining is runtime state) |
+| 2 | Project List | 0 | ✅ Complete |
+| 3 | Empty Session | Not tested | Pending |
+| 4 | Settings Modal | Not tested | Pending |
+| 5 | Login Page | Not tested | Pending |
 
 ---
 
@@ -304,11 +344,10 @@ When user says "继续视觉回归测试" or similar:
 3. Re-compare to get accurate count
 4. Don't trust intermediate comparison during fix
 
-### Issue: ContentPanels has extra wrapper layers
+### Issue: Runtime state classes cause spurious differences
 
-**Status**: Identified but not yet fixed
-**Details**: Refactoring has 2 extra div wrappers compared to baseline
-**Risk**: Fixing may cascade to child components
+**Example**: `chat-input-expanded` class appears only when textarea content exceeds 2 lines
+**Resolution**: These are acceptable differences - document and ignore
 
 ---
 
@@ -333,6 +372,8 @@ When user says "继续视觉回归测试" or similar:
 
 | Date | Author | Changes |
 |------|--------|---------|
+| 2026-02-09 | AI Master | Added CRITICAL context compression recovery section |
+| 2026-02-09 | AI Master | Updated Completed Fixes Log with all commits, added Batch Completion Status |
 | 2026-02-09 | AI Master | Complete rewrite with orchestration workflow, role definitions, task templates |
 | 2026-02-09 | AI Master | Added script limitations section, fix planning methodology |
 | 2026-02-08 | AI Master | Initial methodology document |
