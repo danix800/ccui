@@ -123,7 +123,20 @@ export const useProjects = () => {
   const refreshProjects = useCallback(async () => {
     try {
       const response = await api.projects();
-      const freshProjects = await response.json();
+      let freshProjects = await response.json();
+
+      // Apply AI Master filtering (same as fetchProjects)
+      const currentAIMasterPath = currentAIMasterPathRef.current;
+      const projectFilter = createProjectFilter(currentAIMasterPath);
+      freshProjects = projectFilter.filterAIMasterProjects(freshProjects);
+
+      // Add virtual AI Master if needed
+      if (currentAIMasterPath && !projectFilter.hasCurrentAIMaster(freshProjects)) {
+        const virtualAIMaster = projectFilter.createVirtualAIMaster();
+        if (virtualAIMaster) {
+          freshProjects.unshift(virtualAIMaster);
+        }
+      }
 
       setProjects(prevProjects => {
         const hasChanges = freshProjects.some((newProject, index) => {
