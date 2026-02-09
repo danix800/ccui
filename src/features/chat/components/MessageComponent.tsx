@@ -113,7 +113,8 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(({
   };
 
   // Render the inner tool content (Bash command, tool input, etc.)
-  const renderToolContent = (toolName: string, input: any, toolResult: any, toolId: string): JSX.Element | null => {
+  // Last updated: trigger HMR
+  const renderToolContent = (toolName: string, input: any, toolResult: any, toolId: string, toolInputRaw?: string): JSX.Element | null => {
     // Handle Bash tool rendering
     if (toolName === 'Bash' && input?.command) {
       return (
@@ -140,53 +141,64 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(({
       );
     }
 
-    // Handle tool inputs for display
-    if (showRawParameters || (!toolResult && input)) {
-      if (toolName === 'str_replace_based_edit_tool' || toolName === 'str_replace_editor' || toolName === 'Edit') {
-        return renderEditToolInput(
-          { toolInput: message.toolInput },  // message-like object
-          autoExpandTools,
-          onFileOpen,
-          selectedProject,
-          createDiff,
-          showRawParameters,
-          null  // renderRawParameters not used
-        );
-      }
-      if (toolName === 'write_file' || toolName === 'Write' || toolName === 'create_file') {
-        return renderWriteToolInput(
-          { toolInput: message.toolInput },  // message-like object
-          autoExpandTools,
-          onFileOpen,
-          selectedProject,
-          createDiff,
-          showRawParameters,
-          null  // renderRawParameters not used
-        );
-      }
-      if (toolName === 'TodoWrite') {
-        return renderTodoWriteInput(
-          { toolInput: message.toolInput },  // message-like object
-          autoExpandTools,
-          showRawParameters,
-          null  // renderRawParameters not used
-        );
-      }
+    // Handle Edit tool - always show diff if input is available (regardless of toolResult)
+    if ((toolName === 'str_replace_based_edit_tool' || toolName === 'str_replace_editor' || toolName === 'Edit') && input) {
+      return renderEditToolInput(
+        { toolInput: toolInputRaw },  // message-like object with raw JSON string
+        autoExpandTools,
+        onFileOpen,
+        selectedProject,
+        createDiff,
+        showRawParameters,
+        null  // renderRawParameters not used
+      );
+    }
+
+    // Handle Write tool - always show diff if input is available
+    if ((toolName === 'write_file' || toolName === 'Write' || toolName === 'create_file') && input) {
+      return renderWriteToolInput(
+        { toolInput: toolInputRaw },  // message-like object with raw JSON string
+        autoExpandTools,
+        onFileOpen,
+        selectedProject,
+        createDiff,
+        showRawParameters,
+        null  // renderRawParameters not used
+      );
+    }
+
+    // Handle TodoWrite - always show if input is available
+    if (toolName === 'TodoWrite' && input) {
+      return renderTodoWriteInput(
+        { toolInput: toolInputRaw },  // message-like object with raw JSON string
+        autoExpandTools,
+        showRawParameters,
+        null  // renderRawParameters not used
+      );
+    }
+
+    // Handle other tool inputs for display
+    // For generic tools, always show "View input parameters" if input exists
+    if (input) {
       if (toolName === 'read_file' || toolName === 'Read' || toolName === 'view_file') {
-        return renderReadToolInput(input, t);
+        // Only show Read tool input when no result or raw params requested
+        if (showRawParameters || !toolResult) {
+          return renderReadToolInput(input, t);
+        }
+        return null;
       }
       if (toolName === 'ExitPlanMode') {
         return renderExitPlanModeInput(input, t);
       }
-      // Generic tool input display
-      return renderGenericToolInput(toolName, input, t);
+      // Generic tool input display - always show for other tools
+      return renderGenericToolInput({ toolInput: toolInputRaw }, autoExpandTools);
     }
 
     return null;
   };
 
-  // Render tool result card (error or success)
-  const renderToolResultCard = (toolResult: any, toolId: string): JSX.Element | null => {
+  // Render tool result card (error or success) with optional permission suggestion
+  const renderToolResultCard = (toolResult: any, toolId: string, permSuggestion?: any): JSX.Element | null => {
     if (!toolResult) return null;
 
     return (
@@ -233,9 +245,88 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(({
             ? 'text-red-900 dark:text-red-100'
             : 'text-green-900 dark:text-green-100'
         }`}>
-          <pre className="whitespace-pre-wrap break-words font-mono">
-            {toolResult.content}
-          </pre>
+          {(() => {
+            const content = String(toolResult.content || '');
+            // For long content, wrap in collapsible details
+            if (content.length > 300) {
+              return (
+                <details open={autoExpandTools}>
+                  <summary className={`cursor-pointer hover:opacity-80 mb-2 flex items-center gap-2 ${
+                    toolResult.isError
+                      ? 'text-red-700 dark:text-red-300'
+                      : 'text-green-700 dark:text-green-300'
+                  }`}>
+                    <svg className="w-4 h-4 transition-transform details-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    </svg>
+                    View full output ({content.length} chars)
+                  </summary>
+                  <pre className="whitespace-pre-wrap break-words font-mono">
+                    {content}
+                  </pre>
+                </details>
+              );
+            }
+            // Short content, display directly
+            return (
+              <pre className="whitespace-pre-wrap break-words font-mono">
+                {content}
+              </pre>
+            );
+          })()}
+
+          {/* Permission suggestion - inside the error card */}
+          {permSuggestion && (
+            <div className="mt-4 border-t border-red-200/60 dark:border-red-800/60 pt-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!onGrantToolPermission) return;
+                    // Use the handlePermissionGrant from hook to properly update state
+                    handlePermissionGrant(onGrantToolPermission)(permSuggestion);
+                  }}
+                  disabled={permSuggestion.isAllowed || permissionGrantState === 'granted'}
+                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+                    permSuggestion.isAllowed || permissionGrantState === 'granted'
+                      ? 'bg-green-100 dark:bg-green-900/30 border-green-300/70 dark:border-green-800/60 text-green-800 dark:text-green-200 cursor-default'
+                      : 'bg-white/80 dark:bg-gray-900/40 border-red-300/70 dark:border-red-800/60 text-red-700 dark:text-red-200 hover:bg-white dark:hover:bg-gray-900/70'
+                  }`}
+                >
+                  {permSuggestion.isAllowed || permissionGrantState === 'granted'
+                    ? 'Permission added'
+                    : `Grant permission for ${permSuggestion.toolName}`}
+                </button>
+                {onShowSettings && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onShowSettings();
+                    }}
+                    className="text-xs text-red-700 dark:text-red-200 underline hover:text-red-800 dark:hover:text-red-100"
+                  >
+                    Open settings
+                  </button>
+                )}
+              </div>
+              {permSuggestion.entry && (
+                <div className="mt-2 text-xs text-red-700/90 dark:text-red-200/80">
+                  Adds <span className="font-mono">{permSuggestion.entry}</span> to Allowed Tools.
+                </div>
+              )}
+              {permissionGrantState === 'error' && (
+                <div className="mt-2 text-xs text-red-700 dark:text-red-200">
+                  Unable to update permissions. Please try again.
+                </div>
+              )}
+              {(permSuggestion.isAllowed || permissionGrantState === 'granted') && (
+                <div className="mt-2 text-xs text-green-700 dark:text-green-200">
+                  Permission saved. Retry the request to use the tool.
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     );
@@ -362,55 +453,10 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(({
         </div>
 
         {/* Tool content (Bash command, inputs, etc.) */}
-        {renderToolContent(toolName, input, toolResult, toolId)}
+        {renderToolContent(toolName, input, toolResult, toolId, toolInput)}
 
-        {/* Tool result/error card */}
-        {toolResult && toolResult.isError && renderToolResultCard(toolResult, toolId)}
-
-        {/* Permission suggestion - rendered inside tool card */}
-        {permissionSuggestion && (
-          <div className="mt-4 border-t border-red-200/60 dark:border-red-800/60 pt-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleGrantPermission}
-                className={`text-xs px-3 py-1.5 rounded-lg border transition-all duration-200 ${
-                  permissionSuggestion.isAllowed || permissionGrantState === 'granted'
-                    ? 'bg-green-100 dark:bg-green-900/30 border-green-300/70 dark:border-green-800/70 text-green-800 dark:text-green-200'
-                    : 'bg-white/80 dark:bg-gray-900/40 border-red-300/70 dark:border-red-800/70 text-red-700 dark:text-red-200 hover:bg-red-50/50 dark:hover:bg-red-950/20'
-                }`}
-              >
-                {permissionSuggestion.isAllowed || permissionGrantState === 'granted'
-                  ? 'Permission added'
-                  : `Grant permission for ${permissionSuggestion.toolName}`}
-              </button>
-              {onShowSettings && (
-                <button
-                  type="button"
-                  onClick={onShowSettings}
-                  className="text-xs text-red-700 dark:text-red-200 underline hover:text-red-800 dark:hover:text-red-100 transition-colors"
-                >
-                  Open settings
-                </button>
-              )}
-            </div>
-            {permissionSuggestion.entry && (
-              <div className="mt-2 text-xs text-red-700/90 dark:text-red-200/80">
-                Adds <span className="font-mono bg-red-100 dark:bg-red-900/30 px-1.5 py-0.5 rounded">{permissionSuggestion.entry}</span> to Allowed Tools.
-              </div>
-            )}
-            {permissionGrantState === 'error' && (
-              <div className="mt-2 text-xs text-red-700 dark:text-red-200">
-                Unable to update permissions. Please try again.
-              </div>
-            )}
-            {(permissionSuggestion.isAllowed || permissionGrantState === 'granted') && (
-              <div className="mt-2 text-xs text-green-700 dark:text-green-200">
-                Permission saved. Retry the request to use the tool.
-              </div>
-            )}
-          </div>
-        )}
+        {/* Tool result/error card with permission suggestion */}
+        {toolResult && toolResult.isError && renderToolResultCard(toolResult, toolId, permissionSuggestion)}
       </div>
     );
   };
