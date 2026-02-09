@@ -143,7 +143,9 @@ const PermissionBanner: React.FC<PermissionBannerProps> = ({
         const alreadyAllowed = permissionEntry
           ? settings.allowedTools.includes(permissionEntry)
           : false;
-        const rememberLabel = alreadyAllowed ? 'Allow (saved)' : 'Allow & remember';
+        const rememberLabel = alreadyAllowed
+          ? t('permission.allowSaved', 'Allow (saved)')
+          : t('permission.allowAndRemember', 'Allow & remember');
         // Group pending prompts that resolve to the same allow rule so
         // a single "Allow & remember" can clear them in one click.
         // This does not attempt fuzzy matching; it only batches identical rules.

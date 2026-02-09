@@ -76,6 +76,8 @@
     "allowRule": "Allow rule",
     "viewInput": "View tool input",
     "allowOnce": "Allow once",
+    "allowAndRemember": "Allow & remember",
+    "allowSaved": "Allow (saved)",
     "deny": "Deny"
   },
   "todo": {

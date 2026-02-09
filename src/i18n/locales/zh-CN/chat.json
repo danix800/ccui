@@ -76,6 +76,8 @@
     "allowRule": "允许规则",
     "viewInput": "查看工具输入",
     "allowOnce": "允许一次",
+    "allowAndRemember": "允许并记住",
+    "allowSaved": "允许（已保存）",
     "deny": "拒绝"
   },
   "todo": {
