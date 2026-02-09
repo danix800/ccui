@@ -380,11 +380,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(({
           </div>
         )}
 
-        {isToolUse && message?.toolName && (
-          <div className="space-y-2">
-            {renderToolOutput(message)}
-          </div>
-        )}
+        {isToolUse && message?.toolName && renderToolOutput(message)}
 
         {!isError && !isToolUse && message?.content && renderMessageContent()}
 
