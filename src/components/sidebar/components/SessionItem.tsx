@@ -6,7 +6,6 @@ import { cn } from '../../../lib/utils';
 import ClaudeLogo from '../../ClaudeLogo';
 import CursorLogo from '../../CursorLogo';
 import CodexLogo from '../../CodexLogo';
-import SessionStatusIndicator from '../../SessionStatusIndicator';
 import type { Project, Session } from '../types/domain';
 
 interface SessionItemProps {
@@ -62,8 +61,13 @@ const SessionItem: React.FC<SessionItemProps> = ({
     <div data-testid="session-item" className="group relative">
       {/* Active session status indicator */}
       {hasActiveStatus && (
-        <div className="absolute left-0 top-1/2 transform -translate-y-1/2 -translate-x-1">
-          <SessionStatusIndicator status={sessionStatus} size="sm" />
+        <div className="absolute left-0 top-1/2 transform -translate-x-1 -translate-y-1/2">
+          <div className="relative">
+            <div className="bg-blue-500 h-2 rounded-full w-2" />
+            {sessionStatus === 'running' && (
+              <div className="bg-blue-400 h-2 inset-0 opacity-75 rounded-full absolute animate-ping" />
+            )}
+          </div>
         </div>
       )}
 

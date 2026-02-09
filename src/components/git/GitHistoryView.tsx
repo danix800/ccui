@@ -29,7 +29,7 @@ const GitHistoryView: React.FC<GitHistoryViewProps> = ({
     );
   }
 
-  if (recentCommits.length === 0) {
+  if (!recentCommits || recentCommits.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-32 text-gray-500 dark:text-gray-400">
         <History className="w-12 h-12 mb-2 opacity-50" />
