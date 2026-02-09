@@ -278,6 +278,18 @@ const GitPanel: React.FC<GitPanelProps> = ({  selectedProject, isMobile, onFileO
           )}
 
           {/* History View */}
+          {activeView === 'history' && (
+            <>
+              {/* Status Legend for History View */}
+              <GitStatusLegend
+                showLegend={showLegend}
+                onToggleLegend={() => setShowLegend(!showLegend)}
+                isMobile={isMobile}
+              />
+            </>
+          )}
+
+          {/* History View Content */}
           {activeView === 'history' && !gitStatusHook.gitStatus?.error && (
             <div className={`flex-1 overflow-y-auto ${isMobile ? 'pb-mobile-nav' : ''}`}>
               <GitHistoryView
