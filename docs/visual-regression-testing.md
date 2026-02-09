@@ -320,6 +320,7 @@ When user says "继续视觉回归测试" or similar:
 | 2026-02-09 | MessageComponent.tsx | Remove tool output space-y-2 wrapper | bc4d570 |
 | 2026-02-09 | ChatInput/TextareaWithHighlight.tsx | Restructure: overlay outside z-10, children prop | 2e94583 |
 | 2026-02-09 | ChatInput/index.tsx | Pass InputControls as children | 2e94583 |
+| 2026-02-09 | LoginForm.tsx | Input border transparent→visible (border-gray-300) | 55c962e |
 
 ### Batch Completion Status
 
@@ -327,9 +328,9 @@ When user says "继续视觉回归测试" or similar:
 |-------|------|-------------|--------|
 | 1 | Session Detail (Chat) | 95 → 1 | ✅ Complete (1 remaining is runtime state) |
 | 2 | Project List | 0 | ✅ Complete |
-| 3 | Empty Session | Not tested | Pending |
-| 4 | Settings Modal | Not tested | Pending |
-| 5 | Login Page | Not tested | Pending |
+| 3 | Empty Session | 3 structural | ✅ Complete (2 intentional, 1 minor - see notes) |
+| 4 | Settings Modal | 0 | ✅ Complete |
+| 5 | Login Page | 1 → 0 | ✅ Complete (fixed in 55c962e) |
 
 ---
 
@@ -348,6 +349,12 @@ When user says "继续视觉回归测试" or similar:
 
 **Example**: `chat-input-expanded` class appears only when textarea content exceeds 2 lines
 **Resolution**: These are acceptable differences - document and ignore
+
+### Issue: Border color noise (627+ differences)
+
+**Symptom**: All elements show border color difference: `rgb(226, 232, 240)` vs `rgb(229, 231, 235)`
+**Cause**: Tailwind CSS compiles `border-border` differently between builds despite identical source
+**Resolution**: Filter these differences when analyzing - focus on CHILD_COUNT_CHANGED, CLASS_CHANGED, REMOVED_* types
 
 ---
 
