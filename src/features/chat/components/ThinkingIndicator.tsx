@@ -28,7 +28,6 @@ function ThinkingIndicator() {
         </div>
         <div className="w-full text-sm text-gray-500 dark:text-gray-400 pl-3 sm:pl-0">
           <div className="flex items-center space-x-1">
-            <span className="text-base">💭</span>
             <div className="animate-pulse">●</div>
             <div className="animate-pulse" style={{ animationDelay: '0.2s' }}>●</div>
             <div className="animate-pulse" style={{ animationDelay: '0.4s' }}>●</div>
