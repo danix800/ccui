@@ -104,7 +104,8 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
         ) : (
           filteredProjects.map((project) => {
             const isExpanded = expandedProjects.has(project.name);
-            const isSelected = selectedProject?.name === project.name;
+            // Project is "selected" if the current session belongs to it
+            const isSelected = selectedSession?.__projectName === project.name;
             const isStarred = isProjectStarred(project.name);
             const isDeleting = deletingProjects.has(project.name);
 

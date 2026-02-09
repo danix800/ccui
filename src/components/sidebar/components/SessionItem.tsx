@@ -76,7 +76,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
         <div
           className={cn(
             "p-2 mx-3 my-0.5 rounded-md bg-card border active:scale-[0.98] transition-all duration-150 relative",
-            selectedSession?.id === session.id ? "bg-primary/5 border-primary/20" :
+            selectedSession?.id === session.id ? "bg-primary/10 border-primary/40 border-l-2 border-l-primary" :
             sessionStatus === 'running' ? "border-blue-500/30 bg-blue-50/5 dark:bg-blue-900/5" :
             sessionStatus === 'waiting_input' ? "border-amber-500/30 bg-amber-50/5 dark:bg-amber-900/5" :
             "border-border/30"
@@ -150,7 +150,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
           variant="ghost"
           className={cn(
             "w-full justify-start p-2 h-auto font-normal text-left hover:bg-accent/50 transition-colors duration-200",
-            selectedSession?.id === session.id && "bg-accent text-accent-foreground"
+            selectedSession?.id === session.id && "bg-primary/15 text-primary border-l-2 border-primary font-medium"
           )}
           onClick={() => onSessionClick(session, project.name)}
           onTouchEnd={handleTouchClick(() => onSessionClick(session, project.name))}

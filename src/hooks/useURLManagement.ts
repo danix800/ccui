@@ -45,14 +45,15 @@ export function useURLManagement({
           let session = allSessions.find(s => s.id === sessionParam);
 
           if (session) {
-            setSelectedSession(session);
+            setSelectedSession({ ...session, __projectName: project.name });
           } else {
             // Session not in loaded list - create minimal session object
             // The ChatInterface will load the full session when rendered
             setSelectedSession({
               id: sessionParam,
               title: 'Loading...',
-              __fromSearch: true  // Mark as coming from search
+              __fromSearch: true,  // Mark as coming from search
+              __projectName: project.name
             });
           }
         }
@@ -73,7 +74,7 @@ export function useURLManagement({
         let session = project.sessions?.find(s => s.id === sessionId);
         if (session) {
           setSelectedProject(project);
-          setSelectedSession({ ...session, __provider: 'claude' });
+          setSelectedSession({ ...session, __provider: 'claude', __projectName: project.name });
           setActiveTab('chat');
           return;
         }
@@ -81,7 +82,7 @@ export function useURLManagement({
         const cSession = project.cursorSessions?.find(s => s.id === sessionId);
         if (cSession) {
           setSelectedProject(project);
-          setSelectedSession({ ...cSession, __provider: 'cursor' });
+          setSelectedSession({ ...cSession, __provider: 'cursor', __projectName: project.name });
           setActiveTab('chat');
           return;
         }

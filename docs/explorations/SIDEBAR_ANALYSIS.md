@@ -405,7 +405,93 @@ const [selectedSession, setSelectedSession] = useState(null);
 
 右侧面板根据 `selectedSession.id` 过滤 WebSocket 消息，只显示当前会话的内容。
 
-## 11. 总结
+## 11. 项目展开/折叠状态详解
+
+### 11.1 状态定义
+
+项目展开/折叠状态保存在 `useSidebarState` hook 中：
+
+```typescript
+// src/hooks/useSidebar.ts:59
+const [expandedProjects, setExpandedProjects] = useState<any>(new Set());
+```
+
+使用 `Set` 数据结构存储已展开的项目名称。
+
+### 11.2 状态修改逻辑
+
+有**两处代码**会修改 `expandedProjects` 状态，均采用**累加模式**（支持多项目同时展开）：
+
+#### (1) 用户点击项目头 - `toggleProject` (useProjects.ts:421-431)
+
+```typescript
+const toggleProject = (projectName) => {
+  setExpandedProjects(prev => {
+    const newExpanded = new Set(prev);
+    if (newExpanded.has(projectName)) {
+      newExpanded.delete(projectName);
+    } else {
+      newExpanded.add(projectName);
+    }
+    return newExpanded;
+  });
+};
+```
+
+**行为**：切换指定项目的展开/折叠状态，不影响其他项目。
+
+#### (2) 会话选中时自动展开 - `useEffect` (useProjects.ts:406-418)
+
+```typescript
+useEffect(() => {
+  if (selectedSession && selectedProject) {
+    setExpandedProjects(prev => {
+      if (prev.has(selectedProject.name)) {
+        return prev; // 已展开则不变
+      }
+      return new Set([...prev, selectedProject.name]);
+    });
+  }
+}, [selectedSession?.id, selectedProject?.name, setExpandedProjects]);
+```
+
+**行为**：选中会话时自动展开其所属项目，不影响其他已展开的项目。
+
+### 11.3 交互设计
+
+| 操作 | 行为 |
+|------|------|
+| 点击项目头 | 仅切换展开/折叠，不切换会话 |
+| 点击会话 | 切换到该会话，自动展开所属项目 |
+
+### 11.4 高亮显示规则
+
+- **项目高亮**：当前选中会话所属的项目会高亮（通过 `selectedSession.__projectName` 判断）
+- **会话高亮**：当前选中的会话会高亮（通过 `selectedSession.id` 判断）
+- 高亮样式：`bg-primary/10 border-l-2 border-primary`
+
+### 11.5 状态流转图
+
+```
+                     ┌────────────────────────┐
+                     │   expandedProjects     │
+                     │   (Set<projectName>)   │
+                     └────────────────────────┘
+                              │ │
+         ┌────────────────────┘ └────────────────────┐
+         │                                           │
+         ▼                                           ▼
+┌─────────────────────────────────┐    ┌─────────────────────────────────┐
+│  toggleProject (用户点击)        │    │  useEffect (会话选中)            │
+│  累加模式 (支持多项目展开)       │    │  累加模式 (支持多项目展开)       │
+│                                 │    │                                 │
+│  toggle: add/delete projectName │    │  add: 选中会话的项目             │
+└─────────────────────────────────┘    └─────────────────────────────────┘
+```
+
+---
+
+## 12. 总结
 
 Sidebar 的设计特点：
 

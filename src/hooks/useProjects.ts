@@ -404,10 +404,11 @@ export const useProjectManagement = ({
 }) => {
 
   // Auto-expand project folder when a session is selected
+  // Uses additive mode to support multiple projects expanded
   useEffect(() => {
     if (selectedSession && selectedProject) {
       setExpandedProjects(prev => {
-        // Only create a new Set if the project is not already expanded
+        // Skip update if already expanded
         if (prev.has(selectedProject.name)) {
           return prev; // Return same reference to avoid re-render
         }
@@ -416,14 +417,17 @@ export const useProjectManagement = ({
     }
   }, [selectedSession?.id, selectedProject?.name, setExpandedProjects]);
 
+  // Toggle project expand/collapse - supports multiple projects expanded
   const toggleProject = (projectName) => {
-    const newExpanded = new Set();
-    // If clicking the already-expanded project, collapse it (newExpanded stays empty)
-    // If clicking a different project, expand only that one
-    if (!expandedProjects.has(projectName)) {
-      newExpanded.add(projectName);
-    }
-    setExpandedProjects(newExpanded);
+    setExpandedProjects(prev => {
+      const newExpanded = new Set(prev);
+      if (newExpanded.has(projectName)) {
+        newExpanded.delete(projectName);
+      } else {
+        newExpanded.add(projectName);
+      }
+      return newExpanded;
+    });
   };
 
   const startEditing = (project) => {

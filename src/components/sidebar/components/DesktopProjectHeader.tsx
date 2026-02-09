@@ -55,20 +55,16 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
       variant="ghost"
       className={cn(
         "hidden md:flex w-full justify-between p-2 h-auto font-normal hover:bg-accent/50",
-        isSelected && "bg-accent text-accent-foreground",
+        isSelected && "bg-primary/10 text-primary border-l-2 border-primary",
         isStarred && !isSelected && "bg-yellow-50/50 dark:bg-yellow-900/10 hover:bg-yellow-100/50 dark:hover:bg-yellow-900/20"
       )}
       onClick={() => {
-        if (selectedProject?.name !== project.name) {
-          onProjectSelect(project);
-        }
+        // Only toggle expand/collapse, don't change selected session
         onToggleProject(project.name);
       }}
       onContextMenu={(e) => onContextMenu(e, project)}
       onTouchEnd={handleTouchClick(() => {
-        if (selectedProject?.name !== project.name) {
-          onProjectSelect(project);
-        }
+        // Only toggle expand/collapse, don't change selected session
         onToggleProject(project.name);
       })}
     >

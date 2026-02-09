@@ -57,7 +57,7 @@ const MobileProjectHeader: React.FC<MobileProjectHeaderProps> = ({
       <div
         className={cn(
           "p-3 mx-3 my-1 rounded-lg bg-card border border-border/50 active:scale-[0.98] transition-all duration-150",
-          isSelected && "bg-primary/5 border-primary/20",
+          isSelected && "bg-primary/10 border-primary/40 border-l-2 border-l-primary",
           isStarred && !isSelected && "bg-yellow-50/50 dark:bg-yellow-900/5 border-yellow-200/30 dark:border-yellow-800/30"
         )}
         onClick={() => onToggleProject(project.name)}
