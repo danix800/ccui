@@ -180,22 +180,21 @@ function ChatInput({
       />
       <div {...getRootProps()} className={`relative bg-white dark:bg-gray-800 rounded-2xl shadow-lg border border-gray-200 dark:border-gray-600 focus-within:ring-2 focus-within:ring-blue-500 dark:focus-within:ring-blue-500 focus-within:border-blue-500 transition-all duration-200 overflow-hidden ${isTextareaExpanded ? 'chat-input-expanded' : ''}`}>
         <input {...getInputProps()} />
-        <div className="relative z-10">
-          <TextareaWithHighlight
-            ref={textareaRef} input={input} onInputChange={handleInputChange}
-            onKeyDown={handleKeyDown} onPaste={handlePaste}
-            onFocus={() => setIsInputFocused(true)} onBlur={() => setIsInputFocused(false)}
-            onClick={(e) => setCursorPosition(e.target.selectionStart)}
-            isLoading={isLoading} provider={provider}
-            isTextareaExpanded={isTextareaExpanded} setIsTextareaExpanded={setIsTextareaExpanded}
-            fileMentionRegex={fileMentionRegex} fileMentionSet={fileMentionSet}
-          />
+        <TextareaWithHighlight
+          ref={textareaRef} input={input} onInputChange={handleInputChange}
+          onKeyDown={handleKeyDown} onPaste={handlePaste}
+          onFocus={() => setIsInputFocused(true)} onBlur={() => setIsInputFocused(false)}
+          onClick={(e) => setCursorPosition(e.target.selectionStart)}
+          isLoading={isLoading} provider={provider}
+          isTextareaExpanded={isTextareaExpanded} setIsTextareaExpanded={setIsTextareaExpanded}
+          fileMentionRegex={fileMentionRegex} fileMentionSet={fileMentionSet}
+        >
           <InputControls
             onImageUpload={open} onTranscript={handleTranscript}
             onSubmit={handleSubmit} isLoading={isLoading}
             hasInput={input.trim()} sendByCtrlEnter={sendByCtrlEnter}
           />
-        </div>
+        </TextareaWithHighlight>
       </div>
     </form>
   );

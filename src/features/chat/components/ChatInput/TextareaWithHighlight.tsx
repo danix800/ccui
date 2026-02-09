@@ -2,6 +2,7 @@ import React, { useRef, useCallback, useEffect, forwardRef, useImperativeHandle 
 import { useTranslation } from 'react-i18next';
 
 interface TextareaWithHighlightProps {
+  children?: React.ReactNode;
   fileMentionRegex?: any;
   fileMentionSet?: any;
   input?: any;
@@ -43,6 +44,7 @@ function renderInputWithMentions(text, fileMentionRegex, fileMentionSet) {
  * A textarea with an overlay that highlights file mentions
  */
 const TextareaWithHighlight = forwardRef(function TextareaWithHighlight({
+  children,
   input,
   onInputChange,
   onKeyDown,
@@ -102,7 +104,7 @@ const TextareaWithHighlight = forwardRef(function TextareaWithHighlight({
 
   return (
     <>
-      {/* Highlight overlay */}
+      {/* Highlight overlay - positioned outside z-10 to match baseline */}
       <div
         ref={inputHighlightRef}
         aria-hidden="true"
@@ -113,30 +115,33 @@ const TextareaWithHighlight = forwardRef(function TextareaWithHighlight({
         </div>
       </div>
 
-      {/* Actual textarea */}
-      <textarea
-        data-testid="message-input"
-        ref={textareaRef}
-        value={input}
-        onChange={onInputChange}
-        onClick={onClick}
-        onKeyDown={onKeyDown}
-        onPaste={onPaste}
-        onScroll={(e) => syncInputOverlayScroll(e.target)}
-        onFocus={onFocus}
-        onBlur={onBlur}
-        onInput={handleInput}
-        placeholder={t('input.placeholder', {
-          provider: provider === 'cursor'
-            ? t('messageTypes.cursor')
-            : provider === 'codex'
-              ? t('messageTypes.codex')
-              : t('messageTypes.claude')
-        })}
-        disabled={isLoading}
-        className="chat-input-placeholder block w-full pl-12 pr-20 sm:pr-40 py-1.5 sm:py-4 bg-transparent rounded-2xl focus:outline-none text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 disabled:opacity-50 resize-none min-h-[50px] sm:min-h-[80px] max-h-[40vh] sm:max-h-[300px] overflow-y-auto text-base leading-6 transition-all duration-200"
-        style={{ height: '50px' }}
-      />
+      {/* Textarea and controls inside z-10 container to match baseline structure */}
+      <div className="relative z-10">
+        <textarea
+          data-testid="message-input"
+          ref={textareaRef}
+          value={input}
+          onChange={onInputChange}
+          onClick={onClick}
+          onKeyDown={onKeyDown}
+          onPaste={onPaste}
+          onScroll={(e) => syncInputOverlayScroll(e.target)}
+          onFocus={onFocus}
+          onBlur={onBlur}
+          onInput={handleInput}
+          placeholder={t('input.placeholder', {
+            provider: provider === 'cursor'
+              ? t('messageTypes.cursor')
+              : provider === 'codex'
+                ? t('messageTypes.codex')
+                : t('messageTypes.claude')
+          })}
+          disabled={isLoading}
+          className="chat-input-placeholder block w-full pl-12 pr-20 sm:pr-40 py-1.5 sm:py-4 bg-transparent rounded-2xl focus:outline-none text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 disabled:opacity-50 resize-none min-h-[50px] sm:min-h-[80px] max-h-[40vh] sm:max-h-[300px] overflow-y-auto text-base leading-6 transition-all duration-200"
+          style={{ height: '50px' }}
+        />
+        {children}
+      </div>
     </>
   );
 });
