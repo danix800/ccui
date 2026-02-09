@@ -321,12 +321,18 @@ When user says "继续视觉回归测试" or similar:
 | 2026-02-09 | ChatInput/TextareaWithHighlight.tsx | Restructure: overlay outside z-10, children prop | 2e94583 |
 | 2026-02-09 | ChatInput/index.tsx | Pass InputControls as children | 2e94583 |
 | 2026-02-09 | LoginForm.tsx | Input border transparent→visible (border-gray-300) | 55c962e |
+| 2026-02-09 | SessionItem.tsx | Blue pulse indicator, proper styling | 32bf63a |
+| 2026-02-09 | GitHistoryView.tsx | Empty check, tailwindcss-animate plugin | 32bf63a |
+| 2026-02-09 | Toolbar buttons | Icons and proper styling for source control | e52cecd |
+| 2026-02-09 | GitPanel.tsx | File Status Guide in History tab | c7d3c80 |
+| 2026-02-09 | useCommandHandling.ts | Restore slash commands badge via API fetch | 90cc5db |
+| 2026-02-09 | MessageComponent.tsx | Grep/Glob details structure, permissionSuggestion position | 29a2ffa |
 
 ### Batch Completion Status
 
 | Batch | Page | Differences | Status |
 |-------|------|-------------|--------|
-| 1 | Session Detail (Chat) | 95 → 1 | ✅ Complete (1 remaining is runtime state) |
+| 1 | Session Detail (Chat) | 145 → TBD | 🔄 In Progress (Grep/Glob + permissionSuggestion fixed in 29a2ffa) |
 | 2 | Project List | 0 | ✅ Complete |
 | 3 | Empty Session | 3 structural | ✅ Complete (2 intentional, 1 minor - see notes) |
 | 4 | Settings Modal | 0 | ✅ Complete |
