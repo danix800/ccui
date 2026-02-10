@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { authenticatedFetch } from '../../../../utils/api';
+import type { AttachedImageItem } from '../../../../hooks/useImageOperations';
 
 interface Project {
   name: string;
@@ -71,8 +72,9 @@ interface UseMessageSubmitParams {
   textareaRef: React.RefObject<HTMLTextAreaElement>;
 }
 
+// Use the canonical type from useImageOperations
 interface UseMessageSubmitReturn {
-  handleSubmit: (e: React.FormEvent | React.KeyboardEvent, input: string, attachedImages: File[]) => Promise<boolean>;
+  handleSubmit: (e: React.FormEvent | React.KeyboardEvent, input: string, attachedImages: AttachedImageItem[]) => Promise<boolean>;
 }
 
 /**
@@ -106,7 +108,7 @@ export function useMessageSubmit({
   const handleSubmit = useCallback(async (
     e: React.FormEvent | React.KeyboardEvent,
     input: string,
-    attachedImages: File[]
+    attachedImages: AttachedImageItem[]
   ): Promise<boolean> => {
     e.preventDefault();
     if (!input.trim() || !selectedProject) return false;
@@ -122,8 +124,9 @@ export function useMessageSubmit({
     let uploadedImages: Array<{ url: string; filename: string }> = [];
     if (attachedImages.length > 0) {
       const formData = new FormData();
-      attachedImages.forEach(file => {
-        formData.append('images', file);
+      attachedImages.forEach(item => {
+        // Extract the actual File object from AttachedImageItem
+        formData.append('images', item.file);
       });
 
       try {

@@ -11,9 +11,22 @@ import { useDropzone } from 'react-dropzone';
 // ============================================================
 
 /**
+ * Represents an attached image with its metadata
+ * This is the canonical type for image attachments throughout the app
+ */
+export interface AttachedImageItem {
+  /** The actual File object */
+  file: File;
+  /** Unique identifier for this attachment */
+  id: string;
+  /** Original filename */
+  name: string;
+}
+
+/**
  * Generate a unique ID for each file attachment
  */
-function generateFileId() {
+function generateFileId(): string {
   return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 }
 
@@ -22,13 +35,13 @@ function generateFileId() {
  * Handles image validation, upload states, errors, and dropzone setup
  */
 export function useImageAttachments() {
-  const [attachedImages, setAttachedImages] = useState<any>([]);
-  const [uploadingImages, setUploadingImages] = useState<any>(new Map());
-  const [imageErrors, setImageErrors] = useState<any>(new Map());
+  const [attachedImages, setAttachedImages] = useState<AttachedImageItem[]>([]);
+  const [uploadingImages, setUploadingImages] = useState<Map<string, boolean>>(new Map());
+  const [imageErrors, setImageErrors] = useState<Map<string, string>>(new Map());
   // Counter to ensure unique IDs even if called in same millisecond
-  const idCounterRef = useRef<any>(0);
+  const idCounterRef = useRef<number>(0);
 
-  const handleImageFiles = useCallback((files) => {
+  const handleImageFiles = useCallback((files: File[]) => {
     const validFiles = files.filter(file => {
       const isValid = file.type.startsWith('image/') && file.size <= 5 * 1024 * 1024;
       if (!isValid) {
@@ -59,7 +72,7 @@ export function useImageAttachments() {
     }
   }, []);
 
-  const handleRemoveImage = useCallback((fileId) => {
+  const handleRemoveImage = useCallback((fileId: string) => {
     setAttachedImages(prev => prev.filter(item => item.id !== fileId));
     setUploadingImages(prev => {
       const newMap = new Map(prev);
@@ -74,8 +87,9 @@ export function useImageAttachments() {
   }, []);
 
   // Handle clipboard paste for images
-  const handlePaste = useCallback((e) => {
-    const items = Array.from(e.clipboardData.items);
+  const handlePaste = useCallback((e: ClipboardEvent) => {
+    if (!e.clipboardData) return;
+    const items = Array.from(e.clipboardData.items) as DataTransferItem[];
 
     for (const item of items) {
       if (item.type.startsWith('image/')) {
@@ -87,9 +101,9 @@ export function useImageAttachments() {
     }
 
     // Fallback for some browsers/platforms
-    if (items.length === 0 && e.clipboardData.files.length > 0) {
-      const files = Array.from(e.clipboardData.files);
-      const imageFiles = files.filter(f => f.type.startsWith('image/'));
+    if (items.length === 0 && e.clipboardData && e.clipboardData.files.length > 0) {
+      const files = Array.from(e.clipboardData.files) as File[];
+      const imageFiles = files.filter((f: File) => f.type.startsWith('image/'));
       if (imageFiles.length > 0) {
         handleImageFiles(imageFiles);
       }
