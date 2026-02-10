@@ -23,6 +23,7 @@ interface SidebarProps {
   selectedProject?: any;
   selectedSession?: any;
   updateAvailable?: any;
+  activeSessions?: Record<string, any>;
 }
 
 import { useTaskMaster } from '../features/taskmaster/contexts/TaskMasterContext';
@@ -39,7 +40,6 @@ import SidebarModals from './sidebar/SidebarModals';
 
 // Custom hooks
 import { useSidebarState } from '../hooks/useSidebar';
-import { useActiveSessionsTracking } from '../features/chat/hooks/useSessions';
 import { useStarredProjects, useProjectManagement } from '../hooks/useProjects';
 import { useSessionManagement } from '../features/chat/hooks/useSessionManagement';
 import { useContextMenu } from '../hooks/useMenuOperations';
@@ -73,16 +73,14 @@ const Sidebar: React.FC<SidebarProps> = ({
   onShowVersionModal,
   isPWA,
   isMobile,
-  onToggleSidebar
+  onToggleSidebar,
+  activeSessions
  }) => {
   const { t } = useTranslation('sidebar');
 
   // Custom hooks
   const sidebarState = useSidebarState(projects);
   const { isProjectStarred, toggleStarProject } = useStarredProjects();
-
-  // Use active sessions tracking
-  useActiveSessionsTracking(sidebarState.setActiveSessions);
 
   // Project management
   const projectManagement = useProjectManagement({
@@ -115,8 +113,8 @@ const Sidebar: React.FC<SidebarProps> = ({
     setLoadingSessions: sidebarState.setLoadingSessions,
     additionalSessions: sidebarState.additionalSessions,
     setAdditionalSessions: sidebarState.setAdditionalSessions,
-    activeSessions: sidebarState.activeSessions,
-    setActiveSessions: sidebarState.setActiveSessions,
+    activeSessions: activeSessions || {},
+    setActiveSessions: () => {}, // No-op since it's controlled externally
     t
   });
 
@@ -272,7 +270,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           editingName={sidebarState.editingName}
           editingSession={sidebarState.editingSession}
           editingSessionName={sidebarState.editingSessionName}
-          activeSessions={sidebarState.activeSessions}
+          activeSessions={activeSessions || {}}
           selectedSession={selectedSession}
           tasksEnabled={tasksEnabled}
           mcpServerStatus={mcpServerStatus}

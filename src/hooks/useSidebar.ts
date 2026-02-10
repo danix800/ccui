@@ -43,8 +43,6 @@ interface UseSidebarReturn {
   setSessionDeleteConfirmation: any;
   deleteAllSessionsConfirmation: any;
   setDeleteAllSessionsConfirmation: any;
-  activeSessions: any;
-  setActiveSessions: any;
   contextMenu: any;
   setContextMenu: any;
   copyToast: any;
@@ -74,7 +72,6 @@ export const useSidebarState = (projects) => {
   const [deleteConfirmation, setDeleteConfirmation] = useState<any>(null);
   const [sessionDeleteConfirmation, setSessionDeleteConfirmation] = useState<any>(null);
   const [deleteAllSessionsConfirmation, setDeleteAllSessionsConfirmation] = useState<any>(null);
-  const [activeSessions, setActiveSessions] = useState<any>({});
   const [contextMenu, setContextMenu] = useState<any>(null);
   const [copyToast, setCopyToast] = useState<any>(null);
 
@@ -197,8 +194,6 @@ export const useSidebarState = (projects) => {
     setSessionDeleteConfirmation,
     deleteAllSessionsConfirmation,
     setDeleteAllSessionsConfirmation,
-    activeSessions,
-    setActiveSessions,
     contextMenu,
     setContextMenu,
     copyToast,

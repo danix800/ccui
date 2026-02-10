@@ -27,6 +27,7 @@ interface MobileSidebarOverlayProps {
   sidebarOpen?: string;
   updateAvailable?: any;
   wsLoadingProgress?: any[];
+  activeSessions?: Record<string, any>;
 }
 
 /**
@@ -56,7 +57,8 @@ const MobileSidebarOverlay: React.FC<MobileSidebarOverlayProps> = ({
   setShowVersionModal,
   isPWA,
   isMobile,
-  setSidebarVisible
+  setSidebarVisible,
+  activeSessions
  }) => {
   const { t } = useTranslation('common');
 
@@ -105,6 +107,7 @@ const MobileSidebarOverlay: React.FC<MobileSidebarOverlayProps> = ({
           isPWA={isPWA}
           isMobile={isMobile}
           onToggleSidebar={() => setSidebarVisible(false)}
+          activeSessions={activeSessions}
         />
       </div>
     </div>

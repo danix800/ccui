@@ -307,6 +307,7 @@ function AppContent(): JSX.Element {
                   isPWA={isPWA}
                   isMobile={isMobile}
                   onToggleSidebar={() => setSidebarVisible(false)}
+                  activeSessions={sessionStatuses}
                 />
               ) : (
                 <CollapsedSidebar
@@ -360,6 +361,7 @@ function AppContent(): JSX.Element {
           isPWA={isPWA}
           isMobile={isMobile}
           setSidebarVisible={setSidebarVisible}
+          activeSessions={sessionStatuses}
         />
       )}
 
