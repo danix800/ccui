@@ -243,9 +243,15 @@ export function useSessionLoader({
       if (selectedSession && selectedProject) {
         const provider = SessionStatusChecker.getProvider();
 
-        // Capture the target session ID at the start - this prevents stale updates
-        // when user rapidly switches sessions during async API calls
+        // Capture the target session ID at the start
         const targetSessionId = selectedSession.id;
+        
+        // Check if we're already handling this session ID internally
+        // This prevents race conditions where currentSessionId prop is stale (forcing sessionChanged=true)
+        // while we've already started/finished loading this session in a previous effect run
+        const isInternalSameSession = loadingTargetSessionIdRef.current === targetSessionId;
+        
+        // Update ref to current target
         loadingTargetSessionIdRef.current = targetSessionId;
 
         // Mark that we're loading a session to prevent multiple scroll triggers
@@ -253,7 +259,14 @@ export function useSessionLoader({
 
         // Get session change information
         const changeInfo = sessionChangeDetector.getSessionChangeInfo();
-        const { sessionChanged, isInitialLoad, isFirstLoad, shouldLoadMessages } = changeInfo;
+        let { sessionChanged, isInitialLoad, isFirstLoad, shouldLoadMessages } = changeInfo;
+
+        // Override sessionChanged if we know we are internally stable on this session
+        // This blocks the "phantom" change that clears messages
+        if (isInternalSameSession && sessionChanged) {
+          sessionChanged = false;
+          shouldLoadMessages = false;
+        }
 
         if (sessionChanged) {
           if (!isSystemSessionChangeRef.current) {
