@@ -308,7 +308,7 @@ describe('Projects API', () => {
       const response = await request(TEST_CONFIG.BASE_URL)
         .put(`/api/projects/${encodedProjectName}/rename`)
         .set('Authorization', `Bearer ${token}`)
-        .send({ newName })
+        .send({ displayName: newName })
         .expect(200);
 
       expect(response.body).toHaveProperty('success', true);
@@ -324,14 +324,14 @@ describe('Projects API', () => {
       expect(response.body).toHaveProperty('error');
     });
 
-    it('should handle rename with missing new name (no validation)', async () => {
+    it('should handle rename with missing new name', async () => {
       const response = await request(TEST_CONFIG.BASE_URL)
         .put(`/api/projects/${encodedProjectName}/rename`)
         .set('Authorization', `Bearer ${token}`)
         .send({})
-        .expect(200); // API doesn't validate newName requirement
+        .expect(400);
 
-      expect(response.body).toHaveProperty('success', true);
+      expect(response.body).toHaveProperty('error');
     });
   });
 

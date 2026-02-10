@@ -3,7 +3,11 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { parse as parseShellCommand, ParsedWord, ParsedControl } from 'shell-quote';
+import { parse as parseShellCommand } from 'shell-quote';
+
+// Type definitions for shell-quote parse result
+type ParsedWord = string;
+type ParsedControl = { op: string; [key: string]: any };
 
 const execFileAsync = promisify(execFile);
 
@@ -22,7 +26,7 @@ const BASH_COMMAND_ALLOWLIST = [
   'cat',
   'grep',
   'find',
-  'task-master'
+  'task-master',
 ];
 
 // Type definitions
@@ -60,7 +64,7 @@ export function parseCommand(content: string): ParsedCommand {
     return {
       data: parsed.data || {},
       content: parsed.content || '',
-      raw: content
+      raw: content,
     };
   } catch (error) {
     throw new Error(`Failed to parse command: ${(error as Error).message}`);
@@ -79,7 +83,7 @@ export function replaceArguments(content: string, args: string | string[]): stri
   let result = content;
 
   // Convert args to array if it's a string
-  const argsArray = Array.isArray(args) ? args : (args ? [args] : []);
+  const argsArray = Array.isArray(args) ? args : args ? [args] : [];
 
   // Replace $ARGUMENTS with all arguments joined by space
   const allArgs = argsArray.join(' ');
@@ -105,11 +109,7 @@ export function isPathSafe(filePath: string, basePath: string): boolean {
   const resolvedPath = path.resolve(basePath, filePath);
   const resolvedBase = path.resolve(basePath);
   const relative = path.relative(resolvedBase, resolvedPath);
-  return (
-    relative !== '' &&
-    !relative.startsWith('..') &&
-    !path.isAbsolute(relative)
-  );
+  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
 }
 
 /**
@@ -119,7 +119,11 @@ export function isPathSafe(filePath: string, basePath: string): boolean {
  * @param depth - Current recursion depth
  * @returns Content with includes resolved
  */
-export async function processFileIncludes(content: string, basePath: string, depth: number = 0): Promise<string> {
+export async function processFileIncludes(
+  content: string,
+  basePath: string,
+  depth: number = 0
+): Promise<string> {
   if (!content) return content;
 
   // Prevent infinite recursion
@@ -154,7 +158,10 @@ export async function processFileIncludes(content: string, basePath: string, dep
       const processedContent = await processFileIncludes(fileContent, basePath, depth + 1);
 
       // Replace the @filename with the file content
-      result = result.replace(fullMatch, fullMatch.startsWith(' ') ? ' ' + processedContent : processedContent);
+      result = result.replace(
+        fullMatch,
+        fullMatch.startsWith(' ') ? ' ' + processedContent : processedContent
+      );
     } catch (error) {
       const err = error as NodeJS.ErrnoException;
       if (err.code === 'ENOENT') {
@@ -182,8 +189,8 @@ export function validateCommand(commandString: string): CommandValidation {
   const parsed = parseShellCommand(trimmedCommand);
 
   // Check for shell operators or control structures
-  const hasOperators = parsed.some((token: ParsedWord | ParsedControl) =>
-    typeof token === 'object' && 'op' in token && token.op
+  const hasOperators = parsed.some(
+    (token: ParsedWord | ParsedControl) => typeof token === 'object' && 'op' in token && token.op
   );
 
   if (hasOperators) {
@@ -191,13 +198,13 @@ export function validateCommand(commandString: string): CommandValidation {
       allowed: false,
       command: '',
       args: [],
-      error: 'Shell operators (&&, ||, |, ;, etc.) are not allowed'
+      error: 'Shell operators (&&, ||, |, ;, etc.) are not allowed',
     };
   }
 
   // Extract command and args (all should be strings after validation)
-  const tokens = parsed.filter((token: ParsedWord | ParsedControl): token is string =>
-    typeof token === 'string'
+  const tokens = parsed.filter(
+    (token: ParsedWord | ParsedControl): token is string => typeof token === 'string'
   );
 
   if (tokens.length === 0) {
@@ -217,7 +224,7 @@ export function validateCommand(commandString: string): CommandValidation {
       allowed: false,
       command: commandName,
       args,
-      error: `Command '${commandName}' is not in the allowlist`
+      error: `Command '${commandName}' is not in the allowlist`,
     };
   }
 
@@ -229,7 +236,7 @@ export function validateCommand(commandString: string): CommandValidation {
         allowed: false,
         command: commandName,
         args,
-        error: `Argument contains dangerous characters: ${arg}`
+        error: `Argument contains dangerous characters: ${arg}`,
       };
     }
   }
@@ -258,12 +265,14 @@ export function sanitizeOutput(output: string): string {
 
   // Remove control characters except \t, \n, \r
   return [...output]
-    .filter(ch => {
+    .filter((ch) => {
       const code = ch.charCodeAt(0);
-      return code === 9  // \t
-          || code === 10 // \n
-          || code === 13 // \r
-          || (code >= 32 && code !== 127);
+      return (
+        code === 9 || // \t
+        code === 10 || // \n
+        code === 13 || // \r
+        (code >= 32 && code !== 127)
+      );
     })
     .join('');
 }
@@ -274,7 +283,10 @@ export function sanitizeOutput(output: string): string {
  * @param options - Options for bash execution
  * @returns Content with bash commands executed and replaced
  */
-export async function processBashCommands(content: string, options: BashExecutionOptions = {}): Promise<string> {
+export async function processBashCommands(
+  content: string,
+  options: BashExecutionOptions = {}
+): Promise<string> {
   if (!content) return content;
 
   const { cwd = process.cwd(), timeout = BASH_TIMEOUT } = options;
@@ -310,7 +322,7 @@ export async function processBashCommands(content: string, options: BashExecutio
           timeout,
           maxBuffer: 1024 * 1024, // 1MB max output
           shell: false, // IMPORTANT: No shell interpretation
-          env: { ...process.env, PATH: process.env.PATH } // Inherit PATH for finding commands
+          env: { ...process.env, PATH: process.env.PATH }, // Inherit PATH for finding commands
         }
       );
 
