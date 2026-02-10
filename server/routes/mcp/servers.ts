@@ -43,7 +43,7 @@ interface AddServerJsonRequest {
 // Helper functions to parse Claude CLI output
 function parseClaudeListOutput(output: string): McpServer[] {
   const servers: McpServer[] = [];
-  const lines = output.split('\n').filter(line => line.trim());
+  const lines = output.split('\n').filter((line) => line.trim());
 
   for (const line of lines) {
     // Skip the header line
@@ -84,7 +84,7 @@ function parseClaudeListOutput(output: string): McpServer[] {
         name,
         type,
         status: status || 'active',
-        description
+        description,
       });
     }
   }
@@ -135,7 +135,7 @@ router.get('/cli/list', async (req: Request, res: Response) => {
     const exec = promisify(spawn);
 
     const process: ChildProcess = spawn('claude', ['mcp', 'list'], {
-      stdio: ['pipe', 'pipe', 'pipe']
+      stdio: ['pipe', 'pipe', 'pipe'],
     });
 
     let stdout = '';
@@ -169,180 +169,219 @@ router.get('/cli/list', async (req: Request, res: Response) => {
 });
 
 // POST /api/mcp/cli/add - Add MCP server using Claude CLI
-router.post('/cli/add', async (req: Request<{}, {}, AddServerRequest>, res: Response) => {
-  try {
-    const { name, type = 'stdio', command, args = [], url, headers = {}, env = {}, scope = 'user', projectPath } = req.body;
+router.post(
+  '/cli/add',
+  async (
+    req: Request<Record<string, unknown>, Record<string, unknown>, AddServerRequest>,
+    res: Response
+  ) => {
+    try {
+      const {
+        name,
+        type = 'stdio',
+        command,
+        args = [],
+        url,
+        headers = {},
+        env = {},
+        scope = 'user',
+        projectPath,
+      } = req.body;
 
-    console.log(`➕ Adding MCP server using Claude CLI (${scope} scope):`, name);
+      console.log(`➕ Adding MCP server using Claude CLI (${scope} scope):`, name);
 
-    const { spawn } = await import('child_process');
+      const { spawn } = await import('child_process');
 
-    let cliArgs: string[] = ['mcp', 'add'];
+      const cliArgs: string[] = ['mcp', 'add'];
 
-    // Add scope flag
-    cliArgs.push('--scope', scope);
+      // Add scope flag
+      cliArgs.push('--scope', scope);
 
-    if (type === 'http') {
-      cliArgs.push('--transport', 'http', name, url);
-      // Add headers if provided
-      Object.entries(headers).forEach(([key, value]) => {
-        cliArgs.push('--header', `${key}: ${value}`);
-      });
-    } else if (type === 'sse') {
-      cliArgs.push('--transport', 'sse', name, url);
-      // Add headers if provided
-      Object.entries(headers).forEach(([key, value]) => {
-        cliArgs.push('--header', `${key}: ${value}`);
-      });
-    } else {
-      // stdio (default): claude mcp add --scope user <name> <command> [args...]
-      cliArgs.push(name);
-      // Add environment variables
-      Object.entries(env).forEach(([key, value]) => {
-        cliArgs.push('-e', `${key}=${value}`);
-      });
-      cliArgs.push(command);
-      if (args && args.length > 0) {
-        cliArgs.push(...args);
-      }
-    }
-
-    console.log('🔧 Running Claude CLI command:', 'claude', cliArgs.join(' '));
-
-    // For local scope, we need to run the command in the project directory
-    const spawnOptions: SpawnOptions = {
-      stdio: ['pipe', 'pipe', 'pipe']
-    };
-
-    if (scope === 'local' && projectPath) {
-      spawnOptions.cwd = projectPath;
-      console.log('📁 Running in project directory:', projectPath);
-    }
-
-    const process = spawn('claude', cliArgs, spawnOptions);
-
-    let stdout = '';
-    let stderr = '';
-
-    process.stdout?.on('data', (data) => {
-      stdout += data.toString();
-    });
-
-    process.stderr?.on('data', (data) => {
-      stderr += data.toString();
-    });
-
-    process.on('close', (code) => {
-      if (code === 0) {
-        res.json({ success: true, output: stdout, message: `MCP server "${name}" added successfully` });
+      if (type === 'http') {
+        cliArgs.push('--transport', 'http', name, url);
+        // Add headers if provided
+        Object.entries(headers).forEach(([key, value]) => {
+          cliArgs.push('--header', `${key}: ${value}`);
+        });
+      } else if (type === 'sse') {
+        cliArgs.push('--transport', 'sse', name, url);
+        // Add headers if provided
+        Object.entries(headers).forEach(([key, value]) => {
+          cliArgs.push('--header', `${key}: ${value}`);
+        });
       } else {
-        console.error('Claude CLI error:', stderr);
-        res.status(400).json({ error: 'Claude CLI command failed', details: stderr });
+        // stdio (default): claude mcp add --scope user <name> <command> [args...]
+        cliArgs.push(name);
+        // Add environment variables
+        Object.entries(env).forEach(([key, value]) => {
+          cliArgs.push('-e', `${key}=${value}`);
+        });
+        cliArgs.push(command);
+        if (args && args.length > 0) {
+          cliArgs.push(...args);
+        }
       }
-    });
 
-    process.on('error', (error) => {
-      console.error('Error running Claude CLI:', error);
-      res.status(500).json({ error: 'Failed to run Claude CLI', details: error.message });
-    });
-  } catch (error: any) {
-    console.error('Error adding MCP server via CLI:', error);
-    res.status(500).json({ error: 'Failed to add MCP server', details: error.message });
+      console.log('🔧 Running Claude CLI command:', 'claude', cliArgs.join(' '));
+
+      // For local scope, we need to run the command in the project directory
+      const spawnOptions: SpawnOptions = {
+        stdio: ['pipe', 'pipe', 'pipe'],
+      };
+
+      if (scope === 'local' && projectPath) {
+        spawnOptions.cwd = projectPath;
+        console.log('📁 Running in project directory:', projectPath);
+      }
+
+      const process = spawn('claude', cliArgs, spawnOptions);
+
+      let stdout = '';
+      let stderr = '';
+
+      process.stdout?.on('data', (data) => {
+        stdout += data.toString();
+      });
+
+      process.stderr?.on('data', (data) => {
+        stderr += data.toString();
+      });
+
+      process.on('close', (code) => {
+        if (code === 0) {
+          res.json({
+            success: true,
+            output: stdout,
+            message: `MCP server "${name}" added successfully`,
+          });
+        } else {
+          console.error('Claude CLI error:', stderr);
+          res.status(400).json({ error: 'Claude CLI command failed', details: stderr });
+        }
+      });
+
+      process.on('error', (error) => {
+        console.error('Error running Claude CLI:', error);
+        res.status(500).json({ error: 'Failed to run Claude CLI', details: error.message });
+      });
+    } catch (error: any) {
+      console.error('Error adding MCP server via CLI:', error);
+      res.status(500).json({ error: 'Failed to add MCP server', details: error.message });
+    }
   }
-});
+);
 
 // POST /api/mcp/cli/add-json - Add MCP server using JSON format
-router.post('/cli/add-json', async (req: Request<{}, {}, AddServerJsonRequest>, res: Response) => {
-  try {
-    const { name, jsonConfig, scope = 'user', projectPath } = req.body;
-
-    console.log('➕ Adding MCP server using JSON format:', name);
-
-    // Validate and parse JSON config
-    let parsedConfig: any;
+router.post(
+  '/cli/add-json',
+  async (
+    req: Request<Record<string, unknown>, Record<string, unknown>, AddServerJsonRequest>,
+    res: Response
+  ) => {
     try {
-      parsedConfig = typeof jsonConfig === 'string' ? JSON.parse(jsonConfig) : jsonConfig;
-    } catch (parseError: any) {
-      return res.status(400).json({
-        error: 'Invalid JSON configuration',
-        details: parseError.message
-      });
-    }
+      const { name, jsonConfig, scope = 'user', projectPath } = req.body;
 
-    // Validate required fields
-    if (!parsedConfig.type) {
-      return res.status(400).json({
-        error: 'Invalid configuration',
-        details: 'Missing required field: type'
-      });
-    }
+      console.log('➕ Adding MCP server using JSON format:', name);
 
-    if (parsedConfig.type === 'stdio' && !parsedConfig.command) {
-      return res.status(400).json({
-        error: 'Invalid configuration',
-        details: 'stdio type requires a command field'
-      });
-    }
-
-    if ((parsedConfig.type === 'http' || parsedConfig.type === 'sse') && !parsedConfig.url) {
-      return res.status(400).json({
-        error: 'Invalid configuration',
-        details: `${parsedConfig.type} type requires a url field`
-      });
-    }
-
-    const { spawn } = await import('child_process');
-
-    // Build the command: claude mcp add-json --scope <scope> <name> '<json>'
-    const cliArgs = ['mcp', 'add-json', '--scope', scope, name];
-
-    // Add the JSON config as a properly formatted string
-    const jsonString = JSON.stringify(parsedConfig);
-    cliArgs.push(jsonString);
-
-    console.log('🔧 Running Claude CLI command:', 'claude', cliArgs[0], cliArgs[1], cliArgs[2], cliArgs[3], cliArgs[4], jsonString);
-
-    // For local scope, we need to run the command in the project directory
-    const spawnOptions: SpawnOptions = {
-      stdio: ['pipe', 'pipe', 'pipe']
-    };
-
-    if (scope === 'local' && projectPath) {
-      spawnOptions.cwd = projectPath;
-      console.log('📁 Running in project directory:', projectPath);
-    }
-
-    const process = spawn('claude', cliArgs, spawnOptions);
-
-    let stdout = '';
-    let stderr = '';
-
-    process.stdout?.on('data', (data) => {
-      stdout += data.toString();
-    });
-
-    process.stderr?.on('data', (data) => {
-      stderr += data.toString();
-    });
-
-    process.on('close', (code) => {
-      if (code === 0) {
-        res.json({ success: true, output: stdout, message: `MCP server "${name}" added successfully via JSON` });
-      } else {
-        console.error('Claude CLI error:', stderr);
-        res.status(400).json({ error: 'Claude CLI command failed', details: stderr });
+      // Validate and parse JSON config
+      let parsedConfig: any;
+      try {
+        parsedConfig = typeof jsonConfig === 'string' ? JSON.parse(jsonConfig) : jsonConfig;
+      } catch (parseError: any) {
+        return res.status(400).json({
+          error: 'Invalid JSON configuration',
+          details: parseError.message,
+        });
       }
-    });
 
-    process.on('error', (error) => {
-      console.error('Error running Claude CLI:', error);
-      res.status(500).json({ error: 'Failed to run Claude CLI', details: error.message });
-    });
-  } catch (error: any) {
-    console.error('Error adding MCP server via JSON:', error);
-    res.status(500).json({ error: 'Failed to add MCP server', details: error.message });
+      // Validate required fields
+      if (!parsedConfig.type) {
+        return res.status(400).json({
+          error: 'Invalid configuration',
+          details: 'Missing required field: type',
+        });
+      }
+
+      if (parsedConfig.type === 'stdio' && !parsedConfig.command) {
+        return res.status(400).json({
+          error: 'Invalid configuration',
+          details: 'stdio type requires a command field',
+        });
+      }
+
+      if ((parsedConfig.type === 'http' || parsedConfig.type === 'sse') && !parsedConfig.url) {
+        return res.status(400).json({
+          error: 'Invalid configuration',
+          details: `${parsedConfig.type} type requires a url field`,
+        });
+      }
+
+      const { spawn } = await import('child_process');
+
+      // Build the command: claude mcp add-json --scope <scope> <name> '<json>'
+      const cliArgs = ['mcp', 'add-json', '--scope', scope, name];
+
+      // Add the JSON config as a properly formatted string
+      const jsonString = JSON.stringify(parsedConfig);
+      cliArgs.push(jsonString);
+
+      console.log(
+        '🔧 Running Claude CLI command:',
+        'claude',
+        cliArgs[0],
+        cliArgs[1],
+        cliArgs[2],
+        cliArgs[3],
+        cliArgs[4],
+        jsonString
+      );
+
+      // For local scope, we need to run the command in the project directory
+      const spawnOptions: SpawnOptions = {
+        stdio: ['pipe', 'pipe', 'pipe'],
+      };
+
+      if (scope === 'local' && projectPath) {
+        spawnOptions.cwd = projectPath;
+        console.log('📁 Running in project directory:', projectPath);
+      }
+
+      const process = spawn('claude', cliArgs, spawnOptions);
+
+      let stdout = '';
+      let stderr = '';
+
+      process.stdout?.on('data', (data) => {
+        stdout += data.toString();
+      });
+
+      process.stderr?.on('data', (data) => {
+        stderr += data.toString();
+      });
+
+      process.on('close', (code) => {
+        if (code === 0) {
+          res.json({
+            success: true,
+            output: stdout,
+            message: `MCP server "${name}" added successfully via JSON`,
+          });
+        } else {
+          console.error('Claude CLI error:', stderr);
+          res.status(400).json({ error: 'Claude CLI command failed', details: stderr });
+        }
+      });
+
+      process.on('error', (error) => {
+        console.error('Error running Claude CLI:', error);
+        res.status(500).json({ error: 'Failed to run Claude CLI', details: error.message });
+      });
+    } catch (error: any) {
+      console.error('Error adding MCP server via JSON:', error);
+      res.status(500).json({ error: 'Failed to add MCP server', details: error.message });
+    }
   }
-});
+);
 
 // DELETE /api/mcp/cli/remove/:name - Remove MCP server using Claude CLI
 router.delete('/cli/remove/:name', async (req: Request, res: Response) => {
@@ -366,7 +405,7 @@ router.delete('/cli/remove/:name', async (req: Request, res: Response) => {
     const { spawn } = await import('child_process');
 
     // Build command args based on scope
-    let cliArgs: string[] = ['mcp', 'remove'];
+    const cliArgs: string[] = ['mcp', 'remove'];
 
     // Add scope flag if it's local scope
     if (actualScope === 'local') {
@@ -381,7 +420,7 @@ router.delete('/cli/remove/:name', async (req: Request, res: Response) => {
     console.log('🔧 Running Claude CLI command:', 'claude', cliArgs.join(' '));
 
     const process = spawn('claude', cliArgs, {
-      stdio: ['pipe', 'pipe', 'pipe']
+      stdio: ['pipe', 'pipe', 'pipe'],
     });
 
     let stdout = '';
@@ -397,7 +436,11 @@ router.delete('/cli/remove/:name', async (req: Request, res: Response) => {
 
     process.on('close', (code) => {
       if (code === 0) {
-        res.json({ success: true, output: stdout, message: `MCP server "${name}" removed successfully` });
+        res.json({
+          success: true,
+          output: stdout,
+          message: `MCP server "${name}" removed successfully`,
+        });
       } else {
         console.error('Claude CLI error:', stderr);
         res.status(400).json({ error: 'Claude CLI command failed', details: stderr });
@@ -424,7 +467,7 @@ router.get('/cli/get/:name', async (req: Request, res: Response) => {
     const { spawn } = await import('child_process');
 
     const process = spawn('claude', ['mcp', 'get', name], {
-      stdio: ['pipe', 'pipe', 'pipe']
+      stdio: ['pipe', 'pipe', 'pipe'],
     });
 
     let stdout = '';

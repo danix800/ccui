@@ -101,7 +101,7 @@ export function useTerminal({
   initialCommand,
   isPlainShell,
   isRestarting,
-  onProcessComplete
+  onProcessComplete,
 }: UseTerminalProps): UseTerminalReturn {
   // Terminal state
   const terminal = useRef<Terminal | null>(null);
@@ -154,11 +154,23 @@ export function useTerminal({
     brightCyan: '#29b8db',
     brightWhite: '#ffffff',
     extendedAnsi: [
-      '#000000', '#800000', '#008000', '#808000',
-      '#000080', '#800080', '#008080', '#c0c0c0',
-      '#808080', '#ff0000', '#00ff00', '#ffff00',
-      '#0000ff', '#ff00ff', '#00ffff', '#ffffff'
-    ]
+      '#000000',
+      '#800000',
+      '#008000',
+      '#808000',
+      '#000080',
+      '#800080',
+      '#008080',
+      '#c0c0c0',
+      '#808080',
+      '#ff0000',
+      '#00ff00',
+      '#ffff00',
+      '#0000ff',
+      '#ff00ff',
+      '#00ffff',
+      '#ffffff',
+    ],
   };
 
   // Terminal configuration
@@ -174,7 +186,7 @@ export function useTerminal({
     windowsMode: false,
     macOptionIsMeta: true,
     macOptionClickForcesSelection: true,
-    theme: terminalTheme
+    theme: terminalTheme,
   };
 
   // Initialize terminal and addons
@@ -247,20 +259,26 @@ export function useTerminal({
     }
   }, []);
 
-  const sendInput = useCallback((data: string) => {
-    sendMessage({
-      type: 'input',
-      data: data
-    });
-  }, [sendMessage]);
+  const sendInput = useCallback(
+    (data: string) => {
+      sendMessage({
+        type: 'input',
+        data: data,
+      });
+    },
+    [sendMessage]
+  );
 
-  const sendResize = useCallback((cols: number, rows: number) => {
-    sendMessage({
-      type: 'resize',
-      cols,
-      rows
-    });
-  }, [sendMessage]);
+  const sendResize = useCallback(
+    (cols: number, rows: number) => {
+      sendMessage({
+        type: 'resize',
+        cols,
+        rows,
+      });
+    },
+    [sendMessage]
+  );
 
   const connectWebSocket = useCallback(async () => {
     if (isConnecting || isConnected) return;
@@ -298,11 +316,13 @@ export function useTerminal({
               projectPath: selectedProjectRef.current?.fullPath || selectedProjectRef.current?.path,
               sessionId: isPlainShellRef.current ? null : selectedSessionRef.current?.id,
               hasSession: isPlainShellRef.current ? false : !!selectedSessionRef.current,
-              provider: isPlainShellRef.current ? 'plain-shell' : (selectedSessionRef.current?.__provider || 'claude'),
+              provider: isPlainShellRef.current
+                ? 'plain-shell'
+                : selectedSessionRef.current?.__provider || 'claude',
               cols: terminal.current.cols,
               rows: terminal.current.rows,
               initialCommand: initialCommandRef.current,
-              isPlainShell: isPlainShellRef.current
+              isPlainShell: isPlainShellRef.current,
             };
 
             ws.current.send(JSON.stringify(initMessage));
@@ -315,10 +335,13 @@ export function useTerminal({
           const data = JSON.parse(event.data) as WebSocketMessage;
 
           if (data.type === 'output' && data.data) {
-            let output = data.data;
+            const output = data.data;
 
             if (isPlainShellRef.current && onProcessCompleteRef.current) {
-              const cleanOutput = output.replace(/\x1b\[[0-9;]*m/g, '');
+              // Strip ANSI escape sequences to extract plain text for exit code detection
+              // ESC sequence for color codes: ESC [ ... m  where ESC is \x1b
+              const ESC = String.fromCharCode(0x1b);
+              const cleanOutput = output.replace(new RegExp(`${ESC}\\[[0-9;]*m`, 'g'), '');
               if (cleanOutput.includes('Process exited with code 0')) {
                 onProcessCompleteRef.current(0);
               } else {
@@ -391,16 +414,23 @@ export function useTerminal({
     // Attach custom key event handlers for clipboard operations
     terminal.current.attachCustomKeyEventHandler((event: KeyboardEvent) => {
       // Handle copy (Ctrl/Cmd + C when text is selected)
-      if ((event.ctrlKey || event.metaKey) && event.key === 'c' && terminal.current?.hasSelection()) {
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.key === 'c' &&
+        terminal.current?.hasSelection()
+      ) {
         document.execCommand('copy');
         return false;
       }
 
       // Handle paste (Ctrl/Cmd + V)
       if ((event.ctrlKey || event.metaKey) && event.key === 'v') {
-        navigator.clipboard.readText().then(text => {
-          sendInput(text);
-        }).catch(() => {});
+        navigator.clipboard
+          .readText()
+          .then((text) => {
+            sendInput(text);
+          })
+          .catch(() => {});
         return false;
       }
 
@@ -461,7 +491,7 @@ export function useTerminal({
     connect,
     disconnect,
     sendInput,
-    sendResize
+    sendResize,
   };
 }
 
@@ -475,7 +505,7 @@ export function useTerminalSetup(props: UseTerminalProps) {
     setupHandlers: result.setupHandlers,
     fit: result.fit,
     clear: result.clear,
-    dispose: result.dispose
+    dispose: result.dispose,
   };
 }
 
@@ -488,6 +518,6 @@ export function useTerminalConnection(props: UseTerminalProps) {
     connect: result.connect,
     disconnect: result.disconnect,
     sendInput: result.sendInput,
-    sendResize: result.sendResize
+    sendResize: result.sendResize,
   };
 }

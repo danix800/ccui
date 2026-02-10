@@ -5,7 +5,6 @@ import { isUpdateAdditive, hasActiveSession } from '../utils/projectUpdateStrate
 import { useLoadingProgress } from './useAppUtilities';
 import { useTranslation } from 'react-i18next';
 
-
 interface UseProjectsReturn {
   shouldUpdate: any;
 }
@@ -62,7 +61,7 @@ export const useProjects = () => {
       }
 
       // Always fetch Cursor sessions for each project so we can combine views
-      for (let project of data) {
+      for (const project of data) {
         // Skip cursor session fetch for virtual AI Master
         if (project.isVirtual) continue;
 
@@ -86,27 +85,29 @@ export const useProjects = () => {
       }
 
       // Optimize to preserve object references when data hasn't changed
-      setProjects(prevProjects => {
+      setProjects((prevProjects) => {
         // If no previous projects, just set the new data
         if (prevProjects.length === 0) {
           return data;
         }
 
         // Check if the projects data has actually changed
-        const hasChanges = data.some((newProject, index) => {
-          const prevProject = prevProjects[index];
-          if (!prevProject) return true;
+        const hasChanges =
+          data.some((newProject, index) => {
+            const prevProject = prevProjects[index];
+            if (!prevProject) return true;
 
-          // Compare key properties that would affect UI
-          return (
-            newProject.name !== prevProject.name ||
-            newProject.displayName !== prevProject.displayName ||
-            newProject.fullPath !== prevProject.fullPath ||
-            JSON.stringify(newProject.sessionMeta) !== JSON.stringify(prevProject.sessionMeta) ||
-            JSON.stringify(newProject.sessions) !== JSON.stringify(prevProject.sessions) ||
-            JSON.stringify(newProject.cursorSessions) !== JSON.stringify(prevProject.cursorSessions)
-          );
-        }) || data.length !== prevProjects.length;
+            // Compare key properties that would affect UI
+            return (
+              newProject.name !== prevProject.name ||
+              newProject.displayName !== prevProject.displayName ||
+              newProject.fullPath !== prevProject.fullPath ||
+              JSON.stringify(newProject.sessionMeta) !== JSON.stringify(prevProject.sessionMeta) ||
+              JSON.stringify(newProject.sessions) !== JSON.stringify(prevProject.sessions) ||
+              JSON.stringify(newProject.cursorSessions) !==
+                JSON.stringify(prevProject.cursorSessions)
+            );
+          }) || data.length !== prevProjects.length;
 
         // Only update if there are actual changes
         return hasChanges ? data : prevProjects;
@@ -138,19 +139,20 @@ export const useProjects = () => {
         }
       }
 
-      setProjects(prevProjects => {
-        const hasChanges = freshProjects.some((newProject, index) => {
-          const prevProject = prevProjects[index];
-          if (!prevProject) return true;
+      setProjects((prevProjects) => {
+        const hasChanges =
+          freshProjects.some((newProject, index) => {
+            const prevProject = prevProjects[index];
+            if (!prevProject) return true;
 
-          return (
-            newProject.name !== prevProject.name ||
-            newProject.displayName !== prevProject.displayName ||
-            newProject.fullPath !== prevProject.fullPath ||
-            JSON.stringify(newProject.sessionMeta) !== JSON.stringify(prevProject.sessionMeta) ||
-            JSON.stringify(newProject.sessions) !== JSON.stringify(prevProject.sessions)
-          );
-        }) || freshProjects.length !== prevProjects.length;
+            return (
+              newProject.name !== prevProject.name ||
+              newProject.displayName !== prevProject.displayName ||
+              newProject.fullPath !== prevProject.fullPath ||
+              JSON.stringify(newProject.sessionMeta) !== JSON.stringify(prevProject.sessionMeta) ||
+              JSON.stringify(newProject.sessions) !== JSON.stringify(prevProject.sessions)
+            );
+          }) || freshProjects.length !== prevProjects.length;
 
         return hasChanges ? freshProjects : prevProjects;
       });
@@ -163,36 +165,42 @@ export const useProjects = () => {
   }, []);
 
   const deleteProject = useCallback((projectName) => {
-    setProjects(prevProjects =>
-      prevProjects.filter(project => project.name !== projectName)
-    );
+    setProjects((prevProjects) => prevProjects.filter((project) => project.name !== projectName));
   }, []);
 
-  const updateProjectsFromWebSocket = useCallback((updatedProjects, selectedProject, selectedSession, activeSessions) => {
-    // Session Protection: Allow additions but prevent changes during active conversations
-    const hasActive = hasActiveSession(selectedSession, activeSessions);
+  const updateProjectsFromWebSocket = useCallback(
+    (updatedProjects, selectedProject, selectedSession, activeSessions) => {
+      // Session Protection: Allow additions but prevent changes during active conversations
+      const hasActive = hasActiveSession(selectedSession, activeSessions);
 
-    if (hasActive) {
+      if (hasActive) {
+        const currentAIMasterPath = currentAIMasterPathRef.current;
+        const projectFilter = createProjectFilter(currentAIMasterPath);
+        const filteredProjects = projectFilter.filterAIMasterProjects(updatedProjects);
+        const currentProjects = projectsRef.current;
+
+        const isAdditiveUpdate = isUpdateAdditive(
+          currentProjects,
+          filteredProjects,
+          selectedProject,
+          selectedSession
+        );
+
+        if (!isAdditiveUpdate) {
+          return { shouldUpdate: false };
+        }
+      }
+
+      // Update projects state with filtered data from WebSocket
       const currentAIMasterPath = currentAIMasterPathRef.current;
       const projectFilter = createProjectFilter(currentAIMasterPath);
-      const filteredProjects = projectFilter.filterAIMasterProjects(updatedProjects);
-      const currentProjects = projectsRef.current;
+      const filteredUpdatedProjects = projectFilter.filterAIMasterProjects(updatedProjects);
+      setProjects(filteredUpdatedProjects);
 
-      const isAdditiveUpdate = isUpdateAdditive(currentProjects, filteredProjects, selectedProject, selectedSession);
-
-      if (!isAdditiveUpdate) {
-        return { shouldUpdate: false };
-      }
-    }
-
-    // Update projects state with filtered data from WebSocket
-    const currentAIMasterPath = currentAIMasterPathRef.current;
-    const projectFilter = createProjectFilter(currentAIMasterPath);
-    const filteredUpdatedProjects = projectFilter.filterAIMasterProjects(updatedProjects);
-    setProjects(filteredUpdatedProjects);
-
-    return { shouldUpdate: true, projects: filteredUpdatedProjects };
-  }, []); // Using refs and imported utilities
+      return { shouldUpdate: true, projects: filteredUpdatedProjects };
+    },
+    []
+  ); // Using refs and imported utilities
 
   // Initialize projects on mount
   useEffect(() => {
@@ -215,7 +223,7 @@ export const useProjects = () => {
     fetchProjects,
     refreshProjects,
     deleteProject,
-    updateProjectsFromWebSocket
+    updateProjectsFromWebSocket,
   };
 };
 
@@ -260,7 +268,7 @@ export const useStarredProjects = () => {
     starredProjects,
     setStarredProjects,
     toggleStarProject,
-    isProjectStarred
+    isProjectStarred,
   };
 };
 
@@ -306,7 +314,7 @@ export const useProjectCreation = () => {
     newGithubToken,
     onProjectCreated,
     onClose,
-    setError
+    setError,
   }) => {
     setIsCreating(true);
     setError(null);
@@ -391,7 +399,7 @@ export const useProjectCreation = () => {
     cloneProgress,
     handleNext,
     handleBack,
-    handleCreate
+    handleCreate,
   };
 };
 
@@ -413,9 +421,8 @@ export const useProjectManagement = ({
   setDeletingProjects,
   deleteAllSessionsConfirmation,
   setDeleteAllSessionsConfirmation,
-  t
+  t,
 }) => {
-
   // Track projects that user manually collapsed - don't auto-expand these
   const manuallyCollapsedRef = useRef<Set<string>>(new Set());
 
@@ -429,7 +436,7 @@ export const useProjectManagement = ({
       if (manuallyCollapsedRef.current.has(projectName)) {
         return;
       }
-      setExpandedProjects(prev => {
+      setExpandedProjects((prev) => {
         // Skip update if already expanded
         if (prev.has(projectName)) {
           return prev; // Return same reference to avoid re-render
@@ -441,7 +448,7 @@ export const useProjectManagement = ({
 
   // Toggle project expand/collapse - supports multiple projects expanded
   const toggleProject = (projectName) => {
-    setExpandedProjects(prev => {
+    setExpandedProjects((prev) => {
       const newExpanded = new Set(prev);
       if (newExpanded.has(projectName)) {
         // User is collapsing - remember this preference
@@ -500,7 +507,7 @@ export const useProjectManagement = ({
     const isEmpty = sessionCount === 0;
 
     setDeleteConfirmation(null);
-    setDeletingProjects(prev => new Set([...prev, project.name]));
+    setDeletingProjects((prev) => new Set([...prev, project.name]));
 
     try {
       const response = await api.deleteProject(project.name, !isEmpty);
@@ -518,7 +525,7 @@ export const useProjectManagement = ({
       console.error('Error deleting project:', error);
       alert(t('messages.deleteProjectError'));
     } finally {
-      setDeletingProjects(prev => {
+      setDeletingProjects((prev) => {
         const next = new Set(prev);
         next.delete(project.name);
         return next;
@@ -558,7 +565,7 @@ export const useProjectManagement = ({
     saveProjectName,
     deleteProject,
     confirmDeleteProject,
-    confirmDeleteAllSessions
+    confirmDeleteAllSessions,
   };
 };
 
@@ -581,17 +588,19 @@ export function useProjectSessionSync(
 
     if (externalProjectSelect) {
       // Apply project selection to the focused panel
-      setPanels(prev => prev.map(row =>
-        row.map(p => {
-          if (p.id !== focusedPanelId) return p;
-          // If selecting the same project, preserve the session
-          if (p.project?.name === externalProjectSelect?.name) {
-            return { ...p, project: externalProjectSelect };
-          }
-          // Different project selected, clear the session
-          return { ...p, project: externalProjectSelect, session: null };
-        })
-      ));
+      setPanels((prev) =>
+        prev.map((row) =>
+          row.map((p) => {
+            if (p.id !== focusedPanelId) return p;
+            // If selecting the same project, preserve the session
+            if (p.project?.name === externalProjectSelect?.name) {
+              return { ...p, project: externalProjectSelect };
+            }
+            // Different project selected, clear the session
+            return { ...p, project: externalProjectSelect, session: null };
+          })
+        )
+      );
       // Defer clearing to avoid state update during render
       setTimeout(() => onExternalSelectHandled?.(), 0);
     }
@@ -605,16 +614,27 @@ export function useProjectSessionSync(
       // Also update the project based on the session's __projectName
       const sessionProjectName = externalSessionSelect.__projectName;
       const sessionProject = sessionProjectName
-        ? projects.find(p => p.name === sessionProjectName)
+        ? projects.find((p) => p.name === sessionProjectName)
         : null;
 
-      setPanels(prev => prev.map(row =>
-        row.map(p => p.id === focusedPanelId
-          ? { ...p, session: externalSessionSelect, project: sessionProject || p.project }
-          : p)
-      ));
+      setPanels((prev) =>
+        prev.map((row) =>
+          row.map((p) =>
+            p.id === focusedPanelId
+              ? { ...p, session: externalSessionSelect, project: sessionProject || p.project }
+              : p
+          )
+        )
+      );
       // Defer clearing to avoid state update during render
       setTimeout(() => onExternalSelectHandled?.(), 0);
     }
-  }, [externalSessionSelect, focusedPanelId, isSplitEnabled, onExternalSelectHandled, projects, setPanels]);
+  }, [
+    externalSessionSelect,
+    focusedPanelId,
+    isSplitEnabled,
+    onExternalSelectHandled,
+    projects,
+    setPanels,
+  ]);
 }

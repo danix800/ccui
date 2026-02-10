@@ -33,8 +33,8 @@ interface TestUtils {
 }
 
 declare global {
-  namespace globalThis {
-    var testUtils: TestUtils;
+  interface GlobalThis {
+    testUtils: TestUtils;
   }
 }
 
@@ -65,7 +65,7 @@ describe('Sessions API', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({
           name: testProjectName,
-          path: testProjectPath
+          path: testProjectPath,
         });
 
       // Get the encoded project name
@@ -103,9 +103,7 @@ describe('Sessions API', () => {
     });
 
     it('should reject request without authentication', async () => {
-      const response = await request(TEST_CONFIG.BASE_URL)
-        .get('/api/active-sessions')
-        .expect(401);
+      const response = await request(TEST_CONFIG.BASE_URL).get('/api/active-sessions').expect(401);
 
       expect(response.body).toHaveProperty('error');
     });
@@ -123,7 +121,9 @@ describe('Sessions API', () => {
   describe('GET /api/projects/:projectName/sessions/:sessionId/messages', () => {
     it('should reject request without authentication', async () => {
       const response = await request(TEST_CONFIG.BASE_URL)
-        .get(`/api/projects/${encodedProjectName || testProjectName}/sessions/test-session/messages`)
+        .get(
+          `/api/projects/${encodedProjectName || testProjectName}/sessions/test-session/messages`
+        )
         .expect(401);
 
       expect(response.body).toHaveProperty('error');
@@ -131,7 +131,9 @@ describe('Sessions API', () => {
 
     it('should return empty array for non-existent session', async () => {
       const response = await request(TEST_CONFIG.BASE_URL)
-        .get(`/api/projects/${encodedProjectName || testProjectName}/sessions/nonexistent-session/messages`)
+        .get(
+          `/api/projects/${encodedProjectName || testProjectName}/sessions/nonexistent-session/messages`
+        )
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
@@ -142,7 +144,9 @@ describe('Sessions API', () => {
 
     it('should handle query parameters correctly', async () => {
       const response = await request(TEST_CONFIG.BASE_URL)
-        .get(`/api/projects/${encodedProjectName || testProjectName}/sessions/test-session/messages`)
+        .get(
+          `/api/projects/${encodedProjectName || testProjectName}/sessions/test-session/messages`
+        )
         .query({ limit: 10, offset: 0 })
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
@@ -182,7 +186,9 @@ describe('Sessions API', () => {
   describe('GET /api/projects/:projectName/sessions/:sessionId/token-usage', () => {
     it('should reject request without authentication', async () => {
       const response = await request(TEST_CONFIG.BASE_URL)
-        .get(`/api/projects/${encodedProjectName || testProjectName}/sessions/test-session/token-usage`)
+        .get(
+          `/api/projects/${encodedProjectName || testProjectName}/sessions/test-session/token-usage`
+        )
         .expect(401);
 
       expect(response.body).toHaveProperty('error');
@@ -190,7 +196,9 @@ describe('Sessions API', () => {
 
     it('should return token usage data structure', async () => {
       const response = await request(TEST_CONFIG.BASE_URL)
-        .get(`/api/projects/${encodedProjectName || testProjectName}/sessions/test-session-123/token-usage`)
+        .get(
+          `/api/projects/${encodedProjectName || testProjectName}/sessions/test-session-123/token-usage`
+        )
         .set('Authorization', `Bearer ${token}`);
 
       // Should return proper structure or 404 for non-existent session
@@ -218,7 +226,9 @@ describe('Sessions API', () => {
 
     it('should handle deletion of non-existent session', async () => {
       const response = await request(TEST_CONFIG.BASE_URL)
-        .delete(`/api/projects/${encodedProjectName || testProjectName}/sessions/nonexistent-session`)
+        .delete(
+          `/api/projects/${encodedProjectName || testProjectName}/sessions/nonexistent-session`
+        )
         .set('Authorization', `Bearer ${token}`);
 
       expect([200, 404, 500]).toContain(response.status);

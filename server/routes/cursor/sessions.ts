@@ -50,9 +50,11 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
     const { projectPath }: { projectPath?: string } = req.query;
 
     // Calculate cwdID hash for the project path (Cursor uses MD5 hash)
-    const cwdId = crypto.createHash('md5').update((projectPath as string) || process.cwd()).digest('hex');
+    const cwdId = crypto
+      .createHash('md5')
+      .update((projectPath as string) || process.cwd())
+      .digest('hex');
     const cursorChatsPath = path.join(os.homedir(), '.cursor', 'chats', cwdId);
-
 
     // Check if the directory exists
     try {
@@ -63,7 +65,7 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
         success: true,
         sessions: [],
         cwdId: cwdId,
-        path: cursorChatsPath
+        path: cursorChatsPath,
       });
     }
 
@@ -84,28 +86,30 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
         try {
           const stat = await fs.stat(storeDbPath);
           dbStatMtimeMs = stat.mtimeMs;
-        } catch (_) {}
+        } catch (_) {
+          // intentionally empty - fallback to null if stat fails
+        }
 
         // Open SQLite database
-        const db = await open({
+        const db = (await open({
           filename: storeDbPath,
           driver: sqlite3.Database,
-          mode: sqlite3.OPEN_READONLY
-        }) as Database;
+          mode: sqlite3.OPEN_READONLY,
+        })) as Database;
 
         // Get metadata from meta table
         const metaRows = await db.all(`
           SELECT key, value FROM meta
         `);
 
-        let sessionData: CursorSession = {
+        const sessionData: CursorSession = {
           id: sessionId,
           name: 'Untitled Session',
           createdAt: null,
           mode: null,
           projectPath: projectPath as string,
           lastMessage: null,
-          messageCount: 0
+          messageCount: 0,
         };
 
         // Parse meta table entries
@@ -183,16 +187,24 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
                 const parsed = JSON.parse(raw);
                 if (parsed?.content) {
                   if (Array.isArray(parsed.content)) {
-                    const firstText = parsed.content.find(p => p?.type === 'text' && p.text)?.text || '';
+                    const firstText =
+                      parsed.content.find((p) => p?.type === 'text' && p.text)?.text || '';
                     preview = firstText;
                   } else if (typeof parsed.content === 'string') {
                     preview = parsed.content;
                   }
                 }
-              } catch (_) {}
+              } catch (_) {
+                // intentionally empty - errors parsing JSON content are ignored
+              }
               if (!preview) {
-                // Strip non-printable and try to find JSON chunk
-                const cleaned = raw.replace(/[^\x09\x0A\x0D\x20-\x7E]/g, '');
+                // Strip non-printable characters (keep tab, LF, CR, and printable ASCII)
+                // Allowing these control chars is necessary to preserve message structure
+                // Use RegExp constructor to avoid control character literals in source
+                const TAB = String.fromCharCode(0x09);
+                const LF = String.fromCharCode(0x0a);
+                const CR = String.fromCharCode(0x0d);
+                const cleaned = raw.replace(new RegExp(`[^${TAB}${LF}${CR}\\x20-\\x7E]`, 'g'), '');
                 const s = cleaned;
                 const start = s.indexOf('{');
                 const end = s.lastIndexOf('}');
@@ -202,7 +214,8 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
                     const parsed = JSON.parse(jsonStr);
                     if (parsed?.content) {
                       if (Array.isArray(parsed.content)) {
-                        const firstText = parsed.content.find(p => p?.type === 'text' && p.text)?.text || '';
+                        const firstText =
+                          parsed.content.find((p) => p?.type === 'text' && p.text)?.text || '';
                         preview = firstText;
                       } else if (typeof parsed.content === 'string') {
                         preview = parsed.content;
@@ -216,7 +229,8 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
                 }
               }
               if (preview && preview.length > 0) {
-                sessionData.lastMessage = preview.substring(0, 100) + (preview.length > 100 ? '...' : '');
+                sessionData.lastMessage =
+                  preview.substring(0, 100) + (preview.length > 100 ? '...' : '');
               }
             } catch (e) {
               console.log('Could not parse blob data:', (e as Error).message);
@@ -236,7 +250,6 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
         }
 
         sessions.push(sessionData);
-
       } catch (error) {
         console.log(`Could not read session ${sessionId}:`, (error as Error).message);
       }
@@ -265,14 +278,13 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
       success: true,
       sessions: sessions,
       cwdId: cwdId,
-      path: cursorChatsPath
+      path: cursorChatsPath,
     });
-
   } catch (error) {
     console.error('Error reading Cursor sessions:', error);
     res.status(500).json({
       error: 'Failed to read Cursor sessions',
-      details: (error as Error).message
+      details: (error as Error).message,
     });
   }
 }
@@ -286,16 +298,18 @@ export async function getSession(req: Request, res: Response): Promise<void> {
     const { projectPath }: { projectPath?: string } = req.query;
 
     // Calculate cwdID hash for the project path
-    const cwdId = crypto.createHash('md5').update((projectPath as string) || process.cwd()).digest('hex');
+    const cwdId = crypto
+      .createHash('md5')
+      .update((projectPath as string) || process.cwd())
+      .digest('hex');
     const storeDbPath = path.join(os.homedir(), '.cursor', 'chats', cwdId, sessionId, 'store.db');
 
-
     // Open SQLite database
-    const db = await open({
+    const db = (await open({
       filename: storeDbPath,
       driver: sqlite3.Database,
-      mode: sqlite3.OPEN_READONLY
-    }) as Database;
+      mode: sqlite3.OPEN_READONLY,
+    })) as Database;
 
     // Get all blobs to build the DAG structure
     const allBlobs: CursorBlob[] = await db.all(`
@@ -312,21 +326,23 @@ export async function getSession(req: Request, res: Response): Promise<void> {
       blobMap.set(blob.id, blob);
 
       // Check if this is a JSON blob (actual message) or protobuf (DAG structure)
-      if (blob.data && blob.data[0] === 0x7B) { // Starts with '{' - JSON blob
+      if (blob.data && blob.data[0] === 0x7b) {
+        // Starts with '{' - JSON blob
         try {
           const parsed = JSON.parse(blob.data.toString('utf8'));
           jsonBlobs.push({ ...blob, parsed });
         } catch (e) {
           console.log('Failed to parse JSON blob:', blob.rowid);
         }
-      } else if (blob.data) { // Protobuf blob - extract parent references
+      } else if (blob.data) {
+        // Protobuf blob - extract parent references
         const parents: string[] = [];
         let i = 0;
 
         // Scan for parent references (0x0A 0x20 followed by 32-byte hash)
         while (i < blob.data.length - 33) {
-          if (blob.data[i] === 0x0A && blob.data[i+1] === 0x20) {
-            const parentHash = blob.data.slice(i+2, i+34).toString('hex');
+          if (blob.data[i] === 0x0a && blob.data[i + 1] === 0x20) {
+            const parentHash = blob.data.slice(i + 2, i + 34).toString('hex');
             if (blobMap.has(parentHash)) {
               parents.push(parentHash);
             }
@@ -389,7 +405,8 @@ export async function getSession(req: Request, res: Response): Promise<void> {
 
     for (const blob of sorted) {
       // Check if this blob references any JSON messages
-      if (blob.data && blob.data[0] !== 0x7B) { // Protobuf blob
+      if (blob.data && blob.data[0] !== 0x7b) {
+        // Protobuf blob
         // Look for JSON blob references
         for (const jsonBlob of jsonBlobs) {
           try {
@@ -419,7 +436,7 @@ export async function getSession(req: Request, res: Response): Promise<void> {
     const blobs = sortedJsonBlobs.map((blob, idx) => ({
       ...blob,
       sequence_num: idx + 1,
-      original_rowid: blob.rowid
+      original_rowid: blob.rowid,
     }));
 
     // Get metadata from meta table
@@ -428,7 +445,7 @@ export async function getSession(req: Request, res: Response): Promise<void> {
     `);
 
     // Parse metadata
-    let metadata: Record<string, any> = {};
+    const metadata: Record<string, any> = {};
     for (const row of metaRows) {
       if (row.value) {
         try {
@@ -464,7 +481,7 @@ export async function getSession(req: Request, res: Response): Promise<void> {
             id: blob.id,
             sequence: blob.sequence_num,
             rowid: blob.original_rowid,
-            content: parsed
+            content: parsed,
           });
         }
       } catch (e) {
@@ -482,15 +499,14 @@ export async function getSession(req: Request, res: Response): Promise<void> {
         projectPath: projectPath as string,
         messages: messages,
         metadata: metadata,
-        cwdId: cwdId
-      } as CursorSessionDetail
+        cwdId: cwdId,
+      } as CursorSessionDetail,
     });
-
   } catch (error) {
     console.error('Error reading Cursor session:', error);
     res.status(500).json({
       error: 'Failed to read Cursor session',
-      details: (error as Error).message
+      details: (error as Error).message,
     });
   }
 }

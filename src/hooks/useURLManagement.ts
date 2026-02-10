@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 
-
 interface UseURLManagementReturn {
   sessionId: any;
   searchParams: any;
@@ -16,7 +15,7 @@ export function useURLManagement({
   setSelectedProject,
   setSelectedSession,
   selectedSession,
-  setActiveTab
+  setActiveTab,
 }): UseURLManagementReturn {
   const { sessionId } = useParams();
   const [searchParams] = useSearchParams();
@@ -28,7 +27,7 @@ export function useURLManagement({
 
     if (projectParam && projects.length > 0) {
       // Find the project by path
-      const project = projects.find(p => p.name === projectParam || p.fullPath === projectParam);
+      const project = projects.find((p) => p.name === projectParam || p.fullPath === projectParam);
 
       if (project) {
         setSelectedProject(project);
@@ -38,11 +37,11 @@ export function useURLManagement({
           const allSessions = [
             ...(project.sessions || []),
             ...(project.cursorSessions || []),
-            ...(project.codexSessions || [])
+            ...(project.codexSessions || []),
           ];
 
           // Find the session
-          let session = allSessions.find(s => s.id === sessionParam);
+          const session = allSessions.find((s) => s.id === sessionParam);
 
           if (session) {
             setSelectedSession({ ...session, __projectName: project.name });
@@ -52,8 +51,8 @@ export function useURLManagement({
             setSelectedSession({
               id: sessionParam,
               title: 'Loading...',
-              __fromSearch: true,  // Mark as coming from search
-              __projectName: project.name
+              __fromSearch: true, // Mark as coming from search
+              __projectName: project.name,
             });
           }
         }
@@ -72,7 +71,7 @@ export function useURLManagement({
 
         // Find the session across all projects
         for (const project of projects) {
-          let session = project.sessions?.find(s => s.id === sessionId);
+          const session = project.sessions?.find((s) => s.id === sessionId);
           if (session) {
             setSelectedProject(project);
             setSelectedSession({ ...session, __provider: 'claude', __projectName: project.name });
@@ -80,7 +79,7 @@ export function useURLManagement({
             return;
           }
           // Also check Cursor sessions
-          const cSession = project.cursorSessions?.find(s => s.id === sessionId);
+          const cSession = project.cursorSessions?.find((s) => s.id === sessionId);
           if (cSession) {
             setSelectedProject(project);
             setSelectedSession({ ...cSession, __provider: 'cursor', __projectName: project.name });
@@ -104,6 +103,6 @@ export function useURLManagement({
 
   return {
     sessionId,
-    searchParams
+    searchParams,
   };
 }

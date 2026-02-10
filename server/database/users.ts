@@ -39,98 +39,73 @@ interface OnboardingStatus {
 const userDb = {
   // Check if any users exist
   hasUsers: (): boolean => {
-    try {
-      const row = db.prepare('SELECT COUNT(*) as count FROM users').get() as CountRow;
-      return row.count > 0;
-    } catch (err) {
-      throw err;
-    }
+    const row = db.prepare('SELECT COUNT(*) as count FROM users').get() as CountRow;
+    return row.count > 0;
   },
 
   // Create a new user
-  createUser: (username: string, passwordHash: string): { id: number | bigint; username: string } => {
-    try {
-      const stmt = db.prepare('INSERT INTO users (username, password_hash) VALUES (?, ?)');
-      const result = stmt.run(username, passwordHash) as RunResult;
-      return { id: result.lastInsertRowid, username };
-    } catch (err) {
-      throw err;
-    }
+  createUser: (
+    username: string,
+    passwordHash: string
+  ): { id: number | bigint; username: string } => {
+    const stmt = db.prepare('INSERT INTO users (username, password_hash) VALUES (?, ?)');
+    const result = stmt.run(username, passwordHash) as RunResult;
+    return { id: result.lastInsertRowid, username };
   },
 
   // Get user by username
   getUserByUsername: (username: string): User | undefined => {
-    try {
-      const row = db.prepare('SELECT * FROM users WHERE username = ? AND is_active = 1').get(username) as User | undefined;
-      return row;
-    } catch (err) {
-      throw err;
-    }
+    const row = db
+      .prepare('SELECT * FROM users WHERE username = ? AND is_active = 1')
+      .get(username) as User | undefined;
+    return row;
   },
 
   // Update last login time
   updateLastLogin: (userId: number): void => {
-    try {
-      db.prepare('UPDATE users SET last_login = CURRENT_TIMESTAMP WHERE id = ?').run(userId);
-    } catch (err) {
-      throw err;
-    }
+    db.prepare('UPDATE users SET last_login = CURRENT_TIMESTAMP WHERE id = ?').run(userId);
   },
 
   // Get user by ID
   getUserById: (userId: number): Omit<User, 'password_hash'> | undefined => {
-    try {
-      const row = db.prepare('SELECT id, username, created_at, last_login FROM users WHERE id = ? AND is_active = 1').get(userId) as Omit<User, 'password_hash'> | undefined;
-      return row;
-    } catch (err) {
-      throw err;
-    }
+    const row = db
+      .prepare(
+        'SELECT id, username, created_at, last_login FROM users WHERE id = ? AND is_active = 1'
+      )
+      .get(userId) as Omit<User, 'password_hash'> | undefined;
+    return row;
   },
 
   getFirstUser: (): Omit<User, 'password_hash'> | undefined => {
-    try {
-      const row = db.prepare('SELECT id, username, created_at, last_login FROM users WHERE is_active = 1 LIMIT 1').get() as Omit<User, 'password_hash'> | undefined;
-      return row;
-    } catch (err) {
-      throw err;
-    }
+    const row = db
+      .prepare('SELECT id, username, created_at, last_login FROM users WHERE is_active = 1 LIMIT 1')
+      .get() as Omit<User, 'password_hash'> | undefined;
+    return row;
   },
 
   updateGitConfig: (userId: number, gitName: string, gitEmail: string): void => {
-    try {
-      const stmt = db.prepare('UPDATE users SET git_name = ?, git_email = ? WHERE id = ?');
-      stmt.run(gitName, gitEmail, userId);
-    } catch (err) {
-      throw err;
-    }
+    const stmt = db.prepare('UPDATE users SET git_name = ?, git_email = ? WHERE id = ?');
+    stmt.run(gitName, gitEmail, userId);
   },
 
   getGitConfig: (userId: number): GitConfig | undefined => {
-    try {
-      const row = db.prepare('SELECT git_name, git_email FROM users WHERE id = ?').get(userId) as GitConfig | undefined;
-      return row;
-    } catch (err) {
-      throw err;
-    }
+    const row = db.prepare('SELECT git_name, git_email FROM users WHERE id = ?').get(userId) as
+      | GitConfig
+      | undefined;
+    return row;
   },
 
   completeOnboarding: (userId: number): void => {
-    try {
-      const stmt = db.prepare('UPDATE users SET has_completed_onboarding = 1 WHERE id = ?');
-      stmt.run(userId);
-    } catch (err) {
-      throw err;
-    }
+    const stmt = db.prepare('UPDATE users SET has_completed_onboarding = 1 WHERE id = ?');
+    stmt.run(userId);
   },
 
   hasCompletedOnboarding: (userId: number): boolean => {
-    try {
-      const row = db.prepare('SELECT has_completed_onboarding FROM users WHERE id = ?').get(userId) as OnboardingStatus | undefined;
-      return row?.has_completed_onboarding === 1;
-    } catch (err) {
-      throw err;
-    }
-  }
+    const row = db
+      .prepare('SELECT has_completed_onboarding FROM users WHERE id = ?')
+      .get(userId) as OnboardingStatus | undefined;
+    return row?.has_completed_onboarding === 1;
+  },
 };
 
 export { userDb };

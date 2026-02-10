@@ -4,9 +4,9 @@
  */
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
-// @ts-ignore - JSX file will be migrated to TypeScript separately
+// @ts-expect-error - JSX file will be migrated to TypeScript separately
 import { useTaskMaster } from '../contexts/TaskMasterContext';
-// @ts-ignore - JSX file will be migrated to TypeScript separately
+// @ts-expect-error - JSX file will be migrated to TypeScript separately
 import { useTasksSettings } from '../contexts/TasksSettingsContext';
 import { api } from '../../../utils/api';
 import type { Project } from '../../../../types';
@@ -221,8 +221,10 @@ export function useTaskState(): UseTaskStateReturn {
   const [prdNotification, setPRDNotification] = useState<string | null>(null);
 
   // TaskMaster context
-  const { tasks, currentProject, refreshTasks, setCurrentProject } = useTaskMaster() as TaskMasterContextType;
-  const { tasksEnabled, isTaskMasterInstalled, isTaskMasterReady } = useTasksSettings() as TasksSettingsContextType;
+  const { tasks, currentProject, refreshTasks, setCurrentProject } =
+    useTaskMaster() as TaskMasterContextType;
+  const { tasksEnabled, isTaskMasterInstalled, isTaskMasterReady } =
+    useTasksSettings() as TasksSettingsContextType;
 
   // Only show tasks tab if TaskMaster is installed and enabled
   const shouldShowTasksTab = tasksEnabled && !!isTaskMasterInstalled;
@@ -236,7 +238,9 @@ export function useTaskState(): UseTaskStateReturn {
       }
 
       try {
-        const response = await api.get(`/taskmaster/prd/${encodeURIComponent(currentProject.name)}`);
+        const response = await api.get(
+          `/taskmaster/prd/${encodeURIComponent(currentProject.name)}`
+        );
         if (response.ok) {
           const data = await response.json();
           setExistingPRDs(data.prdFiles || []);
@@ -255,7 +259,7 @@ export function useTaskState(): UseTaskStateReturn {
   const handleTaskClick = (task: Task | { id: string }) => {
     // If task is just an ID (from dependency click), find the full task object
     if (typeof task === 'object' && task.id && !('title' in task)) {
-      const fullTask = tasks?.find(t => t.id === task.id);
+      const fullTask = tasks?.find((t) => t.id === task.id);
       if (fullTask) {
         setSelectedTask(fullTask);
         setShowTaskDetail(true);
@@ -286,7 +290,9 @@ export function useTaskState(): UseTaskStateReturn {
     // Reload existing PRDs
     if (currentProject?.name) {
       try {
-        const response = await api.get(`/taskmaster/prd/${encodeURIComponent(currentProject.name)}`);
+        const response = await api.get(
+          `/taskmaster/prd/${encodeURIComponent(currentProject.name)}`
+        );
         if (response.ok) {
           const data = await response.json();
           setExistingPRDs(data.prdFiles || []);
@@ -352,14 +358,17 @@ export function useTaskState(): UseTaskStateReturn {
     handleShowPRDEditor,
     handleRefreshPRDs,
     handlePRDSave,
-    handleClosePRDEditor
+    handleClosePRDEditor,
   };
 }
 
 /**
  * useTaskFiltering - Custom hook for filtering, sorting, and organizing tasks
  */
-export const useTaskFiltering = (tasks: Task[] = [], defaultView: ViewMode = 'kanban'): UseTaskFilteringReturn => {
+export const useTaskFiltering = (
+  tasks: Task[] = [],
+  defaultView: ViewMode = 'kanban'
+): UseTaskFilteringReturn => {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<TaskMasterTaskStatus | 'all'>('all');
   const [priorityFilter, setPriorityFilter] = useState<TaskMasterPriority | 'all'>('all');
@@ -371,7 +380,7 @@ export const useTaskFiltering = (tasks: Task[] = [], defaultView: ViewMode = 'ka
   // Get unique status values from tasks
   const statuses = useMemo<TaskMasterTaskStatus[]>(() => {
     const statusSet = new Set<TaskMasterTaskStatus>(
-      tasks.map(task => task.status).filter(Boolean) as TaskMasterTaskStatus[]
+      tasks.map((task) => task.status).filter(Boolean) as TaskMasterTaskStatus[]
     );
     return Array.from(statusSet).sort();
   }, [tasks]);
@@ -379,17 +388,18 @@ export const useTaskFiltering = (tasks: Task[] = [], defaultView: ViewMode = 'ka
   // Get unique priority values from tasks
   const priorities = useMemo<TaskMasterPriority[]>(() => {
     const prioritySet = new Set<TaskMasterPriority>(
-      tasks.map(task => task.priority).filter(Boolean) as TaskMasterPriority[]
+      tasks.map((task) => task.priority).filter(Boolean) as TaskMasterPriority[]
     );
     return Array.from(prioritySet).sort();
   }, [tasks]);
 
   // Filter and sort tasks
   const filteredAndSortedTasks = useMemo<Task[]>(() => {
-    let filtered = tasks.filter(task => {
+    const filtered = tasks.filter((task) => {
       // Text search
       const searchLower = searchTerm.toLowerCase();
-      const matchesSearch = !searchTerm ||
+      const matchesSearch =
+        !searchTerm ||
         task.title.toLowerCase().includes(searchLower) ||
         task.description?.toLowerCase().includes(searchLower) ||
         task.id.toString().includes(searchLower);
@@ -413,7 +423,7 @@ export const useTaskFiltering = (tasks: Task[] = [], defaultView: ViewMode = 'ka
           aVal = a.title.toLowerCase();
           bVal = b.title.toLowerCase();
           break;
-        case 'status':
+        case 'status': {
           // Custom status ordering: pending, in-progress, done, blocked, deferred, cancelled
           const statusOrder: Record<TaskMasterTaskStatus, number> = {
             pending: 1,
@@ -421,31 +431,33 @@ export const useTaskFiltering = (tasks: Task[] = [], defaultView: ViewMode = 'ka
             done: 3,
             blocked: 4,
             deferred: 5,
-            cancelled: 6
+            cancelled: 6,
           };
           aVal = statusOrder[a.status] || 99;
           bVal = statusOrder[b.status] || 99;
           break;
-        case 'priority':
+        }
+        case 'priority': {
           // Custom priority ordering: high should be sorted first in descending
           const priorityOrder: Record<TaskMasterPriority, number> = {
             high: 3,
             medium: 2,
-            low: 1
+            low: 1,
           };
           aVal = a.priority ? priorityOrder[a.priority] : 0;
           bVal = b.priority ? priorityOrder[b.priority] : 0;
           break;
+        }
         case 'updated':
           aVal = new Date(a.updatedAt || a.createdAt || 0);
           bVal = new Date(b.updatedAt || b.createdAt || 0);
           break;
         case 'id':
-        default:
+        default: {
           // Handle numeric and dotted IDs (1, 1.1, 1.2, 2, 2.1, etc.)
           const parseId = (id: string): number[] => {
             const parts = id.toString().split('.');
-            return parts.map(part => parseInt(part, 10));
+            return parts.map((part) => parseInt(part, 10));
           };
 
           const aIds = parseId(a.id);
@@ -462,6 +474,7 @@ export const useTaskFiltering = (tasks: Task[] = [], defaultView: ViewMode = 'ka
             }
           }
           break;
+        }
       }
 
       if (sortBy === 'updated') {
@@ -471,9 +484,7 @@ export const useTaskFiltering = (tasks: Task[] = [], defaultView: ViewMode = 'ka
       }
 
       if (typeof aVal === 'string') {
-        return sortOrder === 'asc'
-          ? aVal.localeCompare(bVal)
-          : bVal.localeCompare(aVal);
+        return sortOrder === 'asc' ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
       }
 
       return sortOrder === 'asc' ? aVal - bVal : bVal - aVal;
@@ -491,7 +502,7 @@ export const useTaskFiltering = (tasks: Task[] = [], defaultView: ViewMode = 'ka
         status: 'pending',
         color: 'bg-slate-50 dark:bg-slate-900/50 border-slate-200 dark:border-slate-700',
         headerColor: 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200',
-        tasks: []
+        tasks: [],
       },
       {
         id: 'in-progress',
@@ -499,7 +510,7 @@ export const useTaskFiltering = (tasks: Task[] = [], defaultView: ViewMode = 'ka
         status: 'in-progress',
         color: 'bg-blue-50 dark:bg-blue-900/50 border-blue-200 dark:border-blue-700',
         headerColor: 'bg-blue-100 dark:bg-blue-800 text-blue-800 dark:text-blue-200',
-        tasks: []
+        tasks: [],
       },
       {
         id: 'done',
@@ -507,7 +518,7 @@ export const useTaskFiltering = (tasks: Task[] = [], defaultView: ViewMode = 'ka
         status: 'done',
         color: 'bg-emerald-50 dark:bg-emerald-900/50 border-emerald-200 dark:border-emerald-700',
         headerColor: 'bg-emerald-100 dark:bg-emerald-800 text-emerald-800 dark:text-emerald-200',
-        tasks: []
+        tasks: [],
       },
       {
         id: 'blocked',
@@ -515,7 +526,7 @@ export const useTaskFiltering = (tasks: Task[] = [], defaultView: ViewMode = 'ka
         status: 'blocked',
         color: 'bg-red-50 dark:bg-red-900/50 border-red-200 dark:border-red-700',
         headerColor: 'bg-red-100 dark:bg-red-800 text-red-800 dark:text-red-200',
-        tasks: []
+        tasks: [],
       },
       {
         id: 'deferred',
@@ -523,7 +534,7 @@ export const useTaskFiltering = (tasks: Task[] = [], defaultView: ViewMode = 'ka
         status: 'deferred',
         color: 'bg-amber-50 dark:bg-amber-900/50 border-amber-200 dark:border-amber-700',
         headerColor: 'bg-amber-100 dark:bg-amber-800 text-amber-800 dark:text-amber-200',
-        tasks: []
+        tasks: [],
       },
       {
         id: 'cancelled',
@@ -531,32 +542,35 @@ export const useTaskFiltering = (tasks: Task[] = [], defaultView: ViewMode = 'ka
         status: 'cancelled',
         color: 'bg-gray-50 dark:bg-gray-900/50 border-gray-200 dark:border-gray-700',
         headerColor: 'bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200',
-        tasks: []
-      }
+        tasks: [],
+      },
     ];
 
     // Only show columns that have tasks or are part of the main workflow
     const mainWorkflowStatuses: TaskMasterTaskStatus[] = ['pending', 'in-progress', 'done'];
-    const columnsWithTasks = allColumns.filter(column => {
-      const hasTask = filteredAndSortedTasks.some(task => task.status === column.status);
+    const columnsWithTasks = allColumns.filter((column) => {
+      const hasTask = filteredAndSortedTasks.some((task) => task.status === column.status);
       const isMainWorkflow = mainWorkflowStatuses.includes(column.status);
       return hasTask || isMainWorkflow;
     });
 
-    return columnsWithTasks.map(column => ({
+    return columnsWithTasks.map((column) => ({
       ...column,
-      tasks: filteredAndSortedTasks.filter(task => task.status === column.status)
+      tasks: filteredAndSortedTasks.filter((task) => task.status === column.status),
     }));
   }, [filteredAndSortedTasks]);
 
-  const handleSortChange = useCallback((newSortBy: SortField) => {
-    if (sortBy === newSortBy) {
-      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortBy(newSortBy);
-      setSortOrder('asc');
-    }
-  }, [sortBy, sortOrder]);
+  const handleSortChange = useCallback(
+    (newSortBy: SortField) => {
+      if (sortBy === newSortBy) {
+        setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+      } else {
+        setSortBy(newSortBy);
+        setSortOrder('asc');
+      }
+    },
+    [sortBy, sortOrder]
+  );
 
   const clearFilters = useCallback(() => {
     setSearchTerm('');
@@ -612,16 +626,16 @@ export const useTaskMasterSetup = (
     skipInstall: false,
     rules: ['claude'],
     mcpConfigured: false,
-    prdContent: ''
+    prdContent: '',
   });
 
   const totalSteps = 4;
 
   useEffect(() => {
     if (currentProject) {
-      setSetupData(prev => ({
+      setSetupData((prev) => ({
         ...prev,
-        projectRoot: currentProject.path || ''
+        projectRoot: currentProject.path || '',
       }));
     }
   }, [currentProject]);
@@ -643,13 +657,15 @@ export const useTaskMasterSetup = (
         try {
           const mcpStatus = await api.get('/mcp-utils/taskmaster-server');
           const mcpData = await mcpStatus.json();
-          setSetupData(prev => ({
+          setSetupData((prev) => ({
             ...prev,
-            mcpConfigured: mcpData.hasMCPServer && mcpData.isConfigured
+            mcpConfigured: mcpData.hasMCPServer && mcpData.isConfigured,
           }));
           setCurrentStep(3);
         } catch (err) {
-          setError('Failed to check MCP server status. You can continue but some features may not work.');
+          setError(
+            'Failed to check MCP server status. You can continue but some features may not work.'
+          );
           setCurrentStep(3);
         }
       } else if (currentStep === 3) {
@@ -688,7 +704,7 @@ export const useTaskMasterSetup = (
         addAliases: setupData.addAliases,
         skipInstall: setupData.skipInstall,
         rules: setupData.rules,
-        yes: true
+        yes: true,
       });
 
       if (!initResponse.ok) {
@@ -699,7 +715,7 @@ export const useTaskMasterSetup = (
       if (setupData.prdContent.trim()) {
         const prdResponse = await api.post('/taskmaster/save-prd', {
           projectRoot: setupData.projectRoot,
-          content: setupData.prdContent
+          content: setupData.prdContent,
         });
 
         if (!prdResponse.ok) {
@@ -714,7 +730,7 @@ export const useTaskMasterSetup = (
           input: '.taskmaster/docs/prd.txt',
           numTasks: '10',
           research: false,
-          force: false
+          force: false,
         });
 
         if (!parseResponse.ok) {
@@ -739,7 +755,7 @@ export const useTaskMasterSetup = (
     setupData,
     setSetupData,
     handleNext,
-    handlePrevious
+    handlePrevious,
   };
 };
 

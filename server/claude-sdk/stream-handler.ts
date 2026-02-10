@@ -10,7 +10,7 @@ import { textToSDKUserMessage } from './message-handling.js';
 import {
   getPersistentQuery,
   createPersistentQuery,
-  resetQueryTimeout
+  resetQueryTimeout,
 } from './persistent-queries.js';
 import { ClaudeOptions, SDKOptions } from './core.js';
 
@@ -48,29 +48,35 @@ export interface PersistentQueryResult {
 
 export interface CompletionEventParams {
   ws: WebSocket;
-  capturedSessionId: string | null;
-  sessionId: string | null;
+  capturedSessionId: string | undefined;
+  sessionId: string | undefined;
   command: string;
 }
 
 export interface ErrorEventParams {
   ws: WebSocket;
   error: Error;
-  capturedSessionId: string | null;
-  sessionId: string | null;
+  capturedSessionId: string | undefined;
+  sessionId: string | undefined;
 }
 
 /**
  * Creates a regular (non-persistent) query instance
  */
-export function createRegularQuery({ finalCommand, imageContentBlocks, sdkOptions }: CreateRegularQueryParams): any {
+export function createRegularQuery({
+  finalCommand,
+  imageContentBlocks,
+  sdkOptions,
+}: CreateRegularQueryParams): any {
   console.log('🔍 Creating regular query instance (non-browser MCP)');
 
   // If we have images, we need to use a message format instead of simple string
   // The SDK query function accepts either a string or an async generator of messages
   if (imageContentBlocks.length > 0) {
     // Build content array with images and text
-    const content: Array<ImageContentBlock | { type: 'text'; text: string }> = [...imageContentBlocks];
+    const content: Array<ImageContentBlock | { type: 'text'; text: string }> = [
+      ...imageContentBlocks,
+    ];
     if (finalCommand) {
       content.push({ type: 'text', text: finalCommand });
     }
@@ -81,20 +87,20 @@ export function createRegularQuery({ finalCommand, imageContentBlocks, sdkOption
         type: 'user',
         message: {
           role: 'user',
-          content: content
-        }
+          content: content,
+        },
       };
     }
 
     return query({
       prompt: messageGenerator(),
-      options: sdkOptions
+      options: sdkOptions,
     });
   }
 
   return query({
     prompt: finalCommand,
-    options: sdkOptions
+    options: sdkOptions,
   });
 }
 
@@ -107,7 +113,7 @@ export function createPersistentQuerySession({
   sdkOptions,
   sessionId,
   options,
-  ws
+  ws,
 }: CreatePersistentQuerySessionParams): PersistentQueryResult {
   // Use sessionId if available, otherwise use cwd as temporary key
   const sessionKey = sessionId
@@ -149,12 +155,16 @@ export function createPersistentQuerySession({
 
     // Push the first message in SDKUserMessage format
     // Note: For new sessions, sessionId might be null - it will be updated when we get the real session_id
-    const sdkMessage = textToSDKUserMessage(finalCommand, sessionId || 'pending', imageContentBlocks);
+    const sdkMessage = textToSDKUserMessage(
+      finalCommand,
+      sessionId || 'pending',
+      imageContentBlocks
+    );
     input.push(sdkMessage);
 
     queryInstance = query({
       prompt: input, // Use Pushable as input stream (AsyncIterable<SDKUserMessage>)
-      options: sdkOptions
+      options: sdkOptions,
     });
 
     // Store as persistent Query
@@ -165,20 +175,25 @@ export function createPersistentQuerySession({
     queryInstance,
     input,
     persistentWrapper,
-    tempSessionKey
+    tempSessionKey,
   };
 }
 
 /**
  * Sends completion event to WebSocket
  */
-export function sendCompletionEvent({ ws, capturedSessionId, sessionId, command }: CompletionEventParams): void {
+export function sendCompletionEvent({
+  ws,
+  capturedSessionId,
+  sessionId,
+  command,
+}: CompletionEventParams): void {
   console.log('Streaming complete, sending claude-complete event');
   (ws as any).send({
     type: 'claude-complete',
     sessionId: capturedSessionId,
     exitCode: 0,
-    isNewSession: !sessionId && !!command
+    isNewSession: !sessionId && !!command,
   });
   console.log('claude-complete event sent');
 }
@@ -186,10 +201,15 @@ export function sendCompletionEvent({ ws, capturedSessionId, sessionId, command 
 /**
  * Sends error event to WebSocket
  */
-export function sendErrorEvent({ ws, error, capturedSessionId, sessionId }: ErrorEventParams): void {
+export function sendErrorEvent({
+  ws,
+  error,
+  capturedSessionId,
+  sessionId,
+}: ErrorEventParams): void {
   (ws as any).send({
     type: 'claude-error',
     error: error.message,
-    sessionId: capturedSessionId || sessionId || null
+    sessionId: capturedSessionId || sessionId || null,
   });
 }

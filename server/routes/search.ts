@@ -23,71 +23,91 @@ interface SuggestionsQueryParams {
 }
 
 // Search for messages across all sessions
-router.get('/search', async (req: Request<{}, {}, {}, SearchQueryParams>, res: Response): Promise<void> => {
-  try {
-    const { q, project, session, role, limit = '50', offset = '0' } = req.query;
+router.get(
+  '/search',
+  async (
+    req: Request<
+      Record<string, unknown>,
+      Record<string, unknown>,
+      Record<string, unknown>,
+      SearchQueryParams
+    >,
+    res: Response
+  ): Promise<void> => {
+    try {
+      const { q, project, session, role, limit = '50', offset = '0' } = req.query;
 
-    if (!q) {
-      res.status(400).json({ error: 'Query parameter "q" is required' });
-      return;
-    }
-
-    // Validate pagination params
-    const parsedLimit = Math.min(parseInt(limit) || 50, 100); // Max 100 results
-    const parsedOffset = parseInt(offset) || 0;
-
-    const searchOptions = {
-      projectPath: project || null,
-      sessionId: session || null,
-      role: role || null,
-      limit: parsedLimit,
-      offset: parsedOffset
-    };
-
-    // Perform search
-    const results = messageIndexDb.search(q, searchOptions);
-
-    // Format response
-    res.json({
-      query: q,
-      ...results,
-      filters: {
-        project: project || null,
-        session: session || null,
-        role: role || null
+      if (!q) {
+        res.status(400).json({ error: 'Query parameter "q" is required' });
+        return;
       }
-    });
 
-  } catch (error: any) {
-    console.error('[ERROR] Search failed:', error);
-    res.status(500).json({ error: 'Search failed', message: error.message });
+      // Validate pagination params
+      const parsedLimit = Math.min(parseInt(limit) || 50, 100); // Max 100 results
+      const parsedOffset = parseInt(offset) || 0;
+
+      const searchOptions = {
+        projectPath: project || null,
+        sessionId: session || null,
+        role: role || null,
+        limit: parsedLimit,
+        offset: parsedOffset,
+      };
+
+      // Perform search
+      const results = messageIndexDb.search(q, searchOptions);
+
+      // Format response
+      res.json({
+        query: q,
+        ...results,
+        filters: {
+          project: project || null,
+          session: session || null,
+          role: role || null,
+        },
+      });
+    } catch (error: any) {
+      console.error('[ERROR] Search failed:', error);
+      res.status(500).json({ error: 'Search failed', message: error.message });
+    }
   }
-});
+);
 
 // Get indexing statistics
-router.get('/search/stats', async (req: Request<{}, {}, {}, StatsQueryParams>, res: Response): Promise<void> => {
-  try {
-    const stats = indexer.getStats();
-    res.json(stats);
-  } catch (error: any) {
-    console.error('[ERROR] Failed to get stats:', error);
-    res.status(500).json({ error: 'Failed to get statistics', message: error.message });
+router.get(
+  '/search/stats',
+  async (
+    req: Request<
+      Record<string, unknown>,
+      Record<string, unknown>,
+      Record<string, unknown>,
+      StatsQueryParams
+    >,
+    res: Response
+  ): Promise<void> => {
+    try {
+      const stats = indexer.getStats();
+      res.json(stats);
+    } catch (error: any) {
+      console.error('[ERROR] Failed to get stats:', error);
+      res.status(500).json({ error: 'Failed to get statistics', message: error.message });
+    }
   }
-});
+);
 
 // Force reindex all messages
 router.post('/search/reindex', async (req: Request, res: Response): Promise<void> => {
   try {
     // Start reindexing in background
-    indexer.reindexAll().catch(error => {
+    indexer.reindexAll().catch((error) => {
       console.error('[ERROR] Background reindex failed:', error);
     });
 
     res.json({
       message: 'Reindexing started in background',
-      status: 'processing'
+      status: 'processing',
     });
-
   } catch (error: any) {
     console.error('[ERROR] Failed to start reindex:', error);
     res.status(500).json({ error: 'Failed to start reindex', message: error.message });
@@ -95,23 +115,33 @@ router.post('/search/reindex', async (req: Request, res: Response): Promise<void
 });
 
 // Get search suggestions (autocomplete)
-router.get('/search/suggestions', async (req: Request<{}, {}, {}, SuggestionsQueryParams>, res: Response): Promise<void> => {
-  try {
-    const { q, project } = req.query;
+router.get(
+  '/search/suggestions',
+  async (
+    req: Request<
+      Record<string, unknown>,
+      Record<string, unknown>,
+      Record<string, unknown>,
+      SuggestionsQueryParams
+    >,
+    res: Response
+  ): Promise<void> => {
+    try {
+      const { q, project } = req.query;
 
-    if (!q || q.length < 2) {
+      if (!q || q.length < 2) {
+        res.json({ suggestions: [] });
+        return;
+      }
+
+      // For now, return empty suggestions
+      // This can be enhanced later with actual suggestions based on indexed content
       res.json({ suggestions: [] });
-      return;
+    } catch (error: any) {
+      console.error('[ERROR] Failed to get suggestions:', error);
+      res.status(500).json({ error: 'Failed to get suggestions', message: error.message });
     }
-
-    // For now, return empty suggestions
-    // This can be enhanced later with actual suggestions based on indexed content
-    res.json({ suggestions: [] });
-
-  } catch (error: any) {
-    console.error('[ERROR] Failed to get suggestions:', error);
-    res.status(500).json({ error: 'Failed to get suggestions', message: error.message });
   }
-});
+);
 
 export default router;

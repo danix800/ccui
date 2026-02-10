@@ -31,7 +31,7 @@ export const FORBIDDEN_PATHS: string[] = [
   'C:\\Program Files (x86)',
   'C:\\ProgramData',
   'C:\\System Volume Information',
-  'C:\\$Recycle.Bin'
+  'C:\\$Recycle.Bin',
 ];
 
 // Define interfaces for return types
@@ -74,32 +74,32 @@ export function sanitizeGitError(message: string, token?: string | null): string
 export async function validateWorkspacePath(requestedPath: string): Promise<ValidationResult> {
   try {
     // Resolve to absolute path
-    let absolutePath = path.resolve(requestedPath);
+    const absolutePath = path.resolve(requestedPath);
 
     // Check if path is a forbidden system directory
     const normalizedPath = path.normalize(absolutePath);
     if (FORBIDDEN_PATHS.includes(normalizedPath) || normalizedPath === '/') {
       return {
         valid: false,
-        error: 'Cannot use system-critical directories as workspace locations'
+        error: 'Cannot use system-critical directories as workspace locations',
       };
     }
 
     // Additional check for paths starting with forbidden directories
     for (const forbidden of FORBIDDEN_PATHS) {
-      if (normalizedPath === forbidden ||
-          normalizedPath.startsWith(forbidden + path.sep)) {
+      if (normalizedPath === forbidden || normalizedPath.startsWith(forbidden + path.sep)) {
         // Exception: /var/tmp and similar user-accessible paths might be allowed
         // but /var itself and most /var subdirectories should be blocked
-        if (forbidden === '/var' &&
-            (normalizedPath.startsWith('/var/tmp') ||
-             normalizedPath.startsWith('/var/folders'))) {
+        if (
+          forbidden === '/var' &&
+          (normalizedPath.startsWith('/var/tmp') || normalizedPath.startsWith('/var/folders'))
+        ) {
           continue; // Allow these specific cases
         }
 
         return {
           valid: false,
-          error: `Cannot create workspace in system directory: ${forbidden}`
+          error: `Cannot create workspace in system directory: ${forbidden}`,
         };
       }
     }
@@ -113,7 +113,7 @@ export async function validateWorkspacePath(requestedPath: string): Promise<Vali
     } catch (error: any) {
       if (error.code === 'ENOENT') {
         // Path doesn't exist yet - check parent directory
-        let parentPath = path.dirname(absolutePath);
+        const parentPath = path.dirname(absolutePath);
         try {
           const parentRealPath = await fs.realpath(parentPath);
 
@@ -137,11 +137,13 @@ export async function validateWorkspacePath(requestedPath: string): Promise<Vali
     const resolvedWorkspaceRoot = await fs.realpath(WORKSPACES_ROOT);
 
     // Ensure the resolved path is contained within the allowed workspace root
-    if (!realPath.startsWith(resolvedWorkspaceRoot + path.sep) &&
-        realPath !== resolvedWorkspaceRoot) {
+    if (
+      !realPath.startsWith(resolvedWorkspaceRoot + path.sep) &&
+      realPath !== resolvedWorkspaceRoot
+    ) {
       return {
         valid: false,
-        error: `Workspace path must be within the allowed workspace root: ${WORKSPACES_ROOT}`
+        error: `Workspace path must be within the allowed workspace root: ${WORKSPACES_ROOT}`,
       };
     }
 
@@ -156,11 +158,13 @@ export async function validateWorkspacePath(requestedPath: string): Promise<Vali
         const resolvedTarget = path.resolve(path.dirname(absolutePath), linkTarget);
         const realTarget = await fs.realpath(resolvedTarget);
 
-        if (!realTarget.startsWith(resolvedWorkspaceRoot + path.sep) &&
-            realTarget !== resolvedWorkspaceRoot) {
+        if (
+          !realTarget.startsWith(resolvedWorkspaceRoot + path.sep) &&
+          realTarget !== resolvedWorkspaceRoot
+        ) {
           return {
             valid: false,
-            error: 'Symlink target is outside the allowed workspace root'
+            error: 'Symlink target is outside the allowed workspace root',
           };
         }
       }
@@ -173,13 +177,12 @@ export async function validateWorkspacePath(requestedPath: string): Promise<Vali
 
     return {
       valid: true,
-      resolvedPath: realPath
+      resolvedPath: realPath,
     };
-
   } catch (error: any) {
     return {
       valid: false,
-      error: `Path validation failed: ${error.message}`
+      error: `Path validation failed: ${error.message}`,
     };
   }
 }
@@ -187,7 +190,10 @@ export async function validateWorkspacePath(requestedPath: string): Promise<Vali
 /**
  * Helper function to get GitHub token from database
  */
-export async function getGithubTokenById(tokenId: number, userId: number): Promise<GitHubToken | null> {
+export async function getGithubTokenById(
+  tokenId: number,
+  userId: number
+): Promise<GitHubToken | null> {
   const { db } = await import('../../database/db.js');
 
   const credential = await db.get(
@@ -199,7 +205,7 @@ export async function getGithubTokenById(tokenId: number, userId: number): Promi
   if (credential) {
     return {
       ...credential,
-      github_token: credential.credential_value
+      github_token: credential.credential_value,
     };
   }
 
@@ -232,8 +238,8 @@ export function cloneGitHubRepository(
       stdio: ['ignore', 'pipe', 'pipe'],
       env: {
         ...process.env,
-        GIT_TERMINAL_PROMPT: '0'
-      }
+        GIT_TERMINAL_PROMPT: '0',
+      },
     });
 
     let stdout: string = '';
@@ -253,7 +259,10 @@ export function cloneGitHubRepository(
       } else {
         let errorMessage = 'Git clone failed';
 
-        if (stderr.includes('Authentication failed') || stderr.includes('could not read Username')) {
+        if (
+          stderr.includes('Authentication failed') ||
+          stderr.includes('could not read Username')
+        ) {
           errorMessage = 'Authentication failed. Please check your GitHub token.';
         } else if (stderr.includes('Repository not found')) {
           errorMessage = 'Repository not found. Please check the URL and ensure you have access.';

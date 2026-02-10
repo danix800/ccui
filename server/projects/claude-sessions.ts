@@ -78,14 +78,20 @@ interface SessionGroup {
 
 // ======================= Functions ========================
 
-async function getSessions(projectName: string, limit: number = 5, offset: number = 0): Promise<SessionResult> {
+async function getSessions(
+  projectName: string,
+  limit: number = 5,
+  offset: number = 0
+): Promise<SessionResult> {
   const projectDir = path.join(os.homedir(), '.claude', 'projects', projectName);
 
   try {
     const files = await fs.readdir(projectDir);
     // agent-*.jsonl files contain session start data at this point. This needs to be revisited
     // periodically to make sure only accurate data is there and no new functionality is added there
-    const jsonlFiles = files.filter(file => file.endsWith('.jsonl') && !file.startsWith('agent-'));
+    const jsonlFiles = files.filter(
+      (file) => file.endsWith('.jsonl') && !file.startsWith('agent-')
+    );
 
     if (jsonlFiles.length === 0) {
       return { sessions: [], hasMore: false, total: 0 };
@@ -110,7 +116,7 @@ async function getSessions(projectName: string, limit: number = 5, offset: numbe
       const jsonlFile = path.join(projectDir, file);
       const result = await parseJsonlSessions(jsonlFile);
 
-      result.sessions.forEach(session => {
+      result.sessions.forEach((session) => {
         if (!allSessions.has(session.id)) {
           allSessions.set(session.id, session);
         }
@@ -119,13 +125,16 @@ async function getSessions(projectName: string, limit: number = 5, offset: numbe
       allEntries.push(...result.entries);
 
       // Early exit optimization for large projects
-      if (allSessions.size >= (limit + offset) * 2 && allEntries.length >= Math.min(3, filesWithStats.length)) {
+      if (
+        allSessions.size >= (limit + offset) * 2 &&
+        allEntries.length >= Math.min(3, filesWithStats.length)
+      ) {
         break;
       }
     }
 
     // Build UUID-to-session mapping for timeline detection
-    allEntries.forEach(entry => {
+    allEntries.forEach((entry) => {
       if (entry.uuid && entry.sessionId) {
         uuidToSessionMap.set(entry.uuid, entry.sessionId);
       }
@@ -136,7 +145,7 @@ async function getSessions(projectName: string, limit: number = 5, offset: numbe
     const sessionToFirstUserMsgId = new Map<string, string>(); // sessionId -> firstUserMsgId
 
     // Find the first user message for each session
-    allEntries.forEach(entry => {
+    allEntries.forEach((entry) => {
       if (entry.sessionId && entry.type === 'user' && entry.parentUuid === null && entry.uuid) {
         // This is a first user message in a session (parentUuid is null)
         const firstUserMsgId = entry.uuid;
@@ -149,7 +158,7 @@ async function getSessions(projectName: string, limit: number = 5, offset: numbe
             if (!sessionGroups.has(firstUserMsgId)) {
               sessionGroups.set(firstUserMsgId, {
                 latestSession: session,
-                allSessions: [session]
+                allSessions: [session],
               });
             } else {
               const group = sessionGroups.get(firstUserMsgId)!;
@@ -167,26 +176,27 @@ async function getSessions(projectName: string, limit: number = 5, offset: numbe
 
     // Collect all sessions that don't belong to any group (standalone sessions)
     const groupedSessionIds = new Set<string>();
-    sessionGroups.forEach(group => {
-      group.allSessions.forEach(session => groupedSessionIds.add(session.id));
+    sessionGroups.forEach((group) => {
+      group.allSessions.forEach((session) => groupedSessionIds.add(session.id));
     });
 
-    const standaloneSessionsArray = Array.from(allSessions.values())
-      .filter(session => !groupedSessionIds.has(session.id));
+    const standaloneSessionsArray = Array.from(allSessions.values()).filter(
+      (session) => !groupedSessionIds.has(session.id)
+    );
 
     // Combine grouped sessions (only show latest from each group) + standalone sessions
-    const latestFromGroups = Array.from(sessionGroups.values()).map(group => {
+    const latestFromGroups = Array.from(sessionGroups.values()).map((group) => {
       const session = { ...group.latestSession };
       // Add metadata about grouping
       if (group.allSessions.length > 1) {
         session.isGrouped = true;
         session.groupSize = group.allSessions.length;
-        session.groupSessions = group.allSessions.map(s => s.id);
+        session.groupSessions = group.allSessions.map((s) => s.id);
       }
       return session;
     });
     const visibleSessions = [...latestFromGroups, ...standaloneSessionsArray]
-      .filter(session => !session.summary.startsWith('{ "'))
+      .filter((session) => !session.summary.startsWith('{ "'))
       .sort((a, b) => new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime());
 
     const total = visibleSessions.length;
@@ -198,7 +208,7 @@ async function getSessions(projectName: string, limit: number = 5, offset: numbe
       hasMore,
       total,
       offset,
-      limit
+      limit,
     };
   } catch (error) {
     console.error(`Error reading sessions for project ${projectName}:`, error);
@@ -215,7 +225,7 @@ async function parseJsonlSessions(filePath: string): Promise<ParseJsonlResult> {
     const fileStream = fsSync.createReadStream(filePath);
     const rl = readline.createInterface({
       input: fileStream,
-      crlfDelay: Infinity
+      crlfDelay: Infinity,
     });
 
     for await (const line of rl) {
@@ -238,14 +248,18 @@ async function parseJsonlSessions(filePath: string): Promise<ParseJsonlResult> {
                 lastActivity: new Date(),
                 cwd: entry.cwd || '',
                 lastUserMessage: null,
-                lastAssistantMessage: null
+                lastAssistantMessage: null,
               });
             }
 
             const session = sessions.get(entry.sessionId)!;
 
             // Apply pending summary if this entry has a parentUuid that matches a pending summary
-            if (session.summary === 'New Session' && entry.parentUuid && pendingSummaries.has(entry.parentUuid)) {
+            if (
+              session.summary === 'New Session' &&
+              entry.parentUuid &&
+              pendingSummaries.has(entry.parentUuid)
+            ) {
               session.summary = pendingSummaries.get(entry.parentUuid)!;
             }
 
@@ -260,24 +274,29 @@ async function parseJsonlSessions(filePath: string): Promise<ParseJsonlResult> {
 
               // Extract text from array format if needed
               let textContent: string = typeof content === 'string' ? content : '';
-              if (Array.isArray(content) && content.length > 0 && content[0].type === 'text' && content[0].text) {
+              if (
+                Array.isArray(content) &&
+                content.length > 0 &&
+                content[0].type === 'text' &&
+                content[0].text
+              ) {
                 textContent = content[0].text;
               }
 
-              const isSystemMessage = typeof textContent === 'string' && (
-                textContent.startsWith('<command-name>') ||
-                textContent.startsWith('<command-message>') ||
-                textContent.startsWith('<command-args>') ||
-                textContent.startsWith('<local-command-stdout>') ||
-                textContent.startsWith('<system-reminder>') ||
-                textContent.startsWith('Caveat:') ||
-                textContent.startsWith('This session is being continued from a previous') ||
-                textContent.startsWith('Invalid API key') ||
-                textContent.startsWith('Base directory for this skill:') || // Filter Skill content
-                textContent.includes('{"subtasks":') || // Filter Task Master prompts
-                textContent.includes('CRITICAL: You MUST respond with ONLY a JSON') || // Filter Task Master system prompts
-                textContent === 'Warmup' // Explicitly filter out "Warmup"
-              );
+              const isSystemMessage =
+                typeof textContent === 'string' &&
+                (textContent.startsWith('<command-name>') ||
+                  textContent.startsWith('<command-message>') ||
+                  textContent.startsWith('<command-args>') ||
+                  textContent.startsWith('<local-command-stdout>') ||
+                  textContent.startsWith('<system-reminder>') ||
+                  textContent.startsWith('Caveat:') ||
+                  textContent.startsWith('This session is being continued from a previous') ||
+                  textContent.startsWith('Invalid API key') ||
+                  textContent.startsWith('Base directory for this skill:') || // Filter Skill content
+                  textContent.includes('{"subtasks":') || // Filter Task Master prompts
+                  textContent.includes('CRITICAL: You MUST respond with ONLY a JSON') || // Filter Task Master system prompts
+                  textContent === 'Warmup'); // Explicitly filter out "Warmup"
 
               if (typeof textContent === 'string' && textContent.length > 0 && !isSystemMessage) {
                 session.lastUserMessage = textContent;
@@ -301,11 +320,11 @@ async function parseJsonlSessions(filePath: string): Promise<ParseJsonlResult> {
                 }
 
                 // Additional filter for assistant messages with system content
-                const isSystemAssistantMessage = typeof assistantText === 'string' && (
-                  assistantText.startsWith('Invalid API key') ||
-                  assistantText.includes('{"subtasks":') ||
-                  assistantText.includes('CRITICAL: You MUST respond with ONLY a JSON')
-                );
+                const isSystemAssistantMessage =
+                  typeof assistantText === 'string' &&
+                  (assistantText.startsWith('Invalid API key') ||
+                    assistantText.includes('{"subtasks":') ||
+                    assistantText.includes('CRITICAL: You MUST respond with ONLY a JSON'));
 
                 if (assistantText && !isSystemAssistantMessage) {
                   session.lastAssistantMessage = assistantText;
@@ -331,29 +350,31 @@ async function parseJsonlSessions(filePath: string): Promise<ParseJsonlResult> {
         // Prefer last user message, fall back to last assistant message
         const lastMessage = session.lastUserMessage || session.lastAssistantMessage;
         if (lastMessage) {
-          session.summary = lastMessage.length > 50 ? lastMessage.substring(0, 50) + '...' : lastMessage;
+          session.summary =
+            lastMessage.length > 50 ? lastMessage.substring(0, 50) + '...' : lastMessage;
         }
       }
     }
 
     // Filter out sessions that contain JSON responses (Task Master errors)
     const allSessions = Array.from(sessions.values());
-    const filteredSessions = allSessions.filter(session => {
+    const filteredSessions = allSessions.filter((session) => {
       const shouldFilter = session.summary.startsWith('{ "');
       if (shouldFilter) {
+        // intentionally empty - filtered sessions handled below
       }
       // Log a sample of summaries to debug
-      if (Math.random() < 0.01) { // Log 1% of sessions
+      if (Math.random() < 0.01) {
+        // Log 1% of sessions
+        // intentionally empty - debug logging omitted in production
       }
       return !shouldFilter;
     });
 
-
     return {
       sessions: filteredSessions,
-      entries: entries
+      entries: entries,
     };
-
   } catch (error) {
     console.error('Error reading JSONL file:', error);
     return { sessions: [], entries: [] };
@@ -361,14 +382,21 @@ async function parseJsonlSessions(filePath: string): Promise<ParseJsonlResult> {
 }
 
 // Get messages for a specific session with pagination support
-async function getSessionMessages(projectName: string, sessionId: string, limit: number | null = null, offset: number = 0): Promise<SessionEntry[] | MessageResult> {
+async function getSessionMessages(
+  projectName: string,
+  sessionId: string,
+  limit: number | null = null,
+  offset: number = 0
+): Promise<SessionEntry[] | MessageResult> {
   const projectDir = path.join(os.homedir(), '.claude', 'projects', projectName);
 
   try {
     const files = await fs.readdir(projectDir);
     // agent-*.jsonl files contain session start data at this point. This needs to be revisited
     // periodically to make sure only accurate data is there and no new functionality is added there
-    const jsonlFiles = files.filter(file => file.endsWith('.jsonl') && !file.startsWith('agent-'));
+    const jsonlFiles = files.filter(
+      (file) => file.endsWith('.jsonl') && !file.startsWith('agent-')
+    );
 
     if (jsonlFiles.length === 0) {
       return { messages: [], total: 0, hasMore: false };
@@ -382,7 +410,7 @@ async function getSessionMessages(projectName: string, sessionId: string, limit:
       const fileStream = fsSync.createReadStream(jsonlFile);
       const rl = readline.createInterface({
         input: fileStream,
-        crlfDelay: Infinity
+        crlfDelay: Infinity,
       });
 
       for await (const line of rl) {
@@ -400,8 +428,8 @@ async function getSessionMessages(projectName: string, sessionId: string, limit:
     }
 
     // Sort messages by timestamp
-    const sortedMessages = messages.sort((a, b) =>
-      new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime()
+    const sortedMessages = messages.sort(
+      (a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime()
     );
 
     const total = sortedMessages.length;
@@ -423,7 +451,7 @@ async function getSessionMessages(projectName: string, sessionId: string, limit:
       total,
       hasMore,
       offset,
-      limit
+      limit,
     };
   } catch (error) {
     console.error(`Error reading messages for session ${sessionId}:`, error);
@@ -437,7 +465,7 @@ async function deleteSession(projectName: string, sessionId: string): Promise<bo
 
   try {
     const files = await fs.readdir(projectDir);
-    const jsonlFiles = files.filter(file => file.endsWith('.jsonl'));
+    const jsonlFiles = files.filter((file) => file.endsWith('.jsonl'));
 
     if (jsonlFiles.length === 0) {
       throw new Error('No session files found for this project');
@@ -447,10 +475,10 @@ async function deleteSession(projectName: string, sessionId: string): Promise<bo
     for (const file of jsonlFiles) {
       const jsonlFile = path.join(projectDir, file);
       const content = await fs.readFile(jsonlFile, 'utf8');
-      const lines = content.split('\n').filter(line => line.trim());
+      const lines = content.split('\n').filter((line) => line.trim());
 
       // Check if this file contains the session
-      const hasSession = lines.some(line => {
+      const hasSession = lines.some((line) => {
         try {
           const data = JSON.parse(line);
           return data.sessionId === sessionId;
@@ -461,7 +489,7 @@ async function deleteSession(projectName: string, sessionId: string): Promise<bo
 
       if (hasSession) {
         // Filter out all entries for this session
-        const filteredLines = lines.filter(line => {
+        const filteredLines = lines.filter((line) => {
           try {
             const data = JSON.parse(line);
             return data.sessionId !== sessionId;
@@ -505,7 +533,7 @@ async function deleteAllSessions(projectName: string): Promise<boolean> {
   try {
     // Delete all Claude sessions (JSONL files)
     const files = await fs.readdir(projectDir);
-    const jsonlFiles = files.filter(file => file.endsWith('.jsonl'));
+    const jsonlFiles = files.filter((file) => file.endsWith('.jsonl'));
 
     for (const file of jsonlFiles) {
       const jsonlFile = path.join(projectDir, file);
@@ -519,18 +547,6 @@ async function deleteAllSessions(projectName: string): Promise<boolean> {
   }
 }
 
-export {
-  getSessions,
-  parseJsonlSessions,
-  getSessionMessages,
-  deleteSession,
-  deleteAllSessions
-};
+export { getSessions, parseJsonlSessions, getSessionMessages, deleteSession, deleteAllSessions };
 
-export type {
-  SessionData,
-  SessionResult,
-  SessionEntry,
-  MessageResult,
-  ParseJsonlResult
-};
+export type { SessionData, SessionResult, SessionEntry, MessageResult, ParseJsonlResult };

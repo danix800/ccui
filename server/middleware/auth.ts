@@ -3,16 +3,14 @@ import { Request, Response, NextFunction } from 'express';
 import { userDb } from '../database/db.js';
 
 // Extend Express Request type to include user property
-declare global {
-  namespace Express {
-    interface Request {
-      user?: {
-        id: number;
-        username: string;
-        password_hash: string;
-        created_at: string;
-      };
-    }
+declare module 'express-serve-static-core' {
+  interface Request {
+    user?: {
+      id: number;
+      username: string;
+      password_hash: string;
+      created_at: string;
+    };
   }
 }
 
@@ -47,7 +45,11 @@ const validateApiKey = (req: Request, res: Response, next: NextFunction): void =
 };
 
 // JWT authentication middleware
-const authenticateToken = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+const authenticateToken = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
   // Platform mode:  use single database user
   if (process.env.VITE_IS_PLATFORM === 'true') {
     try {
@@ -103,7 +105,7 @@ const generateToken = (user: User): string => {
   return jwt.sign(
     {
       userId: user.id,
-      username: user.username
+      username: user.username,
     },
     JWT_SECRET
     // No expiration - token lasts forever
@@ -140,10 +142,4 @@ const authenticateWebSocket = (token: string): JwtPayload | null => {
   }
 };
 
-export {
-  validateApiKey,
-  authenticateToken,
-  generateToken,
-  authenticateWebSocket,
-  JWT_SECRET
-};
+export { validateApiKey, authenticateToken, generateToken, authenticateWebSocket, JWT_SECRET };

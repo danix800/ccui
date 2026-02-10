@@ -100,7 +100,10 @@ interface CodexMessagesUnpaginated {
 // ======================= Functions ========================
 
 // Fetch Codex sessions for a given project path
-async function getCodexSessions(projectPath: string, options: CodexSessionOptions = {}): Promise<CodexSessionData[]> {
+async function getCodexSessions(
+  projectPath: string,
+  options: CodexSessionOptions = {}
+): Promise<CodexSessionData[]> {
   const { limit = 5 } = options;
   try {
     const codexSessionsDir = path.join(os.homedir(), '.codex', 'sessions');
@@ -122,7 +125,7 @@ async function getCodexSessions(projectPath: string, options: CodexSessionOption
         for (const entry of entries) {
           const fullPath = path.join(dir, entry.name);
           if (entry.isDirectory()) {
-            files.push(...await findJsonlFiles(fullPath));
+            files.push(...(await findJsonlFiles(fullPath)));
           } else if (entry.name.endsWith('.jsonl')) {
             files.push(fullPath);
           }
@@ -144,9 +147,16 @@ async function getCodexSessions(projectPath: string, options: CodexSessionOption
         // Handle Windows long paths with \\?\ prefix
         const sessionCwd = sessionData?.cwd || '';
         const cleanSessionCwd = sessionCwd.startsWith('\\\\?\\') ? sessionCwd.slice(4) : sessionCwd;
-        const cleanProjectPath = projectPath.startsWith('\\\\?\\') ? projectPath.slice(4) : projectPath;
+        const cleanProjectPath = projectPath.startsWith('\\\\?\\')
+          ? projectPath.slice(4)
+          : projectPath;
 
-        if (sessionData && (sessionData.cwd === projectPath || cleanSessionCwd === cleanProjectPath || path.relative(cleanSessionCwd, cleanProjectPath) === '')) {
+        if (
+          sessionData &&
+          (sessionData.cwd === projectPath ||
+            cleanSessionCwd === cleanProjectPath ||
+            path.relative(cleanSessionCwd, cleanProjectPath) === '')
+        ) {
           sessions.push({
             id: sessionData.id,
             summary: sessionData.summary || 'Codex Session',
@@ -155,7 +165,7 @@ async function getCodexSessions(projectPath: string, options: CodexSessionOption
             cwd: sessionData.cwd,
             model: sessionData.model,
             filePath: filePath,
-            provider: 'codex'
+            provider: 'codex',
           });
         }
       } catch (error) {
@@ -164,11 +174,12 @@ async function getCodexSessions(projectPath: string, options: CodexSessionOption
     }
 
     // Sort sessions by last activity (newest first)
-    sessions.sort((a, b) => new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime());
+    sessions.sort(
+      (a, b) => new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime()
+    );
 
     // Return limited sessions for performance (0 = unlimited for deletion)
     return limit > 0 ? sessions.slice(0, limit) : sessions;
-
   } catch (error) {
     console.error('Error fetching Codex sessions:', error);
     return [];
@@ -181,7 +192,7 @@ async function parseCodexSessionFile(filePath: string): Promise<CodexSessionMeta
     const fileStream = fsSync.createReadStream(filePath);
     const rl = readline.createInterface({
       input: fileStream,
-      crlfDelay: Infinity
+      crlfDelay: Infinity,
     });
 
     let sessionMeta: CodexSessionMeta | null = null;
@@ -206,7 +217,7 @@ async function parseCodexSessionFile(filePath: string): Promise<CodexSessionMeta
               cwd: entry.payload.cwd,
               model: entry.payload.model || entry.payload.model_provider,
               timestamp: entry.timestamp,
-              git: entry.payload.git
+              git: entry.payload.git,
             };
           }
 
@@ -218,10 +229,13 @@ async function parseCodexSessionFile(filePath: string): Promise<CodexSessionMeta
             }
           }
 
-          if (entry.type === 'response_item' && entry.payload?.type === 'message' && entry.payload.role === 'assistant') {
+          if (
+            entry.type === 'response_item' &&
+            entry.payload?.type === 'message' &&
+            entry.payload.role === 'assistant'
+          ) {
             messageCount++;
           }
-
         } catch (parseError) {
           // Skip malformed lines
         }
@@ -232,15 +246,16 @@ async function parseCodexSessionFile(filePath: string): Promise<CodexSessionMeta
       return {
         ...sessionMeta,
         timestamp: lastTimestamp || sessionMeta.timestamp,
-        summary: lastUserMessage ?
-          (lastUserMessage.length > 50 ? lastUserMessage.substring(0, 50) + '...' : lastUserMessage) :
-          'Codex Session',
-        messageCount
+        summary: lastUserMessage
+          ? lastUserMessage.length > 50
+            ? lastUserMessage.substring(0, 50) + '...'
+            : lastUserMessage
+          : 'Codex Session',
+        messageCount,
       };
     }
 
     return null;
-
   } catch (error) {
     console.error('Error parsing Codex session file:', error);
     return null;
@@ -248,7 +263,11 @@ async function parseCodexSessionFile(filePath: string): Promise<CodexSessionMeta
 }
 
 // Get messages for a specific Codex session
-async function getCodexSessionMessages(sessionId: string, limit: number | null = null, offset: number = 0): Promise<CodexMessagesResult | CodexMessagesUnpaginated> {
+async function getCodexSessionMessages(
+  sessionId: string,
+  limit: number | null = null,
+  offset: number = 0
+): Promise<CodexMessagesResult | CodexMessagesUnpaginated> {
   try {
     const codexSessionsDir = path.join(os.homedir(), '.codex', 'sessions');
 
@@ -283,14 +302,14 @@ async function getCodexSessionMessages(sessionId: string, limit: number | null =
     const fileStream = fsSync.createReadStream(sessionFilePath);
     const rl = readline.createInterface({
       input: fileStream,
-      crlfDelay: Infinity
+      crlfDelay: Infinity,
     });
 
     // Helper to extract text from Codex content array
     const extractText = (content: CodexMessageContent[] | string): string => {
       if (!Array.isArray(content)) return content as string;
       return content
-        .map(item => {
+        .map((item) => {
           if (item.type === 'input_text' || item.type === 'output_text') {
             return item.text || '';
           }
@@ -309,12 +328,16 @@ async function getCodexSessionMessages(sessionId: string, limit: number | null =
           const entry: CodexSessionEntry = JSON.parse(line);
 
           // Extract token usage from token_count events (keep latest)
-          if (entry.type === 'event_msg' && entry.payload?.type === 'token_count' && (entry.payload as any).info) {
+          if (
+            entry.type === 'event_msg' &&
+            entry.payload?.type === 'token_count' &&
+            (entry.payload as any).info
+          ) {
             const info = (entry.payload as any).info;
             if (info.total_token_usage) {
               tokenUsage = {
                 used: info.total_token_usage.total_tokens || 0,
-                total: info.model_context_window || 200000
+                total: info.model_context_window || 200000,
               };
             }
           }
@@ -337,8 +360,8 @@ async function getCodexSessionMessages(sessionId: string, limit: number | null =
                 timestamp: entry.timestamp,
                 message: {
                   role: role,
-                  content: textContent
-                }
+                  content: textContent,
+                },
               });
             }
           }
@@ -354,8 +377,8 @@ async function getCodexSessionMessages(sessionId: string, limit: number | null =
                 timestamp: entry.timestamp,
                 message: {
                   role: 'assistant',
-                  content: summaryText
-                }
+                  content: summaryText,
+                },
               });
             }
           }
@@ -380,7 +403,7 @@ async function getCodexSessionMessages(sessionId: string, limit: number | null =
               timestamp: entry.timestamp,
               toolName: toolName,
               toolInput: toolInput,
-              toolCallId: entry.payload.call_id
+              toolCallId: entry.payload.call_id,
             });
           }
 
@@ -389,7 +412,7 @@ async function getCodexSessionMessages(sessionId: string, limit: number | null =
               type: 'tool_result',
               timestamp: entry.timestamp,
               toolCallId: entry.payload.call_id,
-              output: entry.payload.output
+              output: entry.payload.output,
             });
           }
 
@@ -422,9 +445,9 @@ async function getCodexSessionMessages(sessionId: string, limit: number | null =
                 toolInput: JSON.stringify({
                   file_path: filePath,
                   old_string: oldLines.join('\n'),
-                  new_string: newLines.join('\n')
+                  new_string: newLines.join('\n'),
                 }),
-                toolCallId: entry.payload.call_id
+                toolCallId: entry.payload.call_id,
               });
             } else {
               messages.push({
@@ -432,7 +455,7 @@ async function getCodexSessionMessages(sessionId: string, limit: number | null =
                 timestamp: entry.timestamp,
                 toolName: toolName,
                 toolInput: input,
-                toolCallId: entry.payload.call_id
+                toolCallId: entry.payload.call_id,
               });
             }
           }
@@ -442,10 +465,9 @@ async function getCodexSessionMessages(sessionId: string, limit: number | null =
               type: 'tool_result',
               timestamp: entry.timestamp,
               toolCallId: entry.payload.call_id,
-              output: entry.payload.output || ''
+              output: entry.payload.output || '',
             });
           }
-
         } catch (parseError) {
           // Skip malformed lines
         }
@@ -453,7 +475,9 @@ async function getCodexSessionMessages(sessionId: string, limit: number | null =
     }
 
     // Sort by timestamp
-    messages.sort((a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime());
+    messages.sort(
+      (a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime()
+    );
 
     const total = messages.length;
 
@@ -470,12 +494,11 @@ async function getCodexSessionMessages(sessionId: string, limit: number | null =
         hasMore,
         offset,
         limit,
-        tokenUsage
+        tokenUsage,
       };
     }
 
     return { messages, tokenUsage };
-
   } catch (error) {
     console.error(`Error reading Codex session messages for ${sessionId}:`, error);
     return { messages: [], total: 0, hasMore: false };
@@ -493,12 +516,14 @@ async function deleteCodexSession(sessionId: string): Promise<boolean> {
         for (const entry of entries) {
           const fullPath = path.join(dir, entry.name);
           if (entry.isDirectory()) {
-            files.push(...await findJsonlFiles(fullPath));
+            files.push(...(await findJsonlFiles(fullPath)));
           } else if (entry.name.endsWith('.jsonl')) {
             files.push(fullPath);
           }
         }
-      } catch (error) {}
+      } catch (_error) {
+        // intentionally empty - errors reading directory entries are ignored
+      }
       return files;
     };
 
@@ -519,12 +544,7 @@ async function deleteCodexSession(sessionId: string): Promise<boolean> {
   }
 }
 
-export {
-  getCodexSessions,
-  parseCodexSessionFile,
-  getCodexSessionMessages,
-  deleteCodexSession
-};
+export { getCodexSessions, parseCodexSessionFile, getCodexSessionMessages, deleteCodexSession };
 
 export type {
   CodexSessionData,
@@ -532,5 +552,5 @@ export type {
   CodexMessage,
   CodexMessagesResult,
   CodexTokenUsage,
-  CodexSessionOptions
+  CodexSessionOptions,
 };

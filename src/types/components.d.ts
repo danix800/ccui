@@ -1,9 +1,9 @@
 /**
  * Component Prop Type Definitions
- * 
+ *
  * This file contains TypeScript interfaces for all React components in the application.
  * Use these types to ensure consistency and type safety across components.
- * 
+ *
  * Organization:
  * - Modal Components
  * - UI Components
@@ -98,8 +98,7 @@ export interface DeleteConfirmationModalProps {
 /**
  * Button component with multiple variants
  */
-export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost' | 'link';
   size?: 'default' | 'sm' | 'lg' | 'icon';
   className?: string;
@@ -110,8 +109,7 @@ export interface ButtonProps
 /**
  * Input field component
  */
-export interface InputProps
-  extends React.InputHTMLAttributes<HTMLInputElement> {
+export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   className?: string;
   type?: string;
 }
@@ -224,7 +222,12 @@ export interface ProjectItemProps {
   handleTouchClick: (callback: () => void) => (e: React.TouchEvent) => void;
   onNewSession: (projectName: string) => void;
   loadingSessions: boolean;
-  showDeleteSessionConfirmation: (projectName: string, sessionId: string, sessionName: string, provider: string) => void;
+  showDeleteSessionConfirmation: (
+    projectName: string,
+    sessionId: string,
+    sessionName: string,
+    provider: string
+  ) => void;
   initialSessionsLoaded: Record<string, boolean>;
   loadMoreSessions: (projectName: string) => void;
   onEditingSessionNameChange: (name: string) => void;
@@ -253,7 +256,12 @@ export interface SessionItemProps {
   selectedSession: Session | null;
   currentTime: number;
   onSessionClick: (session: Session, projectName: string) => void;
-  onDeleteSession: (projectName: string, sessionId: string, sessionName: string, provider: string) => void;
+  onDeleteSession: (
+    projectName: string,
+    sessionId: string,
+    sessionName: string,
+    provider: string
+  ) => void;
   handleTouchClick: (callback: () => void) => (e: React.TouchEvent) => void;
   formatTimeAgo: (time: string, currentTime: number, t: any) => string;
   onProjectSelect: (project: Project) => void;
@@ -361,16 +369,12 @@ export interface ImageViewerProps {
 /**
  * Setup/registration form
  */
-export interface SetupFormProps {
-  // No props - singleton form
-}
+export type SetupFormProps = Record<string, never>;
 
 /**
  * Login form
  */
-export interface LoginFormProps {
-  // No props - singleton form
-}
+export type LoginFormProps = Record<string, never>;
 
 /**
  * ============================================================================

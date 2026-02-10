@@ -70,7 +70,7 @@ export class CodexCLIWrapper {
         } else {
           respondFn(500, {
             error: 'Codex CLI command failed',
-            details: stderr || `Exited with code ${code}`
+            details: stderr || `Exited with code ${code}`,
           });
         }
       }
@@ -81,7 +81,7 @@ export class CodexCLIWrapper {
       respondFn(isMissing ? 503 : 500, {
         error: isMissing ? 'Codex CLI not installed' : 'Failed to run Codex CLI',
         details: error.message,
-        code: error.code
+        code: error.code,
       });
     });
 
@@ -103,16 +103,16 @@ export class CodexCLIWrapper {
         payload: {
           success: true,
           output: stdout,
-          servers: outputParser ? outputParser(stdout) : stdout
-        }
+          servers: outputParser ? outputParser(stdout) : stdout,
+        },
       }),
       onFailure: (code: number, stderr: string): CodexResponse => ({
         status: 500,
         payload: {
           error: 'Codex CLI command failed',
-          details: stderr || `Exited with code ${code}`
-        }
-      })
+          details: stderr || `Exited with code ${code}`,
+        },
+      }),
     });
   }
 
@@ -132,7 +132,7 @@ export class CodexCLIWrapper {
     respondFn: RespondFunction
   ): ChildProcess {
     // Build: codex mcp add <name> [-e KEY=VAL]... -- <command> [args...]
-    let cliArgs: string[] = ['mcp', 'add', name];
+    const cliArgs: string[] = ['mcp', 'add', name];
 
     Object.entries(env).forEach(([key, value]) => {
       cliArgs.push('-e', `${key}=${value}`);
@@ -150,16 +150,16 @@ export class CodexCLIWrapper {
         payload: {
           success: true,
           output: stdout,
-          message: `MCP server "${name}" added successfully`
-        }
+          message: `MCP server "${name}" added successfully`,
+        },
       }),
       onFailure: (code: number, stderr: string): CodexResponse => ({
         status: 400,
         payload: {
           error: 'Codex CLI command failed',
-          details: stderr || `Exited with code ${code}`
-        }
-      })
+          details: stderr || `Exited with code ${code}`,
+        },
+      }),
     });
   }
 
@@ -175,16 +175,16 @@ export class CodexCLIWrapper {
         payload: {
           success: true,
           output: stdout,
-          message: `MCP server "${name}" removed successfully`
-        }
+          message: `MCP server "${name}" removed successfully`,
+        },
       }),
       onFailure: (code: number, stderr: string): CodexResponse => ({
         status: 400,
         payload: {
           error: 'Codex CLI command failed',
-          details: stderr || `Exited with code ${code}`
-        }
-      })
+          details: stderr || `Exited with code ${code}`,
+        },
+      }),
     });
   }
 
@@ -205,16 +205,16 @@ export class CodexCLIWrapper {
         payload: {
           success: true,
           output: stdout,
-          server: outputParser ? outputParser(stdout) : stdout
-        }
+          server: outputParser ? outputParser(stdout) : stdout,
+        },
       }),
       onFailure: (code: number, stderr: string): CodexResponse => ({
         status: 404,
         payload: {
           error: 'Codex CLI command failed',
-          details: stderr || `Exited with code ${code}`
-        }
-      })
+          details: stderr || `Exited with code ${code}`,
+        },
+      }),
     });
   }
 }

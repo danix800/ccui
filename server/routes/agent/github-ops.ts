@@ -46,7 +46,7 @@ export async function getGitRemoteUrl(repoPath: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const gitProcess = spawn('git', ['config', '--get', 'remote.origin.url'], {
       cwd: repoPath,
-      stdio: ['pipe', 'pipe', 'pipe']
+      stdio: ['pipe', 'pipe', 'pipe'],
     });
 
     let stdout = '';
@@ -84,7 +84,7 @@ export async function getCommitMessages(projectPath: string, limit: number = 5):
   return new Promise((resolve, reject) => {
     const gitProcess = spawn('git', ['log', `-${limit}`, '--pretty=format:%s'], {
       cwd: projectPath,
-      stdio: ['pipe', 'pipe', 'pipe']
+      stdio: ['pipe', 'pipe', 'pipe'],
     });
 
     let stdout = '';
@@ -100,7 +100,10 @@ export async function getCommitMessages(projectPath: string, limit: number = 5):
 
     gitProcess.on('close', (code: number | null) => {
       if (code === 0) {
-        const messages = stdout.trim().split('\n').filter(msg => msg.length > 0);
+        const messages = stdout
+          .trim()
+          .split('\n')
+          .filter((msg) => msg.length > 0);
         resolve(messages);
       } else {
         reject(new Error(`Failed to get commit messages: ${stderr}`));
@@ -133,7 +136,7 @@ export async function createGitHubBranch(
     const { data: ref } = await octokit.git.getRef({
       owner,
       repo,
-      ref: `heads/${baseBranch}`
+      ref: `heads/${baseBranch}`,
     });
 
     const baseSha = ref.object.sha;
@@ -143,7 +146,7 @@ export async function createGitHubBranch(
       owner,
       repo,
       ref: `refs/heads/${branchName}`,
-      sha: baseSha
+      sha: baseSha,
     });
 
     console.log(`✅ Created branch '${branchName}' on GitHub`);
@@ -182,14 +185,14 @@ export async function createGitHubPR(
     title,
     head: branchName,
     base: baseBranch,
-    body
+    body,
   });
 
   console.log(`✅ Created pull request #${pr.number}: ${pr.html_url}`);
 
   return {
     number: pr.number,
-    url: pr.html_url
+    url: pr.html_url,
   };
 }
 
@@ -205,84 +208,90 @@ export async function cloneGitHubRepo(
   githubToken: string | null = null,
   projectPath: string
 ): Promise<string> {
-  return new Promise(async (resolve, reject) => {
-    try {
-      // Validate GitHub URL
-      if (!githubUrl || !githubUrl.includes('github.com')) {
-        throw new Error('Invalid GitHub URL');
-      }
-
-      const cloneDir = path.resolve(projectPath);
-
-      // Check if directory already exists
+  return new Promise((resolve, reject) => {
+    (async () => {
       try {
-        await fs.access(cloneDir);
-        // Directory exists - check if it's a git repo with the same URL
+        // Validate GitHub URL
+        if (!githubUrl || !githubUrl.includes('github.com')) {
+          throw new Error('Invalid GitHub URL');
+        }
+
+        const cloneDir = path.resolve(projectPath);
+
+        // Check if directory already exists
         try {
-          const existingUrl = await getGitRemoteUrl(cloneDir);
-          const normalizedExisting = normalizeGitHubUrl(existingUrl);
-          const normalizedRequested = normalizeGitHubUrl(githubUrl);
+          await fs.access(cloneDir);
+          // Directory exists - check if it's a git repo with the same URL
+          try {
+            const existingUrl = await getGitRemoteUrl(cloneDir);
+            const normalizedExisting = normalizeGitHubUrl(existingUrl);
+            const normalizedRequested = normalizeGitHubUrl(githubUrl);
 
-          if (normalizedExisting === normalizedRequested) {
-            console.log('✅ Repository already exists at path with correct URL');
-            return resolve(cloneDir);
-          } else {
-            throw new Error(`Directory ${cloneDir} already exists with a different repository (${existingUrl}). Expected: ${githubUrl}`);
+            if (normalizedExisting === normalizedRequested) {
+              console.log('✅ Repository already exists at path with correct URL');
+              return resolve(cloneDir);
+            } else {
+              throw new Error(
+                `Directory ${cloneDir} already exists with a different repository (${existingUrl}). Expected: ${githubUrl}`
+              );
+            }
+          } catch (gitError) {
+            throw new Error(
+              `Directory ${cloneDir} already exists but is not a valid git repository or git command failed`
+            );
           }
-        } catch (gitError) {
-          throw new Error(`Directory ${cloneDir} already exists but is not a valid git repository or git command failed`);
+        } catch (accessError) {
+          // Directory doesn't exist - proceed with clone
         }
-      } catch (accessError) {
-        // Directory doesn't exist - proceed with clone
-      }
 
-      // Ensure parent directory exists
-      await fs.mkdir(path.dirname(cloneDir), { recursive: true });
+        // Ensure parent directory exists
+        await fs.mkdir(path.dirname(cloneDir), { recursive: true });
 
-      // Prepare the git clone URL with authentication if token is provided
-      let cloneUrl = githubUrl;
-      if (githubToken) {
-        // Convert HTTPS URL to authenticated URL
-        // Example: https://github.com/user/repo -> https://token@github.com/user/repo
-        cloneUrl = githubUrl.replace('https://github.com', `https://${githubToken}@github.com`);
-      }
-
-      console.log('🔄 Cloning repository:', githubUrl);
-      console.log('📁 Destination:', cloneDir);
-
-      // Execute git clone
-      const gitProcess = spawn('git', ['clone', '--depth', '1', cloneUrl, cloneDir], {
-        stdio: ['pipe', 'pipe', 'pipe']
-      });
-
-      let stdout = '';
-      let stderr = '';
-
-      gitProcess.stdout.on('data', (data: Buffer) => {
-        stdout += data.toString();
-      });
-
-      gitProcess.stderr.on('data', (data: Buffer) => {
-        stderr += data.toString();
-        console.log('Git stderr:', data.toString());
-      });
-
-      gitProcess.on('close', (code: number | null) => {
-        if (code === 0) {
-          console.log('✅ Repository cloned successfully');
-          resolve(cloneDir);
-        } else {
-          console.error('❌ Git clone failed:', stderr);
-          reject(new Error(`Git clone failed: ${stderr}`));
+        // Prepare the git clone URL with authentication if token is provided
+        let cloneUrl = githubUrl;
+        if (githubToken) {
+          // Convert HTTPS URL to authenticated URL
+          // Example: https://github.com/user/repo -> https://token@github.com/user/repo
+          cloneUrl = githubUrl.replace('https://github.com', `https://${githubToken}@github.com`);
         }
-      });
 
-      gitProcess.on('error', (error: Error) => {
-        reject(new Error(`Failed to execute git: ${error.message}`));
-      });
-    } catch (error) {
-      reject(error);
-    }
+        console.log('🔄 Cloning repository:', githubUrl);
+        console.log('📁 Destination:', cloneDir);
+
+        // Execute git clone
+        const gitProcess = spawn('git', ['clone', '--depth', '1', cloneUrl, cloneDir], {
+          stdio: ['pipe', 'pipe', 'pipe'],
+        });
+
+        let stdout = '';
+        let stderr = '';
+
+        gitProcess.stdout.on('data', (data: Buffer) => {
+          stdout += data.toString();
+        });
+
+        gitProcess.stderr.on('data', (data: Buffer) => {
+          stderr += data.toString();
+          console.log('Git stderr:', data.toString());
+        });
+
+        gitProcess.on('close', (code: number | null) => {
+          if (code === 0) {
+            console.log('✅ Repository cloned successfully');
+            resolve(cloneDir);
+          } else {
+            console.error('❌ Git clone failed:', stderr);
+            reject(new Error(`Git clone failed: ${stderr}`));
+          }
+        });
+
+        gitProcess.on('error', (error: Error) => {
+          reject(new Error(`Failed to execute git: ${error.message}`));
+        });
+      } catch (error) {
+        reject(error);
+      }
+    })();
   });
 }
 
@@ -295,7 +304,7 @@ export async function createLocalBranch(projectPath: string, branchName: string)
   console.log('🔄 Creating local branch...');
   const checkoutProcess = spawn('git', ['checkout', '-b', branchName], {
     cwd: projectPath,
-    stdio: 'pipe'
+    stdio: 'pipe',
   });
 
   await new Promise<void>((resolve, reject) => {
@@ -314,7 +323,7 @@ export async function createLocalBranch(projectPath: string, branchName: string)
           console.log(`ℹ️ Branch '${branchName}' already exists locally, checking out...`);
           const checkoutExisting = spawn('git', ['checkout', branchName], {
             cwd: projectPath,
-            stdio: 'pipe'
+            stdio: 'pipe',
           });
           checkoutExisting.on('close', (checkoutCode: number | null) => {
             if (checkoutCode === 0) {
@@ -341,7 +350,7 @@ export async function pushBranch(projectPath: string, branchName: string): Promi
   console.log('🔄 Pushing branch to remote...');
   const pushProcess = spawn('git', ['push', '-u', 'origin', branchName], {
     cwd: projectPath,
-    stdio: 'pipe'
+    stdio: 'pipe',
   });
 
   await new Promise<void>((resolve, reject) => {
@@ -378,7 +387,9 @@ export async function pushBranch(projectPath: string, branchName: string): Promi
  * @param options - Configuration options
  * @returns Branch and PR info
  */
-export async function handleGitHubWorkflow(options: GitHubWorkflowOptions): Promise<GitHubWorkflowResult> {
+export async function handleGitHubWorkflow(
+  options: GitHubWorkflowOptions
+): Promise<GitHubWorkflowResult> {
   const {
     githubUrl,
     projectPath,
@@ -387,7 +398,7 @@ export async function handleGitHubWorkflow(options: GitHubWorkflowOptions): Prom
     message,
     createBranch,
     createPR,
-    writer
+    writer,
   } = options;
 
   let branchInfo: BranchInfo | null = null;
@@ -397,7 +408,9 @@ export async function handleGitHubWorkflow(options: GitHubWorkflowOptions): Prom
     console.log('🔄 Starting GitHub branch/PR creation workflow...');
 
     if (!githubToken) {
-      throw new Error('GitHub token required for branch/PR creation. Please configure a GitHub token in settings.');
+      throw new Error(
+        'GitHub token required for branch/PR creation. Please configure a GitHub token in settings.'
+      );
     }
 
     // Initialize Octokit
@@ -433,7 +446,7 @@ export async function handleGitHubWorkflow(options: GitHubWorkflowOptions): Prom
 
       branchInfo = {
         name: branchName,
-        url: `https://github.com/${owner}/${repo}/tree/${branchName}`
+        url: `https://github.com/${owner}/${repo}/tree/${branchName}`,
       };
     }
 
@@ -448,7 +461,7 @@ export async function handleGitHubWorkflow(options: GitHubWorkflowOptions): Prom
       // Generate PR body from commit messages
       let prBody = '## Changes\n\n';
       if (commitMessages.length > 0) {
-        prBody += commitMessages.map(msg => `- ${msg}`).join('\n');
+        prBody += commitMessages.map((msg) => `- ${msg}`).join('\n');
       } else {
         prBody += `Agent task: ${message}`;
       }
@@ -466,19 +479,18 @@ export async function handleGitHubWorkflow(options: GitHubWorkflowOptions): Prom
       if (branchInfo) {
         writer.send({
           type: 'github-branch',
-          branch: branchInfo
+          branch: branchInfo,
         });
       }
       if (prInfo) {
         writer.send({
           type: 'github-pr',
-          pullRequest: prInfo
+          pullRequest: prInfo,
         });
       }
     }
 
     return { branchInfo, prInfo };
-
   } catch (error: any) {
     console.error('❌ GitHub branch/PR creation error:', error);
 
@@ -486,14 +498,14 @@ export async function handleGitHubWorkflow(options: GitHubWorkflowOptions): Prom
     if (writer && writer.send) {
       writer.send({
         type: 'github-error',
-        error: error.message
+        error: error.message,
       });
     }
 
     // Return error info for non-streaming response
     return {
       branchInfo: { name: branchName, url: '', error: error.message },
-      prInfo: { number: 0, url: '', error: error.message }
+      prInfo: { number: 0, url: '', error: error.message },
     };
   }
 }

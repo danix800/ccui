@@ -95,7 +95,7 @@ export function convertSessionMessages(rawMessages: RawMessage[]): ConvertedMess
             isError: part.is_error,
             timestamp: new Date(msg.timestamp || Date.now()),
             // Extract structured tool result data (e.g., for Grep, Glob)
-            toolUseResult: msg.toolUseResult || null
+            toolUseResult: msg.toolUseResult || null,
           });
         }
       }
@@ -118,7 +118,7 @@ export function convertSessionMessages(rawMessages: RawMessage[]): ConvertedMess
         type: 'assistant',
         content: unescapeWithMathProtection(String(msg.message.content)),
         timestamp: msg.timestamp || new Date().toISOString(),
-        isThinking: true
+        isThinking: true,
       });
     }
 
@@ -131,7 +131,7 @@ export function convertSessionMessages(rawMessages: RawMessage[]): ConvertedMess
         isToolUse: true,
         toolName: msg.toolName,
         toolInput: msg.toolInput || '',
-        toolCallId: msg.toolCallId
+        toolCallId: msg.toolCallId,
       });
     }
 
@@ -160,7 +160,7 @@ export function convertSessionMessages(rawMessages: RawMessage[]): ConvertedMess
  */
 function processUserMessage(msg: RawMessage): ConvertedMessage | null {
   let content = '';
-  const messageType: 'user' = 'user';
+  const messageType = 'user' as const;
 
   if (Array.isArray(msg.message?.content)) {
     // Handle array content, but skip tool results (they're attached to tool uses)
@@ -175,7 +175,7 @@ function processUserMessage(msg: RawMessage): ConvertedMessage | null {
         imageParts.push({
           type: 'base64',
           mediaType: part.source.media_type,
-          data: part.source.data
+          data: part.source.data,
         });
       }
       // Skip tool_result parts - they're handled in the first pass
@@ -202,15 +202,16 @@ function processUserMessage(msg: RawMessage): ConvertedMessage | null {
   }
 
   // Skip command messages, system messages, and empty content
-  const shouldSkip = !content ||
-                    content.startsWith('<command-name>') ||
-                    content.startsWith('<command-message>') ||
-                    content.startsWith('<command-args>') ||
-                    content.startsWith('<local-command-stdout>') ||
-                    content.startsWith('<system-reminder>') ||
-                    content.startsWith('Caveat:') ||
-                    content.startsWith('This session is being continued from a previous') ||
-                    content.startsWith('[Request interrupted');
+  const shouldSkip =
+    !content ||
+    content.startsWith('<command-name>') ||
+    content.startsWith('<command-message>') ||
+    content.startsWith('<command-args>') ||
+    content.startsWith('<local-command-stdout>') ||
+    content.startsWith('<system-reminder>') ||
+    content.startsWith('Caveat:') ||
+    content.startsWith('This session is being continued from a previous') ||
+    content.startsWith('[Request interrupted');
 
   if (shouldSkip) {
     return null;
@@ -246,14 +247,17 @@ function processUserMessage(msg: RawMessage): ConvertedMessage | null {
     // Include extracted image paths for lazy loading
     imagePaths: extractedImages.length > 0 ? extractedImages : undefined,
     // Include base64 images extracted from content blocks
-    base64Images: msg._extractedBase64Images || undefined
+    base64Images: msg._extractedBase64Images || undefined,
   };
 }
 
 /**
  * Process assistant message and handle both text and tool use content
  */
-function processAssistantMessage(msg: RawMessage, toolResults: Map<string, ToolResult>): ConvertedMessage[] {
+function processAssistantMessage(
+  msg: RawMessage,
+  toolResults: Map<string, ToolResult>
+): ConvertedMessage[] {
   const converted: ConvertedMessage[] = [];
 
   if (Array.isArray(msg.message?.content)) {
@@ -267,7 +271,7 @@ function processAssistantMessage(msg: RawMessage, toolResults: Map<string, ToolR
         converted.push({
           type: 'assistant',
           content: text,
-          timestamp: msg.timestamp || new Date().toISOString()
+          timestamp: msg.timestamp || new Date().toISOString(),
         });
       } else if (part.type === 'tool_use' && part.id && part.name) {
         // Get the corresponding tool result
@@ -280,13 +284,18 @@ function processAssistantMessage(msg: RawMessage, toolResults: Map<string, ToolR
           isToolUse: true,
           toolName: part.name,
           toolInput: JSON.stringify(part.input),
-          toolResult: toolResult ? {
-            content: typeof toolResult.content === 'string' ? toolResult.content : JSON.stringify(toolResult.content),
-            isError: toolResult.isError || false,
-            toolUseResult: toolResult.toolUseResult
-          } : null,
+          toolResult: toolResult
+            ? {
+                content:
+                  typeof toolResult.content === 'string'
+                    ? toolResult.content
+                    : JSON.stringify(toolResult.content),
+                isError: toolResult.isError || false,
+                toolUseResult: toolResult.toolUseResult,
+              }
+            : null,
           toolError: toolResult?.isError || false,
-          toolResultTimestamp: toolResult?.timestamp || new Date()
+          toolResultTimestamp: toolResult?.timestamp || new Date(),
         });
       }
     }
@@ -297,7 +306,7 @@ function processAssistantMessage(msg: RawMessage, toolResults: Map<string, ToolR
     converted.push({
       type: 'assistant',
       content: text,
-      timestamp: msg.timestamp || new Date().toISOString()
+      timestamp: msg.timestamp || new Date().toISOString(),
     });
   }
 
@@ -314,7 +323,7 @@ function linkToolResult(converted: ConvertedMessage[], msg: RawMessage): void {
       if (!msg.toolCallId || converted[i].toolCallId === msg.toolCallId) {
         converted[i].toolResult = {
           content: msg.output || '',
-          isError: false
+          isError: false,
         };
         break;
       }
@@ -331,22 +340,28 @@ function extractImagePaths(content: string): ExtractImageResult {
   // [Images provided at the following paths:]
   // 1. /path/to/image_0.png
   // 2. /path/to/image_1.png
-  let extractedImages: ImagePath[] = [];
+  const extractedImages: ImagePath[] = [];
   let displayContent = content;
-  const imagePathsMatch = content.match(/\n\n\[Images provided at the following paths:\]\n([\s\S]*?)$/);
+  const imagePathsMatch = content.match(
+    /\n\n\[Images provided at the following paths:\]\n([\s\S]*?)$/
+  );
   if (imagePathsMatch) {
     // Remove the image paths section from display content
-    displayContent = content.replace(/\n\n\[Images provided at the following paths:\]\n[\s\S]*?$/, '');
+    displayContent = content.replace(
+      /\n\n\[Images provided at the following paths:\]\n[\s\S]*?$/,
+      ''
+    );
     // Extract individual image paths
     const pathLines = imagePathsMatch[1].trim().split('\n');
     for (const line of pathLines) {
       // Match pattern like "1. /path/to/image.png" or just "/path/to/image.png"
-      const pathMatch = line.match(/^\d+\.\s*(.+)$/) || line.match(/^(.+\.(?:png|jpg|jpeg|gif|webp))$/i);
+      const pathMatch =
+        line.match(/^\d+\.\s*(.+)$/) || line.match(/^(.+\.(?:png|jpg|jpeg|gif|webp))$/i);
       if (pathMatch) {
         const imagePath = pathMatch[1].trim();
         extractedImages.push({
           path: imagePath,
-          name: imagePath.split('/').pop() || 'image'
+          name: imagePath.split('/').pop() || 'image',
         });
       }
     }

@@ -28,19 +28,17 @@ interface TestUtils {
 }
 
 declare global {
-  namespace globalThis {
-    var testUtils: TestUtils;
+  interface GlobalThis {
+    testUtils: TestUtils;
   }
 }
 
-const { TEST_CONFIG } = globalThis.testUtils || {} as TestUtils;
+const { TEST_CONFIG } = globalThis.testUtils || ({} as TestUtils);
 
 describe('Authentication API', () => {
   describe('GET /api/auth/status', () => {
     it('should return authentication status', async () => {
-      const response = await request(TEST_CONFIG.BASE_URL)
-        .get('/api/auth/status')
-        .expect(200);
+      const response = await request(TEST_CONFIG.BASE_URL).get('/api/auth/status').expect(200);
 
       expect(response.body).toHaveProperty('needsSetup');
       expect(response.body).toHaveProperty('isAuthenticated');
@@ -49,9 +47,7 @@ describe('Authentication API', () => {
     });
 
     it('should return public endpoint (no auth required)', async () => {
-      const response = await request(TEST_CONFIG.BASE_URL)
-        .get('/api/auth/status')
-        .expect(200);
+      const response = await request(TEST_CONFIG.BASE_URL).get('/api/auth/status').expect(200);
 
       expect(response.status).toBe(200);
     });
@@ -63,7 +59,7 @@ describe('Authentication API', () => {
         .post('/api/auth/register')
         .send({
           username: 'ab', // Too short
-          password: 'validpassword123'
+          password: 'validpassword123',
         })
         .expect(400);
 
@@ -76,7 +72,7 @@ describe('Authentication API', () => {
         .post('/api/auth/register')
         .send({
           username: 'validuser',
-          password: '12345' // Too short
+          password: '12345', // Too short
         })
         .expect(400);
 
@@ -88,7 +84,7 @@ describe('Authentication API', () => {
       const response = await request(TEST_CONFIG.BASE_URL)
         .post('/api/auth/register')
         .send({
-          username: 'testuser'
+          username: 'testuser',
           // Missing password
         })
         .expect(400);
@@ -101,9 +97,7 @@ describe('Authentication API', () => {
     beforeAll(async () => {
       // Ensure test user exists
       try {
-        await request(TEST_CONFIG.BASE_URL)
-          .post('/api/auth/register')
-          .send(TEST_CONFIG.TEST_USER);
+        await request(TEST_CONFIG.BASE_URL).post('/api/auth/register').send(TEST_CONFIG.TEST_USER);
       } catch (error) {
         // User might already exist, ignore error
       }
@@ -128,7 +122,7 @@ describe('Authentication API', () => {
         .post('/api/auth/login')
         .send({
           username: TEST_CONFIG.TEST_USER.username,
-          password: 'wrongpassword'
+          password: 'wrongpassword',
         })
         .expect(401);
 
@@ -140,7 +134,7 @@ describe('Authentication API', () => {
       const response = await request(TEST_CONFIG.BASE_URL)
         .post('/api/auth/login')
         .send({
-          username: TEST_CONFIG.TEST_USER.username
+          username: TEST_CONFIG.TEST_USER.username,
           // Missing password
         })
         .expect(400);
@@ -153,7 +147,7 @@ describe('Authentication API', () => {
         .post('/api/auth/login')
         .send({
           username: 'nonexistentuser',
-          password: 'anypassword'
+          password: 'anypassword',
         })
         .expect(401);
 
@@ -180,9 +174,7 @@ describe('Authentication API', () => {
     });
 
     it('should reject request without token', async () => {
-      const response = await request(TEST_CONFIG.BASE_URL)
-        .get('/api/auth/user')
-        .expect(401);
+      const response = await request(TEST_CONFIG.BASE_URL).get('/api/auth/user').expect(401);
 
       expect(response.body).toHaveProperty('error');
     });
@@ -223,9 +215,7 @@ describe('Authentication API', () => {
     });
 
     it('should reject logout without token', async () => {
-      const response = await request(TEST_CONFIG.BASE_URL)
-        .post('/api/auth/logout')
-        .expect(401);
+      const response = await request(TEST_CONFIG.BASE_URL).post('/api/auth/logout').expect(401);
 
       expect(response.body).toHaveProperty('error');
     });

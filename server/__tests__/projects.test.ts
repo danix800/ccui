@@ -33,8 +33,8 @@ interface TestUtils {
 }
 
 declare global {
-  namespace globalThis {
-    var testUtils: TestUtils;
+  interface GlobalThis {
+    testUtils: TestUtils;
   }
 }
 
@@ -90,9 +90,7 @@ describe('Projects API', () => {
     });
 
     it('should reject request without token', async () => {
-      const response = await request(TEST_CONFIG.BASE_URL)
-        .get('/api/projects')
-        .expect(401);
+      const response = await request(TEST_CONFIG.BASE_URL).get('/api/projects').expect(401);
 
       expect(response.body).toHaveProperty('error');
     });
@@ -131,7 +129,7 @@ describe('Projects API', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({
           name: uniqueName,
-          path: uniquePath
+          path: uniquePath,
         })
         .expect(200);
 
@@ -156,7 +154,7 @@ describe('Projects API', () => {
         .post('/api/projects/create')
         .send({
           name: testProjectName,
-          path: testProjectPath
+          path: testProjectPath,
         })
         .expect(401);
 
@@ -171,7 +169,7 @@ describe('Projects API', () => {
         .post('/api/projects/create')
         .set('Authorization', `Bearer ${token}`)
         .send({
-          path: uniquePath
+          path: uniquePath,
         })
         .expect(200);
 
@@ -194,7 +192,7 @@ describe('Projects API', () => {
         .post('/api/projects/create')
         .set('Authorization', `Bearer ${token}`)
         .send({
-          name: testProjectName
+          name: testProjectName,
         })
         .expect(400);
 
@@ -207,7 +205,7 @@ describe('Projects API', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({
           name: testProjectName,
-          path: '/nonexistent/path/that/does/not/exist'
+          path: '/nonexistent/path/that/does/not/exist',
         });
 
       expect(response.status).toBeGreaterThanOrEqual(400);
@@ -281,7 +279,7 @@ describe('Projects API', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({
           name: originalName,
-          path: renameProjectPath
+          path: renameProjectPath,
         });
 
       // Get the encoded project name from the response
@@ -353,7 +351,7 @@ describe('Projects API', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({
           name: testProjectName,
-          path: deleteProjectPath
+          path: deleteProjectPath,
         });
 
       encodedProjectName = response.body.project.name;

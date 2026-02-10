@@ -28,8 +28,8 @@ interface TestUtils {
 }
 
 declare global {
-  namespace globalThis {
-    var testUtils: TestUtils;
+  interface GlobalThis {
+    testUtils: TestUtils;
   }
 }
 
@@ -48,7 +48,7 @@ describe('WebSocket API', () => {
     afterEach(async () => {
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.close();
-        await new Promise(resolve => {
+        await new Promise((resolve) => {
           ws!.on('close', resolve);
           setTimeout(resolve, 1000); // Timeout fallback
         });
@@ -89,8 +89,8 @@ describe('WebSocket API', () => {
 
       ws = new WebSocket(`${TEST_CONFIG.WS_URL}/ws`, {
         headers: {
-          'Authorization': `Bearer ${token}`
-        }
+          Authorization: `Bearer ${token}`,
+        },
       });
 
       ws.on('open', () => {
@@ -182,7 +182,7 @@ describe('WebSocket API', () => {
       ws.on('open', () => {
         // Send get-active-sessions request
         const message = {
-          type: 'get-active-sessions'
+          type: 'get-active-sessions',
         };
         ws!.send(JSON.stringify(message));
       });
@@ -204,7 +204,9 @@ describe('WebSocket API', () => {
               expect(Array.isArray(response.sessions.codex)).toBe(true);
             } else {
               // New format: {sessions: [...], statuses: {...}}
-              expect(Array.isArray(response.sessions) || typeof response.sessions === 'object').toBe(true);
+              expect(
+                Array.isArray(response.sessions) || typeof response.sessions === 'object'
+              ).toBe(true);
             }
             finish();
           }
@@ -237,7 +239,7 @@ describe('WebSocket API', () => {
         const message = {
           type: 'check-session-status',
           sessionId: 'test-session-123',
-          provider: 'claude'
+          provider: 'claude',
         };
         ws!.send(JSON.stringify(message));
       });
@@ -250,7 +252,7 @@ describe('WebSocket API', () => {
             expect(response).toHaveProperty('sessionId', 'test-session-123');
             expect(response).toHaveProperty('provider', 'claude');
             // isProcessing might not be returned if API doesn't implement it yet
-            if (response.hasOwnProperty('isProcessing')) {
+            if (Object.prototype.hasOwnProperty.call(response, 'isProcessing')) {
               expect(typeof response.isProcessing).toBe('boolean');
             }
             finish();
@@ -284,7 +286,7 @@ describe('WebSocket API', () => {
         const message = {
           type: 'abort-session',
           sessionId: 'test-session-456',
-          provider: 'claude'
+          provider: 'claude',
         };
         ws!.send(JSON.stringify(message));
       });
@@ -360,7 +362,7 @@ describe('WebSocket API', () => {
         // Send message with unknown type
         const message = {
           type: 'unknown-message-type',
-          data: 'test-data'
+          data: 'test-data',
         };
         ws!.send(JSON.stringify(message));
 
@@ -388,7 +390,7 @@ describe('WebSocket API', () => {
     afterEach(async () => {
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.close();
-        await new Promise(resolve => {
+        await new Promise((resolve) => {
           ws!.on('close', resolve);
           setTimeout(resolve, 1000); // Timeout fallback
         });
@@ -429,8 +431,8 @@ describe('WebSocket API', () => {
 
       ws = new WebSocket(`${TEST_CONFIG.WS_URL}/shell`, {
         headers: {
-          'Authorization': `Bearer ${token}`
-        }
+          Authorization: `Bearer ${token}`,
+        },
       });
 
       ws.on('open', () => {
@@ -496,7 +498,7 @@ describe('WebSocket API', () => {
           provider: 'plain-shell',
           isPlainShell: true,
           cols: 80,
-          rows: 24
+          rows: 24,
         };
         ws!.send(JSON.stringify(message));
 
@@ -534,7 +536,7 @@ describe('WebSocket API', () => {
           provider: 'plain-shell',
           isPlainShell: true,
           cols: 80,
-          rows: 24
+          rows: 24,
         };
         ws!.send(JSON.stringify(initMessage));
 
@@ -543,7 +545,7 @@ describe('WebSocket API', () => {
           const resizeMessage = {
             type: 'resize',
             cols: 120,
-            rows: 30
+            rows: 30,
           };
           ws!.send(JSON.stringify(resizeMessage));
 
@@ -582,7 +584,7 @@ describe('WebSocket API', () => {
           provider: 'plain-shell',
           isPlainShell: true,
           cols: 80,
-          rows: 24
+          rows: 24,
         };
         ws!.send(JSON.stringify(initMessage));
 
@@ -590,7 +592,7 @@ describe('WebSocket API', () => {
         setTimeout(() => {
           const inputMessage = {
             type: 'input',
-            data: 'echo "hello"\\n'
+            data: 'echo "hello"\\n',
           };
           ws!.send(JSON.stringify(inputMessage));
 
@@ -628,9 +630,7 @@ describe('WebSocket API', () => {
   describe('Health Check', () => {
     it('should respond to health check endpoint', async () => {
       const { default: request } = await import('supertest');
-      const response = await request(TEST_CONFIG.BASE_URL)
-        .get('/health')
-        .expect(200);
+      const response = await request(TEST_CONFIG.BASE_URL).get('/health').expect(200);
 
       expect(response.body).toHaveProperty('status', 'ok');
       expect(response.body).toHaveProperty('timestamp');

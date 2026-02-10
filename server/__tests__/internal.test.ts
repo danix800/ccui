@@ -33,8 +33,8 @@ interface TestUtils {
 }
 
 declare global {
-  namespace globalThis {
-    var testUtils: TestUtils;
+  interface GlobalThis {
+    testUtils: TestUtils;
   }
 }
 
@@ -106,7 +106,7 @@ describe('Internal API (Localhost Only)', () => {
         const response = await request(TEST_CONFIG.BASE_URL)
           .post('/api/internal/projects/add')
           .send({
-            projectPath: testProjectPath
+            projectPath: testProjectPath,
           });
 
         // Internal API might return 400 for unimplemented features or 200 for success
@@ -125,7 +125,7 @@ describe('Internal API (Localhost Only)', () => {
         const response = await request(TEST_CONFIG.BASE_URL)
           .post('/api/internal/projects/add')
           .send({
-            projectPath: '/nonexistent/invalid/path'
+            projectPath: '/nonexistent/invalid/path',
           });
 
         expect(response.status).toBeGreaterThanOrEqual(400);
@@ -152,8 +152,7 @@ describe('Internal API (Localhost Only)', () => {
 
       afterAll(async () => {
         // Cleanup test project
-        await request(TEST_CONFIG.BASE_URL)
-          .delete(`/api/internal/projects/${testProjectName}`);
+        await request(TEST_CONFIG.BASE_URL).delete(`/api/internal/projects/${testProjectName}`);
       });
 
       it('should return sessions for existing project', async () => {
@@ -203,8 +202,9 @@ describe('Internal API (Localhost Only)', () => {
       });
 
       it('should handle deletion of non-existent project', async () => {
-        const response = await request(TEST_CONFIG.BASE_URL)
-          .delete('/api/internal/projects/nonexistent-project');
+        const response = await request(TEST_CONFIG.BASE_URL).delete(
+          '/api/internal/projects/nonexistent-project'
+        );
 
         expect([200, 404]).toContain(response.status);
       });
@@ -240,8 +240,7 @@ describe('Internal API (Localhost Only)', () => {
 
       afterAll(async () => {
         // Cleanup test project
-        await request(TEST_CONFIG.BASE_URL)
-          .delete(`/api/internal/projects/${testProjectName}`);
+        await request(TEST_CONFIG.BASE_URL).delete(`/api/internal/projects/${testProjectName}`);
       });
 
       it('should handle session creation request', async () => {
@@ -251,7 +250,7 @@ describe('Internal API (Localhost Only)', () => {
             projectPath: testProjectPath,
             initialMessage: 'Hello from internal API test',
             model: 'claude-sonnet-4-20250514',
-            permissionMode: 'auto_safe'
+            permissionMode: 'auto_safe',
           });
 
         // Session creation might succeed or fail depending on Claude API availability
@@ -269,7 +268,7 @@ describe('Internal API (Localhost Only)', () => {
         const response = await request(TEST_CONFIG.BASE_URL)
           .post('/api/internal/sessions/create')
           .send({
-            initialMessage: 'Hello'
+            initialMessage: 'Hello',
             // Missing projectPath
           })
           .expect(400);
@@ -280,15 +279,17 @@ describe('Internal API (Localhost Only)', () => {
 
     describe('POST /api/internal/sessions/:sessionId/abort', () => {
       it('should handle abort request for non-existent session', async () => {
-        const response = await request(TEST_CONFIG.BASE_URL)
-          .post('/api/internal/sessions/nonexistent-session/abort');
+        const response = await request(TEST_CONFIG.BASE_URL).post(
+          '/api/internal/sessions/nonexistent-session/abort'
+        );
 
         expect([200, 404]).toContain(response.status);
       });
 
       it('should accept abort request with valid format', async () => {
-        const response = await request(TEST_CONFIG.BASE_URL)
-          .post('/api/internal/sessions/test-session-789/abort');
+        const response = await request(TEST_CONFIG.BASE_URL).post(
+          '/api/internal/sessions/test-session-789/abort'
+        );
 
         expect([200, 404]).toContain(response.status);
       });
@@ -299,7 +300,7 @@ describe('Internal API (Localhost Only)', () => {
         const response = await request(TEST_CONFIG.BASE_URL)
           .post('/api/internal/sessions/nonexistent-session/summary')
           .send({
-            summary: 'Test summary'
+            summary: 'Test summary',
           });
 
         expect([200, 404]).toContain(response.status);
@@ -326,7 +327,7 @@ describe('Internal API (Localhost Only)', () => {
             fromProjectPath: testProjectPath,
             type: 'status_update',
             summary: 'Test message from internal API',
-            priority: 'normal'
+            priority: 'normal',
           })
           .expect(200);
 
@@ -340,7 +341,7 @@ describe('Internal API (Localhost Only)', () => {
           .post('/api/internal/master/messages')
           .send({
             type: 'status_update',
-            summary: 'Test message'
+            summary: 'Test message',
             // Missing fromSessionId and fromProjectPath
           })
           .expect(400);
@@ -419,8 +420,9 @@ describe('Internal API (Localhost Only)', () => {
     afterEach(async () => {
       // Cleanup test task
       try {
-        await request(TEST_CONFIG.BASE_URL)
-          .delete(`/api/internal/orchestration/tasks/${testTaskId}`);
+        await request(TEST_CONFIG.BASE_URL).delete(
+          `/api/internal/orchestration/tasks/${testTaskId}`
+        );
       } catch (error) {
         // Ignore cleanup errors
       }
@@ -436,7 +438,7 @@ describe('Internal API (Localhost Only)', () => {
             description: 'This is a test task for the internal API',
             priority: 'normal',
             phase: 1,
-            projectPath: testProjectPath
+            projectPath: testProjectPath,
           });
 
         // Internal orchestration API might return 400 for unimplemented features or 200 for success
@@ -458,7 +460,7 @@ describe('Internal API (Localhost Only)', () => {
           .post('/api/internal/orchestration/tasks')
           .send({
             title: 'Test Task',
-            description: 'Test description'
+            description: 'Test description',
             // Missing taskId
           })
           .expect(400);
@@ -470,14 +472,12 @@ describe('Internal API (Localhost Only)', () => {
     describe('GET /api/internal/orchestration/tasks', () => {
       beforeEach(async () => {
         // Create test task
-        await request(TEST_CONFIG.BASE_URL)
-          .post('/api/internal/orchestration/tasks')
-          .send({
-            taskId: testTaskId,
-            title: 'Test Task',
-            description: 'Test task for listing',
-            priority: 'normal'
-          });
+        await request(TEST_CONFIG.BASE_URL).post('/api/internal/orchestration/tasks').send({
+          taskId: testTaskId,
+          title: 'Test Task',
+          description: 'Test task for listing',
+          priority: 'normal',
+        });
       });
 
       it('should return list of orchestration tasks', async () => {

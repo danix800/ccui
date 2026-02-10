@@ -8,7 +8,21 @@
  * @module providers/cursor
  */
 
-import { BaseProvider, Session, SessionStatus, ProviderCapabilities, CreateSessionOptions, CreateSessionResponse, SessionOperationOptions, SessionQueryOptions, MessageOptions, SendMessageResponse, MessageQueryOptions, MessagesResponse, ResumeSessionOptions } from '../base-provider.js';
+import {
+  BaseProvider,
+  Session,
+  SessionStatus,
+  ProviderCapabilities,
+  CreateSessionOptions,
+  CreateSessionResponse,
+  SessionOperationOptions,
+  SessionQueryOptions,
+  MessageOptions,
+  SendMessageResponse,
+  MessageQueryOptions,
+  MessagesResponse,
+  ResumeSessionOptions,
+} from '../base-provider.js';
 import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
@@ -22,7 +36,7 @@ import {
   getCursorConfigPath,
   getCursorMcpPath,
   parseHexJson,
-  normalizeTimestamp
+  normalizeTimestamp,
 } from '../../routes/cursor/utils.js';
 
 /**
@@ -74,20 +88,25 @@ class CursorProvider extends BaseProvider {
    */
   getCapabilities(): ProviderCapabilities {
     return {
-      streaming: false,       // No streaming - read-only access
-      permissions: false,     // No permission workflow
-      mcpTools: false,        // MCP config managed separately
+      streaming: false, // No streaming - read-only access
+      permissions: false, // No permission workflow
+      mcpTools: false, // MCP config managed separately
       persistentQueries: false,
-      configuration: true,    // Has MCP and other configs
-      readOnly: true          // Sessions are read-only (created via Cursor IDE)
+      configuration: true, // Has MCP and other configs
+      readOnly: true, // Sessions are read-only (created via Cursor IDE)
     };
   }
 
   /**
    * Creates a new session - not supported for Cursor
    */
-  async createSession(projectPath: string, options: CreateSessionOptions = {}): Promise<CreateSessionResponse> {
-    throw new Error('CursorProvider.createSession: Cursor sessions must be created through Cursor IDE');
+  async createSession(
+    projectPath: string,
+    options: CreateSessionOptions = {}
+  ): Promise<CreateSessionResponse> {
+    throw new Error(
+      'CursorProvider.createSession: Cursor sessions must be created through Cursor IDE'
+    );
   }
 
   /**
@@ -96,7 +115,10 @@ class CursorProvider extends BaseProvider {
    * @param options - Additional options
    * @returns Session data or null if not found
    */
-  async getSession(sessionId: string, options: SessionOperationOptions = {}): Promise<Session | null> {
+  async getSession(
+    sessionId: string,
+    options: SessionOperationOptions = {}
+  ): Promise<Session | null> {
     try {
       const { projectPath } = options;
       if (!projectPath) {
@@ -117,20 +139,20 @@ class CursorProvider extends BaseProvider {
       const db: SQLiteDatabase = await open({
         filename: storeDbPath,
         driver: sqlite3.Database,
-        mode: sqlite3.OPEN_READONLY
+        mode: sqlite3.OPEN_READONLY,
       });
 
       // Get session metadata
       const metaRows: CursorSessionMeta[] = await db.all(`SELECT key, value FROM meta`);
 
-      let sessionData: Session = {
+      const sessionData: Session = {
         id: sessionId,
         projectPath: projectPath,
         status: 'completed', // Cursor sessions are static
         createdAt: new Date(),
         summary: 'Untitled Session',
         messageCount: 0,
-        metadata: {}
+        metadata: {},
       };
 
       // Parse meta table entries
@@ -143,7 +165,8 @@ class CursorProvider extends BaseProvider {
             if (row.key === 'agent' && typeof parsed === 'object') {
               const agentMeta = parsed as CursorAgentMeta;
               sessionData.summary = agentMeta.name || sessionData.summary;
-              sessionData.createdAt = normalizeTimestamp(agentMeta.createdAt) || sessionData.createdAt;
+              sessionData.createdAt =
+                normalizeTimestamp(agentMeta.createdAt) || sessionData.createdAt;
               sessionData.metadata!.mode = agentMeta.mode;
               sessionData.metadata!.agentId = agentMeta.agentId;
             }
@@ -270,7 +293,11 @@ class CursorProvider extends BaseProvider {
   /**
    * Sends a message - not supported for read-only Cursor sessions
    */
-  async sendMessage(sessionId: string, message: string, options: MessageOptions = {}): Promise<SendMessageResponse> {
+  async sendMessage(
+    sessionId: string,
+    message: string,
+    options: MessageOptions = {}
+  ): Promise<SendMessageResponse> {
     throw new Error('CursorProvider.sendMessage: Cursor sessions are read-only');
   }
 
@@ -280,7 +307,10 @@ class CursorProvider extends BaseProvider {
    * @param options - Query options
    * @returns Messages with pagination info
    */
-  async getMessages(sessionId: string, options: MessageQueryOptions = {}): Promise<MessagesResponse> {
+  async getMessages(
+    sessionId: string,
+    options: MessageQueryOptions = {}
+  ): Promise<MessagesResponse> {
     try {
       const { projectPath, limit, offset = 0 } = options;
       if (!projectPath) {
@@ -293,7 +323,7 @@ class CursorProvider extends BaseProvider {
       const db: SQLiteDatabase = await open({
         filename: storeDbPath,
         driver: sqlite3.Database,
-        mode: sqlite3.OPEN_READONLY
+        mode: sqlite3.OPEN_READONLY,
       });
 
       // Get all blobs to build the DAG structure (reusing existing logic)
@@ -309,21 +339,23 @@ class CursorProvider extends BaseProvider {
         blobMap.set(blob.id, blob);
 
         // Check if this is a JSON blob (actual message) or protobuf (DAG structure)
-        if (blob.data && blob.data[0] === 0x7B) { // Starts with '{' - JSON blob
+        if (blob.data && blob.data[0] === 0x7b) {
+          // Starts with '{' - JSON blob
           try {
             const parsed = JSON.parse(blob.data.toString('utf8'));
             jsonBlobs.push({ ...blob, parsed });
           } catch (e) {
             console.log('Failed to parse JSON blob:', blob.rowid);
           }
-        } else if (blob.data) { // Protobuf blob - extract parent references
+        } else if (blob.data) {
+          // Protobuf blob - extract parent references
           const parents: string[] = [];
           let i = 0;
 
           // Scan for parent references (0x0A 0x20 followed by 32-byte hash)
           while (i < blob.data.length - 33) {
-            if (blob.data[i] === 0x0A && blob.data[i+1] === 0x20) {
-              const parentHash = blob.data.slice(i+2, i+34).toString('hex');
+            if (blob.data[i] === 0x0a && blob.data[i + 1] === 0x20) {
+              const parentHash = blob.data.slice(i + 2, i + 34).toString('hex');
               if (blobMap.has(parentHash)) {
                 parents.push(parentHash);
               }
@@ -381,7 +413,8 @@ class CursorProvider extends BaseProvider {
       let orderIndex = 0;
 
       for (const blob of sorted) {
-        if (blob.data && blob.data[0] !== 0x7B) { // Protobuf blob
+        if (blob.data && blob.data[0] !== 0x7b) {
+          // Protobuf blob
           for (const jsonBlob of jsonBlobs) {
             try {
               const jsonIdBytes = Buffer.from(jsonBlob.id, 'hex');
@@ -422,7 +455,7 @@ class CursorProvider extends BaseProvider {
               type: role || 'unknown',
               timestamp: new Date(), // Cursor doesn't store timestamps per message
               message: parsed,
-              sequence: allMessages.length + 1
+              sequence: allMessages.length + 1,
             });
           }
         } catch (e: any) {
@@ -442,7 +475,7 @@ class CursorProvider extends BaseProvider {
       return {
         messages,
         total,
-        hasMore
+        hasMore,
       };
     } catch (error: any) {
       console.error('CursorProvider.getMessages error:', error);
@@ -494,7 +527,7 @@ class CursorProvider extends BaseProvider {
         return {
           success: true,
           config: config,
-          path: configPath
+          path: configPath,
         };
       } catch (error) {
         // Return default config if file doesn't exist
@@ -503,15 +536,15 @@ class CursorProvider extends BaseProvider {
           config: {
             version: 1,
             model: {
-              modelId: "gpt-4",
-              displayName: "GPT-4"
+              modelId: 'gpt-4',
+              displayName: 'GPT-4',
             },
             permissions: {
               allow: [],
-              deny: []
-            }
+              deny: [],
+            },
           },
-          isDefault: true
+          isDefault: true,
         };
       }
     } catch (error: any) {
@@ -540,8 +573,8 @@ class CursorProvider extends BaseProvider {
         privacyCache: {
           ghostMode: false,
           privacyMode: 3,
-          updatedAt: Date.now()
-        }
+          updatedAt: Date.now(),
+        },
       };
 
       try {
@@ -564,7 +597,7 @@ class CursorProvider extends BaseProvider {
       return {
         success: true,
         config: config,
-        message: 'Cursor configuration updated successfully'
+        message: 'Cursor configuration updated successfully',
       };
     } catch (error: any) {
       throw new Error(`Failed to update Cursor config: ${error.message}`);
@@ -598,7 +631,7 @@ class CursorProvider extends BaseProvider {
               type: 'stdio',
               scope: 'cursor',
               config: {},
-              raw: config
+              raw: config,
             };
 
             const configObj = config as any;
@@ -621,13 +654,13 @@ class CursorProvider extends BaseProvider {
         return {
           success: true,
           servers: servers,
-          path: mcpPath
+          path: mcpPath,
         };
       } catch (error) {
         return {
           success: true,
           servers: [],
-          isDefault: true
+          isDefault: true,
         };
       }
     } catch (error: any) {

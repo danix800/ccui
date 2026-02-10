@@ -19,7 +19,13 @@ interface CodeBlockProps {
  * @param {ReactNode} children - The code content
  * @param {object} props - Additional props
  */
-const CodeBlock: React.FC<CodeBlockProps> = ({  node, inline, className, children, ...props  }: CodeBlockProps) => {
+const CodeBlock: React.FC<CodeBlockProps> = ({
+  node,
+  inline,
+  className,
+  children,
+  ...props
+}: CodeBlockProps) => {
   const { t } = useTranslation('chat');
   const [copied, setCopied] = React.useState(false);
   const raw = Array.isArray(children) ? children.join('') : String(children ?? '');
@@ -53,18 +59,25 @@ const CodeBlock: React.FC<CodeBlockProps> = ({  node, inline, className, childre
     };
     try {
       if (navigator && navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(textToCopy).then(doSet).catch(() => {
-          // Fallback
-          const ta = document.createElement('textarea');
-          ta.value = textToCopy;
-          ta.style.position = 'fixed';
-          ta.style.opacity = '0';
-          document.body.appendChild(ta);
-          ta.select();
-          try { document.execCommand('copy'); } catch {}
-          document.body.removeChild(ta);
-          doSet();
-        });
+        navigator.clipboard
+          .writeText(textToCopy)
+          .then(doSet)
+          .catch(() => {
+            // Fallback
+            const ta = document.createElement('textarea');
+            ta.value = textToCopy;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+              document.execCommand('copy');
+            } catch {
+              // intentionally empty - clipboard fallback silently fails if unavailable
+            }
+            document.body.removeChild(ta);
+            doSet();
+          });
       } else {
         const ta = document.createElement('textarea');
         ta.value = textToCopy;
@@ -72,11 +85,17 @@ const CodeBlock: React.FC<CodeBlockProps> = ({  node, inline, className, childre
         ta.style.opacity = '0';
         document.body.appendChild(ta);
         ta.select();
-        try { document.execCommand('copy'); } catch {}
+        try {
+          document.execCommand('copy');
+        } catch {
+          // intentionally empty - clipboard fallback silently fails if unavailable
+        }
         document.body.removeChild(ta);
         doSet();
       }
-    } catch {}
+    } catch {
+      // intentionally empty - outer try-catch for entire copy operation
+    }
   };
 
   // Code block with syntax highlighting
@@ -100,13 +119,25 @@ const CodeBlock: React.FC<CodeBlockProps> = ({  node, inline, className, childre
         {copied ? (
           <span className="flex items-center gap-1">
             <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
-              <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+              <path
+                fillRule="evenodd"
+                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                clipRule="evenodd"
+              />
             </svg>
             {t('codeBlock.copied')}
           </span>
         ) : (
           <span className="flex items-center gap-1">
-            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg
+              className="w-3.5 h-3.5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
               <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
               <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
             </svg>
@@ -127,8 +158,9 @@ const CodeBlock: React.FC<CodeBlockProps> = ({  node, inline, className, childre
         }}
         codeTagProps={{
           style: {
-            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-          }
+            fontFamily:
+              'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+          },
         }}
       >
         {raw}

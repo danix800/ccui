@@ -41,7 +41,7 @@ const SAFE_TOOLS: readonly string[] = [
   'WebSearch',
   'ListMcpResourcesTool',
   'ReadMcpResourceTool',
-  'mcp__ide__getDiagnostics'
+  'mcp__ide__getDiagnostics',
 ] as const;
 
 // Safe Bash command prefixes (read-only operations)
@@ -64,7 +64,7 @@ const SAFE_BASH_PREFIXES: readonly string[] = [
   'git cat-file',
   'git config --get',
   'git config --list',
-  'git fetch',  // Safe: only downloads, doesn't modify working tree
+  'git fetch', // Safe: only downloads, doesn't modify working tree
   // File system read operations
   'ls',
   'pwd',
@@ -93,7 +93,7 @@ const SAFE_BASH_PREFIXES: readonly string[] = [
   'npm view',
   'npm info',
   'npm outdated',
-  'npm audit',  // Safe: only reports vulnerabilities
+  'npm audit', // Safe: only reports vulnerabilities
   'npm whoami',
   'npm config list',
   'npm config get',
@@ -119,8 +119,8 @@ const SAFE_BASH_PREFIXES: readonly string[] = [
   'uv pip list',
   'uv pip show',
   'cargo --version',
-  'cargo check',  // Safe: only checks, doesn't build
-  'cargo test --no-run',  // Safe: only compiles tests
+  'cargo check', // Safe: only checks, doesn't build
+  'cargo test --no-run', // Safe: only compiles tests
   'rustc --version',
   'go version',
   'go list',
@@ -173,21 +173,21 @@ const SAFE_BASH_PREFIXES: readonly string[] = [
   'make -n',
   'make --dry-run',
   // Test commands (dry-run / check only)
-  'npm run lint',  // Safe: only checks code style
-  'npm run typecheck',  // Safe: only checks types
-  'npm run check',  // Safe: typically just checking
+  'npm run lint', // Safe: only checks code style
+  'npm run typecheck', // Safe: only checks types
+  'npm run check', // Safe: typically just checking
   'eslint --',
-  'tsc --noEmit',  // Safe: type check without output
-  'prettier --check',  // Safe: only checks formatting
+  'tsc --noEmit', // Safe: type check without output
+  'prettier --check', // Safe: only checks formatting
 ] as const;
 
 // Dangerous patterns that should always be denied
 const DANGEROUS_PATTERNS: readonly RegExp[] = [
   // Destructive file operations from root or home
-  /^rm\s+-rf\s+[\/~]/,
-  /^rm\s+-fr\s+[\/~]/,
-  /^rm\s+-r\s+-f\s+[\/~]/,
-  /^rm\s+-f\s+-r\s+[\/~]/,
+  /^rm\s+-rf\s+[/~]/,
+  /^rm\s+-fr\s+[/~]/,
+  /^rm\s+-r\s+-f\s+[/~]/,
+  /^rm\s+-f\s+-r\s+[/~]/,
   // Privilege escalation
   /^sudo\s/,
   /^su\s/,
@@ -199,8 +199,8 @@ const DANGEROUS_PATTERNS: readonly RegExp[] = [
   // Bulk process killing (can kill other worktrees)
   /^pkill\s/,
   /^killall\s/,
-  /^kill\s+-9\s+\$\(/,  // kill -9 $(...)
-  /^kill\s+\$\(/,        // kill $(...)
+  /^kill\s+-9\s+\$\(/, // kill -9 $(...)
+  /^kill\s+\$\(/, // kill $(...)
   // Git destructive operations
   /^git\s+push\s+.*--force/,
   /^git\s+push\s+-f\s/,
@@ -225,7 +225,7 @@ const DANGEROUS_PATTERNS: readonly RegExp[] = [
   /\.env\s/,
   // Shell history
   /\.bash_history/,
-  /\.zsh_history/
+  /\.zsh_history/,
 ] as const;
 
 /**
@@ -251,7 +251,7 @@ export class PermissionEvaluator {
     if (mode === 'manual') {
       return {
         decision: 'ask_user',
-        reason: 'Manual permission mode - user approval required'
+        reason: 'Manual permission mode - user approval required',
       };
     }
 
@@ -259,7 +259,7 @@ export class PermissionEvaluator {
     if (mode === 'bypass_all') {
       return {
         decision: 'allow',
-        reason: 'Bypass mode - all permissions auto-allowed'
+        reason: 'Bypass mode - all permissions auto-allowed',
       };
     }
 
@@ -271,7 +271,7 @@ export class PermissionEvaluator {
     // Unknown mode, fall back to manual
     return {
       decision: 'ask_user',
-      reason: `Unknown permission mode: ${mode}`
+      reason: `Unknown permission mode: ${mode}`,
     };
   }
 
@@ -289,7 +289,7 @@ export class PermissionEvaluator {
       if (policy.denyList.includes(toolName)) {
         return {
           decision: 'deny',
-          reason: `Tool ${toolName} is in explicit deny list`
+          reason: `Tool ${toolName} is in explicit deny list`,
         };
       }
     }
@@ -299,7 +299,7 @@ export class PermissionEvaluator {
       if (policy.allowList.includes(toolName)) {
         return {
           decision: 'allow',
-          reason: `Tool ${toolName} is in explicit allow list`
+          reason: `Tool ${toolName} is in explicit allow list`,
         };
       }
     }
@@ -313,7 +313,7 @@ export class PermissionEvaluator {
     if (SAFE_TOOLS.includes(toolName)) {
       return {
         decision: 'allow',
-        reason: `Tool ${toolName} is a safe read-only operation`
+        reason: `Tool ${toolName} is a safe read-only operation`,
       };
     }
 
@@ -325,7 +325,7 @@ export class PermissionEvaluator {
     // Write operations and unknown tools require user approval
     return {
       decision: 'ask_user',
-      reason: `Tool ${toolName} may modify state - user approval required`
+      reason: `Tool ${toolName} may modify state - user approval required`,
     };
   }
 
@@ -346,7 +346,7 @@ export class PermissionEvaluator {
     if (!command) {
       return {
         decision: 'ask_user',
-        reason: 'Empty Bash command - user approval required'
+        reason: 'Empty Bash command - user approval required',
       };
     }
 
@@ -355,7 +355,7 @@ export class PermissionEvaluator {
       if (pattern.test(command)) {
         return {
           decision: 'deny',
-          reason: `Bash command matches dangerous pattern: ${pattern.toString()}`
+          reason: `Bash command matches dangerous pattern: ${pattern.toString()}`,
         };
       }
     }
@@ -365,7 +365,7 @@ export class PermissionEvaluator {
       if (command.startsWith(prefix)) {
         return {
           decision: 'allow',
-          reason: `Bash command '${prefix}...' is a safe read-only operation`
+          reason: `Bash command '${prefix}...' is a safe read-only operation`,
         };
       }
     }
@@ -373,7 +373,7 @@ export class PermissionEvaluator {
     // Unknown Bash command - ask user
     return {
       decision: 'ask_user',
-      reason: 'Bash command may modify state - user approval required'
+      reason: 'Bash command may modify state - user approval required',
     };
   }
 
@@ -390,10 +390,10 @@ export class PermissionEvaluator {
     ];
 
     // Check coordination tools first (highest priority for child sessions)
-    if (coordinationTools.some(tool => toolName.startsWith(tool))) {
+    if (coordinationTools.some((tool) => toolName.startsWith(tool))) {
       return {
         decision: 'allow',
-        reason: `Coordination tool ${toolName} auto-allowed for cross-session communication`
+        reason: `Coordination tool ${toolName} auto-allowed for cross-session communication`,
       };
     }
 
@@ -403,7 +403,7 @@ export class PermissionEvaluator {
       'mcp__playwright__browser_console_messages',
       'mcp__playwright__browser_network_requests',
       'mcp__playwright__browser_tabs',
-      'mcp__ide__getDiagnostics'
+      'mcp__ide__getDiagnostics',
     ];
 
     // MCP tools that modify browser state (navigation, clicking, etc.)
@@ -420,7 +420,7 @@ export class PermissionEvaluator {
       'mcp__playwright__browser_handle_dialog',
       'mcp__playwright__browser_evaluate',
       'mcp__playwright__browser_run_code',
-      'mcp__playwright__browser_take_screenshot'
+      'mcp__playwright__browser_take_screenshot',
     ];
 
     // Check safe MCP tools
@@ -428,7 +428,7 @@ export class PermissionEvaluator {
       if (toolName.startsWith(prefix)) {
         return {
           decision: 'allow',
-          reason: `MCP tool ${toolName} is a safe read-only operation`
+          reason: `MCP tool ${toolName} is a safe read-only operation`,
         };
       }
     }
@@ -438,7 +438,7 @@ export class PermissionEvaluator {
       if (toolName.startsWith(prefix)) {
         return {
           decision: 'ask_user',
-          reason: `MCP tool ${toolName} modifies browser state - user approval required`
+          reason: `MCP tool ${toolName} modifies browser state - user approval required`,
         };
       }
     }
@@ -446,7 +446,7 @@ export class PermissionEvaluator {
     // Unknown MCP tool - ask user
     return {
       decision: 'ask_user',
-      reason: `Unknown MCP tool ${toolName} - user approval required`
+      reason: `Unknown MCP tool ${toolName} - user approval required`,
     };
   }
 }
@@ -454,11 +454,6 @@ export class PermissionEvaluator {
 // Export singleton instance and class
 const evaluator = new PermissionEvaluator();
 
-export {
-  evaluator,
-  SAFE_TOOLS,
-  SAFE_BASH_PREFIXES,
-  DANGEROUS_PATTERNS
-};
+export { evaluator, SAFE_TOOLS, SAFE_BASH_PREFIXES, DANGEROUS_PATTERNS };
 
 export default evaluator;

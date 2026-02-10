@@ -109,7 +109,7 @@ export function transformCodexEvent(event: SDKEvent): WebSocketMessage {
   switch (event.type) {
     case 'item.started':
     case 'item.updated':
-    case 'item.completed':
+    case 'item.completed': {
       const item = event.item;
       if (!item) {
         return { type: 'item', itemType: 'unknown', item: null };
@@ -123,8 +123,8 @@ export function transformCodexEvent(event: SDKEvent): WebSocketMessage {
             itemType: 'agent_message',
             message: {
               role: 'assistant',
-              content: item.text || ''
-            }
+              content: item.text || '',
+            },
           };
 
         case 'reasoning':
@@ -134,8 +134,8 @@ export function transformCodexEvent(event: SDKEvent): WebSocketMessage {
             message: {
               role: 'assistant',
               content: item.text || '',
-              isReasoning: true
-            }
+              isReasoning: true,
+            },
           };
 
         case 'command_execution':
@@ -145,7 +145,7 @@ export function transformCodexEvent(event: SDKEvent): WebSocketMessage {
             command: item.command,
             output: item.aggregated_output,
             exitCode: item.exit_code,
-            status: item.status
+            status: item.status,
           };
 
         case 'file_change':
@@ -153,7 +153,7 @@ export function transformCodexEvent(event: SDKEvent): WebSocketMessage {
             type: 'item',
             itemType: 'file_change',
             changes: item.changes,
-            status: item.status
+            status: item.status,
           };
 
         case 'mcp_tool_call':
@@ -165,21 +165,21 @@ export function transformCodexEvent(event: SDKEvent): WebSocketMessage {
             arguments: item.arguments,
             result: item.result,
             error: item.error,
-            status: item.status
+            status: item.status,
           };
 
         case 'web_search':
           return {
             type: 'item',
             itemType: 'web_search',
-            query: item.query
+            query: item.query,
           };
 
         case 'todo_list':
           return {
             type: 'item',
             itemType: 'todo_list',
-            items: item.items
+            items: item.items,
           };
 
         case 'error':
@@ -188,51 +188,52 @@ export function transformCodexEvent(event: SDKEvent): WebSocketMessage {
             itemType: 'error',
             message: {
               role: 'error',
-              content: item.message || ''
-            }
+              content: item.message || '',
+            },
           };
 
         default:
           return {
             type: 'item',
             itemType: item.type,
-            item: item
+            item: item,
           };
       }
+    }
 
     case 'turn.started':
       return {
-        type: 'turn_started'
+        type: 'turn_started',
       };
 
     case 'turn.completed':
       return {
         type: 'turn_complete',
-        usage: event.usage
+        usage: event.usage,
       };
 
     case 'turn.failed':
       return {
         type: 'turn_failed',
-        error: event.error
+        error: event.error,
       };
 
     case 'thread.started':
       return {
         type: 'thread_started',
-        threadId: event.id
+        threadId: event.id,
       };
 
     case 'error':
       return {
         type: 'error',
-        message: event.message
+        message: event.message,
       };
 
     default:
       return {
         type: event.type,
-        data: event
+        data: event,
       };
   }
 }

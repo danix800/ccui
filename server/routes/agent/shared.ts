@@ -32,7 +32,11 @@ interface GitHubUrlParts {
  * 2. API key mode (default): For self-hosted deployments where users authenticate
  *    via API keys created in the UI. Keys are validated against the local database.
  */
-export const validateExternalApiKey = (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
+export const validateExternalApiKey = (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): void => {
   // Platform mode: Authentication is handled externally (e.g., by a proxy layer).
   // Trust the request and use the default user context.
   if (process.env.VITE_IS_PLATFORM === 'true') {
@@ -136,12 +140,15 @@ export function validateBranchName(branchName: string): ValidationResult {
     { pattern: /\.$/, message: 'Branch name cannot end with a dot' },
     { pattern: /\.\./, message: 'Branch name cannot contain consecutive dots (..)' },
     { pattern: /\s/, message: 'Branch name cannot contain spaces' },
-    { pattern: /[~^:?*\[\\]/, message: 'Branch name cannot contain special characters: ~ ^ : ? * [ \\' },
+    {
+      pattern: /[~^:?*[\]\\]/,
+      message: 'Branch name cannot contain special characters: ~ ^ : ? * [ \\',
+    },
     { pattern: /@{/, message: 'Branch name cannot contain @{' },
     { pattern: /\/$/, message: 'Branch name cannot end with a slash' },
     { pattern: /^\//, message: 'Branch name cannot start with a slash' },
     { pattern: /\/\//, message: 'Branch name cannot contain consecutive slashes' },
-    { pattern: /\.lock$/, message: 'Branch name cannot end with .lock' }
+    { pattern: /\.lock$/, message: 'Branch name cannot end with .lock' },
   ];
 
   for (const { pattern, message } of invalidPatterns) {
@@ -150,8 +157,10 @@ export function validateBranchName(branchName: string): ValidationResult {
     }
   }
 
-  // Check for ASCII control characters
-  if (/[\x00-\x1F\x7F]/.test(branchName)) {
+  // Check for ASCII control characters (NULL through UNIT SEPARATOR, and DEL)
+  // Using range-based check to avoid control character literals in regex
+  // eslint-disable-next-line no-control-regex
+  if (/[\x00-\x1f\x7f]/.test(branchName)) {
     return { valid: false, error: 'Branch name cannot contain control characters' };
   }
 
@@ -187,7 +196,7 @@ export function parseGitHubUrl(url: string): GitHubUrlParts {
   }
   return {
     owner: match[1],
-    repo: match[2].replace(/\.git$/, '')
+    repo: match[2].replace(/\.git$/, ''),
   };
 }
 
@@ -196,7 +205,10 @@ export function parseGitHubUrl(url: string): GitHubUrlParts {
  * @param projectPath - Path to the project directory
  * @param sessionId - Session ID to clean up
  */
-export async function cleanupProject(projectPath: string, sessionId: string | null = null): Promise<void> {
+export async function cleanupProject(
+  projectPath: string,
+  sessionId: string | null = null
+): Promise<void> {
   const { promises: fs } = await import('fs');
   const path = await import('path');
   const os = await import('os');

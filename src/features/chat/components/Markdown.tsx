@@ -48,16 +48,14 @@ function unescapeWithMathProtection(text) {
   const PLACEHOLDER_SUFFIX = '__';
 
   // Extract and protect math formulas
-  let processedText = text.replace(/\$\$([\s\S]*?)\$\$|\$([^\$\n]+?)\$/g, (match) => {
+  let processedText = text.replace(/\$\$([\s\S]*?)\$\$|\$([^$\n]+?)\$/g, (match) => {
     const index = mathBlocks.length;
     mathBlocks.push(match);
     return `${PLACEHOLDER_PREFIX}${index}${PLACEHOLDER_SUFFIX}`;
   });
 
   // Process escape sequences on non-math content
-  processedText = processedText.replace(/\\n/g, '\n')
-                               .replace(/\\t/g, '\t')
-                               .replace(/\\r/g, '\r');
+  processedText = processedText.replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\r/g, '\r');
 
   // Restore math formulas
   processedText = processedText.replace(
@@ -79,7 +77,12 @@ const markdownComponents = {
     </blockquote>
   ),
   a: ({ href, children }) => (
-    <a href={href} className="text-blue-600 dark:text-blue-400 hover:underline" target="_blank" rel="noopener noreferrer">
+    <a
+      href={href}
+      className="text-blue-600 dark:text-blue-400 hover:underline"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
       {children}
     </a>
   ),
@@ -92,15 +95,17 @@ const markdownComponents = {
       </table>
     </div>
   ),
-  thead: ({ children }) => (
-    <thead className="bg-gray-50 dark:bg-gray-800">{children}</thead>
-  ),
+  thead: ({ children }) => <thead className="bg-gray-50 dark:bg-gray-800">{children}</thead>,
   th: ({ children }) => (
-    <th className="px-3 py-2 text-left text-sm font-semibold border border-gray-200 dark:border-gray-700">{children}</th>
+    <th className="px-3 py-2 text-left text-sm font-semibold border border-gray-200 dark:border-gray-700">
+      {children}
+    </th>
   ),
   td: ({ children }) => (
-    <td className="px-3 py-2 align-top text-sm border border-gray-200 dark:border-gray-700">{children}</td>
-  )
+    <td className="px-3 py-2 align-top text-sm border border-gray-200 dark:border-gray-700">
+      {children}
+    </td>
+  ),
 };
 
 /**

@@ -73,13 +73,15 @@ async function getCursorSessions(projectPath: string): Promise<CursorSessionData
         try {
           const stat = await fs.stat(storeDbPath);
           dbStatMtimeMs = stat.mtimeMs;
-        } catch (_) {}
+        } catch (_) {
+          // intentionally empty - fallback to null if stat fails
+        }
 
         // Open SQLite database
         const db: Database = await open({
           filename: storeDbPath,
           driver: sqlite3.Database,
-          mode: sqlite3.OPEN_READONLY
+          mode: sqlite3.OPEN_READONLY,
         });
 
         // Get metadata from meta table
@@ -132,9 +134,8 @@ async function getCursorSessions(projectPath: string): Promise<CursorSessionData
           createdAt: createdAt,
           lastActivity: createdAt, // For compatibility with Claude sessions
           messageCount: messageCountResult?.count || 0,
-          projectPath: projectPath
+          projectPath: projectPath,
         });
-
       } catch (error) {
         console.warn(`Could not read Cursor session ${sessionId}:`, (error as Error).message);
       }
@@ -145,17 +146,12 @@ async function getCursorSessions(projectPath: string): Promise<CursorSessionData
 
     // Return only the first 5 sessions for performance
     return sessions.slice(0, 5);
-
   } catch (error) {
     console.error('Error fetching Cursor sessions:', error);
     return [];
   }
 }
 
-export {
-  getCursorSessions
-};
+export { getCursorSessions };
 
-export type {
-  CursorSessionData
-};
+export type { CursorSessionData };

@@ -75,8 +75,8 @@ router.get('/config', async (req: Request, res: Response): Promise<void> => {
       config: {
         model: config.model || null,
         mcpServers: config.mcp_servers || {},
-        approvalMode: config.approval_mode || 'suggest'
-      }
+        approvalMode: config.approval_mode || 'suggest',
+      },
     });
   } catch (error: any) {
     if (error.code === 'ENOENT') {
@@ -85,8 +85,8 @@ router.get('/config', async (req: Request, res: Response): Promise<void> => {
         config: {
           model: null,
           mcpServers: {},
-          approvalMode: 'suggest'
-        }
+          approvalMode: 'suggest',
+        },
       });
     } else {
       console.error('Error reading Codex config:', error);
@@ -95,51 +95,76 @@ router.get('/config', async (req: Request, res: Response): Promise<void> => {
   }
 });
 
-router.get('/sessions', async (req: Request<{}, {}, {}, SessionsQueryParams>, res: Response): Promise<void> => {
-  try {
-    const { projectPath } = req.query;
+router.get(
+  '/sessions',
+  async (
+    req: Request<
+      Record<string, unknown>,
+      Record<string, unknown>,
+      Record<string, unknown>,
+      SessionsQueryParams
+    >,
+    res: Response
+  ): Promise<void> => {
+    try {
+      const { projectPath } = req.query;
 
-    if (!projectPath) {
-      res.status(400).json({ success: false, error: 'projectPath query parameter required' });
-      return;
+      if (!projectPath) {
+        res.status(400).json({ success: false, error: 'projectPath query parameter required' });
+        return;
+      }
+
+      const sessions = await getCodexSessions(projectPath);
+      res.json({ success: true, sessions });
+    } catch (error: any) {
+      console.error('Error fetching Codex sessions:', error);
+      res.status(500).json({ success: false, error: error.message });
     }
-
-    const sessions = await getCodexSessions(projectPath);
-    res.json({ success: true, sessions });
-  } catch (error: any) {
-    console.error('Error fetching Codex sessions:', error);
-    res.status(500).json({ success: false, error: error.message });
   }
-});
+);
 
-router.get('/sessions/:sessionId/messages', async (req: Request<{ sessionId: string }, {}, {}, MessagesQueryParams>, res: Response): Promise<void> => {
-  try {
-    const { sessionId } = req.params;
-    const { limit, offset } = req.query;
+router.get(
+  '/sessions/:sessionId/messages',
+  async (
+    req: Request<
+      { sessionId: string },
+      Record<string, unknown>,
+      Record<string, unknown>,
+      MessagesQueryParams
+    >,
+    res: Response
+  ): Promise<void> => {
+    try {
+      const { sessionId } = req.params;
+      const { limit, offset } = req.query;
 
-    const result = await getCodexSessionMessages(
-      sessionId,
-      limit ? parseInt(limit, 10) : null,
-      offset ? parseInt(offset, 10) : 0
-    );
+      const result = await getCodexSessionMessages(
+        sessionId,
+        limit ? parseInt(limit, 10) : null,
+        offset ? parseInt(offset, 10) : 0
+      );
 
-    res.json({ success: true, ...result });
-  } catch (error: any) {
-    console.error('Error fetching Codex session messages:', error);
-    res.status(500).json({ success: false, error: error.message });
+      res.json({ success: true, ...result });
+    } catch (error: any) {
+      console.error('Error fetching Codex session messages:', error);
+      res.status(500).json({ success: false, error: error.message });
+    }
   }
-});
+);
 
-router.delete('/sessions/:sessionId', async (req: Request<{ sessionId: string }>, res: Response): Promise<void> => {
-  try {
-    const { sessionId } = req.params;
-    await deleteCodexSession(sessionId);
-    res.json({ success: true });
-  } catch (error: any) {
-    console.error(`Error deleting Codex session ${req.params.sessionId}:`, error);
-    res.status(500).json({ success: false, error: error.message });
+router.delete(
+  '/sessions/:sessionId',
+  async (req: Request<{ sessionId: string }>, res: Response): Promise<void> => {
+    try {
+      const { sessionId } = req.params;
+      await deleteCodexSession(sessionId);
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error(`Error deleting Codex session ${req.params.sessionId}:`, error);
+      res.status(500).json({ success: false, error: error.message });
+    }
   }
-});
+);
 
 // MCP Server Management Routes
 
@@ -152,41 +177,53 @@ router.get('/mcp/cli/list', async (req: Request, res: Response): Promise<void> =
   }
 });
 
-router.post('/mcp/cli/add', async (req: Request<{}, {}, AddMcpServerRequestBody>, res: Response): Promise<void> => {
-  try {
-    const { name, command, args = [], env = {} } = req.body;
+router.post(
+  '/mcp/cli/add',
+  async (
+    req: Request<Record<string, unknown>, Record<string, unknown>, AddMcpServerRequestBody>,
+    res: Response
+  ): Promise<void> => {
+    try {
+      const { name, command, args = [], env = {} } = req.body;
 
-    if (!name || !command) {
-      res.status(400).json({ error: 'name and command are required' });
-      return;
+      if (!name || !command) {
+        res.status(400).json({ error: 'name and command are required' });
+        return;
+      }
+
+      const respond = createCliResponder(res);
+      CodexCLIWrapper.addMcpServer(name, command, args, env, respond);
+    } catch (error: any) {
+      res.status(500).json({ error: 'Failed to add MCP server', details: error.message });
     }
-
-    const respond = createCliResponder(res);
-    CodexCLIWrapper.addMcpServer(name, command, args, env, respond);
-  } catch (error: any) {
-    res.status(500).json({ error: 'Failed to add MCP server', details: error.message });
   }
-});
+);
 
-router.delete('/mcp/cli/remove/:name', async (req: Request<{ name: string }>, res: Response): Promise<void> => {
-  try {
-    const { name } = req.params;
-    const respond = createCliResponder(res);
-    CodexCLIWrapper.removeMcpServer(name, respond);
-  } catch (error: any) {
-    res.status(500).json({ error: 'Failed to remove MCP server', details: error.message });
+router.delete(
+  '/mcp/cli/remove/:name',
+  async (req: Request<{ name: string }>, res: Response): Promise<void> => {
+    try {
+      const { name } = req.params;
+      const respond = createCliResponder(res);
+      CodexCLIWrapper.removeMcpServer(name, respond);
+    } catch (error: any) {
+      res.status(500).json({ error: 'Failed to remove MCP server', details: error.message });
+    }
   }
-});
+);
 
-router.get('/mcp/cli/get/:name', async (req: Request<{ name: string }>, res: Response): Promise<void> => {
-  try {
-    const { name } = req.params;
-    const respond = createCliResponder(res);
-    CodexCLIWrapper.getMcpServer(name, respond, CodexOutputParser.parseGetOutput);
-  } catch (error: any) {
-    res.status(500).json({ error: 'Failed to get MCP server details', details: error.message });
+router.get(
+  '/mcp/cli/get/:name',
+  async (req: Request<{ name: string }>, res: Response): Promise<void> => {
+    try {
+      const { name } = req.params;
+      const respond = createCliResponder(res);
+      CodexCLIWrapper.getMcpServer(name, respond, CodexOutputParser.parseGetOutput);
+    } catch (error: any) {
+      res.status(500).json({ error: 'Failed to get MCP server details', details: error.message });
+    }
   }
-});
+);
 
 router.get('/mcp/config/read', async (req: Request, res: Response): Promise<void> => {
   try {
@@ -218,9 +255,9 @@ router.get('/mcp/config/read', async (req: Request, res: Response): Promise<void
           config: {
             command: config.command || '',
             args: config.args || [],
-            env: config.env || {}
+            env: config.env || {},
           },
-          raw: config
+          raw: config,
         });
       }
     }

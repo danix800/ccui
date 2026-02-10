@@ -126,82 +126,72 @@ interface IndexStats {
 // Session metadata database operations (for persisting session settings like permissionPolicy)
 const sessionMetadataDb = {
   // Save or update session metadata
-  saveSessionMetadata: (sessionId: string, projectPath: string, options: SessionSaveOptions = {}): { sessionId: string; projectPath: string } => {
-    try {
-      const { permissionPolicy = null, model = null } = options;
-      const stmt = db.prepare(`
-        INSERT INTO session_metadata (session_id, project_path, permission_policy, model)
-        VALUES (?, ?, ?, ?)
-        ON CONFLICT(session_id) DO UPDATE SET
-          permission_policy = COALESCE(excluded.permission_policy, permission_policy),
-          model = COALESCE(excluded.model, model),
-          updated_at = CURRENT_TIMESTAMP
-      `);
-      stmt.run(
-        sessionId,
-        projectPath,
-        permissionPolicy ? JSON.stringify(permissionPolicy) : null,
-        model
-      );
-      return { sessionId, projectPath };
-    } catch (err) {
-      throw err;
-    }
+  saveSessionMetadata: (
+    sessionId: string,
+    projectPath: string,
+    options: SessionSaveOptions = {}
+  ): { sessionId: string; projectPath: string } => {
+    const { permissionPolicy = null, model = null } = options;
+    const stmt = db.prepare(`
+      INSERT INTO session_metadata (session_id, project_path, permission_policy, model)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(session_id) DO UPDATE SET
+        permission_policy = COALESCE(excluded.permission_policy, permission_policy),
+        model = COALESCE(excluded.model, model),
+        updated_at = CURRENT_TIMESTAMP
+    `);
+    stmt.run(
+      sessionId,
+      projectPath,
+      permissionPolicy ? JSON.stringify(permissionPolicy) : null,
+      model
+    );
+    return { sessionId, projectPath };
   },
 
   // Get session metadata
   getSessionMetadata: (sessionId: string): SessionMetadataWithParsedPolicy | undefined => {
-    try {
-      const row = db.prepare('SELECT * FROM session_metadata WHERE session_id = ?').get(sessionId) as SessionMetadata | undefined;
-      if (row) {
-        const parsed: SessionMetadataWithParsedPolicy = {
-          ...row,
-          permission_policy: row.permission_policy ? JSON.parse(row.permission_policy) : null
-        };
-        return parsed;
-      }
-      return row;
-    } catch (err) {
-      throw err;
+    const row = db.prepare('SELECT * FROM session_metadata WHERE session_id = ?').get(sessionId) as
+      | SessionMetadata
+      | undefined;
+    if (row) {
+      const parsed: SessionMetadataWithParsedPolicy = {
+        ...row,
+        permission_policy: row.permission_policy ? JSON.parse(row.permission_policy) : null,
+      };
+      return parsed;
     }
+    return row;
   },
 
   // Get permission policy for a session
   getPermissionPolicy: (sessionId: string): PermissionPolicy | null => {
-    try {
-      const row = db.prepare('SELECT permission_policy FROM session_metadata WHERE session_id = ?').get(sessionId) as Pick<SessionMetadata, 'permission_policy'> | undefined;
-      if (row && row.permission_policy) {
-        return JSON.parse(row.permission_policy);
-      }
-      return null;
-    } catch (err) {
-      throw err;
+    const row = db
+      .prepare('SELECT permission_policy FROM session_metadata WHERE session_id = ?')
+      .get(sessionId) as Pick<SessionMetadata, 'permission_policy'> | undefined;
+    if (row && row.permission_policy) {
+      return JSON.parse(row.permission_policy);
     }
+    return null;
   },
 
   // Delete session metadata
   deleteSessionMetadata: (sessionId: string): boolean => {
-    try {
-      const stmt = db.prepare('DELETE FROM session_metadata WHERE session_id = ?');
-      const result = stmt.run(sessionId) as RunResult;
-      return result.changes > 0;
-    } catch (err) {
-      throw err;
-    }
+    const stmt = db.prepare('DELETE FROM session_metadata WHERE session_id = ?');
+    const result = stmt.run(sessionId) as RunResult;
+    return result.changes > 0;
   },
 
   // Get all sessions for a project
   getSessionsByProject: (projectPath: string): SessionMetadataWithParsedPolicy[] => {
-    try {
-      const rows = db.prepare('SELECT * FROM session_metadata WHERE project_path = ?').all(projectPath) as SessionMetadata[];
-      return rows.map(row => ({
-        ...row,
-        permission_policy: row.permission_policy ? JSON.parse(row.permission_policy) : null
-      }));
-    } catch (err) {
-      throw err;
-    }
-  }
+    const rows = db
+      .prepare('SELECT * FROM session_metadata WHERE project_path = ?')
+      .all(projectPath) as SessionMetadata[];
+    return rows.map((row) => ({
+      ...row,
+      permission_policy: row.permission_policy ? JSON.parse(row.permission_policy) : null,
+    }));
+  },
 };
 
 // Message indexing database operations for full-text search
@@ -238,8 +228,8 @@ const messageIndexDb = {
       } else if (Array.isArray(message.content)) {
         // Handle structured content (e.g., text + tool use)
         content = message.content
-          .filter(item => item.type === 'text')
-          .map(item => item.text || '')
+          .filter((item) => item.type === 'text')
+          .map((item) => item.text || '')
           .join('\n');
       }
 
@@ -282,42 +272,38 @@ const messageIndexDb = {
   // Full-text search across all messages
   search: (query: string, options: SearchOptions = {}): SearchResponse => {
     try {
-      const {
-        projectPath = null,
-        sessionId = null,
-        limit = 50,
-        offset = 0,
-        role = null
-      } = options;
+      const { projectPath = null, sessionId = null, limit = 50, offset = 0, role = null } = options;
 
       // Check if there are any indexed messages first
-      const messageCount = db.prepare('SELECT COUNT(*) as count FROM message_index').get() as CountRow;
+      const messageCount = db
+        .prepare('SELECT COUNT(*) as count FROM message_index')
+        .get() as CountRow;
       if (messageCount.count === 0) {
         return {
           results: [],
           total: 0,
           limit,
           offset,
-          message: 'No messages indexed yet. Indexing is in progress.'
+          message: 'No messages indexed yet. Indexing is in progress.',
         };
       }
 
       // Sanitize query for FTS5 - escape special characters and wrap in quotes for phrase search
       // FTS5 special characters: " * - + ( ) : ^
       const sanitizedQuery = query
-        .replace(/["\*\-\+\(\)\:\^]/g, ' ')  // Replace special chars with space
+        .replace(/["*+():^-]/g, ' ') // Replace special chars with space
         .trim()
-        .split(/\s+/)                         // Split into words
-        .filter(word => word.length > 0)      // Remove empty strings
-        .map(word => `"${word}"`)             // Quote each word for exact match
-        .join(' ');                           // Join with space (implicit AND)
+        .split(/\s+/) // Split into words
+        .filter((word) => word.length > 0) // Remove empty strings
+        .map((word) => `"${word}"`) // Quote each word for exact match
+        .join(' '); // Join with space (implicit AND)
 
       if (!sanitizedQuery) {
         return {
           results: [],
           total: 0,
           limit,
-          offset
+          offset,
         };
       }
 
@@ -387,7 +373,7 @@ const messageIndexDb = {
         results,
         total,
         limit,
-        offset
+        offset,
       };
     } catch (err) {
       const error = err as Error;
@@ -399,21 +385,31 @@ const messageIndexDb = {
   // Get indexing statistics
   getIndexStats: (): IndexStats => {
     try {
-      const totalMessages = db.prepare('SELECT COUNT(*) as count FROM message_index').get() as CountRow;
-      const totalSessions = db.prepare('SELECT COUNT(DISTINCT session_id) as count FROM message_index').get() as CountRow;
-      const totalProjects = db.prepare('SELECT COUNT(DISTINCT project_path) as count FROM message_index').get() as CountRow;
+      const totalMessages = db
+        .prepare('SELECT COUNT(*) as count FROM message_index')
+        .get() as CountRow;
+      const totalSessions = db
+        .prepare('SELECT COUNT(DISTINCT session_id) as count FROM message_index')
+        .get() as CountRow;
+      const totalProjects = db
+        .prepare('SELECT COUNT(DISTINCT project_path) as count FROM message_index')
+        .get() as CountRow;
 
-      const statusStats = db.prepare(`
+      const statusStats = db
+        .prepare(
+          `
         SELECT status, COUNT(*) as count
         FROM index_status
         GROUP BY status
-      `).all() as Array<{ status: string; count: number }>;
+      `
+        )
+        .all() as Array<{ status: string; count: number }>;
 
       return {
         totalMessages: totalMessages.count,
         totalSessions: totalSessions.count,
         totalProjects: totalProjects.count,
-        indexingStatus: statusStats
+        indexingStatus: statusStats,
       };
     } catch (err) {
       const error = err as Error;
@@ -436,7 +432,12 @@ const messageIndexDb = {
   },
 
   // Update index status
-  updateIndexStatus: (projectPath: string, sessionId: string, status: string, options: IndexStatusOptions = {}): boolean => {
+  updateIndexStatus: (
+    projectPath: string,
+    sessionId: string,
+    status: string,
+    options: IndexStatusOptions = {}
+  ): boolean => {
     try {
       const { lastMessageId = null, messageCount = null, error = null } = options;
       const stmt = db.prepare(`
@@ -462,14 +463,17 @@ const messageIndexDb = {
   // Get index status for a session
   getIndexStatus: (projectPath: string, sessionId: string): IndexStatus | null => {
     try {
-      return db.prepare('SELECT * FROM index_status WHERE project_path = ? AND session_id = ?')
-        .get(projectPath, sessionId) as IndexStatus | undefined || null;
+      return (
+        (db
+          .prepare('SELECT * FROM index_status WHERE project_path = ? AND session_id = ?')
+          .get(projectPath, sessionId) as IndexStatus | undefined) || null
+      );
     } catch (err) {
       const error = err as Error;
       console.error('[ERROR] Failed to get index status:', error.message);
       return null;
     }
-  }
+  },
 };
 
 export { sessionMetadataDb, messageIndexDb };
@@ -484,5 +488,5 @@ export type {
   SearchResult,
   SearchResponse,
   IndexStatus,
-  IndexStats
+  IndexStats,
 };

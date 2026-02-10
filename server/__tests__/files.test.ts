@@ -33,8 +33,8 @@ interface TestUtils {
 }
 
 declare global {
-  namespace globalThis {
-    var testUtils: TestUtils;
+  interface GlobalThis {
+    testUtils: TestUtils;
   }
 }
 
@@ -61,8 +61,14 @@ describe('Files API', () => {
 
       // Create test files
       await fsPromises.writeFile(path.join(testProjectPath, 'test.txt'), 'Hello World!');
-      await fsPromises.writeFile(path.join(testProjectPath, 'README.md'), '# Test Project\n\nThis is a test.');
-      await fsPromises.writeFile(path.join(testProjectPath, 'subdir', 'nested.js'), 'console.log("nested");');
+      await fsPromises.writeFile(
+        path.join(testProjectPath, 'README.md'),
+        '# Test Project\n\nThis is a test.'
+      );
+      await fsPromises.writeFile(
+        path.join(testProjectPath, 'subdir', 'nested.js'),
+        'console.log("nested");'
+      );
 
       // Create test project
       const response = await request(TEST_CONFIG.BASE_URL)
@@ -70,7 +76,7 @@ describe('Files API', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({
           name: testProjectName,
-          path: testProjectPath
+          path: testProjectPath,
         });
 
       // Get the encoded project name
@@ -270,7 +276,7 @@ describe('Files API', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({
           path: 'test.txt',
-          content: testContent
+          content: testContent,
         });
 
       // File write API might not be implemented or have different requirements
@@ -280,7 +286,10 @@ describe('Files API', () => {
         expect(response.body).toHaveProperty('success', true);
 
         // Verify content was saved
-        const fileContent = await fsPromises.readFile(path.join(testProjectPath, 'test.txt'), 'utf8');
+        const fileContent = await fsPromises.readFile(
+          path.join(testProjectPath, 'test.txt'),
+          'utf8'
+        );
         expect(fileContent).toBe(testContent);
       } else {
         expect(response.body).toHaveProperty('error');
@@ -294,7 +303,7 @@ describe('Files API', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({
           path: newFilePath,
-          content: testContent
+          content: testContent,
         });
 
       // File write API might not be implemented or have different requirements
@@ -304,7 +313,10 @@ describe('Files API', () => {
         expect(response.body).toHaveProperty('success', true);
 
         // Verify new file was created
-        const fileContent = await fsPromises.readFile(path.join(testProjectPath, newFilePath), 'utf8');
+        const fileContent = await fsPromises.readFile(
+          path.join(testProjectPath, newFilePath),
+          'utf8'
+        );
         expect(fileContent).toBe(testContent);
 
         // Cleanup
@@ -319,7 +331,7 @@ describe('Files API', () => {
         .put(`/api/projects/${encodedProjectName || testProjectName}/file`)
         .send({
           path: 'test.txt',
-          content: testContent
+          content: testContent,
         })
         .expect(401);
 
@@ -331,7 +343,7 @@ describe('Files API', () => {
         .put(`/api/projects/${encodedProjectName || testProjectName}/file`)
         .set('Authorization', `Bearer ${token}`)
         .send({
-          content: testContent
+          content: testContent,
         })
         .expect(400);
 
@@ -343,7 +355,7 @@ describe('Files API', () => {
         .put(`/api/projects/${encodedProjectName || testProjectName}/file`)
         .set('Authorization', `Bearer ${token}`)
         .send({
-          path: 'test.txt'
+          path: 'test.txt',
         })
         .expect(400);
 
@@ -355,7 +367,7 @@ describe('Files API', () => {
     it('should serve binary file content', async () => {
       // Create a simple binary-like file
       const binaryPath = path.join(testProjectPath, 'binary.bin');
-      const binaryContent = Buffer.from([0x48, 0x65, 0x6C, 0x6C, 0x6F]); // "Hello" in hex
+      const binaryContent = Buffer.from([0x48, 0x65, 0x6c, 0x6c, 0x6f]); // "Hello" in hex
       await fsPromises.writeFile(binaryPath, binaryContent);
 
       const response = await request(TEST_CONFIG.BASE_URL)
