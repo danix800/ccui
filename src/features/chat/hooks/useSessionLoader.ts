@@ -247,8 +247,6 @@ export function useSessionLoader({
         const targetSessionId = selectedSession.id;
         
         // Check if we're already handling this session ID internally
-        // This prevents race conditions where currentSessionId prop is stale (forcing sessionChanged=true)
-        // while we've already started/finished loading this session in a previous effect run
         const isInternalSameSession = loadingTargetSessionIdRef.current === targetSessionId;
         
         // Update ref to current target
@@ -260,7 +258,7 @@ export function useSessionLoader({
         // Get session change information
         const changeInfo = sessionChangeDetector.getSessionChangeInfo();
         let { sessionChanged, isInitialLoad, isFirstLoad, shouldLoadMessages } = changeInfo;
-
+        
         // Override sessionChanged if we know we are internally stable on this session
         // This blocks the "phantom" change that clears messages
         if (isInternalSameSession && sessionChanged) {

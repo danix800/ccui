@@ -100,7 +100,10 @@ export const useSessions = (
       return { isExternal: true };
     }
 
-    setSelectedSession(session);
+    // We rely on useURLManagement to update the session state based on the URL.
+    // This prevents race conditions where selectedSession is updated before the URL,
+    // causing useURLManagement to see a mismatch (State=New, URL=Old) and revert the state.
+
     // Only switch to chat tab when user explicitly selects a session
     // This prevents tab switching during automatic updates
     let newActiveTab = activeTab;
