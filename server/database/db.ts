@@ -6,6 +6,7 @@ export { db, initializeDatabase } from './connection.js';
 
 // Import and re-export all database modules
 export { userDb } from './users.js';
+export type { User } from './users.js';
 export { apiKeysDb } from './api-keys.js';
 export { credentialsDb, githubTokensDb } from './credentials.js';
 export { sessionMetadataDb, messageIndexDb } from './sessions.js';

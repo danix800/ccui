@@ -38,7 +38,7 @@ declare global {
   }
 }
 
-const { TEST_CONFIG } = globalThis.testUtils;
+const { TEST_CONFIG } = (globalThis as any).testUtils;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

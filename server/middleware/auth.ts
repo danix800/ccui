@@ -1,24 +1,12 @@
 import jwt from 'jsonwebtoken';
 import { Request, Response, NextFunction } from 'express';
-import { userDb } from '../database/db.js';
+import { userDb, User } from '../database/db.js';
 
 // Extend Express Request type to include user property
 declare module 'express-serve-static-core' {
   interface Request {
-    user?: {
-      id: number;
-      username: string;
-      password_hash: string;
-      created_at: string;
-    };
+    user?: Omit<User, 'password_hash'>;
   }
-}
-
-interface User {
-  id: number;
-  username: string;
-  password_hash: string;
-  created_at: string;
 }
 
 interface JwtPayload {

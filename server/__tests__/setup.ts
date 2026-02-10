@@ -32,21 +32,23 @@ interface TestConfig {
 
 // Test configuration
 const TEST_CONFIG: TestConfig = {
-  get BASE_URL() { return `http://localhost:${getTestPort()}`; },
-  get WS_URL() { return `ws://localhost:${getTestPort()}`; },
+  get BASE_URL() {
+    return `http://localhost:${getTestPort()}`;
+  },
+  get WS_URL() {
+    return `ws://localhost:${getTestPort()}`;
+  },
   TEST_USER: {
     username: 'test',
-    password: 'test1234'
+    password: 'test1234',
   },
-  TEST_TIMEOUT: 30000
+  TEST_TIMEOUT: 30000,
 };
 
 // Helper function to get auth token
 async function getAuthToken(app?: any): Promise<string> {
   // First check auth status
-  const authStatus = await request(TEST_CONFIG.BASE_URL)
-    .get('/api/auth/status')
-    .expect(200);
+  const authStatus = await request(TEST_CONFIG.BASE_URL).get('/api/auth/status').expect(200);
 
   let token: string | null = null;
 
@@ -68,14 +70,14 @@ async function getAuthToken(app?: any): Promise<string> {
     token = loginResponse.body.token;
   }
 
-  return token;
+  return token!;
 }
 
 // Helper function for authenticated requests
 async function authenticatedRequest(method: string, path: string, app?: any) {
   const token = await getAuthToken(app);
-  return request(TEST_CONFIG.BASE_URL)[method as keyof request.SuperTest<request.Test>](path)
-    .set('Authorization', `Bearer ${token}`);
+  const requestMethod = (request(TEST_CONFIG.BASE_URL) as any)[method];
+  return requestMethod(path).set('Authorization', `Bearer ${token}`);
 }
 
 // Helper function to create WebSocket connection
@@ -159,20 +161,20 @@ const testUtils: TestUtils = {
   // Common test data
   testProject: {
     path: '/tmp/test-project',
-    name: 'test-project'
+    name: 'test-project',
   },
 
   testFile: {
     path: 'test.txt',
-    content: 'Hello, World!'
-  }
+    content: 'Hello, World!',
+  },
 };
 
 // Global setup
 beforeAll(async () => {
   console.log('Setting up test environment...');
   // Wait a bit for server to be ready
-  await new Promise(resolve => setTimeout(resolve, 1000));
+  await new Promise((resolve) => setTimeout(resolve, 1000));
 });
 
 // Global cleanup

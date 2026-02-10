@@ -109,11 +109,13 @@ async function getCursorSessions(projectPath: string): Promise<CursorSessionData
         }
 
         // Get message count
-        const messageCountResult: MessageCountResult = await db.get(`
+        const messageCountResult: MessageCountResult | undefined = await db.get(`
           SELECT COUNT(*) as count FROM blobs
         `);
 
         await db.close();
+
+        const messageCount = messageCountResult?.count ?? 0;
 
         // Extract session info
         const sessionName = metadata.title || metadata.sessionTitle || 'Untitled Session';
@@ -133,7 +135,7 @@ async function getCursorSessions(projectPath: string): Promise<CursorSessionData
           name: sessionName,
           createdAt: createdAt,
           lastActivity: createdAt, // For compatibility with Claude sessions
-          messageCount: messageCountResult?.count || 0,
+          messageCount: messageCount,
           projectPath: projectPath,
         });
       } catch (error) {

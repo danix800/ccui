@@ -38,7 +38,7 @@ declare global {
   }
 }
 
-const { TEST_CONFIG } = globalThis.testUtils;
+const { TEST_CONFIG } = (globalThis as any).testUtils;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -50,7 +50,7 @@ describe('Sessions API', () => {
   let encodedProjectName: string;
 
   beforeAll(async () => {
-    token = await globalThis.testUtils.getAuthToken();
+    token = await (globalThis as any).testUtils.getAuthToken();
     testProjectName = 'test-sessions-project';
     testProjectPath = path.join(__dirname, '../../test-sessions-temp');
 

@@ -28,12 +28,10 @@ interface TestUtils {
 }
 
 declare global {
-  interface GlobalThis {
-    testUtils: TestUtils;
-  }
+  var testUtils: TestUtils;
 }
 
-const { TEST_CONFIG } = globalThis.testUtils || ({} as TestUtils);
+const { TEST_CONFIG } = (globalThis as any).testUtils || ({} as TestUtils);
 
 describe('Authentication API', () => {
   describe('GET /api/auth/status', () => {
@@ -159,7 +157,7 @@ describe('Authentication API', () => {
     let token: string;
 
     beforeAll(async () => {
-      token = await globalThis.testUtils.getAuthToken();
+      token = await (globalThis as any).testUtils.getAuthToken();
     });
 
     it('should return user info with valid token', async () => {
@@ -202,7 +200,7 @@ describe('Authentication API', () => {
     let token: string;
 
     beforeEach(async () => {
-      token = await globalThis.testUtils.getAuthToken();
+      token = await (globalThis as any).testUtils.getAuthToken();
     });
 
     it('should logout successfully with valid token', async () => {

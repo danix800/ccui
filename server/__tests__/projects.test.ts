@@ -38,7 +38,7 @@ declare global {
   }
 }
 
-const { TEST_CONFIG } = globalThis.testUtils;
+const { TEST_CONFIG } = (globalThis as any).testUtils;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -48,7 +48,7 @@ describe('Projects API', () => {
   let testProjectPath: string;
 
   beforeAll(async () => {
-    token = await globalThis.testUtils.getAuthToken();
+    token = await (globalThis as any).testUtils.getAuthToken();
     testProjectPath = path.join(__dirname, '../../test-project-temp');
 
     // Create a temporary test project directory

@@ -33,13 +33,13 @@ declare global {
   }
 }
 
-const { TEST_CONFIG } = globalThis.testUtils;
+const { TEST_CONFIG } = (globalThis as any).testUtils;
 
 describe('WebSocket API', () => {
   let token: string;
 
   beforeAll(async () => {
-    token = await globalThis.testUtils.getAuthToken();
+    token = await (globalThis as any).testUtils.getAuthToken();
   });
 
   describe('Chat WebSocket (/ws)', () => {

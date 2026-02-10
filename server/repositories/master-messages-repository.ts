@@ -1,30 +1,28 @@
 import { BaseRepository, QueryOptions } from './base-repository.js';
-import { masterMessagesDb } from '../database/master-messages.js';
+import {
+  masterMessagesDb,
+  MasterMessageWithParsedDetails,
+  CreateMessageResult,
+  MessageStats as DbMessageStats,
+} from '../database/master-messages.js';
 
-// Master message-related types
-export type MessagePriority = 'low' | 'normal' | 'high' | 'urgent';
-export type MessageType = 'issue_found' | 'help_needed' | 'task_completed' | 'progress' | 'status_update' | 'coordination_request';
-export type MessageStatus = 'pending' | 'processing' | 'handled' | 'dismissed';
-
-export interface MasterMessage {
-  id?: number;
-  from_session_id: string;
-  from_project_path: string;
-  type: MessageType;
-  summary: string;
-  priority: MessagePriority;
-  status: MessageStatus;
-  details?: any;
-  suggested_target?: string;
+// Use the database types directly but extend with additional fields needed by repository
+export interface MasterMessage extends MasterMessageWithParsedDetails {
   progress?: number;
   current_step?: string;
   blockers?: string[];
   task_id?: string;
-  handled_by?: string;
-  response?: string;
-  created_at?: string;
   updated_at?: string;
 }
+export type MessagePriority = 'low' | 'normal' | 'high' | 'urgent';
+export type MessageType =
+  | 'issue_found'
+  | 'help_needed'
+  | 'task_completed'
+  | 'progress'
+  | 'status_update'
+  | 'coordination_request';
+export type MessageStatus = 'pending' | 'processing' | 'handled' | 'dismissed';
 
 export interface MasterMessageQueryOptions extends QueryOptions {
   priority?: MessagePriority;
@@ -49,13 +47,8 @@ export interface MasterMessageCreateData {
 }
 
 export interface MessageStats {
-  total: number;
-  pending: number;
-  processing: number;
-  handled: number;
-  dismissed: number;
-  byPriority: Record<MessagePriority, number>;
-  byType: Record<MessageType, number>;
+  byStatus: Array<{ status: string; count: number }>;
+  pendingByPriority: Array<{ priority: string; count: number }>;
 }
 
 /**
@@ -76,7 +69,8 @@ class MasterMessagesRepository extends BaseRepository<MasterMessage, number> {
    */
   async findById(messageId: number): Promise<MasterMessage | null> {
     try {
-      return masterMessagesDb.getMessage(messageId);
+      const result = masterMessagesDb.getMessage(messageId);
+      return result || null;
     } catch (error) {
       throw new Error(`Failed to find master message ${messageId}: ${(error as Error).message}`);
     }
@@ -102,17 +96,17 @@ class MasterMessagesRepository extends BaseRepository<MasterMessage, number> {
 
         // Apply status filter if specified
         if (status) {
-          messages = messages.filter(msg => msg.status === status);
+          messages = messages.filter((msg) => msg.status === status);
         }
 
         // Apply priority filter if specified
         if (priority) {
-          messages = messages.filter(msg => msg.priority === priority);
+          messages = messages.filter((msg) => msg.priority === priority);
         }
 
         // Apply type filter if specified
         if (type) {
-          messages = messages.filter(msg => msg.type === type);
+          messages = messages.filter((msg) => msg.type === type);
         }
 
         // Apply pagination
@@ -151,7 +145,28 @@ class MasterMessagesRepository extends BaseRepository<MasterMessage, number> {
         options
       );
 
-      return result;
+      // Convert CreateMessageResult to MasterMessage by adding required fields
+      const createdMessage: MasterMessage = {
+        id: typeof result.id === 'bigint' ? Number(result.id) : result.id,
+        from_session_id: result.fromSessionId,
+        from_project_path: fromProjectPath,
+        type: result.type as MessageType,
+        summary: result.summary,
+        priority: (options.priority || 'normal') as MessagePriority,
+        status: 'pending' as MessageStatus,
+        details: options.details,
+        suggested_target: options.suggestedTarget,
+        progress: options.progress,
+        current_step: options.currentStep,
+        blockers: options.blockers,
+        task_id: options.taskId,
+        created_at: new Date().toISOString(),
+        handled_by: undefined,
+        handled_at: undefined,
+        response: undefined,
+      };
+
+      return createdMessage;
     } catch (error) {
       throw new Error(`Failed to create master message: ${(error as Error).message}`);
     }
@@ -166,7 +181,9 @@ class MasterMessagesRepository extends BaseRepository<MasterMessage, number> {
   async update(messageId: number, data: Partial<MasterMessage>): Promise<boolean> {
     // Master messages don't support general updates
     // Use specific methods like markProcessing, markHandled, etc.
-    throw new Error('General updates not supported. Use markProcessing, markHandled, or dismiss methods.');
+    throw new Error(
+      'General updates not supported. Use markProcessing, markHandled, or dismiss methods.'
+    );
   }
 
   /**
@@ -201,9 +218,12 @@ class MasterMessagesRepository extends BaseRepository<MasterMessage, number> {
    * @param options - Query options
    * @returns Array of pending messages
    */
-  async findPending(options: Omit<MasterMessageQueryOptions, 'status'> = {}): Promise<MasterMessage[]> {
+  async findPending(
+    options: Omit<MasterMessageQueryOptions, 'status'> = {}
+  ): Promise<MasterMessage[]> {
     try {
-      return masterMessagesDb.getPendingMessages(options);
+      const result: MasterMessage[] = masterMessagesDb.getPendingMessages(options);
+      return result;
     } catch (error) {
       throw new Error(`Failed to find pending messages: ${(error as Error).message}`);
     }
@@ -219,7 +239,9 @@ class MasterMessagesRepository extends BaseRepository<MasterMessage, number> {
     try {
       return masterMessagesDb.markProcessing(messageId, handledBy);
     } catch (error) {
-      throw new Error(`Failed to mark message ${messageId} as processing: ${(error as Error).message}`);
+      throw new Error(
+        `Failed to mark message ${messageId} as processing: ${(error as Error).message}`
+      );
     }
   }
 
@@ -234,7 +256,9 @@ class MasterMessagesRepository extends BaseRepository<MasterMessage, number> {
     try {
       return masterMessagesDb.markHandled(messageId, handledBy, response || null);
     } catch (error) {
-      throw new Error(`Failed to mark message ${messageId} as handled: ${(error as Error).message}`);
+      throw new Error(
+        `Failed to mark message ${messageId} as handled: ${(error as Error).message}`
+      );
     }
   }
 
@@ -259,7 +283,8 @@ class MasterMessagesRepository extends BaseRepository<MasterMessage, number> {
    */
   async getStats(): Promise<MessageStats> {
     try {
-      return masterMessagesDb.getStats();
+      const result: DbMessageStats = masterMessagesDb.getStats();
+      return result;
     } catch (error) {
       throw new Error(`Failed to get master message stats: ${(error as Error).message}`);
     }
@@ -272,7 +297,8 @@ class MasterMessagesRepository extends BaseRepository<MasterMessage, number> {
    */
   async getRecent(limit: number = 100): Promise<MasterMessage[]> {
     try {
-      return masterMessagesDb.getRecentMessages(limit);
+      const result: MasterMessage[] = masterMessagesDb.getRecentMessages(limit);
+      return result;
     } catch (error) {
       throw new Error(`Failed to get recent messages: ${(error as Error).message}`);
     }

@@ -3,11 +3,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { parse as parseShellCommand } from 'shell-quote';
-
-// Type definitions for shell-quote parse result
-type ParsedWord = string;
-type ParsedControl = { op: string; [key: string]: any };
+import { parse as parseShellCommand, ParseEntry } from 'shell-quote';
 
 const execFileAsync = promisify(execFile);
 
@@ -190,7 +186,7 @@ export function validateCommand(commandString: string): CommandValidation {
 
   // Check for shell operators or control structures
   const hasOperators = parsed.some(
-    (token: ParsedWord | ParsedControl) => typeof token === 'object' && 'op' in token && token.op
+    (token: ParseEntry) => typeof token === 'object' && 'op' in token && token.op
   );
 
   if (hasOperators) {
@@ -203,9 +199,7 @@ export function validateCommand(commandString: string): CommandValidation {
   }
 
   // Extract command and args (all should be strings after validation)
-  const tokens = parsed.filter(
-    (token: ParsedWord | ParsedControl): token is string => typeof token === 'string'
-  );
+  const tokens = parsed.filter((token: ParseEntry): token is string => typeof token === 'string');
 
   if (tokens.length === 0) {
     return { allowed: false, command: '', args: [], error: 'No valid command found' };

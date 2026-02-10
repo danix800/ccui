@@ -172,8 +172,13 @@ async function detectTaskMasterFolder(projectPath: string): Promise<TaskMasterDe
         const stats = tasks.reduce(
           (acc: TaskStats, task: TaskData) => {
             acc.total++;
-            acc[task.status as keyof TaskStats] =
-              ((acc[task.status as keyof TaskStats] as number) || 0) + 1;
+            const status = task.status as keyof Omit<
+              TaskStats,
+              'total' | 'subtotalTasks' | 'subtasks'
+            >;
+            if (status in acc && typeof acc[status] === 'number') {
+              (acc[status] as number)++;
+            }
 
             // Count subtasks
             if (task.subtasks) {
@@ -622,6 +627,7 @@ async function getProjects(
           status: 'error',
           hasTaskmaster: false,
           hasEssentialFiles: false,
+          metadata: null,
           error: (error as Error).message,
         };
       }
