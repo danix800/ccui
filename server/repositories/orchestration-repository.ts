@@ -226,7 +226,10 @@ class OrchestrationRepository extends BaseRepository<OrchestrationTask, string> 
    * @param options - Additional filter options
    * @returns Array of tasks with the specified status
    */
-  async findByStatus(status: TaskStatus, options: Omit<OrchestrationQueryOptions, 'status') = {}): Promise<OrchestrationTask[]> {
+  async findByStatus(
+    status: TaskStatus,
+    options: Omit<OrchestrationQueryOptions, 'status'> = {}
+  ): Promise<OrchestrationTask[]> {
     try {
       return this.findAll({ ...options, status });
     } catch (error) {
@@ -240,7 +243,10 @@ class OrchestrationRepository extends BaseRepository<OrchestrationTask, string> 
    * @param options - Additional filter options
    * @returns Array of tasks in the specified phase
    */
-  async findByPhase(phase: number, options: Omit<OrchestrationQueryOptions, 'phase') = {}): Promise<OrchestrationTask[]> {
+  async findByPhase(
+    phase: number,
+    options: Omit<OrchestrationQueryOptions, 'phase'> = {}
+  ): Promise<OrchestrationTask[]> {
     try {
       return this.findAll({ ...options, phase });
     } catch (error) {
@@ -253,7 +259,9 @@ class OrchestrationRepository extends BaseRepository<OrchestrationTask, string> 
    * @param options - Additional filter options
    * @returns Array of top-level tasks
    */
-  async findTopLevel(options: Omit<OrchestrationQueryOptions, 'topLevelOnly'> = {}): Promise<OrchestrationTask[]> {
+  async findTopLevel(
+    options: Omit<OrchestrationQueryOptions, 'topLevelOnly'> = {}
+  ): Promise<OrchestrationTask[]> {
     try {
       return this.findAll({ ...options, topLevelOnly: true });
     } catch (error) {

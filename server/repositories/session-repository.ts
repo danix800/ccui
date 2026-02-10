@@ -81,7 +81,10 @@ class SessionRepository extends BaseRepository<SessionMetadata, string> {
    * @param options - Additional options
    * @returns Array of sessions
    */
-  async findByProject(projectPath: string, options: Omit<SessionQueryOptions, 'projectPath') = {}): Promise<SessionMetadata[]> {
+  async findByProject(
+    projectPath: string,
+    options: Omit<SessionQueryOptions, 'projectPath'> = {}
+  ): Promise<SessionMetadata[]> {
     return this.findAll({ projectPath, ...options });
   }
 
@@ -100,7 +103,7 @@ class SessionRepository extends BaseRepository<SessionMetadata, string> {
 
       const result = sessionMetadataDb.saveSessionMetadata(sessionId, projectPath, {
         permissionPolicy,
-        model
+        model,
       });
 
       return result;
@@ -172,7 +175,9 @@ class SessionRepository extends BaseRepository<SessionMetadata, string> {
     try {
       return sessionMetadataDb.getPermissionPolicy(sessionId);
     } catch (error) {
-      throw new Error(`Failed to get permission policy for ${sessionId}: ${(error as Error).message}`);
+      throw new Error(
+        `Failed to get permission policy for ${sessionId}: ${(error as Error).message}`
+      );
     }
   }
 }

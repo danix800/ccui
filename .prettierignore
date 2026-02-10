@@ -1,0 +1,21 @@
+# Prettier ignore file
+# Ignore artifacts
+dist/
+build/
+coverage/
+
+# Ignore dependencies
+node_modules/
+
+# Ignore generated files
+*.min.js
+*.min.css
+package-lock.json
+
+# Ignore test outputs
+test-results/
+playwright-report/
+
+# Ignore other directories
+mcp-server/
+public/

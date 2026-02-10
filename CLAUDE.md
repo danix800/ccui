@@ -43,6 +43,7 @@ npm run dev:start > logs/server.log 2>&1 &
 ```
 
 Log levels used in backend:
+
 - `[DEBUG]` - Debug information
 - `[INFO]` - General information (cyan)
 - `[OK]` - Success messages (green)
@@ -161,6 +162,7 @@ Each worktree maintains a `.dev-server.json` file containing:
 ### PROHIBITED Operations
 
 1. **NO bulk process killing**
+
    ```bash
    # NEVER use these commands:
    pkill node
@@ -176,12 +178,14 @@ Each worktree maintains a `.dev-server.json` file containing:
 ### REQUIRED Procedures
 
 1. **Before any server operation**, run:
+
    ```bash
    npm run dev:status
    # or read .dev-server.json directly
    ```
 
 2. **To stop server**, only use:
+
    ```bash
    npm run dev:stop
    ```
@@ -207,11 +211,78 @@ Multiple worktrees may be running dev servers simultaneously. Bulk operations li
 
 ---
 
+## Code Quality Requirements
+
+This project enforces code quality through automated tooling. **All new code must pass these checks before committing.**
+
+### Quality Commands
+
+```bash
+npm run typecheck     # TypeScript type checking
+npm run lint          # ESLint static analysis
+npm run lint:fix      # ESLint with auto-fix
+npm run format        # Prettier formatting (auto-fix)
+npm run format:check  # Prettier check only
+npm run check         # Run all checks (typecheck + lint + format:check)
+```
+
+### Pre-commit Hooks
+
+Git hooks are configured via Husky + lint-staged. On every commit:
+
+- `*.ts`, `*.tsx` files: ESLint fix + Prettier format
+- `*.json`, `*.md`, `*.yml` files: Prettier format
+
+### TypeScript Requirements
+
+- **Avoid `any` type** - Use proper types or `unknown` with type guards
+- **Handle null/undefined** - Use optional chaining (`?.`) and nullish coalescing (`??`)
+- **Type function parameters** - All function parameters must have explicit types
+- **Use domain types** - Import types from `types/domain.d.ts` for core entities
+
+Example:
+
+```typescript
+// Bad
+function processData(data: any) { ... }
+
+// Good
+import { SessionMetadata } from '../types/domain';
+function processData(data: SessionMetadata): ProcessResult { ... }
+```
+
+### ESLint Rules
+
+Key rules enforced:
+
+- `no-explicit-any`: warn (will become error)
+- `no-unused-vars`: error (use `_` prefix for intentionally unused)
+- `react-hooks/rules-of-hooks`: error
+- `react-hooks/exhaustive-deps`: warn
+- `prefer-const`: warn
+- `no-var`: error
+
+### Before Submitting Code
+
+1. Run `npm run check` to verify all quality gates pass
+2. Fix any ESLint errors (warnings are acceptable for now)
+3. Ensure new code follows TypeScript best practices
+4. If adding new dependencies, add corresponding `@types/*` if needed
+
+### Known Technical Debt
+
+The codebase has existing type errors (~3000+) from the JavaScript to TypeScript migration. These are being fixed incrementally. New code should NOT add to this debt.
+
+See `docs/quality/plan.md` for the full quality improvement roadmap.
+
+---
+
 ## Testing Guidelines
 
 ### Test Credentials
 
 For development testing, always use these credentials:
+
 - **Username**: `test`
 - **Password**: `test1234`
 
@@ -242,6 +313,7 @@ YOU **MUST USE** the `agent-browser` skill for frontend and E2E testing. This sk
    - This prevents session conflicts between parallel development tasks
 
 2. **Session lifecycle - STRICT adherence required**:
+
    ```bash
    # Step 1: Open browser and navigate to URL WITH session name
    agent-browser open http://localhost:5173 --session my-test-session
@@ -267,6 +339,7 @@ YOU **MUST USE** the `agent-browser` skill for frontend and E2E testing. This sk
    # Example:
    agent-browser close --session main-test-login-flow
    ```
+
    - Leaked instances consume system resources
    - Multiple leaked instances can cause port conflicts and unexpected behavior
    - If unsure whether instances are leaked, check with `ps aux | grep -i playwright`
@@ -277,14 +350,15 @@ For natural language-based E2E testing with visual regression support, see `nl-t
 
 **Quick Commands** (say these to AI Agent):
 
-| Command | Description |
-|---------|-------------|
-| `测试 [组件名]` | Run functional tests (fast, no screenshots) |
+| Command                       | Description                                        |
+| ----------------------------- | -------------------------------------------------- |
+| `测试 [组件名]`               | Run functional tests (fast, no screenshots)        |
 | `测试 [组件名]，包含视觉回归` | Functional tests + compare to baseline screenshots |
-| `更新 [组件名] 的视觉基线` | Update baseline screenshots (no functional tests) |
-| `生成 [组件路径] 的测试脚本` | Analyze component and generate .test.md |
+| `更新 [组件名] 的视觉基线`    | Update baseline screenshots (no functional tests)  |
+| `生成 [组件路径] 的测试脚本`  | Analyze component and generate .test.md            |
 
 **Directory Structure**:
+
 ```
 nl-tests/
 ├── scripts/          # Test scripts (.test.md files)
