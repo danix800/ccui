@@ -63,34 +63,42 @@ export function useURLManagement({
 
   // Handle URL-based session loading
   useEffect(() => {
-    if (sessionId && projects.length > 0) {
-      // Skip if this session is already selected - prevents infinite re-renders
-      if (selectedSession?.id === sessionId) {
-        return;
-      }
-
-      // Find the session across all projects
-      for (const project of projects) {
-        let session = project.sessions?.find(s => s.id === sessionId);
-        if (session) {
-          setSelectedProject(project);
-          setSelectedSession({ ...session, __provider: 'claude', __projectName: project.name });
-          setActiveTab('chat');
+    if (projects.length > 0) {
+      if (sessionId) {
+        // Skip if this session is already selected - prevents infinite re-renders
+        if (selectedSession?.id === sessionId) {
           return;
         }
-        // Also check Cursor sessions
-        const cSession = project.cursorSessions?.find(s => s.id === sessionId);
-        if (cSession) {
-          setSelectedProject(project);
-          setSelectedSession({ ...cSession, __provider: 'cursor', __projectName: project.name });
-          setActiveTab('chat');
-          return;
+
+        // Find the session across all projects
+        for (const project of projects) {
+          let session = project.sessions?.find(s => s.id === sessionId);
+          if (session) {
+            setSelectedProject(project);
+            setSelectedSession({ ...session, __provider: 'claude', __projectName: project.name });
+            setActiveTab('chat');
+            return;
+          }
+          // Also check Cursor sessions
+          const cSession = project.cursorSessions?.find(s => s.id === sessionId);
+          if (cSession) {
+            setSelectedProject(project);
+            setSelectedSession({ ...cSession, __provider: 'cursor', __projectName: project.name });
+            setActiveTab('chat');
+            return;
+          }
+        }
+
+        // If session not found, it might be a newly created session
+        // Just navigate to it and it will be found when the sidebar refreshes
+        // Don't redirect to home, let the session load naturally
+      } else {
+        // No sessionId in URL (root path) - clear selected session if one is selected
+        // This handles the "New Session" case
+        if (selectedSession) {
+          setSelectedSession(null);
         }
       }
-
-      // If session not found, it might be a newly created session
-      // Just navigate to it and it will be found when the sidebar refreshes
-      // Don't redirect to home, let the session load naturally
     }
   }, [sessionId, projects, selectedSession, setSelectedProject, setSelectedSession, setActiveTab]);
 

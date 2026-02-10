@@ -138,7 +138,6 @@ export const useSessions = (
     isMobile: boolean,
     setSidebarOpen: (open: boolean) => void
   ): Project => {
-    setSelectedSession(null);
     setActiveTab('chat');
     navigate('/');
     if (isMobile) {

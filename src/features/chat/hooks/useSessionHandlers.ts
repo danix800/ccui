@@ -109,8 +109,7 @@ export function useSessionHandlers({
   const handleNewSession = useCallback((project: Project) => {
     baseHandleNewSession(project, setActiveTab, isMobile, setSidebarOpen);
     setSelectedProject(project);
-    setSelectedSession(null);
-  }, [baseHandleNewSession, setSelectedProject, setSelectedSession, setActiveTab, isMobile, setSidebarOpen]);
+  }, [baseHandleNewSession, setSelectedProject, setActiveTab, isMobile, setSidebarOpen]);
 
   const handleSessionDeleteWrapper = useCallback((sessionId: string) => {
     handleSessionDelete(sessionId, (setter: any) => {
