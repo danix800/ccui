@@ -19,10 +19,13 @@ export interface MCPServers {
 
 export interface ClaudeConfig {
   mcpServers?: MCPServers;
-  claudeProjects?: Record<string, {
-    mcpServers?: MCPServers;
-    [key: string]: any;
-  }>;
+  claudeProjects?: Record<
+    string,
+    {
+      mcpServers?: MCPServers;
+      [key: string]: any;
+    }
+  >;
 }
 
 export interface ProjectMCPConfig {
@@ -34,10 +37,11 @@ export interface ProjectMCPConfig {
  */
 function hasBrowserMCP(mcpServers: MCPServers | null): boolean {
   if (!mcpServers) return false;
-  return Object.keys(mcpServers).some(name =>
-    name.toLowerCase().includes('playwright') ||
-    name.toLowerCase().includes('browser') ||
-    name.toLowerCase().includes('puppeteer')
+  return Object.keys(mcpServers).some(
+    (name) =>
+      name.toLowerCase().includes('playwright') ||
+      name.toLowerCase().includes('browser') ||
+      name.toLowerCase().includes('puppeteer')
   );
 }
 
@@ -85,8 +89,8 @@ async function getClaudeCodeUIMcpConfig(): Promise<MCPServerConfig | null> {
       command: venvPythonPath,
       args: [mcpServerPath],
       env: {
-        CLAUDE_CODE_UI_URL: backendUrl
-      }
+        CLAUDE_CODE_UI_URL: backendUrl || '',
+      },
     };
   } catch (error: any) {
     console.error('[MCP Auto-inject] Error getting claude-code-ui MCP config:', error.message);
@@ -123,15 +127,23 @@ async function loadMcpConfig(cwd?: string): Promise<MCPServers | null> {
       // Add global MCP servers
       if (claudeConfig.mcpServers && typeof claudeConfig.mcpServers === 'object') {
         mcpServers = { ...mcpServers, ...claudeConfig.mcpServers };
-        console.log(`Loaded ${Object.keys(claudeConfig.mcpServers).length} global MCP servers from ~/.claude.json`);
+        console.log(
+          `Loaded ${Object.keys(claudeConfig.mcpServers).length} global MCP servers from ~/.claude.json`
+        );
       }
 
       // Add project-specific from claudeProjects
       if (claudeConfig.claudeProjects && cwd) {
         const projectConfig = claudeConfig.claudeProjects[cwd];
-        if (projectConfig && projectConfig.mcpServers && typeof projectConfig.mcpServers === 'object') {
+        if (
+          projectConfig &&
+          projectConfig.mcpServers &&
+          typeof projectConfig.mcpServers === 'object'
+        ) {
           mcpServers = { ...mcpServers, ...projectConfig.mcpServers };
-          console.log(`Loaded ${Object.keys(projectConfig.mcpServers).length} project-specific MCP servers from ~/.claude.json`);
+          console.log(
+            `Loaded ${Object.keys(projectConfig.mcpServers).length} project-specific MCP servers from ~/.claude.json`
+          );
         }
       }
     } catch (error: any) {
@@ -150,7 +162,9 @@ async function loadMcpConfig(cwd?: string): Promise<MCPServers | null> {
 
         if (projectMcpConfig.mcpServers && typeof projectMcpConfig.mcpServers === 'object') {
           mcpServers = { ...mcpServers, ...projectMcpConfig.mcpServers };
-          console.log(`Loaded ${Object.keys(projectMcpConfig.mcpServers).length} MCP servers from ${projectMcpPath}`);
+          console.log(
+            `Loaded ${Object.keys(projectMcpConfig.mcpServers).length} MCP servers from ${projectMcpPath}`
+          );
         }
       } catch (error: any) {
         if (error.code !== 'ENOENT') {
@@ -165,7 +179,9 @@ async function loadMcpConfig(cwd?: string): Promise<MCPServers | null> {
       return null;
     }
 
-    console.log(`Total MCP servers loaded: ${Object.keys(mcpServers).length} - ${Object.keys(mcpServers).join(', ')}`);
+    console.log(
+      `Total MCP servers loaded: ${Object.keys(mcpServers).length} - ${Object.keys(mcpServers).join(', ')}`
+    );
     return mcpServers;
   } catch (error: any) {
     console.error('Error loading MCP config:', error.message);
@@ -173,8 +189,4 @@ async function loadMcpConfig(cwd?: string): Promise<MCPServers | null> {
   }
 }
 
-export {
-  hasBrowserMCP,
-  getClaudeCodeUIMcpConfig,
-  loadMcpConfig
-};
+export { hasBrowserMCP, getClaudeCodeUIMcpConfig, loadMcpConfig };

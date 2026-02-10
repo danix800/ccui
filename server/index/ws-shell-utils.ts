@@ -224,7 +224,7 @@ export function setupShellProcessHandlers(
   });
 
   // Handle process exit
-  shellProcess.onExit((exitCode: ExitCode) => {
+  shellProcess.onExit((exitCode: any) => {
     console.log('Shell process exited with code:', exitCode.exitCode, 'signal:', exitCode.signal);
     const session = ptySessionsMap.get(ptySessionKey);
     if (session) {

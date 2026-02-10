@@ -62,16 +62,10 @@ export async function queryCodex(
   options: CodexOptions = {},
   ws: WebSocketLike
 ): Promise<void> {
-  const {
-    sessionId,
-    cwd,
-    projectPath,
-    model,
-    permissionMode = 'default'
-  } = options;
+  const { sessionId, cwd, projectPath, model, permissionMode = 'default' } = options;
 
   const workingDirectory = cwd || projectPath || process.cwd();
-  const { sandboxMode, approvalPolicy } = mapPermissionModeToCodexOptions(permissionMode);
+  const { sandboxMode, approvalPolicy } = mapPermissionModeToCodexOptions(permissionMode as any);
 
   let codex: Codex;
   let thread: any;
@@ -87,7 +81,7 @@ export async function queryCodex(
       skipGitRepoCheck: true,
       sandboxMode,
       approvalPolicy,
-      model
+      model,
     };
 
     // Start or resume thread
@@ -101,18 +95,18 @@ export async function queryCodex(
     currentSessionId = thread.id || sessionId || `codex-${Date.now()}`;
 
     // Track the session
-    activeCodexSessions.set(currentSessionId, {
+    activeCodexSessions.set(currentSessionId || '', {
       thread,
       codex,
       status: 'running',
-      startedAt: new Date().toISOString()
+      startedAt: new Date().toISOString(),
     });
 
     // Send session created event
     sendMessage(ws, {
       type: 'session-created',
       sessionId: currentSessionId,
-      provider: 'codex'
+      provider: 'codex',
     });
 
     // Execute with streaming
@@ -120,7 +114,7 @@ export async function queryCodex(
 
     for await (const event of streamedTurn.events) {
       // Check if session was aborted
-      const session = activeCodexSessions.get(currentSessionId);
+      const session = activeCodexSessions.get(currentSessionId || '');
       if (!session || session.status === 'aborted') {
         break;
       }
@@ -134,7 +128,7 @@ export async function queryCodex(
       sendMessage(ws, {
         type: 'codex-response',
         data: transformed,
-        sessionId: currentSessionId
+        sessionId: currentSessionId,
       });
 
       // Extract and send token usage if available (normalized to match Claude format)
@@ -144,9 +138,9 @@ export async function queryCodex(
           type: 'token-budget',
           data: {
             used: totalTokens,
-            total: 200000 // Default context window for Codex models
+            total: 200000, // Default context window for Codex models
           },
-          sessionId: currentSessionId
+          sessionId: currentSessionId,
         });
       }
     }
@@ -155,22 +149,20 @@ export async function queryCodex(
     sendMessage(ws, {
       type: 'codex-complete',
       sessionId: currentSessionId,
-      actualSessionId: thread.id
+      actualSessionId: thread.id,
     });
-
   } catch (error: any) {
     console.error('[Codex] Error:', error);
 
     sendMessage(ws, {
       type: 'codex-error',
       error: error.message,
-      sessionId: currentSessionId
+      sessionId: currentSessionId,
     });
-
   } finally {
     // Update session status
     if (currentSessionId) {
-      const session = activeCodexSessions.get(currentSessionId);
+      const session = activeCodexSessions.get(currentSessionId || '');
       if (session) {
         session.status = 'completed';
       }
@@ -228,7 +220,7 @@ export function getActiveCodexSessions(): Array<{
       sessions.push({
         id,
         status: session.status,
-        startedAt: session.startedAt
+        startedAt: session.startedAt,
       });
     }
   }
@@ -256,16 +248,19 @@ function sendMessage(ws: WebSocketLike, data: any): void {
 }
 
 // Clean up old completed sessions periodically
-setInterval(() => {
-  const now = Date.now();
-  const maxAge = 30 * 60 * 1000; // 30 minutes
+setInterval(
+  () => {
+    const now = Date.now();
+    const maxAge = 30 * 60 * 1000; // 30 minutes
 
-  for (const [id, session] of activeCodexSessions.entries()) {
-    if (session.status !== 'running') {
-      const startedAt = new Date(session.startedAt).getTime();
-      if (now - startedAt > maxAge) {
-        activeCodexSessions.delete(id);
+    for (const [id, session] of activeCodexSessions.entries()) {
+      if (session.status !== 'running') {
+        const startedAt = new Date(session.startedAt).getTime();
+        if (now - startedAt > maxAge) {
+          activeCodexSessions.delete(id);
+        }
       }
     }
-  }
-}, 5 * 60 * 1000); // Every 5 minutes
+  },
+  5 * 60 * 1000
+); // Every 5 minutes
