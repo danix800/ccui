@@ -6,11 +6,11 @@
  */
 
 export interface PrdTemplate {
-    id: string;
-    name: string;
-    description: string;
-    category: string;
-    content: string;
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  content: string;
 }
 
 /**
@@ -18,16 +18,16 @@ export interface PrdTemplate {
  * @returns Promise that resolves to array of template objects
  */
 export async function getAvailableTemplates(): Promise<PrdTemplate[]> {
-    // This could be extended to read from files or database
-    const currentDate = new Date().toISOString().split('T')[0];
+  // This could be extended to read from files or database
+  const currentDate = new Date().toISOString().split('T')[0];
 
-    return [
-        {
-            id: 'web-app',
-            name: 'Web Application',
-            description: 'Template for web application projects with frontend and backend components',
-            category: 'web',
-            content: `# Product Requirements Document - Web Application
+  return [
+    {
+      id: 'web-app',
+      name: 'Web Application',
+      description: 'Template for web application projects with frontend and backend components',
+      category: 'web',
+      content: `# Product Requirements Document - Web Application
 
 ## Overview
 **Product Name:** [Your App Name]
@@ -95,14 +95,14 @@ Brief description of what this web application will do and why it's needed.
 - Budget constraints
 - Technical limitations
 - Team size and expertise
-- Timeline constraints`
-        },
-        {
-            id: 'api',
-            name: 'REST API',
-            description: 'Template for REST API development projects',
-            category: 'backend',
-            content: `# Product Requirements Document - REST API
+- Timeline constraints`,
+    },
+    {
+      id: 'api',
+      name: 'REST API',
+      description: 'Template for REST API development projects',
+      category: 'backend',
+      content: `# Product Requirements Document - REST API
 
 ## Overview
 **API Name:** [Your API Name]
@@ -198,14 +198,14 @@ Description of the API's purpose, target users, and primary use cases.
 - API uptime > 99.9%
 - Average response time < 200ms
 - Zero critical security vulnerabilities
-- Developer adoption metrics`
-        },
-        {
-            id: 'mobile-app',
-            name: 'Mobile Application',
-            description: 'Template for mobile app development projects (iOS/Android)',
-            category: 'mobile',
-            content: `# Product Requirements Document - Mobile Application
+- Developer adoption metrics`,
+    },
+    {
+      id: 'mobile-app',
+      name: 'Mobile Application',
+      description: 'Template for mobile app development projects (iOS/Android)',
+      category: 'mobile',
+      content: `# Product Requirements Document - Mobile Application
 
 ## Overview
 **App Name:** [Your App Name]
@@ -314,14 +314,14 @@ Brief description of the mobile app's purpose, target audience, and key value pr
 - User retention rates
 - Daily/Monthly active users
 - App performance metrics
-- Conversion rates`
-        },
-        {
-            id: 'data-analysis',
-            name: 'Data Analysis Project',
-            description: 'Template for data analysis and visualization projects',
-            category: 'data',
-            content: `# Product Requirements Document - Data Analysis Project
+- Conversion rates`,
+    },
+    {
+      id: 'data-analysis',
+      name: 'Data Analysis Project',
+      description: 'Template for data analysis and visualization projects',
+      category: 'data',
+      content: `# Product Requirements Document - Data Analysis Project
 
 ## Overview
 **Project Name:** [Your Analysis Project]
@@ -442,7 +442,7 @@ Description of the business problem, data sources, and expected insights.
 - Stakeholder satisfaction with insights
 - Accuracy of predictions (if applicable)
 - Business impact of recommendations
-- Reproducibility of results`
-        }
-    ];
+- Reproducibility of results`,
+    },
+  ];
 }

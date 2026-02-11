@@ -9,7 +9,12 @@ interface VersionUpdateNotificationProps {
   updateAvailable?: any;
 }
 
-const VersionUpdateNotification: React.FC<VersionUpdateNotificationProps> = ({  updateAvailable, onShowVersionModal, releaseInfo, latestVersion  }) => {
+const VersionUpdateNotification: React.FC<VersionUpdateNotificationProps> = ({
+  updateAvailable,
+  onShowVersionModal,
+  releaseInfo,
+  latestVersion,
+}) => {
   const { t } = useTranslation('sidebar');
 
   if (!updateAvailable) return null;
@@ -24,8 +29,18 @@ const VersionUpdateNotification: React.FC<VersionUpdateNotificationProps> = ({  
           onClick={onShowVersionModal}
         >
           <div className="relative">
-            <svg className="w-4 h-4 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" />
+            <svg
+              className="w-4 h-4 text-blue-600 dark:text-blue-400"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"
+              />
             </svg>
             <div className="absolute -top-1 -right-1 w-2 h-2 bg-blue-500 rounded-full animate-pulse" />
           </div>
@@ -33,7 +48,9 @@ const VersionUpdateNotification: React.FC<VersionUpdateNotificationProps> = ({  
             <div className="text-sm font-medium text-blue-700 dark:text-blue-300">
               {releaseInfo?.title || `Version ${latestVersion}`}
             </div>
-            <div className="text-xs text-blue-600 dark:text-blue-400">{t('version.updateAvailable')}</div>
+            <div className="text-xs text-blue-600 dark:text-blue-400">
+              {t('version.updateAvailable')}
+            </div>
           </div>
         </Button>
       </div>
@@ -45,8 +62,18 @@ const VersionUpdateNotification: React.FC<VersionUpdateNotificationProps> = ({  
           onClick={onShowVersionModal}
         >
           <div className="relative">
-            <svg className="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" />
+            <svg
+              className="w-5 h-5 text-blue-600 dark:text-blue-400"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"
+              />
             </svg>
             <div className="absolute -top-1 -right-1 w-2 h-2 bg-blue-500 rounded-full animate-pulse" />
           </div>
@@ -54,12 +81,14 @@ const VersionUpdateNotification: React.FC<VersionUpdateNotificationProps> = ({  
             <div className="text-sm font-medium text-blue-700 dark:text-blue-300">
               {releaseInfo?.title || `Version ${latestVersion}`}
             </div>
-            <div className="text-xs text-blue-600 dark:text-blue-400">{t('version.updateAvailable')}</div>
+            <div className="text-xs text-blue-600 dark:text-blue-400">
+              {t('version.updateAvailable')}
+            </div>
           </div>
         </button>
       </div>
     </div>
   );
-}
+};
 
 export default VersionUpdateNotification;

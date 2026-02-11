@@ -33,7 +33,7 @@ export const languages: readonly Language[] = [
  * @returns Language object or undefined if not found
  */
 export const getLanguage = (value: string): Language | undefined => {
-  return languages.find(lang => lang.value === value);
+  return languages.find((lang) => lang.value === value);
 };
 
 /**
@@ -41,7 +41,7 @@ export const getLanguage = (value: string): Language | undefined => {
  * @returns Array of language codes
  */
 export const getLanguageValues = (): string[] => {
-  return languages.map(lang => lang.value);
+  return languages.map((lang) => lang.value);
 };
 
 /**
@@ -50,5 +50,5 @@ export const getLanguageValues = (): string[] => {
  * @returns True if language is supported
  */
 export const isLanguageSupported = (value: string): boolean => {
-  return languages.some(lang => lang.value === value);
+  return languages.some((lang) => lang.value === value);
 };

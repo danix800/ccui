@@ -6,7 +6,7 @@ interface TabNavigationProps {
   setActiveTab?: any;
 }
 
-const TabNavigation: React.FC<TabNavigationProps> = ({  activeTab, setActiveTab  }) => {
+const TabNavigation: React.FC<TabNavigationProps> = ({ activeTab, setActiveTab }) => {
   const { t } = useTranslation('settings');
 
   const tabs = [
@@ -19,7 +19,7 @@ const TabNavigation: React.FC<TabNavigationProps> = ({  activeTab, setActiveTab 
           <GitBranch className="w-4 h-4 inline mr-2" />
           {t('mainTabs.git')}
         </>
-      )
+      ),
     },
     {
       id: 'api',
@@ -28,15 +28,15 @@ const TabNavigation: React.FC<TabNavigationProps> = ({  activeTab, setActiveTab 
           <Key className="w-4 h-4 inline mr-2" />
           {t('mainTabs.apiTokens')}
         </>
-      )
+      ),
     },
-    { id: 'tasks', label: t('mainTabs.tasks') }
+    { id: 'tasks', label: t('mainTabs.tasks') },
   ];
 
   return (
     <div className="border-b border-border">
       <div className="flex px-4 md:px-6">
-        {tabs.map(tab => (
+        {tabs.map((tab) => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
@@ -52,6 +52,6 @@ const TabNavigation: React.FC<TabNavigationProps> = ({  activeTab, setActiveTab 
       </div>
     </div>
   );
-}
+};
 
 export default TabNavigation;

@@ -99,10 +99,10 @@ class McpServerAPI {
               env: server.env || {},
               url: server.url || '',
               headers: server.headers || {},
-              timeout: 30000
+              timeout: 30000,
             },
             created: new Date().toISOString(),
-            updated: new Date().toISOString()
+            updated: new Date().toISOString(),
           }));
           return servers;
         }
@@ -130,7 +130,10 @@ class McpServerAPI {
    * @param editingServer - Existing server being edited (null for new)
    * @returns Success status
    */
-  static async saveServer(serverData: McpServerData, editingServer: McpServer | null = null): Promise<boolean> {
+  static async saveServer(
+    serverData: McpServerData,
+    editingServer: McpServer | null = null
+  ): Promise<boolean> {
     try {
       if (editingServer) {
         // For editing, remove old server and add new one
@@ -149,8 +152,8 @@ class McpServerAPI {
           args: serverData.config?.args || [],
           url: serverData.config?.url,
           headers: serverData.config?.headers || {},
-          env: serverData.config?.env || {}
-        })
+          env: serverData.config?.env || {},
+        }),
       });
 
       if (response.ok) {
@@ -178,7 +181,12 @@ class McpServerAPI {
    * @param projectPath - Project path
    * @returns Success status
    */
-  static async saveServerFromJson(name: string, jsonConfig: string, scope: string, projectPath: string): Promise<boolean> {
+  static async saveServerFromJson(
+    name: string,
+    jsonConfig: string,
+    scope: string,
+    projectPath: string
+  ): Promise<boolean> {
     try {
       const response = await authenticatedFetch('/api/mcp/cli/add-json', {
         method: 'POST',
@@ -186,8 +194,8 @@ class McpServerAPI {
           name,
           jsonConfig,
           scope,
-          projectPath
-        })
+          projectPath,
+        }),
       });
 
       if (response.ok) {
@@ -217,7 +225,7 @@ class McpServerAPI {
     try {
       // Use Claude CLI to remove the server with proper scope
       const response = await authenticatedFetch(`/api/mcp/cli/remove/${serverId}?scope=${scope}`, {
-        method: 'DELETE'
+        method: 'DELETE',
       });
 
       if (response.ok) {

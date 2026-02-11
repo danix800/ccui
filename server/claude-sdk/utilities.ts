@@ -55,10 +55,7 @@ export class Pushable<T = any> implements AsyncIterable<T> {
  * Used to create project-specific storage directories without polluting user projects.
  */
 function getProjectHash(projectPath: string): string {
-  return crypto.createHash('sha256')
-    .update(projectPath)
-    .digest('hex')
-    .substring(0, 12);
+  return crypto.createHash('sha256').update(projectPath).digest('hex').substring(0, 12);
 }
 
 /**
@@ -84,8 +81,4 @@ function createRequestId(): string {
   return crypto.randomBytes(16).toString('hex');
 }
 
-export {
-  getProjectHash,
-  getProjectStoragePath,
-  createRequestId
-};
+export { getProjectHash, getProjectStoragePath, createRequestId };

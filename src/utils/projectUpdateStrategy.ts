@@ -71,8 +71,8 @@ export const isUpdateAdditive = (
   }
 
   // Find the selected project in both current and updated data
-  const currentSelectedProject = currentProjects?.find(p => p.name === selectedProject.name);
-  const updatedSelectedProject = updatedProjects?.find(p => p.name === selectedProject.name);
+  const currentSelectedProject = currentProjects?.find((p) => p.name === selectedProject.name);
+  const updatedSelectedProject = updatedProjects?.find((p) => p.name === selectedProject.name);
 
   if (!currentSelectedProject || !updatedSelectedProject) {
     // Project structure changed significantly, not purely additive
@@ -80,8 +80,12 @@ export const isUpdateAdditive = (
   }
 
   // Find the selected session in both current and updated project data
-  const currentSelectedSession = currentSelectedProject.sessions?.find(s => s.id === selectedSession.id);
-  const updatedSelectedSession = updatedSelectedProject.sessions?.find(s => s.id === selectedSession.id);
+  const currentSelectedSession = currentSelectedProject.sessions?.find(
+    (s) => s.id === selectedSession.id
+  );
+  const updatedSelectedSession = updatedSelectedProject.sessions?.find(
+    (s) => s.id === selectedSession.id
+  );
 
   if (!currentSelectedSession || !updatedSelectedSession) {
     // Selected session was deleted or significantly changed, not purely additive
@@ -114,8 +118,11 @@ export const hasActiveSession = (
   // Check for two types of active sessions:
   // 1. Existing sessions: selectedSession.id exists in activeSessions
   // 2. New sessions: temporary "new-session-*" identifiers in activeSessions (before real session ID is received)
-  return (selectedSession && activeSessions.has(selectedSession.id)) ||
-         (activeSessions.size > 0 && Array.from(activeSessions).some(id => id.startsWith('new-session-')));
+  return (
+    (selectedSession && activeSessions.has(selectedSession.id)) ||
+    (activeSessions.size > 0 &&
+      Array.from(activeSessions).some((id) => id.startsWith('new-session-')))
+  );
 };
 
 /**
@@ -126,7 +133,7 @@ export const hasActiveSession = (
 export const createUpdateStrategy = ({
   selectedProject,
   selectedSession,
-  activeSessions
+  activeSessions,
 }: UpdateStrategyOptions): UpdateStrategyMethods => {
   return {
     /**
@@ -142,12 +149,17 @@ export const createUpdateStrategy = ({
         return { shouldUpdate: true };
       }
 
-      const isAdditive = isUpdateAdditive(currentProjects, updatedProjects, selectedProject, selectedSession);
+      const isAdditive = isUpdateAdditive(
+        currentProjects,
+        updatedProjects,
+        selectedProject,
+        selectedSession
+      );
 
       if (!isAdditive) {
         return {
           shouldUpdate: false,
-          reason: 'Update would modify existing selected session/project'
+          reason: 'Update would modify existing selected session/project',
         };
       }
 
@@ -167,6 +179,6 @@ export const createUpdateStrategy = ({
      * @returns True if update is additive
      */
     isAdditive: (currentProjects: Project[], updatedProjects: Project[]): boolean =>
-      isUpdateAdditive(currentProjects, updatedProjects, selectedProject, selectedSession)
+      isUpdateAdditive(currentProjects, updatedProjects, selectedProject, selectedSession),
   };
 };

@@ -51,7 +51,7 @@ export const namespaceLabels: Record<string, string> = {
   builtin: 'Built-in Commands',
   project: 'Project Commands',
   user: 'User Commands',
-  other: 'Other Commands'
+  other: 'Other Commands',
 };
 
 /**
@@ -61,7 +61,7 @@ export const namespaceIcons: Record<string, string> = {
   builtin: '⚡',
   project: '📁',
   user: '👤',
-  other: '📝'
+  other: '📝',
 };
 
 /**
@@ -109,7 +109,7 @@ export const getOrderedNamespaces = (
     ? ['frequent', 'builtin', 'project', 'user', 'other']
     : ['builtin', 'project', 'user', 'other'];
 
-  return namespaceOrder.filter(ns => groupedCommands[ns]);
+  return namespaceOrder.filter((ns) => groupedCommands[ns]);
 };
 
 /**
@@ -126,14 +126,14 @@ export const createCommandsWithGlobalIndex = (
   let globalIndex = 0;
   const commandsWithIndex: CommandWithIndex[] = [];
 
-  orderedNamespaces.forEach(namespace => {
+  orderedNamespaces.forEach((namespace) => {
     const commands = groupedCommands[namespace];
     if (commands) {
-      commands.forEach(command => {
+      commands.forEach((command) => {
         commandsWithIndex.push({
           ...command,
           globalIndex: globalIndex++,
-          namespace
+          namespace,
         });
       });
     }
@@ -162,6 +162,6 @@ export const processCommands = (
     groupedCommands,
     orderedNamespaces,
     commandsWithIndex,
-    hasFrequentCommands
+    hasFrequentCommands,
   };
 };

@@ -40,7 +40,7 @@ export function parsePatch(patch: string): PatchParseResult {
 
   return {
     oldContent: oldLines.join('\n') || patch,
-    newContent: newLines.join('\n') || patch
+    newContent: newLines.join('\n') || patch,
   };
 }
 
@@ -56,10 +56,8 @@ export function isValidPatch(patch: any): boolean {
 
   // Check for unified diff markers
   const lines = patch.split('\n');
-  return lines.some(line =>
-    line.startsWith('@@') ||
-    line.startsWith('---') ||
-    line.startsWith('+++')
+  return lines.some(
+    (line) => line.startsWith('@@') || line.startsWith('---') || line.startsWith('+++')
   );
 }
 

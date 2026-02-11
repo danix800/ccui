@@ -40,7 +40,7 @@ function useJsonConfigValidator(): UseJsonConfigValidatorReturn {
   return {
     jsonValidationError,
     setJsonValidationError,
-    validateJsonConfig
+    validateJsonConfig,
   };
 }
 

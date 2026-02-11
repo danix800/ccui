@@ -32,20 +32,25 @@ export function handleClaudeOutput(latestMessage: WebSocketMessage, deps: Output
 
   const cleaned = String(latestMessage.data || '');
   if (cleaned.trim()) {
-    streamBufferRef.current += (streamBufferRef.current ? `\n${cleaned}` : cleaned);
+    streamBufferRef.current += streamBufferRef.current ? `\n${cleaned}` : cleaned;
     if (!streamTimerRef.current) {
       streamTimerRef.current = setTimeout(() => {
         const chunk = streamBufferRef.current;
         streamBufferRef.current = '';
         streamTimerRef.current = null;
         if (!chunk) return;
-        setChatMessages(prev => {
+        setChatMessages((prev) => {
           const updated = [...prev];
           const last = updated[updated.length - 1];
           if (last && last.type === 'assistant' && !last.isToolUse && last.isStreaming) {
             last.content = last.content ? `${last.content}\n${chunk}` : chunk;
           } else {
-            updated.push({ type: 'assistant', content: chunk, timestamp: new Date(), isStreaming: true });
+            updated.push({
+              type: 'assistant',
+              content: chunk,
+              timestamp: new Date(),
+              isStreaming: true,
+            });
           }
           return updated;
         });

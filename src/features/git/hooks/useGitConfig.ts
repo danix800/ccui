@@ -65,7 +65,7 @@ const useGitConfig = (): UseGitConfigReturn => {
       const response = await authenticatedFetch('/api/user/git-config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ gitName, gitEmail })
+        body: JSON.stringify({ gitName, gitEmail }),
       });
 
       if (!response.ok) {
@@ -83,7 +83,9 @@ const useGitConfig = (): UseGitConfigReturn => {
   };
 
   const isValid = (): boolean => {
-    return gitName.trim() !== '' && gitEmail.trim() !== '' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(gitEmail);
+    return (
+      gitName.trim() !== '' && gitEmail.trim() !== '' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(gitEmail)
+    );
   };
 
   return {
@@ -95,7 +97,7 @@ const useGitConfig = (): UseGitConfigReturn => {
     error,
     setError,
     saveGitConfig,
-    isValid
+    isValid,
   };
 };
 

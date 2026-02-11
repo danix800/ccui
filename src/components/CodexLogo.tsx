@@ -10,7 +10,7 @@ const CodexLogo: React.FC<CodexLogoProps> = ({ className = 'w-5 h-5' }) => {
 
   return (
     <img
-      src={isDarkMode ? "/icons/codex-white.svg" : "/icons/codex.svg"}
+      src={isDarkMode ? '/icons/codex-white.svg' : '/icons/codex.svg'}
       alt="Codex"
       className={className}
     />

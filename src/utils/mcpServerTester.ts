@@ -32,9 +32,12 @@ class McpServerTester {
    */
   static async testServer(serverId: string, scope: string = 'user'): Promise<TestResult> {
     try {
-      const response = await authenticatedFetch(`/api/mcp/servers/${serverId}/test?scope=${scope}`, {
-        method: 'POST'
-      });
+      const response = await authenticatedFetch(
+        `/api/mcp/servers/${serverId}/test?scope=${scope}`,
+        {
+          method: 'POST',
+        }
+      );
 
       if (response.ok) {
         const data = await response.json();
@@ -57,9 +60,12 @@ class McpServerTester {
    */
   static async discoverTools(serverId: string, scope: string = 'user'): Promise<ToolsResult> {
     try {
-      const response = await authenticatedFetch(`/api/mcp/servers/${serverId}/tools?scope=${scope}`, {
-        method: 'POST'
-      });
+      const response = await authenticatedFetch(
+        `/api/mcp/servers/${serverId}/tools?scope=${scope}`,
+        {
+          method: 'POST',
+        }
+      );
 
       if (response.ok) {
         const data = await response.json();
@@ -83,7 +89,7 @@ class McpServerTester {
     return {
       success: false,
       message,
-      details: []
+      details: [],
     };
   }
 
@@ -96,7 +102,7 @@ class McpServerTester {
       success: false,
       tools: [],
       resources: [],
-      prompts: []
+      prompts: [],
     };
   }
 }

@@ -39,7 +39,7 @@ export const useGithubTokens = (
       const response = await api.get('/settings/credentials?type=github_token');
       const data: TokensResponse = await response.json();
 
-      const activeTokens = (data.credentials || []).filter(t => t.is_active);
+      const activeTokens = (data.credentials || []).filter((t) => t.is_active);
       setAvailableTokens(activeTokens);
     } catch (error) {
       console.error('Error loading GitHub tokens:', error);
@@ -51,6 +51,6 @@ export const useGithubTokens = (
   return {
     availableTokens,
     loadingTokens,
-    loadGithubTokens
+    loadGithubTokens,
   };
 };

@@ -13,7 +13,7 @@ export const commonClaudeTools: readonly string[] = [
   'TodoWrite',
   'TodoRead',
   'WebFetch',
-  'WebSearch'
+  'WebSearch',
 ] as const;
 
 // Common shell commands for Cursor
@@ -29,5 +29,5 @@ export const commonCursorCommands: readonly string[] = [
   'Shell(npm install)',
   'Shell(npm run)',
   'Shell(python)',
-  'Shell(node)'
+  'Shell(node)',
 ] as const;

@@ -42,7 +42,7 @@ export const createProjectFilter = (currentAIMasterPath: string | null): Project
    * @returns Filtered projects list
    */
   const filterAIMasterProjects = (projectsList: Project[]): Project[] => {
-    return projectsList.filter(p => {
+    return projectsList.filter((p) => {
       const projectPath = p.path || p.fullPath || '';
       if (projectPath.includes(AI_MASTER_PATH_MARKER)) {
         // This is an AI Master project - only keep current server's AI Master
@@ -70,10 +70,9 @@ export const createProjectFilter = (currentAIMasterPath: string | null): Project
   const hasCurrentAIMaster = (projectsList: Project[]): boolean => {
     if (!currentAIMasterPath) return false;
 
-    return projectsList.some(p => {
+    return projectsList.some((p) => {
       const projectPath = p.path || p.fullPath || '';
-      return projectPath.includes(AI_MASTER_PATH_MARKER) &&
-             projectPath === currentAIMasterPath;
+      return projectPath.includes(AI_MASTER_PATH_MARKER) && projectPath === currentAIMasterPath;
     });
   };
 
@@ -91,7 +90,7 @@ export const createProjectFilter = (currentAIMasterPath: string | null): Project
       path: currentAIMasterPath,
       sessions: [],
       sessionMeta: { hasMore: false },
-      isVirtual: true  // Mark as virtual until first real session
+      isVirtual: true, // Mark as virtual until first real session
     };
   };
 
@@ -99,7 +98,7 @@ export const createProjectFilter = (currentAIMasterPath: string | null): Project
     filterAIMasterProjects,
     isAIMasterProject,
     hasCurrentAIMaster,
-    createVirtualAIMaster
+    createVirtualAIMaster,
   };
 };
 

@@ -19,7 +19,11 @@ export function formatCharCount(text: string = '', label: string = 'chars'): str
  * @param suffix - Suffix to add when truncated (default: "...")
  * @returns Truncated text
  */
-export function truncateText(text: string = '', maxLength: number = 100, suffix: string = '...'): string {
+export function truncateText(
+  text: string = '',
+  maxLength: number = 100,
+  suffix: string = '...'
+): string {
   if (text.length <= maxLength) {
     return text;
   }
@@ -65,7 +69,7 @@ export function pluralize(count: number, singular: string, plural: string | null
   if (count === 1) {
     return singular;
   }
-  return plural || (singular + 's');
+  return plural || singular + 's';
 }
 
 /**
@@ -96,5 +100,5 @@ export function cleanWhitespace(text: string = ''): string {
 export function extractWords(text: string = ''): string[] {
   return cleanWhitespace(text.toLowerCase())
     .split(/\W+/)
-    .filter(word => word.length > 0);
+    .filter((word) => word.length > 0);
 }

@@ -38,7 +38,7 @@ export function useKeyManagement({
   keyType,
   credentialType,
   onRefresh,
-  confirmDelete
+  confirmDelete,
 }: UseKeyManagementConfig): UseKeyManagementReturn {
   const [creating, setCreating] = useState<boolean>(false);
 
@@ -49,19 +49,21 @@ export function useKeyManagement({
 
     setCreating(true);
     try {
-      const endpoint = keyType === 'api-keys' ? '/api/settings/api-keys' : '/api/settings/credentials';
+      const endpoint =
+        keyType === 'api-keys' ? '/api/settings/api-keys' : '/api/settings/credentials';
 
-      const body = keyType === 'api-keys'
-        ? { keyName: keyData.name }
-        : {
-            credentialName: keyData.name,
-            credentialType: credentialType,
-            credentialValue: keyData.value
-          };
+      const body =
+        keyType === 'api-keys'
+          ? { keyName: keyData.name }
+          : {
+              credentialName: keyData.name,
+              credentialType: credentialType,
+              credentialValue: keyData.value,
+            };
 
       const res = await authenticatedFetch(endpoint, {
         method: 'POST',
-        body: JSON.stringify(body)
+        body: JSON.stringify(body),
       });
 
       const data: CreateKeyResponse = await res.json();
@@ -82,12 +84,13 @@ export function useKeyManagement({
     if (confirmDelete && !confirmDelete(confirmMessage)) return;
 
     try {
-      const endpoint = keyType === 'api-keys'
-        ? `/api/settings/api-keys/${keyId}`
-        : `/api/settings/credentials/${keyId}`;
+      const endpoint =
+        keyType === 'api-keys'
+          ? `/api/settings/api-keys/${keyId}`
+          : `/api/settings/credentials/${keyId}`;
 
       await authenticatedFetch(endpoint, {
-        method: 'DELETE'
+        method: 'DELETE',
       });
 
       onRefresh?.();
@@ -99,13 +102,14 @@ export function useKeyManagement({
 
   const toggleKey = async (keyId: string, isActive: boolean): Promise<void> => {
     try {
-      const endpoint = keyType === 'api-keys'
-        ? `/api/settings/api-keys/${keyId}/toggle`
-        : `/api/settings/credentials/${keyId}/toggle`;
+      const endpoint =
+        keyType === 'api-keys'
+          ? `/api/settings/api-keys/${keyId}/toggle`
+          : `/api/settings/credentials/${keyId}/toggle`;
 
       await authenticatedFetch(endpoint, {
         method: 'PATCH',
-        body: JSON.stringify({ isActive: !isActive })
+        body: JSON.stringify({ isActive: !isActive }),
       });
 
       onRefresh?.();
@@ -119,6 +123,6 @@ export function useKeyManagement({
     createKey,
     deleteKey,
     toggleKey,
-    creating
+    creating,
   };
 }

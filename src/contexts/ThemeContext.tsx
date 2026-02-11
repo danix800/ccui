@@ -45,7 +45,9 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
       localStorage.setItem('theme', 'dark');
 
       // Update iOS status bar style and theme color for dark mode
-      const statusBarMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+      const statusBarMeta = document.querySelector(
+        'meta[name="apple-mobile-web-app-status-bar-style"]'
+      );
       if (statusBarMeta) {
         statusBarMeta.setAttribute('content', 'black-translucent');
       }
@@ -59,7 +61,9 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
       localStorage.setItem('theme', 'light');
 
       // Update iOS status bar style and theme color for light mode
-      const statusBarMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+      const statusBarMeta = document.querySelector(
+        'meta[name="apple-mobile-web-app-status-bar-style"]'
+      );
       if (statusBarMeta) {
         statusBarMeta.setAttribute('content', 'default');
       }
@@ -89,7 +93,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
   }, []);
 
   const toggleDarkMode = (): void => {
-    setIsDarkMode(prev => !prev);
+    setIsDarkMode((prev) => !prev);
   };
 
   const value: ThemeContextType = {
@@ -97,9 +101,5 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
     toggleDarkMode,
   };
 
-  return (
-    <ThemeContext.Provider value={value}>
-      {children}
-    </ThemeContext.Provider>
-  );
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 };

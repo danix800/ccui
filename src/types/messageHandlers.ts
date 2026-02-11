@@ -27,7 +27,12 @@ export interface BaseMessage extends WebSocketMessage {
  * Claude message types
  */
 export interface ClaudeMessage extends BaseMessage {
-  type: 'claude-response' | 'claude-complete' | 'claude-error' | 'claude-permission-request' | 'claude-permission-response';
+  type:
+    | 'claude-response'
+    | 'claude-complete'
+    | 'claude-error'
+    | 'claude-permission-request'
+    | 'claude-permission-response';
   data?: {
     type?: string;
     content?: string;
@@ -53,7 +58,13 @@ export interface ClaudeMessage extends BaseMessage {
  * Cursor message types
  */
 export interface CursorMessage extends BaseMessage {
-  type: 'cursor-system' | 'cursor-user' | 'cursor-tool-use' | 'cursor-error' | 'cursor-result' | 'cursor-output';
+  type:
+    | 'cursor-system'
+    | 'cursor-user'
+    | 'cursor-tool-use'
+    | 'cursor-error'
+    | 'cursor-result'
+    | 'cursor-output';
   data?: {
     type?: string;
     subtype?: string;
@@ -175,7 +186,9 @@ export interface MessageHandlerDeps {
   setTokenBudget: (budget: TokenBudget) => void;
   setStreamingMessage: (message: string) => void;
   setStreamingThinking: (thinking: string) => void;
-  setPendingPermissionRequests: (updater: (prev: PermissionRequest[]) => PermissionRequest[]) => void;
+  setPendingPermissionRequests: (
+    updater: (prev: PermissionRequest[]) => PermissionRequest[]
+  ) => void;
   setShowPermissionBanner: (show: boolean) => void;
 
   // Current state
@@ -206,7 +219,10 @@ export interface MessageHandlerDeps {
   decodeHtmlEntities: (text: string) => string;
   safeJsonParse: (text: string) => any;
   loadSessionMessages: (sessionId: string, silent?: boolean) => Promise<void>;
-  loadCursorSessionMessages: (params: { projectPath: string; sessionId: string }, silent?: boolean) => Promise<void>;
+  loadCursorSessionMessages: (
+    params: { projectPath: string; sessionId: string },
+    silent?: boolean
+  ) => Promise<void>;
 
   // Scroll functions
   autoScrollToBottom: boolean;

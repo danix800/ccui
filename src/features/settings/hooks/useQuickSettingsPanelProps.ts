@@ -64,7 +64,7 @@ export function useQuickSettingsPanelProps({
   setEnableNotifications,
   notificationPermission,
   requestPermission,
-  isMobile
+  isMobile,
 }: UseQuickSettingsPanelPropsParams): UseQuickSettingsPanelPropsReturn {
   const quickSettingsPanelProps: QuickSettingsPanelProps = {
     isOpen: showQuickSettings,
@@ -83,7 +83,7 @@ export function useQuickSettingsPanelProps({
     onEnableNotificationsChange: setEnableNotifications,
     notificationPermission,
     onRequestNotificationPermission: requestPermission,
-    isMobile
+    isMobile,
   };
 
   return { quickSettingsPanelProps };

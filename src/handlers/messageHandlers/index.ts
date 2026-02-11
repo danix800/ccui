@@ -7,7 +7,11 @@ import { handleClaudeMessages } from './claudeMessageHandler';
 import { handleCursorMessages } from './cursorMessageHandler';
 import { handleCodexMessages } from './codexMessageHandler';
 import { handleSystemMessages } from './systemMessageHandler';
-import { WebSocketMessageType, MessageHandlerDeps, MessageRouter } from '../../types/messageHandlers';
+import {
+  WebSocketMessageType,
+  MessageHandlerDeps,
+  MessageRouter,
+} from '../../types/messageHandlers';
 
 /**
  * Creates a message handler with all required dependencies

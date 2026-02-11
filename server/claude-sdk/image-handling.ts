@@ -72,13 +72,15 @@ async function handleImages(
         source: {
           type: 'base64',
           media_type: mimeType,
-          data: base64Data
-        }
+          data: base64Data,
+        },
       });
     }
 
     // Command stays as-is, images are passed separately via content blocks
-    console.log(`Processed ${imagePaths.length} images: stored to ${imageDir}, passing ${imageContentBlocks.length} base64 blocks to SDK`);
+    console.log(
+      `Processed ${imagePaths.length} images: stored to ${imageDir}, passing ${imageContentBlocks.length} base64 blocks to SDK`
+    );
     return { modifiedCommand: command, imagePaths, imageDir, imageContentBlocks };
   } catch (error: any) {
     console.error('Error processing images for SDK:', error);
@@ -99,7 +101,4 @@ async function cleanupTempFiles(imagePaths?: string[], imageDir?: string | null)
   }
 }
 
-export {
-  handleImages,
-  cleanupTempFiles
-};
+export { handleImages, cleanupTempFiles };

@@ -57,7 +57,7 @@ export function useSessionActions({
   setIsLoading,
   setCanAbortSession,
   setPermissionMode,
-  setClaudeStatus
+  setClaudeStatus,
 }: UseSessionActionsProps): UseSessionActionsReturn {
   // Track processing state: notify parent when isLoading becomes true
   useEffect(() => {
@@ -78,7 +78,14 @@ export function useSessionActions({
         setCanAbortSession(true); // Assume processing sessions can be aborted
       }
     }
-  }, [currentSessionId, selectedSession?.id, processingSessions, isLoading, setIsLoading, setCanAbortSession]);
+  }, [
+    currentSessionId,
+    selectedSession?.id,
+    processingSessions,
+    isLoading,
+    setIsLoading,
+    setCanAbortSession,
+  ]);
 
   const handleNewSession = useCallback(() => {
     setChatMessages([]);
@@ -92,16 +99,17 @@ export function useSessionActions({
       sendMessage({
         type: 'abort-session',
         sessionId: currentSessionId,
-        provider: provider
+        provider: provider,
       });
     }
   }, [currentSessionId, canAbortSession, sendMessage, provider]);
 
   const handleModeSwitch = useCallback(() => {
     // Codex doesn't support plan mode
-    const modes = provider === 'codex'
-      ? ['default', 'acceptEdits', 'bypassPermissions']
-      : ['default', 'acceptEdits', 'bypassPermissions', 'plan'];
+    const modes =
+      provider === 'codex'
+        ? ['default', 'acceptEdits', 'bypassPermissions']
+        : ['default', 'acceptEdits', 'bypassPermissions', 'plan'];
     const currentIndex = modes.indexOf(permissionMode);
     const nextIndex = (currentIndex + 1) % modes.length;
     const newMode = modes[nextIndex];
@@ -119,18 +127,26 @@ export function useSessionActions({
       sendMessage({
         type: 'abort-session',
         sessionId,
-        provider
+        provider,
       });
       setCanAbortSession(false);
       setIsLoading(false);
       setClaudeStatus(null);
     }
-  }, [currentSessionId, selectedSession?.id, sendMessage, provider, setCanAbortSession, setIsLoading, setClaudeStatus]);
+  }, [
+    currentSessionId,
+    selectedSession?.id,
+    sendMessage,
+    provider,
+    setCanAbortSession,
+    setIsLoading,
+    setClaudeStatus,
+  ]);
 
   return {
     handleNewSession,
     handleAbortSession,
     handleModeSwitch,
-    handleEndSession
+    handleEndSession,
   };
 }

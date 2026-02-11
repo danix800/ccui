@@ -21,7 +21,9 @@ router.post('/discard', async (req: Request, res: Response) => {
     await validateGitRepository(projectPath);
 
     // Check file status to determine correct discard command
-    const { stdout: statusOutput } = await execAsync(`git status --porcelain "${file}"`, { cwd: projectPath });
+    const { stdout: statusOutput } = await execAsync(`git status --porcelain "${file}"`, {
+      cwd: projectPath,
+    });
 
     if (!statusOutput.trim()) {
       return res.status(400).json({ error: 'No changes to discard for this file' });
@@ -70,7 +72,9 @@ router.post('/delete-untracked', async (req: Request, res: Response) => {
     await validateGitRepository(projectPath);
 
     // Check if file is actually untracked
-    const { stdout: statusOutput } = await execAsync(`git status --porcelain "${file}"`, { cwd: projectPath });
+    const { stdout: statusOutput } = await execAsync(`git status --porcelain "${file}"`, {
+      cwd: projectPath,
+    });
 
     if (!statusOutput.trim()) {
       return res.status(400).json({ error: 'File is not untracked or does not exist' });
@@ -79,7 +83,9 @@ router.post('/delete-untracked', async (req: Request, res: Response) => {
     const status = statusOutput.substring(0, 2);
 
     if (status !== '??') {
-      return res.status(400).json({ error: 'File is not untracked. Use discard for tracked files.' });
+      return res
+        .status(400)
+        .json({ error: 'File is not untracked. Use discard for tracked files.' });
     }
 
     // Delete the untracked file or directory

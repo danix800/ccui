@@ -13,11 +13,11 @@ import { WebSocketServer } from 'ws';
 
 // Re-export connection management utilities
 export {
-    detectSessionStatus,
-    getActiveSessions,
-    broadcastSessionStatus,
-    WebSocketWriter,
-    createWebSocketServer as createWebSocketServerBase
+  detectSessionStatus,
+  getActiveSessions,
+  broadcastSessionStatus,
+  WebSocketWriter,
+  createWebSocketServer as createWebSocketServerBase,
 } from './ws-connection-manager.js';
 
 // Re-export chat handler
@@ -37,5 +37,5 @@ import { handleShellConnection } from './ws-shell-handler.js';
  * @returns The configured WebSocket server
  */
 export function createWebSocketServer(server: HttpServer): WebSocketServer {
-    return createWebSocketServerBase(server, handleChatConnection, handleShellConnection);
+  return createWebSocketServerBase(server, handleChatConnection, handleShellConnection);
 }

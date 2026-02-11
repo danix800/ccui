@@ -9,13 +9,16 @@ import './i18n/config.js';
 
 // Clean up stale service workers on app load to prevent caching issues after builds
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.getRegistrations().then((registrations: readonly ServiceWorkerRegistration[]) => {
-    registrations.forEach((registration: ServiceWorkerRegistration) => {
-      registration.unregister();
+  navigator.serviceWorker
+    .getRegistrations()
+    .then((registrations: readonly ServiceWorkerRegistration[]) => {
+      registrations.forEach((registration: ServiceWorkerRegistration) => {
+        registration.unregister();
+      });
+    })
+    .catch((err: Error) => {
+      console.warn('Failed to unregister service workers:', err);
     });
-  }).catch((err: Error) => {
-    console.warn('Failed to unregister service workers:', err);
-  });
 }
 
 // Safely get root element with proper type assertion

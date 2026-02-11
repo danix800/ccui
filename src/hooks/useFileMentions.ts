@@ -58,10 +58,13 @@ export function useFileMentions(input: string, cursorPosition: number): UseFileM
         setShowFileDropdown(true);
 
         // Filter files based on the text after @
-        const filtered = fileList.filter(file =>
-          file.name.toLowerCase().includes(textAfterAt.toLowerCase()) ||
-          file.path.toLowerCase().includes(textAfterAt.toLowerCase())
-        ).slice(0, 10); // Limit to 10 results
+        const filtered = fileList
+          .filter(
+            (file) =>
+              file.name.toLowerCase().includes(textAfterAt.toLowerCase()) ||
+              file.path.toLowerCase().includes(textAfterAt.toLowerCase())
+          )
+          .slice(0, 10); // Limit to 10 results
 
         setFilteredFiles(filtered);
         setSelectedFileIndex(-1);
@@ -77,7 +80,7 @@ export function useFileMentions(input: string, cursorPosition: number): UseFileM
 
   const activeFileMentions = useMemo<string[]>(() => {
     if (!input || fileMentions.length === 0) return [];
-    return fileMentions.filter(path => input.includes(path));
+    return fileMentions.filter((path) => input.includes(path));
   }, [fileMentions, input]);
 
   const sortedFileMentions = useMemo<string[]>(() => {
@@ -92,7 +95,10 @@ export function useFileMentions(input: string, cursorPosition: number): UseFileM
     return new RegExp(`(${pattern})`, 'g');
   }, [sortedFileMentions]);
 
-  const fileMentionSet = useMemo<Set<string>>(() => new Set(sortedFileMentions), [sortedFileMentions]);
+  const fileMentionSet = useMemo<Set<string>>(
+    () => new Set(sortedFileMentions),
+    [sortedFileMentions]
+  );
 
   return {
     // State
@@ -115,6 +121,6 @@ export function useFileMentions(input: string, cursorPosition: number): UseFileM
     setFileMentions,
     setFilteredFiles,
     setSelectedFileIndex,
-    setAtSymbolPosition
+    setAtSymbolPosition,
   };
 }

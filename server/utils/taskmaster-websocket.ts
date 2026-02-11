@@ -51,27 +51,27 @@ export function broadcastTaskMasterProjectUpdate(
   projectName: string,
   taskMasterData: any
 ): void {
-    if (!wss || !projectName) {
-        console.warn('TaskMaster WebSocket broadcast: Missing wss or projectName');
-        return;
+  if (!wss || !projectName) {
+    console.warn('TaskMaster WebSocket broadcast: Missing wss or projectName');
+    return;
+  }
+
+  const message: TaskMasterProjectUpdateMessage = {
+    type: 'taskmaster-project-updated',
+    projectName,
+    taskMasterData,
+    timestamp: new Date().toISOString(),
+  };
+
+  wss.clients.forEach((client) => {
+    if (client.readyState === WebSocket.OPEN) {
+      try {
+        client.send(JSON.stringify(message));
+      } catch (error) {
+        console.error('Error sending TaskMaster project update:', error);
+      }
     }
-
-    const message: TaskMasterProjectUpdateMessage = {
-        type: 'taskmaster-project-updated',
-        projectName,
-        taskMasterData,
-        timestamp: new Date().toISOString()
-    };
-
-    wss.clients.forEach((client) => {
-        if (client.readyState === WebSocket.OPEN) {
-            try {
-                client.send(JSON.stringify(message));
-            } catch (error) {
-                console.error('Error sending TaskMaster project update:', error);
-            }
-        }
-    });
+  });
 }
 
 /**
@@ -85,27 +85,27 @@ export function broadcastTaskMasterTasksUpdate(
   projectName: string,
   tasksData: any
 ): void {
-    if (!wss || !projectName) {
-        console.warn('TaskMaster WebSocket broadcast: Missing wss or projectName');
-        return;
+  if (!wss || !projectName) {
+    console.warn('TaskMaster WebSocket broadcast: Missing wss or projectName');
+    return;
+  }
+
+  const message: TaskMasterTasksUpdateMessage = {
+    type: 'taskmaster-tasks-updated',
+    projectName,
+    tasksData,
+    timestamp: new Date().toISOString(),
+  };
+
+  wss.clients.forEach((client) => {
+    if (client.readyState === WebSocket.OPEN) {
+      try {
+        client.send(JSON.stringify(message));
+      } catch (error) {
+        console.error('Error sending TaskMaster tasks update:', error);
+      }
     }
-
-    const message: TaskMasterTasksUpdateMessage = {
-        type: 'taskmaster-tasks-updated',
-        projectName,
-        tasksData,
-        timestamp: new Date().toISOString()
-    };
-
-    wss.clients.forEach((client) => {
-        if (client.readyState === WebSocket.OPEN) {
-            try {
-                client.send(JSON.stringify(message));
-            } catch (error) {
-                console.error('Error sending TaskMaster tasks update:', error);
-            }
-        }
-    });
+  });
 }
 
 /**
@@ -113,30 +113,27 @@ export function broadcastTaskMasterTasksUpdate(
  * @param wss - WebSocket server instance
  * @param mcpStatus - Updated MCP server status
  */
-export function broadcastMCPStatusChange(
-  wss: WebSocketServer,
-  mcpStatus: any
-): void {
-    if (!wss) {
-        console.warn('TaskMaster WebSocket broadcast: Missing wss');
-        return;
+export function broadcastMCPStatusChange(wss: WebSocketServer, mcpStatus: any): void {
+  if (!wss) {
+    console.warn('TaskMaster WebSocket broadcast: Missing wss');
+    return;
+  }
+
+  const message: MCPStatusChangeMessage = {
+    type: 'taskmaster-mcp-status-changed',
+    mcpStatus,
+    timestamp: new Date().toISOString(),
+  };
+
+  wss.clients.forEach((client) => {
+    if (client.readyState === WebSocket.OPEN) {
+      try {
+        client.send(JSON.stringify(message));
+      } catch (error) {
+        console.error('Error sending TaskMaster MCP status update:', error);
+      }
     }
-
-    const message: MCPStatusChangeMessage = {
-        type: 'taskmaster-mcp-status-changed',
-        mcpStatus,
-        timestamp: new Date().toISOString()
-    };
-
-    wss.clients.forEach((client) => {
-        if (client.readyState === WebSocket.OPEN) {
-            try {
-                client.send(JSON.stringify(message));
-            } catch (error) {
-                console.error('Error sending TaskMaster MCP status update:', error);
-            }
-        }
-    });
+  });
 }
 
 /**
@@ -150,25 +147,25 @@ export function broadcastTaskMasterUpdate(
   updateType: string,
   data: any = {}
 ): void {
-    if (!wss || !updateType) {
-        console.warn('TaskMaster WebSocket broadcast: Missing wss or updateType');
-        return;
+  if (!wss || !updateType) {
+    console.warn('TaskMaster WebSocket broadcast: Missing wss or updateType');
+    return;
+  }
+
+  const message: TaskMasterUpdateMessage = {
+    type: 'taskmaster-update',
+    updateType,
+    data,
+    timestamp: new Date().toISOString(),
+  };
+
+  wss.clients.forEach((client) => {
+    if (client.readyState === WebSocket.OPEN) {
+      try {
+        client.send(JSON.stringify(message));
+      } catch (error) {
+        console.error('Error sending TaskMaster update:', error);
+      }
     }
-
-    const message: TaskMasterUpdateMessage = {
-        type: 'taskmaster-update',
-        updateType,
-        data,
-        timestamp: new Date().toISOString()
-    };
-
-    wss.clients.forEach((client) => {
-        if (client.readyState === WebSocket.OPEN) {
-            try {
-                client.send(JSON.stringify(message));
-            } catch (error) {
-                console.error('Error sending TaskMaster update:', error);
-            }
-        }
-    });
+  });
 }

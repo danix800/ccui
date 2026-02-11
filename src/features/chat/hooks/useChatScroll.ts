@@ -73,7 +73,7 @@ export function useChatScroll({
   chatMessages,
   autoScrollToBottom,
   isUserScrolledUp,
-  isLoadingSessionRef
+  isLoadingSessionRef,
 }: ChatScrollParams) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const isLoadingMoreRef = useRef<boolean>(false);
@@ -106,152 +106,174 @@ export function useChatScroll({
     return scrollHeight - scrollTop - clientHeight < 50;
   }, []);
 
-  const loadOlderMessages = useCallback(async (container: HTMLDivElement): Promise<boolean> => {
-    if (!container || isLoadingMoreRef.current || isLoadingMoreMessages) return false;
-    if (!hasMoreMessages || !selectedSession || !selectedProject) return false;
+  const loadOlderMessages = useCallback(
+    async (container: HTMLDivElement): Promise<boolean> => {
+      if (!container || isLoadingMoreRef.current || isLoadingMoreMessages) return false;
+      if (!hasMoreMessages || !selectedSession || !selectedProject) return false;
 
-    const sessionProvider = selectedSession.__provider || 'claude';
-    if (sessionProvider === 'cursor') return false;
+      const sessionProvider = selectedSession.__provider || 'claude';
+      if (sessionProvider === 'cursor') return false;
 
-    // Capture target session ID to prevent stale updates
-    const targetSessionId = selectedSession.id;
+      // Capture target session ID to prevent stale updates
+      const targetSessionId = selectedSession.id;
 
-    isLoadingMoreRef.current = true;
-    const previousScrollHeight = container.scrollHeight;
-    const previousScrollTop = container.scrollTop;
+      isLoadingMoreRef.current = true;
+      const previousScrollHeight = container.scrollHeight;
+      const previousScrollTop = container.scrollTop;
 
-    try {
-      const moreMessages = await loadSessionMessages(
-        selectedProject.name,
-        selectedSession.id,
-        true,
-        sessionProvider
-      );
+      try {
+        const moreMessages = await loadSessionMessages(
+          selectedProject.name,
+          selectedSession.id,
+          true,
+          sessionProvider
+        );
 
-      // Verify session hasn't changed during async load
-      if (loadingTargetSessionIdRef.current !== null && loadingTargetSessionIdRef.current !== targetSessionId) {
-        console.log('[INFO] Session changed during older messages load, discarding stale results');
-        return false;
+        // Verify session hasn't changed during async load
+        if (
+          loadingTargetSessionIdRef.current !== null &&
+          loadingTargetSessionIdRef.current !== targetSessionId
+        ) {
+          console.log(
+            '[INFO] Session changed during older messages load, discarding stale results'
+          );
+          return false;
+        }
+
+        if (moreMessages.length > 0) {
+          pendingScrollRestoreRef.current = {
+            height: previousScrollHeight,
+            top: previousScrollTop,
+          };
+          // Prepend new messages to the existing ones
+          setSessionMessages((prev) => [...moreMessages, ...prev]);
+        }
+        return true;
+      } finally {
+        isLoadingMoreRef.current = false;
       }
-
-      if (moreMessages.length > 0) {
-        pendingScrollRestoreRef.current = {
-          height: previousScrollHeight,
-          top: previousScrollTop
-        };
-        // Prepend new messages to the existing ones
-        setSessionMessages(prev => [...moreMessages, ...prev]);
-      }
-      return true;
-    } finally {
-      isLoadingMoreRef.current = false;
-    }
-  }, [hasMoreMessages, isLoadingMoreMessages, selectedSession, selectedProject, loadSessionMessages, setSessionMessages]);
+    },
+    [
+      hasMoreMessages,
+      isLoadingMoreMessages,
+      selectedSession,
+      selectedProject,
+      loadSessionMessages,
+      setSessionMessages,
+    ]
+  );
 
   // Navigate through user messages (Cmd+U for backward, Cmd+Shift+U for forward)
-  const navigateUserMessages = useCallback(async (direction: 'backward' | 'forward' = 'backward') => {
-    if (!scrollContainerRef.current) return;
+  const navigateUserMessages = useCallback(
+    async (direction: 'backward' | 'forward' = 'backward') => {
+      if (!scrollContainerRef.current) return;
 
-    // Find all message elements with user role
-    let messageElements = scrollContainerRef.current.querySelectorAll('[data-role="user"]') as NodeListOf<HTMLElement>;
+      // Find all message elements with user role
+      let messageElements = scrollContainerRef.current.querySelectorAll(
+        '[data-role="user"]'
+      ) as NodeListOf<HTMLElement>;
 
-    // If no user messages found and there are more messages to load, load them first
-    if (messageElements.length === 0 && hasMoreMessages) {
-      let loaded = false;
-      try {
-        loaded = await loadOlderMessages(scrollContainerRef.current);
-      } catch (err) {
-        console.error('Failed to load older messages:', err);
-      }
-
-      if (loaded) {
-        // Wait a bit for DOM to update, then try again
-        continueAfterLoadRef.current = true;
-        setTimeout(() => navigateUserMessages(direction), 300);
-        return;
-      }
-    }
-
-    // Re-query after potential load
-    messageElements = scrollContainerRef.current.querySelectorAll('[data-role="user"]') as NodeListOf<HTMLElement>;
-    if (messageElements.length === 0) return;
-
-    // Calculate new index based on direction
-    const currentIndex = currentUserMessageIndexRef.current;
-    const isFirstNavigation = currentIndex === -1 && !continueAfterLoadRef.current;
-
-    let newIndex: number;
-    if (isFirstNavigation) {
-      // First time navigation - find the user message closest to current scroll position
-      const container = scrollContainerRef.current;
-      const containerRect = container.getBoundingClientRect();
-      const viewportTop = containerRect.top;
-
-      if (direction === 'backward') {
-        // Find the last user message that is above or at the viewport top
-        newIndex = messageElements.length - 1; // Default to most recent
-        for (let i = messageElements.length - 1; i >= 0; i--) {
-          const msgRect = messageElements[i].getBoundingClientRect();
-          // If this message is above the viewport top (or near it), use it as starting point
-          if (msgRect.top < viewportTop + 50) {
-            newIndex = i;
-            break;
-          }
+      // If no user messages found and there are more messages to load, load them first
+      if (messageElements.length === 0 && hasMoreMessages) {
+        let loaded = false;
+        try {
+          loaded = await loadOlderMessages(scrollContainerRef.current);
+        } catch (err) {
+          console.error('Failed to load older messages:', err);
         }
-      } else {
-        // Forward: start from first message
-        newIndex = 0;
-      }
-    } else if (continueAfterLoadRef.current) {
-      // Continuing after loading more messages - go to first user message (oldest in new batch)
-      continueAfterLoadRef.current = false;
-      newIndex = 0; // After prepending, index 0 is now the oldest loaded user message
-    } else {
-      if (direction === 'backward') {
-        // Go to previous (older) message
-        newIndex = currentIndex - 1;
 
-        // If we reached the beginning but there are more messages to load
-        if (newIndex < 0 && hasMoreMessages) {
-          const loaded = await loadOlderMessages(scrollContainerRef.current);
-          if (loaded) {
-            // Mark that we're continuing after load, then retry
-            currentUserMessageIndexRef.current = -1;
-            continueAfterLoadRef.current = true;
-            setTimeout(() => navigateUserMessages(direction), 300);
-            return;
+        if (loaded) {
+          // Wait a bit for DOM to update, then try again
+          continueAfterLoadRef.current = true;
+          setTimeout(() => navigateUserMessages(direction), 300);
+          return;
+        }
+      }
+
+      // Re-query after potential load
+      messageElements = scrollContainerRef.current.querySelectorAll(
+        '[data-role="user"]'
+      ) as NodeListOf<HTMLElement>;
+      if (messageElements.length === 0) return;
+
+      // Calculate new index based on direction
+      const currentIndex = currentUserMessageIndexRef.current;
+      const isFirstNavigation = currentIndex === -1 && !continueAfterLoadRef.current;
+
+      let newIndex: number;
+      if (isFirstNavigation) {
+        // First time navigation - find the user message closest to current scroll position
+        const container = scrollContainerRef.current;
+        const containerRect = container.getBoundingClientRect();
+        const viewportTop = containerRect.top;
+
+        if (direction === 'backward') {
+          // Find the last user message that is above or at the viewport top
+          newIndex = messageElements.length - 1; // Default to most recent
+          for (let i = messageElements.length - 1; i >= 0; i--) {
+            const msgRect = messageElements[i].getBoundingClientRect();
+            // If this message is above the viewport top (or near it), use it as starting point
+            if (msgRect.top < viewportTop + 50) {
+              newIndex = i;
+              break;
+            }
           }
-          // No more messages available, stay at first message
-          newIndex = 0;
-        } else if (newIndex < 0) {
-          // No more messages, stay at first
+        } else {
+          // Forward: start from first message
           newIndex = 0;
         }
+      } else if (continueAfterLoadRef.current) {
+        // Continuing after loading more messages - go to first user message (oldest in new batch)
+        continueAfterLoadRef.current = false;
+        newIndex = 0; // After prepending, index 0 is now the oldest loaded user message
       } else {
-        // Go to next (newer) message
-        newIndex = currentIndex + 1;
-        if (newIndex >= messageElements.length) {
-          // Reached the end, stay at last message
-          newIndex = messageElements.length - 1;
+        if (direction === 'backward') {
+          // Go to previous (older) message
+          newIndex = currentIndex - 1;
+
+          // If we reached the beginning but there are more messages to load
+          if (newIndex < 0 && hasMoreMessages) {
+            const loaded = await loadOlderMessages(scrollContainerRef.current);
+            if (loaded) {
+              // Mark that we're continuing after load, then retry
+              currentUserMessageIndexRef.current = -1;
+              continueAfterLoadRef.current = true;
+              setTimeout(() => navigateUserMessages(direction), 300);
+              return;
+            }
+            // No more messages available, stay at first message
+            newIndex = 0;
+          } else if (newIndex < 0) {
+            // No more messages, stay at first
+            newIndex = 0;
+          }
+        } else {
+          // Go to next (newer) message
+          newIndex = currentIndex + 1;
+          if (newIndex >= messageElements.length) {
+            // Reached the end, stay at last message
+            newIndex = messageElements.length - 1;
+          }
         }
       }
-    }
 
-    // Update the index (using ref, no re-render)
-    currentUserMessageIndexRef.current = newIndex;
+      // Update the index (using ref, no re-render)
+      currentUserMessageIndexRef.current = newIndex;
 
-    // Scroll to the target message
-    const targetMessage = messageElements[newIndex];
-    if (targetMessage) {
-      // Set flag to prevent scroll handler from loading more messages during navigation
-      isNavigatingRef.current = true;
-      targetMessage.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      // Reset flag after scroll animation completes
-      setTimeout(() => {
-        isNavigatingRef.current = false;
-      }, 500);
-    }
-  }, [hasMoreMessages, loadOlderMessages]);
+      // Scroll to the target message
+      const targetMessage = messageElements[newIndex];
+      if (targetMessage) {
+        // Set flag to prevent scroll handler from loading more messages during navigation
+        isNavigatingRef.current = true;
+        targetMessage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        // Reset flag after scroll animation completes
+        setTimeout(() => {
+          isNavigatingRef.current = false;
+        }, 500);
+      }
+    },
+    [hasMoreMessages, loadOlderMessages]
+  );
 
   // Handle scroll events to detect when user manually scrolls up and load more messages
   const handleScroll = useCallback(async () => {
@@ -297,7 +319,7 @@ export function useChatScroll({
       const container = scrollContainerRef.current;
       scrollPositionRef.current = {
         height: container.scrollHeight,
-        top: container.scrollTop
+        top: container.scrollTop,
       };
     }
   });
@@ -338,7 +360,14 @@ export function useChatScroll({
         // After scrolling, the scroll event handler will naturally set isUserScrolledUp based on position
       }, 200); // Delay to ensure full rendering
     }
-  }, [selectedSession?.id, selectedProject?.name, chatMessages.length, isLoadingSessionRef, setIsUserScrolledUp, scrollToBottom]);
+  }, [
+    selectedSession?.id,
+    selectedProject?.name,
+    chatMessages.length,
+    isLoadingSessionRef,
+    setIsUserScrolledUp,
+    scrollToBottom,
+  ]);
 
   // Add scroll event listener to detect user scrolling
   useEffect(() => {
@@ -377,7 +406,7 @@ export function useChatScroll({
     navigateUserMessages,
     handleScroll,
     loadingTargetSessionIdRef,
-    scrollPositionRef
+    scrollPositionRef,
   };
 }
 
@@ -388,7 +417,7 @@ export function useChatScroll({
 export function useTextareaEffects({
   textareaRef,
   input,
-  setIsTextareaExpanded
+  setIsTextareaExpanded,
 }: TextareaEffectsParams) {
   // Initial textarea setup - set to 2 rows height
   useEffect(() => {

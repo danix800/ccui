@@ -22,13 +22,19 @@ interface InteractivePromptHandlerDeps {
   setChatMessages: React.Dispatch<React.SetStateAction<Message[]>>;
 }
 
-export function handleClaudeInteractivePrompt(latestMessage: WebSocketMessage, deps: InteractivePromptHandlerDeps): void {
+export function handleClaudeInteractivePrompt(
+  latestMessage: WebSocketMessage,
+  deps: InteractivePromptHandlerDeps
+): void {
   const { setChatMessages } = deps;
 
-  setChatMessages(prev => [...prev, {
-    type: 'assistant',
-    content: latestMessage.data || '',
-    timestamp: new Date(),
-    isInteractivePrompt: true
-  }]);
+  setChatMessages((prev) => [
+    ...prev,
+    {
+      type: 'assistant',
+      content: latestMessage.data || '',
+      timestamp: new Date(),
+      isInteractivePrompt: true,
+    },
+  ]);
 }

@@ -11,15 +11,15 @@ interface NavigationButtonsProps {
   stepsLength?: any;
 }
 
-const NavigationButtons: React.FC<NavigationButtonsProps> = ({  
+const NavigationButtons: React.FC<NavigationButtonsProps> = ({
   currentStep,
   stepsLength,
   isStepValid,
   isSubmitting,
   onPrevStep,
   onNextStep,
-  onFinish
-  }) => {
+  onFinish,
+}) => {
   return (
     <div className="flex items-center justify-between mt-8 pt-6 border-t border-border">
       <button

@@ -18,10 +18,10 @@ const router = express.Router();
  * Get steps for a specific task (placeholder)
  */
 router.get('/:projectName/:taskId', async (req: Request, res: Response): Promise<void> => {
-    res.status(501).json({
-        error: 'Not implemented',
-        message: 'Step management functionality is not yet implemented'
-    });
+  res.status(501).json({
+    error: 'Not implemented',
+    message: 'Step management functionality is not yet implemented',
+  });
 });
 
 /**
@@ -29,10 +29,10 @@ router.get('/:projectName/:taskId', async (req: Request, res: Response): Promise
  * Add a new step to a task (placeholder)
  */
 router.post('/:projectName/:taskId', async (req: Request, res: Response): Promise<void> => {
-    res.status(501).json({
-        error: 'Not implemented',
-        message: 'Step management functionality is not yet implemented'
-    });
+  res.status(501).json({
+    error: 'Not implemented',
+    message: 'Step management functionality is not yet implemented',
+  });
 });
 
 /**
@@ -40,21 +40,24 @@ router.post('/:projectName/:taskId', async (req: Request, res: Response): Promis
  * Update a specific step (placeholder)
  */
 router.put('/:projectName/:taskId/:stepId', async (req: Request, res: Response): Promise<void> => {
-    res.status(501).json({
-        error: 'Not implemented',
-        message: 'Step management functionality is not yet implemented'
-    });
+  res.status(501).json({
+    error: 'Not implemented',
+    message: 'Step management functionality is not yet implemented',
+  });
 });
 
 /**
  * DELETE /api/taskmaster/steps/:projectName/:taskId/:stepId
  * Delete a specific step (placeholder)
  */
-router.delete('/:projectName/:taskId/:stepId', async (req: Request, res: Response): Promise<void> => {
+router.delete(
+  '/:projectName/:taskId/:stepId',
+  async (req: Request, res: Response): Promise<void> => {
     res.status(501).json({
-        error: 'Not implemented',
-        message: 'Step management functionality is not yet implemented'
+      error: 'Not implemented',
+      message: 'Step management functionality is not yet implemented',
     });
-});
+  }
+);
 
 export default router;

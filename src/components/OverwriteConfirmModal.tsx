@@ -8,7 +8,12 @@ interface OverwriteConfirmModalProps {
   show?: boolean;
 }
 
-const OverwriteConfirmModal: React.FC<OverwriteConfirmModalProps> = ({  show, fileName, onCancel, onConfirm  }: OverwriteConfirmModalProps)  => {
+const OverwriteConfirmModal: React.FC<OverwriteConfirmModalProps> = ({
+  show,
+  fileName,
+  onCancel,
+  onConfirm,
+}: OverwriteConfirmModalProps) => {
   if (!show) return null;
 
   return (
@@ -26,8 +31,9 @@ const OverwriteConfirmModal: React.FC<OverwriteConfirmModalProps> = ({  show, fi
           </div>
 
           <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
-            A PRD file named "{fileName.endsWith('.txt') || fileName.endsWith('.md') ? fileName : `${fileName}.txt`}" already exists.
-            Do you want to overwrite it with the current content?
+            A PRD file named "
+            {fileName.endsWith('.txt') || fileName.endsWith('.md') ? fileName : `${fileName}.txt`}"
+            already exists. Do you want to overwrite it with the current content?
           </p>
 
           <div className="flex justify-end space-x-3">

@@ -55,26 +55,29 @@ export function formatUsageLimitText(text: any): string {
       }
       return String(text);
     }
-    return text.replace(/Claude AI usage limit reached\|(\d{10,13})/g, (match: string, ts: string) => {
-      let timestampMs = parseInt(ts, 10);
-      if (!Number.isFinite(timestampMs)) return match;
-      if (timestampMs < 1e12) timestampMs *= 1000; // seconds → ms
-      const reset = new Date(timestampMs);
+    return text.replace(
+      /Claude AI usage limit reached\|(\d{10,13})/g,
+      (match: string, ts: string) => {
+        let timestampMs = parseInt(ts, 10);
+        if (!Number.isFinite(timestampMs)) return match;
+        if (timestampMs < 1e12) timestampMs *= 1000; // seconds → ms
+        const reset = new Date(timestampMs);
 
-      // Time HH:mm in local time
-      const timeStr = new Intl.DateTimeFormat(undefined, {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false
-      }).format(reset);
+        // Time HH:mm in local time
+        const timeStr = new Intl.DateTimeFormat(undefined, {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+        }).format(reset);
 
-      // Get user's local timezone abbreviation
-      const formatter = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' });
-      const parts = formatter.formatToParts(reset);
-      const tz = parts.find(p => p.type === 'timeZoneName')?.value || '';
+        // Get user's local timezone abbreviation
+        const formatter = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' });
+        const parts = formatter.formatToParts(reset);
+        const tz = parts.find((p) => p.type === 'timeZoneName')?.value || '';
 
-      return `Claude AI usage limit reached. Resets at ${timeStr} ${tz}`;
-    });
+        return `Claude AI usage limit reached. Resets at ${timeStr} ${tz}`;
+      }
+    );
   } catch {
     return text;
   }
@@ -91,7 +94,7 @@ export function getClaudeSettings(): ClaudeSettings {
       allowedTools: [],
       disallowedTools: [],
       skipPermissions: false,
-      projectSortOrder: 'name'
+      projectSortOrder: 'name',
     };
   }
 
@@ -102,14 +105,14 @@ export function getClaudeSettings(): ClaudeSettings {
       allowedTools: Array.isArray(parsed.allowedTools) ? parsed.allowedTools : [],
       disallowedTools: Array.isArray(parsed.disallowedTools) ? parsed.disallowedTools : [],
       skipPermissions: Boolean(parsed.skipPermissions),
-      projectSortOrder: parsed.projectSortOrder || 'name'
+      projectSortOrder: parsed.projectSortOrder || 'name',
     };
   } catch {
     return {
       allowedTools: [],
       disallowedTools: [],
       skipPermissions: false,
-      projectSortOrder: 'name'
+      projectSortOrder: 'name',
     };
   }
 }
@@ -166,7 +169,7 @@ export function getClaudePermissionSuggestion(
     /not\s+allowed/i,
     /user\s+(cancelled|canceled|refused)/i,
   ];
-  const isPermissionError = permissionErrorPatterns.some(pattern => pattern.test(errorContent));
+  const isPermissionError = permissionErrorPatterns.some((pattern) => pattern.test(errorContent));
   if (!isPermissionError) return null;
 
   const toolName = message?.toolName;

@@ -31,7 +31,7 @@ const AuthContext = createContext<AuthContextType>({
   needsSetup: false,
   hasCompletedOnboarding: true,
   refreshOnboardingStatus: async () => {},
-  error: null
+  error: null,
 });
 
 export const useAuth = (): AuthContextType => {
@@ -57,7 +57,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         username: 'platform-user',
         created_at: new Date().toISOString(),
         is_active: true,
-        has_completed_onboarding: true
+        has_completed_onboarding: true,
       });
       setNeedsSetup(false);
       checkOnboardingStatus();
@@ -131,7 +131,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
-  const login = async (username: string, password: string): Promise<{ success: boolean; error?: string }> => {
+  const login = async (
+    username: string,
+    password: string
+  ): Promise<{ success: boolean; error?: string }> => {
     try {
       setError(null);
       const response = await api.auth.login(username, password);
@@ -155,7 +158,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
-  const register = async (username: string, password: string): Promise<{ success: boolean; error?: string }> => {
+  const register = async (
+    username: string,
+    password: string
+  ): Promise<{ success: boolean; error?: string }> => {
     try {
       setError(null);
       const response = await api.auth.register(username, password);
@@ -189,7 +195,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
     // Optional: Call logout endpoint for logging
     if (token) {
-      api.auth.logout().catch(error => {
+      api.auth.logout().catch((error) => {
         console.error('Logout endpoint error:', error);
       });
     }
@@ -205,12 +211,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     needsSetup,
     hasCompletedOnboarding,
     refreshOnboardingStatus,
-    error
+    error,
   };
 
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

@@ -41,7 +41,10 @@ function addSession(
   lastUserInput: string | null = null,
   permissionPolicy: PermissionPolicy | null = null
 ): void {
-  console.log(`[addSession] Storing session ${sessionId} with permissionPolicy:`, JSON.stringify(permissionPolicy));
+  console.log(
+    `[addSession] Storing session ${sessionId} with permissionPolicy:`,
+    JSON.stringify(permissionPolicy)
+  );
   activeSessions.set(sessionId, {
     instance: queryInstance,
     startTime: Date.now(),
@@ -50,7 +53,7 @@ function addSession(
     tempDir,
     projectPath,
     lastUserInput,
-    permissionPolicy
+    permissionPolicy,
   });
 }
 
@@ -146,7 +149,10 @@ function setSessionSummary(sessionId: string, summary: string): boolean {
  */
 function getSessionPermissionPolicy(sessionId: string): PermissionPolicy | null {
   const session = activeSessions.get(sessionId);
-  console.log(`[getSessionPermissionPolicy] Session ${sessionId}:`, session ? JSON.stringify(session.permissionPolicy) : 'NOT FOUND');
+  console.log(
+    `[getSessionPermissionPolicy] Session ${sessionId}:`,
+    session ? JSON.stringify(session.permissionPolicy) : 'NOT FOUND'
+  );
   return session?.permissionPolicy || null;
 }
 
@@ -164,7 +170,7 @@ function isClaudeSDKSessionActive(sessionId: string): boolean {
   const session = getSession(sessionId);
   // Check for 'running' status (session is actively processing)
   // Also check 'waiting_input' for sessions waiting for permission approval
-  return session ? (session.status === 'running' || session.status === 'waiting_input') : false;
+  return session ? session.status === 'running' || session.status === 'waiting_input' : false;
 }
 
 /**
@@ -178,7 +184,7 @@ function getActiveClaudeSDKSessions(): ActiveSessionInfo[] {
       status: sessionData.status || 'active',
       startTime: sessionData.startTime,
       projectPath: sessionData.projectPath,
-      lastUserInput: sessionData.lastUserInput || null
+      lastUserInput: sessionData.lastUserInput || null,
     });
   }
   return sessions;
@@ -195,5 +201,5 @@ export {
   getSessionPermissionPolicy,
   getAllSessions,
   isClaudeSDKSessionActive,
-  getActiveClaudeSDKSessions
+  getActiveClaudeSDKSessions,
 };

@@ -40,7 +40,11 @@ export interface ResultMessage {
  * Converts a text prompt to SDKUserMessage format
  * Required when using AsyncIterable<SDKUserMessage> as prompt
  */
-function textToSDKUserMessage(text: string, sessionId: string, imageContentBlocks: ImageContentBlock[] = []): SDKUserMessage {
+function textToSDKUserMessage(
+  text: string,
+  sessionId: string,
+  imageContentBlocks: ImageContentBlock[] = []
+): SDKUserMessage {
   // Build content array: images first, then text
   const content: Array<ImageContentBlock | { type: 'text'; text: string }> = [];
 
@@ -95,8 +99,10 @@ function extractTokenBudget(resultMessage: ResultMessage): TokenBudget | null {
   // Otherwise fall back to per-request tokens
   const inputTokens = modelData.cumulativeInputTokens || modelData.inputTokens || 0;
   const outputTokens = modelData.cumulativeOutputTokens || modelData.outputTokens || 0;
-  const cacheReadTokens = modelData.cumulativeCacheReadInputTokens || modelData.cacheReadInputTokens || 0;
-  const cacheCreationTokens = modelData.cumulativeCacheCreationInputTokens || modelData.cacheCreationInputTokens || 0;
+  const cacheReadTokens =
+    modelData.cumulativeCacheReadInputTokens || modelData.cacheReadInputTokens || 0;
+  const cacheCreationTokens =
+    modelData.cumulativeCacheCreationInputTokens || modelData.cacheCreationInputTokens || 0;
 
   // Total used = input + output + cache tokens
   const totalUsed = inputTokens + outputTokens + cacheReadTokens + cacheCreationTokens;
@@ -105,16 +111,14 @@ function extractTokenBudget(resultMessage: ResultMessage): TokenBudget | null {
   // This is the user's budget limit, not the model's context window
   const contextWindow = parseInt(process.env.CONTEXT_WINDOW || '160000') || 160000;
 
-  console.log(`Token calculation: input=${inputTokens}, output=${outputTokens}, cache=${cacheReadTokens + cacheCreationTokens}, total=${totalUsed}/${contextWindow}`);
+  console.log(
+    `Token calculation: input=${inputTokens}, output=${outputTokens}, cache=${cacheReadTokens + cacheCreationTokens}, total=${totalUsed}/${contextWindow}`
+  );
 
   return {
     used: totalUsed,
-    total: contextWindow
+    total: contextWindow,
   };
 }
 
-export {
-  textToSDKUserMessage,
-  transformMessage,
-  extractTokenBudget
-};
+export { textToSDKUserMessage, transformMessage, extractTokenBudget };

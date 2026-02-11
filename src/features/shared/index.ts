@@ -13,7 +13,7 @@ export {
   validateJson,
   createJsonValidator,
   mcpValidators,
-  validateMcpConfig
+  validateMcpConfig,
 } from './utils/validators';
 
 // Export validator types for consumers
@@ -21,7 +21,7 @@ export type {
   ValidationResult,
   ValidatorFunction,
   MCPConfig,
-  MCPValidators
+  MCPValidators,
 } from './utils/validators';
 
 // Common utilities - text helpers
@@ -34,7 +34,7 @@ export {
   pluralize,
   formatCount,
   cleanWhitespace,
-  extractWords
+  extractWords,
 } from './utils/textHelpers';
 
 // Export component props types for consumers

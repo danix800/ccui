@@ -38,7 +38,10 @@ interface CompleteHandlerDeps {
   setClaudeStatus?: (status: any) => void;
 }
 
-export function handleClaudeComplete(latestMessage: WebSocketMessage, deps: CompleteHandlerDeps): void {
+export function handleClaudeComplete(
+  latestMessage: WebSocketMessage,
+  deps: CompleteHandlerDeps
+): void {
   const {
     setIsLoading,
     setCanAbortSession,
@@ -47,10 +50,11 @@ export function handleClaudeComplete(latestMessage: WebSocketMessage, deps: Comp
     streamTimerRef,
     setChatMessages,
     setPendingPermissionRequests,
-    setClaudeStatus
+    setClaudeStatus,
   } = deps;
 
-  const completedSessionId = latestMessage.sessionId || currentSessionId || sessionStorage.getItem('pendingSessionId');
+  const completedSessionId =
+    latestMessage.sessionId || currentSessionId || sessionStorage.getItem('pendingSessionId');
 
   if (completedSessionId) {
     sessionStorage.removeItem('pendingSessionId');
@@ -62,8 +66,8 @@ export function handleClaudeComplete(latestMessage: WebSocketMessage, deps: Comp
   // Clear any pending permission requests for the completed session
   // This handles edge cases where a permission request wasn't properly cleaned up
   if (completedSessionId) {
-    setPendingPermissionRequests(prev =>
-      prev.filter(req => req.sessionId !== completedSessionId)
+    setPendingPermissionRequests((prev) =>
+      prev.filter((req) => req.sessionId !== completedSessionId)
     );
   }
 
@@ -82,21 +86,26 @@ export function handleClaudeComplete(latestMessage: WebSocketMessage, deps: Comp
   streamBufferRef.current = '';
 
   if (remainingChunk) {
-    setChatMessages(prev => {
+    setChatMessages((prev) => {
       const updated = [...prev];
       const last = updated[updated.length - 1];
       if (last && last.type === 'assistant' && !last.isToolUse && last.isStreaming) {
         last.content = last.content ? `${last.content}\n${remainingChunk}` : remainingChunk;
         last.isStreaming = false;
       } else {
-        updated.push({ type: 'assistant', content: remainingChunk, timestamp: new Date(), isStreaming: false });
+        updated.push({
+          type: 'assistant',
+          content: remainingChunk,
+          timestamp: new Date(),
+          isStreaming: false,
+        });
       }
       return updated;
     });
   }
 
   // Mark all streaming messages as complete
-  setChatMessages(prev => prev.map(msg =>
-    msg.isStreaming ? { ...msg, isStreaming: false } : msg
-  ));
+  setChatMessages((prev) =>
+    prev.map((msg) => (msg.isStreaming ? { ...msg, isStreaming: false } : msg))
+  );
 }

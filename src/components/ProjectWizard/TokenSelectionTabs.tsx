@@ -8,7 +8,12 @@ interface TokenSelectionTabsProps {
   tokenMode?: any;
 }
 
-const TokenSelectionTabs: React.FC<TokenSelectionTabsProps> = ({   tokenMode, setTokenMode, setSelectedGithubToken, setNewGithubToken   }) => {
+const TokenSelectionTabs: React.FC<TokenSelectionTabsProps> = ({
+  tokenMode,
+  setTokenMode,
+  setSelectedGithubToken,
+  setNewGithubToken,
+}) => {
   const { t } = useTranslation();
 
   return (

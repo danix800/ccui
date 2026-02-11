@@ -40,7 +40,7 @@ function GitSettings() {
       const response = await authenticatedFetch('/api/user/git-config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ gitName, gitEmail })
+        body: JSON.stringify({ gitName, gitEmail }),
       });
 
       if (response.ok) {
@@ -67,13 +67,14 @@ function GitSettings() {
           <h3 className="text-lg font-semibold">{t('git.title')}</h3>
         </div>
 
-        <p className="text-sm text-muted-foreground mb-4">
-          {t('git.description')}
-        </p>
+        <p className="text-sm text-muted-foreground mb-4">{t('git.description')}</p>
 
         <div className="p-4 border rounded-lg bg-card space-y-3">
           <div>
-            <label htmlFor="settings-git-name" className="block text-sm font-medium text-foreground mb-2">
+            <label
+              htmlFor="settings-git-name"
+              className="block text-sm font-medium text-foreground mb-2"
+            >
               {t('git.name.label')}
             </label>
             <Input
@@ -85,13 +86,14 @@ function GitSettings() {
               disabled={gitConfigLoading}
               className="w-full"
             />
-            <p className="mt-1 text-xs text-muted-foreground">
-              {t('git.name.help')}
-            </p>
+            <p className="mt-1 text-xs text-muted-foreground">{t('git.name.help')}</p>
           </div>
 
           <div>
-            <label htmlFor="settings-git-email" className="block text-sm font-medium text-foreground mb-2">
+            <label
+              htmlFor="settings-git-email"
+              className="block text-sm font-medium text-foreground mb-2"
+            >
               {t('git.email.label')}
             </label>
             <Input
@@ -103,16 +105,11 @@ function GitSettings() {
               disabled={gitConfigLoading}
               className="w-full"
             />
-            <p className="mt-1 text-xs text-muted-foreground">
-              {t('git.email.help')}
-            </p>
+            <p className="mt-1 text-xs text-muted-foreground">{t('git.email.help')}</p>
           </div>
 
           <div className="flex items-center gap-2">
-            <Button
-              onClick={saveGitConfig}
-              disabled={gitConfigSaving || !gitName || !gitEmail}
-            >
+            <Button onClick={saveGitConfig} disabled={gitConfigSaving || !gitName || !gitEmail}>
               {gitConfigSaving ? t('git.actions.saving') : t('git.actions.save')}
             </Button>
 

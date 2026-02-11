@@ -10,22 +10,25 @@ interface LoadingScreenProps {
   onMenuClick?: () => void;
 }
 
-const LoadingScreen: React.FC<LoadingScreenProps> = ({  isMobile, onMenuClick  }) => {
+const LoadingScreen: React.FC<LoadingScreenProps> = ({ isMobile, onMenuClick }) => {
   const { t } = useTranslation();
 
   return (
     <div className="h-full flex flex-col">
       {/* Header with menu button for mobile */}
       {isMobile && (
-        <div
-          className="bg-background border-b border-border p-2 sm:p-3 pwa-header-safe flex-shrink-0"
-        >
+        <div className="bg-background border-b border-border p-2 sm:p-3 pwa-header-safe flex-shrink-0">
           <button
             onClick={onMenuClick}
             className="p-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 pwa-menu-button"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M4 6h16M4 12h16M4 18h16"
+              />
             </svg>
           </button>
         </div>
@@ -38,7 +41,7 @@ const LoadingScreen: React.FC<LoadingScreenProps> = ({  isMobile, onMenuClick  }
               style={{
                 animation: 'spin 1s linear infinite',
                 WebkitAnimation: 'spin 1s linear infinite',
-                MozAnimation: 'spin 1s linear infinite'
+                MozAnimation: 'spin 1s linear infinite',
               }}
             />
           </div>
@@ -48,6 +51,6 @@ const LoadingScreen: React.FC<LoadingScreenProps> = ({  isMobile, onMenuClick  }
       </div>
     </div>
   );
-}
+};
 
 export default LoadingScreen;

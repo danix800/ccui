@@ -46,7 +46,8 @@ const pendingToolApprovals = new Map<string, (decision: ApprovalDecision) => voi
 // Default approval timeout kept under the SDK's 60s control timeout.
 // This does not change SDK limits; it only defines how long we wait for the UI,
 // introduced to avoid hanging the run when no decision arrives.
-const TOOL_APPROVAL_TIMEOUT_MS = parseInt(process.env.CLAUDE_TOOL_APPROVAL_TIMEOUT_MS || '55000', 10) || 55000;
+const TOOL_APPROVAL_TIMEOUT_MS =
+  parseInt(process.env.CLAUDE_TOOL_APPROVAL_TIMEOUT_MS || '55000', 10) || 55000;
 
 /**
  * Wait for a UI approval decision, honoring SDK cancellation.
@@ -54,10 +55,13 @@ const TOOL_APPROVAL_TIMEOUT_MS = parseInt(process.env.CLAUDE_TOOL_APPROVAL_TIMEO
  * and it cleans up the pending map to avoid leaks, introduced to prevent
  * replying after the SDK cancels the control request.
  */
-function waitForToolApproval(requestId: string, options: WaitForApprovalOptions = {}): Promise<ApprovalDecision | null> {
+function waitForToolApproval(
+  requestId: string,
+  options: WaitForApprovalOptions = {}
+): Promise<ApprovalDecision | null> {
   const { timeoutMs = TOOL_APPROVAL_TIMEOUT_MS, signal, onCancel } = options;
 
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     let settled = false;
 
     const finalize = (decision: ApprovalDecision | null) => {
@@ -120,7 +124,8 @@ function resolveToolApproval(requestId: string, decision: ApprovalDecision): voi
 const AI_MASTER_WORKSPACE = path.join(process.cwd(), '.claude-code-ui', 'ai-master');
 
 // File-based permission timeout (slightly less than hook timeout)
-const FILE_PERMISSION_TIMEOUT_MS = parseInt(process.env.FILE_PERMISSION_TIMEOUT_MS || '55000', 10) || 55000;
+const FILE_PERMISSION_TIMEOUT_MS =
+  parseInt(process.env.FILE_PERMISSION_TIMEOUT_MS || '55000', 10) || 55000;
 const FILE_PERMISSION_POLL_INTERVAL_MS = 500;
 
 /**
@@ -154,7 +159,7 @@ async function writePendingPermission(
     tool_input: toolInput,
     cwd: cwd,
     timestamp: Date.now() / 1000,
-    timestamp_iso: new Date().toISOString()
+    timestamp_iso: new Date().toISOString(),
   };
 
   await fs.writeFile(pendingFile, JSON.stringify(requestData, null, 2), 'utf8');
@@ -167,7 +172,10 @@ async function writePendingPermission(
 /**
  * Wait for a decision file from AI Master
  */
-async function waitForFileDecision(requestId: string, timeoutMs: number = FILE_PERMISSION_TIMEOUT_MS): Promise<FileDecision | null> {
+async function waitForFileDecision(
+  requestId: string,
+  timeoutMs: number = FILE_PERMISSION_TIMEOUT_MS
+): Promise<FileDecision | null> {
   const decisionsDir = path.join(AI_MASTER_WORKSPACE, 'permissions', 'decisions');
   await fs.mkdir(decisionsDir, { recursive: true });
 
@@ -184,10 +192,14 @@ async function waitForFileDecision(requestId: string, timeoutMs: number = FILE_P
       // Clean up files
       try {
         await fs.unlink(decisionFile);
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
       try {
         await fs.unlink(pendingFile);
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
 
       console.log(`[FilePermission] Decision received: ${requestId} -> ${decision.behavior}`);
       return decision;
@@ -195,13 +207,15 @@ async function waitForFileDecision(requestId: string, timeoutMs: number = FILE_P
       // File doesn't exist yet, keep waiting
     }
 
-    await new Promise(resolve => setTimeout(resolve, FILE_PERMISSION_POLL_INTERVAL_MS));
+    await new Promise((resolve) => setTimeout(resolve, FILE_PERMISSION_POLL_INTERVAL_MS));
   }
 
   // Timeout - clean up pending file
   try {
     await fs.unlink(pendingFile);
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 
   console.log(`[FilePermission] Timeout waiting for decision: ${requestId}`);
   return null;
@@ -256,7 +270,7 @@ async function waitForFileBasedApproval(
     return {
       allow: decision.behavior === 'allow',
       message: decision.message || decision.reason,
-      updatedInput: decision.updated_input
+      updatedInput: decision.updated_input,
     };
   } finally {
     if (signal) {
@@ -308,5 +322,5 @@ export {
   writePendingPermission,
   waitForFileDecision,
   waitForFileBasedApproval,
-  matchesToolPermission
+  matchesToolPermission,
 };

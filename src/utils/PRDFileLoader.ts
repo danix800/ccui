@@ -69,7 +69,7 @@ ${defaultTemplate}`;
 
       return {
         content: errorContent,
-        error: errorMessage
+        error: errorMessage,
       };
     }
   }
@@ -80,10 +80,7 @@ ${defaultTemplate}`;
    * @param generateDefault - Function to generate default filename
    * @returns Processed filename
    */
-  static extractFileName(
-    file: PRDFile | null | undefined,
-    generateDefault: () => string
-  ): string {
+  static extractFileName(file: PRDFile | null | undefined, generateDefault: () => string): string {
     if (file?.name) {
       // Remove extension for editing
       return file.name.replace(/\.(txt|md)$/, '');

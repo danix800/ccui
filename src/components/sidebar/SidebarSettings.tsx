@@ -7,7 +7,7 @@ interface SidebarSettingsProps {
   onShowSettings?: () => void;
 }
 
-const SidebarSettings: React.FC<SidebarSettingsProps> = ({  onShowSettings  }) => {
+const SidebarSettings: React.FC<SidebarSettingsProps> = ({ onShowSettings }) => {
   const { t } = useTranslation('sidebar');
 
   return (
@@ -42,6 +42,6 @@ const SidebarSettings: React.FC<SidebarSettingsProps> = ({  onShowSettings  }) =
       </div>
     </div>
   );
-}
+};
 
 export default SidebarSettings;

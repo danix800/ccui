@@ -7,7 +7,10 @@ interface WorkspaceTypeSelectionProps {
   workspaceType?: any;
 }
 
-const WorkspaceTypeSelection: React.FC<WorkspaceTypeSelectionProps> = ({   workspaceType, setWorkspaceType   }) => {
+const WorkspaceTypeSelection: React.FC<WorkspaceTypeSelectionProps> = ({
+  workspaceType,
+  setWorkspaceType,
+}) => {
   const { t } = useTranslation();
 
   return (

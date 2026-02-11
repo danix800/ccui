@@ -87,13 +87,22 @@ export const useSettings = (): UseSettingsReturn => {
 
   // Application settings with localStorage persistence
   const [autoExpandTools, setAutoExpandTools] = useLocalStorage<boolean>('autoExpandTools', false);
-  const [showRawParameters, setShowRawParameters] = useLocalStorage<boolean>('showRawParameters', false);
+  const [showRawParameters, setShowRawParameters] = useLocalStorage<boolean>(
+    'showRawParameters',
+    false
+  );
   const [showThinking, setShowThinking] = useLocalStorage<boolean>('showThinking', true);
-  const [autoScrollToBottom, setAutoScrollToBottom] = useLocalStorage<boolean>('autoScrollToBottom', true);
+  const [autoScrollToBottom, setAutoScrollToBottom] = useLocalStorage<boolean>(
+    'autoScrollToBottom',
+    true
+  );
   const [sendByCtrlEnter, setSendByCtrlEnter] = useLocalStorage<boolean>('sendByCtrlEnter', false);
   const [sidebarVisible, setSidebarVisible] = useLocalStorage<boolean>('sidebarVisible', true);
   const [sidebarWidth, setSidebarWidth] = useLocalStorage<number>('sidebarWidth', 320);
-  const [enableNotifications, setEnableNotifications] = useLocalStorage<boolean>('enableNotifications', true);
+  const [enableNotifications, setEnableNotifications] = useLocalStorage<boolean>(
+    'enableNotifications',
+    true
+  );
   const [isSplitEnabled, setIsSplitEnabled] = useLocalStorage<boolean>('splitViewEnabled', false);
 
   // UI state (not persisted)
@@ -124,11 +133,14 @@ export const useSettings = (): UseSettingsReturn => {
     document.body.style.userSelect = 'none';
   }, []);
 
-  const handleResizeMove = useCallback((e: MouseEvent) => {
-    if (!isResizing) return;
-    const newWidth = Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, e.clientX));
-    setSidebarWidth(newWidth);
-  }, [isResizing, setSidebarWidth]);
+  const handleResizeMove = useCallback(
+    (e: MouseEvent) => {
+      if (!isResizing) return;
+      const newWidth = Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, e.clientX));
+      setSidebarWidth(newWidth);
+    },
+    [isResizing, setSidebarWidth]
+  );
 
   const handleResizeEnd = useCallback(() => {
     setIsResizing(false);
@@ -197,13 +209,17 @@ export const useSettings = (): UseSettingsReturn => {
     handleResizeDoubleClick,
     SIDEBAR_MIN_WIDTH,
     SIDEBAR_MAX_WIDTH,
-    SIDEBAR_DEFAULT_WIDTH
+    SIDEBAR_DEFAULT_WIDTH,
   };
 };
 
 interface UseSettingsPersistenceReturn {
   loadSettings: () => Promise<AllSettings>;
-  saveSettings: (claudeData: ClaudeSettings, cursorData: CursorSettings, codexData: CodexSettings) => boolean;
+  saveSettings: (
+    claudeData: ClaudeSettings,
+    cursorData: CursorSettings,
+    codexData: CodexSettings
+  ) => boolean;
   isSaving: boolean;
   saveStatus: 'success' | 'error' | null;
   clearSaveStatus: () => void;
@@ -222,31 +238,37 @@ export function useSettingsPersistence(): UseSettingsPersistenceReturn {
     try {
       // Load Claude settings
       const savedClaudeSettings = localStorage.getItem('claude-settings');
-      const claudeSettings: ClaudeSettings = savedClaudeSettings ? JSON.parse(savedClaudeSettings) : {
-        allowedTools: [],
-        disallowedTools: [],
-        skipPermissions: false,
-        projectSortOrder: 'name'
-      };
+      const claudeSettings: ClaudeSettings = savedClaudeSettings
+        ? JSON.parse(savedClaudeSettings)
+        : {
+            allowedTools: [],
+            disallowedTools: [],
+            skipPermissions: false,
+            projectSortOrder: 'name',
+          };
 
       // Load Cursor settings
       const savedCursorSettings = localStorage.getItem('cursor-tools-settings');
-      const cursorSettings: CursorSettings = savedCursorSettings ? JSON.parse(savedCursorSettings) : {
-        allowedCommands: [],
-        disallowedCommands: [],
-        skipPermissions: false
-      };
+      const cursorSettings: CursorSettings = savedCursorSettings
+        ? JSON.parse(savedCursorSettings)
+        : {
+            allowedCommands: [],
+            disallowedCommands: [],
+            skipPermissions: false,
+          };
 
       // Load Codex settings
       const savedCodexSettings = localStorage.getItem('codex-settings');
-      const codexSettings: CodexSettings = savedCodexSettings ? JSON.parse(savedCodexSettings) : {
-        permissionMode: 'default'
-      };
+      const codexSettings: CodexSettings = savedCodexSettings
+        ? JSON.parse(savedCodexSettings)
+        : {
+            permissionMode: 'default',
+          };
 
       return {
         claude: claudeSettings,
         cursor: cursorSettings,
-        codex: codexSettings
+        codex: codexSettings,
       };
     } catch (error) {
       console.error('Error loading settings:', error);
@@ -256,59 +278,62 @@ export function useSettingsPersistence(): UseSettingsPersistenceReturn {
           allowedTools: [],
           disallowedTools: [],
           skipPermissions: false,
-          projectSortOrder: 'name'
+          projectSortOrder: 'name',
         },
         cursor: {
           allowedCommands: [],
           disallowedCommands: [],
-          skipPermissions: false
+          skipPermissions: false,
         },
         codex: {
-          permissionMode: 'default'
-        }
+          permissionMode: 'default',
+        },
       };
     }
   }, []);
 
   // Save settings to localStorage
-  const saveSettings = useCallback((claudeData: ClaudeSettings, cursorData: CursorSettings, codexData: CodexSettings): boolean => {
-    setIsSaving(true);
-    setSaveStatus(null);
+  const saveSettings = useCallback(
+    (claudeData: ClaudeSettings, cursorData: CursorSettings, codexData: CodexSettings): boolean => {
+      setIsSaving(true);
+      setSaveStatus(null);
 
-    try {
-      // Prepare Claude settings
-      const claudeSettings: ClaudeSettings = {
-        ...claudeData,
-        lastUpdated: new Date().toISOString()
-      };
+      try {
+        // Prepare Claude settings
+        const claudeSettings: ClaudeSettings = {
+          ...claudeData,
+          lastUpdated: new Date().toISOString(),
+        };
 
-      // Prepare Cursor settings
-      const cursorSettings: CursorSettings = {
-        ...cursorData,
-        lastUpdated: new Date().toISOString()
-      };
+        // Prepare Cursor settings
+        const cursorSettings: CursorSettings = {
+          ...cursorData,
+          lastUpdated: new Date().toISOString(),
+        };
 
-      // Prepare Codex settings
-      const codexSettings: CodexSettings = {
-        ...codexData,
-        lastUpdated: new Date().toISOString()
-      };
+        // Prepare Codex settings
+        const codexSettings: CodexSettings = {
+          ...codexData,
+          lastUpdated: new Date().toISOString(),
+        };
 
-      // Save to localStorage
-      localStorage.setItem('claude-settings', JSON.stringify(claudeSettings));
-      localStorage.setItem('cursor-tools-settings', JSON.stringify(cursorSettings));
-      localStorage.setItem('codex-settings', JSON.stringify(codexSettings));
+        // Save to localStorage
+        localStorage.setItem('claude-settings', JSON.stringify(claudeSettings));
+        localStorage.setItem('cursor-tools-settings', JSON.stringify(cursorSettings));
+        localStorage.setItem('codex-settings', JSON.stringify(codexSettings));
 
-      setSaveStatus('success');
-      return true;
-    } catch (error) {
-      console.error('Error saving settings:', error);
-      setSaveStatus('error');
-      return false;
-    } finally {
-      setIsSaving(false);
-    }
-  }, []);
+        setSaveStatus('success');
+        return true;
+      } catch (error) {
+        console.error('Error saving settings:', error);
+        setSaveStatus('error');
+        return false;
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    []
+  );
 
   // Clear save status
   const clearSaveStatus = useCallback(() => {
@@ -320,6 +345,6 @@ export function useSettingsPersistence(): UseSettingsPersistenceReturn {
     saveSettings,
     isSaving,
     saveStatus,
-    clearSaveStatus
+    clearSaveStatus,
   };
 }

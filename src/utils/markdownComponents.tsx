@@ -20,7 +20,12 @@ export const markdownComponents = {
     </blockquote>
   ),
   a: ({ href, children }: MarkdownComponentProps) => (
-    <a href={href} className="text-blue-600 dark:text-blue-400 hover:underline" target="_blank" rel="noopener noreferrer">
+    <a
+      href={href}
+      className="text-blue-600 dark:text-blue-400 hover:underline"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
       {children}
     </a>
   ),
@@ -37,9 +42,13 @@ export const markdownComponents = {
     <thead className="bg-gray-50 dark:bg-gray-800">{children}</thead>
   ),
   th: ({ children }: MarkdownComponentProps) => (
-    <th className="px-3 py-2 text-left text-sm font-semibold border border-gray-200 dark:border-gray-700">{children}</th>
+    <th className="px-3 py-2 text-left text-sm font-semibold border border-gray-200 dark:border-gray-700">
+      {children}
+    </th>
   ),
   td: ({ children }: MarkdownComponentProps) => (
-    <td className="px-3 py-2 align-top text-sm border border-gray-200 dark:border-gray-700">{children}</td>
-  )
+    <td className="px-3 py-2 align-top text-sm border border-gray-200 dark:border-gray-700">
+      {children}
+    </td>
+  ),
 };

@@ -5,7 +5,7 @@ interface CopyToastProps {
   copyToast?: any;
 }
 
-const CopyToast: React.FC<CopyToastProps> = ({  copyToast  }) => {
+const CopyToast: React.FC<CopyToastProps> = ({ copyToast }) => {
   if (!copyToast) return null;
 
   return ReactDOM.createPortal(
@@ -14,6 +14,6 @@ const CopyToast: React.FC<CopyToastProps> = ({  copyToast  }) => {
     </div>,
     document.body
   );
-}
+};
 
 export default CopyToast;

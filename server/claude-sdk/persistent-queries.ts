@@ -32,7 +32,8 @@ export interface PersistentQueryStats {
 // Persistent Query management for browser MCPs
 const persistentQueries = new Map<string, PersistentQueryWrapper>();
 const queryTimeouts = new Map<string, NodeJS.Timeout>();
-const BROWSER_KEEP_ALIVE_MS = parseInt(process.env.BROWSER_SESSION_KEEP_ALIVE_MS || '300000', 10) || 300000; // 5 minutes
+const BROWSER_KEEP_ALIVE_MS =
+  parseInt(process.env.BROWSER_SESSION_KEEP_ALIVE_MS || '300000', 10) || 300000; // 5 minutes
 
 /**
  * Gets a persistent Query for browser MCPs
@@ -44,7 +45,12 @@ function getPersistentQuery(sessionKey: string): PersistentQueryWrapper | null {
 /**
  * Creates or updates a persistent Query for browser MCPs
  */
-function createPersistentQuery(sessionKey: string, queryInstance: any, input: Pushable, sdkOptions: SDKOptions): PersistentQueryWrapper {
+function createPersistentQuery(
+  sessionKey: string,
+  queryInstance: any,
+  input: Pushable,
+  sdkOptions: SDKOptions
+): PersistentQueryWrapper {
   const wrapper: PersistentQueryWrapper = {
     query: queryInstance,
     input: input,
@@ -52,7 +58,7 @@ function createPersistentQuery(sessionKey: string, queryInstance: any, input: Pu
     createdAt: Date.now(),
     lastUsed: Date.now(),
     isActive: true,
-    messageHandler: null // Will be set by the message processing loop
+    messageHandler: null, // Will be set by the message processing loop
   };
 
   persistentQueries.set(sessionKey, wrapper);
@@ -122,7 +128,7 @@ async function closeAllPersistentQueries(): Promise<void> {
 function getPersistentQueryStats(): PersistentQueryStats {
   const stats: PersistentQueryStats = {
     activeQueries: persistentQueries.size,
-    queries: []
+    queries: [],
   };
 
   for (const [key, wrapper] of persistentQueries.entries()) {
@@ -132,7 +138,7 @@ function getPersistentQueryStats(): PersistentQueryStats {
       createdAt: wrapper.createdAt,
       lastUsed: wrapper.lastUsed,
       uptime: Date.now() - wrapper.createdAt,
-      idleTime: Date.now() - wrapper.lastUsed
+      idleTime: Date.now() - wrapper.lastUsed,
     });
   }
 
@@ -145,5 +151,5 @@ export {
   resetQueryTimeout,
   closePersistentQuery,
   closeAllPersistentQueries,
-  getPersistentQueryStats
+  getPersistentQueryStats,
 };

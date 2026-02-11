@@ -38,6 +38,6 @@ export function useTerminalState(): UseTerminalStateReturn {
     showFloatingTerminal,
     setShowFloatingTerminal,
     floatingTerminalMode,
-    setFloatingTerminalMode
+    setFloatingTerminalMode,
   };
 }

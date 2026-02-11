@@ -29,7 +29,7 @@ const services: ServiceContainer = {
   session: sessionService,
   project: projectService,
   message: messageService,
-  indexer: indexer
+  indexer: indexer,
 };
 
 /**
@@ -62,26 +62,13 @@ function listServices(): ServiceName[] {
 }
 
 // Export singleton instances
-export {
-  sessionService,
-  projectService,
-  messageService,
-  indexer
-};
+export { sessionService, projectService, messageService, indexer };
 
 // Export classes for custom instantiation or testing
-export {
-  SessionService,
-  ProjectService,
-  MessageService,
-  CodexOutputParser
-};
+export { SessionService, ProjectService, MessageService, CodexOutputParser };
 
 // Export factory functions
-export {
-  getService,
-  listServices
-};
+export { getService, listServices };
 
 interface DefaultExport {
   session: SessionService;
@@ -109,7 +96,7 @@ const defaultExport: DefaultExport = {
   SessionService,
   ProjectService,
   MessageService,
-  CodexOutputParser
+  CodexOutputParser,
 };
 
 export default defaultExport;

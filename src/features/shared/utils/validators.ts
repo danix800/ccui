@@ -14,7 +14,9 @@ export interface ValidationResult {
 /**
  * Validator function type
  */
-export type ValidatorFunction = (data: any) => ValidationResult | { isValid: boolean; error?: string };
+export type ValidatorFunction = (
+  data: any
+) => ValidationResult | { isValid: boolean; error?: string };
 
 /**
  * MCP configuration interface
@@ -75,8 +77,10 @@ export function validateJson(jsonString: string): ValidationResult {
  * @param validators - Array of validation functions
  * @returns Validator function
  */
-export function createJsonValidator(validators: ValidatorFunction[] = []): (jsonString: string) => ValidationResult {
-  return function(jsonString: string): ValidationResult {
+export function createJsonValidator(
+  validators: ValidatorFunction[] = []
+): (jsonString: string) => ValidationResult {
+  return function (jsonString: string): ValidationResult {
     // First check if it's valid JSON
     const jsonValidation = validateJson(jsonString);
     if (!jsonValidation.isValid) {
@@ -96,7 +100,7 @@ export function createJsonValidator(validators: ValidatorFunction[] = []): (json
           return {
             isValid: false,
             error: result.error || 'Validation failed',
-            data: null
+            data: null,
           };
         }
       } catch (error) {
@@ -131,7 +135,7 @@ export const mcpValidators: MCPValidators = {
       return { isValid: false, error: `${data.type.toUpperCase()} transport requires url field` };
     }
     return { isValid: true };
-  }
+  },
 };
 
 /**
@@ -140,5 +144,5 @@ export const mcpValidators: MCPValidators = {
 export const validateMcpConfig = createJsonValidator([
   mcpValidators.requiresType,
   mcpValidators.stdioRequiresCommand,
-  mcpValidators.httpRequiresUrl
+  mcpValidators.httpRequiresUrl,
 ]);

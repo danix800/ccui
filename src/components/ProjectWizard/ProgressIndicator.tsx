@@ -6,7 +6,7 @@ interface ProgressIndicatorProps {
   step?: any;
 }
 
-const ProgressIndicator: React.FC<ProgressIndicatorProps> = ({   step   }) => {
+const ProgressIndicator: React.FC<ProgressIndicatorProps> = ({ step }) => {
   const { t } = useTranslation();
 
   return (
@@ -20,14 +20,18 @@ const ProgressIndicator: React.FC<ProgressIndicatorProps> = ({   step   }) => {
                   s < step
                     ? 'bg-green-500 text-white'
                     : s === step
-                    ? 'bg-blue-500 text-white'
-                    : 'bg-gray-200 dark:bg-gray-700 text-gray-500'
+                      ? 'bg-blue-500 text-white'
+                      : 'bg-gray-200 dark:bg-gray-700 text-gray-500'
                 }`}
               >
                 {s < step ? <Check className="w-4 h-4" /> : s}
               </div>
               <span className="text-sm font-medium text-gray-700 dark:text-gray-300 hidden sm:inline">
-                {s === 1 ? t('projectWizard.steps.type') : s === 2 ? t('projectWizard.steps.configure') : t('projectWizard.steps.confirm')}
+                {s === 1
+                  ? t('projectWizard.steps.type')
+                  : s === 2
+                    ? t('projectWizard.steps.configure')
+                    : t('projectWizard.steps.confirm')}
               </span>
             </div>
             {s < 3 && (

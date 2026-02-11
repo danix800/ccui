@@ -109,7 +109,7 @@ export function createToolMessage(
     toolName: toolName,
     toolId: toolId,
     toolInput: toolInput ? JSON.stringify(toolInput) : null,
-    toolResult: null // Will be filled when we get the tool result
+    toolResult: null, // Will be filled when we get the tool result
   };
 }
 
@@ -125,25 +125,23 @@ function formatEditToolInput(args: any, projectPath: string): EditToolInput {
     const { oldContent, newContent } = parsePatch(args.patch);
 
     const filePath = args.file_path;
-    const absolutePath = filePath && !filePath.startsWith('/')
-      ? `${projectPath}/${filePath}`
-      : filePath;
+    const absolutePath =
+      filePath && !filePath.startsWith('/') ? `${projectPath}/${filePath}` : filePath;
 
     return {
       file_path: absolutePath,
       old_string: oldContent,
-      new_string: newContent
+      new_string: newContent,
     };
   } else {
     // Direct edit format - just resolve path if needed
     const filePath = args.file_path;
-    const absolutePath = filePath && !filePath.startsWith('/')
-      ? `${projectPath}/${filePath}`
-      : filePath;
+    const absolutePath =
+      filePath && !filePath.startsWith('/') ? `${projectPath}/${filePath}` : filePath;
 
     return {
       ...args,
-      file_path: absolutePath
+      file_path: absolutePath,
     };
   }
 }
@@ -157,12 +155,11 @@ function formatEditToolInput(args: any, projectPath: string): EditToolInput {
 function formatReadToolInput(args: any, projectPath: string): ReadToolInput {
   // Map 'path' to 'file_path' and convert relative path to absolute if needed
   const filePath = args.path || args.file_path;
-  const absolutePath = filePath && !filePath.startsWith('/')
-    ? `${projectPath}/${filePath}`
-    : filePath;
+  const absolutePath =
+    filePath && !filePath.startsWith('/') ? `${projectPath}/${filePath}` : filePath;
 
   return {
-    file_path: absolutePath
+    file_path: absolutePath,
   };
 }
 
@@ -175,13 +172,12 @@ function formatReadToolInput(args: any, projectPath: string): ReadToolInput {
 function formatWriteToolInput(args: any, projectPath: string): WriteToolInput {
   // Map fields for Write tool and resolve path
   const filePath = args.path || args.file_path;
-  const absolutePath = filePath && !filePath.startsWith('/')
-    ? `${projectPath}/${filePath}`
-    : filePath;
+  const absolutePath =
+    filePath && !filePath.startsWith('/') ? `${projectPath}/${filePath}` : filePath;
 
   return {
     file_path: absolutePath,
-    content: args.contents || args.content
+    content: args.contents || args.content,
   };
 }
 
@@ -192,7 +188,7 @@ function formatWriteToolInput(args: any, projectPath: string): WriteToolInput {
  */
 export function mapToolName(cursorToolName: string): string {
   const toolMap: Record<string, string> = {
-    'ApplyPatch': 'Edit'
+    ApplyPatch: 'Edit',
     // Add more mappings as needed
   };
 

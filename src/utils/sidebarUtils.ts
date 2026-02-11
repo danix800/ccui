@@ -67,11 +67,14 @@ export const formatTimeAgo = (
 
   if (diffInSeconds < 60) return t ? t('time.justNow') : 'Just now';
   if (diffInMinutes === 1) return t ? t('time.oneMinuteAgo') : '1 min ago';
-  if (diffInMinutes < 60) return t ? t('time.minutesAgo', { count: diffInMinutes }) : `${diffInMinutes} mins ago`;
+  if (diffInMinutes < 60)
+    return t ? t('time.minutesAgo', { count: diffInMinutes }) : `${diffInMinutes} mins ago`;
   if (diffInHours === 1) return t ? t('time.oneHourAgo') : '1 hour ago';
-  if (diffInHours < 24) return t ? t('time.hoursAgo', { count: diffInHours }) : `${diffInHours} hours ago`;
+  if (diffInHours < 24)
+    return t ? t('time.hoursAgo', { count: diffInHours }) : `${diffInHours} hours ago`;
   if (diffInDays === 1) return t ? t('time.oneDayAgo') : '1 day ago';
-  if (diffInDays < 7) return t ? t('time.daysAgo', { count: diffInDays }) : `${diffInDays} days ago`;
+  if (diffInDays < 7)
+    return t ? t('time.daysAgo', { count: diffInDays }) : `${diffInDays} days ago`;
   return date.toLocaleDateString();
 };
 
@@ -84,12 +87,21 @@ export const getAllSessions = (
   // Deduplicate Claude sessions by id (additionalSessions may overlap with project.sessions)
   const initialSessions = project.sessions || [];
   const additionalSessionsList = additionalSessions[project.name] || [];
-  const seenIds = new Set(initialSessions.map(s => s.id));
-  const uniqueAdditional = additionalSessionsList.filter(s => !seenIds.has(s.id));
-  const claudeSessions = [...initialSessions, ...uniqueAdditional].map(s => ({ ...s, __provider: 'claude' as const }));
+  const seenIds = new Set(initialSessions.map((s) => s.id));
+  const uniqueAdditional = additionalSessionsList.filter((s) => !seenIds.has(s.id));
+  const claudeSessions = [...initialSessions, ...uniqueAdditional].map((s) => ({
+    ...s,
+    __provider: 'claude' as const,
+  }));
 
-  const cursorSessions = (project.cursorSessions || []).map(s => ({ ...s, __provider: 'cursor' as const }));
-  const codexSessions = (project.codexSessions || []).map(s => ({ ...s, __provider: 'codex' as const }));
+  const cursorSessions = (project.cursorSessions || []).map((s) => ({
+    ...s,
+    __provider: 'cursor' as const,
+  }));
+  const codexSessions = (project.codexSessions || []).map((s) => ({
+    ...s,
+    __provider: 'codex' as const,
+  }));
   // Sort by most recent activity/date
   const normalizeDate = (s: SidebarSession): Date => {
     if (s.__provider === 'cursor') return new Date(s.createdAt || 0);
@@ -145,8 +157,10 @@ export const sortProjects = (
     // For projects with same starred status, sort by selected order
     if (projectSortOrder === 'date') {
       // Sort by most recent activity (descending)
-      return getProjectLastActivity(b, additionalSessions).getTime() -
-             getProjectLastActivity(a, additionalSessions).getTime();
+      return (
+        getProjectLastActivity(b, additionalSessions).getTime() -
+        getProjectLastActivity(a, additionalSessions).getTime()
+      );
     } else {
       // Sort by display name (user-defined) or fallback to name (ascending)
       const nameA = a.displayName || a.name;
@@ -165,7 +179,7 @@ export const filterProjects = (
 
   const searchLower = searchFilter.toLowerCase();
 
-  return projects.filter(project => {
+  return projects.filter((project) => {
     const displayName = (project.displayName || project.name).toLowerCase();
     const projectName = project.name.toLowerCase();
 

@@ -41,7 +41,7 @@ export class SessionStatusChecker {
       sendMessage({
         type: 'check-session-status',
         sessionId,
-        provider: provider || 'claude'
+        provider: provider || 'claude',
       } as SessionStatusMessage);
     }
   }

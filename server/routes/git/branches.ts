@@ -23,9 +23,9 @@ router.get('/branches', async (req: Request, res: Response) => {
     // Parse branches
     const branches = stdout
       .split('\n')
-      .map(branch => branch.trim())
-      .filter(branch => branch && !branch.includes('->')) // Remove empty lines and HEAD pointer
-      .map(branch => {
+      .map((branch) => branch.trim())
+      .filter((branch) => branch && !branch.includes('->')) // Remove empty lines and HEAD pointer
+      .map((branch) => {
         // Remove asterisk from current branch
         if (branch.startsWith('* ')) {
           return branch.substring(2);

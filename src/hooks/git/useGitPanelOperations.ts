@@ -32,7 +32,10 @@ interface UseGitPanelOperationsReturn {
   // Branch Actions
   setShowBranchDropdown: Dispatch<SetStateAction<boolean>>;
   setNewBranchName: Dispatch<SetStateAction<string>>;
-  handleSwitchBranch: (branchName: string, setCurrentBranch: Dispatch<SetStateAction<string>>) => Promise<boolean>;
+  handleSwitchBranch: (
+    branchName: string,
+    setCurrentBranch: Dispatch<SetStateAction<string>>
+  ) => Promise<boolean>;
   handleCreateBranch: (setCurrentBranch: Dispatch<SetStateAction<string>>) => Promise<boolean>;
   openNewBranchModal: () => void;
   closeNewBranchModal: () => void;
@@ -182,7 +185,7 @@ export function useGitPanelOperations(
   };
 
   const toggleCommitExpanded = (commitHash: string): void => {
-    setExpandedCommits(prev => {
+    setExpandedCommits((prev) => {
       const newSet = new Set(prev);
       if (newSet.has(commitHash)) {
         newSet.delete(commitHash);
@@ -200,9 +203,9 @@ export function useGitPanelOperations(
   const fetchCommitDiff = async (commitHash: string): Promise<void> => {
     const diff = await gitOps.fetchCommitDiff(commitHash);
     if (diff) {
-      setCommitDiffs(prev => ({
+      setCommitDiffs((prev) => ({
         ...prev,
-        [commitHash]: diff
+        [commitHash]: diff,
       }));
     }
   };
@@ -236,6 +239,6 @@ export function useGitPanelOperations(
     handleCreateInitialCommit,
     handleGenerateCommitMessage,
     toggleCommitExpanded,
-    fetchCommitDiff
+    fetchCommitDiff,
   };
 }

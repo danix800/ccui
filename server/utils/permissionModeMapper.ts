@@ -26,18 +26,18 @@ export function mapPermissionModeToCodexOptions(permissionMode: PermissionMode):
     case 'acceptEdits':
       return {
         sandboxMode: 'workspace-write',
-        approvalPolicy: 'never'
+        approvalPolicy: 'never',
       };
     case 'bypassPermissions':
       return {
         sandboxMode: 'danger-full-access',
-        approvalPolicy: 'never'
+        approvalPolicy: 'never',
       };
     case 'default':
     default:
       return {
         sandboxMode: 'workspace-write',
-        approvalPolicy: 'untrusted'
+        approvalPolicy: 'untrusted',
       };
   }
 }

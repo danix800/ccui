@@ -89,7 +89,10 @@ interface UseGitOperationsReturn {
   fetchRecentCommits: (limit?: number) => Promise<Commit[]>;
   fetchFileDiff: (filePath: string) => Promise<string | null>;
   fetchCommitDiff: (commitHash: string) => Promise<string | null>;
-  handleFileOpen: (filePath: string, onFileOpen: (path: string, diffInfo?: DiffInfo) => void) => Promise<void>;
+  handleFileOpen: (
+    filePath: string,
+    onFileOpen: (path: string, diffInfo?: DiffInfo) => void
+  ) => Promise<void>;
 
   // Branch operations
   fetchBranches: () => Promise<Branch[]>;
@@ -143,7 +146,9 @@ export const useGitOperations = (selectedProject: Project | null): UseGitOperati
 
     setIsLoading(true);
     try {
-      const response = await authenticatedFetch(`/api/git/status?project=${encodeURIComponent(selectedProject.name)}`);
+      const response = await authenticatedFetch(
+        `/api/git/status?project=${encodeURIComponent(selectedProject.name)}`
+      );
       const data: GitStatus = await response.json();
 
       if (data.error) {
@@ -161,86 +166,106 @@ export const useGitOperations = (selectedProject: Project | null): UseGitOperati
   }, [selectedProject]);
 
   // Fetch recent commits
-  const fetchRecentCommits = useCallback(async (limit: number = 10): Promise<Commit[]> => {
-    if (!selectedProject) return [];
+  const fetchRecentCommits = useCallback(
+    async (limit: number = 10): Promise<Commit[]> => {
+      if (!selectedProject) return [];
 
-    try {
-      const response = await authenticatedFetch(`/api/git/commits?project=${encodeURIComponent(selectedProject.name)}&limit=${limit}`);
-      const data: CommitsResponse = await response.json();
+      try {
+        const response = await authenticatedFetch(
+          `/api/git/commits?project=${encodeURIComponent(selectedProject.name)}&limit=${limit}`
+        );
+        const data: CommitsResponse = await response.json();
 
-      return !data.error && data.commits ? data.commits : [];
-    } catch (error) {
-      console.error('Error fetching commits:', error);
-      return [];
-    }
-  }, [selectedProject]);
+        return !data.error && data.commits ? data.commits : [];
+      } catch (error) {
+        console.error('Error fetching commits:', error);
+        return [];
+      }
+    },
+    [selectedProject]
+  );
 
   // Fetch file diff
-  const fetchFileDiff = useCallback(async (filePath: string): Promise<string | null> => {
-    if (!selectedProject || !filePath) return null;
+  const fetchFileDiff = useCallback(
+    async (filePath: string): Promise<string | null> => {
+      if (!selectedProject || !filePath) return null;
 
-    try {
-      const response = await authenticatedFetch(`/api/git/diff?project=${encodeURIComponent(selectedProject.name)}&file=${encodeURIComponent(filePath)}`);
-      const data: DiffResponse = await response.json();
+      try {
+        const response = await authenticatedFetch(
+          `/api/git/diff?project=${encodeURIComponent(selectedProject.name)}&file=${encodeURIComponent(filePath)}`
+        );
+        const data: DiffResponse = await response.json();
 
-      if (!data.error && data.diff) {
-        return data.diff;
+        if (!data.error && data.diff) {
+          return data.diff;
+        }
+        return null;
+      } catch (error) {
+        console.error('Error fetching file diff:', error);
+        return null;
       }
-      return null;
-    } catch (error) {
-      console.error('Error fetching file diff:', error);
-      return null;
-    }
-  }, [selectedProject]);
+    },
+    [selectedProject]
+  );
 
   // Fetch commit diff
-  const fetchCommitDiff = useCallback(async (commitHash: string): Promise<string | null> => {
-    if (!selectedProject || !commitHash) return null;
+  const fetchCommitDiff = useCallback(
+    async (commitHash: string): Promise<string | null> => {
+      if (!selectedProject || !commitHash) return null;
 
-    try {
-      const response = await authenticatedFetch(`/api/git/commit-diff?project=${encodeURIComponent(selectedProject.name)}&commit=${commitHash}`);
-      const data: DiffResponse = await response.json();
+      try {
+        const response = await authenticatedFetch(
+          `/api/git/commit-diff?project=${encodeURIComponent(selectedProject.name)}&commit=${commitHash}`
+        );
+        const data: DiffResponse = await response.json();
 
-      return !data.error && data.diff ? data.diff : null;
-    } catch (error) {
-      console.error('Error fetching commit diff:', error);
-      return null;
-    }
-  }, [selectedProject]);
+        return !data.error && data.diff ? data.diff : null;
+      } catch (error) {
+        console.error('Error fetching commit diff:', error);
+        return null;
+      }
+    },
+    [selectedProject]
+  );
 
   // Handle file open with diff
-  const handleFileOpen = useCallback(async (
-    filePath: string,
-    onFileOpen: (path: string, diffInfo?: DiffInfo) => void
-  ): Promise<void> => {
-    if (!onFileOpen || !selectedProject || !filePath) return;
+  const handleFileOpen = useCallback(
+    async (
+      filePath: string,
+      onFileOpen: (path: string, diffInfo?: DiffInfo) => void
+    ): Promise<void> => {
+      if (!onFileOpen || !selectedProject || !filePath) return;
 
-    try {
-      // Fetch file content with diff information
-      const response = await authenticatedFetch(`/api/git/file-with-diff?project=${encodeURIComponent(selectedProject.name)}&file=${encodeURIComponent(filePath)}`);
-      const data: FileWithDiffResponse = await response.json();
+      try {
+        // Fetch file content with diff information
+        const response = await authenticatedFetch(
+          `/api/git/file-with-diff?project=${encodeURIComponent(selectedProject.name)}&file=${encodeURIComponent(filePath)}`
+        );
+        const data: FileWithDiffResponse = await response.json();
 
-      if (data.error) {
-        console.error('Error fetching file with diff:', data.error);
+        if (data.error) {
+          console.error('Error fetching file with diff:', data.error);
+          // Fallback: open without diff info
+          onFileOpen(filePath);
+          return;
+        }
+
+        // Create diffInfo object for CodeEditor
+        const diffInfo: DiffInfo = {
+          old_string: data.oldContent || '',
+          new_string: data.currentContent || '',
+        };
+
+        // Open file with diff information
+        onFileOpen(filePath, diffInfo);
+      } catch (error) {
+        console.error('Error opening file:', error);
         // Fallback: open without diff info
         onFileOpen(filePath);
-        return;
       }
-
-      // Create diffInfo object for CodeEditor
-      const diffInfo: DiffInfo = {
-        old_string: data.oldContent || '',
-        new_string: data.currentContent || ''
-      };
-
-      // Open file with diff information
-      onFileOpen(filePath, diffInfo);
-    } catch (error) {
-      console.error('Error opening file:', error);
-      // Fallback: open without diff info
-      onFileOpen(filePath);
-    }
-  }, [selectedProject]);
+    },
+    [selectedProject]
+  );
 
   // === Branch Operations ===
 
@@ -249,7 +274,9 @@ export const useGitOperations = (selectedProject: Project | null): UseGitOperati
     if (!selectedProject) return [];
 
     try {
-      const response = await authenticatedFetch(`/api/git/branches?project=${encodeURIComponent(selectedProject.name)}`);
+      const response = await authenticatedFetch(
+        `/api/git/branches?project=${encodeURIComponent(selectedProject.name)}`
+      );
       const data: BranchesResponse = await response.json();
 
       return !data.error && data.branches ? data.branches : [];
@@ -260,94 +287,103 @@ export const useGitOperations = (selectedProject: Project | null): UseGitOperati
   }, [selectedProject]);
 
   // Switch branch
-  const switchBranch = useCallback(async (branchName: string): Promise<boolean> => {
-    if (!selectedProject) return false;
+  const switchBranch = useCallback(
+    async (branchName: string): Promise<boolean> => {
+      if (!selectedProject) return false;
 
-    try {
-      const response = await authenticatedFetch('/api/git/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          project: selectedProject.name,
-          branch: branchName
-        })
-      });
+      try {
+        const response = await authenticatedFetch('/api/git/checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            project: selectedProject.name,
+            branch: branchName,
+          }),
+        });
 
-      const data: ApiResponse = await response.json();
-      if (data.success) {
-        return true;
-      } else {
-        console.error('Failed to switch branch:', data.error);
+        const data: ApiResponse = await response.json();
+        if (data.success) {
+          return true;
+        } else {
+          console.error('Failed to switch branch:', data.error);
+          return false;
+        }
+      } catch (error) {
+        console.error('Error switching branch:', error);
         return false;
       }
-    } catch (error) {
-      console.error('Error switching branch:', error);
-      return false;
-    }
-  }, [selectedProject]);
+    },
+    [selectedProject]
+  );
 
   // Create branch
-  const createBranch = useCallback(async (branchName: string): Promise<boolean> => {
-    if (!selectedProject || !branchName.trim()) return false;
+  const createBranch = useCallback(
+    async (branchName: string): Promise<boolean> => {
+      if (!selectedProject || !branchName.trim()) return false;
 
-    setIsCreatingBranch(true);
-    try {
-      const response = await authenticatedFetch('/api/git/create-branch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          project: selectedProject.name,
-          branch: branchName.trim()
-        })
-      });
+      setIsCreatingBranch(true);
+      try {
+        const response = await authenticatedFetch('/api/git/create-branch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            project: selectedProject.name,
+            branch: branchName.trim(),
+          }),
+        });
 
-      const data: ApiResponse = await response.json();
-      if (data.success) {
-        return true;
-      } else {
-        console.error('Failed to create branch:', data.error);
+        const data: ApiResponse = await response.json();
+        if (data.success) {
+          return true;
+        } else {
+          console.error('Failed to create branch:', data.error);
+          return false;
+        }
+      } catch (error) {
+        console.error('Error creating branch:', error);
         return false;
+      } finally {
+        setIsCreatingBranch(false);
       }
-    } catch (error) {
-      console.error('Error creating branch:', error);
-      return false;
-    } finally {
-      setIsCreatingBranch(false);
-    }
-  }, [selectedProject]);
+    },
+    [selectedProject]
+  );
 
   // === Commit Operations ===
 
   // Handle commit
-  const handleCommit = useCallback(async (commitMessage: string, selectedFiles: Set<string>): Promise<boolean> => {
-    if (!selectedProject || !commitMessage.trim() || selectedFiles.size === 0) return false;
+  const handleCommit = useCallback(
+    async (commitMessage: string, selectedFiles: Set<string>): Promise<boolean> => {
+      if (!selectedProject || !commitMessage.trim() || selectedFiles.size === 0) return false;
 
-    setIsCommitting(true);
-    try {
-      const response = await authenticatedFetch('/api/git/commit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          project: selectedProject.name,
-          message: commitMessage,
-          files: Array.from(selectedFiles)
-        })
-      });
+      setIsCommitting(true);
+      try {
+        const response = await authenticatedFetch('/api/git/commit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            project: selectedProject.name,
+            message: commitMessage,
+            files: Array.from(selectedFiles),
+          }),
+        });
 
-      const data: ApiResponse = await response.json();
-      if (data.success) {
-        return true;
-      } else {
-        console.error('Commit failed:', data.error);
+        const data: ApiResponse = await response.json();
+        if (data.success) {
+          return true;
+        } else {
+          console.error('Commit failed:', data.error);
+          return false;
+        }
+      } catch (error) {
+        console.error('Error committing changes:', error);
         return false;
+      } finally {
+        setIsCommitting(false);
       }
-    } catch (error) {
-      console.error('Error committing changes:', error);
-      return false;
-    } finally {
-      setIsCommitting(false);
-    }
-  }, [selectedProject]);
+    },
+    [selectedProject]
+  );
 
   // Create initial commit
   const createInitialCommit = useCallback(async (): Promise<boolean> => {
@@ -359,8 +395,8 @@ export const useGitOperations = (selectedProject: Project | null): UseGitOperati
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          project: selectedProject.name
-        })
+          project: selectedProject.name,
+        }),
       });
 
       const data: ApiResponse = await response.json();
@@ -381,35 +417,38 @@ export const useGitOperations = (selectedProject: Project | null): UseGitOperati
   }, [selectedProject]);
 
   // Generate commit message
-  const generateCommitMessage = useCallback(async (selectedFiles: Set<string>, provider: string): Promise<string | null> => {
-    if (!selectedProject || selectedFiles.size === 0) return null;
+  const generateCommitMessage = useCallback(
+    async (selectedFiles: Set<string>, provider: string): Promise<string | null> => {
+      if (!selectedProject || selectedFiles.size === 0) return null;
 
-    setIsGeneratingMessage(true);
-    try {
-      const response = await authenticatedFetch('/api/git/generate-commit-message', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          project: selectedProject.name,
-          files: Array.from(selectedFiles),
-          provider: provider
-        })
-      });
+      setIsGeneratingMessage(true);
+      try {
+        const response = await authenticatedFetch('/api/git/generate-commit-message', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            project: selectedProject.name,
+            files: Array.from(selectedFiles),
+            provider: provider,
+          }),
+        });
 
-      const data: GenerateMessageResponse = await response.json();
-      if (data.message) {
-        return data.message;
-      } else {
-        console.error('Failed to generate commit message:', data.error);
+        const data: GenerateMessageResponse = await response.json();
+        if (data.message) {
+          return data.message;
+        } else {
+          console.error('Failed to generate commit message:', data.error);
+          return null;
+        }
+      } catch (error) {
+        console.error('Error generating commit message:', error);
         return null;
+      } finally {
+        setIsGeneratingMessage(false);
       }
-    } catch (error) {
-      console.error('Error generating commit message:', error);
-      return null;
-    } finally {
-      setIsGeneratingMessage(false);
-    }
-  }, [selectedProject]);
+    },
+    [selectedProject]
+  );
 
   // === Remote Operations ===
 
@@ -418,7 +457,9 @@ export const useGitOperations = (selectedProject: Project | null): UseGitOperati
     if (!selectedProject) return null;
 
     try {
-      const response = await authenticatedFetch(`/api/git/remote-status?project=${encodeURIComponent(selectedProject.name)}`);
+      const response = await authenticatedFetch(
+        `/api/git/remote-status?project=${encodeURIComponent(selectedProject.name)}`
+      );
       const data = await response.json();
 
       return !data.error ? data : null;
@@ -438,8 +479,8 @@ export const useGitOperations = (selectedProject: Project | null): UseGitOperati
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          project: selectedProject.name
-        })
+          project: selectedProject.name,
+        }),
       });
 
       const data: ApiResponse = await response.json();
@@ -467,8 +508,8 @@ export const useGitOperations = (selectedProject: Project | null): UseGitOperati
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          project: selectedProject.name
-        })
+          project: selectedProject.name,
+        }),
       });
 
       const data: ApiResponse = await response.json();
@@ -496,8 +537,8 @@ export const useGitOperations = (selectedProject: Project | null): UseGitOperati
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          project: selectedProject.name
-        })
+          project: selectedProject.name,
+        }),
       });
 
       const data: ApiResponse = await response.json();
@@ -516,90 +557,99 @@ export const useGitOperations = (selectedProject: Project | null): UseGitOperati
   }, [selectedProject]);
 
   // Handle publish
-  const handlePublish = useCallback(async (currentBranch: string): Promise<boolean> => {
-    if (!selectedProject || !currentBranch) return false;
+  const handlePublish = useCallback(
+    async (currentBranch: string): Promise<boolean> => {
+      if (!selectedProject || !currentBranch) return false;
 
-    setIsPublishing(true);
-    try {
-      const response = await authenticatedFetch('/api/git/publish', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          project: selectedProject.name,
-          branch: currentBranch
-        })
-      });
+      setIsPublishing(true);
+      try {
+        const response = await authenticatedFetch('/api/git/publish', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            project: selectedProject.name,
+            branch: currentBranch,
+          }),
+        });
 
-      const data: ApiResponse = await response.json();
-      if (data.success) {
-        return true;
-      } else {
-        console.error('Publish failed:', data.error);
+        const data: ApiResponse = await response.json();
+        if (data.success) {
+          return true;
+        } else {
+          console.error('Publish failed:', data.error);
+          return false;
+        }
+      } catch (error) {
+        console.error('Error publishing branch:', error);
         return false;
+      } finally {
+        setIsPublishing(false);
       }
-    } catch (error) {
-      console.error('Error publishing branch:', error);
-      return false;
-    } finally {
-      setIsPublishing(false);
-    }
-  }, [selectedProject]);
+    },
+    [selectedProject]
+  );
 
   // === File Operations ===
 
   // Discard changes
-  const discardChanges = useCallback(async (filePath: string): Promise<boolean> => {
-    if (!selectedProject || !filePath) return false;
+  const discardChanges = useCallback(
+    async (filePath: string): Promise<boolean> => {
+      if (!selectedProject || !filePath) return false;
 
-    try {
-      const response = await authenticatedFetch('/api/git/discard', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          project: selectedProject.name,
-          file: filePath
-        })
-      });
+      try {
+        const response = await authenticatedFetch('/api/git/discard', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            project: selectedProject.name,
+            file: filePath,
+          }),
+        });
 
-      const data: ApiResponse = await response.json();
-      if (data.success) {
-        return true;
-      } else {
-        console.error('Discard failed:', data.error);
+        const data: ApiResponse = await response.json();
+        if (data.success) {
+          return true;
+        } else {
+          console.error('Discard failed:', data.error);
+          return false;
+        }
+      } catch (error) {
+        console.error('Error discarding changes:', error);
         return false;
       }
-    } catch (error) {
-      console.error('Error discarding changes:', error);
-      return false;
-    }
-  }, [selectedProject]);
+    },
+    [selectedProject]
+  );
 
   // Delete untracked file
-  const deleteUntrackedFile = useCallback(async (filePath: string): Promise<boolean> => {
-    if (!selectedProject || !filePath) return false;
+  const deleteUntrackedFile = useCallback(
+    async (filePath: string): Promise<boolean> => {
+      if (!selectedProject || !filePath) return false;
 
-    try {
-      const response = await authenticatedFetch('/api/git/delete-untracked', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          project: selectedProject.name,
-          file: filePath
-        })
-      });
+      try {
+        const response = await authenticatedFetch('/api/git/delete-untracked', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            project: selectedProject.name,
+            file: filePath,
+          }),
+        });
 
-      const data: ApiResponse = await response.json();
-      if (data.success) {
-        return true;
-      } else {
-        console.error('Delete failed:', data.error);
+        const data: ApiResponse = await response.json();
+        if (data.success) {
+          return true;
+        } else {
+          console.error('Delete failed:', data.error);
+          return false;
+        }
+      } catch (error) {
+        console.error('Error deleting untracked file:', error);
         return false;
       }
-    } catch (error) {
-      console.error('Error deleting untracked file:', error);
-      return false;
-    }
-  }, [selectedProject]);
+    },
+    [selectedProject]
+  );
 
   return {
     // State from all operations
@@ -639,7 +689,7 @@ export const useGitOperations = (selectedProject: Project | null): UseGitOperati
 
     // File operations
     discardChanges,
-    deleteUntrackedFile
+    deleteUntrackedFile,
   };
 };
 

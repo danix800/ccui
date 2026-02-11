@@ -8,12 +8,12 @@ interface VersionInfoProps {
   version?: any;
 }
 
-const VersionInfo: React.FC<VersionInfoProps> = ({ 
+const VersionInfo: React.FC<VersionInfoProps> = ({
   version,
   updateAvailable,
   latestVersion,
-  releaseInfo
- }) => {
+  releaseInfo,
+}) => {
   const { t } = useTranslation('settings');
 
   return (
@@ -43,6 +43,6 @@ const VersionInfo: React.FC<VersionInfoProps> = ({
       </div>
     </div>
   );
-}
+};
 
 export default VersionInfo;

@@ -9,4 +9,9 @@
  */
 
 // Re-export the modular router and utilities
-export { default, scanCommandsDirectory, builtInCommands, builtInHandlers } from './commands/index.js';
+export {
+  default,
+  scanCommandsDirectory,
+  builtInCommands,
+  builtInHandlers,
+} from './commands/index.js';

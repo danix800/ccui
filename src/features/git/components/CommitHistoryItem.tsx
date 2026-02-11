@@ -15,14 +15,14 @@ interface CommitHistoryItemProps {
  * CommitHistoryItem Component
  * Displays a single commit in the git history with expandable diff
  */
-const CommitHistoryItem: React.FC<CommitHistoryItemProps> = ({ 
+const CommitHistoryItem: React.FC<CommitHistoryItemProps> = ({
   commit,
   isExpanded,
   diff,
   onToggleExpanded,
   isMobile,
-  wrapText
- }) => {
+  wrapText,
+}) => {
   return (
     <div className="border-b border-gray-200 dark:border-gray-700 last:border-0">
       <div
@@ -60,6 +60,6 @@ const CommitHistoryItem: React.FC<CommitHistoryItemProps> = ({
       )}
     </div>
   );
-}
+};
 
 export default CommitHistoryItem;

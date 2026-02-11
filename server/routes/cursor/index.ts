@@ -1,5 +1,12 @@
 import express from 'express';
-import { getConfig, updateConfig, getMcpConfig, addMcpServer, removeMcpServer, addMcpServerJson } from './config.js';
+import {
+  getConfig,
+  updateConfig,
+  getMcpConfig,
+  addMcpServer,
+  removeMcpServer,
+  addMcpServerJson,
+} from './config.js';
 import { getSessions, getSession } from './sessions.js';
 
 const router = express.Router();

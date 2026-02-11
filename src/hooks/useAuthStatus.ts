@@ -45,19 +45,19 @@ export const useAuthStatus = (projects: Project[] = []): AuthStatusHookReturn =>
     authenticated: false,
     email: null,
     loading: true,
-    error: null
+    error: null,
   });
   const [cursorAuthStatus, setCursorAuthStatus] = useState<AuthStatus>({
     authenticated: false,
     email: null,
     loading: true,
-    error: null
+    error: null,
   });
   const [codexAuthStatus, setCodexAuthStatus] = useState<AuthStatus>({
     authenticated: false,
     email: null,
     loading: true,
-    error: null
+    error: null,
   });
 
   const [showLoginModal, setShowLoginModal] = useState<boolean>(false);
@@ -74,14 +74,14 @@ export const useAuthStatus = (projects: Project[] = []): AuthStatusHookReturn =>
           authenticated: data.authenticated,
           email: data.email,
           loading: false,
-          error: data.error || null
+          error: data.error || null,
         });
       } else {
         setClaudeAuthStatus({
           authenticated: false,
           email: null,
           loading: false,
-          error: 'Failed to check authentication status'
+          error: 'Failed to check authentication status',
         });
       }
     } catch (error) {
@@ -90,7 +90,7 @@ export const useAuthStatus = (projects: Project[] = []): AuthStatusHookReturn =>
         authenticated: false,
         email: null,
         loading: false,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : 'Unknown error',
       });
     }
   }, []);
@@ -105,14 +105,14 @@ export const useAuthStatus = (projects: Project[] = []): AuthStatusHookReturn =>
           authenticated: data.authenticated,
           email: data.email,
           loading: false,
-          error: data.error || null
+          error: data.error || null,
         });
       } else {
         setCursorAuthStatus({
           authenticated: false,
           email: null,
           loading: false,
-          error: 'Failed to check authentication status'
+          error: 'Failed to check authentication status',
         });
       }
     } catch (error) {
@@ -121,7 +121,7 @@ export const useAuthStatus = (projects: Project[] = []): AuthStatusHookReturn =>
         authenticated: false,
         email: null,
         loading: false,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : 'Unknown error',
       });
     }
   }, []);
@@ -136,14 +136,14 @@ export const useAuthStatus = (projects: Project[] = []): AuthStatusHookReturn =>
           authenticated: data.authenticated,
           email: data.email,
           loading: false,
-          error: data.error || null
+          error: data.error || null,
         });
       } else {
         setCodexAuthStatus({
           authenticated: false,
           email: null,
           loading: false,
-          error: 'Failed to check authentication status'
+          error: 'Failed to check authentication status',
         });
       }
     } catch (error) {
@@ -152,17 +152,13 @@ export const useAuthStatus = (projects: Project[] = []): AuthStatusHookReturn =>
         authenticated: false,
         email: null,
         loading: false,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : 'Unknown error',
       });
     }
   }, []);
 
   const checkAllAuthStatus = useCallback(async (): Promise<void> => {
-    await Promise.all([
-      checkClaudeAuthStatus(),
-      checkCursorAuthStatus(),
-      checkCodexAuthStatus()
-    ]);
+    await Promise.all([checkClaudeAuthStatus(), checkCursorAuthStatus(), checkCodexAuthStatus()]);
   }, [checkClaudeAuthStatus, checkCursorAuthStatus, checkCodexAuthStatus]);
 
   const handleClaudeLogin = useCallback((): void => {
@@ -183,19 +179,22 @@ export const useAuthStatus = (projects: Project[] = []): AuthStatusHookReturn =>
     setShowLoginModal(true);
   }, [projects]);
 
-  const handleLoginComplete = useCallback((exitCode: number, setSaveStatus: (status: string) => void): void => {
-    if (exitCode === 0) {
-      setSaveStatus('success');
+  const handleLoginComplete = useCallback(
+    (exitCode: number, setSaveStatus: (status: string) => void): void => {
+      if (exitCode === 0) {
+        setSaveStatus('success');
 
-      if (loginProvider === 'claude') {
-        checkClaudeAuthStatus();
-      } else if (loginProvider === 'cursor') {
-        checkCursorAuthStatus();
-      } else if (loginProvider === 'codex') {
-        checkCodexAuthStatus();
+        if (loginProvider === 'claude') {
+          checkClaudeAuthStatus();
+        } else if (loginProvider === 'cursor') {
+          checkCursorAuthStatus();
+        } else if (loginProvider === 'codex') {
+          checkCodexAuthStatus();
+        }
       }
-    }
-  }, [loginProvider, checkClaudeAuthStatus, checkCursorAuthStatus, checkCodexAuthStatus]);
+    },
+    [loginProvider, checkClaudeAuthStatus, checkCursorAuthStatus, checkCodexAuthStatus]
+  );
 
   const closeLoginModal = useCallback((): void => {
     setShowLoginModal(false);
@@ -221,7 +220,7 @@ export const useAuthStatus = (projects: Project[] = []): AuthStatusHookReturn =>
     handleCursorLogin,
     handleCodexLogin,
     handleLoginComplete,
-    closeLoginModal
+    closeLoginModal,
   };
 };
 

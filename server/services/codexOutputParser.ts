@@ -48,7 +48,7 @@ export class CodexOutputParser {
    */
   static parseListOutput(output: string): ServerObject[] {
     const servers: ServerObject[] = [];
-    const lines = output.split('\n').filter(line => line.trim());
+    const lines = output.split('\n').filter((line) => line.trim());
 
     for (const line of lines) {
       if (line.includes(':')) {
@@ -107,7 +107,7 @@ export class CodexOutputParser {
     } catch (error) {
       return {
         raw_output: output,
-        parse_error: error instanceof Error ? error.message : 'Unknown error'
+        parse_error: error instanceof Error ? error.message : 'Unknown error',
       };
     }
   }
@@ -145,7 +145,10 @@ export class CodexOutputParser {
    */
   static parseStatusOutput(output: string): StatusOutput {
     const hasSuccess = output.includes('✓') || output.toLowerCase().includes('success');
-    const hasError = output.includes('✗') || output.toLowerCase().includes('error') || output.toLowerCase().includes('failed');
+    const hasError =
+      output.includes('✗') ||
+      output.toLowerCase().includes('error') ||
+      output.toLowerCase().includes('failed');
 
     return {
       success: hasSuccess && !hasError,
@@ -154,8 +157,8 @@ export class CodexOutputParser {
         has_success_symbol: output.includes('✓'),
         has_error_symbol: output.includes('✗'),
         has_success_text: output.toLowerCase().includes('success'),
-        has_error_text: hasError
-      }
+        has_error_text: hasError,
+      },
     };
   }
 }

@@ -27,12 +27,14 @@ export function stripDiffHeaders(diff: string): string {
 
   for (const line of lines) {
     // Skip all header lines including diff --git, index, file mode, and --- / +++ file paths
-    if (line.startsWith('diff --git') ||
-        line.startsWith('index ') ||
-        line.startsWith('new file mode') ||
-        line.startsWith('deleted file mode') ||
-        line.startsWith('---') ||
-        line.startsWith('+++')){
+    if (
+      line.startsWith('diff --git') ||
+      line.startsWith('index ') ||
+      line.startsWith('new file mode') ||
+      line.startsWith('deleted file mode') ||
+      line.startsWith('---') ||
+      line.startsWith('+++')
+    ) {
       continue;
     }
 
@@ -57,19 +59,28 @@ export async function validateGitRepository(projectPath: string): Promise<void> 
 
   try {
     // Use --show-toplevel to get the root of the git repository
-    const { stdout: gitRoot } = await execAsync('git rev-parse --show-toplevel', { cwd: projectPath });
+    const { stdout: gitRoot } = await execAsync('git rev-parse --show-toplevel', {
+      cwd: projectPath,
+    });
     const normalizedGitRoot = path.resolve(gitRoot.trim());
     const normalizedProjectPath = path.resolve(projectPath);
 
     // Ensure the git root matches our project path (prevent using parent git repos)
     if (normalizedGitRoot !== normalizedProjectPath) {
-      throw new Error(`Project directory is not a git repository. This directory is inside a git repository at ${normalizedGitRoot}, but git operations should be run from the repository root.`);
+      throw new Error(
+        `Project directory is not a git repository. This directory is inside a git repository at ${normalizedGitRoot}, but git operations should be run from the repository root.`
+      );
     }
   } catch (error) {
-    if (error instanceof Error && error.message.includes('Project directory is not a git repository')) {
+    if (
+      error instanceof Error &&
+      error.message.includes('Project directory is not a git repository')
+    ) {
       throw error;
     }
-    throw new Error('Not a git repository. This directory does not contain a .git folder. Initialize a git repository with "git init" to use source control features.');
+    throw new Error(
+      'Not a git repository. This directory does not contain a .git folder. Initialize a git repository with "git init" to use source control features.'
+    );
   }
 }
 

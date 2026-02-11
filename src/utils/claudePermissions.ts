@@ -73,7 +73,7 @@ export function getClaudeSettings(): ClaudeSettings {
       allowedTools: [],
       disallowedTools: [],
       skipPermissions: false,
-      projectSortOrder: 'name'
+      projectSortOrder: 'name',
     };
   }
 
@@ -84,14 +84,14 @@ export function getClaudeSettings(): ClaudeSettings {
       allowedTools: Array.isArray(parsed.allowedTools) ? parsed.allowedTools : [],
       disallowedTools: Array.isArray(parsed.disallowedTools) ? parsed.disallowedTools : [],
       skipPermissions: Boolean(parsed.skipPermissions),
-      projectSortOrder: parsed.projectSortOrder || 'name'
+      projectSortOrder: parsed.projectSortOrder || 'name',
     };
   } catch {
     return {
       allowedTools: [],
       disallowedTools: [],
       skipPermissions: false,
-      projectSortOrder: 'name'
+      projectSortOrder: 'name',
     };
   }
 }
@@ -110,9 +110,8 @@ export function buildClaudeToolPermissionEntry(
   if (!toolName) return null;
   if (toolName !== 'Bash') return toolName;
 
-  const parsed = typeof toolInput === 'string'
-    ? safeJsonParse(toolInput) as ToolInput | null
-    : toolInput;
+  const parsed =
+    typeof toolInput === 'string' ? (safeJsonParse(toolInput) as ToolInput | null) : toolInput;
 
   const command = typeof parsed?.command === 'string' ? parsed.command.trim() : '';
   if (!command) return toolName;
@@ -168,7 +167,7 @@ export function getClaudePermissionSuggestion(
     /not\s+allowed/i,
     /user\s+(cancelled|canceled|refused)/i,
   ];
-  const isPermissionError = permissionErrorPatterns.some(pattern => pattern.test(errorContent));
+  const isPermissionError = permissionErrorPatterns.some((pattern) => pattern.test(errorContent));
   if (!isPermissionError) return null;
 
   const toolName = message?.toolName;
@@ -193,12 +192,12 @@ export function grantClaudeToolPermission(entry: string): GrantPermissionResult 
   const settings = getClaudeSettings();
   const alreadyAllowed = settings.allowedTools.includes(entry);
   const nextAllowed = alreadyAllowed ? settings.allowedTools : [...settings.allowedTools, entry];
-  const nextDisallowed = settings.disallowedTools.filter(tool => tool !== entry);
+  const nextDisallowed = settings.disallowedTools.filter((tool) => tool !== entry);
   const updatedSettings: ClaudeSettings = {
     ...settings,
     allowedTools: nextAllowed,
     disallowedTools: nextDisallowed,
-    lastUpdated: new Date().toISOString()
+    lastUpdated: new Date().toISOString(),
   };
 
   safeLocalStorage.setItem(CLAUDE_SETTINGS_KEY, JSON.stringify(updatedSettings));

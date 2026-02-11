@@ -96,17 +96,9 @@ interface RewindData {
  * @param result - Command execution result
  * @param handlers - Handler callbacks
  */
-export function handleBuiltInCommand(
-  result: CommandResult,
-  handlers: CommandHandlers
-): void {
+export function handleBuiltInCommand(result: CommandResult, handlers: CommandHandlers): void {
   const { action, data } = result;
-  const {
-    setChatMessages,
-    setSessionMessages,
-    onFileOpen,
-    onShowSettings
-  } = handlers;
+  const { setChatMessages, setSessionMessages, onFileOpen, onShowSettings } = handlers;
 
   switch (action) {
     case 'clear':
@@ -117,43 +109,55 @@ export function handleBuiltInCommand(
 
     case 'help':
       // Show help content
-      setChatMessages(prev => [...prev, {
-        role: 'assistant',
-        content: data.content,
-        timestamp: Date.now()
-      }]);
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          content: data.content,
+          timestamp: Date.now(),
+        },
+      ]);
       break;
 
     case 'model': {
       // Show model information
       const modelData = data as ModelInfoData;
-      setChatMessages(prev => [...prev, {
-        role: 'assistant',
-        content: `**Current Model**: ${modelData.current.model}\n\n**Available Models**:\n\nClaude: ${modelData.available.claude.join(', ')}\n\nCursor: ${modelData.available.cursor.join(', ')}`,
-        timestamp: Date.now()
-      }]);
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          content: `**Current Model**: ${modelData.current.model}\n\n**Available Models**:\n\nClaude: ${modelData.available.claude.join(', ')}\n\nCursor: ${modelData.available.cursor.join(', ')}`,
+          timestamp: Date.now(),
+        },
+      ]);
       break;
     }
 
     case 'cost': {
       const costData = data as TokenUsageData;
       const costMessage = `**Token Usage**: ${costData.tokenUsage.used.toLocaleString()} / ${costData.tokenUsage.total.toLocaleString()} (${costData.tokenUsage.percentage}%)\n\n**Estimated Cost**:\n- Input: $${costData.cost.input}\n- Output: $${costData.cost.output}\n- **Total**: $${costData.cost.total}\n\n**Model**: ${costData.model}`;
-      setChatMessages(prev => [...prev, {
-        role: 'assistant',
-        content: costMessage,
-        timestamp: Date.now()
-      }]);
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          content: costMessage,
+          timestamp: Date.now(),
+        },
+      ]);
       break;
     }
 
     case 'status': {
       const statusData = data as SystemStatusData;
       const statusMessage = `**System Status**\n\n- Version: ${statusData.version}\n- Uptime: ${statusData.uptime}\n- Model: ${statusData.model}\n- Provider: ${statusData.provider}\n- Node.js: ${statusData.nodeVersion}\n- Platform: ${statusData.platform}`;
-      setChatMessages(prev => [...prev, {
-        role: 'assistant',
-        content: statusMessage,
-        timestamp: Date.now()
-      }]);
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          content: statusMessage,
+          timestamp: Date.now(),
+        },
+      ]);
       break;
     }
 
@@ -161,17 +165,23 @@ export function handleBuiltInCommand(
       // Show memory file info
       const memoryData = data as MemoryFileData;
       if (memoryData.error) {
-        setChatMessages(prev => [...prev, {
-          role: 'assistant',
-          content: `⚠️ ${memoryData.message}`,
-          timestamp: Date.now()
-        }]);
+        setChatMessages((prev) => [
+          ...prev,
+          {
+            role: 'assistant',
+            content: `⚠️ ${memoryData.message}`,
+            timestamp: Date.now(),
+          },
+        ]);
       } else {
-        setChatMessages(prev => [...prev, {
-          role: 'assistant',
-          content: `📝 ${memoryData.message}\n\nPath: \`${memoryData.path}\``,
-          timestamp: Date.now()
-        }]);
+        setChatMessages((prev) => [
+          ...prev,
+          {
+            role: 'assistant',
+            content: `📝 ${memoryData.message}\n\nPath: \`${memoryData.path}\``,
+            timestamp: Date.now(),
+          },
+        ]);
         // Optionally open file in editor
         if (memoryData.exists && onFileOpen && memoryData.path) {
           onFileOpen(memoryData.path);
@@ -191,20 +201,26 @@ export function handleBuiltInCommand(
       // Rewind conversation
       const rewindData = data as RewindData;
       if (rewindData.error) {
-        setChatMessages(prev => [...prev, {
-          role: 'assistant',
-          content: `⚠️ ${rewindData.message}`,
-          timestamp: Date.now()
-        }]);
+        setChatMessages((prev) => [
+          ...prev,
+          {
+            role: 'assistant',
+            content: `⚠️ ${rewindData.message}`,
+            timestamp: Date.now(),
+          },
+        ]);
       } else {
         // Remove last N messages
         const steps = rewindData.steps || 1;
-        setChatMessages(prev => prev.slice(0, -steps * 2)); // Remove user + assistant pairs
-        setChatMessages(prev => [...prev, {
-          role: 'assistant',
-          content: `⏪ ${rewindData.message}`,
-          timestamp: Date.now()
-        }]);
+        setChatMessages((prev) => prev.slice(0, -steps * 2)); // Remove user + assistant pairs
+        setChatMessages((prev) => [
+          ...prev,
+          {
+            role: 'assistant',
+            content: `⏪ ${rewindData.message}`,
+            timestamp: Date.now(),
+          },
+        ]);
       }
       break;
     }

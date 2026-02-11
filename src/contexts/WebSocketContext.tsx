@@ -26,7 +26,7 @@ const WebSocketContext = createContext<WebSocketContextType>({
   ws: null,
   sendMessage: () => {},
   messages: [],
-  isConnected: false
+  isConnected: false,
 });
 
 export const useWebSocketContext = (): WebSocketContextType => {
@@ -40,11 +40,7 @@ export const useWebSocketContext = (): WebSocketContextType => {
 export const WebSocketProvider: React.FC<WebSocketProviderProps> = ({ children }) => {
   const webSocketData = useWebSocket();
 
-  return (
-    <WebSocketContext.Provider value={webSocketData}>
-      {children}
-    </WebSocketContext.Provider>
-  );
+  return <WebSocketContext.Provider value={webSocketData}>{children}</WebSocketContext.Provider>;
 };
 
 export default WebSocketContext;

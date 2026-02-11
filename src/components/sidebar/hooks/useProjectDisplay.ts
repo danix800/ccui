@@ -32,7 +32,11 @@ export const isAIMasterProject = (project: Project): boolean => {
 /**
  * Format time ago helper
  */
-export const formatTimeAgo = (dateString: string, currentTime: number, t?: TranslationFunction): string => {
+export const formatTimeAgo = (
+  dateString: string,
+  currentTime: number,
+  t?: TranslationFunction
+): string => {
   const date = new Date(dateString);
   const now = currentTime;
 
@@ -48,11 +52,14 @@ export const formatTimeAgo = (dateString: string, currentTime: number, t?: Trans
 
   if (diffInSeconds < 60) return t ? t('time.justNow') : 'Just now';
   if (diffInMinutes === 1) return t ? t('time.oneMinuteAgo') : '1 min ago';
-  if (diffInMinutes < 60) return t ? t('time.minutesAgo', { count: diffInMinutes }) : `${diffInMinutes} mins ago`;
+  if (diffInMinutes < 60)
+    return t ? t('time.minutesAgo', { count: diffInMinutes }) : `${diffInMinutes} mins ago`;
   if (diffInHours === 1) return t ? t('time.oneHourAgo') : '1 hour ago';
-  if (diffInHours < 24) return t ? t('time.hoursAgo', { count: diffInHours }) : `${diffInHours} hours ago`;
+  if (diffInHours < 24)
+    return t ? t('time.hoursAgo', { count: diffInHours }) : `${diffInHours} hours ago`;
   if (diffInDays === 1) return t ? t('time.oneDayAgo') : '1 day ago';
-  if (diffInDays < 7) return t ? t('time.daysAgo', { count: diffInDays }) : `${diffInDays} days ago`;
+  if (diffInDays < 7)
+    return t ? t('time.daysAgo', { count: diffInDays }) : `${diffInDays} days ago`;
   return date.toLocaleDateString();
 };
 
@@ -61,13 +68,13 @@ export const formatTimeAgo = (dateString: string, currentTime: number, t?: Trans
  */
 export const useProjectDisplay = (project: Project): ProjectDisplay => {
   const isAIMaster = useMemo(() => isAIMasterProject(project), [project]);
-  const displayName = useMemo(() =>
-    isAIMaster ? 'AI Master' : (project.displayName || ''),
+  const displayName = useMemo(
+    () => (isAIMaster ? 'AI Master' : project.displayName || ''),
     [isAIMaster, project.displayName]
   );
 
   return {
     isAIMaster,
-    displayName
+    displayName,
   };
 };

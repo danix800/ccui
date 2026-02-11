@@ -110,7 +110,7 @@ export function convertCursorMessages(
                 if (toolUseMap[toolCallId]) {
                   toolUseMap[toolCallId].toolResult = {
                     content: result,
-                    isError: false
+                    isError: false,
                   };
                 } else {
                   // No matching tool use found, create a standalone result message
@@ -127,8 +127,8 @@ export function convertCursorMessages(
                     toolInput: null,
                     toolResult: {
                       content: result,
-                      isError: false
-                    }
+                      isError: false,
+                    },
                   });
                 }
               }
@@ -159,7 +159,7 @@ export function convertCursorMessages(
                     timestamp: new Date(Date.now() + blobIdx * 1000),
                     blobId: blob.id,
                     sequence: blob.sequence,
-                    rowid: blob.rowid
+                    rowid: blob.rowid,
                   });
                   textParts.length = 0;
                   reasoningText = null;
@@ -179,7 +179,7 @@ export function convertCursorMessages(
                     timestamp: new Date(Date.now() + blobIdx * 1000),
                     blobId: blob.id,
                     sequence: blob.sequence,
-                    rowid: blob.rowid
+                    rowid: blob.rowid,
                   });
                   textParts.length = 0;
                   reasoningText = null;
@@ -199,7 +199,7 @@ export function convertCursorMessages(
                   toolName: toolName,
                   toolId: toolId,
                   toolInput: part.input ? JSON.stringify(part.input) : null,
-                  toolResult: null
+                  toolResult: null,
                 };
                 converted.push(toolMessage);
                 toolUseMap[toolId] = toolMessage;
@@ -220,7 +220,7 @@ export function convertCursorMessages(
                   timestamp: new Date(Date.now() + blobIdx * 1000),
                   blobId: blob.id,
                   sequence: blob.sequence,
-                  rowid: blob.rowid
+                  rowid: blob.rowid,
                 });
                 text = ''; // Clear to avoid duplicate
               }
@@ -239,7 +239,7 @@ export function convertCursorMessages(
         role = content.message.role === 'user' ? 'user' : 'assistant';
         if (Array.isArray(content.message.content)) {
           text = content.message.content
-            .map(p => (typeof p === 'string' ? p : (p?.text || '')))
+            .map((p) => (typeof p === 'string' ? p : p?.text || ''))
             .filter(Boolean)
             .join('\n');
         } else if (typeof content.message.content === 'string') {
@@ -257,7 +257,7 @@ export function convertCursorMessages(
         timestamp: new Date(Date.now() + blobIdx * 1000),
         blobId: blob.id,
         sequence: blob.sequence,
-        rowid: blob.rowid
+        rowid: blob.rowid,
       };
 
       // Add reasoning if we have it

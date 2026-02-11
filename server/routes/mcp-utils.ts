@@ -16,16 +16,16 @@ const router = express.Router();
  * Check if TaskMaster MCP server is configured
  */
 router.get('/taskmaster-server', async (req: Request, res: Response): Promise<void> => {
-    try {
-        const result = await detectTaskMasterMCPServer();
-        res.json(result);
-    } catch (error: any) {
-        console.error('TaskMaster MCP detection error:', error);
-        res.status(500).json({
-            error: 'Failed to detect TaskMaster MCP server',
-            message: error.message
-        });
-    }
+  try {
+    const result = await detectTaskMasterMCPServer();
+    res.json(result);
+  } catch (error: any) {
+    console.error('TaskMaster MCP detection error:', error);
+    res.status(500).json({
+      error: 'Failed to detect TaskMaster MCP server',
+      message: error.message,
+    });
+  }
 });
 
 /**
@@ -33,16 +33,16 @@ router.get('/taskmaster-server', async (req: Request, res: Response): Promise<vo
  * Get all configured MCP servers
  */
 router.get('/all-servers', async (req: Request, res: Response): Promise<void> => {
-    try {
-        const result = await getAllMCPServers();
-        res.json(result);
-    } catch (error: any) {
-        console.error('MCP servers detection error:', error);
-        res.status(500).json({
-            error: 'Failed to get MCP servers',
-            message: error.message
-        });
-    }
+  try {
+    const result = await getAllMCPServers();
+    res.json(result);
+  } catch (error: any) {
+    console.error('MCP servers detection error:', error);
+    res.status(500).json({
+      error: 'Failed to get MCP servers',
+      message: error.message,
+    });
+  }
 });
 
 export default router;

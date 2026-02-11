@@ -13,9 +13,9 @@ import { IPty } from 'node-pty';
 
 // Types for PTY session management
 interface PtySessionInfo {
-    pty: IPty;
-    lastActivity: number;
-    timeout?: NodeJS.Timeout;
+  pty: IPty;
+  lastActivity: number;
+  timeout?: NodeJS.Timeout;
 }
 
 // File system watcher for projects folder
@@ -48,76 +48,76 @@ let server: HttpServer | null = null;
 // Getters and setters for mutable state
 
 export function getProjectsWatcher(): FSWatcher | null {
-    return projectsWatcher;
+  return projectsWatcher;
 }
 
 export function setProjectsWatcher(watcher: FSWatcher | null): void {
-    projectsWatcher = watcher;
+  projectsWatcher = watcher;
 }
 
 export function getConnectedClients(): Set<WebSocket> {
-    return connectedClients;
+  return connectedClients;
 }
 
 export function getIsGetProjectsRunning(): boolean {
-    return isGetProjectsRunning;
+  return isGetProjectsRunning;
 }
 
 export function setIsGetProjectsRunning(value: boolean): void {
-    isGetProjectsRunning = value;
+  isGetProjectsRunning = value;
 }
 
 export function getCurrentLoadId(): string | null {
-    return currentLoadId;
+  return currentLoadId;
 }
 
 export function setCurrentLoadId(id: string | null): void {
-    currentLoadId = id;
+  currentLoadId = id;
 }
 
 export function getPtySessionsMap(): Map<string, PtySessionInfo> {
-    return ptySessionsMap;
+  return ptySessionsMap;
 }
 
 export function getPtySessionTimeout(): number {
-    return PTY_SESSION_TIMEOUT;
+  return PTY_SESSION_TIMEOUT;
 }
 
 export function getWss(): WebSocketServer | null {
-    return wss;
+  return wss;
 }
 
 export function setWss(websocketServer: WebSocketServer): void {
-    wss = websocketServer;
+  wss = websocketServer;
 }
 
 export function getApp(): Express | null {
-    return app;
+  return app;
 }
 
 export function setApp(expressApp: Express): void {
-    app = expressApp;
+  app = expressApp;
 }
 
 export function getServer(): HttpServer | null {
-    return server;
+  return server;
 }
 
 export function setServer(httpServer: HttpServer): void {
-    server = httpServer;
+  server = httpServer;
 }
 
 // Helper to generate unique load ID
 export function generateLoadId(): string {
-    return Date.now().toString(36) + Math.random().toString(36).substr(2);
+  return Date.now().toString(36) + Math.random().toString(36).substr(2);
 }
 
 // Broadcast message to all connected clients
 export function broadcastToClients(message: any): void {
-    const messageStr = typeof message === 'string' ? message : JSON.stringify(message);
-    connectedClients.forEach(client => {
-        if (client.readyState === WebSocket.OPEN) {
-            client.send(messageStr);
-        }
-    });
+  const messageStr = typeof message === 'string' ? message : JSON.stringify(message);
+  connectedClients.forEach((client) => {
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(messageStr);
+    }
+  });
 }

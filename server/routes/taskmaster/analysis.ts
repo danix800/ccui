@@ -18,10 +18,10 @@ const router = express.Router();
  * Get project-wide task analysis (placeholder)
  */
 router.get('/:projectName', async (req: Request, res: Response): Promise<void> => {
-    res.status(501).json({
-        error: 'Not implemented',
-        message: 'Task analysis functionality is not yet implemented'
-    });
+  res.status(501).json({
+    error: 'Not implemented',
+    message: 'Task analysis functionality is not yet implemented',
+  });
 });
 
 /**
@@ -29,10 +29,10 @@ router.get('/:projectName', async (req: Request, res: Response): Promise<void> =
  * Get analysis for a specific task (placeholder)
  */
 router.get('/:projectName/:taskId', async (req: Request, res: Response): Promise<void> => {
-    res.status(501).json({
-        error: 'Not implemented',
-        message: 'Task analysis functionality is not yet implemented'
-    });
+  res.status(501).json({
+    error: 'Not implemented',
+    message: 'Task analysis functionality is not yet implemented',
+  });
 });
 
 /**
@@ -40,32 +40,35 @@ router.get('/:projectName/:taskId', async (req: Request, res: Response): Promise
  * Get complexity assessment for all tasks in project (placeholder)
  */
 router.get('/complexity/:projectName', async (req: Request, res: Response): Promise<void> => {
-    res.status(501).json({
-        error: 'Not implemented',
-        message: 'Complexity analysis functionality is not yet implemented'
-    });
+  res.status(501).json({
+    error: 'Not implemented',
+    message: 'Complexity analysis functionality is not yet implemented',
+  });
 });
 
 /**
  * GET /api/taskmaster/complexity/:projectName/:taskId
  * Get complexity assessment for a specific task (placeholder)
  */
-router.get('/complexity/:projectName/:taskId', async (req: Request, res: Response): Promise<void> => {
+router.get(
+  '/complexity/:projectName/:taskId',
+  async (req: Request, res: Response): Promise<void> => {
     res.status(501).json({
-        error: 'Not implemented',
-        message: 'Complexity analysis functionality is not yet implemented'
+      error: 'Not implemented',
+      message: 'Complexity analysis functionality is not yet implemented',
     });
-});
+  }
+);
 
 /**
  * POST /api/taskmaster/analyze/:projectName
  * Trigger analysis of tasks in project (placeholder)
  */
 router.post('/analyze/:projectName', async (req: Request, res: Response): Promise<void> => {
-    res.status(501).json({
-        error: 'Not implemented',
-        message: 'Task analysis functionality is not yet implemented'
-    });
+  res.status(501).json({
+    error: 'Not implemented',
+    message: 'Task analysis functionality is not yet implemented',
+  });
 });
 
 export default router;

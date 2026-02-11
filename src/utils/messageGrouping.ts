@@ -20,9 +20,12 @@ export function shouldGroupMessages(
   prevMessage: Message | null | undefined,
   message: Message
 ): boolean {
-  return !!(prevMessage && prevMessage.type === message.type &&
-           ((prevMessage.type === 'assistant') ||
-            (prevMessage.type === 'user') ||
-            (prevMessage.type === 'tool') ||
-            (prevMessage.type === 'error')));
+  return !!(
+    prevMessage &&
+    prevMessage.type === message.type &&
+    (prevMessage.type === 'assistant' ||
+      prevMessage.type === 'user' ||
+      prevMessage.type === 'tool' ||
+      prevMessage.type === 'error')
+  );
 }
