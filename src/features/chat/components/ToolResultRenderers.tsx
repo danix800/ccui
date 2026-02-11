@@ -44,7 +44,9 @@ export function renderTodoResult(content: string): React.ReactNode {
           title="Todo list has been updated successfully"
           variant="success"
           icon={<SuccessIcon />}
-        />
+        >
+          <span className="text-sm text-green-700 dark:text-green-300">Task list updated</span>
+        </ToolResultCard>
       );
     }
 
@@ -73,13 +75,11 @@ export function renderExitPlanModeResult(content: string): React.ReactNode {
       const planContent = parsed.plan.replace(/\\n/g, '\n');
       return (
         <ToolResultCard title="Implementation Plan" variant="info">
-          <ReactMarkdown
-            className="prose prose-sm max-w-none dark:prose-invert"
-            remarkPlugins={[remarkGfm, remarkMath]}
-            rehypePlugins={[rehypeKatex]}
-          >
-            {planContent}
-          </ReactMarkdown>
+          <div className="prose prose-sm max-w-none dark:prose-invert">
+            <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
+              {planContent}
+            </ReactMarkdown>
+          </div>
         </ToolResultCard>
       );
     }

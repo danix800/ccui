@@ -27,9 +27,16 @@ interface WebSocketMessage {
   provider?: Provider;
 }
 
+/** Claude status object */
+interface ClaudeStatusType {
+  text?: string;
+  tokens?: number;
+  can_interrupt?: boolean;
+}
+
 interface StatusBarProps {
   chatMessages: Message[];
-  claudeStatus: string | null;
+  claudeStatus: ClaudeStatusType | null;
   currentSessionId: string | null;
   handleModeSwitch: () => void;
   isFocused: boolean;
@@ -40,7 +47,7 @@ interface StatusBarProps {
   selectedSession: Session | null;
   sendMessage: (msg: WebSocketMessage) => void;
   setCanAbortSession: (value: boolean) => void;
-  setClaudeStatus: (status: string | null) => void;
+  setClaudeStatus: (status: ClaudeStatusType | null) => void;
   setCommandQuery: (query: string) => void;
   setFilteredCommands: (commands: SlashCommand[]) => void;
   setIsLoading: (loading: boolean) => void;
@@ -120,7 +127,7 @@ const StatusBar: React.FC<StatusBarProps> = ({
     return (
       <div className="flex-1">
         <ClaudeStatus
-          status={claudeStatus}
+          status={claudeStatus ?? undefined}
           isLoading={isLoading}
           onAbort={handleAbortSession}
           provider={provider}

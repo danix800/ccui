@@ -37,7 +37,12 @@ interface UseSessionMessagesReturn {
   convertedMessages: any[];
 
   // Methods
-  loadSessionMessages: (projectName: string, sessionId: string, loadMore?: boolean, provider?: string) => Promise<Message[]>;
+  loadSessionMessages: (
+    projectName: string,
+    sessionId: string,
+    loadMore?: boolean,
+    provider?: string
+  ) => Promise<Message[]>;
   loadCursorSessionMessages: (projectPath: string, sessionId: string) => Promise<Message[]>;
   convertSessionMessages: typeof convertSessionMessages;
 
@@ -61,7 +66,7 @@ export function useSessionMessages(
   const [isLoadingSessionMessages, setIsLoadingSessionMessages] = useState<boolean>(false);
   const [isLoadingMoreMessages, setIsLoadingMoreMessages] = useState<boolean>(false);
   const [messagesOffset, setMessagesOffset] = useState<number>(0);
-  const messagesOffsetRef = useRef<number>(0);  // Ref to track offset for stable callback
+  const messagesOffsetRef = useRef<number>(0); // Ref to track offset for stable callback
   const [hasMoreMessages, setHasMoreMessages] = useState<boolean>(false);
   const [totalMessages, setTotalMessages] = useState<number>(0);
 
@@ -70,12 +75,12 @@ export function useSessionMessages(
     setMessagesOffset,
     setHasMoreMessages,
     setTotalMessages,
-    messagesOffsetRef
+    messagesOffsetRef,
   };
 
   const loadingState = {
     setIsLoadingSessionMessages,
-    setIsLoadingMoreMessages
+    setIsLoadingMoreMessages,
   };
 
   // Use the extracted message loader hook
@@ -87,7 +92,7 @@ export function useSessionMessages(
 
   // Memoize expensive convertSessionMessages operation
   const convertedMessages = useMemo(() => {
-    return convertSessionMessages(sessionMessages);
+    return convertSessionMessages(sessionMessages as any);
   }, [sessionMessages]);
 
   return {
@@ -112,6 +117,6 @@ export function useSessionMessages(
     setIsLoadingMoreMessages,
     setMessagesOffset,
     setHasMoreMessages,
-    setTotalMessages
+    setTotalMessages,
   };
 }

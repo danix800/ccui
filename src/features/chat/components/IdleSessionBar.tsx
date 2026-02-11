@@ -4,26 +4,35 @@ import TokenUsagePie from '../../../components/TokenUsagePie';
 import ThinkingModeSelector from '../../../components/ThinkingModeSelector';
 import type { Permission, Session } from '../../../types/domain';
 
+/** Provider type */
+type Provider = 'claude' | 'cursor' | 'codex';
+
+/** Slash command */
+interface SlashCommand {
+  name: string;
+  description?: string;
+}
+
 interface IdleSessionBarProps {
   currentSessionId?: string;
   onEndSession?: () => void;
   onModeSwitch?: () => void;
-  onThinkingModeChange?: () => void;
+  onThinkingModeChange?: (mode: string) => void;
   onToggleCommandMenu?: () => void;
-  permissionMode?: any;
+  permissionMode?: string;
   provider?: Provider;
-  selectedSession?: any;
+  selectedSession?: Session | null;
   showCommandMenu?: boolean;
-  slashCommands?: any[];
-  thinkingMode?: any;
-  tokenBudget?: any;
+  slashCommands?: SlashCommand[];
+  thinkingMode?: string;
+  tokenBudget?: { used: number; total: number } | null;
 }
 
 /**
  * IdleSessionBar - Shows session idle status bar with controls
  * Displayed when a session exists but is not currently processing
  */
-const IdleSessionBar: React.FC<IdleSessionBarProps> = ({ 
+const IdleSessionBar: React.FC<IdleSessionBarProps> = ({
   currentSessionId,
   selectedSession,
   provider,
@@ -35,8 +44,8 @@ const IdleSessionBar: React.FC<IdleSessionBarProps> = ({
   showCommandMenu,
   onToggleCommandMenu,
   slashCommands,
-  onEndSession
- }) => {
+  onEndSession,
+}) => {
   const { t } = useTranslation('chat');
 
   return (
@@ -55,23 +64,25 @@ const IdleSessionBar: React.FC<IdleSessionBarProps> = ({
               permissionMode === 'default'
                 ? 'bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-500'
                 : permissionMode === 'acceptEdits'
-                ? 'bg-green-100 dark:bg-green-800 text-green-700 dark:text-green-200 border-green-300 dark:border-green-600'
-                : permissionMode === 'bypassPermissions'
-                ? 'bg-orange-100 dark:bg-orange-800 text-orange-700 dark:text-orange-200 border-orange-300 dark:border-orange-600'
-                : 'bg-blue-100 dark:bg-blue-800 text-blue-700 dark:text-blue-200 border-blue-300 dark:border-blue-600'
+                  ? 'bg-green-100 dark:bg-green-800 text-green-700 dark:text-green-200 border-green-300 dark:border-green-600'
+                  : permissionMode === 'bypassPermissions'
+                    ? 'bg-orange-100 dark:bg-orange-800 text-orange-700 dark:text-orange-200 border-orange-300 dark:border-orange-600'
+                    : 'bg-blue-100 dark:bg-blue-800 text-blue-700 dark:text-blue-200 border-blue-300 dark:border-blue-600'
             }`}
             title={t('input.clickToChangeMode')}
           >
             <div className="flex items-center gap-1.5">
-              <div className={`w-1.5 h-1.5 rounded-full ${
-                permissionMode === 'default'
-                  ? 'bg-gray-500'
-                  : permissionMode === 'acceptEdits'
-                  ? 'bg-green-500'
-                  : permissionMode === 'bypassPermissions'
-                  ? 'bg-orange-500'
-                  : 'bg-blue-500'
-              }`} />
+              <div
+                className={`w-1.5 h-1.5 rounded-full ${
+                  permissionMode === 'default'
+                    ? 'bg-gray-500'
+                    : permissionMode === 'acceptEdits'
+                      ? 'bg-green-500'
+                      : permissionMode === 'bypassPermissions'
+                        ? 'bg-orange-500'
+                        : 'bg-blue-500'
+                }`}
+              />
               <span>
                 {permissionMode === 'default' && t('codex.modes.default')}
                 {permissionMode === 'acceptEdits' && t('codex.modes.acceptEdits')}
@@ -104,11 +115,19 @@ const IdleSessionBar: React.FC<IdleSessionBarProps> = ({
             title={t('input.showAllCommands')}
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"
+              />
             </svg>
-            {slashCommands.length > 0 && (
-              <span className="absolute -top-1 -right-1 bg-blue-600 text-white text-xs font-bold rounded-full w-4 h-4 flex items-center justify-center" style={{ fontSize: '9px' }}>
-                {slashCommands.length}
+            {slashCommands && slashCommands.length > 0 && (
+              <span
+                className="absolute -top-1 -right-1 bg-blue-600 text-white text-xs font-bold rounded-full w-4 h-4 flex items-center justify-center"
+                style={{ fontSize: '9px' }}
+              >
+                {slashCommands?.length ?? 0}
               </span>
             )}
           </button>
@@ -119,7 +138,12 @@ const IdleSessionBar: React.FC<IdleSessionBarProps> = ({
             className="text-xs bg-gray-500 hover:bg-gray-600 active:bg-gray-700 text-white px-2 py-1 sm:px-3 sm:py-1.5 rounded-md transition-colors flex items-center gap-1 sm:gap-1.5 font-medium"
           >
             <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
             </svg>
             <span>End Session</span>
           </button>
@@ -127,6 +151,6 @@ const IdleSessionBar: React.FC<IdleSessionBarProps> = ({
       </div>
     </div>
   );
-}
+};
 
 export default React.memo(IdleSessionBar);

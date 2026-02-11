@@ -19,13 +19,14 @@ interface Project {
 }
 
 interface WebSocketMessage {
-  type: string;
+  type?: string;
   loadId?: string;
   current?: number;
   total?: number;
   phase?: string;
   changedFile?: string;
   projects?: any[];
+  [key: string]: unknown;
 }
 
 /**
@@ -33,7 +34,12 @@ interface WebSocketMessage {
  * Manages loading progress and external message updates
  */
 export const useAppWebSocket = (
-  updateProjectsFromWebSocket: (projects: any[], selectedProject: Project | null, selectedSession: Session | null, activeSessions: Set<string>) => void,
+  updateProjectsFromWebSocket: (
+    projects: any[],
+    selectedProject: Project | null,
+    selectedSession: Session | null,
+    activeSessions: Set<string>
+  ) => void,
   selectedSession: Session | null,
   selectedProject: Project | null,
   activeSessions: Set<string>,
@@ -82,7 +88,7 @@ export const useAppWebSocket = (
         }
 
         // Use functional update for monotonic progress within the same loadId
-        setLoadingProgress(prev => {
+        setLoadingProgress((prev) => {
           if (latestMessage.phase === 'complete') {
             return latestMessage as LoadingProgress;
           }
@@ -118,7 +124,7 @@ export const useAppWebSocket = (
 
               if (!isSessionActive) {
                 // Session is not active - safe to reload messages
-                setExternalMessageUpdate(prev => prev + 1);
+                setExternalMessageUpdate((prev) => prev + 1);
               }
             }
           }
@@ -139,10 +145,10 @@ export const useAppWebSocket = (
     selectedSession,
     selectedProject,
     activeSessions,
-    setExternalMessageUpdate
+    setExternalMessageUpdate,
   ]);
 
   return {
-    loadingProgress
+    loadingProgress,
   };
 };

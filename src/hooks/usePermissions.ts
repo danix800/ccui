@@ -39,7 +39,7 @@ interface PermissionDecision {
   allow?: boolean;
   updatedInput?: any;
   message?: string;
-  rememberEntry?: boolean;
+  rememberEntry?: string | null;
 }
 
 /**
@@ -65,13 +65,17 @@ function getClaudeSettings(): ClaudeSettings {
  */
 export function useMessagePermissions(message: Message, provider: string) {
   const permissionSuggestion = getMessagePermissionSuggestion(message, provider);
-  const [permissionGrantState, setPermissionGrantState] = useState<'idle' | 'granted' | 'error'>('idle');
+  const [permissionGrantState, setPermissionGrantState] = useState<'idle' | 'granted' | 'error'>(
+    'idle'
+  );
 
   useEffect(() => {
     setPermissionGrantState('idle');
   }, [permissionSuggestion?.entry, message.toolId]);
 
-  const handlePermissionGrant = (onGrantToolPermission?: (suggestion: PermissionSuggestion) => { success: boolean } | null) => {
+  const handlePermissionGrant = (
+    onGrantToolPermission?: (suggestion: PermissionSuggestion) => { success: boolean } | null
+  ) => {
     return (suggestion: PermissionSuggestion) => {
       if (!onGrantToolPermission) return null;
       const result = onGrantToolPermission(suggestion);
@@ -87,7 +91,7 @@ export function useMessagePermissions(message: Message, provider: string) {
   return {
     permissionSuggestion,
     permissionGrantState,
-    handlePermissionGrant
+    handlePermissionGrant,
   };
 }
 
@@ -106,7 +110,7 @@ export function usePermissionHandling({
   setPendingPermissionRequests,
   setIsLoading,
   setCanAbortSession,
-  setClaudeStatus
+  setClaudeStatus,
 }: PermissionHandlingProps) {
   // Load permission mode for the current session
   useEffect(() => {
@@ -123,8 +127,8 @@ export function usePermissionHandling({
   // Restore UI state if the session has pending permission requests
   useEffect(() => {
     const currentViewSessionId = selectedSession?.id || currentSessionId;
-    const hasPendingRequests = pendingPermissionRequests.some(req =>
-      req.sessionId === currentViewSessionId || (!req.sessionId && !currentViewSessionId)
+    const hasPendingRequests = pendingPermissionRequests.some(
+      (req) => req.sessionId === currentViewSessionId || (!req.sessionId && !currentViewSessionId)
     );
     if (hasPendingRequests) {
       // Restore "waiting for permission" UI state for this session
@@ -133,62 +137,77 @@ export function usePermissionHandling({
       setClaudeStatus({
         text: 'Waiting for permission',
         tokens: 0,
-        can_interrupt: true
+        can_interrupt: true,
       });
     }
-  }, [selectedSession?.id, currentSessionId, pendingPermissionRequests, setIsLoading, setCanAbortSession, setClaudeStatus]);
+  }, [
+    selectedSession?.id,
+    currentSessionId,
+    pendingPermissionRequests,
+    setIsLoading,
+    setCanAbortSession,
+    setClaudeStatus,
+  ]);
 
   // Handle granting tool permission - used by MessageComponent for permission error suggestions
-  const handleGrantToolPermission = useCallback((suggestion: PermissionSuggestion) => {
-    if (!suggestion || provider !== 'claude') {
-      return { success: false };
-    }
-    const settings = getClaudeSettings();
-    const entry = suggestion.entry;
-    const alreadyAllowed = settings.allowedTools.includes(entry);
-    const nextAllowed = alreadyAllowed ? settings.allowedTools : [...settings.allowedTools, entry];
-    const nextDisallowed = settings.disallowedTools.filter(tool => tool !== entry);
-    const updatedSettings: ClaudeSettings = {
-      ...settings,
-      allowedTools: nextAllowed,
-      disallowedTools: nextDisallowed,
-      lastUpdated: new Date().toISOString()
-    };
-    safeLocalStorage.setItem(CLAUDE_SETTINGS_KEY, JSON.stringify(updatedSettings));
-    return { success: true, alreadyAllowed, updatedSettings };
-  }, [provider]);
+  const handleGrantToolPermission = useCallback(
+    (suggestion: PermissionSuggestion) => {
+      if (!suggestion || provider !== 'claude') {
+        return { success: false };
+      }
+      const settings = getClaudeSettings();
+      const entry = suggestion.entry;
+      const alreadyAllowed = settings.allowedTools.includes(entry);
+      const nextAllowed = alreadyAllowed
+        ? settings.allowedTools
+        : [...settings.allowedTools, entry];
+      const nextDisallowed = settings.disallowedTools.filter((tool) => tool !== entry);
+      const updatedSettings: ClaudeSettings = {
+        ...settings,
+        allowedTools: nextAllowed,
+        disallowedTools: nextDisallowed,
+        lastUpdated: new Date().toISOString(),
+      };
+      safeLocalStorage.setItem(CLAUDE_SETTINGS_KEY, JSON.stringify(updatedSettings));
+      return { success: true, alreadyAllowed, updatedSettings };
+    },
+    [provider]
+  );
 
   // Send a UI decision back to the server (single or batched request IDs)
-  const handlePermissionDecision = useCallback((requestIds: string | string[], decision: PermissionDecision) => {
-    const ids = Array.isArray(requestIds) ? requestIds : [requestIds];
-    const validIds = ids.filter(Boolean);
-    if (validIds.length === 0) {
-      return;
-    }
-
-    validIds.forEach((requestId) => {
-      sendMessage({
-        type: 'claude-permission-response',
-        requestId,
-        allow: Boolean(decision?.allow),
-        updatedInput: decision?.updatedInput,
-        message: decision?.message,
-        rememberEntry: decision?.rememberEntry
-      });
-    });
-
-    setPendingPermissionRequests(prev => {
-      const next = prev.filter(req => !validIds.includes(req.requestId));
-      if (next.length === 0) {
-        setClaudeStatus(null);
+  const handlePermissionDecision = useCallback(
+    (requestIds: string | string[], decision: PermissionDecision) => {
+      const ids = Array.isArray(requestIds) ? requestIds : [requestIds];
+      const validIds = ids.filter(Boolean);
+      if (validIds.length === 0) {
+        return;
       }
-      return next;
-    });
-  }, [sendMessage, setPendingPermissionRequests, setClaudeStatus]);
+
+      validIds.forEach((requestId) => {
+        sendMessage({
+          type: 'claude-permission-response',
+          requestId,
+          allow: Boolean(decision?.allow),
+          updatedInput: decision?.updatedInput,
+          message: decision?.message,
+          rememberEntry: decision?.rememberEntry,
+        });
+      });
+
+      setPendingPermissionRequests((prev) => {
+        const next = prev.filter((req) => !validIds.includes(req.requestId));
+        if (next.length === 0) {
+          setClaudeStatus(null);
+        }
+        return next;
+      });
+    },
+    [sendMessage, setPendingPermissionRequests, setClaudeStatus]
+  );
 
   return {
     handleGrantToolPermission,
-    handlePermissionDecision
+    handlePermissionDecision,
   };
 }
 
@@ -196,18 +215,21 @@ export function usePermissionHandling({
  * Hook for managing permission lists (allowed/disallowed tools or commands)
  */
 export function usePermissionManagement() {
-  const createAddHandler = useCallback(<T>(items: T[], setItems: (items: T[]) => void, setNewItem: (item: string) => void) => {
-    return (item: T) => {
-      if (item && !items.includes(item)) {
-        setItems([...items, item]);
-        setNewItem('');
-      }
-    };
-  }, []);
+  const createAddHandler = useCallback(
+    <T>(items: T[], setItems: (items: T[]) => void, setNewItem: (item: string) => void) => {
+      return (item: T) => {
+        if (item && !items.includes(item)) {
+          setItems([...items, item]);
+          setNewItem('');
+        }
+      };
+    },
+    []
+  );
 
   const createRemoveHandler = useCallback(<T>(items: T[], setItems: (items: T[]) => void) => {
     return (item: T) => {
-      setItems(items.filter(i => i !== item));
+      setItems(items.filter((i) => i !== item));
     };
   }, []);
 

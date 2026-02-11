@@ -54,7 +54,10 @@ const InputControls: React.FC<InputControlsProps> = ({
         className="absolute right-16 sm:right-16 top-1/2 transform -translate-y-1/2"
         style={{ display: 'none' }}
       >
-        <MicButton onTranscript={onTranscript} className="w-10 h-10 sm:w-10 sm:h-10" />
+        <MicButton
+          onTranscript={onTranscript as (transcript: string) => void}
+          className="w-10 h-10 sm:w-10 sm:h-10"
+        />
       </div>
 
       {/* Send button */}

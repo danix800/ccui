@@ -79,7 +79,7 @@ export function MarkdownDisplay({
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[rehypeKatex]}
-        components={markdownComponents}
+        components={markdownComponents as any}
       >
         {processedContent}
       </ReactMarkdown>

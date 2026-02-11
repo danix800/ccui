@@ -55,7 +55,12 @@ interface UseMessageProcessorProps {
   isNearBottom: boolean;
   scrollToBottom: () => void;
   chatMessages: Message[];
-  loadSessionMessages: (projectName: string, sessionId: string, loadMore?: boolean, provider?: string) => Promise<Message[]>;
+  loadSessionMessages: (
+    projectName: string,
+    sessionId: string,
+    loadMore?: boolean,
+    provider?: string
+  ) => Promise<Message[]>;
   loadCursorSessionMessages: (projectPath: string, sessionId: string) => Promise<Message[]>;
   authenticatedFetch: typeof fetch;
   decodeHtmlEntities: (text: string) => string;
@@ -125,7 +130,7 @@ export function useMessageProcessor({
   onReplaceTemporarySession,
   onNavigateToSession,
   onSessionInactive,
-  onSessionNotProcessing
+  onSessionNotProcessing,
 }: UseMessageProcessorProps): void {
   // Processing sessions effect
   useEffect(() => {
@@ -139,7 +144,14 @@ export function useMessageProcessor({
         setCanAbortSession(true); // Assume processing sessions can be aborted
       }
     }
-  }, [currentSessionId, selectedSession?.id, processingSessions, isLoading, setIsLoading, setCanAbortSession]);
+  }, [
+    currentSessionId,
+    selectedSession?.id,
+    processingSessions,
+    isLoading,
+    setIsLoading,
+    setCanAbortSession,
+  ]);
 
   // Main message processing effect
   useEffect(() => {
@@ -162,7 +174,12 @@ export function useMessageProcessor({
       // Filter messages by session ID to prevent cross-session interference
       // Skip filtering for global messages that apply to all sessions
       // session-status is included because it's a response to check-session-status request
-      const globalMessageTypes = ['projects_updated', 'taskmaster-project-updated', 'session-created', 'session-status'];
+      const globalMessageTypes = [
+        'projects_updated',
+        'taskmaster-project-updated',
+        'session-created',
+        'session-status',
+      ];
       const isGlobalMessage = globalMessageTypes.includes(latestMessage.type);
       const lifecycleMessageTypes = new Set([
         'claude-complete',
@@ -171,7 +188,7 @@ export function useMessageProcessor({
         'session-aborted',
         'claude-error',
         'cursor-error',
-        'codex-error'
+        'codex-error',
       ]);
       // Permission messages should be stored for all sessions so users can see them when switching
       const crossSessionMessageTypes = new Set([
@@ -179,14 +196,16 @@ export function useMessageProcessor({
         'claude-permission-cancelled',
         'claude-permission-auto-allowed',
         'claude-permission-auto-denied',
-        'claude-permission-timeout-fallback'
+        'claude-permission-timeout-fallback',
       ]);
 
-      const isClaudeSystemInit = latestMessage.type === 'claude-response' &&
+      const isClaudeSystemInit =
+        latestMessage.type === 'claude-response' &&
         messageData &&
         messageData.type === 'system' &&
         messageData.subtype === 'init';
-      const isCursorSystemInit = latestMessage.type === 'cursor-system' &&
+      const isCursorSystemInit =
+        latestMessage.type === 'cursor-system' &&
         latestMessage.data &&
         latestMessage.data.type === 'system' &&
         latestMessage.data.subtype === 'init';
@@ -197,14 +216,20 @@ export function useMessageProcessor({
           ? latestMessage.data?.session_id
           : null;
 
-      const activeViewSessionId = selectedSession?.id || currentSessionId || pendingViewSessionRef.current?.sessionId || null;
-      const isSystemInitForView = systemInitSessionId && (!activeViewSessionId || systemInitSessionId === activeViewSessionId);
+      const activeViewSessionId =
+        selectedSession?.id || currentSessionId || pendingViewSessionRef.current?.sessionId || null;
+      const isSystemInitForView =
+        systemInitSessionId &&
+        (!activeViewSessionId || systemInitSessionId === activeViewSessionId);
       const shouldBypassSessionFilter = isGlobalMessage || isSystemInitForView;
 
-      const isUnscopedError = !latestMessage.sessionId &&
+      const isUnscopedError =
+        !latestMessage.sessionId &&
         pendingViewSessionRef.current &&
         !pendingViewSessionRef.current.sessionId &&
-        (latestMessage.type === 'claude-error' || latestMessage.type === 'cursor-error' || latestMessage.type === 'codex-error');
+        (latestMessage.type === 'claude-error' ||
+          latestMessage.type === 'cursor-error' ||
+          latestMessage.type === 'codex-error');
 
       const handleBackgroundLifecycle = (sessionId: string) => {
         if (!sessionId) return;
@@ -218,14 +243,16 @@ export function useMessageProcessor({
 
       if (!shouldBypassSessionFilter) {
         // Allow cross-session messages (like permission requests) to be processed regardless of current view
-        const isCrossSessionMessage = crossSessionMessageTypes.has(latestMessage.type) && latestMessage.sessionId;
+        const isCrossSessionMessage =
+          crossSessionMessageTypes.has(latestMessage.type) && latestMessage.sessionId;
 
         // Permission requests without sessionId can arrive in new sessions before the session ID is captured.
         // Allow them through when:
         // 1. We have a pending view (user started a new conversation), OR
         // 2. We're actively loading (user sent a message to an existing session but session ID hasn't been
         //    captured yet in the permission request - race condition in canUseTool)
-        const isUnscopedPermissionRequest = !latestMessage.sessionId &&
+        const isUnscopedPermissionRequest =
+          !latestMessage.sessionId &&
           (pendingViewSessionRef.current || isLoading) &&
           crossSessionMessageTypes.has(latestMessage.type);
 
@@ -247,11 +274,17 @@ export function useMessageProcessor({
         // even if the UI hasn't explicitly selected that session yet.
         // When no session is currently active in this view, we accept messages from any session
         // and adopt that session as our current session.
-        const shouldAdoptNewSession = latestMessage.sessionId &&
-          !activeViewSessionId &&  // No session currently selected in this view
-          !currentSessionId;       // No session currently being tracked
+        const shouldAdoptNewSession =
+          latestMessage.sessionId &&
+          !activeViewSessionId && // No session currently selected in this view
+          !currentSessionId; // No session currently being tracked
 
-        if (latestMessage.sessionId !== activeViewSessionId && !isCrossSessionMessage && !isUnscopedPermissionRequest && !shouldAdoptNewSession) {
+        if (
+          latestMessage.sessionId !== activeViewSessionId &&
+          !isCrossSessionMessage &&
+          !isUnscopedPermissionRequest &&
+          !shouldAdoptNewSession
+        ) {
           if (latestMessage.sessionId && lifecycleMessageTypes.has(latestMessage.type)) {
             handleBackgroundLifecycle(latestMessage.sessionId);
           }
@@ -263,16 +296,16 @@ export function useMessageProcessor({
         // so subsequent messages are accepted
         if (shouldAdoptNewSession) {
           console.log('[INFO] Adopting new session:', latestMessage.sessionId);
-          setCurrentSessionId(latestMessage.sessionId);
+          setCurrentSessionId(latestMessage.sessionId ?? null);
         }
       }
 
       // Create message handler with all required dependencies
       const messageHandler = createMessageHandler({
-        setChatMessages,
+        setChatMessages: setChatMessages as any,
         setIsLoading,
         setCanAbortSession,
-        setPendingPermissionRequests,
+        setPendingPermissionRequests: setPendingPermissionRequests as any,
         setCurrentSessionId,
         setIsSystemSessionChange,
         setTokenBudget,
@@ -282,35 +315,70 @@ export function useMessageProcessor({
         setShowPermissionBanner,
         currentSessionId,
         activeViewSessionId,
-        pendingViewSessionRef,
+        pendingViewSessionRef: pendingViewSessionRef as any,
         isSystemSessionChangeRef,
-        onReplaceTemporarySession,
+        onReplaceTemporarySession: onReplaceTemporarySession as any,
         onProjectsUpdated: undefined, // Not passed from parent, optional in handlers
         onNavigateToSession,
         onSessionInactive,
         onSessionNotProcessing,
-        provider,
-        selectedSession,
+        provider: provider as any,
         authenticatedFetch,
         decodeHtmlEntities,
         safeJsonParse,
         streamBufferRef,
         streamTimerRef,
-        isSystemInitForView,
         isLoading,
         autoReloadOnExternal: false, // Default to false, not passed from parent
-        chatMessages,
-        loadSessionMessages,
-        loadCursorSessionMessages,
+        chatMessages: chatMessages as any,
+        loadSessionMessages: loadSessionMessages as any,
+        loadCursorSessionMessages: loadCursorSessionMessages as any,
         selectedProject,
         autoScrollToBottom,
         scrollContainerRef,
-        isNearBottom,
-        scrollToBottom
+        isNearBottom: isNearBottom as any,
+        scrollToBottom,
       });
 
       // Handle the message
-      messageHandler(latestMessage);
+      messageHandler(latestMessage as any);
     }
-  }, [messages, currentSessionId, selectedSession, isLoading, pendingViewSessionRef, isSystemSessionChangeRef, provider, selectedProject, autoScrollToBottom, scrollContainerRef, isNearBottom, scrollToBottom, chatMessages, loadSessionMessages, loadCursorSessionMessages, authenticatedFetch, decodeHtmlEntities, safeJsonParse, streamBufferRef, streamTimerRef, processedMessagesCountRef, setChatMessages, setIsLoading, setCanAbortSession, setPendingPermissionRequests, setCurrentSessionId, setIsSystemSessionChange, setTokenBudget, setStreamingMessage, setStreamingThinking, setClaudeStatus, setShowPermissionBanner, onReplaceTemporarySession, onNavigateToSession, onSessionInactive, onSessionNotProcessing]);
+  }, [
+    messages,
+    currentSessionId,
+    selectedSession,
+    isLoading,
+    pendingViewSessionRef,
+    isSystemSessionChangeRef,
+    provider,
+    selectedProject,
+    autoScrollToBottom,
+    scrollContainerRef,
+    isNearBottom,
+    scrollToBottom,
+    chatMessages,
+    loadSessionMessages,
+    loadCursorSessionMessages,
+    authenticatedFetch,
+    decodeHtmlEntities,
+    safeJsonParse,
+    streamBufferRef,
+    streamTimerRef,
+    processedMessagesCountRef,
+    setChatMessages,
+    setIsLoading,
+    setCanAbortSession,
+    setPendingPermissionRequests,
+    setCurrentSessionId,
+    setIsSystemSessionChange,
+    setTokenBudget,
+    setStreamingMessage,
+    setStreamingThinking,
+    setClaudeStatus,
+    setShowPermissionBanner,
+    onReplaceTemporarySession,
+    onNavigateToSession,
+    onSessionInactive,
+    onSessionNotProcessing,
+  ]);
 }

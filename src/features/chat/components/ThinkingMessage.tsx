@@ -16,12 +16,20 @@ interface ThinkingMessageProps {
  * Matches v1-baseline styling for consistency
  * @component
  */
-const ThinkingMessage: React.FC<ThinkingMessageProps> = ({  message, provider  }: ThinkingMessageProps) => {
+const ThinkingMessage: React.FC<ThinkingMessageProps> = ({
+  message,
+  provider,
+}: ThinkingMessageProps) => {
   return (
     <div className="text-sm text-gray-700 dark:text-gray-300">
       <details className="group">
         <summary className="cursor-pointer text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 font-medium flex items-center gap-2">
-          <svg className="w-3 h-3 transition-transform group-open:rotate-90" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg
+            className="w-3 h-3 transition-transform group-open:rotate-90"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
           </svg>
           <span>💭 Thinking...</span>
@@ -31,7 +39,7 @@ const ThinkingMessage: React.FC<ThinkingMessageProps> = ({  message, provider  }
             <ReactMarkdown
               remarkPlugins={[remarkGfm, remarkMath]}
               rehypePlugins={[rehypeKatex]}
-              components={markdownComponents}
+              components={markdownComponents as any}
             >
               {String(message?.content || '')}
             </ReactMarkdown>

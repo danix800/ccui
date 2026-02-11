@@ -5,25 +5,27 @@ import CursorLogo from '../../../components/CursorLogo';
 import CodexLogo from '../../../components/CodexLogo.jsx';
 import NextTaskBanner from '../../taskmaster/components/NextTaskBanner';
 import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS } from '../../../../shared/modelConstants';
-import type { Model, Provider, Task } from '../../../types/domain';
+
+/** Provider type - local definition to avoid import issues */
+type ProviderType = 'claude' | 'cursor' | 'codex';
 
 interface ProviderSelectorProps {
-  claudeModel?: any;
-  codexModel?: any;
-  cursorModel?: any;
+  claudeModel?: string;
+  codexModel?: string;
+  cursorModel?: string;
   isTaskMasterInstalled?: boolean;
   onShowAllTasks?: () => void;
-  provider?: Provider;
-  setClaudeModel?: any;
-  setCodexModel?: any;
-  setCursorModel?: any;
-  setInput?: any;
-  setProvider?: string;
-  tasksEnabled?: any;
-  textareaRef?: React.RefObject<any>;
+  provider?: ProviderType;
+  setClaudeModel?: (model: string) => void;
+  setCodexModel?: (model: string) => void;
+  setCursorModel?: (model: string) => void;
+  setInput?: (input: string) => void;
+  setProvider?: (provider: ProviderType) => void;
+  tasksEnabled?: boolean;
+  textareaRef?: React.RefObject<HTMLTextAreaElement>;
 }
 
-const ProviderSelector: React.FC<ProviderSelectorProps> = ({ 
+const ProviderSelector: React.FC<ProviderSelectorProps> = ({
   provider,
   setProvider,
   claudeModel,
@@ -36,12 +38,12 @@ const ProviderSelector: React.FC<ProviderSelectorProps> = ({
   isTaskMasterInstalled,
   onShowAllTasks,
   setInput,
-  textareaRef
- }) => {
+  textareaRef,
+}) => {
   const { t } = useTranslation('chat');
 
-  const handleProviderSelect = (newProvider) => {
-    setProvider(newProvider);
+  const handleProviderSelect = (newProvider: ProviderType) => {
+    setProvider?.(newProvider);
     localStorage.setItem('selected-provider', newProvider);
     // Focus input after selection
     setTimeout(() => textareaRef?.current?.focus(), 100);
@@ -52,9 +54,7 @@ const ProviderSelector: React.FC<ProviderSelectorProps> = ({
       <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">
         {t('providerSelection.title')}
       </h2>
-      <p className="text-gray-600 dark:text-gray-400 mb-8">
-        {t('providerSelection.description')}
-      </p>
+      <p className="text-gray-600 dark:text-gray-400 mb-8">{t('providerSelection.description')}</p>
 
       <div className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-8">
         {/* Claude Button */}
@@ -78,8 +78,18 @@ const ProviderSelector: React.FC<ProviderSelectorProps> = ({
           {provider === 'claude' && (
             <div className="absolute top-2 right-2">
               <div className="w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center">
-                <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                <svg
+                  className="w-3 h-3 text-white"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={3}
+                    d="M5 13l4 4L19 7"
+                  />
                 </svg>
               </div>
             </div>
@@ -107,8 +117,18 @@ const ProviderSelector: React.FC<ProviderSelectorProps> = ({
           {provider === 'cursor' && (
             <div className="absolute top-2 right-2">
               <div className="w-5 h-5 bg-purple-500 rounded-full flex items-center justify-center">
-                <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                <svg
+                  className="w-3 h-3 text-white"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={3}
+                    d="M5 13l4 4L19 7"
+                  />
                 </svg>
               </div>
             </div>
@@ -136,8 +156,18 @@ const ProviderSelector: React.FC<ProviderSelectorProps> = ({
           {provider === 'codex' && (
             <div className="absolute top-2 right-2">
               <div className="w-5 h-5 bg-gray-800 dark:bg-gray-300 rounded-full flex items-center justify-center">
-                <svg className="w-3 h-3 text-white dark:text-gray-800" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                <svg
+                  className="w-3 h-3 text-white dark:text-gray-800"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={3}
+                    d="M5 13l4 4L19 7"
+                  />
                 </svg>
               </div>
             </div>
@@ -146,51 +176,59 @@ const ProviderSelector: React.FC<ProviderSelectorProps> = ({
       </div>
 
       {/* Model Selection - Always reserve space to prevent jumping */}
-      <div className={`mb-6 transition-opacity duration-200 ${provider ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+      <div
+        className={`mb-6 transition-opacity duration-200 ${provider ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+      >
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           {t('providerSelection.selectModel')}
         </label>
         {provider === 'claude' ? (
           <select
             value={claudeModel}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
               const newModel = e.target.value;
-              setClaudeModel(newModel);
+              setClaudeModel?.(newModel);
               localStorage.setItem('claude-model', newModel);
             }}
             className="pl-4 pr-10 py-2 text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 min-w-[140px]"
           >
             {CLAUDE_MODELS.OPTIONS.map(({ value, label }) => (
-              <option key={value} value={value}>{label}</option>
+              <option key={value} value={value}>
+                {label}
+              </option>
             ))}
           </select>
         ) : provider === 'codex' ? (
           <select
             value={codexModel}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
               const newModel = e.target.value;
-              setCodexModel(newModel);
+              setCodexModel?.(newModel);
               localStorage.setItem('codex-model', newModel);
             }}
             className="pl-4 pr-10 py-2 text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-gray-500 focus:border-gray-500 min-w-[140px]"
           >
             {CODEX_MODELS.OPTIONS.map(({ value, label }) => (
-              <option key={value} value={value}>{label}</option>
+              <option key={value} value={value}>
+                {label}
+              </option>
             ))}
           </select>
         ) : (
           <select
             value={cursorModel}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
               const newModel = e.target.value;
-              setCursorModel(newModel);
+              setCursorModel?.(newModel);
               localStorage.setItem('cursor-model', newModel);
             }}
             className="pl-4 pr-10 py-2 text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 min-w-[140px]"
             disabled={provider !== 'cursor'}
           >
             {CURSOR_MODELS.OPTIONS.map(({ value, label }) => (
-              <option key={value} value={value}>{label}</option>
+              <option key={value} value={value}>
+                {label}
+              </option>
             ))}
           </select>
         )}
@@ -200,24 +238,23 @@ const ProviderSelector: React.FC<ProviderSelectorProps> = ({
         {provider === 'claude'
           ? t('providerSelection.readyPrompt.claude', { model: claudeModel })
           : provider === 'cursor'
-          ? t('providerSelection.readyPrompt.cursor', { model: cursorModel })
-          : provider === 'codex'
-          ? t('providerSelection.readyPrompt.codex', { model: codexModel })
-          : t('providerSelection.readyPrompt.default')
-        }
+            ? t('providerSelection.readyPrompt.cursor', { model: cursorModel })
+            : provider === 'codex'
+              ? t('providerSelection.readyPrompt.codex', { model: codexModel })
+              : t('providerSelection.readyPrompt.default')}
       </p>
 
       {/* Show NextTaskBanner when provider is selected and ready, only if TaskMaster is installed */}
       {provider && tasksEnabled && isTaskMasterInstalled && (
         <div className="mt-4 px-4 sm:px-0">
           <NextTaskBanner
-            onStartTask={() => setInput('Start the next task')}
+            onStartTask={() => setInput?.('Start the next task')}
             onShowAllTasks={onShowAllTasks}
           />
         </div>
       )}
     </div>
   );
-}
+};
 
 export default React.memo(ProviderSelector);

@@ -66,17 +66,10 @@ export function useMessageLoader(
   paginationState: PaginationState,
   loadingState: LoadingState
 ) {
-  const {
-    setMessagesOffset,
-    setHasMoreMessages,
-    setTotalMessages,
-    messagesOffsetRef
-  } = paginationState;
+  const { setMessagesOffset, setHasMoreMessages, setTotalMessages, messagesOffsetRef } =
+    paginationState;
 
-  const {
-    setIsLoadingSessionMessages,
-    setIsLoadingMoreMessages
-  } = loadingState;
+  const { setIsLoadingSessionMessages, setIsLoadingMoreMessages } = loadingState;
 
   /**
    * Load session messages from API with pagination
@@ -86,64 +79,81 @@ export function useMessageLoader(
    * @param provider - The provider ('claude', 'cursor', 'codex')
    * @returns Array of loaded messages
    */
-  const loadSessionMessages = useCallback(async (
-    projectName: string,
-    sessionId: string,
-    loadMore: boolean = false,
-    provider: string = 'claude'
-  ): Promise<Message[]> => {
-    if (!projectName || !sessionId) return [];
+  const loadSessionMessages = useCallback(
+    async (
+      projectName: string,
+      sessionId: string,
+      loadMore: boolean = false,
+      provider: string = 'claude'
+    ): Promise<Message[]> => {
+      if (!projectName || !sessionId) return [];
 
-    const isInitialLoad = !loadMore;
-    if (isInitialLoad) {
-      setIsLoadingSessionMessages(true);
-    } else {
-      setIsLoadingMoreMessages(true);
-    }
-
-    try {
-      // For initial load, always use offset 0; for loadMore, use current offset from ref
-      const currentOffset = loadMore ? messagesOffsetRef.current : 0;
-      const response = await api.sessionMessages(projectName, sessionId, MESSAGES_PER_PAGE, currentOffset, provider);
-      if (!response.ok) {
-        throw new Error('Failed to load session messages');
-      }
-      const data: SessionMessagesResponse = await response.json();
-
-      // Extract token usage if present (Codex includes it in messages response)
-      if (isInitialLoad && data.tokenUsage && setTokenBudget) {
-        setTokenBudget(data.tokenUsage);
-      }
-
-      // Handle paginated response
-      if (data.hasMore !== undefined) {
-        setHasMoreMessages(data.hasMore);
-        setTotalMessages(data.total || 0);
-        const newOffset = loadMore
-          ? currentOffset + (data.messages?.length || 0)
-          : (data.messages?.length || 0);
-        messagesOffsetRef.current = newOffset;
-        setMessagesOffset(newOffset);
-        return data.messages || [];
-      } else {
-        // Backward compatibility for non-paginated response
-        const messages = data.messages || [];
-        setHasMoreMessages(false);
-        setTotalMessages(messages.length);
-        messagesOffsetRef.current = 0;
-        return messages;
-      }
-    } catch (error) {
-      console.error('Error loading session messages:', error);
-      return [];
-    } finally {
+      const isInitialLoad = !loadMore;
       if (isInitialLoad) {
-        setIsLoadingSessionMessages(false);
+        setIsLoadingSessionMessages(true);
       } else {
-        setIsLoadingMoreMessages(false);
+        setIsLoadingMoreMessages(true);
       }
-    }
-  }, [setTokenBudget, setMessagesOffset, setHasMoreMessages, setTotalMessages, messagesOffsetRef, setIsLoadingSessionMessages, setIsLoadingMoreMessages]);
+
+      try {
+        // For initial load, always use offset 0; for loadMore, use current offset from ref
+        const currentOffset = loadMore ? messagesOffsetRef.current : 0;
+        const response = await api.sessionMessages(
+          projectName,
+          sessionId,
+          MESSAGES_PER_PAGE,
+          currentOffset,
+          provider
+        );
+        if (!response.ok) {
+          throw new Error('Failed to load session messages');
+        }
+        const data: SessionMessagesResponse = await response.json();
+
+        // Extract token usage if present (Codex includes it in messages response)
+        if (isInitialLoad && data.tokenUsage && setTokenBudget) {
+          setTokenBudget(data.tokenUsage);
+        }
+
+        // Handle paginated response
+        if (data.hasMore !== undefined) {
+          setHasMoreMessages(data.hasMore);
+          setTotalMessages(data.total || 0);
+          const newOffset = loadMore
+            ? currentOffset + (data.messages?.length || 0)
+            : data.messages?.length || 0;
+          messagesOffsetRef.current = newOffset;
+          setMessagesOffset(newOffset);
+          return data.messages || [];
+        } else {
+          // Backward compatibility for non-paginated response
+          const messages = data.messages || [];
+          setHasMoreMessages(false);
+          setTotalMessages(messages.length);
+          messagesOffsetRef.current = 0;
+          return messages;
+        }
+      } catch (error) {
+        console.error('Error loading session messages:', error);
+        return [];
+      } finally {
+        if (isInitialLoad) {
+          setIsLoadingSessionMessages(false);
+        } else {
+          setIsLoadingMoreMessages(false);
+        }
+      }
+    },
+    [
+      setTokenBudget,
+      setMessagesOffset,
+      setHasMoreMessages,
+      setTotalMessages,
+      messagesOffsetRef,
+      setIsLoadingSessionMessages,
+      setIsLoadingMoreMessages,
+    ]
+  );
 
   /**
    * Load Cursor session messages from SQLite via backend
@@ -151,32 +161,32 @@ export function useMessageLoader(
    * @param sessionId - The session ID
    * @returns Array of converted Cursor messages
    */
-  const loadCursorSessionMessages = useCallback(async (
-    projectPath: string,
-    sessionId: string
-  ): Promise<Message[]> => {
-    if (!projectPath || !sessionId) return [];
-    setIsLoadingSessionMessages(true);
-    try {
-      const url = `/api/cursor/sessions/${encodeURIComponent(sessionId)}?projectPath=${encodeURIComponent(projectPath)}`;
-      const res = await authenticatedFetch(url);
-      if (!res.ok) return [];
-      const data: CursorSessionResponse = await res.json();
-      const blobs = data?.session?.messages || [];
+  const loadCursorSessionMessages = useCallback(
+    async (projectPath: string, sessionId: string): Promise<Message[]> => {
+      if (!projectPath || !sessionId) return [];
+      setIsLoadingSessionMessages(true);
+      try {
+        const url = `/api/cursor/sessions/${encodeURIComponent(sessionId)}?projectPath=${encodeURIComponent(projectPath)}`;
+        const res = await authenticatedFetch(url);
+        if (!res.ok) return [];
+        const data: CursorSessionResponse = await res.json();
+        const blobs = data?.session?.messages || [];
 
-      // Use the extracted converter
-      const converted = convertCursorMessages(projectPath, blobs);
-      return converted;
-    } catch (e) {
-      console.error('Error loading Cursor session messages:', e);
-      return [];
-    } finally {
-      setIsLoadingSessionMessages(false);
-    }
-  }, [setIsLoadingSessionMessages]);
+        // Use the extracted converter
+        const converted = convertCursorMessages(projectPath, blobs);
+        return converted as unknown as Message[];
+      } catch (e) {
+        console.error('Error loading Cursor session messages:', e);
+        return [];
+      } finally {
+        setIsLoadingSessionMessages(false);
+      }
+    },
+    [setIsLoadingSessionMessages]
+  );
 
   return {
     loadSessionMessages,
-    loadCursorSessionMessages
+    loadCursorSessionMessages,
   };
 }

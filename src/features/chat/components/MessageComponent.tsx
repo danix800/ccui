@@ -20,7 +20,6 @@ import { useToolAutoExpansion } from '../../../hooks/useToolAutoExpansion';
 import { useMessageContentRenderer } from '../hooks/useMessageContentRenderer.jsx';
 import { shouldGroupMessages } from '../../../utils/messageGrouping';
 import { authenticatedFetch } from '../../../utils/api';
-import type { Message, Permission, Project, User } from '../../../types/domain';
 import {
   renderTodoResult,
   renderExitPlanModeResult,
@@ -30,7 +29,7 @@ import {
   renderFileCreateResult,
   renderWriteToolResult,
   renderReadToolResult,
-  renderLongContent
+  renderLongContent,
 } from './ToolResultRenderers';
 import {
   renderEditToolInput,
@@ -39,35 +38,49 @@ import {
   renderBashToolInput,
   renderReadToolInput,
   renderExitPlanModeInput,
-  renderGenericToolInput
+  renderGenericToolInput,
 } from './ToolInputRenderers';
-import {
-  renderReadTool,
-  renderTodoWriteTool,
-  renderTodoReadTool
-} from './SimpleToolRenderers';
+import { renderReadTool, renderTodoWriteTool, renderTodoReadTool } from './SimpleToolRenderers';
+
+/** Extended message type with UI-specific properties */
+interface MessageType {
+  id?: string | number;
+  role?: string;
+  content?: string | unknown;
+  timestamp?: string;
+  isToolUse?: boolean;
+  toolName?: string;
+  toolInput?: unknown;
+  toolResult?: unknown;
+  toolId?: string;
+  permissionRequest?: {
+    tool_use_id?: string;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
 
 interface MessageComponentProps {
-  authenticatedFetch?: any;
-  autoExpandTools?: any[];
-  createDiff?: any;
+  authenticatedFetch?: typeof authenticatedFetch;
+  autoExpandTools?: boolean;
+  createDiff?: (oldStr: string, newStr: string) => unknown;
   isError?: boolean;
   index?: number;
-  message?: Message;
-  onFileOpen?: () => void;
-  onGrantToolPermission?: () => void;
-  onPreviewImage?: () => void;
-  onRegisterImage?: () => void;
+  message?: MessageType;
+  onFileOpen?: (filePath: string, diffInfo?: unknown) => void;
+  onGrantToolPermission?: (suggestion: unknown) => unknown;
+  onPreviewImage?: (img: unknown) => void;
+  onRegisterImage?: (path: string) => void;
   onShowSettings?: () => void;
-  permissionGrantState?: any;
-  permissionSuggestion?: any;
-  prevMessage?: Message;
-  provider?: any;
-  renderMessageContent?: any;
-  selectedProject?: any;
+  permissionGrantState?: unknown;
+  permissionSuggestion?: unknown;
+  prevMessage?: MessageType;
+  provider?: string;
+  renderMessageContent?: () => unknown;
+  selectedProject?: { name: string; [key: string]: unknown } | null;
   showRawParameters?: boolean;
   showThinking?: boolean;
-  t?: any;
+  t?: unknown;
 }
 
 /**
@@ -83,470 +96,641 @@ interface MessageComponentProps {
  *
  * @component
  */
-const MessageComponent: React.FC<MessageComponentProps> = memo(({
-  message,
-  index,
-  prevMessage,
-  createDiff,
-  onFileOpen,
-  onShowSettings,
-  onGrantToolPermission,
-  autoExpandTools,
-  showRawParameters,
-  showThinking,
-  selectedProject,
-  provider,
-  onRegisterImage,
-  onPreviewImage
-}) => {
-  const { t } = useTranslation('chat');
-  const isGrouped = shouldGroupMessages(prevMessage, message);
+const MessageComponent: React.FC<MessageComponentProps> = memo(
+  ({
+    message,
+    index: _index,
+    prevMessage,
+    createDiff,
+    onFileOpen,
+    onShowSettings,
+    onGrantToolPermission,
+    autoExpandTools,
+    showRawParameters,
+    showThinking,
+    selectedProject,
+    provider,
+    onRegisterImage: _onRegisterImage,
+    onPreviewImage,
+  }) => {
+    const { t } = useTranslation('chat');
 
-  const { permissionSuggestion, permissionGrantState, handlePermissionGrant } = useMessagePermissions(message, provider);
-  const { messageRef } = useToolAutoExpansion(autoExpandTools, message.isToolUse);
-  const renderMessageContent = useMessageContentRenderer(message, showThinking);
+    // Hooks must be called unconditionally - before any early returns
+    const { permissionSuggestion, permissionGrantState, handlePermissionGrant } =
+      useMessagePermissions(message as any, provider ?? '');
+    const { messageRef } = useToolAutoExpansion(
+      autoExpandTools ?? false,
+      Boolean(message?.isToolUse)
+    );
+    const renderMessageContent = useMessageContentRenderer(message as any, showThinking ?? false);
 
-  const handleGrantPermission = async (): Promise<void> => {
-    if (onGrantToolPermission && message?.permissionRequest?.tool_use_id) {
-      await handlePermissionGrant(message.permissionRequest.tool_use_id, onGrantToolPermission);
-    }
-  };
-
-  // Render the inner tool content (Bash command, tool input, etc.)
-  // Last updated: trigger HMR
-  const renderToolContent = (toolName: string, input: any, toolResult: any, toolId: string, toolInputRaw?: string): JSX.Element | null => {
-    // Handle Bash tool rendering
-    if (toolName === 'Bash' && input?.command) {
-      return (
-        <div className="my-2">
-          <div className="group/bash relative bg-gray-900 dark:bg-gray-950 rounded-md px-3 py-2 font-mono text-sm">
-            <span className="text-green-400">$</span>
-            <span className="text-gray-100 ml-2">{input.command}</span>
-            <button
-              onClick={() => navigator.clipboard.writeText(input.command)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover/bash:opacity-100 transition-opacity"
-              title="Copy command"
-            >
-              <svg className="w-4 h-4 text-gray-400 hover:text-gray-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-              </svg>
-            </button>
-          </div>
-          {input.description && (
-            <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 italic ml-1">
-              {input.description}
-            </div>
-          )}
-        </div>
-      );
+    // Return null early if no message
+    if (!message) {
+      return null;
     }
 
-    // Handle Edit tool - always show diff if input is available (regardless of toolResult)
-    if ((toolName === 'str_replace_based_edit_tool' || toolName === 'str_replace_editor' || toolName === 'Edit') && input) {
-      return renderEditToolInput(
-        { toolInput: toolInputRaw },  // message-like object with raw JSON string
-        autoExpandTools,
-        onFileOpen,
-        selectedProject,
-        createDiff,
-        showRawParameters,
-        null  // renderRawParameters not used
-      );
-    }
+    const isGrouped = shouldGroupMessages((prevMessage as any) ?? null, message as any);
 
-    // Handle Write tool - always show diff if input is available
-    if ((toolName === 'write_file' || toolName === 'Write' || toolName === 'create_file') && input) {
-      return renderWriteToolInput(
-        { toolInput: toolInputRaw },  // message-like object with raw JSON string
-        autoExpandTools,
-        onFileOpen,
-        selectedProject,
-        createDiff,
-        showRawParameters,
-        null  // renderRawParameters not used
-      );
-    }
-
-    // Handle TodoWrite - always show if input is available
-    if (toolName === 'TodoWrite' && input) {
-      return renderTodoWriteInput(
-        { toolInput: toolInputRaw },  // message-like object with raw JSON string
-        autoExpandTools,
-        showRawParameters,
-        null  // renderRawParameters not used
-      );
-    }
-
-    // Handle other tool inputs for display
-    // For generic tools, always show "View input parameters" if input exists
-    if (input) {
-      if (toolName === 'read_file' || toolName === 'Read' || toolName === 'view_file') {
-        // Only show Read tool input when no result or raw params requested
-        if (showRawParameters || !toolResult) {
-          return renderReadToolInput(input, t);
-        }
-        return null;
+    const _handleGrantPermission = async (): Promise<void> => {
+      if (onGrantToolPermission && message?.permissionRequest?.tool_use_id) {
+        handlePermissionGrant(onGrantToolPermission as any);
       }
-      if (toolName === 'ExitPlanMode') {
-        return renderExitPlanModeInput(input, t);
-      }
-      // Generic tool input display - always show for other tools
-      return renderGenericToolInput({ toolInput: toolInputRaw }, autoExpandTools);
-    }
+    };
 
-    return null;
-  };
-
-  // Render tool result card (error or success) with optional permission suggestion
-  const renderToolResultCard = (toolResult: any, toolId: string, permSuggestion?: any): JSX.Element | null => {
-    if (!toolResult) return null;
-
-    return (
-      <div
-        id={`tool-result-${toolId}`}
-        className={`relative mt-4 p-4 rounded-lg border backdrop-blur-sm scroll-mt-4 ${
-          toolResult.isError
-            ? 'bg-gradient-to-br from-red-50 to-rose-50 dark:from-red-950/20 dark:to-rose-950/20 border-red-200/60 dark:border-red-800/60'
-            : 'bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20 border-green-200/60 dark:border-green-800/60'
-        }`}
-      >
-        {/* Decorative gradient overlay */}
-        <div className={`absolute inset-0 rounded-lg opacity-50 ${
-          toolResult.isError
-            ? 'bg-gradient-to-br from-red-500/5 to-rose-500/5 dark:from-red-400/5 dark:to-rose-400/5'
-            : 'bg-gradient-to-br from-green-500/5 to-emerald-500/5 dark:from-green-400/5 dark:to-emerald-400/5'
-        }`}></div>
-
-        <div className="relative flex items-center gap-2.5 mb-3">
-          <div className={`w-6 h-6 rounded-lg flex items-center justify-center shadow-md ${
-            toolResult.isError
-              ? 'bg-gradient-to-br from-red-500 to-rose-600 dark:from-red-400 dark:to-rose-500 shadow-red-500/20'
-              : 'bg-gradient-to-br from-green-500 to-emerald-600 dark:from-green-400 dark:to-emerald-500 shadow-green-500/20'
-          }`}>
-            <svg className="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              {toolResult.isError ? (
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
-              ) : (
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-              )}
-            </svg>
-          </div>
-          <span className={`text-sm font-semibold ${
-            toolResult.isError
-              ? 'text-red-800 dark:text-red-200'
-              : 'text-green-800 dark:text-green-200'
-          }`}>
-            {toolResult.isError ? 'Tool Error' : 'Tool Result'}
-          </span>
-        </div>
-
-        <div className={`relative text-sm ${
-          toolResult.isError
-            ? 'text-red-900 dark:text-red-100'
-            : 'text-green-900 dark:text-green-100'
-        }`}>
-          {(() => {
-            const content = String(toolResult.content || '');
-            // For long content, wrap in collapsible details
-            if (content.length > 300) {
-              return (
-                <details open={autoExpandTools}>
-                  <summary className={`cursor-pointer hover:opacity-80 mb-2 flex items-center gap-2 ${
-                    toolResult.isError
-                      ? 'text-red-700 dark:text-red-300'
-                      : 'text-green-700 dark:text-green-300'
-                  }`}>
-                    <svg className="w-4 h-4 transition-transform details-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
-                    View full output ({content.length} chars)
-                  </summary>
-                  <pre className="whitespace-pre-wrap break-words font-mono">
-                    {content}
-                  </pre>
-                </details>
-              );
-            }
-            // Short content, display directly
-            return (
-              <pre className="whitespace-pre-wrap break-words font-mono">
-                {content}
-              </pre>
-            );
-          })()}
-
-          {/* Permission suggestion - inside the error card */}
-          {permSuggestion && (
-            <div className="mt-4 border-t border-red-200/60 dark:border-red-800/60 pt-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!onGrantToolPermission) return;
-                    // Use the handlePermissionGrant from hook to properly update state
-                    handlePermissionGrant(onGrantToolPermission)(permSuggestion);
-                  }}
-                  disabled={permSuggestion.isAllowed || permissionGrantState === 'granted'}
-                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
-                    permSuggestion.isAllowed || permissionGrantState === 'granted'
-                      ? 'bg-green-100 dark:bg-green-900/30 border-green-300/70 dark:border-green-800/60 text-green-800 dark:text-green-200 cursor-default'
-                      : 'bg-white/80 dark:bg-gray-900/40 border-red-300/70 dark:border-red-800/60 text-red-700 dark:text-red-200 hover:bg-white dark:hover:bg-gray-900/70'
-                  }`}
+    // Render the inner tool content (Bash command, tool input, etc.)
+    // Last updated: trigger HMR
+    const renderToolContent = (
+      toolName: string,
+      input: any,
+      toolResult: any,
+      toolId: string,
+      toolInputRaw?: string
+    ): JSX.Element | null => {
+      // Handle Bash tool rendering
+      if (toolName === 'Bash' && input?.command) {
+        return (
+          <div className="my-2">
+            <div className="group/bash relative bg-gray-900 dark:bg-gray-950 rounded-md px-3 py-2 font-mono text-sm">
+              <span className="text-green-400">$</span>
+              <span className="text-gray-100 ml-2">{input.command}</span>
+              <button
+                onClick={() => navigator.clipboard.writeText(input.command)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover/bash:opacity-100 transition-opacity"
+                title="Copy command"
+              >
+                <svg
+                  className="w-4 h-4 text-gray-400 hover:text-gray-200"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
                 >
-                  {permSuggestion.isAllowed || permissionGrantState === 'granted'
-                    ? 'Permission added'
-                    : `Grant permission for ${permSuggestion.toolName}`}
-                </button>
-                {onShowSettings && (
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                  />
+                </svg>
+              </button>
+            </div>
+            {input.description && (
+              <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 italic ml-1">
+                {input.description}
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      // Handle Edit tool - always show diff if input is available (regardless of toolResult)
+      if (
+        (toolName === 'str_replace_based_edit_tool' ||
+          toolName === 'str_replace_editor' ||
+          toolName === 'Edit') &&
+        input
+      ) {
+        return renderEditToolInput(
+          { toolInput: toolInputRaw ?? '' }, // message-like object with raw JSON string
+          autoExpandTools ?? false,
+          onFileOpen as any,
+          selectedProject as any,
+          createDiff as any,
+          showRawParameters ?? false,
+          undefined // renderRawParameters not used
+        ) as JSX.Element | null;
+      }
+
+      // Handle Write tool - always show diff if input is available
+      if (
+        (toolName === 'write_file' || toolName === 'Write' || toolName === 'create_file') &&
+        input
+      ) {
+        return renderWriteToolInput(
+          { toolInput: toolInputRaw ?? '' }, // message-like object with raw JSON string
+          autoExpandTools ?? false,
+          onFileOpen as any,
+          selectedProject as any,
+          createDiff as any,
+          showRawParameters ?? false,
+          undefined // renderRawParameters not used
+        ) as JSX.Element | null;
+      }
+
+      // Handle TodoWrite - always show if input is available
+      if (toolName === 'TodoWrite' && input) {
+        return renderTodoWriteInput(
+          { toolInput: toolInputRaw ?? '' }, // message-like object with raw JSON string
+          autoExpandTools ?? false,
+          showRawParameters ?? false,
+          undefined // renderRawParameters not used
+        ) as JSX.Element | null;
+      }
+
+      // Handle other tool inputs for display
+      // For generic tools, always show "View input parameters" if input exists
+      if (input) {
+        if (toolName === 'read_file' || toolName === 'Read' || toolName === 'view_file') {
+          // Only show Read tool input when no result or raw params requested
+          if (showRawParameters || !toolResult) {
+            return renderReadToolInput(
+              { toolInput: toolInputRaw ?? '' },
+              onFileOpen as any
+            ) as JSX.Element | null;
+          }
+          return null;
+        }
+        if (toolName === 'ExitPlanMode') {
+          return renderExitPlanModeInput(
+            { toolInput: toolInputRaw ?? '' },
+            autoExpandTools ?? false
+          ) as JSX.Element | null;
+        }
+        // Generic tool input display - always show for other tools
+        return renderGenericToolInput(
+          { toolInput: toolInputRaw ?? '' },
+          autoExpandTools ?? false
+        ) as JSX.Element | null;
+      }
+
+      return null;
+    };
+
+    // Render tool result card (error or success) with optional permission suggestion
+    const renderToolResultCard = (
+      toolResult: any,
+      toolId: string,
+      permSuggestion?: any
+    ): JSX.Element | null => {
+      if (!toolResult) return null;
+
+      return (
+        <div
+          id={`tool-result-${toolId}`}
+          className={`relative mt-4 p-4 rounded-lg border backdrop-blur-sm scroll-mt-4 ${
+            toolResult.isError
+              ? 'bg-gradient-to-br from-red-50 to-rose-50 dark:from-red-950/20 dark:to-rose-950/20 border-red-200/60 dark:border-red-800/60'
+              : 'bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20 border-green-200/60 dark:border-green-800/60'
+          }`}
+        >
+          {/* Decorative gradient overlay */}
+          <div
+            className={`absolute inset-0 rounded-lg opacity-50 ${
+              toolResult.isError
+                ? 'bg-gradient-to-br from-red-500/5 to-rose-500/5 dark:from-red-400/5 dark:to-rose-400/5'
+                : 'bg-gradient-to-br from-green-500/5 to-emerald-500/5 dark:from-green-400/5 dark:to-emerald-400/5'
+            }`}
+          ></div>
+
+          <div className="relative flex items-center gap-2.5 mb-3">
+            <div
+              className={`w-6 h-6 rounded-lg flex items-center justify-center shadow-md ${
+                toolResult.isError
+                  ? 'bg-gradient-to-br from-red-500 to-rose-600 dark:from-red-400 dark:to-rose-500 shadow-red-500/20'
+                  : 'bg-gradient-to-br from-green-500 to-emerald-600 dark:from-green-400 dark:to-emerald-500 shadow-green-500/20'
+              }`}
+            >
+              <svg
+                className="w-3.5 h-3.5 text-white"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                {toolResult.isError ? (
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2.5}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                ) : (
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2.5}
+                    d="M5 13l4 4L19 7"
+                  />
+                )}
+              </svg>
+            </div>
+            <span
+              className={`text-sm font-semibold ${
+                toolResult.isError
+                  ? 'text-red-800 dark:text-red-200'
+                  : 'text-green-800 dark:text-green-200'
+              }`}
+            >
+              {toolResult.isError ? 'Tool Error' : 'Tool Result'}
+            </span>
+          </div>
+
+          <div
+            className={`relative text-sm ${
+              toolResult.isError
+                ? 'text-red-900 dark:text-red-100'
+                : 'text-green-900 dark:text-green-100'
+            }`}
+          >
+            {(() => {
+              const content = String(toolResult.content || '');
+              // For long content, wrap in collapsible details
+              if (content.length > 300) {
+                return (
+                  <details open={autoExpandTools}>
+                    <summary
+                      className={`cursor-pointer hover:opacity-80 mb-2 flex items-center gap-2 ${
+                        toolResult.isError
+                          ? 'text-red-700 dark:text-red-300'
+                          : 'text-green-700 dark:text-green-300'
+                      }`}
+                    >
+                      <svg
+                        className="w-4 h-4 transition-transform details-chevron"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M19 9l-7 7-7-7"
+                        />
+                      </svg>
+                      View full output ({content.length} chars)
+                    </summary>
+                    <pre className="whitespace-pre-wrap break-words font-mono">{content}</pre>
+                  </details>
+                );
+              }
+              // Short content, display directly
+              return <pre className="whitespace-pre-wrap break-words font-mono">{content}</pre>;
+            })()}
+
+            {/* Permission suggestion - inside the error card */}
+            {permSuggestion && (
+              <div className="mt-4 border-t border-red-200/60 dark:border-red-800/60 pt-3">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onShowSettings();
+                    onClick={() => {
+                      if (!onGrantToolPermission) return;
+                      // Use the handlePermissionGrant from hook to properly update state
+                      handlePermissionGrant(onGrantToolPermission as any)(permSuggestion);
                     }}
-                    className="text-xs text-red-700 dark:text-red-200 underline hover:text-red-800 dark:hover:text-red-100"
+                    disabled={permSuggestion.isAllowed || permissionGrantState === 'granted'}
+                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+                      permSuggestion.isAllowed || permissionGrantState === 'granted'
+                        ? 'bg-green-100 dark:bg-green-900/30 border-green-300/70 dark:border-green-800/60 text-green-800 dark:text-green-200 cursor-default'
+                        : 'bg-white/80 dark:bg-gray-900/40 border-red-300/70 dark:border-red-800/60 text-red-700 dark:text-red-200 hover:bg-white dark:hover:bg-gray-900/70'
+                    }`}
                   >
-                    Open settings
+                    {permSuggestion.isAllowed || permissionGrantState === 'granted'
+                      ? 'Permission added'
+                      : `Grant permission for ${permSuggestion.toolName}`}
                   </button>
+                  {onShowSettings && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onShowSettings();
+                      }}
+                      className="text-xs text-red-700 dark:text-red-200 underline hover:text-red-800 dark:hover:text-red-100"
+                    >
+                      Open settings
+                    </button>
+                  )}
+                </div>
+                {permSuggestion.entry && (
+                  <div className="mt-2 text-xs text-red-700/90 dark:text-red-200/80">
+                    Adds <span className="font-mono">{permSuggestion.entry}</span> to Allowed Tools.
+                  </div>
+                )}
+                {permissionGrantState === 'error' && (
+                  <div className="mt-2 text-xs text-red-700 dark:text-red-200">
+                    Unable to update permissions. Please try again.
+                  </div>
+                )}
+                {(permSuggestion.isAllowed || permissionGrantState === 'granted') && (
+                  <div className="mt-2 text-xs text-green-700 dark:text-green-200">
+                    Permission saved. Retry the request to use the tool.
+                  </div>
                 )}
               </div>
-              {permSuggestion.entry && (
-                <div className="mt-2 text-xs text-red-700/90 dark:text-red-200/80">
-                  Adds <span className="font-mono">{permSuggestion.entry}</span> to Allowed Tools.
-                </div>
-              )}
-              {permissionGrantState === 'error' && (
-                <div className="mt-2 text-xs text-red-700 dark:text-red-200">
-                  Unable to update permissions. Please try again.
-                </div>
-              )}
-              {(permSuggestion.isAllowed || permissionGrantState === 'granted') && (
-                <div className="mt-2 text-xs text-green-700 dark:text-green-200">
-                  Permission saved. Retry the request to use the tool.
-                </div>
-              )}
-            </div>
-          )}
+            )}
+          </div>
         </div>
-      </div>
-    );
-  };
+      );
+    };
 
-  const renderToolOutput = (message): JSX.Element | null => {
-    const { toolName, toolInput, toolResult, toolId } = message;
+    const renderToolOutput = (message: MessageType): JSX.Element | null => {
+      const { toolName, toolInput, toolResult, toolId } = message;
 
-    // Parse tool input if it's a JSON string
-    let input;
-    if (toolInput) {
-      try {
-        input = typeof toolInput === 'string' ? JSON.parse(toolInput) : toolInput;
-      } catch (e) {
-        input = toolInput;
+      // Ensure toolName is a string for further processing
+      const toolNameStr = typeof toolName === 'string' ? toolName : '';
+      const toolInputStr = typeof toolInput === 'string' ? toolInput : '';
+      const toolResultObj = toolResult as { isError?: boolean; content?: string } | undefined;
+
+      // Parse tool input if it's a JSON string
+      let input;
+      if (toolInputStr) {
+        try {
+          input = JSON.parse(toolInputStr);
+        } catch (e) {
+          input = toolInputStr;
+        }
       }
-    }
 
-    // Handle simple tool renderers that don't need the card wrapper
-    if (toolName === 'Read' || toolName === 'read_file') {
-      return renderReadTool({ name: toolName, input, output: toolResult }, createDiff, onFileOpen, selectedProject, t);
-    }
-    if (toolName === 'TodoWrite') {
-      return renderTodoWriteTool({ name: toolName, input, output: toolResult }, t);
-    }
-    if (toolName === 'TodoRead') {
-      return renderTodoReadTool({ name: toolName, input, output: toolResult }, t);
-    }
+      // Handle simple tool renderers that don't need the card wrapper
+      if (toolNameStr === 'Read' || toolNameStr === 'read_file') {
+        return renderReadTool(
+          { name: toolNameStr, input, output: toolResultObj },
+          createDiff as any,
+          onFileOpen as any,
+          selectedProject as any,
+          t
+        );
+      }
+      if (toolNameStr === 'TodoWrite') {
+        return renderTodoWriteTool({ name: toolNameStr, input, output: toolResultObj }, t);
+      }
+      if (toolNameStr === 'TodoRead') {
+        return renderTodoReadTool({ name: toolNameStr, input, output: toolResultObj }, t);
+      }
 
-    // Minimize Grep and Glob tools since they happen frequently
-    const isSearchTool = ['Grep', 'Glob'].includes(toolName);
+      // Minimize Grep and Glob tools since they happen frequently
+      const isSearchTool = ['Grep', 'Glob'].includes(toolNameStr);
 
-    if (isSearchTool) {
-      return (
-        <details className="group my-2">
-          <summary className="list-none cursor-pointer bg-gray-50/50 dark:bg-gray-800/30 border-l-2 border-blue-400 dark:border-blue-500 pl-3 py-2 hover:bg-gray-100/50 dark:hover:bg-gray-700/30 transition-colors">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400 flex-1 min-w-0">
-                <svg className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-                <span className="font-medium flex-shrink-0">{toolName}</span>
-                <span className="text-gray-400 dark:text-gray-500 flex-shrink-0">•</span>
-                {toolInput && (() => {
-                  try {
-                    const parsedInput = JSON.parse(toolInput);
-                    return (
-                      <span className="font-mono truncate flex-1 min-w-0">
-                        {parsedInput.pattern && <span>模式: <span className="text-blue-600 dark:text-blue-400">{parsedInput.pattern}</span></span>}
-                        {parsedInput.path && <span className="ml-2">在: {parsedInput.path}</span>}
-                      </span>
-                    );
-                  } catch (e) {
-                    return null;
-                  }
-                })()}
-              </div>
-              {toolResult && (
-                <span className="flex-shrink-0 text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium transition-colors flex items-center gap-1">
-                  <span>结果</span>
-                  <svg className="w-3 h-3 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+      if (isSearchTool) {
+        return (
+          <details className="group my-2">
+            <summary className="list-none cursor-pointer bg-gray-50/50 dark:bg-gray-800/30 border-l-2 border-blue-400 dark:border-blue-500 pl-3 py-2 hover:bg-gray-100/50 dark:hover:bg-gray-700/30 transition-colors">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400 flex-1 min-w-0">
+                  <svg
+                    className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400 flex-shrink-0"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                    />
                   </svg>
+                  <span className="font-medium flex-shrink-0">{toolNameStr}</span>
+                  <span className="text-gray-400 dark:text-gray-500 flex-shrink-0">•</span>
+                  {toolInputStr &&
+                    (() => {
+                      try {
+                        const parsedInput = JSON.parse(toolInputStr);
+                        return (
+                          <span className="font-mono truncate flex-1 min-w-0">
+                            {parsedInput.pattern && (
+                              <span>
+                                模式:{' '}
+                                <span className="text-blue-600 dark:text-blue-400">
+                                  {parsedInput.pattern}
+                                </span>
+                              </span>
+                            )}
+                            {parsedInput.path && (
+                              <span className="ml-2">在: {parsedInput.path}</span>
+                            )}
+                          </span>
+                        );
+                      } catch (e) {
+                        return null;
+                      }
+                    })()}
+                </div>
+                {toolResultObj && (
+                  <span className="flex-shrink-0 text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium transition-colors flex items-center gap-1">
+                    <span>结果</span>
+                    <svg
+                      className="w-3 h-3 transition-transform group-open:rotate-180"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M19 9l-7 7-7-7"
+                      />
+                    </svg>
+                  </span>
+                )}
+              </div>
+            </summary>
+            {toolResultObj && (
+              <div
+                className={`mt-2 ml-3 p-3 rounded-lg border text-xs ${
+                  toolResultObj.isError
+                    ? 'bg-red-50/50 dark:bg-red-950/20 border-red-200/60 dark:border-red-800/60'
+                    : 'bg-green-50/50 dark:bg-green-950/20 border-green-200/60 dark:border-green-800/60'
+                }`}
+              >
+                <pre className="whitespace-pre-wrap break-words font-mono text-gray-700 dark:text-gray-300 max-h-64 overflow-auto">
+                  {toolResultObj.content}
+                </pre>
+              </div>
+            )}
+          </details>
+        );
+      }
+
+      // Full display for other tools - keep the gradient card style
+      return (
+        <div className="group relative bg-gradient-to-br from-blue-50/50 to-indigo-50/50 dark:from-blue-950/20 dark:to-indigo-950/20 border border-blue-100/30 dark:border-blue-800/30 rounded-lg p-3 mb-2">
+          {/* Decorative gradient overlay */}
+          <div className="absolute inset-0 bg-gradient-to-br from-blue-500/3 to-indigo-500/3 dark:from-blue-400/3 dark:to-indigo-400/3 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+
+          {/* Tool header with icon, name, and settings button */}
+          <div className="relative flex items-center justify-between mb-3">
+            <div className="flex items-center gap-3">
+              <div className="relative w-8 h-8 bg-gradient-to-br from-blue-500 to-indigo-600 dark:from-blue-400 dark:to-indigo-500 rounded-lg flex items-center justify-center shadow-lg shadow-blue-500/20 dark:shadow-blue-400/20">
+                <svg
+                  className="w-4 h-4 text-white"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
+                  />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                  />
+                </svg>
+                {/* Subtle pulse animation */}
+                <div className="absolute inset-0 rounded-lg bg-blue-500 dark:bg-blue-400 animate-pulse opacity-20"></div>
+              </div>
+              <div className="flex flex-col">
+                <span className="font-semibold text-gray-900 dark:text-white text-sm">
+                  {toolNameStr}
                 </span>
-              )}
+                <span className="text-xs text-gray-500 dark:text-gray-400 font-mono">
+                  {toolId ?? ''}
+                </span>
+              </div>
             </div>
-          </summary>
-          {toolResult && (
-            <div className={`mt-2 ml-3 p-3 rounded-lg border text-xs ${
-              toolResult.isError
-                ? 'bg-red-50/50 dark:bg-red-950/20 border-red-200/60 dark:border-red-800/60'
-                : 'bg-green-50/50 dark:bg-green-950/20 border-green-200/60 dark:border-green-800/60'
-            }`}>
-              <pre className="whitespace-pre-wrap break-words font-mono text-gray-700 dark:text-gray-300 max-h-64 overflow-auto">
-                {toolResult.content}
-              </pre>
-            </div>
-          )}
-        </details>
+            {onShowSettings && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onShowSettings();
+                }}
+                className="p-2 rounded-lg hover:bg-white/60 dark:hover:bg-gray-800/60 transition-all duration-200 group/btn backdrop-blur-sm"
+                title={t('tools.settings')}
+              >
+                <svg
+                  className="w-4 h-4 text-gray-600 dark:text-gray-400 group-hover/btn:text-blue-600 dark:group-hover/btn:text-blue-400 transition-colors"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
+                  />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                  />
+                </svg>
+              </button>
+            )}
+          </div>
+
+          {/* Tool content (Bash command, inputs, etc.) */}
+          {renderToolContent(toolNameStr, input, toolResultObj, toolId ?? '', toolInputStr)}
+
+          {/* Tool result/error card with permission suggestion */}
+          {toolResultObj &&
+            toolResultObj.isError &&
+            renderToolResultCard(toolResultObj, toolId ?? '', permissionSuggestion)}
+        </div>
+      );
+    };
+
+    // Handle different message types
+    if (message?.type === 'user' || message?.role === 'user') {
+      // User messages need flex justify-end to align to the right
+      // Skip for skill content which should be full width
+      const isSkillContent = message?.isSkillContent;
+      return (
+        <div
+          ref={messageRef}
+          data-role={message.type}
+          className={`chat-message ${message.type} ${isGrouped ? 'grouped' : ''} ${isSkillContent ? 'px-3 sm:px-0' : 'flex justify-end px-3 sm:px-0'}`}
+        >
+          <UserMessage
+            message={message as any}
+            onPreviewImage={onPreviewImage as any}
+            isGrouped={isGrouped}
+            selectedProject={selectedProject as any}
+          />
+        </div>
       );
     }
 
-    // Full display for other tools - keep the gradient card style
-    return (
-      <div className="group relative bg-gradient-to-br from-blue-50/50 to-indigo-50/50 dark:from-blue-950/20 dark:to-indigo-950/20 border border-blue-100/30 dark:border-blue-800/30 rounded-lg p-3 mb-2">
-        {/* Decorative gradient overlay */}
-        <div className="absolute inset-0 bg-gradient-to-br from-blue-500/3 to-indigo-500/3 dark:from-blue-400/3 dark:to-indigo-400/3 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+    if (message?.isInteractivePrompt) {
+      return <InteractivePrompt message={message as any} />;
+    }
 
-        {/* Tool header with icon, name, and settings button */}
-        <div className="relative flex items-center justify-between mb-3">
-          <div className="flex items-center gap-3">
-            <div className="relative w-8 h-8 bg-gradient-to-br from-blue-500 to-indigo-600 dark:from-blue-400 dark:to-indigo-500 rounded-lg flex items-center justify-center shadow-lg shadow-blue-500/20 dark:shadow-blue-400/20">
-              <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-              {/* Subtle pulse animation */}
-              <div className="absolute inset-0 rounded-lg bg-blue-500 dark:bg-blue-400 animate-pulse opacity-20"></div>
-            </div>
-            <div className="flex flex-col">
-              <span className="font-semibold text-gray-900 dark:text-white text-sm">
-                {toolName}
-              </span>
-              <span className="text-xs text-gray-500 dark:text-gray-400 font-mono">
-                {toolId}
-              </span>
-            </div>
-          </div>
-          {onShowSettings && (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onShowSettings();
-              }}
-              className="p-2 rounded-lg hover:bg-white/60 dark:hover:bg-gray-800/60 transition-all duration-200 group/btn backdrop-blur-sm"
-              title={t('tools.settings')}
-            >
-              <svg className="w-4 h-4 text-gray-600 dark:text-gray-400 group-hover/btn:text-blue-600 dark:group-hover/btn:text-blue-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-            </button>
-          )}
-        </div>
+    if (message?.isThinking && showThinking) {
+      return <ThinkingMessage message={message as any} provider={provider} />;
+    }
 
-        {/* Tool content (Bash command, inputs, etc.) */}
-        {renderToolContent(toolName, input, toolResult, toolId, toolInput)}
+    if (message?.isSearch) {
+      return <SearchTool message={message as any} />;
+    }
 
-        {/* Tool result/error card with permission suggestion */}
-        {toolResult && toolResult.isError && renderToolResultCard(toolResult, toolId, permissionSuggestion)}
-      </div>
-    );
-  };
+    const isAssistant = message?.type === 'assistant' || message?.role === 'assistant';
+    const isError = message?.isError === true;
+    const isToolUse = message?.isToolUse === true;
+    // Use message.type for CSS class to match baseline - tool results should still use 'assistant' class
+    const messageType = isError ? 'error' : message?.type;
 
-  // Handle different message types
-  if (message?.type === 'user' || message?.role === 'user') {
-    // User messages need flex justify-end to align to the right
-    // Skip for skill content which should be full width
-    const isSkillContent = message?.isSkillContent;
     return (
       <div
         ref={messageRef}
-        data-role={message.type}
-        className={`chat-message ${message.type} ${isGrouped ? 'grouped' : ''} ${isSkillContent ? 'px-3 sm:px-0' : 'flex justify-end px-3 sm:px-0'}`}
+        data-role={message?.type}
+        className={`chat-message ${messageType} ${isGrouped ? 'grouped' : ''} px-3 sm:px-0`}
       >
-        <UserMessage
-          message={message}
-          onRegisterImage={onRegisterImage}
-          onPreviewImage={onPreviewImage}
-          isGrouped={isGrouped}
-          selectedProject={selectedProject}
-        />
+        <div className="w-full group">
+          {!isGrouped && (
+            <div className="flex items-center space-x-3 mb-2">
+              <div className="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm flex-shrink-0 p-1">
+                {isAssistant && provider === 'cursor' && <CursorLogo className="w-full h-full" />}
+                {isAssistant && provider === 'codex' && <CodexLogo className="w-full h-full" />}
+                {isAssistant && provider !== 'cursor' && provider !== 'codex' && (
+                  <ClaudeLogo className="w-full h-full" />
+                )}
+              </div>
+              <div className="text-sm font-medium text-gray-900 dark:text-white">
+                {provider === 'cursor' ? 'Cursor' : provider === 'codex' ? 'Codex' : 'Claude'}
+              </div>
+            </div>
+          )}
+
+          <div className="w-full">
+            {isError && (
+              <div className="rounded-lg p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
+                <div className="flex items-start gap-2">
+                  <svg
+                    className="w-5 h-5 text-red-600 dark:text-red-400 mt-0.5 flex-shrink-0"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                    />
+                  </svg>
+                  <div className="text-sm text-red-800 dark:text-red-200">
+                    {renderMessageContent() as React.ReactNode}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {isToolUse && message?.toolName && renderToolOutput(message)}
+
+            {!isError &&
+              !isToolUse &&
+              Boolean(message?.content) &&
+              (renderMessageContent() as React.ReactNode)}
+
+            {/* Timestamp and copy button - aligned right, copy button shows on hover */}
+            <MessageTimestamp
+              message={message as any}
+              isGrouped={isGrouped}
+              CopyButton={CopyButton}
+            />
+          </div>
+        </div>
       </div>
     );
   }
-
-  if (message?.isInteractivePrompt) {
-    return <InteractivePrompt message={message} />;
-  }
-
-  if (message?.isThinking && showThinking) {
-    return <ThinkingMessage message={message} provider={provider} />;
-  }
-
-  if (message?.isSearch) {
-    return <SearchTool message={message} />;
-  }
-
-  const isAssistant = message?.type === 'assistant' || message?.role === 'assistant';
-  const isError = message?.isError === true;
-  const isToolUse = message?.isToolUse === true;
-  // Use message.type for CSS class to match baseline - tool results should still use 'assistant' class
-  const messageType = isError ? 'error' : message?.type;
-
-  return (
-    <div
-      ref={messageRef}
-      data-role={message?.type}
-      className={`chat-message ${messageType} ${isGrouped ? 'grouped' : ''} px-3 sm:px-0`}
-    >
-      <div className="w-full group">
-        {!isGrouped && (
-          <div className="flex items-center space-x-3 mb-2">
-            <div className="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm flex-shrink-0 p-1">
-              {isAssistant && provider === 'cursor' && <CursorLogo className="w-full h-full" />}
-              {isAssistant && provider === 'codex' && <CodexLogo className="w-full h-full" />}
-              {isAssistant && provider !== 'cursor' && provider !== 'codex' && <ClaudeLogo className="w-full h-full" />}
-            </div>
-            <div className="text-sm font-medium text-gray-900 dark:text-white">
-              {provider === 'cursor' ? 'Cursor' : provider === 'codex' ? 'Codex' : 'Claude'}
-            </div>
-          </div>
-        )}
-
-        <div className="w-full">
-
-        {isError && (
-          <div className="rounded-lg p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
-            <div className="flex items-start gap-2">
-              <svg className="w-5 h-5 text-red-600 dark:text-red-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <div className="text-sm text-red-800 dark:text-red-200">
-                {renderMessageContent()}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {isToolUse && message?.toolName && renderToolOutput(message)}
-
-        {!isError && !isToolUse && message?.content && renderMessageContent()}
-
-        {/* Timestamp and copy button - aligned right, copy button shows on hover */}
-        <MessageTimestamp message={message} isGrouped={isGrouped} CopyButton={CopyButton} />
-        </div>
-      </div>
-    </div>
-  );
-});
+);
 
 MessageComponent.displayName = 'MessageComponent';
 

@@ -41,20 +41,22 @@ export function renderEditToolInput(
     return renderGenericToolInput(message, autoExpandTools);
   }
 
-  const fileHandler = createEditFileHandler(input, onFileOpen, selectedProject);
-  const diffLines = createDiff(input.old_string, input.new_string);
+  // After validation, input has all required fields - cast to EditToolInput
+  const editInput = input as { file_path: string; old_string: string; new_string: string };
+  const fileHandler = createEditFileHandler(editInput, onFileOpen as any, selectedProject);
+  const diffLines = createDiff(editInput.old_string, editInput.new_string);
 
   return (
     <ToolInputCard
       open={autoExpandTools}
       summary={
         <ToolSummary title="View edit diff for">
-          <FileButton filePath={input.file_path} onClick={fileHandler} />
+          <FileButton filePath={editInput.file_path} onClick={fileHandler} />
         </ToolSummary>
       }
     >
       <FileDisplayCard
-        filePath={input.file_path}
+        filePath={editInput.file_path}
         onFileClick={fileHandler}
         statusLabel="Diff"
         statusType="diff"
@@ -84,20 +86,22 @@ export function renderWriteToolInput(
     return renderGenericToolInput(message, autoExpandTools);
   }
 
-  const fileHandler = createWriteFileHandler(input, onFileOpen, selectedProject);
-  const diffLines = createDiff('', input.content);
+  // After validation, input has all required fields - cast to WriteToolInput
+  const writeInput = input as { file_path: string; content: string };
+  const fileHandler = createWriteFileHandler(writeInput, onFileOpen as any, selectedProject);
+  const diffLines = createDiff('', writeInput.content);
 
   return (
     <ToolInputCard
       open={autoExpandTools}
       summary={
         <ToolSummary icon="file" title="Creating new file:">
-          <FileButton filePath={input.file_path} onClick={fileHandler} />
+          <FileButton filePath={writeInput.file_path} onClick={fileHandler} />
         </ToolSummary>
       }
     >
       <FileDisplayCard
-        filePath={input.file_path}
+        filePath={writeInput.file_path}
         onFileClick={fileHandler}
         statusLabel="New File"
         statusType="new"
@@ -186,7 +190,7 @@ export function renderReadToolInput(
     <div className="mt-2 text-sm text-blue-700 dark:text-blue-300">
       Read{' '}
       <button
-        onClick={() => onFileOpen && onFileOpen(input.file_path)}
+        onClick={() => onFileOpen && input.file_path && onFileOpen(input.file_path)}
         className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 underline font-mono"
       >
         {filename}

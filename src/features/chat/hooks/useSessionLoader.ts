@@ -79,7 +79,7 @@ function createPaginationManager({
   messagesOffsetRef,
   setMessagesOffset,
   setHasMoreMessages,
-  setTotalMessages
+  setTotalMessages,
 }: PaginationManagerProps): PaginationManager {
   const resetPagination = () => {
     messagesOffsetRef.current = 0;
@@ -101,7 +101,7 @@ function createPaginationManager({
     MESSAGES_PER_PAGE,
     resetPagination,
     shouldPreservePagination,
-    getCurrentOffset
+    getCurrentOffset,
   };
 }
 
@@ -113,7 +113,7 @@ function createSessionChangeDetector({
   selectedSession,
   currentSessionId,
   hasInitialLoadRef,
-  isSystemSessionChangeRef
+  isSystemSessionChangeRef,
 }: SessionChangeDetectorProps): SessionChangeDetector {
   const getSessionChangeInfo = (): SessionChangeInfo => {
     if (!selectedSession) {
@@ -121,7 +121,7 @@ function createSessionChangeDetector({
         type: 'new_session',
         sessionChanged: false,
         isInitialLoad: false,
-        shouldLoadMessages: !isSystemSessionChangeRef.current && !!currentSessionId
+        shouldLoadMessages: !isSystemSessionChangeRef.current && !!currentSessionId,
       };
     }
 
@@ -136,11 +136,17 @@ function createSessionChangeDetector({
     const isFirstLoad = currentSessionId === null;
 
     return {
-      type: sessionChanged ? 'session_changed' : isFirstLoad ? 'first_load' : isInitialLoad ? 'initial_load' : 'same_session',
+      type: sessionChanged
+        ? 'session_changed'
+        : isFirstLoad
+          ? 'first_load'
+          : isInitialLoad
+            ? 'initial_load'
+            : 'same_session',
       sessionChanged,
       isInitialLoad,
       isFirstLoad,
-      shouldLoadMessages: sessionChanged || isFirstLoad || isInitialLoad
+      shouldLoadMessages: sessionChanged || isFirstLoad || isInitialLoad,
     };
   };
 
@@ -156,7 +162,7 @@ function createSessionChangeDetector({
   return {
     getSessionChangeInfo,
     markInitialLoadComplete,
-    resetSystemSessionChange
+    resetSystemSessionChange,
   };
 }
 
@@ -167,7 +173,12 @@ interface UseSessionLoaderProps {
   ws: WebSocket | null;
   sendMessage: (message: any) => void;
   loadCursorSessionMessages: (projectPath: string, sessionId: string) => Promise<Message[]>;
-  loadSessionMessages: (projectName: string, sessionId: string, loadMore?: boolean, provider?: string) => Promise<Message[]>;
+  loadSessionMessages: (
+    projectName: string,
+    sessionId: string,
+    loadMore?: boolean,
+    provider?: string
+  ) => Promise<Message[]>;
   convertSessionMessages: (messages: Message[]) => any[];
   resetStreamingState: () => void;
   hasInitialLoadRef: MutableRefObject<boolean>;
@@ -219,14 +230,14 @@ export function useSessionLoader({
   setTotalMessages,
   setTokenBudget,
   setCurrentSessionId,
-  setIsSystemSessionChange
+  setIsSystemSessionChange,
 }: UseSessionLoaderProps): void {
   // Initialize session change detector (inlined from useSessionChangeDetector)
   const sessionChangeDetector = createSessionChangeDetector({
     selectedSession,
     currentSessionId,
     hasInitialLoadRef,
-    isSystemSessionChangeRef
+    isSystemSessionChangeRef,
   });
 
   // Initialize pagination manager (inlined from useMessagePagination)
@@ -234,7 +245,7 @@ export function useSessionLoader({
     messagesOffsetRef,
     setMessagesOffset,
     setHasMoreMessages,
-    setTotalMessages
+    setTotalMessages,
   });
 
   useEffect(() => {
@@ -245,10 +256,10 @@ export function useSessionLoader({
 
         // Capture the target session ID at the start
         const targetSessionId = selectedSession.id;
-        
+
         // Check if we're already handling this session ID internally
         const isInternalSameSession = loadingTargetSessionIdRef.current === targetSessionId;
-        
+
         // Update ref to current target
         loadingTargetSessionIdRef.current = targetSessionId;
 
@@ -258,7 +269,7 @@ export function useSessionLoader({
         // Get session change information
         const changeInfo = sessionChangeDetector.getSessionChangeInfo();
         let { sessionChanged, isInitialLoad, isFirstLoad, shouldLoadMessages } = changeInfo;
-        
+
         // Override sessionChanged if we know we are internally stable on this session
         // This blocks the "phantom" change that clears messages
         if (isInternalSameSession && sessionChanged) {
@@ -286,13 +297,23 @@ export function useSessionLoader({
           setIsLoading(false);
 
           // Check if the session is currently processing on the backend
-          SessionStatusChecker.checkSessionStatus(ws, sendMessage, selectedSession.id, provider);
+          SessionStatusChecker.checkSessionStatus(
+            ws as any,
+            sendMessage,
+            selectedSession.id,
+            provider
+          );
         } else if (isFirstLoad) {
           // Initial load - reset pagination but not token budget
           paginationManager.resetPagination();
 
           // Check if the session is currently processing on the backend
-          SessionStatusChecker.checkSessionStatus(ws, sendMessage, selectedSession.id, provider);
+          SessionStatusChecker.checkSessionStatus(
+            ws as any,
+            sendMessage,
+            selectedSession.id,
+            provider
+          );
         } else if (!shouldLoadMessages) {
           // Session ID is the same and not initial load - skip reloading messages
           // This prevents losing pagination state when effect re-runs due to other dependency changes
@@ -309,10 +330,20 @@ export function useSessionLoader({
           paginationManager.resetPagination();
 
           // Check if the session is currently processing on the backend
-          SessionStatusChecker.checkSessionStatus(ws, sendMessage, selectedSession.id, provider);
+          SessionStatusChecker.checkSessionStatus(
+            ws as any,
+            sendMessage,
+            selectedSession.id,
+            provider
+          );
         }
 
-        await handleProviderSpecificLoading(provider, selectedSession, selectedProject, targetSessionId);
+        await handleProviderSpecificLoading(
+          provider,
+          selectedSession,
+          selectedProject,
+          targetSessionId
+        );
       } else {
         await handleNewSessionView();
       }
@@ -345,7 +376,9 @@ export function useSessionLoader({
           // Verify we're still loading the same session - prevents stale updates
           // when user rapidly switches between sessions during async load
           if (loadingTargetSessionIdRef.current !== targetSessionId) {
-            console.log('[INFO] Session changed during Cursor message load, discarding stale results');
+            console.log(
+              '[INFO] Session changed during Cursor message load, discarding stale results'
+            );
             return;
           }
 
@@ -362,7 +395,12 @@ export function useSessionLoader({
         // Only load messages from API if this is a user-initiated session change
         // For system-initiated changes, preserve existing messages and rely on WebSocket
         if (!isSystemSessionChangeRef.current) {
-          const messages = await loadSessionMessages(selectedProject.name, selectedSession.id, false, selectedSession.__provider || 'claude');
+          const messages = await loadSessionMessages(
+            selectedProject.name,
+            selectedSession.id,
+            false,
+            selectedSession.__provider || 'claude'
+          );
 
           // Verify we're still loading the same session - prevents stale updates
           // when user rapidly switches between sessions during async load
@@ -436,8 +474,8 @@ export function useSessionLoader({
     };
 
     loadMessages();
-  // Note: isSystemSessionChange removed from deps - we use isSystemSessionChangeRef instead
-  // to prevent re-runs when the state changes, which could cause message clearing race conditions
+    // Note: isSystemSessionChange removed from deps - we use isSystemSessionChangeRef instead
+    // to prevent re-runs when the state changes, which could cause message clearing race conditions
   }, [selectedSession, selectedProject, loadCursorSessionMessages, resetStreamingState]);
 }
 
@@ -446,7 +484,12 @@ interface UseExternalMessageUpdatesProps {
   selectedSession: Session | null;
   selectedProject: Project | null;
   loadCursorSessionMessages: (projectPath: string, sessionId: string) => Promise<Message[]>;
-  loadSessionMessages: (projectName: string, sessionId: string, loadMore?: boolean, provider?: string) => Promise<Message[]>;
+  loadSessionMessages: (
+    projectName: string,
+    sessionId: string,
+    loadMore?: boolean,
+    provider?: string
+  ) => Promise<Message[]>;
   convertSessionMessages: (messages: Message[]) => any[];
   loadingTargetSessionIdRef: MutableRefObject<string | null>;
   messagesOffsetRef: MutableRefObject<number>;
@@ -474,14 +517,14 @@ export function useExternalMessageUpdates({
   isNearBottom,
   scrollToBottom,
   setChatMessages,
-  setSessionMessages
+  setSessionMessages,
 }: UseExternalMessageUpdatesProps): void {
   // Initialize pagination manager for this hook (inlined from useMessagePagination)
   const paginationManager = createPaginationManager({
     messagesOffsetRef,
     setMessagesOffset: () => {}, // Not needed for external updates
     setHasMoreMessages: () => {}, // Not needed for external updates
-    setTotalMessages: () => {} // Not needed for external updates
+    setTotalMessages: () => {}, // Not needed for external updates
   });
 
   useEffect(() => {
@@ -499,8 +542,13 @@ export function useExternalMessageUpdates({
             const converted = await loadCursorSessionMessages(projectPath, selectedSession.id);
 
             // Verify session hasn't changed during async load
-            if (loadingTargetSessionIdRef.current !== targetSessionId && loadingTargetSessionIdRef.current !== null) {
-              console.log('[INFO] Session changed during external Cursor message reload, discarding stale results');
+            if (
+              loadingTargetSessionIdRef.current !== targetSessionId &&
+              loadingTargetSessionIdRef.current !== null
+            ) {
+              console.log(
+                '[INFO] Session changed during external Cursor message reload, discarding stale results'
+              );
               return;
             }
 
@@ -515,11 +563,21 @@ export function useExternalMessageUpdates({
               console.log('[INFO] Skipping external message reload to preserve pagination state');
             } else {
               // User hasn't paginated - safe to reload normally
-              const messages = await loadSessionMessages(selectedProject.name, selectedSession.id, false, selectedSession.__provider || 'claude');
+              const messages = await loadSessionMessages(
+                selectedProject.name,
+                selectedSession.id,
+                false,
+                selectedSession.__provider || 'claude'
+              );
 
               // Verify session hasn't changed during async load
-              if (loadingTargetSessionIdRef.current !== targetSessionId && loadingTargetSessionIdRef.current !== null) {
-                console.log('[INFO] Session changed during external message reload, discarding stale results');
+              if (
+                loadingTargetSessionIdRef.current !== targetSessionId &&
+                loadingTargetSessionIdRef.current !== null
+              ) {
+                console.log(
+                  '[INFO] Session changed during external message reload, discarding stale results'
+                );
                 return;
               }
 
@@ -542,5 +600,19 @@ export function useExternalMessageUpdates({
 
       reloadExternalMessages();
     }
-  }, [externalMessageUpdate, selectedSession, selectedProject, loadCursorSessionMessages, loadSessionMessages, convertSessionMessages, loadingTargetSessionIdRef, messagesOffsetRef, autoScrollToBottom, isNearBottom, scrollToBottom, setChatMessages, setSessionMessages]);
+  }, [
+    externalMessageUpdate,
+    selectedSession,
+    selectedProject,
+    loadCursorSessionMessages,
+    loadSessionMessages,
+    convertSessionMessages,
+    loadingTargetSessionIdRef,
+    messagesOffsetRef,
+    autoScrollToBottom,
+    isNearBottom,
+    scrollToBottom,
+    setChatMessages,
+    setSessionMessages,
+  ]);
 }

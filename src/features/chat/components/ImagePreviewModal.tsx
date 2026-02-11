@@ -9,12 +9,12 @@ interface ImagePreviewModalProps {
  * ImagePreviewModal - Full-screen modal for previewing images
  * Unified style with ImageViewer component
  */
-const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({  image, onClose  }) => {
+const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({ image, onClose }) => {
   // Handle Escape key to close modal
   useEffect(() => {
-    const handleKeyDown = (e) => {
+    const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        onClose?.();
       }
     };
     document.addEventListener('keydown', handleKeyDown);
@@ -42,7 +42,12 @@ const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({  image, onClose  
             title="Close (Esc)"
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
             </svg>
           </button>
         </div>
@@ -56,6 +61,6 @@ const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({  image, onClose  
       </div>
     </div>
   );
-}
+};
 
 export default React.memo(ImagePreviewModal);

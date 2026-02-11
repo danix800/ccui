@@ -4,7 +4,7 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import { formatUsageLimitText } from '../../../utils/messageUtils';
-import { markdownComponents } from '../../../utils/markdownComponents.tsx';
+import { markdownComponents } from '../../../utils/markdownComponents.jsx';
 
 interface Message {
   content: string;
@@ -18,14 +18,19 @@ interface Message {
  * @param showThinking - Whether to show thinking content
  * @returns Function that returns rendered message content JSX
  */
-export function useMessageContentRenderer(message: Message, showThinking: boolean): () => JSX.Element {
+export function useMessageContentRenderer(
+  message: Message,
+  showThinking: boolean
+): () => JSX.Element {
   const renderRegularMessage = (): JSX.Element => {
     const content = formatUsageLimitText(String(message.content || ''));
 
     // Detect if content is pure JSON (starts with { or [)
     const trimmedContent = content.trim();
-    if ((trimmedContent.startsWith('{') || trimmedContent.startsWith('[')) &&
-        (trimmedContent.endsWith('}') || trimmedContent.endsWith(']'))) {
+    if (
+      (trimmedContent.startsWith('{') || trimmedContent.startsWith('[')) &&
+      (trimmedContent.endsWith('}') || trimmedContent.endsWith(']'))
+    ) {
       try {
         const parsed = JSON.parse(trimmedContent);
         const formatted = JSON.stringify(parsed, null, 2);
@@ -34,7 +39,12 @@ export function useMessageContentRenderer(message: Message, showThinking: boolea
           <div className="my-2">
             <div className="flex items-center gap-2 mb-2 text-sm text-gray-600 dark:text-gray-400">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"
+                />
               </svg>
               <span className="font-medium">JSON Response</span>
             </div>
@@ -58,15 +68,13 @@ export function useMessageContentRenderer(message: Message, showThinking: boolea
         <ReactMarkdown
           remarkPlugins={[remarkGfm, remarkMath]}
           rehypePlugins={[rehypeKatex]}
-          components={markdownComponents}
+          components={markdownComponents as any}
         >
           {content}
         </ReactMarkdown>
       </div>
     ) : (
-      <div className="whitespace-pre-wrap">
-        {content}
-      </div>
+      <div className="whitespace-pre-wrap">{content}</div>
     );
   };
 
@@ -80,9 +88,7 @@ export function useMessageContentRenderer(message: Message, showThinking: boolea
               💭 Thinking...
             </summary>
             <div className="mt-2 pl-4 border-l-2 border-gray-300 dark:border-gray-600 italic text-gray-600 dark:text-gray-400 text-sm">
-              <div className="whitespace-pre-wrap">
-                {message.reasoning}
-              </div>
+              <div className="whitespace-pre-wrap">{message.reasoning}</div>
             </div>
           </details>
         )}

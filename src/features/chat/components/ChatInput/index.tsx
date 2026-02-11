@@ -45,11 +45,13 @@ interface ChatInputProps {
   provider: Provider;
   sendMessage: (message: unknown) => void;
   onSessionActive: (sessionId: string) => void;
+  chatMessages?: Message[];
   setChatMessages: React.Dispatch<React.SetStateAction<Message[]>>;
   scrollToBottom: () => void;
   cursorModel: string;
   codexModel: string;
   claudeModel: string;
+  tokenBudget?: { used: number; total: number } | null;
   permissionMode: string;
   setPermissionMode: React.Dispatch<React.SetStateAction<string>>;
   sendByCtrlEnter: boolean;
@@ -137,15 +139,15 @@ function ChatInput({
 
   const { handleSubmit: submitMessage } = useMessageSubmit({
     selectedProject,
-    selectedSession,
+    selectedSession: selectedSession as any,
     currentSessionId,
     provider,
     thinkingModes,
     thinkingMode,
-    setChatMessages,
+    setChatMessages: setChatMessages as any,
     scrollToBottom,
     onSessionActive,
-    sendMessage,
+    sendMessage: sendMessage as any,
     cursorModel,
     codexModel,
     claudeModel,
@@ -154,11 +156,11 @@ function ChatInput({
     setIsLoading,
     setIsTextareaExpanded,
     setThinkingMode,
-    pendingViewSessionRef,
+    pendingViewSessionRef: pendingViewSessionRef as any,
     safeLocalStorage,
     clearImages,
     setFileMentions,
-    textareaRef,
+    textareaRef: textareaRef as any,
   });
 
   const { selectFile, selectCommand } = useSelectionHandlers({
@@ -189,7 +191,7 @@ function ChatInput({
     showCommandMenu,
     filteredCommands,
     selectedCommandIndex,
-    handleCommandKeyDown,
+    handleCommandKeyDown: handleCommandKeyDown as any,
     selectCommand,
     showFileDropdown,
     filteredFiles,
@@ -200,7 +202,7 @@ function ChatInput({
     provider,
     permissionMode,
     setPermissionMode,
-    selectedSession,
+    selectedSession: selectedSession as any,
     sendByCtrlEnter,
     handleSubmit,
   });
@@ -289,17 +291,16 @@ function ChatInput({
         selectedIndex={selectedCommandIndex}
         onSelect={selectCommand}
         onClose={resetCommandMenu}
-        position={{
-          top: textareaRef.current
-            ? Math.max(16, textareaRef.current.getBoundingClientRect().top - 316)
-            : 0,
-          left: textareaRef.current ? textareaRef.current.getBoundingClientRect().left : 16,
-          bottom: textareaRef.current
-            ? window.innerHeight - textareaRef.current.getBoundingClientRect().top + 8
-            : 90,
-        }}
+        position={
+          {
+            top: textareaRef.current
+              ? Math.max(16, textareaRef.current.getBoundingClientRect().top - 316)
+              : 0,
+            left: textareaRef.current ? textareaRef.current.getBoundingClientRect().left : 16,
+          } as any
+        }
         isOpen={showCommandMenu}
-        frequentCommands={commandQuery ? [] : frequentCommands}
+        frequentCommands={commandQuery ? [] : (frequentCommands as any)}
       />
       <div
         {...getRootProps()}
@@ -312,7 +313,7 @@ function ChatInput({
           input={input}
           onInputChange={handleInputChange}
           onKeyDown={handleKeyDown}
-          onPaste={handlePaste}
+          onPaste={handlePaste as any}
           onFocus={() => setIsInputFocused(true)}
           onBlur={() => setIsInputFocused(false)}
           onClick={(e: React.MouseEvent<HTMLTextAreaElement>) =>

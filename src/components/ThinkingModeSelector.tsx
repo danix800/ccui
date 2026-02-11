@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next';
 interface ThinkingModeSelectorProps {
   className?: string;
   onClose?: () => void;
-  onModeChange?: () => void;
-  selectedMode?: any;
+  onModeChange?: (mode: string) => void;
+  selectedMode?: string;
 }
 
 const thinkingModes = [
@@ -16,7 +16,7 @@ const thinkingModes = [
     description: 'Regular Claude response',
     icon: null,
     prefix: '',
-    color: 'text-gray-600'
+    color: 'text-gray-600',
   },
   {
     id: 'think',
@@ -24,7 +24,7 @@ const thinkingModes = [
     description: 'Basic extended thinking',
     icon: Brain,
     prefix: 'think',
-    color: 'text-blue-600'
+    color: 'text-blue-600',
   },
   {
     id: 'think-hard',
@@ -32,7 +32,7 @@ const thinkingModes = [
     description: 'More thorough evaluation',
     icon: Zap,
     prefix: 'think hard',
-    color: 'text-purple-600'
+    color: 'text-purple-600',
   },
   {
     id: 'think-harder',
@@ -40,7 +40,7 @@ const thinkingModes = [
     description: 'Deep analysis with alternatives',
     icon: Sparkles,
     prefix: 'think harder',
-    color: 'text-indigo-600'
+    color: 'text-indigo-600',
   },
   {
     id: 'ultrathink',
@@ -48,26 +48,31 @@ const thinkingModes = [
     description: 'Maximum thinking budget',
     icon: Atom,
     prefix: 'ultrathink',
-    color: 'text-red-600'
-  }
+    color: 'text-red-600',
+  },
 ];
 
-const ThinkingModeSelector: React.FC<ThinkingModeSelectorProps> = ({  selectedMode, onModeChange, onClose, className = ''  }) => {
+const ThinkingModeSelector: React.FC<ThinkingModeSelectorProps> = ({
+  selectedMode,
+  onModeChange,
+  onClose,
+  className = '',
+}) => {
   const { t } = useTranslation('chat');
 
   // Mapping from mode ID to translation key
   const modeKeyMap = {
     'think-hard': 'thinkHard',
-    'think-harder': 'thinkHarder'
+    'think-harder': 'thinkHarder',
   };
   // Create translated modes for display
-  const translatedModes = thinkingModes.map(mode => {
+  const translatedModes = thinkingModes.map((mode) => {
     const modeKey = modeKeyMap[mode.id] || mode.id;
     return {
       ...mode,
       name: t(`thinkingMode.modes.${modeKey}.name`),
       description: t(`thinkingMode.modes.${modeKey}.description`),
-      prefix: t(`thinkingMode.modes.${modeKey}.prefix`)
+      prefix: t(`thinkingMode.modes.${modeKey}.prefix`),
     };
   });
 
@@ -86,7 +91,8 @@ const ThinkingModeSelector: React.FC<ThinkingModeSelectorProps> = ({  selectedMo
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [onClose]);
 
-  const currentMode = translatedModes.find(mode => mode.id === selectedMode) || translatedModes[0];
+  const currentMode =
+    translatedModes.find((mode) => mode.id === selectedMode) || translatedModes[0];
   const IconComponent = currentMode.icon || Brain;
 
   return (
@@ -130,12 +136,12 @@ const ThinkingModeSelector: React.FC<ThinkingModeSelectorProps> = ({  selectedMo
             {translatedModes.map((mode) => {
               const ModeIcon = mode.icon;
               const isSelected = mode.id === selectedMode;
-              
+
               return (
                 <button
                   key={mode.id}
                   onClick={() => {
-                    onModeChange(mode.id);
+                    onModeChange?.(mode.id);
                     setIsOpen(false);
                     if (onClose) onClose();
                   }}
@@ -149,9 +155,13 @@ const ThinkingModeSelector: React.FC<ThinkingModeSelectorProps> = ({  selectedMo
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className={`font-medium text-sm ${
-                          isSelected ? 'text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300'
-                        }`}>
+                        <span
+                          className={`font-medium text-sm ${
+                            isSelected
+                              ? 'text-gray-900 dark:text-white'
+                              : 'text-gray-700 dark:text-gray-300'
+                          }`}
+                        >
                           {mode.name}
                         </span>
                         {isSelected && (
@@ -184,7 +194,7 @@ const ThinkingModeSelector: React.FC<ThinkingModeSelectorProps> = ({  selectedMo
       )}
     </div>
   );
-}
+};
 
 export default ThinkingModeSelector;
 export { thinkingModes };

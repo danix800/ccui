@@ -2,18 +2,42 @@ import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Permission, Session, User } from '../../../types/domain';
 
+/** Provider type */
+type Provider = 'claude' | 'cursor' | 'codex';
+
+/** Permission request object */
+interface PermissionRequest {
+  requestId: string;
+  sessionId?: string;
+  toolName: string;
+  input?: unknown;
+  [key: string]: unknown;
+}
+
 interface PermissionBannerProps {
   currentSessionId?: string;
-  handlePermissionDecision?: any;
+  handlePermissionDecision?: (
+    requestId: string | string[],
+    decision: { allow: boolean; message?: string; rememberEntry?: string | null }
+  ) => void;
   isLoading?: boolean;
-  pendingPermissionRequests?: any[];
-  pendingViewSessionRef?: React.RefObject<any>;
+  pendingPermissionRequests?: PermissionRequest[];
+  pendingViewSessionRef?: React.RefObject<{ sessionId?: string | null }>;
   provider?: Provider;
-  selectedSession?: any;
+  selectedSession?: Session | null;
+}
+
+// Helper to parse JSON safely
+function safeJsonParse(value: unknown): Record<string, unknown> | null {
+  try {
+    return JSON.parse(value as string);
+  } catch {
+    return null;
+  }
 }
 
 // Helper to build permission entry from tool name and input
-function buildClaudeToolPermissionEntry(toolName, toolInput) {
+function buildClaudeToolPermissionEntry(toolName: string, toolInput: string): string | null {
   if (!toolName) return null;
   if (toolName !== 'Bash') return toolName;
 
@@ -31,17 +55,8 @@ function buildClaudeToolPermissionEntry(toolName, toolInput) {
   return `Bash(${tokens[0]}:*)`;
 }
 
-// Helper to parse JSON safely
-function safeJsonParse(value) {
-  try {
-    return JSON.parse(value);
-  } catch {
-    return null;
-  }
-}
-
 // Normalize tool inputs for display in the permission banner
-function formatToolInputForDisplay(input) {
+function formatToolInputForDisplay(input: unknown): string {
   if (input === undefined || input === null) return '';
   if (typeof input === 'string') return input;
   try {
@@ -52,7 +67,12 @@ function formatToolInputForDisplay(input) {
 }
 
 // Get Claude settings from localStorage
-function getClaudeSettings() {
+function getClaudeSettings(): {
+  allowedTools: string[];
+  disallowedTools: string[];
+  skipPermissions: boolean;
+  projectSortOrder: string;
+} {
   try {
     const savedSettings = localStorage.getItem('claude-settings');
     if (savedSettings) {
@@ -61,7 +81,7 @@ function getClaudeSettings() {
         allowedTools: Array.isArray(parsed.allowedTools) ? parsed.allowedTools : [],
         disallowedTools: Array.isArray(parsed.disallowedTools) ? parsed.disallowedTools : [],
         skipPermissions: Boolean(parsed.skipPermissions),
-        projectSortOrder: parsed.projectSortOrder || 'name'
+        projectSortOrder: parsed.projectSortOrder || 'name',
       };
     }
   } catch (error) {
@@ -71,24 +91,28 @@ function getClaudeSettings() {
     allowedTools: [],
     disallowedTools: [],
     skipPermissions: false,
-    projectSortOrder: 'name'
+    projectSortOrder: 'name',
   };
 }
 
 // Grant permission for a tool
-function grantClaudeToolPermission(entry) {
+function grantClaudeToolPermission(entry: string): {
+  success: boolean;
+  alreadyAllowed?: boolean;
+  updatedSettings?: Record<string, unknown>;
+} {
   if (!entry) return { success: false };
 
   try {
     const settings = getClaudeSettings();
     const alreadyAllowed = settings.allowedTools.includes(entry);
     const nextAllowed = alreadyAllowed ? settings.allowedTools : [...settings.allowedTools, entry];
-    const nextDisallowed = settings.disallowedTools.filter(tool => tool !== entry);
+    const nextDisallowed = settings.disallowedTools.filter((tool: string) => tool !== entry);
     const updatedSettings = {
       ...settings,
       allowedTools: nextAllowed,
       disallowedTools: nextDisallowed,
-      lastUpdated: new Date().toISOString()
+      lastUpdated: new Date().toISOString(),
     };
     localStorage.setItem('claude-settings', JSON.stringify(updatedSettings));
     return { success: true, alreadyAllowed, updatedSettings };
@@ -98,36 +122,40 @@ function grantClaudeToolPermission(entry) {
   }
 }
 
-const PermissionBanner: React.FC<PermissionBannerProps> = ({ 
+const PermissionBanner: React.FC<PermissionBannerProps> = ({
   pendingPermissionRequests,
   currentSessionId,
   selectedSession,
   isLoading,
   pendingViewSessionRef,
   handlePermissionDecision,
-  provider
- }) => {
+  provider,
+}) => {
   const { t } = useTranslation('chat');
 
-  const handleGrantToolPermission = useCallback((suggestion) => {
-    if (!suggestion || provider !== 'claude') {
-      return { success: false };
-    }
-    return grantClaudeToolPermission(suggestion.entry);
-  }, [provider]);
+  const handleGrantToolPermission = useCallback(
+    (suggestion: { entry: string; toolName: string }) => {
+      if (!suggestion || provider !== 'claude') {
+        return { success: false };
+      }
+      return grantClaudeToolPermission(suggestion.entry);
+    },
+    [provider]
+  );
 
   // Filter permission requests to only show those for the current session
   const currentViewSessionId = selectedSession?.id || currentSessionId;
   const pendingSessionId = pendingViewSessionRef?.current?.sessionId;
-  const currentSessionRequests = pendingPermissionRequests.filter(req =>
-    req.sessionId === currentViewSessionId ||
-    (!req.sessionId && !currentViewSessionId) ||
-    // Also show unscoped (sessionId=null) permission requests when we're actively loading
-    // This handles the race condition where permission request arrives before session ID is captured
-    (!req.sessionId && isLoading) ||
-    // Also show permission requests for the pending session (race condition: sessionId captured
-    // in pendingViewSessionRef but React state currentSessionId hasn't updated yet)
-    (pendingSessionId && req.sessionId === pendingSessionId)
+  const currentSessionRequests = (pendingPermissionRequests ?? []).filter(
+    (req: PermissionRequest) =>
+      req.sessionId === currentViewSessionId ||
+      (!req.sessionId && !currentViewSessionId) ||
+      // Also show unscoped (sessionId=null) permission requests when we're actively loading
+      // This handles the race condition where permission request arrives before session ID is captured
+      (!req.sessionId && isLoading) ||
+      // Also show permission requests for the pending session (race condition: sessionId captured
+      // in pendingViewSessionRef but React state currentSessionId hasn't updated yet)
+      (pendingSessionId && req.sessionId === pendingSessionId)
   );
 
   if (currentSessionRequests.length === 0) {
@@ -136,7 +164,7 @@ const PermissionBanner: React.FC<PermissionBannerProps> = ({
 
   return (
     <div className="mb-3 space-y-2">
-      {currentSessionRequests.map((request) => {
+      {currentSessionRequests.map((request: PermissionRequest) => {
         const rawInput = formatToolInputForDisplay(request.input);
         const permissionEntry = buildClaudeToolPermissionEntry(request.toolName, rawInput);
         const settings = getClaudeSettings();
@@ -151,8 +179,14 @@ const PermissionBanner: React.FC<PermissionBannerProps> = ({
         // This does not attempt fuzzy matching; it only batches identical rules.
         const matchingRequestIds = permissionEntry
           ? currentSessionRequests
-            .filter(item => buildClaudeToolPermissionEntry(item.toolName, formatToolInputForDisplay(item.input)) === permissionEntry)
-            .map(item => item.requestId)
+              .filter(
+                (item: PermissionRequest) =>
+                  buildClaudeToolPermissionEntry(
+                    item.toolName,
+                    formatToolInputForDisplay(item.input)
+                  ) === permissionEntry
+              )
+              .map((item: PermissionRequest) => item.requestId)
           : [request.requestId];
 
         return (
@@ -166,12 +200,14 @@ const PermissionBanner: React.FC<PermissionBannerProps> = ({
                   {t('permission.required', 'Permission required')}
                 </div>
                 <div className="text-xs text-amber-800 dark:text-amber-200">
-                  {t('permission.tool', 'Tool')}: <span className="font-mono">{request.toolName}</span>
+                  {t('permission.tool', 'Tool')}:{' '}
+                  <span className="font-mono">{request.toolName}</span>
                 </div>
               </div>
               {permissionEntry && (
                 <div className="text-xs text-amber-700 dark:text-amber-300">
-                  {t('permission.allowRule', 'Allow rule')}: <span className="font-mono">{permissionEntry}</span>
+                  {t('permission.allowRule', 'Allow rule')}:{' '}
+                  <span className="font-mono">{permissionEntry}</span>
                 </div>
               )}
             </div>
@@ -190,7 +226,7 @@ const PermissionBanner: React.FC<PermissionBannerProps> = ({
             <div className="mt-3 flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => handlePermissionDecision(request.requestId, { allow: true })}
+                onClick={() => handlePermissionDecision?.(request.requestId, { allow: true })}
                 className="inline-flex items-center gap-2 rounded-md bg-amber-600 text-white text-xs font-medium px-3 py-1.5 hover:bg-amber-700 transition-colors"
               >
                 {t('permission.allowOnce', 'Allow once')}
@@ -199,9 +235,15 @@ const PermissionBanner: React.FC<PermissionBannerProps> = ({
                 type="button"
                 onClick={() => {
                   if (permissionEntry && !alreadyAllowed) {
-                    handleGrantToolPermission({ entry: permissionEntry, toolName: request.toolName });
+                    handleGrantToolPermission({
+                      entry: permissionEntry,
+                      toolName: request.toolName,
+                    });
                   }
-                  handlePermissionDecision(matchingRequestIds, { allow: true, rememberEntry: permissionEntry });
+                  handlePermissionDecision?.(matchingRequestIds, {
+                    allow: true,
+                    rememberEntry: permissionEntry,
+                  });
                 }}
                 className={`inline-flex items-center gap-2 rounded-md text-xs font-medium px-3 py-1.5 border transition-colors ${
                   permissionEntry
@@ -214,7 +256,12 @@ const PermissionBanner: React.FC<PermissionBannerProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => handlePermissionDecision(request.requestId, { allow: false, message: 'User denied tool use' })}
+                onClick={() =>
+                  handlePermissionDecision?.(request.requestId, {
+                    allow: false,
+                    message: 'User denied tool use',
+                  })
+                }
                 className="inline-flex items-center gap-2 rounded-md text-xs font-medium px-3 py-1.5 border border-red-300 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-200 dark:hover:bg-red-900/30 transition-colors"
               >
                 {t('permission.deny', 'Deny')}
@@ -225,6 +272,6 @@ const PermissionBanner: React.FC<PermissionBannerProps> = ({
       })}
     </div>
   );
-}
+};
 
 export default React.memo(PermissionBanner);
