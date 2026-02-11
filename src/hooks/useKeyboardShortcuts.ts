@@ -11,7 +11,11 @@ import { useEffect } from 'react';
  * @param {Function} handleSaveFn - Save handler (positional arg for backward compat)
  * @param {Function} onCloseFn - Close handler (positional arg for backward compat)
  */
-export function useKeyboardShortcuts(options, handleSaveFn, onCloseFn) {
+export function useKeyboardShortcuts(
+  options?: any,
+  handleSaveFn?: () => void,
+  onCloseFn?: () => void
+): void {
   // Support both object and positional argument signatures
   const isObjectArgs = options && typeof options === 'object' && 'handleSave' in options;
 
@@ -20,7 +24,7 @@ export function useKeyboardShortcuts(options, handleSaveFn, onCloseFn) {
   const content = isObjectArgs ? options.content : options;
 
   useEffect(() => {
-    const handleKeyDown = (e) => {
+    const handleKeyDown = (e: KeyboardEvent): void => {
       if (e.ctrlKey || e.metaKey) {
         if (e.key === 's') {
           e.preventDefault();
@@ -45,13 +49,17 @@ export const useCodeEditorKeyboardShortcuts = useKeyboardShortcuts;
  * Handles the global search shortcut (Cmd/Ctrl+K)
  * Previously in useGlobalKeyboardShortcuts.js
  */
-export function useGlobalKeyboardShortcuts({ setShowGlobalSearch }) {
+export function useGlobalKeyboardShortcuts({
+  setShowGlobalSearch,
+}: {
+  setShowGlobalSearch: (fn: (prev: boolean) => boolean) => void;
+}): void {
   useEffect(() => {
-    const handleKeyDown = (e) => {
+    const handleKeyDown = (e: KeyboardEvent): void => {
       // Check for Cmd+K on Mac or Ctrl+K on Windows/Linux
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
-        setShowGlobalSearch(prev => !prev);
+        setShowGlobalSearch((prev) => !prev);
       }
     };
 

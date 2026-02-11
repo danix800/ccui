@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { api } from '../utils/api';
 
-
 interface UsePathSuggestionsReturn {
   pathSuggestions: any;
   showPathDropdown: any;
@@ -9,7 +8,7 @@ interface UsePathSuggestionsReturn {
   selectPathSuggestion: any;
 }
 
-export const usePathSuggestions = (workspacePath) => {
+export const usePathSuggestions = (workspacePath: string): UsePathSuggestionsReturn => {
   const [pathSuggestions, setPathSuggestions] = useState<any>([]);
   const [showPathDropdown, setShowPathDropdown] = useState<any>(false);
 
@@ -23,7 +22,7 @@ export const usePathSuggestions = (workspacePath) => {
     }
   }, [workspacePath]);
 
-  const loadPathSuggestions = async (inputPath) => {
+  const loadPathSuggestions = async (inputPath: string): Promise<void> => {
     try {
       // Extract the directory to browse (parent of input)
       const lastSlash = inputPath.lastIndexOf('/');
@@ -34,9 +33,10 @@ export const usePathSuggestions = (workspacePath) => {
 
       if (data.suggestions) {
         // Filter suggestions based on the input, excluding exact match
-        const filtered = data.suggestions.filter(s =>
-          s.path.toLowerCase().startsWith(inputPath.toLowerCase()) &&
-          s.path.toLowerCase() !== inputPath.toLowerCase()
+        const filtered = data.suggestions.filter(
+          (s: any) =>
+            s.path.toLowerCase().startsWith(inputPath.toLowerCase()) &&
+            s.path.toLowerCase() !== inputPath.toLowerCase()
         );
         setPathSuggestions(filtered.slice(0, 5));
         setShowPathDropdown(filtered.length > 0);
@@ -46,7 +46,10 @@ export const usePathSuggestions = (workspacePath) => {
     }
   };
 
-  const selectPathSuggestion = (suggestion, setWorkspacePath) => {
+  const selectPathSuggestion = (
+    suggestion: any,
+    setWorkspacePath: (path: string) => void
+  ): void => {
     setWorkspacePath(suggestion.path);
     setShowPathDropdown(false);
   };
@@ -55,6 +58,6 @@ export const usePathSuggestions = (workspacePath) => {
     pathSuggestions,
     showPathDropdown,
     setShowPathDropdown,
-    selectPathSuggestion
+    selectPathSuggestion,
   };
 };

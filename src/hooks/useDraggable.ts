@@ -1,8 +1,39 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import {
+  useState,
+  useCallback,
+  useRef,
+  useEffect,
+  RefObject,
+  Dispatch,
+  SetStateAction,
+} from 'react';
 
+interface Position {
+  x: number;
+  y: number;
+}
+
+interface Size {
+  width: number;
+  height: number;
+}
 
 interface UseDraggableReturn {
-  x: any;
+  isDragging: boolean;
+  position: Position;
+  setPosition: Dispatch<SetStateAction<Position>>;
+  handleMouseDown: (e: React.MouseEvent, elementRef: RefObject<HTMLElement>) => void;
+  adjustPositionForViewport: (size: Size) => void;
+  ensureWithinViewport: (pos: Position, size: Size) => Position;
+}
+
+interface UseResizableReturn {
+  isResizing: boolean;
+  size: Size;
+  setSize: Dispatch<SetStateAction<Size>>;
+  resizeDirection: string;
+  handleResizeMouseDown: (e: React.MouseEvent, direction: string, position: Position) => void;
+  handleResizeMove: (e: MouseEvent, onPositionChange?: Dispatch<SetStateAction<Position>>) => void;
 }
 
 /**
@@ -14,11 +45,15 @@ interface UseDraggableReturn {
  * @param {string} localStorageKey - localStorage storage key name
  * @returns {Object} Drag related state and handlers
  */
-export function useDraggable(initialPosition, isMaximized, localStorageKey): UseDraggableReturn {
+export function useDraggable(
+  initialPosition: Position,
+  isMaximized: boolean,
+  localStorageKey: string
+): UseDraggableReturn {
   // Drag state
-  const [isDragging, setIsDragging] = useState<any>(false);
-  const [dragOffset, setDragOffset] = useState<any>({ x: 0, y: 0 });
-  const [position, setPosition] = useState<any>(() => {
+  const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [dragOffset, setDragOffset] = useState<Position>({ x: 0, y: 0 });
+  const [position, setPosition] = useState<Position>(() => {
     if (localStorageKey) {
       const saved = localStorage.getItem(localStorageKey);
       if (saved) {
@@ -40,7 +75,7 @@ export function useDraggable(initialPosition, isMaximized, localStorageKey): Use
   }, [position, isMaximized, isDragging, localStorageKey]);
 
   // Helper function: ensure position within viewport bounds
-  const ensureWithinViewport = useCallback((pos, size) => {
+  const ensureWithinViewport = useCallback((pos: Position, size: Size): Position => {
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
 
@@ -87,35 +122,49 @@ export function useDraggable(initialPosition, isMaximized, localStorageKey): Use
   }, []);
 
   // Ensure position within viewport (call when size changes)
-  const adjustPositionForViewport = useCallback((size) => {
-    setPosition(prev => ensureWithinViewport(prev, size));
-  }, [ensureWithinViewport]);
+  const adjustPositionForViewport = useCallback(
+    (size: Size) => {
+      setPosition((prev: Position) => ensureWithinViewport(prev, size));
+    },
+    [ensureWithinViewport]
+  );
 
   // Mouse down starts drag
-  const handleMouseDown = useCallback((e, elementRef) => {
-    if (e.target.closest('.window-controls') || e.target.closest('.resize-handle')) {
-      return;
-    }
-    if (isMaximized) return;
+  const handleMouseDown = useCallback(
+    (e: React.MouseEvent, elementRef: RefObject<HTMLElement>) => {
+      if (
+        (e.target as HTMLElement).closest('.window-controls') ||
+        (e.target as HTMLElement).closest('.resize-handle')
+      ) {
+        return;
+      }
+      if (isMaximized) return;
 
-    e.preventDefault();
-    setIsDragging(true);
+      e.preventDefault();
+      setIsDragging(true);
 
-    const rect = elementRef.current.getBoundingClientRect();
-    setDragOffset({
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top
-    });
-  }, [isMaximized]);
+      if (!elementRef.current) return;
+
+      const rect = elementRef.current.getBoundingClientRect();
+      setDragOffset({
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top,
+      });
+    },
+    [isMaximized]
+  );
 
   // Handle drag move
-  const handleDragMove = useCallback((e) => {
-    if (!isDragging) return;
+  const handleDragMove = useCallback(
+    (e: MouseEvent) => {
+      if (!isDragging) return;
 
-    const newX = Math.max(0, Math.min(window.innerWidth - 100, e.clientX - dragOffset.x));
-    const newY = Math.max(0, Math.min(window.innerHeight - 50, e.clientY - dragOffset.y));
-    setPosition({ x: newX, y: newY });
-  }, [isDragging, dragOffset]);
+      const newX = Math.max(0, Math.min(window.innerWidth - 100, e.clientX - dragOffset.x));
+      const newY = Math.max(0, Math.min(window.innerHeight - 50, e.clientY - dragOffset.y));
+      setPosition({ x: newX, y: newY });
+    },
+    [isDragging, dragOffset]
+  );
 
   // Stop dragging
   const handleDragEnd = useCallback(() => {
@@ -126,7 +175,7 @@ export function useDraggable(initialPosition, isMaximized, localStorageKey): Use
   useEffect(() => {
     if (!isDragging) return;
 
-    const handleMouseMove = (e) => {
+    const handleMouseMove = (e: MouseEvent) => {
       handleDragMove(e);
     };
 
@@ -153,7 +202,7 @@ export function useDraggable(initialPosition, isMaximized, localStorageKey): Use
     setPosition,
     handleMouseDown,
     adjustPositionForViewport,
-    ensureWithinViewport
+    ensureWithinViewport,
   };
 }
 
@@ -167,17 +216,24 @@ export function useDraggable(initialPosition, isMaximized, localStorageKey): Use
  * @returns {Object} Resize related state and handlers
  */
 export function useResizable(
-  initialSize,
-  isMaximized,
-  localStorageKey,
-  constraints = { minWidth: 400, minHeight: 250 }
-) {
+  initialSize: Size,
+  isMaximized: boolean,
+  localStorageKey: string,
+  constraints: { minWidth: number; minHeight: number } = { minWidth: 400, minHeight: 250 }
+): UseResizableReturn {
   // Resize state
-  const [isResizing, setIsResizing] = useState<any>(false);
-  const [resizeDirection, setResizeDirection] = useState<any>('');
-  const resizeStartRef = useRef<any>({ x: 0, y: 0, width: 0, height: 0, posX: 0, posY: 0 });
+  const [isResizing, setIsResizing] = useState<boolean>(false);
+  const [resizeDirection, setResizeDirection] = useState<string>('');
+  const resizeStartRef = useRef<{
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    posX: number;
+    posY: number;
+  }>({ x: 0, y: 0, width: 0, height: 0, posX: 0, posY: 0 });
 
-  const [size, setSize] = useState<any>(() => {
+  const [size, setSize] = useState<Size>(() => {
     if (localStorageKey) {
       const saved = localStorage.getItem(localStorageKey);
       if (saved) {
@@ -199,61 +255,67 @@ export function useResizable(
   }, [size, isMaximized, isResizing, localStorageKey]);
 
   // Resize handle mouse down
-  const handleResizeMouseDown = useCallback((e, direction, position) => {
-    if (isMaximized) return;
-    e.preventDefault();
-    e.stopPropagation();
-    setIsResizing(true);
-    setResizeDirection(direction);
-    resizeStartRef.current = {
-      x: e.clientX,
-      y: e.clientY,
-      width: size.width,
-      height: size.height,
-      posX: position.x,
-      posY: position.y
-    };
-  }, [isMaximized, size]);
+  const handleResizeMouseDown = useCallback(
+    (e: React.MouseEvent, direction: string, position: Position) => {
+      if (isMaximized) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setIsResizing(true);
+      setResizeDirection(direction);
+      resizeStartRef.current = {
+        x: e.clientX,
+        y: e.clientY,
+        width: size.width,
+        height: size.height,
+        posX: position.x,
+        posY: position.y,
+      };
+    },
+    [isMaximized, size]
+  );
 
   // Handle resize move
-  const handleResizeMove = useCallback((e, onPositionChange) => {
-    if (!isResizing) return;
+  const handleResizeMove = useCallback(
+    (e: MouseEvent, onPositionChange?: Dispatch<SetStateAction<Position>>) => {
+      if (!isResizing) return;
 
-    const start = resizeStartRef.current;
-    const deltaX = e.clientX - start.x;
-    const deltaY = e.clientY - start.y;
+      const start = resizeStartRef.current;
+      const deltaX = e.clientX - start.x;
+      const deltaY = e.clientY - start.y;
 
-    let newWidth = start.width;
-    let newHeight = start.height;
-    let newX = start.posX;
-    let newY = start.posY;
+      let newWidth = start.width;
+      let newHeight = start.height;
+      let newX = start.posX;
+      let newY = start.posY;
 
-    if (resizeDirection.includes('right')) {
-      newWidth = Math.max(constraints.minWidth, start.width + deltaX);
-    }
-    if (resizeDirection.includes('left')) {
-      const proposedWidth = start.width - deltaX;
-      if (proposedWidth >= constraints.minWidth) {
-        newWidth = proposedWidth;
-        newX = start.posX + deltaX;
+      if (resizeDirection.includes('right')) {
+        newWidth = Math.max(constraints.minWidth, start.width + deltaX);
       }
-    }
-    if (resizeDirection.includes('bottom')) {
-      newHeight = Math.max(constraints.minHeight, start.height + deltaY);
-    }
-    if (resizeDirection.includes('top')) {
-      const proposedHeight = start.height - deltaY;
-      if (proposedHeight >= constraints.minHeight) {
-        newHeight = proposedHeight;
-        newY = start.posY + deltaY;
+      if (resizeDirection.includes('left')) {
+        const proposedWidth = start.width - deltaX;
+        if (proposedWidth >= constraints.minWidth) {
+          newWidth = proposedWidth;
+          newX = start.posX + deltaX;
+        }
       }
-    }
+      if (resizeDirection.includes('bottom')) {
+        newHeight = Math.max(constraints.minHeight, start.height + deltaY);
+      }
+      if (resizeDirection.includes('top')) {
+        const proposedHeight = start.height - deltaY;
+        if (proposedHeight >= constraints.minHeight) {
+          newHeight = proposedHeight;
+          newY = start.posY + deltaY;
+        }
+      }
 
-    setSize({ width: newWidth, height: newHeight });
-    if (onPositionChange && (newX !== start.posX || newY !== start.posY)) {
-      onPositionChange({ x: newX, y: newY });
-    }
-  }, [isResizing, resizeDirection, constraints]);
+      setSize({ width: newWidth, height: newHeight });
+      if (onPositionChange && (newX !== start.posX || newY !== start.posY)) {
+        onPositionChange({ x: newX, y: newY });
+      }
+    },
+    [isResizing, resizeDirection, constraints]
+  );
 
   // Stop resizing
   const handleResizeEnd = useCallback(() => {
@@ -265,7 +327,7 @@ export function useResizable(
   useEffect(() => {
     if (!isResizing) return;
 
-    const handleMouseMove = (e) => {
+    const handleMouseMove = (e: MouseEvent) => {
       // Parent component needs to provide onPositionChange callback
       handleResizeMove(e);
     };
@@ -294,8 +356,11 @@ export function useResizable(
     resizeDirection,
     handleResizeMouseDown,
     // For compatibility, also export move handler so parent can pass position update callback
-    handleResizeMove: useCallback((e, onPositionChange) =>
-      handleResizeMove(e, onPositionChange), [handleResizeMove])
+    handleResizeMove: useCallback(
+      (e: MouseEvent, onPositionChange?: Dispatch<SetStateAction<Position>>) =>
+        handleResizeMove(e, onPositionChange),
+      [handleResizeMove]
+    ),
   };
 }
 
@@ -306,9 +371,9 @@ export function useResizable(
  * @param {boolean} isMobile - Whether in mobile mode
  * @returns {Object} Drag handle state and handlers
  */
-export const useDragHandle = (isMobile) => {
+export const useDragHandle = (isMobile: boolean) => {
   // Handle position state (percentage from top/bottom)
-  const [handlePosition, setHandlePosition] = useState<any>(() => {
+  const [handlePosition, setHandlePosition] = useState<number>(() => {
     const saved = localStorage.getItem('quickSettingsHandlePosition');
     if (saved) {
       try {
@@ -324,13 +389,13 @@ export const useDragHandle = (isMobile) => {
   });
 
   // Drag state
-  const [isDragging, setIsDragging] = useState<any>(false);
-  const [dragStartY, setDragStartY] = useState<any>(0);
-  const [dragStartPosition, setDragStartPosition] = useState<any>(0);
-  const [hasMoved, setHasMoved] = useState<any>(false); // Track if user has moved during drag
+  const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [dragStartY, setDragStartY] = useState<number>(0);
+  const [dragStartPosition, setDragStartPosition] = useState<number>(0);
+  const [hasMoved, setHasMoved] = useState<boolean>(false); // Track if user has moved during drag
 
-  const handleRef = useRef<any>(null);
-  const constraintsRef = useRef<any>({ min: 10, max: 90 }); // Percentage constraints
+  const handleRef = useRef<HTMLDivElement>(null);
+  const constraintsRef = useRef<{ min: number; max: number }>({ min: 10, max: 90 }); // Percentage constraints
   const dragThreshold = 5; // Pixels to move before it's considered a drag
 
   // Save handle position to localStorage when it changes
@@ -351,66 +416,75 @@ export const useDragHandle = (isMobile) => {
   }, [handlePosition, isMobile]);
 
   // Handle mouse/touch start
-  const handleDragStart = useCallback((e) => {
-    // Don't prevent default yet - we want to allow click if no drag happens
-    e.stopPropagation();
+  const handleDragStart = useCallback(
+    (e: React.MouseEvent | React.TouchEvent) => {
+      // Don't prevent default yet - we want to allow click if no drag happens
+      e.stopPropagation();
 
-    const clientY = e.type.includes('touch') ? e.touches[0].clientY : e.clientY;
-    setDragStartY(clientY);
-    setDragStartPosition(handlePosition);
-    setHasMoved(false);
-    setIsDragging(false); // Don't set dragging until threshold is passed
-  }, [handlePosition]);
+      const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+      setDragStartY(clientY);
+      setDragStartPosition(handlePosition);
+      setHasMoved(false);
+      setIsDragging(false); // Don't set dragging until threshold is passed
+    },
+    [handlePosition]
+  );
 
   // Handle mouse/touch move
-  const handleDragMove = useCallback((e) => {
-    if (dragStartY === 0) return; // Not in a potential drag
+  const handleDragMove = useCallback(
+    (e: MouseEvent | TouchEvent) => {
+      if (dragStartY === 0) return; // Not in a potential drag
 
-    const clientY = e.type.includes('touch') ? e.touches[0].clientY : e.clientY;
-    const deltaY = Math.abs(clientY - dragStartY);
+      const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+      const deltaY = Math.abs(clientY - dragStartY);
 
-    // Check if we've moved past threshold
-    if (!isDragging && deltaY > dragThreshold) {
-      setIsDragging(true);
-      setHasMoved(true);
-      document.body.style.cursor = 'grabbing';
-      document.body.style.userSelect = 'none';
+      // Check if we've moved past threshold
+      if (!isDragging && deltaY > dragThreshold) {
+        setIsDragging(true);
+        setHasMoved(true);
+        document.body.style.cursor = 'grabbing';
+        document.body.style.userSelect = 'none';
 
-      // Prevent body scroll on mobile during drag
-      if (e.type.includes('touch')) {
-        document.body.style.overflow = 'hidden';
-        document.body.style.position = 'fixed';
-        document.body.style.width = '100%';
+        // Prevent body scroll on mobile during drag
+        if ('touches' in e) {
+          document.body.style.overflow = 'hidden';
+          document.body.style.position = 'fixed';
+          document.body.style.width = '100%';
+        }
       }
-    }
 
-    if (!isDragging) return;
+      if (!isDragging) return;
 
-    // Prevent scrolling on touch move
-    if (e.type.includes('touch')) {
-      e.preventDefault();
-    }
+      // Prevent scrolling on touch move
+      if ('touches' in e) {
+        e.preventDefault();
+      }
 
-    const actualDeltaY = clientY - dragStartY;
+      const actualDeltaY = clientY - dragStartY;
 
-    // For top-based positioning (desktop), moving down increases top percentage
-    // For bottom-based positioning (mobile), we need to invert
-    let percentageDelta;
-    if (isMobile) {
-      // On mobile, moving down should decrease bottom position (increase percentage from top)
-      percentageDelta = -(actualDeltaY / window.innerHeight) * 100;
-    } else {
-      // On desktop, moving down should increase top position
-      percentageDelta = (actualDeltaY / window.innerHeight) * 100;
-    }
+      // For top-based positioning (desktop), moving down increases top percentage
+      // For bottom-based positioning (mobile), we need to invert
+      let percentageDelta;
+      if (isMobile) {
+        // On mobile, moving down should decrease bottom position (increase percentage from top)
+        percentageDelta = -(actualDeltaY / window.innerHeight) * 100;
+      } else {
+        // On desktop, moving down should increase top position
+        percentageDelta = (actualDeltaY / window.innerHeight) * 100;
+      }
 
-    let newPosition = dragStartPosition + percentageDelta;
+      let newPosition = dragStartPosition + percentageDelta;
 
-    // Apply constraints
-    newPosition = Math.max(constraintsRef.current.min, Math.min(constraintsRef.current.max, newPosition));
+      // Apply constraints
+      newPosition = Math.max(
+        constraintsRef.current.min,
+        Math.min(constraintsRef.current.max, newPosition)
+      );
 
-    setHandlePosition(newPosition);
-  }, [isDragging, dragStartY, dragStartPosition, isMobile, dragThreshold]);
+      setHandlePosition(newPosition);
+    },
+    [isDragging, dragStartY, dragStartPosition, isMobile, dragThreshold]
+  );
 
   // Handle mouse/touch end
   const handleDragEnd = useCallback(() => {
@@ -440,11 +514,11 @@ export const useDragHandle = (isMobile) => {
   useEffect(() => {
     if (dragStartY !== 0) {
       // Mouse events
-      const handleMouseMove = (e) => handleDragMove(e);
+      const handleMouseMove = (e: MouseEvent) => handleDragMove(e);
       const handleMouseUp = () => handleDragEnd();
 
       // Touch events
-      const handleTouchMove = (e) => handleDragMove(e);
+      const handleTouchMove = (e: TouchEvent) => handleDragMove(e);
       const handleTouchEnd = () => handleDragEnd();
 
       document.addEventListener('mousemove', handleMouseMove);
@@ -469,6 +543,6 @@ export const useDragHandle = (isMobile) => {
     setHasMoved,
     getPositionStyle,
     handleDragStart,
-    handleDragEnd
+    handleDragEnd,
   };
 };

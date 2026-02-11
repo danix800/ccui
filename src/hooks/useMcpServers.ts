@@ -1,34 +1,53 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, Dispatch, SetStateAction } from 'react';
 import McpServerAPI from '../services/mcpServerAPI';
-import McpServerTester from '../utils/mcpServerTester';
+import McpServerTester, { TestResult, ToolsResult } from '../utils/mcpServerTester';
 import { authenticatedFetch } from '../utils/api';
 
-
-interface UseMcpServersReturn {
-  mcpServers: any;
-  mcpTestResults: any;
-  mcpServerTools: any;
-  mcpToolsLoading: any;
-  showMcpForm: any;
-  editingMcpServer: any;
-  mcpFormData: any;
-  mcpLoading: any;
-  jsonValidationError: any;
-  setMcpFormData: any;
-  setJsonValidationError: any;
-  fetchMcpServers: any;
-  openMcpForm: any;
-  resetMcpForm: any;
-  handleMcpSubmit: any;
-  handleMcpDelete: any;
-  handleMcpTest: any;
-  handleMcpToolsDiscovery: any;
+// Type definitions
+interface McpServerConfig {
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
+  url?: string;
+  headers?: Record<string, string>;
+  timeout?: number;
 }
+
+interface McpServer {
+  id?: string;
+  name: string;
+  type: string;
+  scope: string;
+  projectPath?: string;
+  config: McpServerConfig;
+  raw?: unknown;
+}
+
+interface McpFormData {
+  name: string;
+  type: string;
+  scope: string;
+  projectPath: string;
+  config: McpServerConfig;
+  jsonInput: string;
+  importMode: string;
+  raw?: unknown;
+}
+
+interface McpTestResult extends Partial<TestResult> {
+  loading?: boolean;
+}
+
+interface McpToolsResult extends Partial<ToolsResult> {
+  loading?: boolean;
+}
+
+type SaveStatus = 'success' | 'error' | null;
 
 /**
  * Initial form data structure for MCP server forms
  */
-const getInitialFormData = () => ({
+const getInitialFormData = (): McpFormData => ({
   name: '',
   type: 'stdio',
   scope: 'user',
@@ -39,10 +58,10 @@ const getInitialFormData = () => ({
     env: {},
     url: '',
     headers: {},
-    timeout: 30000
+    timeout: 30000,
   },
   jsonInput: '',
-  importMode: 'form'
+  importMode: 'form',
 });
 
 /**
@@ -50,17 +69,17 @@ const getInitialFormData = () => ({
  * Consolidated from useMcpServers, useMcpFormManager, useCursorMcp, and useCodexMcp
  */
 export const useMcpServers = () => {
-  const [mcpServers, setMcpServers] = useState<any>([]);
-  const [mcpTestResults, setMcpTestResults] = useState<any>({});
-  const [mcpServerTools, setMcpServerTools] = useState<any>({});
-  const [mcpToolsLoading, setMcpToolsLoading] = useState<any>({});
+  const [mcpServers, setMcpServers] = useState<McpServer[]>([]);
+  const [mcpTestResults, setMcpTestResults] = useState<Record<string, McpTestResult>>({});
+  const [mcpServerTools, setMcpServerTools] = useState<Record<string, McpToolsResult>>({});
+  const [mcpToolsLoading, setMcpToolsLoading] = useState<Record<string, boolean>>({});
 
   // === Form State (inlined from useMcpFormManager) ===
-  const [showMcpForm, setShowMcpForm] = useState<any>(false);
-  const [editingMcpServer, setEditingMcpServer] = useState<any>(null);
-  const [mcpFormData, setMcpFormData] = useState<any>(getInitialFormData());
-  const [mcpLoading, setMcpLoading] = useState<any>(false);
-  const [jsonValidationError, setJsonValidationError] = useState<any>('');
+  const [showMcpForm, setShowMcpForm] = useState<boolean>(false);
+  const [editingMcpServer, setEditingMcpServer] = useState<McpServer | null>(null);
+  const [mcpFormData, setMcpFormData] = useState<McpFormData>(getInitialFormData());
+  const [mcpLoading, setMcpLoading] = useState<boolean>(false);
+  const [jsonValidationError, setJsonValidationError] = useState<string>('');
 
   // === Form Operations (inlined from useMcpFormManager) ===
   const resetMcpForm = useCallback(() => {
@@ -70,24 +89,27 @@ export const useMcpServers = () => {
     setJsonValidationError('');
   }, []);
 
-  const openMcpForm = useCallback((server = null) => {
-    if (server) {
-      setEditingMcpServer(server);
-      setMcpFormData({
-        name: server.name,
-        type: server.type,
-        scope: server.scope,
-        projectPath: server.projectPath || '',
-        config: { ...server.config },
-        raw: server.raw,
-        importMode: 'form',
-        jsonInput: ''
-      });
-    } else {
-      resetMcpForm();
-    }
-    setShowMcpForm(true);
-  }, [resetMcpForm]);
+  const openMcpForm = useCallback(
+    (server: McpServer | null = null) => {
+      if (server) {
+        setEditingMcpServer(server);
+        setMcpFormData({
+          name: server.name,
+          type: server.type,
+          scope: server.scope,
+          projectPath: server.projectPath || '',
+          config: { ...server.config },
+          raw: server.raw,
+          importMode: 'form',
+          jsonInput: '',
+        });
+      } else {
+        resetMcpForm();
+      }
+      setShowMcpForm(true);
+    },
+    [resetMcpForm]
+  );
 
   // === Server Operations ===
   const fetchMcpServers = useCallback(async () => {
@@ -95,72 +117,88 @@ export const useMcpServers = () => {
     setMcpServers(servers);
   }, []);
 
-  const handleMcpSubmit = useCallback(async (e, setSaveStatus) => {
-    e.preventDefault();
+  const handleMcpSubmit = useCallback(
+    async (e: React.FormEvent, setSaveStatus: Dispatch<SetStateAction<SaveStatus>>) => {
+      e.preventDefault();
 
-    setMcpLoading(true);
+      setMcpLoading(true);
 
-    try {
-      if (mcpFormData.importMode === 'json') {
-        await McpServerAPI.saveServerFromJson(
-          mcpFormData.name,
-          mcpFormData.jsonInput,
-          mcpFormData.scope,
-          mcpFormData.projectPath
-        );
-      } else {
-        await McpServerAPI.saveServer(mcpFormData, editingMcpServer);
-      }
-
-      await fetchMcpServers();
-      resetMcpForm();
-      setSaveStatus('success');
-    } catch (error) {
-      alert(`Error: ${error.message}`);
-      setSaveStatus('error');
-    } finally {
-      setMcpLoading(false);
-    }
-  }, [mcpFormData, editingMcpServer, fetchMcpServers, resetMcpForm]);
-
-  const handleMcpDelete = useCallback(async (serverId, scope, setSaveStatus) => {
-    if (confirm('Are you sure you want to delete this MCP server?')) {
       try {
-        await McpServerAPI.deleteServer(serverId, scope);
+        if (mcpFormData.importMode === 'json') {
+          await McpServerAPI.saveServerFromJson(
+            mcpFormData.name,
+            mcpFormData.jsonInput,
+            mcpFormData.scope,
+            mcpFormData.projectPath
+          );
+        } else {
+          await McpServerAPI.saveServer(mcpFormData as never, editingMcpServer as never);
+        }
+
         await fetchMcpServers();
+        resetMcpForm();
         setSaveStatus('success');
       } catch (error) {
-        alert(`Error: ${error.message}`);
+        alert(`Error: ${(error as Error).message}`);
         setSaveStatus('error');
+      } finally {
+        setMcpLoading(false);
       }
-    }
-  }, [fetchMcpServers]);
+    },
+    [mcpFormData, editingMcpServer, fetchMcpServers, resetMcpForm]
+  );
 
-  const handleMcpTest = useCallback(async (serverId, scope) => {
+  const handleMcpDelete = useCallback(
+    async (
+      serverId: string,
+      scope: string,
+      setSaveStatus: Dispatch<SetStateAction<SaveStatus>>
+    ) => {
+      if (confirm('Are you sure you want to delete this MCP server?')) {
+        try {
+          await McpServerAPI.deleteServer(serverId, scope);
+          await fetchMcpServers();
+          setSaveStatus('success');
+        } catch (error) {
+          alert(`Error: ${(error as Error).message}`);
+          setSaveStatus('error');
+        }
+      }
+    },
+    [fetchMcpServers]
+  );
+
+  const handleMcpTest = useCallback(async (serverId: string, scope: string) => {
     try {
-      setMcpTestResults(prev => ({ ...prev, [serverId]: { loading: true } }));
-      const result = await McpServerTester.testServer(serverId, scope);
-      setMcpTestResults(prev => ({ ...prev, [serverId]: result }));
-    } catch (error) {
-      setMcpTestResults(prev => ({
+      setMcpTestResults((prev: Record<string, McpTestResult>) => ({
         ...prev,
-        [serverId]: McpServerTester.getDefaultTestResult(error.message)
+        [serverId]: { loading: true },
+      }));
+      const result = await McpServerTester.testServer(serverId, scope);
+      setMcpTestResults((prev: Record<string, McpTestResult>) => ({ ...prev, [serverId]: result }));
+    } catch (error) {
+      setMcpTestResults((prev: Record<string, McpTestResult>) => ({
+        ...prev,
+        [serverId]: McpServerTester.getDefaultTestResult((error as Error).message),
       }));
     }
   }, []);
 
-  const handleMcpToolsDiscovery = useCallback(async (serverId, scope) => {
+  const handleMcpToolsDiscovery = useCallback(async (serverId: string, scope: string) => {
     try {
-      setMcpToolsLoading(prev => ({ ...prev, [serverId]: true }));
+      setMcpToolsLoading((prev: Record<string, boolean>) => ({ ...prev, [serverId]: true }));
       const result = await McpServerTester.discoverTools(serverId, scope);
-      setMcpServerTools(prev => ({ ...prev, [serverId]: result }));
-    } catch (error) {
-      setMcpServerTools(prev => ({
+      setMcpServerTools((prev: Record<string, McpToolsResult>) => ({
         ...prev,
-        [serverId]: McpServerTester.getDefaultToolsResult()
+        [serverId]: result,
+      }));
+    } catch (error) {
+      setMcpServerTools((prev: Record<string, McpToolsResult>) => ({
+        ...prev,
+        [serverId]: McpServerTester.getDefaultToolsResult(),
       }));
     } finally {
-      setMcpToolsLoading(prev => ({ ...prev, [serverId]: false }));
+      setMcpToolsLoading((prev: Record<string, boolean>) => ({ ...prev, [serverId]: false }));
     }
   }, []);
 
@@ -189,7 +227,7 @@ export const useMcpServers = () => {
     handleMcpSubmit,
     handleMcpDelete,
     handleMcpTest,
-    handleMcpToolsDiscovery
+    handleMcpToolsDiscovery,
   };
 };
 
@@ -198,7 +236,7 @@ export const useMcpServers = () => {
  * Handles fetching Cursor-specific MCP configuration
  */
 export const useCursorMcp = () => {
-  const [cursorMcpServers, setCursorMcpServers] = useState<any>([]);
+  const [cursorMcpServers, setCursorMcpServers] = useState<McpServer[]>([]);
 
   const fetchCursorMcpServers = useCallback(async () => {
     try {
@@ -217,28 +255,35 @@ export const useCursorMcp = () => {
 
   return {
     cursorMcpServers,
-    fetchCursorMcpServers
+    fetchCursorMcpServers,
   };
 };
+
+// Codex MCP form data type
+interface CodexMcpFormData {
+  name: string;
+  type: string;
+  config: McpServerConfig;
+}
 
 /**
  * Custom hook for managing Codex MCP servers
  * Handles CRUD operations for Codex-specific MCP configuration
  */
 export const useCodexMcp = () => {
-  const [codexMcpServers, setCodexMcpServers] = useState<any>([]);
-  const [showCodexMcpForm, setShowCodexMcpForm] = useState<any>(false);
-  const [codexMcpFormData, setCodexMcpFormData] = useState({
+  const [codexMcpServers, setCodexMcpServers] = useState<McpServer[]>([]);
+  const [showCodexMcpForm, setShowCodexMcpForm] = useState<boolean>(false);
+  const [codexMcpFormData, setCodexMcpFormData] = useState<CodexMcpFormData>({
     name: '',
     type: 'stdio',
     config: {
       command: '',
       args: [],
-      env: {}
-    }
+      env: {},
+    },
   });
-  const [editingCodexMcpServer, setEditingCodexMcpServer] = useState<any>(null);
-  const [codexMcpLoading, setCodexMcpLoading] = useState<any>(false);
+  const [editingCodexMcpServer, setEditingCodexMcpServer] = useState<McpServer | null>(null);
+  const [codexMcpLoading, setCodexMcpLoading] = useState<boolean>(false);
 
   const fetchCodexMcpServers = useCallback(async () => {
     try {
@@ -257,17 +302,25 @@ export const useCodexMcp = () => {
       if (cliResponse.ok) {
         const cliData = await cliResponse.json();
         if (cliData.success && cliData.servers) {
-          const servers = cliData.servers.map(server => ({
-            id: server.name,
-            name: server.name,
-            type: server.type || 'stdio',
-            scope: 'user',
-            config: {
-              command: server.command || '',
-              args: server.args || [],
-              env: server.env || {}
-            }
-          }));
+          const servers: McpServer[] = cliData.servers.map(
+            (server: {
+              name: string;
+              type?: string;
+              command?: string;
+              args?: string[];
+              env?: Record<string, string>;
+            }) => ({
+              id: server.name,
+              name: server.name,
+              type: server.type || 'stdio',
+              scope: 'user',
+              config: {
+                command: server.command || '',
+                args: server.args || [],
+                env: server.env || {},
+              },
+            })
+          );
           setCodexMcpServers(servers);
         }
       }
@@ -276,59 +329,65 @@ export const useCodexMcp = () => {
     }
   }, []);
 
-  const saveCodexMcpServer = useCallback(async (serverData) => {
-    try {
-      const response = await authenticatedFetch('/api/codex/mcp/cli/add', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: serverData.name,
-          command: serverData.config?.command,
-          args: serverData.config?.args || [],
-          env: serverData.config?.env || {}
-        })
-      });
+  const saveCodexMcpServer = useCallback(
+    async (serverData: CodexMcpFormData) => {
+      try {
+        const response = await authenticatedFetch('/api/codex/mcp/cli/add', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: serverData.name,
+            command: serverData.config?.command,
+            args: serverData.config?.args || [],
+            env: serverData.config?.env || {},
+          }),
+        });
 
-      if (response.ok) {
-        const result = await response.json();
-        if (result.success) {
-          await fetchCodexMcpServers();
-          return true;
+        if (response.ok) {
+          const result = await response.json();
+          if (result.success) {
+            await fetchCodexMcpServers();
+            return true;
+          } else {
+            throw new Error(result.error || 'Failed to save Codex MCP server');
+          }
         } else {
-          throw new Error(result.error || 'Failed to save Codex MCP server');
+          const error = await response.json();
+          throw new Error(error.error || 'Failed to save server');
         }
-      } else {
-        const error = await response.json();
-        throw new Error(error.error || 'Failed to save server');
+      } catch (error) {
+        console.error('Error saving Codex MCP server:', error);
+        throw error;
       }
-    } catch (error) {
-      console.error('Error saving Codex MCP server:', error);
-      throw error;
-    }
-  }, [fetchCodexMcpServers]);
+    },
+    [fetchCodexMcpServers]
+  );
 
-  const deleteCodexMcpServer = useCallback(async (serverId) => {
-    try {
-      const response = await authenticatedFetch(`/api/codex/mcp/cli/remove/${serverId}`, {
-        method: 'DELETE'
-      });
+  const deleteCodexMcpServer = useCallback(
+    async (serverId: string) => {
+      try {
+        const response = await authenticatedFetch(`/api/codex/mcp/cli/remove/${serverId}`, {
+          method: 'DELETE',
+        });
 
-      if (response.ok) {
-        const result = await response.json();
-        if (result.success) {
-          await fetchCodexMcpServers();
-          return true;
+        if (response.ok) {
+          const result = await response.json();
+          if (result.success) {
+            await fetchCodexMcpServers();
+            return true;
+          } else {
+            throw new Error(result.error || 'Failed to delete Codex MCP server');
+          }
         } else {
-          throw new Error(result.error || 'Failed to delete Codex MCP server');
+          const error = await response.json();
+          throw new Error(error.error || 'Failed to delete server');
         }
-      } else {
-        const error = await response.json();
-        throw new Error(error.error || 'Failed to delete server');
+      } catch (error) {
+        console.error('Error deleting Codex MCP server:', error);
+        throw error;
       }
-    } catch (error) {
-      console.error('Error deleting Codex MCP server:', error);
-      throw error;
-    }
-  }, [fetchCodexMcpServers]);
+    },
+    [fetchCodexMcpServers]
+  );
 
   const resetCodexMcpForm = useCallback(() => {
     setCodexMcpFormData({
@@ -337,61 +396,76 @@ export const useCodexMcp = () => {
       config: {
         command: '',
         args: [],
-        env: {}
-      }
+        env: {},
+      },
     });
     setEditingCodexMcpServer(null);
     setShowCodexMcpForm(false);
   }, []);
 
-  const openCodexMcpForm = useCallback((server = null) => {
-    if (server) {
-      setEditingCodexMcpServer(server);
-      setCodexMcpFormData({
-        name: server.name,
-        type: server.type || 'stdio',
-        config: {
-          command: server.config?.command || '',
-          args: server.config?.args || [],
-          env: server.config?.env || {}
-        }
-      });
-    } else {
-      resetCodexMcpForm();
-    }
-    setShowCodexMcpForm(true);
-  }, [resetCodexMcpForm]);
-
-  const handleCodexMcpSubmit = useCallback(async (e, setSaveStatus) => {
-    e.preventDefault();
-    setCodexMcpLoading(true);
-
-    try {
-      if (editingCodexMcpServer) {
-        await deleteCodexMcpServer(editingCodexMcpServer.name);
+  const openCodexMcpForm = useCallback(
+    (server: McpServer | null = null) => {
+      if (server) {
+        setEditingCodexMcpServer(server);
+        setCodexMcpFormData({
+          name: server.name,
+          type: server.type || 'stdio',
+          config: {
+            command: server.config?.command || '',
+            args: server.config?.args || [],
+            env: server.config?.env || {},
+          },
+        });
+      } else {
+        resetCodexMcpForm();
       }
-      await saveCodexMcpServer(codexMcpFormData);
-      resetCodexMcpForm();
-      setSaveStatus('success');
-    } catch (error) {
-      alert(`Error: ${error.message}`);
-      setSaveStatus('error');
-    } finally {
-      setCodexMcpLoading(false);
-    }
-  }, [codexMcpFormData, editingCodexMcpServer, deleteCodexMcpServer, saveCodexMcpServer, resetCodexMcpForm]);
+      setShowCodexMcpForm(true);
+    },
+    [resetCodexMcpForm]
+  );
 
-  const handleCodexMcpDelete = useCallback(async (serverName, setSaveStatus) => {
-    if (confirm('Are you sure you want to delete this MCP server?')) {
+  const handleCodexMcpSubmit = useCallback(
+    async (e: React.FormEvent, setSaveStatus: Dispatch<SetStateAction<SaveStatus>>) => {
+      e.preventDefault();
+      setCodexMcpLoading(true);
+
       try {
-        await deleteCodexMcpServer(serverName);
+        if (editingCodexMcpServer) {
+          await deleteCodexMcpServer(editingCodexMcpServer.name);
+        }
+        await saveCodexMcpServer(codexMcpFormData);
+        resetCodexMcpForm();
         setSaveStatus('success');
       } catch (error) {
-        alert(`Error: ${error.message}`);
+        alert(`Error: ${(error as Error).message}`);
         setSaveStatus('error');
+      } finally {
+        setCodexMcpLoading(false);
       }
-    }
-  }, [deleteCodexMcpServer]);
+    },
+    [
+      codexMcpFormData,
+      editingCodexMcpServer,
+      deleteCodexMcpServer,
+      saveCodexMcpServer,
+      resetCodexMcpForm,
+    ]
+  );
+
+  const handleCodexMcpDelete = useCallback(
+    async (serverName: string, setSaveStatus: Dispatch<SetStateAction<SaveStatus>>) => {
+      if (confirm('Are you sure you want to delete this MCP server?')) {
+        try {
+          await deleteCodexMcpServer(serverName);
+          setSaveStatus('success');
+        } catch (error) {
+          alert(`Error: ${(error as Error).message}`);
+          setSaveStatus('error');
+        }
+      }
+    },
+    [deleteCodexMcpServer]
+  );
 
   return {
     // State
@@ -409,7 +483,7 @@ export const useCodexMcp = () => {
     openCodexMcpForm,
     resetCodexMcpForm,
     handleCodexMcpSubmit,
-    handleCodexMcpDelete
+    handleCodexMcpDelete,
   };
 };
 

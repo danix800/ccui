@@ -3,16 +3,89 @@
  * Contains: useContextMenu, useMenuPositioning, useCommandMenu
  */
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  RefObject,
+  Dispatch,
+  SetStateAction,
+  CSSProperties,
+} from 'react';
 import Fuse from 'fuse.js';
 import { safeLocalStorage } from '../utils/storageManager';
+
+// Type definitions
+interface Project {
+  name: string;
+  displayName?: string;
+  path?: string;
+  fullPath?: string;
+  projectPath?: string;
+  isVirtual?: boolean;
+  [key: string]: unknown;
+}
+
+interface Session {
+  id: string;
+  [key: string]: unknown;
+}
+
+interface ContextMenuState {
+  project: Project;
+  x: number;
+  y: number;
+}
+
+interface CopyToastState {
+  message: string;
+}
+
+interface DeleteConfirmation {
+  project: Project;
+  sessionCount: number;
+}
+
+interface MenuPosition {
+  top?: number;
+  left?: number;
+  bottom?: number;
+}
+
+interface Command {
+  name: string;
+  description?: string;
+  path?: string;
+  type?: string;
+  [key: string]: unknown;
+}
+
+interface TokenBudget {
+  [key: string]: unknown;
+}
+
+interface CommandResult {
+  content: string;
+  hasBashCommands?: boolean;
+  hasFileIncludes?: boolean;
+  type?: string;
+  [key: string]: unknown;
+}
+
+type TFunction = (key: string, fallback?: string) => string;
 
 // ============================================================
 // useContextMenu
 // ============================================================
 
-export const useContextMenu = (contextMenu, setContextMenu, copyToast, setCopyToast, t) => {
-
+export const useContextMenu = (
+  contextMenu: ContextMenuState | null,
+  setContextMenu: Dispatch<SetStateAction<ContextMenuState | null>>,
+  copyToast: CopyToastState | null,
+  setCopyToast: Dispatch<SetStateAction<CopyToastState | null>>,
+  t: TFunction
+) => {
   // Close context menu when clicking outside
   useEffect(() => {
     if (contextMenu) {
@@ -26,15 +99,15 @@ export const useContextMenu = (contextMenu, setContextMenu, copyToast, setCopyTo
     }
   }, [contextMenu, setContextMenu]);
 
-  const handleContextMenu = (e, project) => {
+  const handleContextMenu = (e: React.MouseEvent, project: Project) => {
     e.preventDefault();
     e.stopPropagation();
     // Don't show context menu for AI Master projects
-    const isAIMasterProject = (project) => {
+    const isAIMasterProject = (proj: Project) => {
       const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
-      const path = project.path || project.projectPath || project.fullPath || '';
+      const path = proj.path || proj.projectPath || proj.fullPath || '';
       if (path.includes(AI_MASTER_PATH_MARKER)) return true;
-      if (project.isVirtual && project.displayName === 'AI Master') return true;
+      if (proj.isVirtual && proj.displayName === 'AI Master') return true;
       return false;
     };
 
@@ -42,7 +115,7 @@ export const useContextMenu = (contextMenu, setContextMenu, copyToast, setCopyTo
     setContextMenu({
       project,
       x: e.clientX,
-      y: e.clientY
+      y: e.clientY,
     });
   };
 
@@ -51,7 +124,7 @@ export const useContextMenu = (contextMenu, setContextMenu, copyToast, setCopyTo
   };
 
   // Copy to clipboard with toast feedback
-  const copyToClipboard = async (text, message) => {
+  const copyToClipboard = async (text: string, message: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopyToast({ message });
@@ -62,28 +135,36 @@ export const useContextMenu = (contextMenu, setContextMenu, copyToast, setCopyTo
   };
 
   // Context menu item handlers
-  const handleContextMenuRename = (project, startEditing) => {
+  const handleContextMenuRename = (project: Project, startEditing: (p: Project) => void) => {
     closeContextMenu();
     startEditing(project);
   };
 
-  const handleContextMenuCopyName = (project) => {
+  const handleContextMenuCopyName = (project: Project) => {
     closeContextMenu();
     const name = project.displayName || project.name;
     copyToClipboard(name, t('messages.copiedName'));
   };
 
-  const handleContextMenuCopyPath = (project) => {
+  const handleContextMenuCopyPath = (project: Project) => {
     closeContextMenu();
-    copyToClipboard(project.fullPath, t('messages.copiedPath'));
+    copyToClipboard(project.fullPath || '', t('messages.copiedPath'));
   };
 
-  const handleContextMenuDelete = (project, deleteProject, getAllSessions) => {
+  const handleContextMenuDelete = (
+    project: Project,
+    deleteProject: (p: Project, getAllSessions: (proj: Project) => Session[]) => void,
+    getAllSessions: (proj: Project) => Session[]
+  ) => {
     closeContextMenu();
     deleteProject(project, getAllSessions);
   };
 
-  const handleContextMenuDeleteAllSessions = (project, getAllSessions, setDeleteAllSessionsConfirmation) => {
+  const handleContextMenuDeleteAllSessions = (
+    project: Project,
+    getAllSessions: (proj: Project) => Session[],
+    setDeleteAllSessionsConfirmation: Dispatch<SetStateAction<DeleteConfirmation | null>>
+  ) => {
     closeContextMenu();
     const sessionCount = getAllSessions(project).length;
     setDeleteAllSessionsConfirmation({ project, sessionCount });
@@ -97,7 +178,7 @@ export const useContextMenu = (contextMenu, setContextMenu, copyToast, setCopyTo
     handleContextMenuCopyName,
     handleContextMenuCopyPath,
     handleContextMenuDelete,
-    handleContextMenuDeleteAllSessions
+    handleContextMenuDeleteAllSessions,
   };
 };
 
@@ -108,15 +189,20 @@ export const useContextMenu = (contextMenu, setContextMenu, copyToast, setCopyTo
 /**
  * Custom hook for handling menu positioning and click-outside behavior
  *
- * @param {Object} position - Position object { top, left, bottom } for absolute positioning
- * @param {boolean} isOpen - Whether the menu is open
- * @param {Function} onClose - Callback when menu should close
- * @param {React.RefObject} menuRef - Ref to the menu element
- * @returns {Object} - Menu positioning styles and handlers
+ * @param position - Position object { top, left, bottom } for absolute positioning
+ * @param isOpen - Whether the menu is open
+ * @param onClose - Callback when menu should close
+ * @param menuRef - Ref to the menu element
+ * @returns Menu positioning styles and handlers
  */
-const useMenuPositioning = (position, isOpen, onClose, menuRef) => {
+const useMenuPositioning = (
+  position: MenuPosition,
+  isOpen: boolean,
+  onClose: () => void,
+  menuRef: RefObject<HTMLElement>
+) => {
   // Calculate responsive positioning
-  const getMenuPosition = useCallback(() => {
+  const getMenuPosition = useCallback((): CSSProperties => {
     const isMobile = window.innerWidth < 640;
     const viewportHeight = window.innerHeight;
 
@@ -126,31 +212,31 @@ const useMenuPositioning = (position, isOpen, onClose, menuRef) => {
       const inputBottom = position.bottom || 90; // Use provided bottom or default
 
       return {
-        position: 'fixed',
+        position: 'fixed' as const,
         bottom: `${inputBottom}px`, // Position above the input with spacing already included
         left: '16px',
         right: '16px',
         width: 'auto',
         maxWidth: 'calc(100vw - 32px)',
-        maxHeight: 'min(50vh, 300px)' // Limit to smaller of 50vh or 300px
+        maxHeight: 'min(50vh, 300px)', // Limit to smaller of 50vh or 300px
       };
     }
 
     // On desktop, use provided position but ensure it stays on screen
     return {
-      position: 'fixed',
-      top: `${Math.max(16, Math.min(position.top, viewportHeight - 316))}px`,
-      left: `${position.left}px`,
+      position: 'fixed' as const,
+      top: `${Math.max(16, Math.min(position.top || 0, viewportHeight - 316))}px`,
+      left: `${position.left || 0}px`,
       width: 'min(400px, calc(100vw - 32px))',
       maxWidth: 'calc(100vw - 32px)',
-      maxHeight: '300px'
+      maxHeight: '300px',
     };
   }, [position]);
 
   // Close menu when clicking outside
   useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (menuRef.current && !menuRef.current.contains(event.target) && isOpen) {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node) && isOpen) {
         onClose();
       }
     };
@@ -165,7 +251,7 @@ const useMenuPositioning = (position, isOpen, onClose, menuRef) => {
 
   return {
     menuPosition: getMenuPosition(),
-    getMenuPosition
+    getMenuPosition,
   };
 };
 
@@ -177,32 +263,41 @@ export default useMenuPositioning;
 
 /**
  * Hook for managing command menu functionality
- * @param {Object} params - Hook parameters
- * @param {Object} params.selectedProject - Currently selected project
- * @param {Function} params.authenticatedFetch - Authenticated fetch function
- * @param {Function} params.onBuiltInCommand - Callback for built-in command results
- * @param {string} params.currentSessionId - Current session ID
- * @param {string} params.provider - Current provider (claude/cursor/codex)
- * @param {string} params.claudeModel - Claude model
- * @param {string} params.cursorModel - Cursor model
- * @param {Object} params.tokenBudget - Token budget info
- * @returns {Object} Command menu state and handlers
+ * @param params - Hook parameters
+ * @param params.selectedProject - Currently selected project
+ * @param params.authenticatedFetch - Authenticated fetch function
+ * @param params.onBuiltInCommand - Callback for built-in command results
+ * @param params.currentSessionId - Current session ID
+ * @param params.provider - Current provider (claude/cursor/codex)
+ * @param params.claudeModel - Claude model
+ * @param params.cursorModel - Cursor model
+ * @param params.tokenBudget - Token budget info
+ * @returns Command menu state and handlers
  */
 export function useCommandMenu({
   selectedProject,
-  authenticatedFetch,
+  authenticatedFetch: authFetch,
   onBuiltInCommand,
   currentSessionId,
   provider,
   claudeModel,
   cursorModel,
-  tokenBudget
+  tokenBudget,
+}: {
+  selectedProject: Project | null;
+  authenticatedFetch: typeof fetch;
+  onBuiltInCommand?: (result: CommandResult) => void;
+  currentSessionId: string | null;
+  provider: string;
+  claudeModel: string;
+  cursorModel: string;
+  tokenBudget: TokenBudget | null;
 }) {
-  const [slashCommands, setSlashCommands] = useState<any>([]);
-  const [showCommandMenu, setShowCommandMenu] = useState<any>(false);
-  const [slashPosition, setSlashPosition] = useState<any>(-1);
-  const [commandQuery, setCommandQuery] = useState<any>('');
-  const [selectedCommandIndex, setSelectedCommandIndex] = useState<any>(-1);
+  const [slashCommands, setSlashCommands] = useState<Command[]>([]);
+  const [showCommandMenu, setShowCommandMenu] = useState<boolean>(false);
+  const [slashPosition, setSlashPosition] = useState<number>(-1);
+  const [commandQuery, setCommandQuery] = useState<string>('');
+  const [selectedCommandIndex, setSelectedCommandIndex] = useState<number>(-1);
 
   // Fetch commands when project changes
   useEffect(() => {
@@ -210,14 +305,14 @@ export function useCommandMenu({
       if (!selectedProject) return;
 
       try {
-        const response = await authenticatedFetch('/api/commands/list', {
+        const response = await authFetch('/api/commands/list', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            projectPath: selectedProject.path
-          })
+            projectPath: selectedProject.path,
+          }),
         });
 
         if (!response.ok) {
@@ -227,9 +322,9 @@ export function useCommandMenu({
         const data = await response.json();
 
         // Combine built-in and custom commands
-        const allCommands = [
-          ...(data.builtIn || []).map(cmd => ({ ...cmd, type: 'built-in' })),
-          ...(data.custom || []).map(cmd => ({ ...cmd, type: 'custom' }))
+        const allCommands: Command[] = [
+          ...(data.builtIn || []).map((cmd: Command) => ({ ...cmd, type: 'built-in' })),
+          ...(data.custom || []).map((cmd: Command) => ({ ...cmd, type: 'custom' })),
         ];
 
         setSlashCommands(allCommands);
@@ -239,9 +334,9 @@ export function useCommandMenu({
         const history = safeLocalStorage.getItem(historyKey);
         if (history) {
           try {
-            const parsedHistory = JSON.parse(history);
+            const parsedHistory = JSON.parse(history) as Record<string, number>;
             // Sort commands by usage frequency
-            const sortedCommands = allCommands.sort((a, b) => {
+            const sortedCommands = [...allCommands].sort((a, b) => {
               const aCount = parsedHistory[a.name] || 0;
               const bCount = parsedHistory[b.name] || 0;
               return bCount - aCount;
@@ -258,7 +353,7 @@ export function useCommandMenu({
     };
 
     fetchCommands();
-  }, [selectedProject, authenticatedFetch]);
+  }, [selectedProject, authFetch]);
 
   // Create Fuse instance for fuzzy search
   const fuse = useMemo(() => {
@@ -267,11 +362,11 @@ export function useCommandMenu({
     return new Fuse(slashCommands, {
       keys: [
         { name: 'name', weight: 2 },
-        { name: 'description', weight: 1 }
+        { name: 'description', weight: 1 },
       ],
       threshold: 0.4,
       includeScore: true,
-      minMatchCharLength: 1
+      minMatchCharLength: 1,
     });
   }, [slashCommands]);
 
@@ -281,82 +376,86 @@ export function useCommandMenu({
     if (!fuse) return [];
 
     const results = fuse.search(commandQuery);
-    return results.map(result => result.item);
+    return results.map((result) => result.item);
   }, [commandQuery, slashCommands, fuse]);
 
   // Handle custom command execution
-  const handleCustomCommand = useCallback(async (result, args, setInput) => {
-    const { content, hasBashCommands, hasFileIncludes } = result;
+  const handleCustomCommand = useCallback(
+    async (result: CommandResult, args: string[], setInput: Dispatch<SetStateAction<string>>) => {
+      const { content, hasBashCommands } = result;
 
-    // Show confirmation for bash commands
-    if (hasBashCommands) {
-      const confirmed = window.confirm(
-        'This command contains bash commands that will be executed. Do you want to proceed?'
-      );
-      if (!confirmed) {
-        return { cancelled: true };
+      // Show confirmation for bash commands
+      if (hasBashCommands) {
+        const confirmed = window.confirm(
+          'This command contains bash commands that will be executed. Do you want to proceed?'
+        );
+        if (!confirmed) {
+          return { cancelled: true };
+        }
       }
-    }
 
-    // Set the input to the command content
-    setInput(content);
-    return { success: true };
-  }, []);
+      // Set the input to the command content
+      setInput(content);
+      return { success: true };
+    },
+    []
+  );
 
   // Execute a command
-  const executeCommand = useCallback(async (command, input) => {
-    if (!command || !selectedProject) return;
+  const executeCommand = useCallback(
+    async (command: Command, input: string) => {
+      if (!command || !selectedProject) return;
 
-    try {
-      // Parse command and arguments from current input
-      const commandMatch = input.match(new RegExp(`${command.name}\\s*(.*)`));
-      const args = commandMatch && commandMatch[1]
-        ? commandMatch[1].trim().split(/\s+/)
-        : [];
+      try {
+        // Parse command and arguments from current input
+        const commandMatch = input.match(new RegExp(`${command.name}\\s*(.*)`));
+        const args = commandMatch && commandMatch[1] ? commandMatch[1].trim().split(/\s+/) : [];
 
-      // Prepare context for command execution
-      const context = {
-        projectPath: selectedProject.path,
-        projectName: selectedProject.name,
-        sessionId: currentSessionId,
-        provider,
-        model: provider === 'cursor' ? cursorModel : claudeModel,
-        tokenUsage: tokenBudget
-      };
+        // Prepare context for command execution
+        const context = {
+          projectPath: selectedProject.path,
+          projectName: selectedProject.name,
+          sessionId: currentSessionId,
+          provider,
+          model: provider === 'cursor' ? cursorModel : claudeModel,
+          tokenUsage: tokenBudget,
+        };
 
-      // Call the execute endpoint
-      const response = await authenticatedFetch('/api/commands/execute', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          commandName: command.name,
-          commandPath: command.path,
-          args,
-          context
-        })
-      });
+        // Call the execute endpoint
+        const response = await authFetch('/api/commands/execute', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            commandName: command.name,
+            commandPath: command.path,
+            args,
+            context,
+          }),
+        });
 
-      if (!response.ok) {
-        throw new Error('Failed to execute command');
+        if (!response.ok) {
+          throw new Error('Failed to execute command');
+        }
+
+        const result = (await response.json()) as CommandResult;
+
+        // Update command usage history
+        const historyKey = `command_history_${selectedProject.name}`;
+        const history = safeLocalStorage.getItem(historyKey);
+        const commandHistory = history ? (JSON.parse(history) as Record<string, number>) : {};
+        commandHistory[command.name] = (commandHistory[command.name] || 0) + 1;
+        safeLocalStorage.setItem(historyKey, JSON.stringify(commandHistory));
+
+        return { result, args };
+      } catch (error) {
+        console.error('Error executing command:', error);
+        throw error;
       }
-
-      const result = await response.json();
-
-      // Update command usage history
-      const historyKey = `command_history_${selectedProject.name}`;
-      const history = safeLocalStorage.getItem(historyKey);
-      const commandHistory = history ? JSON.parse(history) : {};
-      commandHistory[command.name] = (commandHistory[command.name] || 0) + 1;
-      safeLocalStorage.setItem(historyKey, JSON.stringify(commandHistory));
-
-      return { result, args };
-    } catch (error) {
-      console.error('Error executing command:', error);
-      throw error;
-    }
-  }, [selectedProject, currentSessionId, provider, claudeModel, cursorModel, tokenBudget, authenticatedFetch]);
+    },
+    [selectedProject, currentSessionId, provider, claudeModel, cursorModel, tokenBudget, authFetch]
+  );
 
   // Reset command menu state
   const resetCommandMenu = useCallback(() => {
@@ -379,6 +478,6 @@ export function useCommandMenu({
     filteredCommands,
     executeCommand,
     handleCustomCommand,
-    resetCommandMenu
+    resetCommandMenu,
   };
 }

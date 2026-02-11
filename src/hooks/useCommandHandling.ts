@@ -1,6 +1,19 @@
-import { useState, useEffect, useMemo, useCallback, useRef, Dispatch, SetStateAction, MutableRefObject, RefObject } from 'react';
+import {
+  useState,
+  useEffect,
+  useMemo,
+  useCallback,
+  useRef,
+  Dispatch,
+  SetStateAction,
+  MutableRefObject,
+  RefObject,
+} from 'react';
 import { authenticatedFetch } from '../utils/api';
-import { handleBuiltInCommand } from '../utils/builtInCommands';
+import {
+  handleBuiltInCommand,
+  CommandResult as BuiltInCommandResult,
+} from '../utils/builtInCommands';
 import { safeLocalStorage } from '../utils/storageManager';
 import Fuse from 'fuse.js';
 
@@ -28,6 +41,8 @@ interface CommandResult {
   type: 'builtin' | 'custom';
   content?: string;
   hasBashCommands?: boolean;
+  action?: string;
+  data?: any;
   [key: string]: any;
 }
 
@@ -94,8 +109,8 @@ export function useCommandHandling(
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            projectPath: selectedProject.path
-          })
+            projectPath: selectedProject.path,
+          }),
         });
 
         if (!response.ok) {
@@ -107,7 +122,7 @@ export function useCommandHandling(
         // Combine built-in and custom commands
         const allCommands = [
           ...(data.builtIn || []).map((cmd: any) => ({ ...cmd, type: 'built-in' })),
-          ...(data.custom || []).map((cmd: any) => ({ ...cmd, type: 'custom' }))
+          ...(data.custom || []).map((cmd: any) => ({ ...cmd, type: 'custom' })),
         ];
 
         setSlashCommands(allCommands);
@@ -145,11 +160,11 @@ export function useCommandHandling(
     return new Fuse(slashCommands, {
       keys: [
         { name: 'name', weight: 2 },
-        { name: 'description', weight: 1 }
+        { name: 'description', weight: 1 },
       ],
       threshold: 0.4,
       includeScore: true,
-      minMatchCharLength: 1
+      minMatchCharLength: 1,
     });
   }, [slashCommands]);
 
@@ -166,108 +181,137 @@ export function useCommandHandling(
     }
 
     const results = fuse.search(commandQuery);
-    setFilteredCommands(results.map(result => result.item));
+    setFilteredCommands(results.map((result) => result.item));
   }, [commandQuery, slashCommands, fuse]);
 
   // Wrapper for built-in command handler
-  const handleBuiltInCommandWrapper = useCallback((result: CommandResult) => {
-    handleBuiltInCommand(result, {
-      setChatMessages,
-      setSessionMessages,
-      onFileOpen,
-      onShowSettings
-    });
-  }, [setChatMessages, setSessionMessages, onFileOpen, onShowSettings]);
+  const handleBuiltInCommandWrapper = useCallback(
+    (result: CommandResult) => {
+      // Convert to BuiltInCommandResult format
+      const builtInResult: BuiltInCommandResult = {
+        action: result.action || '',
+        data: result.data,
+      };
+      handleBuiltInCommand(builtInResult, {
+        setChatMessages: setChatMessages as any,
+        setSessionMessages: setSessionMessages as any,
+        onFileOpen,
+        onShowSettings,
+      });
+    },
+    [setChatMessages, setSessionMessages, onFileOpen, onShowSettings]
+  );
 
   // Handle custom command execution
-  const handleCustomCommand = useCallback(async (result: CommandResult, args: string[]) => {
-    const { content, hasBashCommands } = result;
+  const handleCustomCommand = useCallback(
+    async (result: CommandResult, args: string[]) => {
+      const { content, hasBashCommands } = result;
 
-    // Show confirmation for bash commands
-    if (hasBashCommands) {
-      const confirmed = window.confirm(
-        'This command contains bash commands that will be executed. Do you want to proceed?'
-      );
-      if (!confirmed) {
-        setChatMessages(prev => [...prev, {
-          role: 'assistant',
-          content: '❌ Command execution cancelled',
-          timestamp: Date.now()
-        }]);
-        return;
-      }
-    }
-
-    // Set the input to the command content
-    if (content) {
-      setInput(content);
-    }
-  }, [setChatMessages, setInput]);
-
-  const executeCommand = useCallback(async (command: Command) => {
-    if (!command || !selectedProject) return;
-
-    try {
-      // Parse command and arguments from current input
-      const commandMatch = input.match(new RegExp(`${command.name}\\s*(.*)`));
-      const args = commandMatch && commandMatch[1]
-        ? commandMatch[1].trim().split(/\s+/)
-        : [];
-
-      // Prepare context for command execution
-      const context: CommandContext = {
-        projectPath: selectedProject.path,
-        projectName: selectedProject.name,
-        sessionId: currentSessionId,
-        provider,
-        model: provider === 'cursor' ? cursorModel : claudeModel,
-        tokenUsage: tokenBudget
-      };
-
-      // Call the execute endpoint
-      const response = await authenticatedFetch('/api/commands/execute', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          commandName: command.name,
-          commandPath: command.path,
-          args,
-          context
-        })
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to execute command');
+      // Show confirmation for bash commands
+      if (hasBashCommands) {
+        const confirmed = window.confirm(
+          'This command contains bash commands that will be executed. Do you want to proceed?'
+        );
+        if (!confirmed) {
+          setChatMessages((prev) => [
+            ...prev,
+            {
+              role: 'assistant',
+              content: '❌ Command execution cancelled',
+              timestamp: Date.now(),
+            },
+          ]);
+          return;
+        }
       }
 
-      const result = await response.json() as CommandResult;
-
-      // Handle built-in commands
-      if (result.type === 'builtin') {
-        handleBuiltInCommandWrapper(result);
-      } else if (result.type === 'custom') {
-        // Handle custom commands - inject as system message
-        await handleCustomCommand(result, args);
+      // Set the input to the command content
+      if (content) {
+        setInput(content);
       }
+    },
+    [setChatMessages, setInput]
+  );
 
-      // Clear the input after successful execution
-      setInput('');
-      setShowCommandMenu(false);
-      setCommandQuery('');
-      setSelectedCommandIndex(-1);
+  const executeCommand = useCallback(
+    async (command: Command) => {
+      if (!command || !selectedProject) return;
 
-    } catch (error) {
-      console.error('Error executing command:', error);
-      // Show error message to user
-      setChatMessages(prev => [...prev, {
-        role: 'assistant',
-        content: `Error executing command: ${error instanceof Error ? error.message : 'Unknown error'}`,
-        timestamp: Date.now()
-      }]);
-    }
-  }, [input, selectedProject, currentSessionId, provider, cursorModel, claudeModel, tokenBudget, handleBuiltInCommandWrapper, handleCustomCommand, setInput, setChatMessages]);
+      try {
+        // Parse command and arguments from current input
+        const commandMatch = input.match(new RegExp(`${command.name}\\s*(.*)`));
+        const args = commandMatch && commandMatch[1] ? commandMatch[1].trim().split(/\s+/) : [];
+
+        // Prepare context for command execution
+        const context: CommandContext = {
+          projectPath: selectedProject.path,
+          projectName: selectedProject.name,
+          sessionId: currentSessionId,
+          provider,
+          model: provider === 'cursor' ? cursorModel : claudeModel,
+          tokenUsage: tokenBudget,
+        };
+
+        // Call the execute endpoint
+        const response = await authenticatedFetch('/api/commands/execute', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            commandName: command.name,
+            commandPath: command.path,
+            args,
+            context,
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to execute command');
+        }
+
+        const result = (await response.json()) as CommandResult;
+
+        // Handle built-in commands
+        if (result.type === 'builtin') {
+          handleBuiltInCommandWrapper(result);
+        } else if (result.type === 'custom') {
+          // Handle custom commands - inject as system message
+          await handleCustomCommand(result, args);
+        }
+
+        // Clear the input after successful execution
+        setInput('');
+        setShowCommandMenu(false);
+        setCommandQuery('');
+        setSelectedCommandIndex(-1);
+      } catch (error) {
+        console.error('Error executing command:', error);
+        // Show error message to user
+        setChatMessages((prev) => [
+          ...prev,
+          {
+            role: 'assistant',
+            content: `Error executing command: ${error instanceof Error ? error.message : 'Unknown error'}`,
+            timestamp: Date.now(),
+          },
+        ]);
+      }
+    },
+    [
+      input,
+      selectedProject,
+      currentSessionId,
+      provider,
+      cursorModel,
+      claudeModel,
+      tokenBudget,
+      handleBuiltInCommandWrapper,
+      handleCustomCommand,
+      setInput,
+      setChatMessages,
+    ]
+  );
 
   const selectCommand = (command: Command): void => {
     if (!command) return;
@@ -286,21 +330,24 @@ export function useCommandHandling(
     executeCommand(command);
   };
 
-  const toggleCommandMenu = useCallback((textareaRef: RefObject<HTMLTextAreaElement>) => {
-    const isOpening = !showCommandMenu;
-    setShowCommandMenu(isOpening);
-    setCommandQuery('');
-    setSelectedCommandIndex(-1);
+  const toggleCommandMenu = useCallback(
+    (textareaRef: RefObject<HTMLTextAreaElement>) => {
+      const isOpening = !showCommandMenu;
+      setShowCommandMenu(isOpening);
+      setCommandQuery('');
+      setSelectedCommandIndex(-1);
 
-    // When opening, ensure all commands are shown
-    if (isOpening) {
-      setFilteredCommands(slashCommands);
-    }
+      // When opening, ensure all commands are shown
+      if (isOpening) {
+        setFilteredCommands(slashCommands);
+      }
 
-    if (textareaRef && textareaRef.current) {
-      textareaRef.current.focus();
-    }
-  }, [showCommandMenu, slashCommands]);
+      if (textareaRef && textareaRef.current) {
+        textareaRef.current.focus();
+      }
+    },
+    [showCommandMenu, slashCommands]
+  );
 
   return {
     showCommandMenu,
@@ -316,6 +363,6 @@ export function useCommandHandling(
     setSelectedCommandIndex,
     executeCommand,
     selectCommand,
-    toggleCommandMenu
+    toggleCommandMenu,
   };
 }

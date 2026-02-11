@@ -1,9 +1,78 @@
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import type { Project, Session, Message } from '../types/domain';
 
+interface MainContentPropsData {
+  projects: Project[];
+  selectedProject: Project | null;
+  selectedSession: Session | null;
+  activeTab: string;
+  setActiveTab: (tab: string) => void;
+  ws: WebSocket | null;
+  sendMessage: (message: unknown) => void;
+  messages: Message[];
+  isMobile: boolean;
+  isPWA: boolean;
+  onMenuClick: () => void;
+  isLoading: boolean;
+  onInputFocusChange: (focused: boolean) => void;
+  onSessionActive: (sessionId: string) => void;
+  onSessionInactive: (sessionId: string) => void;
+  onSessionProcessing: (sessionId: string) => void;
+  onSessionNotProcessing: (sessionId: string) => void;
+  processingSessions: Set<string>;
+  onReplaceTemporarySession: (tempId: string, realId: string) => void;
+  onNavigateToSession: (sessionId: string) => void;
+  onShowSettings: () => void;
+  autoExpandTools: boolean;
+  showRawParameters: boolean;
+  showThinking: boolean;
+  autoScrollToBottom: boolean;
+  sendByCtrlEnter: boolean;
+  externalMessageUpdate: unknown;
+  isSplitEnabled: boolean;
+  onSplitChange: (enabled: boolean) => void;
+  externalProjectSelect: Project | null;
+  externalSessionSelect: Session | null;
+  onExternalSelectHandled: () => void;
+}
+
+interface UseMainContentPropsParams {
+  projects: Project[];
+  selectedProject: Project | null;
+  selectedSession: Session | null;
+  activeTab: string;
+  setActiveTab: (tab: string) => void;
+  ws: WebSocket | null;
+  sendMessage: (message: unknown) => void;
+  messages: Message[];
+  isMobile: boolean;
+  isPWA: boolean;
+  setSidebarOpen: (open: boolean) => void;
+  isLoadingProjects: boolean;
+  setIsInputFocused: (focused: boolean) => void;
+  markSessionAsActive: (sessionId: string) => void;
+  markSessionAsInactive: (sessionId: string) => void;
+  markSessionAsProcessing: (sessionId: string) => void;
+  markSessionAsNotProcessing: (sessionId: string) => void;
+  processingSessions: Set<string>;
+  replaceTemporarySession: (tempId: string, realId: string) => void;
+  setShowSettings: (show: boolean) => void;
+  autoExpandTools: boolean;
+  showRawParameters: boolean;
+  showThinking: boolean;
+  autoScrollToBottom: boolean;
+  sendByCtrlEnter: boolean;
+  externalMessageUpdate: unknown;
+  isSplitEnabled: boolean;
+  setIsSplitEnabled: (enabled: boolean) => void;
+  externalProjectSelect: Project | null;
+  externalSessionSelect: Session | null;
+  clearExternalSelection: () => void;
+}
 
 interface UseMainContentPropsReturn {
-  mainContentProps: any;
+  mainContentProps: MainContentPropsData;
 }
 
 /**
@@ -41,8 +110,8 @@ export function useMainContentProps({
   setIsSplitEnabled,
   externalProjectSelect,
   externalSessionSelect,
-  clearExternalSelection
-}): UseMainContentPropsReturn {
+  clearExternalSelection,
+}: UseMainContentPropsParams): UseMainContentPropsReturn {
   const navigate = useNavigate();
 
   const mainContentProps = {
@@ -65,7 +134,10 @@ export function useMainContentProps({
     onSessionNotProcessing: markSessionAsNotProcessing,
     processingSessions,
     onReplaceTemporarySession: replaceTemporarySession,
-    onNavigateToSession: useCallback((sessionId) => navigate(`/session/${sessionId}`), [navigate]),
+    onNavigateToSession: useCallback(
+      (sessionId: string) => navigate(`/session/${sessionId}`),
+      [navigate]
+    ),
     onShowSettings: useCallback(() => setShowSettings(true), [setShowSettings]),
     autoExpandTools,
     showRawParameters,
@@ -77,7 +149,7 @@ export function useMainContentProps({
     onSplitChange: setIsSplitEnabled,
     externalProjectSelect,
     externalSessionSelect,
-    onExternalSelectHandled: clearExternalSelection
+    onExternalSelectHandled: clearExternalSelection,
   };
 
   return { mainContentProps };

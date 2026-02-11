@@ -5,6 +5,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { version } from '../../package.json';
+import type { Session } from '../types/components';
 
 // Session status constants (matching backend)
 const SESSION_STATUS = {
@@ -12,8 +13,43 @@ const SESSION_STATUS = {
   WAITING_INPUT: 'waiting_input',
   COMPLETED: 'completed',
   FAILED: 'failed',
-  IDLE: 'idle'
-};
+  IDLE: 'idle',
+} as const;
+
+// Type definitions
+interface LoadingProgress {
+  phase?: string;
+  [key: string]: unknown;
+}
+
+interface SessionStatusInfo {
+  status?: string;
+  lastUserInput?: string;
+  [key: string]: unknown;
+}
+
+interface ReleaseInfo {
+  title: string;
+  body: string;
+  htmlUrl: string;
+  publishedAt: string;
+}
+
+interface TaskInfo {
+  sessionId: string;
+  input: string;
+}
+
+interface UseDocumentTitleParams {
+  selectedSession: Session | null;
+  sessionStatuses: Record<string, SessionStatusInfo> | null;
+}
+
+interface UseBrowserNotificationParams {
+  selectedSession: Session | null;
+  sessionStatuses: Record<string, SessionStatusInfo> | null;
+  enabled?: boolean;
+}
 
 // ============================================================
 // useLoadingProgress
@@ -24,10 +60,10 @@ const SESSION_STATUS = {
  * Handles progress updates and automatically clears progress after completion
  */
 export const useLoadingProgress = () => {
-  const [loadingProgress, setLoadingProgress] = useState<any>(null);
-  const loadingProgressTimeoutRef = useRef<any>(null);
+  const [loadingProgress, setLoadingProgress] = useState<LoadingProgress | null>(null);
+  const loadingProgressTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  const setLoadingProgressWithTimeout = useCallback((progress) => {
+  const setLoadingProgressWithTimeout = useCallback((progress: LoadingProgress | null) => {
     if (loadingProgressTimeoutRef.current) {
       clearTimeout(loadingProgressTimeoutRef.current);
       loadingProgressTimeoutRef.current = null;
@@ -66,7 +102,7 @@ export const useLoadingProgress = () => {
     loadingProgress,
     setLoadingProgressWithTimeout,
     clearLoadingProgress,
-    isLoading
+    isLoading,
   };
 };
 
@@ -79,16 +115,18 @@ export const useLoadingProgress = () => {
  * Handles PWA detection and mobile device detection
  */
 export function useDeviceDetection() {
-  const [isMobile, setIsMobile] = useState<any>(false);
-  const [isPWA, setIsPWA] = useState<any>(false);
+  const [isMobile, setIsMobile] = useState<boolean>(false);
+  const [isPWA, setIsPWA] = useState<boolean>(false);
 
   useEffect(() => {
     const checkPWA = () => {
-      const isStandalone = window.matchMedia('(display-mode: standalone)').matches ||
-                          window.navigator.standalone ||
-                          document.referrer.includes('android-app://');
+      const isStandalone =
+        window.matchMedia('(display-mode: standalone)').matches ||
+        (window.navigator as Navigator & { standalone?: boolean }).standalone ||
+        document.referrer.includes('android-app://');
       setIsPWA(isStandalone);
-      document.addEventListener('touchstart', {});
+      // Add passive listener to prevent warning
+      document.addEventListener('touchstart', () => {}, { passive: true });
 
       if (isStandalone) {
         document.documentElement.classList.add('pwa-mode');
@@ -120,7 +158,7 @@ export function useDeviceDetection() {
 
   return {
     isMobile,
-    isPWA
+    isPWA,
   };
 }
 
@@ -128,15 +166,17 @@ export function useDeviceDetection() {
 // useVersionCheck
 // ============================================================
 
-export const useVersionCheck = (owner, repo) => {
-  const [updateAvailable, setUpdateAvailable] = useState<any>(false);
-  const [latestVersion, setLatestVersion] = useState<any>(null);
-  const [releaseInfo, setReleaseInfo] = useState<any>(null);
+export const useVersionCheck = (owner: string, repo: string) => {
+  const [updateAvailable, setUpdateAvailable] = useState<boolean>(false);
+  const [latestVersion, setLatestVersion] = useState<string | null>(null);
+  const [releaseInfo, setReleaseInfo] = useState<ReleaseInfo | null>(null);
 
   useEffect(() => {
     const checkVersion = async () => {
       try {
-        const response = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/latest`);
+        const response = await fetch(
+          `https://api.github.com/repos/${owner}/${repo}/releases/latest`
+        );
         const data = await response.json();
 
         if (data.tag_name) {
@@ -148,7 +188,7 @@ export const useVersionCheck = (owner, repo) => {
             title: data.name || data.tag_name,
             body: data.body || '',
             htmlUrl: data.html_url || `https://github.com/${owner}/${repo}/releases/latest`,
-            publishedAt: data.published_at
+            publishedAt: data.published_at,
           });
         } else {
           setUpdateAvailable(false);
@@ -175,32 +215,32 @@ export const useVersionCheck = (owner, repo) => {
 // useDocumentTitle
 // ============================================================
 
-const statusIndicators = {
+const statusIndicators: Record<string, string | null> = {
   [SESSION_STATUS.RUNNING]: '🔵',
   [SESSION_STATUS.WAITING_INPUT]: '🟠',
   [SESSION_STATUS.COMPLETED]: '🟢',
   [SESSION_STATUS.FAILED]: '🔴',
-  [SESSION_STATUS.IDLE]: null
+  [SESSION_STATUS.IDLE]: null,
 };
 
 /**
  * Custom hook to manage browser document title based on global session states.
  */
-function useDocumentTitle({ selectedSession, sessionStatuses }) {
-  const [rotatingIndex, setRotatingIndex] = useState<any>(0);
-  const intervalRef = useRef<any>(null);
+function useDocumentTitle({ selectedSession, sessionStatuses }: UseDocumentTitleParams) {
+  const [rotatingIndex, setRotatingIndex] = useState<number>(0);
+  const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     const baseTitle = 'Claude Code UI';
 
     const sessionName = selectedSession
-      ? (selectedSession.__provider === 'cursor'
-        ? (selectedSession.name || 'Untitled Session')
-        : (selectedSession.summary || 'New Session'))
+      ? selectedSession.__provider === 'cursor'
+        ? selectedSession.name || 'Untitled Session'
+        : selectedSession.summary || 'New Session'
       : null;
 
-    const activeStatuses = {};
-    const statusWithInputs = {};
+    const activeStatuses: Record<string, number> = {};
+    const statusWithInputs: Record<string, TaskInfo[]> = {};
     if (sessionStatuses) {
       Object.entries(sessionStatuses).forEach(([sessionId, sessionInfo]) => {
         const status = sessionInfo?.status;
@@ -213,7 +253,7 @@ function useDocumentTitle({ selectedSession, sessionStatuses }) {
           if (sessionInfo?.lastUserInput) {
             statusWithInputs[status].push({
               sessionId,
-              input: sessionInfo.lastUserInput
+              input: sessionInfo.lastUserInput,
             });
           }
         }
@@ -224,14 +264,13 @@ function useDocumentTitle({ selectedSession, sessionStatuses }) {
       const waitingTask = statusWithInputs[SESSION_STATUS.WAITING_INPUT]?.[0];
       let title;
       if (waitingTask?.input) {
-        const truncatedInput = waitingTask.input.length > 30
-          ? waitingTask.input.substring(0, 30) + '...'
-          : waitingTask.input;
+        const truncatedInput =
+          waitingTask.input.length > 30
+            ? waitingTask.input.substring(0, 30) + '...'
+            : waitingTask.input;
         title = `🟠 等待输入: ${truncatedInput} - ${baseTitle}`;
       } else {
-        title = sessionName
-          ? `🟠 ${sessionName} - ${baseTitle}`
-          : `🟠 ${baseTitle}`;
+        title = sessionName ? `🟠 ${sessionName} - ${baseTitle}` : `🟠 ${baseTitle}`;
       }
       document.title = title;
 
@@ -242,8 +281,8 @@ function useDocumentTitle({ selectedSession, sessionStatuses }) {
       return;
     }
 
-    const otherStatuses = [];
-    const otherTasks = [];
+    const otherStatuses: string[] = [];
+    const otherTasks: (TaskInfo | undefined)[] = [];
 
     if (activeStatuses[SESSION_STATUS.FAILED]) {
       otherStatuses.push(SESSION_STATUS.FAILED);
@@ -261,7 +300,7 @@ function useDocumentTitle({ selectedSession, sessionStatuses }) {
     if (otherStatuses.length > 0) {
       if (otherStatuses.length > 1 && !intervalRef.current) {
         intervalRef.current = setInterval(() => {
-          setRotatingIndex(prev => (prev + 1) % otherStatuses.length);
+          setRotatingIndex((prev) => (prev + 1) % otherStatuses.length);
         }, 3000);
       }
 
@@ -272,9 +311,10 @@ function useDocumentTitle({ selectedSession, sessionStatuses }) {
 
       let title;
       if (currentTask?.input) {
-        const truncatedInput = currentTask.input.length > 30
-          ? currentTask.input.substring(0, 30) + '...'
-          : currentTask.input;
+        const truncatedInput =
+          currentTask.input.length > 30
+            ? currentTask.input.substring(0, 30) + '...'
+            : currentTask.input;
 
         let statusText = '';
         if (currentStatus === SESSION_STATUS.RUNNING) {
@@ -293,9 +333,7 @@ function useDocumentTitle({ selectedSession, sessionStatuses }) {
       }
       document.title = title;
     } else {
-      document.title = sessionName
-        ? `${sessionName} - ${baseTitle}`
-        : baseTitle;
+      document.title = sessionName ? `${sessionName} - ${baseTitle}` : baseTitle;
 
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
@@ -319,7 +357,17 @@ export default useDocumentTitle;
 // useBrowserNotification
 // ============================================================
 
-const NOTIFICATION_CONFIG = {
+interface NotificationConfigItem {
+  title: string;
+  body: string;
+  icon: string;
+  requiresBackground: boolean;
+}
+
+const NOTIFICATION_CONFIG: {
+  triggers: Record<string, NotificationConfigItem>;
+  cooldownMs: number;
+} = {
   triggers: {
     [SESSION_STATUS.WAITING_INPUT]: {
       title: '需要您的输入',
@@ -346,11 +394,17 @@ const NOTIFICATION_CONFIG = {
 /**
  * Custom hook to manage browser notifications based on session state changes.
  */
-export function useBrowserNotification({ selectedSession, sessionStatuses, enabled = true }) {
-  const [permission, setPermission] = useState<any>(Notification?.permission || 'default');
-  const previousStatusesRef = useRef<any>({});
-  const lastNotificationTimeRef = useRef<any>({});
-  const isBackgroundRef = useRef<any>(false);
+export function useBrowserNotification({
+  selectedSession,
+  sessionStatuses,
+  enabled = true,
+}: UseBrowserNotificationParams) {
+  const [permission, setPermission] = useState<NotificationPermission>(
+    Notification?.permission || 'default'
+  );
+  const previousStatusesRef = useRef<Record<string, string | undefined>>({});
+  const lastNotificationTimeRef = useRef<Record<string, number>>({});
+  const isBackgroundRef = useRef<boolean>(false);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
@@ -391,8 +445,7 @@ export function useBrowserNotification({ selectedSession, sessionStatuses, enabl
       return;
     }
 
-    let hasChanges = false;
-    const newPreviousStatuses = {};
+    const newPreviousStatuses: Record<string, string | undefined> = {};
 
     Object.entries(sessionStatuses).forEach(([sessionId, sessionInfo]) => {
       const currentStatus = sessionInfo?.status;
@@ -403,8 +456,6 @@ export function useBrowserNotification({ selectedSession, sessionStatuses, enabl
       if (!currentStatus || currentStatus === previousStatus) {
         return;
       }
-
-      hasChanges = true;
 
       if (currentStatus === SESSION_STATUS.IDLE) {
         return;
@@ -425,19 +476,21 @@ export function useBrowserNotification({ selectedSession, sessionStatuses, enabl
         return;
       }
 
-      const isCurrentSession = selectedSession?.id === sessionId ||
-                              selectedSession?.sessionId === sessionId;
-      const sessionName = isCurrentSession && selectedSession
-        ? (selectedSession.__provider === 'cursor'
-          ? (selectedSession.name || 'Untitled Session')
-          : (selectedSession.summary || 'New Session'))
-        : `Session ${sessionId.slice(0, 8)}`;
+      const isCurrentSession =
+        selectedSession?.id === sessionId ||
+        (selectedSession as Session & { sessionId?: string })?.sessionId === sessionId;
+      const sessionName =
+        isCurrentSession && selectedSession
+          ? selectedSession.__provider === 'cursor'
+            ? selectedSession.name || 'Untitled Session'
+            : selectedSession.summary || 'New Session'
+          : `Session ${sessionId.slice(0, 8)}`;
 
       const lastUserInput = sessionInfo?.lastUserInput;
       const truncatedInput = lastUserInput
-        ? (lastUserInput.length > 100
+        ? lastUserInput.length > 100
           ? lastUserInput.substring(0, 100) + '...'
-          : lastUserInput)
+          : lastUserInput
         : null;
 
       let notificationBody = notificationConfig.body;
@@ -455,8 +508,9 @@ export function useBrowserNotification({ selectedSession, sessionStatuses, enabl
             icon: '/icon-192x192.png',
             badge: '/icon-192x192.png',
             tag: `session-${sessionId}`,
-            requireInteraction: currentStatus === SESSION_STATUS.WAITING_INPUT ||
-                               currentStatus === SESSION_STATUS.FAILED,
+            requireInteraction:
+              currentStatus === SESSION_STATUS.WAITING_INPUT ||
+              currentStatus === SESSION_STATUS.FAILED,
             silent: false,
           }
         );
@@ -466,8 +520,10 @@ export function useBrowserNotification({ selectedSession, sessionStatuses, enabl
           notification.close();
         };
 
-        if (currentStatus !== SESSION_STATUS.WAITING_INPUT &&
-            currentStatus !== SESSION_STATUS.FAILED) {
+        if (
+          currentStatus !== SESSION_STATUS.WAITING_INPUT &&
+          currentStatus !== SESSION_STATUS.FAILED
+        ) {
           setTimeout(() => notification.close(), 10000);
         }
 

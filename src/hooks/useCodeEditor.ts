@@ -3,54 +3,70 @@
  * Contains: useCodeEditorSettings, useCodeEditorExtensions, useCodeEditorToolbar
  */
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, Dispatch, SetStateAction } from 'react';
 import { javascript } from '@codemirror/lang-javascript';
 import { python } from '@codemirror/lang-python';
 import { html } from '@codemirror/lang-html';
 import { css } from '@codemirror/lang-css';
 import { json } from '@codemirror/lang-json';
 import { markdown } from '@codemirror/lang-markdown';
-import { EditorView, ViewPlugin, showPanel } from '@codemirror/view';
+import { EditorView, ViewPlugin, showPanel, Panel } from '@codemirror/view';
+import { Extension } from '@codemirror/state';
 import { unifiedMergeView, getChunks } from '@codemirror/merge';
 import { showMinimap } from '@replit/codemirror-minimap';
 
+interface DiffInfo {
+  old_string: string;
+  new_string: string;
+  file_path?: string;
+}
+
+interface FileWithDiff {
+  diffInfo?: DiffInfo;
+  path?: string;
+  [key: string]: unknown;
+}
 
 interface UseCodeEditorReturn {
-  isDarkMode: any;
-  setIsDarkMode: any;
-  wordWrap: any;
-  setWordWrap: any;
-  minimapEnabled: any;
-  setMinimapEnabled: any;
-  showLineNumbers: any;
-  setShowLineNumbers: any;
-  fontSize: any;
-  setFontSize: any;
+  isDarkMode: boolean;
+  setIsDarkMode: Dispatch<SetStateAction<boolean>>;
+  wordWrap: boolean;
+  setWordWrap: Dispatch<SetStateAction<boolean>>;
+  minimapEnabled: boolean;
+  setMinimapEnabled: Dispatch<SetStateAction<boolean>>;
+  showLineNumbers: boolean;
+  setShowLineNumbers: Dispatch<SetStateAction<boolean>>;
+  fontSize: string;
+  setFontSize: Dispatch<SetStateAction<string>>;
+}
+
+interface TranslationFunction {
+  (key: string): string;
 }
 
 // ============================================================
 // useCodeEditorSettings
 // ============================================================
 
-export function useCodeEditorSettings() {
-  const [isDarkMode, setIsDarkMode] = useState<any>(() => {
+export function useCodeEditorSettings(): UseCodeEditorReturn {
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
     const savedTheme = localStorage.getItem('codeEditorTheme');
     return savedTheme ? savedTheme === 'dark' : true;
   });
 
-  const [wordWrap, setWordWrap] = useState<any>(() => {
+  const [wordWrap, setWordWrap] = useState<boolean>(() => {
     return localStorage.getItem('codeEditorWordWrap') === 'true';
   });
 
-  const [minimapEnabled, setMinimapEnabled] = useState<any>(() => {
+  const [minimapEnabled, setMinimapEnabled] = useState<boolean>(() => {
     return localStorage.getItem('codeEditorShowMinimap') !== 'false';
   });
 
-  const [showLineNumbers, setShowLineNumbers] = useState<any>(() => {
+  const [showLineNumbers, setShowLineNumbers] = useState<boolean>(() => {
     return localStorage.getItem('codeEditorLineNumbers') !== 'false';
   });
 
-  const [fontSize, setFontSize] = useState<any>(() => {
+  const [fontSize, setFontSize] = useState<string>(() => {
     return localStorage.getItem('codeEditorFontSize') || '14';
   });
 
@@ -115,7 +131,7 @@ export function useCodeEditorSettings() {
     showLineNumbers,
     setShowLineNumbers,
     fontSize,
-    setFontSize
+    setFontSize,
   };
 }
 
@@ -127,12 +143,17 @@ export function useCodeEditorSettings() {
  * Hook for CodeEditor extensions
  * Handles language, merge view, minimap, and word wrap extensions
  */
-export function useCodeEditorExtensions(file, showDiff, minimapEnabled, isDarkMode) {
+export function useCodeEditorExtensions(
+  file: FileWithDiff,
+  showDiff: boolean,
+  minimapEnabled: boolean,
+  isDarkMode: boolean
+) {
   // Create minimap extension with chunk-based gutters
   const minimapExtension = useMemo(() => {
     if (!file.diffInfo || !showDiff || !minimapEnabled) return [];
 
-    const gutters = {};
+    const gutters: Record<number, string> = {};
 
     return [
       showMinimap.compute(['doc'], (state) => {
@@ -141,10 +162,10 @@ export function useCodeEditorExtensions(file, showDiff, minimapEnabled, isDarkMo
         const chunks = chunksData?.chunks || [];
 
         // Clear previous gutters
-        Object.keys(gutters).forEach(key => delete gutters[key]);
+        Object.keys(gutters).forEach((key) => delete gutters[Number(key)]);
 
         // Mark lines that are part of chunks
-        chunks.forEach(chunk => {
+        chunks.forEach((chunk) => {
           // Mark the lines in the B side (current document)
           const fromLine = state.doc.lineAt(chunk.fromB).number;
           const toLine = state.doc.lineAt(Math.min(chunk.toB, state.doc.length)).number;
@@ -158,9 +179,9 @@ export function useCodeEditorExtensions(file, showDiff, minimapEnabled, isDarkMo
           create: () => ({ dom: document.createElement('div') }),
           displayText: 'blocks',
           showOverlay: 'always',
-          gutters: [gutters]
+          gutters: [gutters],
         };
-      })
+      }),
     ];
   }, [file.diffInfo, showDiff, minimapEnabled, isDarkMode]);
 
@@ -169,32 +190,34 @@ export function useCodeEditorExtensions(file, showDiff, minimapEnabled, isDarkMo
     if (!file.diffInfo || !showDiff) return [];
 
     return [
-      ViewPlugin.fromClass(class {
-        constructor(view) {
-          // Delay to ensure merge view is fully initialized
-          setTimeout(() => {
-            const chunksData = getChunks(view.state);
-            const chunks = chunksData?.chunks || [];
+      ViewPlugin.fromClass(
+        class {
+          constructor(view: EditorView) {
+            // Delay to ensure merge view is fully initialized
+            setTimeout(() => {
+              const chunksData = getChunks(view.state);
+              const chunks = chunksData?.chunks || [];
 
-            if (chunks.length > 0) {
-              const firstChunk = chunks[0];
+              if (chunks.length > 0) {
+                const firstChunk = chunks[0];
 
-              // Scroll to the first chunk
-              view.dispatch({
-                effects: EditorView.scrollIntoView(firstChunk.fromB, { y: 'center' })
-              });
-            }
-          }, 100);
+                // Scroll to the first chunk
+                view.dispatch({
+                  effects: EditorView.scrollIntoView(firstChunk.fromB, { y: 'center' }),
+                });
+              }
+            }, 100);
+          }
+
+          update() {}
+          destroy() {}
         }
-
-        update() {}
-        destroy() {}
-      })
+      ),
     ];
   }, [file.diffInfo, showDiff]);
 
   // Get language extension based on file extension
-  const getLanguageExtension = (filename) => {
+  const getLanguageExtension = (filename: string): Extension[] => {
     const ext = filename.split('.').pop()?.toLowerCase();
     switch (ext) {
       case 'js':
@@ -221,7 +244,7 @@ export function useCodeEditorExtensions(file, showDiff, minimapEnabled, isDarkMo
     }
   };
 
-  const getMergeExtensions = () => {
+  const getMergeExtensions = (): Extension[] => {
     if (!file.diffInfo || !showDiff || file.diffInfo.old_string === undefined) {
       return [];
     }
@@ -232,15 +255,15 @@ export function useCodeEditorExtensions(file, showDiff, minimapEnabled, isDarkMo
         mergeControls: false,
         highlightChanges: true,
         syntaxHighlightDeletions: false,
-        gutter: true
+        gutter: true,
         // NOTE: NO collapseUnchanged - this shows the full file!
       }),
       ...minimapExtension,
-      ...scrollToFirstChunkExtension
+      ...scrollToFirstChunkExtension,
     ];
   };
 
-  const getWordWrapExtensions = (wordWrap) => {
+  const getWordWrapExtensions = (wordWrap: boolean): Extension[] => {
     return wordWrap ? [EditorView.lineWrapping] : [];
   };
 
@@ -249,7 +272,7 @@ export function useCodeEditorExtensions(file, showDiff, minimapEnabled, isDarkMo
     scrollToFirstChunkExtension,
     getLanguageExtension,
     getMergeExtensions,
-    getWordWrapExtensions
+    getWordWrapExtensions,
   };
 }
 
@@ -261,10 +284,18 @@ export function useCodeEditorExtensions(file, showDiff, minimapEnabled, isDarkMo
  * Hook for CodeEditor toolbar panel
  * Handles diff navigation, settings button, and expand button
  */
-export function useCodeEditorToolbar(file, showDiff, setShowDiff, isSidebar, isExpanded, onToggleExpand, t) {
+export function useCodeEditorToolbar(
+  file: FileWithDiff,
+  showDiff: boolean,
+  setShowDiff: Dispatch<SetStateAction<boolean>>,
+  isSidebar: boolean,
+  isExpanded: boolean,
+  onToggleExpand: (() => void) | undefined,
+  t: TranslationFunction
+): Extension[] {
   // Create editor toolbar panel - always visible
   const editorToolbarPanel = useMemo(() => {
-    const createPanel = (view) => {
+    const createPanel = (view: EditorView): Panel => {
       const dom = document.createElement('div');
       dom.className = 'cm-editor-toolbar-panel';
 
@@ -278,7 +309,8 @@ export function useCodeEditorToolbar(file, showDiff, setShowDiff, isSidebar, isE
         const chunkCount = chunks.length;
 
         // Build the toolbar HTML
-        let toolbarHTML = '<div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">';
+        let toolbarHTML =
+          '<div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">';
 
         // Left side - diff navigation (if applicable)
         toolbarHTML += '<div style="display: flex; align-items: center; gap: 8px;">';
@@ -307,9 +339,10 @@ export function useCodeEditorToolbar(file, showDiff, setShowDiff, isSidebar, isE
           toolbarHTML += `
             <button class="cm-toolbar-btn cm-toggle-diff-btn" title="${showDiff ? t('toolbar.hideDiff') : t('toolbar.showDiff')}">
               <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                ${showDiff ?
-                  '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />' :
-                  '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />'
+                ${
+                  showDiff
+                    ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />'
+                    : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />'
                 }
               </svg>
             </button>
@@ -330,9 +363,10 @@ export function useCodeEditorToolbar(file, showDiff, setShowDiff, isSidebar, isE
           toolbarHTML += `
             <button class="cm-toolbar-btn cm-expand-btn" title="${isExpanded ? t('toolbar.collapse') : t('toolbar.expand')}">
               <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                ${isExpanded ?
-                  '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25" />' :
-                  '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />'
+                ${
+                  isExpanded
+                    ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25" />'
+                    : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />'
                 }
               </svg>
             </button>
@@ -356,7 +390,7 @@ export function useCodeEditorToolbar(file, showDiff, setShowDiff, isSidebar, isE
             const chunk = chunks[currentIndex];
             if (chunk) {
               view.dispatch({
-                effects: EditorView.scrollIntoView(chunk.fromB, { y: 'center' })
+                effects: EditorView.scrollIntoView(chunk.fromB, { y: 'center' }),
               });
             }
             updatePanel();
@@ -369,7 +403,7 @@ export function useCodeEditorToolbar(file, showDiff, setShowDiff, isSidebar, isE
             const chunk = chunks[currentIndex];
             if (chunk) {
               view.dispatch({
-                effects: EditorView.scrollIntoView(chunk.fromB, { y: 'center' })
+                effects: EditorView.scrollIntoView(chunk.fromB, { y: 'center' }),
               });
             }
             updatePanel();
@@ -387,8 +421,8 @@ export function useCodeEditorToolbar(file, showDiff, setShowDiff, isSidebar, isE
         // Attach event listener for settings button
         const settingsBtn = dom.querySelector('.cm-settings-btn');
         settingsBtn?.addEventListener('click', () => {
-          if (window.openSettings) {
-            window.openSettings('appearance');
+          if ((window as any).openSettings) {
+            (window as any).openSettings('appearance');
           }
         });
 
@@ -406,7 +440,7 @@ export function useCodeEditorToolbar(file, showDiff, setShowDiff, isSidebar, isE
       return {
         top: true,
         dom,
-        update: updatePanel
+        update: updatePanel,
       };
     };
 

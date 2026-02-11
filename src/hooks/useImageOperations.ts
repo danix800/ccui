@@ -42,44 +42,47 @@ export function useImageAttachments() {
   const idCounterRef = useRef<number>(0);
 
   const handleImageFiles = useCallback((files: File[]) => {
-    const validFiles = files.filter(file => {
+    const validFiles = files.filter((file) => {
       const isValid = file.type.startsWith('image/') && file.size <= 5 * 1024 * 1024;
       if (!isValid) {
-        setImageErrors(prev => new Map(prev).set(file.name,
-          !file.type.startsWith('image/') ? 'Not an image file' : 'File too large (max 5MB)'
-        ));
+        setImageErrors((prev) =>
+          new Map(prev).set(
+            file.name,
+            !file.type.startsWith('image/') ? 'Not an image file' : 'File too large (max 5MB)'
+          )
+        );
       }
       return isValid;
     });
 
     if (validFiles.length > 0) {
       // Wrap each file with a unique ID
-      const filesWithIds = validFiles.map(file => {
+      const filesWithIds = validFiles.map((file) => {
         idCounterRef.current += 1;
         return {
           file,
           id: `${generateFileId()}-${idCounterRef.current}`,
-          name: file.name
+          name: file.name,
         };
       });
-      setAttachedImages(prev => [...prev, ...filesWithIds]);
+      setAttachedImages((prev) => [...prev, ...filesWithIds]);
       // Clear any previous errors for valid files
-      setImageErrors(prev => {
+      setImageErrors((prev) => {
         const newErrors = new Map(prev);
-        validFiles.forEach(file => newErrors.delete(file.name));
+        validFiles.forEach((file) => newErrors.delete(file.name));
         return newErrors;
       });
     }
   }, []);
 
   const handleRemoveImage = useCallback((fileId: string) => {
-    setAttachedImages(prev => prev.filter(item => item.id !== fileId));
-    setUploadingImages(prev => {
+    setAttachedImages((prev) => prev.filter((item) => item.id !== fileId));
+    setUploadingImages((prev) => {
       const newMap = new Map(prev);
       newMap.delete(fileId);
       return newMap;
     });
-    setImageErrors(prev => {
+    setImageErrors((prev) => {
       const newMap = new Map(prev);
       newMap.delete(fileId);
       return newMap;
@@ -87,39 +90,42 @@ export function useImageAttachments() {
   }, []);
 
   // Handle clipboard paste for images
-  const handlePaste = useCallback((e: ClipboardEvent) => {
-    if (!e.clipboardData) return;
-    const items = Array.from(e.clipboardData.items) as DataTransferItem[];
+  const handlePaste = useCallback(
+    (e: ClipboardEvent) => {
+      if (!e.clipboardData) return;
+      const items = Array.from(e.clipboardData.items) as DataTransferItem[];
 
-    for (const item of items) {
-      if (item.type.startsWith('image/')) {
-        const file = item.getAsFile();
-        if (file) {
-          handleImageFiles([file]);
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            handleImageFiles([file]);
+          }
         }
       }
-    }
 
-    // Fallback for some browsers/platforms
-    if (items.length === 0 && e.clipboardData && e.clipboardData.files.length > 0) {
-      const files = Array.from(e.clipboardData.files) as File[];
-      const imageFiles = files.filter((f: File) => f.type.startsWith('image/'));
-      if (imageFiles.length > 0) {
-        handleImageFiles(imageFiles);
+      // Fallback for some browsers/platforms
+      if (items.length === 0 && e.clipboardData && e.clipboardData.files.length > 0) {
+        const files = Array.from(e.clipboardData.files) as File[];
+        const imageFiles = files.filter((f: File) => f.type.startsWith('image/'));
+        if (imageFiles.length > 0) {
+          handleImageFiles(imageFiles);
+        }
       }
-    }
-  }, [handleImageFiles]);
+    },
+    [handleImageFiles]
+  );
 
   // Setup dropzone
   const dropzoneConfig = useDropzone({
     accept: {
-      'image/*': ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg']
+      'image/*': ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'],
     },
     maxSize: 5 * 1024 * 1024, // 5MB
     maxFiles: 5,
     onDrop: handleImageFiles,
     noClick: true, // We'll use our own button
-    noKeyboard: true
+    noKeyboard: true,
   });
 
   const clearImages = useCallback(() => {
@@ -141,7 +147,7 @@ export function useImageAttachments() {
     clearImages,
 
     // Dropzone
-    ...dropzoneConfig
+    ...dropzoneConfig,
   };
 }
 
@@ -155,7 +161,10 @@ export function useImageAttachments() {
  */
 export function useImageTracking({
   selectedSession,
-  onFileOpen
+  onFileOpen,
+}: {
+  selectedSession: any;
+  onFileOpen: (filePath: string, diffInfo?: any, imageList?: string[]) => void;
 }) {
   // Ref to store image paths as they're rendered
   const imagePathsRef = useRef<any>([]);
@@ -166,9 +175,9 @@ export function useImageTracking({
   }, [selectedSession?.id]);
 
   // Function to register an image path when a Read tool renders
-  const registerImagePath = useCallback((filePath) => {
+  const registerImagePath = useCallback((filePath: string): void => {
     const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico'];
-    const isImage = imageExtensions.some(ext => filePath.toLowerCase().endsWith(ext));
+    const isImage = imageExtensions.some((ext) => filePath.toLowerCase().endsWith(ext));
 
     if (isImage && !imagePathsRef.current.includes(filePath)) {
       imagePathsRef.current = [...imagePathsRef.current, filePath];
@@ -176,30 +185,33 @@ export function useImageTracking({
   }, []);
 
   // Get all registered image paths
-  const getImagePaths = useCallback(() => {
+  const getImagePaths = useCallback((): string[] => {
     return [...imagePathsRef.current];
   }, []);
 
   // Wrapped onFileOpen that includes image list for navigation
-  const handleFileOpenWithImages = useCallback((filePath, diffInfo = null) => {
-    if (!onFileOpen) return;
+  const handleFileOpenWithImages = useCallback(
+    (filePath: string, diffInfo: any = null): void => {
+      if (!onFileOpen) return;
 
-    const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico'];
-    const isImage = imageExtensions.some(ext => filePath.toLowerCase().endsWith(ext));
+      const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico'];
+      const isImage = imageExtensions.some((ext) => filePath.toLowerCase().endsWith(ext));
 
-    if (isImage && !diffInfo) {
-      // Register this image path
-      registerImagePath(filePath);
-      const imageList = getImagePaths();
-      onFileOpen(filePath, diffInfo, imageList);
-    } else {
-      onFileOpen(filePath, diffInfo);
-    }
-  }, [onFileOpen, getImagePaths, registerImagePath]);
+      if (isImage && !diffInfo) {
+        // Register this image path
+        registerImagePath(filePath);
+        const imageList = getImagePaths();
+        onFileOpen(filePath, diffInfo, imageList);
+      } else {
+        onFileOpen(filePath, diffInfo);
+      }
+    },
+    [onFileOpen, getImagePaths, registerImagePath]
+  );
 
   return {
     registerImagePath,
     getImagePaths,
-    handleFileOpenWithImages
+    handleFileOpenWithImages,
   };
 }

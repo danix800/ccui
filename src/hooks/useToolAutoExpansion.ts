@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 
-
 interface UseToolAutoExpansionReturn {
   messageRef: any;
   isExpanded: any;
@@ -12,7 +11,10 @@ interface UseToolAutoExpansionReturn {
  * @param {boolean} isToolUse - Whether this message is a tool use
  * @returns {Object} Expansion state and ref
  */
-export function useToolAutoExpansion(autoExpandTools, isToolUse): UseToolAutoExpansionReturn {
+export function useToolAutoExpansion(
+  autoExpandTools: boolean,
+  isToolUse: boolean
+): UseToolAutoExpansionReturn {
   const messageRef = useRef<any>(null);
   const [isExpanded, setIsExpanded] = useState<any>(false);
 
@@ -20,13 +22,13 @@ export function useToolAutoExpansion(autoExpandTools, isToolUse): UseToolAutoExp
     if (!autoExpandTools || !messageRef.current || !isToolUse) return;
 
     const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
+      (entries: IntersectionObserverEntry[]): void => {
+        entries.forEach((entry: IntersectionObserverEntry): void => {
           if (entry.isIntersecting && !isExpanded) {
             setIsExpanded(true);
             // Find all details elements and open them
             const details = messageRef.current.querySelectorAll('details');
-            details.forEach(detail => {
+            details.forEach((detail: HTMLDetailsElement) => {
               detail.open = true;
             });
           }
@@ -46,6 +48,6 @@ export function useToolAutoExpansion(autoExpandTools, isToolUse): UseToolAutoExp
 
   return {
     messageRef,
-    isExpanded
+    isExpanded,
   };
 }

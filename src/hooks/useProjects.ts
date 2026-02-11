@@ -1,32 +1,74 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, Dispatch, SetStateAction } from 'react';
 import { api, authenticatedFetch } from '../utils/api';
-import { createProjectFilter, AI_MASTER_PATH_MARKER } from '../utils/projectFilter';
+import { createProjectFilter } from '../utils/projectFilter';
 import { isUpdateAdditive, hasActiveSession } from '../utils/projectUpdateStrategy';
 import { useLoadingProgress } from './useAppUtilities';
 import { useTranslation } from 'react-i18next';
 
-interface UseProjectsReturn {
-  shouldUpdate: any;
+// Project and Session types
+interface Session {
+  id: string;
+  name?: string;
+  summary?: string;
+  __provider?: string;
+  __projectName?: string;
+  [key: string]: unknown;
 }
+
+interface Project {
+  name: string;
+  displayName?: string;
+  path?: string;
+  fullPath?: string;
+  sessions?: Session[];
+  cursorSessions?: Session[];
+  codexSessions?: Session[];
+  sessionMeta?: Record<string, unknown>;
+  isVirtual?: boolean;
+  [key: string]: unknown;
+}
+
+interface LoadingProgress {
+  phase?: string;
+  [key: string]: unknown;
+}
+
+interface UpdateResult {
+  shouldUpdate: boolean;
+  projects?: Project[];
+}
+
+interface DeleteConfirmation {
+  project: Project;
+  sessionCount: number;
+}
+
+interface PanelData {
+  id: string;
+  project: Project | null;
+  session: Session | null;
+}
+
+type TFunction = (key: string, fallback?: string) => string;
 
 /**
  * Custom hook for managing projects state and operations
  * Handles project loading, refreshing, filtering, and selection logic
  */
 export const useProjects = () => {
-  const [projects, setProjects] = useState<any>([]);
-  const [selectedProject, setSelectedProject] = useState<any>(null);
-  const [isLoadingProjects, setIsLoadingProjects] = useState<any>(true);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const [isLoadingProjects, setIsLoadingProjects] = useState<boolean>(true);
 
   // Use the extracted loading progress hook
   const { loadingProgress, setLoadingProgressWithTimeout } = useLoadingProgress();
 
   // Ref to store current AI Master workspace path for filtering
-  const currentAIMasterPathRef = useRef<any>(null);
+  const currentAIMasterPathRef = useRef<string | null>(null);
 
   // Ref to access current projects without creating callback dependency
   // This prevents infinite loop when updateProjectsFromWebSocket is used in useEffect
-  const projectsRef = useRef<any>(projects);
+  const projectsRef = useRef<Project[]>(projects);
   useEffect(() => {
     projectsRef.current = projects;
   }, [projects]);
@@ -85,7 +127,7 @@ export const useProjects = () => {
       }
 
       // Optimize to preserve object references when data hasn't changed
-      setProjects((prevProjects) => {
+      setProjects((prevProjects: Project[]) => {
         // If no previous projects, just set the new data
         if (prevProjects.length === 0) {
           return data;
@@ -93,7 +135,7 @@ export const useProjects = () => {
 
         // Check if the projects data has actually changed
         const hasChanges =
-          data.some((newProject, index) => {
+          data.some((newProject: Project, index: number) => {
             const prevProject = prevProjects[index];
             if (!prevProject) return true;
 
@@ -139,9 +181,9 @@ export const useProjects = () => {
         }
       }
 
-      setProjects((prevProjects) => {
+      setProjects((prevProjects: Project[]) => {
         const hasChanges =
-          freshProjects.some((newProject, index) => {
+          freshProjects.some((newProject: Project, index: number) => {
             const prevProject = prevProjects[index];
             if (!prevProject) return true;
 
@@ -164,26 +206,36 @@ export const useProjects = () => {
     }
   }, []);
 
-  const deleteProject = useCallback((projectName) => {
-    setProjects((prevProjects) => prevProjects.filter((project) => project.name !== projectName));
+  const deleteProject = useCallback((projectName: string) => {
+    setProjects((prevProjects: Project[]) =>
+      prevProjects.filter((project) => project.name !== projectName)
+    );
   }, []);
 
   const updateProjectsFromWebSocket = useCallback(
-    (updatedProjects, selectedProject, selectedSession, activeSessions) => {
+    (
+      updatedProjects: Project[],
+      selectedProject: Project | null,
+      selectedSession: Session | null,
+      activeSessions: Set<string>
+    ): UpdateResult => {
       // Session Protection: Allow additions but prevent changes during active conversations
       const hasActive = hasActiveSession(selectedSession, activeSessions);
 
       if (hasActive) {
         const currentAIMasterPath = currentAIMasterPathRef.current;
         const projectFilter = createProjectFilter(currentAIMasterPath);
-        const filteredProjects = projectFilter.filterAIMasterProjects(updatedProjects);
+        // Cast updatedProjects to any[] for the projectFilter which has its own Project type
+        const filteredProjects = projectFilter.filterAIMasterProjects(
+          updatedProjects as never[]
+        ) as Project[];
         const currentProjects = projectsRef.current;
 
         const isAdditiveUpdate = isUpdateAdditive(
-          currentProjects,
-          filteredProjects,
-          selectedProject,
-          selectedSession
+          currentProjects as never[],
+          filteredProjects as never[],
+          selectedProject as never,
+          selectedSession as never
         );
 
         if (!isAdditiveUpdate) {
@@ -194,7 +246,9 @@ export const useProjects = () => {
       // Update projects state with filtered data from WebSocket
       const currentAIMasterPath = currentAIMasterPathRef.current;
       const projectFilter = createProjectFilter(currentAIMasterPath);
-      const filteredUpdatedProjects = projectFilter.filterAIMasterProjects(updatedProjects);
+      const filteredUpdatedProjects = projectFilter.filterAIMasterProjects(
+        updatedProjects as never[]
+      ) as Project[];
       setProjects(filteredUpdatedProjects);
 
       return { shouldUpdate: true, projects: filteredUpdatedProjects };
@@ -232,10 +286,10 @@ export const useProjects = () => {
  */
 export const useStarredProjects = () => {
   // Starred projects state - persisted in localStorage
-  const [starredProjects, setStarredProjects] = useState<any>(() => {
+  const [starredProjects, setStarredProjects] = useState<Set<string>>(() => {
     try {
       const saved = localStorage.getItem('starredProjects');
-      return saved ? new Set(JSON.parse(saved)) : new Set();
+      return saved ? new Set(JSON.parse(saved) as string[]) : new Set();
     } catch (error) {
       console.error('Error loading starred projects:', error);
       return new Set();
@@ -243,7 +297,7 @@ export const useStarredProjects = () => {
   });
 
   // Starred projects utility functions
-  const toggleStarProject = (projectName) => {
+  const toggleStarProject = (projectName: string) => {
     const newStarred = new Set(starredProjects);
     if (newStarred.has(projectName)) {
       newStarred.delete(projectName);
@@ -260,7 +314,7 @@ export const useStarredProjects = () => {
     }
   };
 
-  const isProjectStarred = (projectName) => {
+  const isProjectStarred = (projectName: string) => {
     return starredProjects.has(projectName);
   };
 
@@ -277,10 +331,16 @@ export const useStarredProjects = () => {
  */
 export const useProjectCreation = () => {
   const { t } = useTranslation();
-  const [isCreating, setIsCreating] = useState<any>(false);
-  const [cloneProgress, setCloneProgress] = useState<any>('');
+  const [isCreating, setIsCreating] = useState<boolean>(false);
+  const [cloneProgress, setCloneProgress] = useState<string>('');
 
-  const handleNext = (step, setStep, setError, workspaceType, workspacePath) => {
+  const handleNext = (
+    step: number,
+    setStep: Dispatch<SetStateAction<number>>,
+    setError: (err: string | null) => void,
+    workspaceType: string,
+    workspacePath: string
+  ) => {
     setError(null);
 
     if (step === 1) {
@@ -300,7 +360,11 @@ export const useProjectCreation = () => {
     }
   };
 
-  const handleBack = (step, setStep, setError) => {
+  const handleBack = (
+    step: number,
+    setStep: Dispatch<SetStateAction<number>>,
+    setError: (err: string | null) => void
+  ) => {
     setError(null);
     setStep(step - 1);
   };
@@ -315,6 +379,16 @@ export const useProjectCreation = () => {
     onProjectCreated,
     onClose,
     setError,
+  }: {
+    workspaceType: string;
+    workspacePath: string;
+    githubUrl?: string;
+    tokenMode?: string;
+    selectedGithubToken?: string;
+    newGithubToken?: string;
+    onProjectCreated?: (project: Project) => void;
+    onClose: () => void;
+    setError: (err: string | null) => void;
   }) => {
     setIsCreating(true);
     setError(null);
@@ -336,7 +410,7 @@ export const useProjectCreation = () => {
         const token = localStorage.getItem('auth-token');
         const url = `/api/projects/clone-progress?${params}${token ? `&token=${token}` : ''}`;
 
-        await new Promise((resolve, reject) => {
+        await new Promise<void>((resolve, reject) => {
           const eventSource = new EventSource(url);
 
           eventSource.onmessage = (event) => {
@@ -388,7 +462,7 @@ export const useProjectCreation = () => {
       onClose();
     } catch (error) {
       console.error('Error creating workspace:', error);
-      setError(error.message || t('projectWizard.errors.failedToCreate'));
+      setError((error as Error).message || t('projectWizard.errors.failedToCreate'));
     } finally {
       setIsCreating(false);
     }
@@ -422,6 +496,22 @@ export const useProjectManagement = ({
   deleteAllSessionsConfirmation,
   setDeleteAllSessionsConfirmation,
   t,
+}: {
+  selectedProject: Project | null;
+  selectedSession: Session | null;
+  expandedProjects: Set<string>;
+  setExpandedProjects: Dispatch<SetStateAction<Set<string>>>;
+  editingProject: string | null;
+  setEditingProject: Dispatch<SetStateAction<string | null>>;
+  editingName: string;
+  setEditingName: Dispatch<SetStateAction<string>>;
+  deleteConfirmation: DeleteConfirmation | null;
+  setDeleteConfirmation: Dispatch<SetStateAction<DeleteConfirmation | null>>;
+  deletingProjects: Set<string>;
+  setDeletingProjects: Dispatch<SetStateAction<Set<string>>>;
+  deleteAllSessionsConfirmation: DeleteConfirmation | null;
+  setDeleteAllSessionsConfirmation: Dispatch<SetStateAction<DeleteConfirmation | null>>;
+  t: TFunction;
 }) => {
   // Track projects that user manually collapsed - don't auto-expand these
   const manuallyCollapsedRef = useRef<Set<string>>(new Set());
@@ -436,7 +526,7 @@ export const useProjectManagement = ({
       if (manuallyCollapsedRef.current.has(projectName)) {
         return;
       }
-      setExpandedProjects((prev) => {
+      setExpandedProjects((prev: Set<string>) => {
         // Skip update if already expanded
         if (prev.has(projectName)) {
           return prev; // Return same reference to avoid re-render
@@ -447,8 +537,8 @@ export const useProjectManagement = ({
   }, [selectedSession?.id, selectedSession?.__projectName, setExpandedProjects]);
 
   // Toggle project expand/collapse - supports multiple projects expanded
-  const toggleProject = (projectName) => {
-    setExpandedProjects((prev) => {
+  const toggleProject = (projectName: string) => {
+    setExpandedProjects((prev: Set<string>) => {
       const newExpanded = new Set(prev);
       if (newExpanded.has(projectName)) {
         // User is collapsing - remember this preference
@@ -463,9 +553,9 @@ export const useProjectManagement = ({
     });
   };
 
-  const startEditing = (project) => {
+  const startEditing = (project: Project) => {
     setEditingProject(project.name);
-    setEditingName(project.displayName);
+    setEditingName(project.displayName || project.name);
   };
 
   const cancelEditing = () => {
@@ -473,7 +563,7 @@ export const useProjectManagement = ({
     setEditingName('');
   };
 
-  const saveProjectName = async (projectName) => {
+  const saveProjectName = async (projectName: string) => {
     try {
       const response = await api.renameProject(projectName, editingName);
 
@@ -495,19 +585,19 @@ export const useProjectManagement = ({
     setEditingName('');
   };
 
-  const deleteProject = (project, getAllSessions) => {
+  const deleteProject = (project: Project, getAllSessions: (p: Project) => Session[]) => {
     const sessionCount = getAllSessions(project).length;
     setDeleteConfirmation({ project, sessionCount });
   };
 
-  const confirmDeleteProject = async (onProjectDelete) => {
+  const confirmDeleteProject = async (onProjectDelete?: (projectName: string) => void) => {
     if (!deleteConfirmation) return;
 
     const { project, sessionCount } = deleteConfirmation;
     const isEmpty = sessionCount === 0;
 
     setDeleteConfirmation(null);
-    setDeletingProjects((prev) => new Set([...prev, project.name]));
+    setDeletingProjects((prev: Set<string>) => new Set([...prev, project.name]));
 
     try {
       const response = await api.deleteProject(project.name, !isEmpty);
@@ -525,7 +615,7 @@ export const useProjectManagement = ({
       console.error('Error deleting project:', error);
       alert(t('messages.deleteProjectError'));
     } finally {
-      setDeletingProjects((prev) => {
+      setDeletingProjects((prev: Set<string>) => {
         const next = new Set(prev);
         next.delete(project.name);
         return next;
@@ -573,14 +663,14 @@ export const useProjectManagement = ({
  * useProjectSessionSync - Handle external project/session selections from sidebar
  */
 export function useProjectSessionSync(
-  isSplitEnabled,
-  externalProjectSelect,
-  externalSessionSelect,
-  focusedPanelId,
-  panels,
-  setPanels,
-  projects,
-  onExternalSelectHandled
+  isSplitEnabled: boolean,
+  externalProjectSelect: Project | null,
+  externalSessionSelect: Session | null,
+  focusedPanelId: string,
+  panels: PanelData[][],
+  setPanels: Dispatch<SetStateAction<PanelData[][]>>,
+  projects: Project[],
+  onExternalSelectHandled?: () => void
 ) {
   // Handle external project selections from sidebar
   useEffect(() => {
@@ -588,7 +678,7 @@ export function useProjectSessionSync(
 
     if (externalProjectSelect) {
       // Apply project selection to the focused panel
-      setPanels((prev) =>
+      setPanels((prev: PanelData[][]) =>
         prev.map((row) =>
           row.map((p) => {
             if (p.id !== focusedPanelId) return p;
@@ -617,7 +707,7 @@ export function useProjectSessionSync(
         ? projects.find((p) => p.name === sessionProjectName)
         : null;
 
-      setPanels((prev) =>
+      setPanels((prev: PanelData[][]) =>
         prev.map((row) =>
           row.map((p) =>
             p.id === focusedPanelId

@@ -11,13 +11,23 @@ import { useTranslation } from 'react-i18next';
 // useFileContent
 // ============================================================
 
+interface FileWithDiff {
+  diffInfo?: {
+    new_string?: string;
+    old_string?: string;
+  };
+  projectName: string;
+  path: string;
+  name: string;
+}
+
 /**
  * Hook for loading file content
  * Handles both diff content and loading from disk
  */
-export function useFileContent(file, projectPath) {
-  const [content, setContent] = useState<any>('');
-  const [loading, setLoading] = useState<any>(true);
+export function useFileContent(file: FileWithDiff, projectPath: string) {
+  const [content, setContent] = useState<string>('');
+  const [loading, setLoading] = useState<boolean>(true);
 
   // Load file content
   useEffect(() => {
@@ -27,7 +37,11 @@ export function useFileContent(file, projectPath) {
 
         // If we have diffInfo with both old and new content, we can show the diff directly
         // This handles both GitPanel (full content) and ChatInterface (full content from API)
-        if (file.diffInfo && file.diffInfo.new_string !== undefined && file.diffInfo.old_string !== undefined) {
+        if (
+          file.diffInfo &&
+          file.diffInfo.new_string !== undefined &&
+          file.diffInfo.old_string !== undefined
+        ) {
           // Use the new_string as the content to display
           // The unifiedMergeView will compare it against old_string
           setContent(file.diffInfo.new_string);
@@ -44,9 +58,12 @@ export function useFileContent(file, projectPath) {
 
         const data = await response.json();
         setContent(data.content);
-      } catch (error) {
+      } catch (error: unknown) {
         console.error('Error loading file:', error);
-        setContent(`// Error loading file: ${error.message}\n// File: ${file.name}\n// Path: ${file.path}`);
+        const message = error instanceof Error ? error.message : 'Unknown error';
+        setContent(
+          `// Error loading file: ${message}\n// File: ${file.name}\n// Path: ${file.path}`
+        );
       } finally {
         setLoading(false);
       }
@@ -58,7 +75,7 @@ export function useFileContent(file, projectPath) {
   return {
     content,
     setContent,
-    loading
+    loading,
   };
 }
 
@@ -66,11 +83,31 @@ export function useFileContent(file, projectPath) {
 // useFileManagement
 // ============================================================
 
+interface ProjectFile {
+  name: string;
+  type: 'file' | 'directory';
+  path: string;
+  children?: ProjectFile[];
+}
+
+interface FlatFile {
+  name: string;
+  path: string;
+  relativePath: string;
+}
+
+interface Project {
+  name: string;
+}
+
 /**
  * Hook to manage project file operations
  * Handles file list loading and flattening for file mentions
  */
-export function useFileManagement(selectedProject, setFileList) {
+export function useFileManagement(
+  selectedProject: Project | null,
+  setFileList: (files: FlatFile[]) => void
+) {
   // Load file list when project changes
   useEffect(() => {
     if (selectedProject) {
@@ -80,20 +117,20 @@ export function useFileManagement(selectedProject, setFileList) {
 
   const fetchProjectFiles = async () => {
     try {
-      const response = await api.getFiles(selectedProject.name);
+      const response = await api.getFiles(selectedProject!.name);
       if (response.ok) {
         const files = await response.json();
         // Flatten the file tree to get all file paths
         const flatFiles = flattenFileTree(files);
         setFileList(flatFiles);
       }
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Error fetching files:', error);
     }
   };
 
-  const flattenFileTree = (files, basePath = '') => {
-    let result = [];
+  const flattenFileTree = (files: ProjectFile[], basePath = ''): FlatFile[] => {
+    let result: FlatFile[] = [];
     for (const file of files) {
       const fullPath = basePath ? `${basePath}/${file.name}` : file.name;
       if (file.type === 'directory' && file.children) {
@@ -102,7 +139,7 @@ export function useFileManagement(selectedProject, setFileList) {
         result.push({
           name: file.name,
           path: fullPath,
-          relativePath: file.path
+          relativePath: file.path,
         });
       }
     }
@@ -111,7 +148,7 @@ export function useFileManagement(selectedProject, setFileList) {
 
   return {
     fetchProjectFiles,
-    flattenFileTree
+    flattenFileTree,
   };
 }
 
@@ -123,9 +160,9 @@ export function useFileManagement(selectedProject, setFileList) {
  * Hook for file search functionality
  * Handles filtering files based on search query
  */
-export function useFileSearch(files) {
-  const [searchQuery, setSearchQuery] = useState<any>('');
-  const [filteredFiles, setFilteredFiles] = useState<any>([]);
+export function useFileSearch(files: ProjectFile[]) {
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [filteredFiles, setFilteredFiles] = useState<ProjectFile[]>([]);
 
   // Filter files based on search query
   useEffect(() => {
@@ -138,10 +175,10 @@ export function useFileSearch(files) {
   }, [files, searchQuery]);
 
   // Recursively filter files and directories based on search query
-  const filterFiles = (items, query) => {
-    return items.reduce((filtered, item) => {
+  const filterFiles = (items: ProjectFile[], query: string): ProjectFile[] => {
+    return items.reduce((filtered: ProjectFile[], item) => {
       const matchesName = item.name.toLowerCase().includes(query);
-      let filteredChildren = [];
+      let filteredChildren: ProjectFile[] = [];
 
       if (item.type === 'directory' && item.children) {
         filteredChildren = filterFiles(item.children, query);
@@ -153,7 +190,7 @@ export function useFileSearch(files) {
       if (matchesName || filteredChildren.length > 0) {
         filtered.push({
           ...item,
-          children: filteredChildren
+          children: filteredChildren,
         });
       }
 
@@ -162,11 +199,14 @@ export function useFileSearch(files) {
   };
 
   // Auto-expand directories that contain matches
-  const expandMatchingDirectories = (items, setExpandedDirs) => {
-    const expandMatches = (items) => {
-      items.forEach(item => {
+  const expandMatchingDirectories = (
+    items: ProjectFile[],
+    setExpandedDirs: React.Dispatch<React.SetStateAction<Set<string>>>
+  ) => {
+    const expandMatches = (items: ProjectFile[]) => {
+      items.forEach((item) => {
         if (item.type === 'directory' && item.children && item.children.length > 0) {
-          setExpandedDirs(prev => new Set(prev.add(item.path)));
+          setExpandedDirs((prev) => new Set(prev.add(item.path)));
           expandMatches(item.children);
         }
       });
@@ -178,7 +218,7 @@ export function useFileSearch(files) {
     searchQuery,
     setSearchQuery,
     filteredFiles,
-    expandMatchingDirectories
+    expandMatchingDirectories,
   };
 }
 
@@ -190,10 +230,10 @@ export function useFileSearch(files) {
  * Hook for managing file tree data
  * Handles fetching files and managing expanded directory state
  */
-export function useFileTreeData(selectedProject) {
-  const [files, setFiles] = useState<any>([]);
-  const [loading, setLoading] = useState<any>(false);
-  const [expandedDirs, setExpandedDirs] = useState<any>(new Set());
+export function useFileTreeData(selectedProject: Project | null) {
+  const [files, setFiles] = useState<ProjectFile[]>([]);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [expandedDirs, setExpandedDirs] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (selectedProject) {
@@ -204,7 +244,7 @@ export function useFileTreeData(selectedProject) {
   const fetchFiles = async () => {
     setLoading(true);
     try {
-      const response = await api.getFiles(selectedProject.name);
+      const response = await api.getFiles(selectedProject!.name);
 
       if (!response.ok) {
         const errorText = await response.text();
@@ -215,7 +255,7 @@ export function useFileTreeData(selectedProject) {
 
       const data = await response.json();
       setFiles(data);
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Error fetching files:', error);
       setFiles([]);
     } finally {
@@ -223,7 +263,7 @@ export function useFileTreeData(selectedProject) {
     }
   };
 
-  const toggleDirectory = (path) => {
+  const toggleDirectory = (path: string) => {
     const newExpanded = new Set(expandedDirs);
     if (newExpanded.has(path)) {
       newExpanded.delete(path);
@@ -239,7 +279,7 @@ export function useFileTreeData(selectedProject) {
     expandedDirs,
     setExpandedDirs,
     toggleDirectory,
-    fetchFiles
+    fetchFiles,
   };
 }
 
@@ -247,30 +287,32 @@ export function useFileTreeData(selectedProject) {
 // useFileTreeViewMode
 // ============================================================
 
+type ViewMode = 'simple' | 'detailed' | 'compact';
+
 /**
  * Hook for managing file tree view mode
  * Handles view mode preference and localStorage persistence
  */
 export function useFileTreeViewMode() {
-  const [viewMode, setViewMode] = useState<any>('detailed'); // 'simple', 'detailed', 'compact'
+  const [viewMode, setViewMode] = useState<ViewMode>('detailed'); // 'simple', 'detailed', 'compact'
 
   // Load view mode preference from localStorage
   useEffect(() => {
     const savedViewMode = localStorage.getItem('file-tree-view-mode');
     if (savedViewMode && ['simple', 'detailed', 'compact'].includes(savedViewMode)) {
-      setViewMode(savedViewMode);
+      setViewMode(savedViewMode as ViewMode);
     }
   }, []);
 
   // Change view mode and save preference
-  const changeViewMode = (mode) => {
+  const changeViewMode = (mode: ViewMode) => {
     setViewMode(mode);
     localStorage.setItem('file-tree-view-mode', mode);
   };
 
   return {
     viewMode,
-    changeViewMode
+    changeViewMode,
   };
 }
 
@@ -278,41 +320,57 @@ export function useFileTreeViewMode() {
 // useFolderBrowser
 // ============================================================
 
+interface FolderSuggestion {
+  path: string;
+  name: string;
+  isDirectory: boolean;
+}
+
+interface BrowserData {
+  path: string;
+  suggestions: FolderSuggestion[];
+}
+
 /**
  * Hook for folder browser functionality
  * Handles folder navigation and creation in project wizard
  */
 export const useFolderBrowser = () => {
   const { t } = useTranslation();
-  const [showFolderBrowser, setShowFolderBrowser] = useState<any>(false);
-  const [browserCurrentPath, setBrowserCurrentPath] = useState<any>('~');
-  const [browserFolders, setBrowserFolders] = useState<any>([]);
-  const [loadingFolders, setLoadingFolders] = useState<any>(false);
-  const [showHiddenFolders, setShowHiddenFolders] = useState<any>(false);
-  const [showNewFolderInput, setShowNewFolderInput] = useState<any>(false);
-  const [newFolderName, setNewFolderName] = useState<any>('');
-  const [creatingFolder, setCreatingFolder] = useState<any>(false);
+  const [showFolderBrowser, setShowFolderBrowser] = useState<boolean>(false);
+  const [browserCurrentPath, setBrowserCurrentPath] = useState<string>('~');
+  const [browserFolders, setBrowserFolders] = useState<FolderSuggestion[]>([]);
+  const [loadingFolders, setLoadingFolders] = useState<boolean>(false);
+  const [showHiddenFolders, setShowHiddenFolders] = useState<boolean>(false);
+  const [showNewFolderInput, setShowNewFolderInput] = useState<boolean>(false);
+  const [newFolderName, setNewFolderName] = useState<string>('');
+  const [creatingFolder, setCreatingFolder] = useState<boolean>(false);
 
   const openFolderBrowser = async () => {
     setShowFolderBrowser(true);
     await loadBrowserFolders('~');
   };
 
-  const loadBrowserFolders = async (path) => {
+  const loadBrowserFolders = async (path: string) => {
     try {
       setLoadingFolders(true);
       const response = await api.browseFilesystem(path);
-      const data = await response.json();
+      const data: BrowserData = await response.json();
       setBrowserCurrentPath(data.path || path);
       setBrowserFolders(data.suggestions || []);
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Error loading folders:', error);
     } finally {
       setLoadingFolders(false);
     }
   };
 
-  const selectFolder = (folderPath, setWorkspacePath, setStep, advanceToConfirm = false) => {
+  const selectFolder = (
+    folderPath: string,
+    setWorkspacePath: (path: string) => void,
+    setStep: (step: number) => void,
+    advanceToConfirm = false
+  ) => {
     setWorkspacePath(folderPath);
     setShowFolderBrowser(false);
     if (advanceToConfirm) {
@@ -320,11 +378,11 @@ export const useFolderBrowser = () => {
     }
   };
 
-  const navigateToFolder = async (folderPath) => {
+  const navigateToFolder = async (folderPath: string) => {
     await loadBrowserFolders(folderPath);
   };
 
-  const createNewFolder = async (setError) => {
+  const createNewFolder = async (setError: (error: string | null) => void) => {
     if (!newFolderName.trim()) return;
     setCreatingFolder(true);
     setError(null);
@@ -334,14 +392,20 @@ export const useFolderBrowser = () => {
       const response = await api.createFolder(folderPath);
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.error || t('projectWizard.errors.failedToCreateFolder', 'Failed to create folder'));
+        throw new Error(
+          data.error || t('projectWizard.errors.failedToCreateFolder', 'Failed to create folder')
+        );
       }
       setNewFolderName('');
       setShowNewFolderInput(false);
       await loadBrowserFolders(data.path || folderPath);
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Error creating folder:', error);
-      setError(error.message || t('projectWizard.errors.failedToCreateFolder', 'Failed to create folder'));
+      const message =
+        error instanceof Error
+          ? error.message
+          : t('projectWizard.errors.failedToCreateFolder', 'Failed to create folder');
+      setError(message);
     } finally {
       setCreatingFolder(false);
     }
@@ -363,6 +427,6 @@ export const useFolderBrowser = () => {
     openFolderBrowser,
     selectFolder,
     navigateToFolder,
-    createNewFolder
+    createNewFolder,
   };
 };

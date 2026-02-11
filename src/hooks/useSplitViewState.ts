@@ -1,8 +1,34 @@
 import { useState, useRef, useEffect } from 'react';
+import type { Project, Session } from '../types/components';
 
+interface PanelData {
+  id: string;
+  project: Project | null;
+  session: Session | null;
+}
+
+interface SerializedPanel {
+  id: string;
+  projectName: string | null;
+  sessionId: string | null;
+}
+
+interface SavedState {
+  gridRows: number;
+  gridColumns: number;
+  panels: SerializedPanel[][];
+  focusedPanelId: string;
+}
 
 interface UseSplitViewStateReturn {
-  id: any;
+  gridRows: number;
+  gridColumns: number;
+  panels: PanelData[][];
+  focusedPanelId: string;
+  setGridRows: (rows: number | ((prev: number) => number)) => void;
+  setGridColumns: (cols: number | ((prev: number) => number)) => void;
+  setPanels: (panels: PanelData[][] | ((prev: PanelData[][]) => PanelData[][])) => void;
+  setFocusedPanelId: (id: string | ((prev: string) => string)) => void;
 }
 
 const SPLIT_VIEW_STORAGE_KEY = 'split-view-state';
@@ -11,17 +37,17 @@ const SPLIT_VIEW_STORAGE_KEY = 'split-view-state';
  * Custom hook for managing split view state including grid dimensions and panel data
  */
 export function useSplitViewState(
-  selectedProject,
-  selectedSession,
-  projects,
-  isSplitEnabled
+  selectedProject: Project | null,
+  selectedSession: Session | null,
+  projects: Project[],
+  isSplitEnabled: boolean
 ): UseSplitViewStateReturn {
   // Load saved state from localStorage
-  const loadSavedState = () => {
+  const loadSavedState = (): SavedState | null => {
     try {
       const saved = localStorage.getItem(SPLIT_VIEW_STORAGE_KEY);
       if (saved) {
-        return JSON.parse(saved);
+        return JSON.parse(saved) as SavedState;
       }
     } catch (e) {
       console.warn('Failed to load split view state:', e);
@@ -30,22 +56,30 @@ export function useSplitViewState(
   };
 
   // Save state to localStorage
-  const saveState = (rows, cols, panelData, focusedId) => {
+  const saveState = (
+    rows: number,
+    cols: number,
+    panelData: PanelData[][],
+    focusedId: string
+  ): void => {
     try {
       // Only save project name and session id (not full objects)
-      const serializedPanels = panelData.map(row =>
-        row.map(p => ({
+      const serializedPanels: SerializedPanel[][] = panelData.map((row) =>
+        row.map((p) => ({
           id: p.id,
           projectName: p.project?.name || null,
-          sessionId: p.session?.id || null
+          sessionId: p.session?.id || null,
         }))
       );
-      localStorage.setItem(SPLIT_VIEW_STORAGE_KEY, JSON.stringify({
-        gridRows: rows,
-        gridColumns: cols,
-        panels: serializedPanels,
-        focusedPanelId: focusedId
-      }));
+      localStorage.setItem(
+        SPLIT_VIEW_STORAGE_KEY,
+        JSON.stringify({
+          gridRows: rows,
+          gridColumns: cols,
+          panels: serializedPanels,
+          focusedPanelId: focusedId,
+        })
+      );
     } catch (e) {
       console.warn('Failed to save split view state:', e);
     }
@@ -55,24 +89,30 @@ export function useSplitViewState(
   const savedState = loadSavedState();
 
   // Grid dimensions
-  const [gridRows, setGridRows] = useState<any>(() => savedState?.gridRows || 1);
-  const [gridColumns, setGridColumns] = useState<any>(() => savedState?.gridColumns || 1);
+  const [gridRows, setGridRows] = useState<number>(() => savedState?.gridRows || 1);
+  const [gridColumns, setGridColumns] = useState<number>(() => savedState?.gridColumns || 1);
 
   // Panel state: 2D array [row][col] of { id, project, session }
-  const [panels, setPanels] = useState<any>(() => {
+  const [panels, setPanels] = useState<PanelData[][]>(() => {
     if (savedState?.panels && projects.length > 0) {
       // Restore panels with full project/session objects
       return savedState.panels.map((row, r) =>
         row.map((p, c) => {
-          const project = p.projectName ? projects.find(proj => proj.name === p.projectName) : null;
-          const session = project && p.sessionId
-            ? [...(project.sessions || []), ...(project.cursorSessions || []), ...(project.codexSessions || [])]
-                .find(s => s.id === p.sessionId)
+          const project = p.projectName
+            ? projects.find((proj) => proj.name === p.projectName)
             : null;
+          const session =
+            project && p.sessionId
+              ? [
+                  ...(project.sessions || []),
+                  ...(project.cursorSessions || []),
+                  ...(project.codexSessions || []),
+                ].find((s) => s.id === p.sessionId)
+              : null;
           return {
             id: p.id || `panel-${r}-${c}`,
             project: project || null,
-            session: session || null
+            session: session || null,
           };
         })
       );
@@ -81,33 +121,43 @@ export function useSplitViewState(
   });
 
   // Focused panel tracking: which panel should receive sidebar selections
-  const [focusedPanelId, setFocusedPanelId] = useState<any>(() => savedState?.focusedPanelId || 'panel-0-0');
+  const [focusedPanelId, setFocusedPanelId] = useState<string>(
+    () => savedState?.focusedPanelId || 'panel-0-0'
+  );
 
   // Track previous isSplitEnabled to detect when split view is just enabled
-  const prevSplitEnabledRef = useRef<any>(isSplitEnabled);
+  const prevSplitEnabledRef = useRef<boolean>(isSplitEnabled);
 
   // Restore panels when projects are loaded (for initial page load)
-  const hasRestoredRef = useRef<any>(false);
+  const hasRestoredRef = useRef<boolean>(false);
   useEffect(() => {
     if (hasRestoredRef.current || projects.length === 0) return;
 
     const saved = loadSavedState();
     if (saved?.panels) {
       hasRestoredRef.current = true;
-      setPanels(saved.panels.map((row, r) =>
-        row.map((p, c) => {
-          const project = p.projectName ? projects.find(proj => proj.name === p.projectName) : null;
-          const session = project && p.sessionId
-            ? [...(project.sessions || []), ...(project.cursorSessions || []), ...(project.codexSessions || [])]
-                .find(s => s.id === p.sessionId)
-            : null;
-          return {
-            id: p.id || `panel-${r}-${c}`,
-            project: project || null,
-            session: session || null
-          };
-        })
-      ));
+      setPanels(
+        saved.panels.map((row, r) =>
+          row.map((p, c) => {
+            const project = p.projectName
+              ? projects.find((proj) => proj.name === p.projectName)
+              : null;
+            const session =
+              project && p.sessionId
+                ? [
+                    ...(project.sessions || []),
+                    ...(project.cursorSessions || []),
+                    ...(project.codexSessions || []),
+                  ].find((s) => s.id === p.sessionId)
+                : null;
+            return {
+              id: p.id || `panel-${r}-${c}`,
+              project: project || null,
+              session: session || null,
+            };
+          })
+        )
+      );
     }
   }, [projects]);
 
@@ -135,20 +185,28 @@ export function useSplitViewState(
         }
         // Restore panels with project/session objects
         if (projects.length > 0) {
-          setPanels(saved.panels.map((row, r) =>
-            row.map((p, c) => {
-              const project = p.projectName ? projects.find(proj => proj.name === p.projectName) : null;
-              const session = project && p.sessionId
-                ? [...(project.sessions || []), ...(project.cursorSessions || []), ...(project.codexSessions || [])]
-                    .find(s => s.id === p.sessionId)
-                : null;
-              return {
-                id: p.id || `panel-${r}-${c}`,
-                project: project || null,
-                session: session || null
-              };
-            })
-          ));
+          setPanels(
+            saved.panels.map((row, r) =>
+              row.map((p, c) => {
+                const project = p.projectName
+                  ? projects.find((proj) => proj.name === p.projectName)
+                  : null;
+                const session =
+                  project && p.sessionId
+                    ? [
+                        ...(project.sessions || []),
+                        ...(project.cursorSessions || []),
+                        ...(project.codexSessions || []),
+                      ].find((s) => s.id === p.sessionId)
+                    : null;
+                return {
+                  id: p.id || `panel-${r}-${c}`,
+                  project: project || null,
+                  session: session || null,
+                };
+              })
+            )
+          );
         }
       } else {
         // No saved state - use current selection
@@ -161,10 +219,10 @@ export function useSplitViewState(
 
   // Sync grid dimensions with panels array
   useEffect(() => {
-    setPanels(prev => {
-      const newPanels = [];
+    setPanels((prev) => {
+      const newPanels: PanelData[][] = [];
       for (let r = 0; r < gridRows; r++) {
-        const row = [];
+        const row: PanelData[] = [];
         for (let c = 0; c < gridColumns; c++) {
           // Reuse existing panel if available, otherwise create new
           if (prev[r] && prev[r][c]) {
@@ -187,6 +245,6 @@ export function useSplitViewState(
     setGridRows,
     setGridColumns,
     setPanels,
-    setFocusedPanelId
+    setFocusedPanelId,
   };
 }

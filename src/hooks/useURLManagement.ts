@@ -100,7 +100,7 @@ export function useURLManagement({
             return;
           }
           // Also check Cursor sessions
-          const cSession = project.cursorSessions?.find((s) => s.id === sessionId);
+          const cSession = project.cursorSessions?.find((s: any) => s.id === sessionId);
           if (cSession) {
             setSelectedProject(project);
             setSelectedSession({ ...cSession, __provider: 'cursor', __projectName: project.name });

@@ -6,7 +6,7 @@ interface UseMarkdownRendererReturn {
 
 export function useMarkdownRenderer(): UseMarkdownRendererReturn {
   // Simple markdown to HTML converter for preview
-  const renderMarkdown = useCallback((markdown) => {
+  const renderMarkdown = useCallback((markdown: string): string => {
     return markdown
       .replace(/^### (.*$)/gim, '<h3>$1</h3>')
       .replace(/^## (.*$)/gim, '<h2>$1</h2>')

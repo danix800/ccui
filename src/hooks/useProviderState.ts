@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from 'react';
 import { authenticatedFetch } from '../utils/api';
 import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS } from '../../shared/modelConstants';
 
-
 interface UseProviderStateReturn {
   provider: any;
   cursorModel: any;
@@ -18,7 +17,10 @@ interface UseProviderStateReturn {
  * Hook to manage AI provider state and model selection
  * Handles provider switching, model persistence, and Cursor configuration loading
  */
-export function useProviderState(selectedSession, setPendingPermissionRequests): UseProviderStateReturn {
+export function useProviderState(
+  selectedSession: any,
+  setPendingPermissionRequests: (requests: any[]) => void
+): UseProviderStateReturn {
   const [provider, setProvider] = useState<any>(() => {
     return localStorage.getItem('selected-provider') || 'claude';
   });
@@ -61,38 +63,38 @@ export function useProviderState(selectedSession, setPendingPermissionRequests):
   useEffect(() => {
     if (provider === 'cursor') {
       authenticatedFetch('/api/cursor/config')
-      .then(res => res.json())
-      .then(data => {
-        if (data.success && data.config?.model?.modelId) {
-          // Use the model from config directly
-          const modelId = data.config.model.modelId;
-          if (!localStorage.getItem('cursor-model')) {
-            setCursorModel(modelId);
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.success && data.config?.model?.modelId) {
+            // Use the model from config directly
+            const modelId = data.config.model.modelId;
+            if (!localStorage.getItem('cursor-model')) {
+              setCursorModel(modelId);
+            }
           }
-        }
-      })
-      .catch(err => console.error('Error loading Cursor config:', err));
+        })
+        .catch((err) => console.error('Error loading Cursor config:', err));
     }
   }, [provider]);
 
   // Helper function to update provider state
-  const updateProvider = (newProvider) => {
+  const updateProvider = (newProvider: any): void => {
     setProvider(newProvider);
     localStorage.setItem('selected-provider', newProvider);
   };
 
   // Helper function to update model states with persistence
-  const updateClaudeModel = (newModel) => {
+  const updateClaudeModel = (newModel: any): void => {
     setClaudeModel(newModel);
     localStorage.setItem('claude-model', newModel);
   };
 
-  const updateCursorModel = (newModel) => {
+  const updateCursorModel = (newModel: any): void => {
     setCursorModel(newModel);
     localStorage.setItem('cursor-model', newModel);
   };
 
-  const updateCodexModel = (newModel) => {
+  const updateCodexModel = (newModel: any): void => {
     setCodexModel(newModel);
     localStorage.setItem('codex-model', newModel);
   };
@@ -105,6 +107,6 @@ export function useProviderState(selectedSession, setPendingPermissionRequests):
     setProvider: updateProvider,
     setCursorModel: updateCursorModel,
     setClaudeModel: updateClaudeModel,
-    setCodexModel: updateCodexModel
+    setCodexModel: updateCodexModel,
   };
 }

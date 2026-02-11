@@ -229,7 +229,9 @@ export function useTerminal({
     const resizeObserver = new ResizeObserver(() => {
       if (fitAddon.current && terminal.current) {
         setTimeout(() => {
-          fitAddon.current.fit();
+          if (fitAddon.current) {
+            fitAddon.current.fit();
+          }
         }, 50);
       }
     });

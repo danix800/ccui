@@ -9,6 +9,8 @@ interface GitStatus {
   staged?: string[];
   ahead?: number;
   behind?: number;
+  error?: string;
+  details?: string;
 }
 
 interface GitDiff {
@@ -21,9 +23,15 @@ interface RemoteStatus {
   upToDate?: boolean;
 }
 
+interface Branch {
+  name: string;
+  current: boolean;
+  remote?: string;
+}
+
 interface GitOperations {
   fetchGitStatus: () => Promise<GitStatus | null>;
-  fetchBranches: () => Promise<string[]>;
+  fetchBranches: () => Promise<Branch[]>;
   fetchRemoteStatus: () => Promise<RemoteStatus | null>;
   fetchFileDiff: (filePath: string) => Promise<string | null>;
 }
@@ -74,7 +82,7 @@ export function useGitStatus(
     const [status, branchList, remoteInfo] = await Promise.all([
       gitOps.fetchGitStatus(),
       gitOps.fetchBranches(),
-      gitOps.fetchRemoteStatus()
+      gitOps.fetchRemoteStatus(),
     ]);
 
     if (status) {
@@ -88,7 +96,7 @@ export function useGitStatus(
         ...(status.modified || []),
         ...(status.added || []),
         ...(status.deleted || []),
-        ...(status.untracked || [])
+        ...(status.untracked || []),
       ]);
       setSelectedFiles(allFiles);
 
@@ -99,7 +107,9 @@ export function useGitStatus(
       }
     }
 
-    setBranches(branchList);
+    // Map Branch[] to string[] (just branch names)
+    const branchNames = branchList.map((b: Branch) => b.name);
+    setBranches(branchNames);
     setRemoteStatus(remoteInfo);
   };
 
@@ -113,16 +123,16 @@ export function useGitStatus(
   const fetchDiffForFile = async (filePath: string): Promise<void> => {
     const diff = await gitOps.fetchFileDiff(filePath);
     if (diff) {
-      setGitDiff(prev => ({
+      setGitDiff((prev) => ({
         ...prev,
-        [filePath]: diff
+        [filePath]: diff,
       }));
     }
   };
 
   // File selection operations
   const toggleFileSelected = (filePath: string): void => {
-    setSelectedFiles(prev => {
+    setSelectedFiles((prev) => {
       const newSet = new Set(prev);
       if (newSet.has(filePath)) {
         newSet.delete(filePath);
@@ -139,7 +149,7 @@ export function useGitStatus(
       ...(gitStatus?.modified || []),
       ...(gitStatus?.added || []),
       ...(gitStatus?.deleted || []),
-      ...(gitStatus?.untracked || [])
+      ...(gitStatus?.untracked || []),
     ]);
     setSelectedFiles(allFiles);
   };
@@ -150,7 +160,7 @@ export function useGitStatus(
 
   // File expansion operations
   const toggleFileExpanded = (filePath: string): void => {
-    setExpandedFiles(prev => {
+    setExpandedFiles((prev) => {
       const newSet = new Set(prev);
       if (newSet.has(filePath)) {
         newSet.delete(filePath);
@@ -164,7 +174,7 @@ export function useGitStatus(
   // File operations handlers that update local state
   const handleFileOperationSuccess = (filePath: string): void => {
     // Remove from selected files and refresh status
-    setSelectedFiles(prev => {
+    setSelectedFiles((prev) => {
       const newSet = new Set(prev);
       newSet.delete(filePath);
       return newSet;
@@ -194,6 +204,6 @@ export function useGitStatus(
     // Setters (for cases where direct state updates are needed)
     setCurrentBranch,
     setSelectedFiles,
-    setGitStatus
+    setGitStatus,
   };
 }
