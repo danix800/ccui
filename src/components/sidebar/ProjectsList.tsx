@@ -3,69 +3,74 @@ import { ScrollArea } from '../ui/scroll-area';
 import ProjectItem from '../sidebar/ProjectItem';
 import LoadingState from '../sidebar/LoadingState';
 import EmptyStates from '../sidebar/EmptyStates';
-import type { Project, Session } from '../types/domain';
+import type { Project, Session, LoadingProgress } from '../../types/components';
 
 interface ProjectsListProps {
-  activeSessions?: any[];
-  currentTime?: any;
-  deletingProjects?: any[];
-  editingName?: any;
-  editingProject?: any;
-  editingSession?: any;
-  editingSessionName?: any;
-  expandedProjects?: any[];
-  filteredProjects?: any[];
-  getAllSessions?: any[];
-  handleTouchClick?: any;
-  initialSessionsLoaded?: any;
+  activeSessions?: string[];
+  currentTime?: Date | number;
+  deletingProjects?: string[];
+  editingName?: string | null;
+  editingProject?: string | null;
+  editingSession?: string | null;
+  editingSessionName?: string;
+  expandedProjects?: string[];
+  filteredProjects?: Project[];
+  getAllSessions: (projectName: string) => Session[];
+  handleTouchClick?: (handler: () => void) => (e: any) => void;
+  initialSessionsLoaded?: Record<string, boolean>;
   isLoading?: boolean;
   isMobile?: boolean;
-  isProjectStarred?: boolean;
-  loadMoreSessions?: any[];
-  loadingProgress?: any[];
-  loadingSessions?: any[];
-  mcpServerStatus?: any[];
-  onCancelEditing?: () => void;
-  onCancelEditingSession?: () => void;
-  onContextMenu?: () => void;
-  onDeleteProject?: () => void;
-  onEditingNameChange?: () => void;
-  onEditingSessionNameChange?: () => void;
-  onNewSession?: () => void;
-  onProjectSelect?: () => void;
-  onSaveProjectName?: () => void;
-  onSessionClick?: () => void;
-  onStartEditing?: () => void;
-  onStartEditingSession?: () => void;
-  onToggleProject?: () => void;
-  onToggleStarProject?: () => void;
-  onUpdateSessionSummary?: () => void;
+  isProjectStarred?: (projectId: string) => boolean;
+  loadMoreSessions: (projectName: string) => void;
+  loadingProgress?: LoadingProgress;
+  loadingSessions?: Record<string, boolean>;
+  mcpServerStatus?: Record<string, boolean>;
+  onCancelEditing: () => void;
+  onCancelEditingSession: () => void;
+  onContextMenu: (projectName: string, e: React.MouseEvent) => void;
+  onDeleteProject: (projectName: string) => void;
+  onEditingNameChange: (name: string) => void;
+  onEditingSessionNameChange: (name: string) => void;
+  onNewSession: (projectName: string) => void;
+  onProjectSelect: (project: Project) => void;
+  onSaveProjectName: (projectName: string, newName: string) => void;
+  onSessionClick: (session: Session, projectName: string) => void;
+  onStartEditing: (projectName: string) => void;
+  onStartEditingSession: (session: Session) => void;
+  onToggleProject: (projectName: string) => void;
+  onToggleStarProject?: (projectName: string) => void;
+  onUpdateSessionSummary: (projectName: string, sessionId: string, newSummary: string) => void;
   projects?: Project[];
-  selectedProject?: any;
-  selectedSession?: any;
-  showDeleteSessionConfirmation?: boolean;
-  starredProjects?: any[];
-  t?: any;
-  tasksEnabled?: any;
+  selectedProject?: Project | null;
+  selectedSession?: Session | null;
+  showDeleteSessionConfirmation: (
+    projectName: string,
+    sessionId: string,
+    sessionTitle: string,
+    provider: string
+  ) => void;
+  starredProjects?: string[];
+  t: any;
+  tasksEnabled: boolean;
 }
 
-const ProjectsList: React.FC<ProjectsListProps> = ({ 
+const ProjectsList: React.FC<ProjectsListProps> = ({
   isLoading,
   loadingProgress,
-  projects,
-  filteredProjects,
-  expandedProjects,
+  projects = [],
+  filteredProjects = [],
+  expandedProjects = [],
   selectedProject,
-  starredProjects,
-  deletingProjects,
+  starredProjects = [],
+  deletingProjects = [],
   editingProject,
   editingName,
   editingSession,
   editingSessionName,
-  activeSessions,
+  activeSessions = [],
   selectedSession,
   tasksEnabled,
-  mcpServerStatus,
+  mcpServerStatus = {},
   currentTime,
   getAllSessions,
   onToggleProject,
@@ -80,9 +85,9 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
   onContextMenu,
   handleTouchClick,
   onNewSession,
-  loadingSessions,
+  loadingSessions = {},
   showDeleteSessionConfirmation,
-  initialSessionsLoaded,
+  initialSessionsLoaded = {},
   loadMoreSessions,
   onEditingSessionNameChange,
   onUpdateSessionSummary,
@@ -90,10 +95,13 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
   onCancelEditingSession,
   isMobile,
   isProjectStarred,
-  t
- }: ProjectsListProps)  => {
+  t,
+}) => {
   return (
-    <ScrollArea data-testid="projects-list" className="flex-1 md:px-2 md:py-3 overflow-y-auto overscroll-contain">
+    <ScrollArea
+      data-testid="projects-list"
+      className="flex-1 md:px-2 md:py-3 overflow-y-auto overscroll-contain"
+    >
       <div className="md:space-y-1 pb-safe-area-inset-bottom">
         {isLoading ? (
           <LoadingState loadingProgress={loadingProgress} />
@@ -102,24 +110,31 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
         ) : filteredProjects.length === 0 ? (
           <EmptyStates type="no-matching" />
         ) : (
-          filteredProjects.map((project) => {
-            const isExpanded = expandedProjects.has(project.name);
+          filteredProjects.map((project: Project) => {
+            const isExpanded =
+              expandedProjects instanceof Set
+                ? expandedProjects.has(project.name)
+                : Array.isArray(expandedProjects) && expandedProjects.includes(project.name);
             // Project is "selected" if:
             // 1. The current session belongs to it, OR
             // 2. No session is selected but this project is selected (new session mode)
-            const isSelected = selectedSession?.__projectName === project.name
-              || (!selectedSession && selectedProject?.name === project.name);
-            const isStarred = isProjectStarred(project.name);
-            const isDeleting = deletingProjects.has(project.name);
+            const isSelected =
+              selectedSession?.__projectName === project.name ||
+              (!selectedSession && selectedProject?.name === project.name);
+            const isStarred = isProjectStarred ? isProjectStarred(project.name) : false;
+            const isDeleting =
+              deletingProjects instanceof Set
+                ? deletingProjects.has(project.name)
+                : Array.isArray(deletingProjects) && deletingProjects.includes(project.name);
 
             return (
               <ProjectItem
                 key={project.name}
                 project={project}
-                isExpanded={isExpanded}
+                isExpanded={!!isExpanded}
                 isSelected={isSelected}
                 isStarred={isStarred}
-                isDeleting={isDeleting}
+                isDeleting={!!isDeleting}
                 editingProject={editingProject}
                 editingName={editingName}
                 editingSession={editingSession}
@@ -142,9 +157,9 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
                 onContextMenu={onContextMenu}
                 handleTouchClick={handleTouchClick}
                 onNewSession={onNewSession}
-                loadingSessions={loadingSessions}
+                loadingSessions={loadingSessions || {}}
                 showDeleteSessionConfirmation={showDeleteSessionConfirmation}
-                initialSessionsLoaded={initialSessionsLoaded}
+                initialSessionsLoaded={initialSessionsLoaded || {}}
                 loadMoreSessions={loadMoreSessions}
                 onEditingSessionNameChange={onEditingSessionNameChange}
                 onUpdateSessionSummary={onUpdateSessionSummary}

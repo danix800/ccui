@@ -1,27 +1,33 @@
 import React from 'react';
 import { CheckCircle, Settings, X, AlertCircle } from 'lucide-react';
 import { cn } from '../../../lib/utils';
-import type { Task } from '../../../types/domain';
+import type { Task } from '../../../types/components';
 
 interface TaskIndicatorProps {
   className?: string;
   showLabel?: boolean;
-  size?: number;
-  status?: any[];
+  size?: 'xs' | 'sm' | 'md' | 'lg';
+  status?:
+    | 'fully-configured'
+    | 'taskmaster-only'
+    | 'mcp-only'
+    | 'not-configured'
+    | 'error'
+    | string;
 }
 
 /**
  * TaskIndicator Component
- * 
+ *
  * Displays TaskMaster status for projects in the sidebar with appropriate
  * icons and colors based on the project's TaskMaster configuration state.
  */
-const TaskIndicator: React.FC<TaskIndicatorProps> = ({  
-  status = 'not-configured', 
+const TaskIndicator: React.FC<TaskIndicatorProps> = ({
+  status = 'not-configured',
   size = 'sm',
   className = '',
-  showLabel = false 
- }: TaskIndicatorProps) => {
+  showLabel = false,
+}: TaskIndicatorProps) => {
   const getIndicatorConfig = () => {
     switch (status) {
       case 'fully-configured':
@@ -30,27 +36,27 @@ const TaskIndicator: React.FC<TaskIndicatorProps> = ({
           color: 'text-green-500 dark:text-green-400',
           bgColor: 'bg-green-50 dark:bg-green-950',
           label: 'TaskMaster Ready',
-          title: 'TaskMaster fully configured with MCP server'
+          title: 'TaskMaster fully configured with MCP server',
         };
-      
+
       case 'taskmaster-only':
         return {
           icon: Settings,
           color: 'text-blue-500 dark:text-blue-400',
           bgColor: 'bg-blue-50 dark:bg-blue-950',
           label: 'TaskMaster Init',
-          title: 'TaskMaster initialized, MCP server needs setup'
+          title: 'TaskMaster initialized, MCP server needs setup',
         };
-        
+
       case 'mcp-only':
         return {
           icon: AlertCircle,
           color: 'text-amber-500 dark:text-amber-400',
           bgColor: 'bg-amber-50 dark:bg-amber-950',
           label: 'MCP Ready',
-          title: 'MCP server configured, TaskMaster needs initialization'
+          title: 'MCP server configured, TaskMaster needs initialization',
         };
-      
+
       case 'not-configured':
       case 'error':
       default:
@@ -59,31 +65,31 @@ const TaskIndicator: React.FC<TaskIndicatorProps> = ({
           color: 'text-gray-400 dark:text-gray-500',
           bgColor: 'bg-gray-50 dark:bg-gray-900',
           label: 'No TaskMaster',
-          title: 'TaskMaster not configured'
+          title: 'TaskMaster not configured',
         };
     }
   };
 
   const config = getIndicatorConfig();
   const Icon = config.icon;
-  
+
   const sizeClasses = {
     xs: 'w-3 h-3',
-    sm: 'w-4 h-4', 
+    sm: 'w-4 h-4',
     md: 'w-5 h-5',
-    lg: 'w-6 h-6'
+    lg: 'w-6 h-6',
   };
 
   const paddingClasses = {
     xs: 'p-0.5',
     sm: 'p-1',
-    md: 'p-1.5', 
-    lg: 'p-2'
+    md: 'p-1.5',
+    lg: 'p-2',
   };
 
   if (showLabel) {
     return (
-      <div 
+      <div
         className={cn(
           'inline-flex items-center gap-1.5 text-xs rounded-md px-2 py-1 transition-colors',
           config.bgColor,

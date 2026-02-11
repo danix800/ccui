@@ -18,7 +18,7 @@
  * Handles both existing sessions (with real IDs) and new sessions (with temporary IDs).
  */
 
-import React, { useEffect, useCallback } from 'react';
+import React from 'react';
 import { BrowserRouter as Router, Routes, Route, useNavigate } from 'react-router-dom';
 import Sidebar from './components/Sidebar';
 import MainContent from './components/MainContent';
@@ -29,7 +29,7 @@ import QuickSettingsPanel from './features/settings/components/QuickSettingsPane
 import GlobalSearch from './components/GlobalSearch';
 import CollapsedSidebar from './components/CollapsedSidebar';
 import { VersionUpgradeModal } from './components/VersionUpgradeModal';
-import type { Message, Project, Session } from 'types/domain';
+import type { Project } from 'types/domain';
 
 // Global interface extensions
 declare global {
@@ -47,7 +47,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import useDocumentTitle, {
   useVersionCheck,
   useBrowserNotification,
-  useDeviceDetection
+  useDeviceDetection,
 } from './hooks/useAppUtilities';
 import { useProjects } from './hooks/useProjects';
 import { useSessions, useSessionStatusPolling } from './features/chat/hooks/useSessions';
@@ -59,17 +59,17 @@ import { useAppUIState } from './hooks/useAppUIState';
 import { useSessionHandlers } from './features/chat/hooks/useSessionHandlers';
 import { useMainContentProps } from './hooks/useMainContentProps';
 import { useQuickSettingsPanelProps } from './features/settings/hooks/useQuickSettingsPanelProps';
-import { api } from './utils/api';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import i18n from './i18n/config.js';
-
 
 // Main App component with routing
 function AppContent(): JSX.Element {
   const navigate = useNavigate();
-  const { t } = useTranslation('common');
 
-  const { updateAvailable, latestVersion, currentVersion, releaseInfo } = useVersionCheck('siteboon', 'claudecodeui');
+  const { updateAvailable, latestVersion, currentVersion, releaseInfo } = useVersionCheck(
+    'siteboon',
+    'claudecodeui'
+  );
 
   // Device detection
   const { isMobile, isPWA } = useDeviceDetection();
@@ -88,7 +88,7 @@ function AppContent(): JSX.Element {
     setExternalProjectSelect,
     externalSessionSelect,
     setExternalSessionSelect,
-    clearExternalSelection
+    clearExternalSelection,
   } = useAppUIState();
 
   // Use extracted hooks
@@ -100,7 +100,7 @@ function AppContent(): JSX.Element {
     loadingProgress,
     updateProjectsFromWebSocket,
     deleteProject: handleProjectDelete,
-    refreshProjects: handleSidebarRefresh
+    refreshProjects: handleSidebarRefresh,
   } = useProjects();
 
   const {
@@ -118,7 +118,12 @@ function AppContent(): JSX.Element {
     markSessionAsProcessing,
     markSessionAsNotProcessing,
     replaceTemporarySession,
-    updateSelectedSessionFromProject
+    updateSelectedSessionFromProject,
+    additionalSessions,
+    loadingSessions,
+    initialSessionsLoaded,
+    currentTime,
+    loadMoreSessions,
   } = useSessions(projects, selectedProject);
 
   const {
@@ -154,7 +159,7 @@ function AppContent(): JSX.Element {
     handleResizeStart,
     handleResizeMove,
     handleResizeEnd,
-    handleResizeDoubleClick
+    handleResizeDoubleClick,
   } = useSettings();
 
   const { ws, sendMessage, messages } = useWebSocketContext();
@@ -165,7 +170,8 @@ function AppContent(): JSX.Element {
     setSelectedProject,
     setSelectedSession,
     selectedSession,
-    setActiveTab
+    setActiveTab,
+    additionalSessions,
   });
 
   // Session status polling
@@ -175,25 +181,21 @@ function AppContent(): JSX.Element {
   useGlobalKeyboardShortcuts({ setShowGlobalSearch });
 
   // Session handlers
-  const {
-    handleProjectSelect,
-    handleSessionSelect,
-    handleNewSession,
-    handleSessionDeleteWrapper
-  } = useSessionHandlers({
-    isSplitEnabled,
-    activeTab,
-    isMobile,
-    setExternalProjectSelect,
-    setExternalSessionSelect,
-    setSelectedProject,
-    setSelectedSession,
-    setSidebarOpen,
-    setActiveTab,
-    baseHandleSessionSelect,
-    baseHandleNewSession,
-    handleSessionDelete
-  });
+  const { handleProjectSelect, handleSessionSelect, handleNewSession, handleSessionDeleteWrapper } =
+    useSessionHandlers({
+      isSplitEnabled,
+      activeTab,
+      isMobile,
+      setExternalProjectSelect,
+      setExternalSessionSelect,
+      setSelectedProject,
+      setSelectedSession,
+      setSidebarOpen,
+      setActiveTab,
+      baseHandleSessionSelect,
+      baseHandleNewSession,
+      handleSessionDelete,
+    });
 
   // MainContent props organization
   const { mainContentProps } = useMainContentProps({
@@ -227,7 +229,7 @@ function AppContent(): JSX.Element {
     setIsSplitEnabled,
     externalProjectSelect,
     externalSessionSelect,
-    clearExternalSelection
+    clearExternalSelection,
   });
 
   // Use the WebSocket hook for handling messages
@@ -252,26 +254,7 @@ function AppContent(): JSX.Element {
     enabled: enableNotifications,
   });
 
-  // QuickSettingsPanel props organization (must be after useBrowserNotification)
-  const { quickSettingsPanelProps } = useQuickSettingsPanelProps({
-    showQuickSettings,
-    setShowQuickSettings,
-    autoExpandTools,
-    setAutoExpandTools,
-    showRawParameters,
-    setShowRawParameters,
-    showThinking,
-    setShowThinking,
-    autoScrollToBottom,
-    setAutoScrollToBottom,
-    sendByCtrlEnter,
-    setSendByCtrlEnter,
-    enableNotifications,
-    setEnableNotifications,
-    notificationPermission,
-    requestPermission,
-    isMobile
-  });
+  // MainContent props organization
 
   return (
     <div className="fixed inset-0 flex bg-background">
@@ -292,11 +275,15 @@ function AppContent(): JSX.Element {
                   selectedSession={selectedSession}
                   onProjectSelect={handleProjectSelect}
                   onSessionSelect={handleSessionSelect}
-                  onNewSession={handleNewSession}
+                  onNewSession={(projectName: string) => {
+                    const project = projects.find((p: Project) => p.name === projectName);
+                    if (project)
+                      baseHandleNewSession(project, setActiveTab, isMobile, setSidebarOpen);
+                  }}
                   onSessionDelete={handleSessionDeleteWrapper}
                   onProjectDelete={handleProjectDelete}
                   isLoading={isLoadingProjects}
-                  loadingProgress={loadingProgress || wsLoadingProgress}
+                  loadingProgress={loadingProgress || wsLoadingProgress || undefined}
                   onRefresh={handleSidebarRefresh}
                   onShowSettings={() => setShowSettings(true)}
                   updateAvailable={updateAvailable}
@@ -308,6 +295,11 @@ function AppContent(): JSX.Element {
                   isMobile={isMobile}
                   onToggleSidebar={() => setSidebarVisible(false)}
                   activeSessions={sessionStatuses}
+                  additionalSessions={additionalSessions}
+                  loadingSessions={loadingSessions}
+                  initialSessionsLoaded={initialSessionsLoaded}
+                  currentTime={currentTime}
+                  loadMoreSessions={loadMoreSessions}
                 />
               ) : (
                 <CollapsedSidebar
@@ -317,21 +309,21 @@ function AppContent(): JSX.Element {
                   onShowVersionModal={() => setShowVersionModal(true)}
                 />
               )}
+            </div>
           </div>
-        </div>
-        {/* Sidebar Resize Handle */}
-        {sidebarVisible && (
-          <div
-            className={`h-full w-1 cursor-col-resize flex-shrink-0 group ${
-              isResizing ? 'bg-primary' : 'hover:bg-primary/50'
-            }`}
-            onMouseDown={handleResizeStart}
-            onDoubleClick={handleResizeDoubleClick}
-            title="拖动调整宽度，双击重置"
-          >
-            <div className={`h-full w-full ${isResizing ? '' : 'group-hover:bg-primary/30'}`} />
-          </div>
-        )}
+          {/* Sidebar Resize Handle */}
+          {sidebarVisible && (
+            <div
+              className={`h-full w-1 cursor-col-resize flex-shrink-0 group ${
+                isResizing ? 'bg-primary' : 'hover:bg-primary/50'
+              }`}
+              onMouseDown={handleResizeStart}
+              onDoubleClick={handleResizeDoubleClick}
+              title="拖动调整宽度，双击重置"
+            >
+              <div className={`h-full w-full ${isResizing ? '' : 'group-hover:bg-primary/30'}`} />
+            </div>
+          )}
         </>
       )}
 
@@ -345,12 +337,14 @@ function AppContent(): JSX.Element {
           selectedSession={selectedSession}
           handleProjectSelect={handleProjectSelect}
           handleSessionSelect={handleSessionSelect}
-          handleNewSession={handleNewSession}
+          handleNewSession={(projectName: string) => {
+            const project = projects.find((p: Project) => p.name === projectName);
+            if (project) baseHandleNewSession(project, setActiveTab, isMobile, setSidebarOpen);
+          }}
           handleSessionDeleteWrapper={handleSessionDeleteWrapper}
           handleProjectDelete={handleProjectDelete}
           isLoadingProjects={isLoadingProjects}
-          loadingProgress={loadingProgress}
-          wsLoadingProgress={wsLoadingProgress}
+          loadingProgress={loadingProgress || wsLoadingProgress || undefined}
           handleSidebarRefresh={handleSidebarRefresh}
           setShowSettings={setShowSettings}
           updateAvailable={updateAvailable}
@@ -362,11 +356,18 @@ function AppContent(): JSX.Element {
           isMobile={isMobile}
           setSidebarVisible={setSidebarVisible}
           activeSessions={sessionStatuses}
+          additionalSessions={additionalSessions}
+          loadingSessions={loadingSessions}
+          initialSessionsLoaded={initialSessionsLoaded}
+          currentTime={currentTime}
+          loadMoreSessions={loadMoreSessions}
         />
       )}
 
       {/* Main Content Area - Flexible */}
-      <div className={`flex-1 flex flex-col min-w-0 ${isMobile && !isInputFocused ? 'pb-mobile-nav' : ''}`}>
+      <div
+        className={`flex-1 flex flex-col min-w-0 ${isMobile && !isInputFocused ? 'pb-mobile-nav' : ''}`}
+      >
         <MainContent {...mainContentProps} />
       </div>
 
@@ -380,7 +381,29 @@ function AppContent(): JSX.Element {
       )}
       {/* Quick Settings Panel - Only show on chat tab */}
       {activeTab === 'chat' && (
-        <QuickSettingsPanel {...quickSettingsPanelProps} />
+        <QuickSettingsPanel
+          isOpen={showQuickSettings}
+          onToggle={(show) => setShowQuickSettings(show)}
+          autoExpandTools={autoExpandTools}
+          onAutoExpandChange={(show) => setAutoExpandTools(show)}
+          showRawParameters={showRawParameters}
+          onShowRawParametersChange={(show) => setShowRawParameters(show)}
+          showThinking={showThinking}
+          onShowThinkingChange={(show) => setShowThinking(show)}
+          autoScrollToBottom={autoScrollToBottom}
+          onAutoScrollChange={(scroll) => setAutoScrollToBottom(scroll)}
+          sendByCtrlEnter={sendByCtrlEnter}
+          onSendByCtrlEnterChange={(send) => setSendByCtrlEnter(send)}
+          enableNotifications={enableNotifications}
+          onEnableNotificationsChange={(enable) => setEnableNotifications(enable)}
+          notificationPermission={notificationPermission || undefined}
+          onRequestNotificationPermission={() => {
+            if ('Notification' in window) {
+              Notification.requestPermission();
+            }
+          }}
+          isMobile={isMobile}
+        />
       )}
 
       {/* Settings Modal */}
@@ -401,10 +424,7 @@ function AppContent(): JSX.Element {
       />
 
       {/* Global Search Modal */}
-      <GlobalSearch
-        isOpen={showGlobalSearch}
-        onClose={() => setShowGlobalSearch(false)}
-      />
+      <GlobalSearch isOpen={showGlobalSearch} onClose={() => setShowGlobalSearch(false)} />
     </div>
   );
 }
@@ -419,19 +439,19 @@ function App(): JSX.Element {
             <TasksSettingsProvider>
               <TaskMasterProvider>
                 <ProtectedRoute>
-                    <Router
-                      basename={window.__ROUTER_BASENAME__ || ''}
-                      future={{
-                        v7_startTransition: true,
-                        v7_relativeSplatPath: true
-                      }}
-                    >
-                      <Routes>
-                        <Route path="/" element={<AppContent />} />
-                        <Route path="/session/:sessionId" element={<AppContent />} />
-                      </Routes>
-                    </Router>
-                  </ProtectedRoute>
+                  <Router
+                    basename={window.__ROUTER_BASENAME__ || ''}
+                    future={{
+                      v7_startTransition: true,
+                      v7_relativeSplatPath: true,
+                    }}
+                  >
+                    <Routes>
+                      <Route path="/" element={<AppContent />} />
+                      <Route path="/session/:sessionId" element={<AppContent />} />
+                    </Routes>
+                  </Router>
+                </ProtectedRoute>
               </TaskMasterProvider>
             </TasksSettingsProvider>
           </WebSocketProvider>

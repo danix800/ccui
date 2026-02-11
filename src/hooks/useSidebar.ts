@@ -5,7 +5,6 @@
 
 import { useState, useEffect, useRef } from 'react';
 
-
 interface UseSidebarReturn {
   expandedProjects: any;
   setExpandedProjects: any;
@@ -53,15 +52,11 @@ interface UseSidebarReturn {
 // useSidebarState
 // ============================================================
 
-export const useSidebarState = (projects) => {
+export const useSidebarState = () => {
   const [expandedProjects, setExpandedProjects] = useState<any>(new Set());
   const [editingProject, setEditingProject] = useState<any>(null);
   const [showNewProject, setShowNewProject] = useState<any>(false);
   const [editingName, setEditingName] = useState<any>('');
-  const [loadingSessions, setLoadingSessions] = useState<any>({});
-  const [additionalSessions, setAdditionalSessions] = useState<any>({});
-  const [initialSessionsLoaded, setInitialSessionsLoaded] = useState<any>(new Set());
-  const [currentTime, setCurrentTime] = useState<any>(new Date());
   const [projectSortOrder, setProjectSortOrder] = useState<any>('name');
   const [isRefreshing, setIsRefreshing] = useState<any>(false);
   const [editingSession, setEditingSession] = useState<any>(null);
@@ -74,52 +69,6 @@ export const useSidebarState = (projects) => {
   const [deleteAllSessionsConfirmation, setDeleteAllSessionsConfirmation] = useState<any>(null);
   const [contextMenu, setContextMenu] = useState<any>(null);
   const [copyToast, setCopyToast] = useState<any>(null);
-
-  // Ref to track previous project names for stable comparison
-  const prevProjectNamesRef = useRef<any>(null);
-
-  // Auto-update timestamps every minute
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentTime(new Date());
-    }, 60000);
-
-    return () => clearInterval(timer);
-  }, []);
-
-  // Clear additional sessions when projects list changes
-  useEffect(() => {
-    const currentProjectNames = projects.map(p => p.name).sort().join(',');
-
-    if (prevProjectNamesRef.current !== null && prevProjectNamesRef.current !== currentProjectNames) {
-      setAdditionalSessions({});
-      setInitialSessionsLoaded(new Set());
-    }
-
-    prevProjectNamesRef.current = currentProjectNames;
-  }, [projects]);
-
-  // Mark sessions as loaded when projects come in
-  useEffect(() => {
-    if (projects.length > 0) {
-      setInitialSessionsLoaded(prev => {
-        const projectNamesToAdd = [];
-        projects.forEach(project => {
-          if (project.sessions && project.sessions.length >= 0 && !prev.has(project.name)) {
-            projectNamesToAdd.push(project.name);
-          }
-        });
-
-        if (projectNamesToAdd.length === 0) {
-          return prev;
-        }
-
-        const newLoaded = new Set(prev);
-        projectNamesToAdd.forEach(name => newLoaded.add(name));
-        return newLoaded;
-      });
-    }
-  }, [projects]);
 
   // Load project sort order from settings
   useEffect(() => {
@@ -137,7 +86,7 @@ export const useSidebarState = (projects) => {
 
     loadSortOrder();
 
-    const handleStorageChange = (e) => {
+    const handleStorageChange = (e: StorageEvent) => {
       if (e.key === 'claude-settings') {
         loadSortOrder();
       }
@@ -166,14 +115,6 @@ export const useSidebarState = (projects) => {
     setShowNewProject,
     editingName,
     setEditingName,
-    loadingSessions,
-    setLoadingSessions,
-    additionalSessions,
-    setAdditionalSessions,
-    initialSessionsLoaded,
-    setInitialSessionsLoaded,
-    currentTime,
-    setCurrentTime,
     projectSortOrder,
     setProjectSortOrder,
     isRefreshing,
@@ -197,13 +138,43 @@ export const useSidebarState = (projects) => {
     contextMenu,
     setContextMenu,
     copyToast,
-    setCopyToast
+    setCopyToast,
   };
 };
 
 // ============================================================
 // useSidebarProps
 // ============================================================
+
+interface UseSidebarPropsArgs {
+  projects: any[];
+  selectedProject: any;
+  selectedSession: any;
+  handleProjectSelect: any;
+  handleSessionSelect: any;
+  handleNewSession: any;
+  handleSessionDeleteWrapper: any;
+  handleProjectDelete: any;
+  isLoadingProjects: boolean;
+  loadingProgress?: number;
+  wsLoadingProgress?: number;
+  handleSidebarRefresh: any;
+  setShowSettings: any;
+  updateAvailable: boolean;
+  latestVersion: string;
+  currentVersion: string;
+  releaseInfo: any;
+  setShowVersionModal: any;
+  isPWA: boolean;
+  isMobile: boolean;
+  setSidebarVisible: any;
+  activeSessions: Set<string>;
+  additionalSessions: Record<string, any[]>;
+  loadingSessions: Record<string, boolean>;
+  initialSessionsLoaded: Set<string>;
+  currentTime: Date;
+  loadMoreSessions: (project: any) => Promise<void>;
+}
 
 /**
  * Hook for organizing Sidebar component props
@@ -230,8 +201,14 @@ export function useSidebarProps({
   setShowVersionModal,
   isPWA,
   isMobile,
-  setSidebarVisible
-}) {
+  setSidebarVisible,
+  activeSessions,
+  additionalSessions,
+  loadingSessions,
+  initialSessionsLoaded,
+  currentTime,
+  loadMoreSessions,
+}: UseSidebarPropsArgs) {
   const sidebarProps = {
     projects,
     selectedProject,
@@ -252,7 +229,13 @@ export function useSidebarProps({
     onShowVersionModal: () => setShowVersionModal(true),
     isPWA,
     isMobile,
-    onToggleSidebar: () => setSidebarVisible(false)
+    onToggleSidebar: () => setSidebarVisible(false),
+    activeSessions,
+    additionalSessions,
+    loadingSessions,
+    initialSessionsLoaded,
+    currentTime,
+    loadMoreSessions,
   };
 
   return { sidebarProps };

@@ -3,22 +3,22 @@ import { Maximize2, Eye, Brain } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 interface ToolDisplaySettingsProps {
-  autoExpandTools?: any[];
-  onAutoExpandChange?: () => void;
-  onShowRawParametersChange?: () => void;
-  onShowThinkingChange?: () => void;
+  autoExpandTools?: boolean;
+  onAutoExpandChange?: (expand: boolean) => void;
+  onShowRawParametersChange?: (show: boolean) => void;
+  onShowThinkingChange?: (show: boolean) => void;
   showRawParameters?: boolean;
   showThinking?: boolean;
 }
 
-const ToolDisplaySettings: React.FC<ToolDisplaySettingsProps> = ({ 
+const ToolDisplaySettings: React.FC<ToolDisplaySettingsProps> = ({
   autoExpandTools,
   onAutoExpandChange,
   showRawParameters,
   onShowRawParametersChange,
   showThinking,
-  onShowThinkingChange
- }: ToolDisplaySettingsProps) => {
+  onShowThinkingChange,
+}: ToolDisplaySettingsProps) => {
   const { t } = useTranslation('settings');
 
   return (
@@ -35,7 +35,9 @@ const ToolDisplaySettings: React.FC<ToolDisplaySettingsProps> = ({
         <input
           type="checkbox"
           checked={autoExpandTools}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => onAutoExpandChange(e.target.checked)}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+            onAutoExpandChange?.(e.target.checked)
+          }
           className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-blue-600 dark:text-blue-500 focus:ring-blue-500 focus:ring-2 dark:focus:ring-blue-400 bg-gray-100 dark:bg-gray-800 checked:bg-blue-600 dark:checked:bg-blue-600"
         />
       </label>
@@ -48,7 +50,9 @@ const ToolDisplaySettings: React.FC<ToolDisplaySettingsProps> = ({
         <input
           type="checkbox"
           checked={showRawParameters}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => onShowRawParametersChange(e.target.checked)}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+            onShowRawParametersChange?.(e.target.checked)
+          }
           className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-blue-600 dark:text-blue-500 focus:ring-blue-500 focus:ring-2 dark:focus:ring-blue-400 bg-gray-100 dark:bg-gray-800 checked:bg-blue-600 dark:checked:bg-blue-600"
         />
       </label>
@@ -61,7 +65,9 @@ const ToolDisplaySettings: React.FC<ToolDisplaySettingsProps> = ({
         <input
           type="checkbox"
           checked={showThinking}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => onShowThinkingChange(e.target.checked)}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+            onShowThinkingChange?.(e.target.checked)
+          }
           className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-blue-600 dark:text-blue-500 focus:ring-blue-500 focus:ring-2 dark:focus:ring-blue-400 bg-gray-100 dark:bg-gray-800 checked:bg-blue-600 dark:checked:bg-blue-600"
         />
       </label>

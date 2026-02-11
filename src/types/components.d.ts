@@ -146,6 +146,15 @@ export interface ProgressBarProps {
 }
 
 /**
+ * Progress information for loading states
+ */
+export interface LoadingProgress {
+  current: number;
+  total: number;
+  currentProject?: string;
+}
+
+/**
  * ============================================================================
  * LAYOUT & PAGE COMPONENTS
  * ============================================================================
@@ -207,8 +216,8 @@ export interface ProjectItemProps {
   selectedSession: Session | null;
   tasksEnabled: boolean;
   mcpServerStatus: Record<string, boolean>;
-  currentTime: number;
-  getAllSessions: (projectName: string) => Promise<Session[]>;
+  currentTime: Date | number;
+  getAllSessions: (projectName: string) => Session[];
   onToggleProject: (projectName: string) => void;
   onProjectSelect: (project: Project) => void;
   onSessionClick: (session: Session, projectName: string) => void;
@@ -254,7 +263,7 @@ export interface SessionItemProps {
     messageCount: number;
   };
   selectedSession: Session | null;
-  currentTime: number;
+  currentTime: Date | number;
   onSessionClick: (session: Session, projectName: string) => void;
   onDeleteSession: (
     projectName: string,
@@ -263,7 +272,7 @@ export interface SessionItemProps {
     provider: string
   ) => void;
   handleTouchClick: (callback: () => void) => (e: React.TouchEvent) => void;
-  formatTimeAgo: (time: string, currentTime: number, t: any) => string;
+  formatTimeAgo: (timestamp: string, currentTime: Date | number, t: any) => string;
   onProjectSelect: (project: Project) => void;
   t: any;
   editingSession: string | null;
@@ -390,10 +399,20 @@ export interface Project {
   displayName?: string;
   path: string;
   isFavorite?: boolean;
+  isStarred?: boolean;
   sessions?: Session[];
   cursorSessions?: Session[];
   codexSessions?: Session[];
   tasksEnabled?: boolean;
+  sessionMeta?: {
+    hasMore: boolean;
+    totalCount: number;
+    lastFetched?: string;
+  };
+  taskmaster?: {
+    hasTaskmaster: boolean;
+    isConfigured: boolean;
+  };
 }
 
 /**
@@ -402,9 +421,12 @@ export interface Project {
 export interface Session {
   id: string;
   name?: string;
+  title?: string;
   summary?: string;
-  __provider: 'claude' | 'cursor' | 'codex';
-  createdAt: string;
+  __provider?: 'claude' | 'cursor' | 'codex';
+  __projectName?: string;
+  createdAt?: string;
+  lastActivity?: string;
   messageCount?: number;
   status?: 'running' | 'waiting_input' | 'idle';
   [key: string]: any;

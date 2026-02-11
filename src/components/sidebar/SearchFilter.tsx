@@ -4,11 +4,11 @@ import { Input } from '../ui/input';
 import { useTranslation } from 'react-i18next';
 
 interface SearchFilterProps {
-  onSearchChange?: () => void;
-  searchFilter?: any;
+  onSearchChange: (value: string) => void;
+  searchFilter: string;
 }
 
-const SearchFilter: React.FC<SearchFilterProps> = ({  searchFilter, onSearchChange  }) => {
+const SearchFilter: React.FC<SearchFilterProps> = ({ searchFilter, onSearchChange }) => {
   const { t } = useTranslation('sidebar');
 
   return (
@@ -33,6 +33,6 @@ const SearchFilter: React.FC<SearchFilterProps> = ({  searchFilter, onSearchChan
       </div>
     </div>
   );
-}
+};
 
 export default SearchFilter;

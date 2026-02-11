@@ -1,21 +1,19 @@
 import React from 'react';
 import { Bell } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { Permission } from '../../../types/domain';
-
 interface NotificationSettingsProps {
-  enableNotifications?: any[];
-  notificationPermission?: any;
-  onEnableNotificationsChange?: () => void;
+  enableNotifications?: boolean;
+  notificationPermission?: NotificationPermission;
+  onEnableNotificationsChange?: (enable: boolean) => void;
   onRequestNotificationPermission?: () => void;
 }
 
-const NotificationSettings: React.FC<NotificationSettingsProps> = ({ 
+const NotificationSettings: React.FC<NotificationSettingsProps> = ({
   enableNotifications,
   onEnableNotificationsChange,
   notificationPermission,
-  onRequestNotificationPermission
- }: NotificationSettingsProps) => {
+  onRequestNotificationPermission,
+}: NotificationSettingsProps) => {
   const { t } = useTranslation('settings');
 
   return (
@@ -34,9 +32,13 @@ const NotificationSettings: React.FC<NotificationSettingsProps> = ({
             type="checkbox"
             checked={enableNotifications}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-              onEnableNotificationsChange(e.target.checked);
+              onEnableNotificationsChange?.(e.target.checked);
               // Request permission when enabled for the first time
-              if (e.target.checked && notificationPermission === 'default' && onRequestNotificationPermission) {
+              if (
+                e.target.checked &&
+                notificationPermission === 'default' &&
+                onRequestNotificationPermission
+              ) {
                 onRequestNotificationPermission();
               }
             }}

@@ -6,49 +6,54 @@ import { useProjectDisplay, formatTimeAgo } from './hooks/useProjectDisplay';
 import MobileProjectHeader from './components/MobileProjectHeader';
 import DesktopProjectHeader from './components/DesktopProjectHeader';
 import SessionsList from './components/SessionsList';
-import type { Project, Session } from '../types/domain';
+import type { Project, Session } from '../../types/components';
 
 interface ProjectItemProps {
-  activeSessions?: any[];
-  currentTime?: any;
-  editingName?: any;
-  editingProject?: any;
-  editingSession?: any;
-  editingSessionName?: any;
-  getAllSessions?: any[];
-  handleTouchClick?: any;
-  initialSessionsLoaded?: any;
+  activeSessions?: string[];
+  currentTime?: Date | number;
+  editingName?: string | null;
+  editingProject?: string | null;
+  editingSession?: string | null;
+  editingSessionName?: string;
+  getAllSessions: (projectName: string) => Session[];
+  handleTouchClick?: (handler: () => void) => (e: any) => void;
+  initialSessionsLoaded?: Record<string, boolean>;
   isDeleting?: boolean;
   isExpanded?: boolean;
   isMobile?: boolean;
   isSelected?: boolean;
   isStarred?: boolean;
-  loadMoreSessions?: any[];
-  loadingSessions?: any[];
-  mcpServerStatus?: any[];
-  onCancelEditing?: () => void;
-  onCancelEditingSession?: () => void;
-  onContextMenu?: () => void;
-  onDeleteProject?: () => void;
-  onEditingNameChange?: () => void;
-  onEditingSessionNameChange?: () => void;
-  onNewSession?: () => void;
-  onProjectSelect?: () => void;
-  onSaveProjectName?: () => void;
-  onSessionClick?: () => void;
-  onStartEditing?: () => void;
-  onStartEditingSession?: () => void;
-  onToggleProject?: () => void;
-  onToggleStarProject?: () => void;
-  onUpdateSessionSummary?: () => void;
-  project?: Project;
-  selectedProject?: any;
-  selectedSession?: any;
-  showDeleteSessionConfirmation?: boolean;
-  tasksEnabled?: any;
+  loadMoreSessions: (projectName: string) => void;
+  loadingSessions?: Record<string, boolean>;
+  mcpServerStatus?: Record<string, boolean>;
+  onCancelEditing: () => void;
+  onCancelEditingSession: () => void;
+  onContextMenu: (projectName: string, e: React.MouseEvent) => void;
+  onDeleteProject: (projectName: string) => void;
+  onEditingNameChange: (name: string) => void;
+  onEditingSessionNameChange: (name: string) => void;
+  onNewSession: (projectName: string) => void;
+  onProjectSelect: (project: Project) => void;
+  onSaveProjectName: (projectName: string, newName: string) => void;
+  onSessionClick: (session: Session, projectName: string) => void;
+  onStartEditing: (projectName: string) => void;
+  onStartEditingSession: (session: Session) => void;
+  onToggleProject: (projectName: string) => void;
+  onToggleStarProject?: (projectName: string) => void;
+  onUpdateSessionSummary: (projectName: string, sessionId: string, name: string) => void;
+  project: Project;
+  selectedProject?: Project | null;
+  selectedSession?: Session | null;
+  showDeleteSessionConfirmation: (
+    projectName: string,
+    sessionId: string,
+    sessionName: string,
+    provider: string
+  ) => void;
+  tasksEnabled?: boolean;
 }
 
-const ProjectItem: React.FC<ProjectItemProps> = ({ 
+const ProjectItem: React.FC<ProjectItemProps> = ({
   project,
   isExpanded,
   isSelected,
@@ -85,14 +90,23 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
   onStartEditingSession,
   onCancelEditingSession,
   selectedProject,
-  isMobile
- }) => {
+  isMobile,
+}) => {
   const { t } = useTranslation('sidebar');
   const { isAIMaster, displayName } = useProjectDisplay(project);
-  const { projectStatus, processSessionData } = useSessionData(project, getAllSessions, activeSessions, currentTime);
+  const { projectStatus, processSessionData } = useSessionData(
+    project,
+    getAllSessions,
+    activeSessions,
+    currentTime || Date.now()
+  );
 
   return (
-    <div data-testid="project-item" key={project.name} className={cn("md:space-y-1", isDeleting && "opacity-50 pointer-events-none")}>
+    <div
+      data-testid="project-item"
+      key={project.name}
+      className={cn('md:space-y-1', isDeleting && 'opacity-50 pointer-events-none')}
+    >
       {/* Project Header */}
       <div className="group md:group">
         {/* Mobile Project Item */}
@@ -104,19 +118,19 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
           isAIMaster={isAIMaster}
           displayName={displayName}
           editingProject={editingProject}
-          editingName={editingName}
-          projectStatus={projectStatus}
+          editingName={editingName || ''}
+          projectStatus={projectStatus as any}
           tasksEnabled={tasksEnabled}
           mcpServerStatus={mcpServerStatus}
           getAllSessions={getAllSessions}
-          onToggleProject={onToggleProject}
-          onEditingNameChange={onEditingNameChange}
-          onSaveProjectName={onSaveProjectName}
-          onCancelEditing={onCancelEditing}
-          onToggleStarProject={onToggleStarProject}
-          onDeleteProject={onDeleteProject}
-          onStartEditing={onStartEditing}
-          handleTouchClick={handleTouchClick}
+          onToggleProject={onToggleProject || (() => {})}
+          onEditingNameChange={onEditingNameChange || (() => {})}
+          onSaveProjectName={onSaveProjectName || (() => {})}
+          onCancelEditing={onCancelEditing || (() => {})}
+          onToggleStarProject={onToggleStarProject || (() => {})}
+          onDeleteProject={onDeleteProject || (() => {})}
+          onStartEditing={onStartEditing || (() => {})}
+          handleTouchClick={handleTouchClick || ((cb) => () => {})}
           t={t}
         />
 
@@ -129,18 +143,18 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
           isAIMaster={isAIMaster}
           displayName={displayName}
           editingProject={editingProject}
-          editingName={editingName}
-          projectStatus={projectStatus}
+          editingName={editingName || ''}
+          projectStatus={projectStatus as any}
           selectedProject={selectedProject}
           getAllSessions={getAllSessions}
-          onProjectSelect={onProjectSelect}
-          onToggleProject={onToggleProject}
-          onContextMenu={onContextMenu}
-          onEditingNameChange={onEditingNameChange}
-          onSaveProjectName={onSaveProjectName}
-          onCancelEditing={onCancelEditing}
-          onToggleStarProject={onToggleStarProject}
-          handleTouchClick={handleTouchClick}
+          onProjectSelect={onProjectSelect || (() => {})}
+          onToggleProject={onToggleProject || (() => {})}
+          onContextMenu={onContextMenu || (() => {})}
+          onEditingNameChange={onEditingNameChange || (() => {})}
+          onSaveProjectName={onSaveProjectName || (() => {})}
+          onCancelEditing={onCancelEditing || (() => {})}
+          onToggleStarProject={onToggleStarProject || (() => {})}
+          handleTouchClick={handleTouchClick || ((cb) => () => {})}
           t={t}
         />
       </div>
@@ -149,31 +163,31 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
       {isExpanded && (
         <SessionsList
           project={project}
-          initialSessionsLoaded={initialSessionsLoaded}
-          loadingSessions={loadingSessions}
+          initialSessionsLoaded={initialSessionsLoaded || {}}
+          loadingSessions={loadingSessions || {}}
           getAllSessions={getAllSessions}
           selectedSession={selectedSession}
-          activeSessions={activeSessions}
-          currentTime={currentTime}
+          activeSessions={activeSessions || []}
+          currentTime={currentTime || Date.now()}
           editingSession={editingSession}
           editingSessionName={editingSessionName}
-          onSessionClick={onSessionClick}
-          onDeleteSession={showDeleteSessionConfirmation}
-          onEditingSessionNameChange={onEditingSessionNameChange}
-          onUpdateSessionSummary={onUpdateSessionSummary}
-          onStartEditingSession={onStartEditingSession}
-          onCancelEditingSession={onCancelEditingSession}
-          onProjectSelect={onProjectSelect}
+          onSessionClick={onSessionClick || (() => {})}
+          onDeleteSession={showDeleteSessionConfirmation || (() => {})}
+          onEditingSessionNameChange={onEditingSessionNameChange || (() => {})}
+          onUpdateSessionSummary={onUpdateSessionSummary || (() => {})}
+          onStartEditingSession={onStartEditingSession || (() => {})}
+          onCancelEditingSession={onCancelEditingSession || (() => {})}
+          onProjectSelect={onProjectSelect || (() => {})}
           handleTouchClick={handleTouchClick}
-          loadMoreSessions={loadMoreSessions}
-          onNewSession={onNewSession}
+          loadMoreSessions={loadMoreSessions || (() => {})}
+          onNewSession={onNewSession || (() => {})}
           processSessionData={processSessionData}
-          formatTimeAgo={formatTimeAgo}
+          formatTimeAgo={formatTimeAgo as any}
           t={t}
         />
       )}
     </div>
   );
-}
+};
 
 export default ProjectItem;

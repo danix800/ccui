@@ -2,34 +2,39 @@ import React from 'react';
 import { Button } from '../../ui/button';
 import { Plus, ChevronDown } from 'lucide-react';
 import SessionItem from './SessionItem';
-import type { Project, Session } from '../types/domain';
+import type { Project, Session } from '../../../types/components';
 
 interface SessionsListProps {
-  activeSessions?: any[];
-  currentTime?: any;
-  editingSession?: any;
-  editingSessionName?: any;
-  formatTimeAgo?: any;
-  getAllSessions?: any[];
-  handleTouchClick?: any;
-  initialSessionsLoaded?: any;
-  loadMoreSessions?: any[];
-  loadingSessions?: any[];
-  onCancelEditingSession?: () => void;
-  onDeleteSession?: () => void;
-  onEditingSessionNameChange?: () => void;
-  onNewSession?: () => void;
-  onProjectSelect?: () => void;
-  onSessionClick?: () => void;
-  onStartEditingSession?: () => void;
-  onUpdateSessionSummary?: () => void;
-  processSessionData?: any;
-  project?: Project;
-  selectedSession?: any;
-  t?: any;
+  activeSessions?: string[];
+  currentTime?: Date | number;
+  editingSession?: string | null;
+  editingSessionName?: string;
+  formatTimeAgo?: (timestamp: string, currentTime: Date | number, t: any) => string;
+  getAllSessions: (projectName: string) => Session[];
+  handleTouchClick?: (handler: () => void) => (e: any) => void;
+  initialSessionsLoaded: Record<string, boolean>;
+  loadMoreSessions: (projectName: string) => void;
+  loadingSessions: Record<string, boolean>;
+  onCancelEditingSession: () => void;
+  onDeleteSession: (
+    projectName: string,
+    sessionId: string,
+    sessionTitle: string,
+    provider: string
+  ) => void;
+  onEditingSessionNameChange: (name: string) => void;
+  onNewSession: (projectName: string) => void;
+  onProjectSelect: (project: Project) => void;
+  onSessionClick: (session: Session, projectName: string) => void;
+  onStartEditingSession: (session: Session) => void;
+  onUpdateSessionSummary: (projectName: string, sessionId: string, newSummary: string) => void;
+  processSessionData: (session: Session) => any;
+  project: Project;
+  selectedSession?: Session | null;
+  t: any;
 }
 
-const SessionsList: React.FC<SessionsListProps> = ({ 
+const SessionsList: React.FC<SessionsListProps> = ({
   project,
   initialSessionsLoaded,
   loadingSessions,
@@ -51,29 +56,34 @@ const SessionsList: React.FC<SessionsListProps> = ({
   onNewSession,
   processSessionData,
   formatTimeAgo,
-  t
- }) => {
+  t,
+}) => {
+  const sessions = getAllSessions(project.name);
+
   return (
     <div data-testid="sessions-list" className="ml-3 space-y-1 border-l border-border pl-3">
-      {!initialSessionsLoaded.has(project.name) ? (
+      {!initialSessionsLoaded[project.name] ? (
         // Loading skeleton for sessions
         Array.from({ length: 3 }).map((_, i) => (
           <div key={i} className="p-2 rounded-md">
             <div className="flex items-start gap-2">
               <div className="w-3 h-3 bg-muted rounded-full animate-pulse mt-0.5" />
               <div className="flex-1 space-y-1">
-                <div className="h-3 bg-muted rounded animate-pulse" style={{ width: `${60 + i * 15}%` }} />
+                <div
+                  className="h-3 bg-muted rounded animate-pulse"
+                  style={{ width: `${60 + i * 15}%` }}
+                />
                 <div className="h-2 bg-muted rounded animate-pulse w-1/2" />
               </div>
             </div>
           </div>
         ))
-      ) : getAllSessions(project).length === 0 && !loadingSessions[project.name] ? (
+      ) : sessions.length === 0 && !loadingSessions[project.name] ? (
         <div className="py-2 px-3 text-left">
           <p className="text-xs text-muted-foreground">{t('sessions.noSessions')}</p>
         </div>
       ) : (
-        getAllSessions(project).map((session) => {
+        sessions.map((session: Session) => {
           const sessionData = processSessionData(session);
 
           return (
@@ -83,11 +93,11 @@ const SessionsList: React.FC<SessionsListProps> = ({
               project={project}
               sessionData={sessionData}
               selectedSession={selectedSession}
-              currentTime={currentTime}
+              currentTime={currentTime || Date.now()}
               onSessionClick={onSessionClick}
               onDeleteSession={onDeleteSession}
-              handleTouchClick={handleTouchClick}
-              formatTimeAgo={formatTimeAgo}
+              handleTouchClick={handleTouchClick || ((h) => () => h())}
+              formatTimeAgo={formatTimeAgo || ((ts) => ts)}
               onProjectSelect={onProjectSelect}
               t={t}
               editingSession={editingSession}
@@ -107,7 +117,7 @@ const SessionsList: React.FC<SessionsListProps> = ({
           variant="ghost"
           size="sm"
           className="w-full justify-center gap-2 mt-2 text-muted-foreground"
-          onClick={() => loadMoreSessions(project)}
+          onClick={() => loadMoreSessions(project.name)}
           disabled={loadingSessions[project.name]}
         >
           {loadingSessions[project.name] ? (
@@ -129,7 +139,7 @@ const SessionsList: React.FC<SessionsListProps> = ({
         <button
           data-testid="new-session-button"
           className="w-full h-8 bg-primary hover:bg-primary/90 text-primary-foreground rounded-md flex items-center justify-center gap-2 text-xs font-medium active:scale-[0.98] transition-all duration-150"
-          onClick={() => onNewSession(project)}
+          onClick={() => onNewSession(project.name)}
         >
           <Plus className="w-3 h-3" />
           {t('sessions.newSession')}
@@ -142,13 +152,13 @@ const SessionsList: React.FC<SessionsListProps> = ({
         variant="default"
         size="sm"
         className="hidden md:flex w-full justify-start gap-2 mt-1 h-8 text-xs font-medium bg-primary hover:bg-primary/90 text-primary-foreground transition-colors"
-        onClick={() => onNewSession(project)}
+        onClick={() => onNewSession(project.name)}
       >
         <Plus className="w-3 h-3" />
         {t('sessions.newSession')}
       </Button>
     </div>
   );
-}
+};
 
 export default SessionsList;

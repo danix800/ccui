@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
-import type { Project, Session } from '../types/domain';
+import type { Project, Session } from '../../types/components';
 
 interface SidebarModalsProps {
   // Context Menu
@@ -15,7 +15,7 @@ interface SidebarModalsProps {
   showNewProject?: any;
   // Session Delete Modal
   sessionDeleteConfirmation?: any;
-  getAllSessions?: any[];
+  getAllSessions?: any;
   onCancelDeleteAllSessions?: () => void;
   onCancelDeleteProject?: () => void;
   onCancelDeleteSession?: () => void;
@@ -23,12 +23,12 @@ interface SidebarModalsProps {
   onConfirmDeleteAllSessions?: () => void;
   onConfirmDeleteProject?: () => void;
   onConfirmDeleteSession?: () => void;
-  onContextMenuCopyName?: () => void;
-  onContextMenuCopyPath?: () => void;
-  onContextMenuDelete?: () => void;
-  onContextMenuDeleteAllSessions?: () => void;
-  onContextMenuRename?: () => void;
-  onProjectCreated?: () => void;
+  onContextMenuCopyName?: (project: Project) => void;
+  onContextMenuCopyPath?: (project: Project) => void;
+  onContextMenuDelete?: (project: Project) => void;
+  onContextMenuDeleteAllSessions?: (project: Project) => void;
+  onContextMenuRename?: (project: Project) => void;
+  onProjectCreated?: (project?: Project) => void;
 }
 
 import ProjectCreationWizard from '../ProjectCreationWizard';
@@ -41,7 +41,7 @@ import DeleteAllSessionsConfirmationModal from './DeleteAllSessionsConfirmationM
 /**
  * Component that groups all sidebar-related modals and overlays
  */
-const SidebarModals: React.FC<SidebarModalsProps> = ({ 
+const SidebarModals: React.FC<SidebarModalsProps> = ({
   // Project Creation Wizard
   showNewProject,
   onCloseNewProject,
@@ -72,18 +72,16 @@ const SidebarModals: React.FC<SidebarModalsProps> = ({
   // Delete All Sessions Modal
   deleteAllSessionsConfirmation,
   onCancelDeleteAllSessions,
-  onConfirmDeleteAllSessions
- }: SidebarModalsProps)  => {
+  onConfirmDeleteAllSessions,
+}: SidebarModalsProps) => {
   return (
     <>
       {/* Project Creation Wizard Modal - Rendered via Portal at document root for full-screen on mobile */}
-      {showNewProject && ReactDOM.createPortal(
-        <ProjectCreationWizard
-          onClose={onCloseNewProject}
-          onProjectCreated={onProjectCreated}
-        />,
-        document.body
-      )}
+      {showNewProject &&
+        ReactDOM.createPortal(
+          <ProjectCreationWizard onClose={onCloseNewProject} onProjectCreated={onProjectCreated} />,
+          document.body
+        )}
 
       {/* Delete Confirmation Modal */}
       <DeleteConfirmationModal

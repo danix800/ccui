@@ -4,7 +4,7 @@ import { useWebSocketContext } from '../../../contexts/WebSocketContext';
 import { TaskMasterProjectService } from '../services/taskMasterProjectService';
 import { TaskMasterTaskService } from '../services/taskMasterTaskService';
 import { useTaskMasterWebSocket } from '../hooks/useTaskMasterWebSocket';
-import type { Project, Provider, Task } from '../../../types/domain';
+import type { Project, Session, Task } from '../../../types/components';
 
 interface TaskMasterContextProps {
   children: React.ReactNode;
@@ -15,28 +15,28 @@ const TaskMasterContext = createContext({
   projects: [],
   currentProject: null,
   projectTaskMaster: null,
-  
+
   // MCP server state
   mcpServerStatus: null,
-  
+
   // Tasks state
   tasks: [],
   nextTask: null,
-  
+
   // Loading states
   isLoading: false,
   isLoadingTasks: false,
   isLoadingMCP: false,
-  
+
   // Error state
   error: null,
-  
+
   // Actions
   refreshProjects: () => {},
-  setCurrentProject: () => {},
+  setCurrentProject: (project: any) => {},
   refreshTasks: () => {},
   refreshMCPStatus: () => {},
-  clearError: () => {}
+  clearError: () => {},
 });
 
 export const useTaskMaster = () => {
@@ -50,10 +50,10 @@ export const useTaskMaster = () => {
 export const TaskMasterProvider = ({ children }) => {
   // Get WebSocket messages from shared context to avoid duplicate connections
   const { messages } = useWebSocketContext();
-  
+
   // Authentication context
   const { user, token, isLoading: authLoading } = useAuth();
-  
+
   // State
   const [projects, setProjects] = useState<any[]>([]);
   const [currentProject, setCurrentProjectState] = useState<any | null>(null);
@@ -72,7 +72,7 @@ export const TaskMasterProvider = ({ children }) => {
     setError({
       message: error.message || `Failed to ${context}`,
       context,
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
     });
   };
 
@@ -91,7 +91,7 @@ export const TaskMasterProvider = ({ children }) => {
 
       const enrichedProjects = await TaskMasterProjectService.fetchProjects({
         user,
-        token
+        token,
       });
 
       setProjects(enrichedProjects);
@@ -139,7 +139,7 @@ export const TaskMasterProvider = ({ children }) => {
 
       const mcpStatus = await TaskMasterProjectService.fetchMCPStatus({
         user,
-        token
+        token,
       });
 
       setMCPServerStatus(mcpStatus);
@@ -159,7 +159,7 @@ export const TaskMasterProvider = ({ children }) => {
       const { tasks, nextTask } = await TaskMasterTaskService.fetchTasks({
         project: currentProject,
         user,
-        token
+        token,
       });
 
       setTasks(tasks);
@@ -182,7 +182,11 @@ export const TaskMasterProvider = ({ children }) => {
       refreshProjects();
       refreshMCPStatus();
     } else {
-      console.log('Auth not ready or no user, skipping project load:', { authLoading, user: !!user, token: !!token });
+      console.log('Auth not ready or no user, skipping project load:', {
+        authLoading,
+        user: !!user,
+        token: !!token,
+      });
     }
   }, [refreshProjects, refreshMCPStatus, authLoading, user, token]);
 
@@ -201,11 +205,15 @@ export const TaskMasterProvider = ({ children }) => {
   }, [currentProject?.name, user, token, refreshTasks]);
 
   // Handle WebSocket messages for TaskMaster updates using custom hook
-  useTaskMasterWebSocket(messages, {
-    refreshProjects,
-    refreshTasks,
-    refreshMCPStatus
-  }, currentProject);
+  useTaskMasterWebSocket(
+    messages,
+    {
+      refreshProjects,
+      refreshTasks,
+      refreshMCPStatus,
+    },
+    currentProject
+  );
 
   // Context value
   const contextValue = {
@@ -220,20 +228,16 @@ export const TaskMasterProvider = ({ children }) => {
     isLoadingTasks,
     isLoadingMCP,
     error,
-    
+
     // Actions
     refreshProjects,
     setCurrentProject,
     refreshTasks,
     refreshMCPStatus,
-    clearError
+    clearError,
   };
 
-  return (
-    <TaskMasterContext.Provider value={contextValue}>
-      {children}
-    </TaskMasterContext.Provider>
-  );
+  return <TaskMasterContext.Provider value={contextValue}>{children}</TaskMasterContext.Provider>;
 };
 
 export default TaskMasterContext;

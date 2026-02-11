@@ -1,29 +1,34 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Project, Session, Task } from '../types/domain';
+import type { Project, Session, LoadingProgress } from '../types/components';
 
 interface SidebarProps {
-  currentVersion?: any;
+  currentVersion?: string;
   isLoading?: boolean;
   isMobile?: boolean;
   isPWA?: boolean;
-  latestVersion?: any;
-  loadingProgress?: any[];
-  onNewSession?: () => void;
-  onProjectDelete?: () => void;
-  onProjectSelect?: () => void;
+  latestVersion?: string;
+  loadingProgress?: LoadingProgress;
+  onNewSession?: (projectName: string) => void;
+  onProjectDelete?: (project: Project) => void;
+  onProjectSelect?: (project: Project) => void;
   onRefresh?: () => void;
-  onSessionDelete?: () => void;
-  onSessionSelect?: () => void;
+  onSessionDelete?: (sessionId: string) => void;
+  onSessionSelect?: (session: Session) => void;
   onShowSettings?: () => void;
   onShowVersionModal?: () => void;
   onToggleSidebar?: () => void;
   projects?: Project[];
   releaseInfo?: any;
-  selectedProject?: any;
-  selectedSession?: any;
-  updateAvailable?: any;
+  selectedProject?: Project | null;
+  selectedSession?: Session | null;
+  updateAvailable?: boolean;
   activeSessions?: Record<string, any>;
+  additionalSessions: Record<string, Session[]>;
+  loadingSessions: Record<string, boolean>;
+  initialSessionsLoaded: Record<string, boolean>;
+  currentTime: Date;
+  loadMoreSessions: (project: Project) => Promise<void>;
 }
 
 import { useTaskMaster } from '../features/taskmaster/contexts/TaskMasterContext';
@@ -50,10 +55,10 @@ import {
   getAllSessions,
   sortProjects,
   filterProjects,
-  createTouchHandler
+  createTouchHandler,
 } from '../utils/sidebarUtils';
 
-const Sidebar: React.FC<SidebarProps> = ({ 
+const Sidebar: React.FC<SidebarProps> = ({
   projects,
   selectedProject,
   selectedSession,
@@ -74,13 +79,18 @@ const Sidebar: React.FC<SidebarProps> = ({
   isPWA,
   isMobile,
   onToggleSidebar,
-  activeSessions
- }) => {
+  activeSessions,
+  additionalSessions,
+  loadingSessions,
+  initialSessionsLoaded,
+  currentTime,
+  loadMoreSessions,
+}) => {
   const { t } = useTranslation('sidebar');
 
   // Custom hooks
-  const sidebarState = useSidebarState(projects);
-  const { isProjectStarred, toggleStarProject } = useStarredProjects();
+  const sidebarState = useSidebarState();
+  const { starredProjects, isProjectStarred, toggleStarProject } = useStarredProjects();
 
   // Project management
   const projectManagement = useProjectManagement({
@@ -98,7 +108,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     setDeletingProjects: sidebarState.setDeletingProjects,
     deleteAllSessionsConfirmation: sidebarState.deleteAllSessionsConfirmation,
     setDeleteAllSessionsConfirmation: sidebarState.setDeleteAllSessionsConfirmation,
-    t
+    t,
   });
 
   // Session management
@@ -109,13 +119,13 @@ const Sidebar: React.FC<SidebarProps> = ({
     setEditingSession: sidebarState.setEditingSession,
     editingSessionName: sidebarState.editingSessionName,
     setEditingSessionName: sidebarState.setEditingSessionName,
-    loadingSessions: sidebarState.loadingSessions,
-    setLoadingSessions: sidebarState.setLoadingSessions,
-    additionalSessions: sidebarState.additionalSessions,
-    setAdditionalSessions: sidebarState.setAdditionalSessions,
+    loadingSessions: loadingSessions,
+    setLoadingSessions: () => {}, // No-op since it's controlled externally
+    additionalSessions: additionalSessions,
+    setAdditionalSessions: () => {}, // No-op since it's controlled externally
     activeSessions: activeSessions || {},
     setActiveSessions: () => {}, // No-op since it's controlled externally
-    t
+    t,
   });
 
   // Context menu
@@ -138,32 +148,38 @@ const Sidebar: React.FC<SidebarProps> = ({
     deletingProjects: sidebarState.deletingProjects,
     setDeletingProjects: sidebarState.setDeletingProjects,
     onProjectDelete,
-    onSessionDelete,
-    t
+    onSessionDelete: async (sessionId: string) => {
+      if (onSessionDelete) {
+        onSessionDelete(sessionId);
+      }
+    },
+    t,
   });
 
   // TaskMaster context
   const { setCurrentProject, mcpServerStatus } = useTaskMaster();
   const { tasksEnabled } = useTasksSettings();
 
-  // Helper function wrapper
-  const getAllSessionsForProject = (project) => {
-    return getAllSessions(project, sidebarState.additionalSessions);
+  // Helper function wrapper - standardized to accept project name for child components
+  const getAllSessionsForProject = (projectName: string) => {
+    const project = projects?.find((p) => p.name === projectName);
+    if (!project) return [];
+    return getAllSessions(project, additionalSessions);
   };
 
   // Combined sorting and filtering
   const sortedProjects = sortProjects(
-    projects,
+    projects || [],
     sidebarState.projectSortOrder,
     isProjectStarred,
-    sidebarState.additionalSessions
+    additionalSessions
   );
 
   const filteredProjects = filterProjects(sortedProjects, sidebarState.searchFilter);
 
   // Enhanced project selection that updates both the main UI and TaskMaster context
-  const handleProjectSelect = (project) => {
-    onProjectSelect(project);
+  const handleProjectSelect = (project: Project) => {
+    onProjectSelect?.(project);
     setCurrentProject(project);
   };
 
@@ -185,37 +201,38 @@ const Sidebar: React.FC<SidebarProps> = ({
             window.location.reload();
           }
         }}
-
         // Delete Confirmation Modal
         deleteConfirmation={sidebarState.deleteConfirmation}
         onCancelDeleteProject={deleteConfirmationHandlers.cancelDeleteProject}
         onConfirmDeleteProject={deleteConfirmationHandlers.confirmDeleteProject}
-
         // Context Menu
         contextMenu={sidebarState.contextMenu}
-        onContextMenuRename={(project) => contextMenuHandlers.handleContextMenuRename(project, projectManagement.startEditing)}
+        onContextMenuRename={(project) =>
+          contextMenuHandlers.handleContextMenuRename(project, projectManagement.startEditing)
+        }
         onContextMenuCopyName={contextMenuHandlers.handleContextMenuCopyName}
         onContextMenuCopyPath={contextMenuHandlers.handleContextMenuCopyPath}
-        onContextMenuDeleteAllSessions={(project) => contextMenuHandlers.handleContextMenuDeleteAllSessions(
-          project,
-          getAllSessionsForProject,
-          sidebarState.setDeleteAllSessionsConfirmation
-        )}
-        onContextMenuDelete={(project) => contextMenuHandlers.handleContextMenuDelete(
-          project,
-          projectManagement.deleteProject,
-          getAllSessionsForProject
-        )}
+        onContextMenuDeleteAllSessions={(project) =>
+          contextMenuHandlers.handleContextMenuDeleteAllSessions(
+            project,
+            getAllSessionsForProject,
+            sidebarState.setDeleteAllSessionsConfirmation
+          )
+        }
+        onContextMenuDelete={(project) =>
+          contextMenuHandlers.handleContextMenuDelete(
+            project,
+            projectManagement.deleteProject,
+            getAllSessionsForProject
+          )
+        }
         getAllSessions={getAllSessionsForProject}
-
         // Copy Toast
         copyToast={sidebarState.copyToast}
-
         // Session Delete Modal
         sessionDeleteConfirmation={sidebarState.sessionDeleteConfirmation}
         onCancelDeleteSession={deleteConfirmationHandlers.cancelDeleteSession}
         onConfirmDeleteSession={deleteConfirmationHandlers.confirmDeleteSession}
-
         // Delete All Sessions Modal
         deleteAllSessionsConfirmation={sidebarState.deleteAllSessionsConfirmation}
         onCancelDeleteAllSessions={deleteConfirmationHandlers.cancelDeleteAllSessions}
@@ -249,7 +266,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         />
 
         {/* Search Filter - Only show when there are projects */}
-        {projects.length > 0 && !isLoading && (
+        {(projects?.length || 0) > 0 && !isLoading && (
           <SearchFilter
             searchFilter={sidebarState.searchFilter}
             onSearchChange={sidebarState.setSearchFilter}
@@ -259,45 +276,57 @@ const Sidebar: React.FC<SidebarProps> = ({
         {/* Projects List */}
         <ProjectsList
           isLoading={isLoading}
-          loadingProgress={loadingProgress}
+          loadingProgress={loadingProgress as any}
           projects={projects}
-          filteredProjects={filteredProjects}
-          expandedProjects={sidebarState.expandedProjects}
+          filteredProjects={filteredProjects as any}
+          expandedProjects={Array.from(sidebarState.expandedProjects)}
           selectedProject={selectedProject}
-          starredProjects={sidebarState.starredProjects}
-          deletingProjects={sidebarState.deletingProjects}
+          starredProjects={Array.from(starredProjects)}
+          deletingProjects={Array.from(sidebarState.deletingProjects)}
           editingProject={sidebarState.editingProject}
           editingName={sidebarState.editingName}
           editingSession={sidebarState.editingSession}
           editingSessionName={sidebarState.editingSessionName}
-          activeSessions={activeSessions || {}}
+          activeSessions={Array.from(Object.keys(activeSessions || {}))}
           selectedSession={selectedSession}
           tasksEnabled={tasksEnabled}
-          mcpServerStatus={mcpServerStatus}
-          currentTime={sidebarState.currentTime}
+          mcpServerStatus={mcpServerStatus || {}}
+          currentTime={currentTime || Date.now()}
           getAllSessions={getAllSessionsForProject}
           onToggleProject={projectManagement.toggleProject}
           onProjectSelect={handleProjectSelect}
-          onSessionClick={(session, projectName) => sessionManagement.handleSessionClick(session, projectName, onSessionSelect)}
+          onSessionClick={(session: Session, projectName: string) =>
+            sessionManagement.handleSessionClick(
+              session,
+              projectName,
+              onSessionSelect || (() => {})
+            )
+          }
           onEditingNameChange={sidebarState.setEditingName}
           onSaveProjectName={projectManagement.saveProjectName}
           onCancelEditing={projectManagement.cancelEditing}
           onToggleStarProject={toggleStarProject}
-          onDeleteProject={projectManagement.deleteProject}
+          onDeleteProject={(_projectName: string) => {
+            const project = projects?.find((p) => p.name === _projectName);
+            if (project) projectManagement.deleteProject(project, getAllSessionsForProject);
+          }}
           onStartEditing={projectManagement.startEditing}
           onContextMenu={contextMenuHandlers.handleContextMenu}
           handleTouchClick={handleTouchClick}
-          onNewSession={onNewSession}
-          loadingSessions={sidebarState.loadingSessions}
+          onNewSession={onNewSession || (() => {})}
+          loadingSessions={loadingSessions}
           showDeleteSessionConfirmation={sessionManagement.showDeleteSessionConfirmation}
-          initialSessionsLoaded={sidebarState.initialSessionsLoaded}
-          loadMoreSessions={sessionManagement.loadMoreSessions}
-          onEditingSessionNameChange={sidebarState.setEditingSessionName}
+          initialSessionsLoaded={initialSessionsLoaded || {}}
+          loadMoreSessions={(projectName: string) => {
+            const project = projects?.find((p) => p.name === projectName);
+            if (project) loadMoreSessions(project);
+          }}
           onUpdateSessionSummary={sessionManagement.updateSessionSummary}
           onStartEditingSession={(session) => {
             sidebarState.setEditingSession(session.id);
             sidebarState.setEditingSessionName(session.summary || t('projects.newSession'));
           }}
+          onEditingSessionNameChange={sidebarState.setEditingSessionName}
           onCancelEditingSession={() => {
             sidebarState.setEditingSession(null);
             sidebarState.setEditingSessionName('');
@@ -320,6 +349,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       </div>
     </>
   );
-}
+};
 
 export default Sidebar;

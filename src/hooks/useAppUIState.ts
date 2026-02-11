@@ -5,7 +5,7 @@ interface AppUIStateReturn {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   sidebarOpen: boolean;
-  setSidebarOpen: (open: boolean) => void;
+  setSidebarOpen: (open: boolean | ((prev: boolean) => boolean)) => void;
   isInputFocused: boolean;
   setIsInputFocused: (focused: boolean) => void;
 
@@ -63,6 +63,6 @@ export function useAppUIState(): AppUIStateReturn {
     setExternalProjectSelect,
     externalSessionSelect,
     setExternalSessionSelect,
-    clearExternalSelection
+    clearExternalSelection,
   };
 }

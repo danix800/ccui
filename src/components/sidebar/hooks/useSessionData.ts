@@ -2,21 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // Type definitions
-interface Project {
-  sessionMeta?: {
-    hasMore?: boolean;
-  };
-}
-
-interface Session {
-  id: string;
-  __provider?: 'cursor' | 'codex' | string;
-  name?: string;
-  summary?: string;
-  createdAt?: string;
-  lastActivity: string;
-  messageCount?: number;
-}
+import type { Project, Session } from '../../../types/components';
 
 interface ActiveSession {
   status: 'idle' | 'running' | 'waiting_input' | string;
@@ -26,7 +12,7 @@ interface ActiveSessions {
   [sessionId: string]: ActiveSession;
 }
 
-type GetAllSessionsFunction = (project: Project) => Session[];
+type GetAllSessionsFunction = (projectName: string) => Session[];
 
 interface SessionData {
   isCursorSession: boolean;
@@ -35,7 +21,7 @@ interface SessionData {
   sessionName: string;
   sessionTime: string;
   messageCount: number;
-  sessionStatus?: string;
+  sessionStatus?: 'running' | 'waiting_input' | 'idle' | 'completed' | 'error' | string;
   hasActiveStatus: boolean;
   diffInMinutes: number;
 }
@@ -54,17 +40,23 @@ interface UseSessionDataReturn {
 export const useSessionData = (
   project: Project,
   getAllSessions: GetAllSessionsFunction,
-  activeSessions: ActiveSessions,
-  currentTime: number
+  activeSessions: ActiveSessions | string[] | undefined,
+  currentTime: Date | number
 ): UseSessionDataReturn => {
   const { t } = useTranslation('sidebar');
 
   // Get active sessions for the project
   const projectActiveSessions = useMemo(() => {
-    return getAllSessions(project)
-      .map(s => activeSessions[s.id])
+    const sessions = getAllSessions(project.name);
+    return sessions
+      .map((s) => {
+        if (Array.isArray(activeSessions)) {
+          return activeSessions.includes(s.id) ? { status: 'running' } : null;
+        }
+        return activeSessions ? activeSessions[s.id] : null;
+      })
       .filter((s): s is ActiveSession => s != null && s.status != null && s.status !== 'idle');
-  }, [project, getAllSessions, activeSessions]);
+  }, [project.name, getAllSessions, activeSessions]);
 
   // Check if project has any active sessions
   const hasActiveSessions = projectActiveSessions.length > 0;
@@ -73,9 +65,12 @@ export const useSessionData = (
   const projectStatus = useMemo(() => {
     if (!hasActiveSessions) return null;
 
-    return projectActiveSessions.find(s => s.status === 'waiting_input')?.status ||
-           projectActiveSessions.find(s => s.status === 'running')?.status ||
-           projectActiveSessions[0]?.status || null;
+    return (
+      projectActiveSessions.find((s) => s.status === 'waiting_input')?.status ||
+      projectActiveSessions.find((s) => s.status === 'running')?.status ||
+      projectActiveSessions[0]?.status ||
+      null
+    );
   }, [projectActiveSessions, hasActiveSessions]);
 
   // Process individual session data
@@ -84,9 +79,8 @@ export const useSessionData = (
     const isCodexSession = session.__provider === 'codex';
 
     const getSessionDate = (): Date => {
-      if (isCursorSession) return new Date(session.createdAt || session.lastActivity);
-      if (isCodexSession) return new Date(session.createdAt || session.lastActivity);
-      return new Date(session.lastActivity);
+      const ts = isCursorSession ? session.createdAt || session.lastActivity : session.lastActivity;
+      return new Date(ts || 0);
     };
 
     const getSessionName = (): string => {
@@ -96,9 +90,8 @@ export const useSessionData = (
     };
 
     const getSessionTime = (): string => {
-      if (isCursorSession) return session.createdAt || session.lastActivity;
-      if (isCodexSession) return session.createdAt || session.lastActivity;
-      return session.lastActivity;
+      const ts = isCursorSession ? session.createdAt || session.lastActivity : session.lastActivity;
+      return ts || '';
     };
 
     const sessionDate = getSessionDate();
@@ -106,9 +99,17 @@ export const useSessionData = (
     const sessionTime = getSessionTime();
     const messageCount = session.messageCount || 0;
 
-    const activeSessionInfo = activeSessions[session.id];
+    const activeSessionInfo = Array.isArray(activeSessions)
+      ? activeSessions.includes(session.id)
+        ? { status: 'running' }
+        : null
+      : activeSessions
+        ? activeSessions[session.id]
+        : null;
     const sessionStatus = activeSessionInfo?.status;
     const hasActiveStatus = Boolean(sessionStatus && sessionStatus !== 'idle');
+
+    const now = typeof currentTime === 'number' ? currentTime : (currentTime as Date).getTime();
 
     return {
       isCursorSession,
@@ -119,23 +120,23 @@ export const useSessionData = (
       messageCount,
       sessionStatus,
       hasActiveStatus,
-      diffInMinutes: Math.floor((currentTime - sessionDate.getTime()) / (1000 * 60))
+      diffInMinutes: Math.floor((now - sessionDate.getTime()) / (1000 * 60)),
     };
   };
 
   // Get session count display
   const getSessionCountDisplay = (): string => {
-    const sessionCount = getAllSessions(project).length;
+    const sessionCount = getAllSessions(project.name).length;
     const hasMore = project.sessionMeta?.hasMore !== false;
-    const count = hasMore && sessionCount >= 5 ? `${sessionCount}+` : sessionCount;
-    return `${count} session${count === 1 ? '' : 's'}`;
+    const count = hasMore && sessionCount >= 5 ? `${sessionCount}+` : sessionCount.toString();
+    return `${count} session${count === '1' ? '' : 's'}`;
   };
 
   return {
     projectActiveSessions,
     hasActiveSessions,
-    projectStatus,
+    projectStatus: projectStatus as any,
     processSessionData,
-    getSessionCountDisplay
+    getSessionCountDisplay,
   };
 };

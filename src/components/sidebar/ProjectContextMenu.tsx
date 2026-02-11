@@ -3,27 +3,27 @@ import ReactDOM from 'react-dom';
 import { Edit3, MessageSquare, Folder, Trash2 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useTranslation } from 'react-i18next';
-import type { Message, Project, Session } from '../types/domain';
+import type { Project, Session } from '../../types/components';
 
 interface ProjectContextMenuProps {
   contextMenu?: any;
-  getAllSessions?: any[];
-  onCopyName?: () => void;
-  onCopyPath?: () => void;
-  onDelete?: () => void;
-  onDeleteAllSessions?: () => void;
-  onRename?: () => void;
+  getAllSessions?: (project: Project) => any[];
+  onCopyName?: (project: Project) => void;
+  onCopyPath?: (project: Project) => void;
+  onDelete?: (project: Project) => void;
+  onDeleteAllSessions?: (project: Project) => void;
+  onRename?: (project: Project) => void;
 }
 
-const ProjectContextMenu: React.FC<ProjectContextMenuProps> = ({ 
+const ProjectContextMenu: React.FC<ProjectContextMenuProps> = ({
   contextMenu,
   onRename,
   onCopyName,
   onCopyPath,
   onDeleteAllSessions,
   onDelete,
-  getAllSessions
- }) => {
+  getAllSessions,
+}) => {
   const { t } = useTranslation('sidebar');
 
   if (!contextMenu) return null;
@@ -35,7 +35,7 @@ const ProjectContextMenu: React.FC<ProjectContextMenuProps> = ({
       className="fixed bg-card border border-border rounded-lg shadow-xl py-1 z-50 min-w-[160px]"
       style={{
         left: Math.min(contextMenu.x, window.innerWidth - 180),
-        top: Math.min(contextMenu.y, window.innerHeight - 200)
+        top: Math.min(contextMenu.y, window.innerHeight - 200),
       }}
       onClick={(e) => e.stopPropagation()}
     >
@@ -63,10 +63,10 @@ const ProjectContextMenu: React.FC<ProjectContextMenuProps> = ({
       <div className="border-t border-border my-1" />
       <button
         className={cn(
-          "w-full px-3 py-2 text-sm text-left flex items-center gap-2",
+          'w-full px-3 py-2 text-sm text-left flex items-center gap-2',
           sessionCount > 0
-            ? "hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400"
-            : "text-muted-foreground/50 cursor-not-allowed"
+            ? 'hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400'
+            : 'text-muted-foreground/50 cursor-not-allowed'
         )}
         onClick={() => sessionCount > 0 && onDeleteAllSessions(contextMenu.project)}
         disabled={sessionCount === 0}
@@ -84,6 +84,6 @@ const ProjectContextMenu: React.FC<ProjectContextMenuProps> = ({
     </div>,
     document.body
   );
-}
+};
 
 export default ProjectContextMenu;

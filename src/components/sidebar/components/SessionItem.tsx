@@ -6,29 +6,34 @@ import { cn } from '../../../lib/utils';
 import ClaudeLogo from '../../ClaudeLogo';
 import CursorLogo from '../../CursorLogo';
 import CodexLogo from '../../CodexLogo';
-import type { Project, Session } from '../types/domain';
+import type { Project, Session } from '../../../types/components';
 
 interface SessionItemProps {
-  currentTime?: any;
-  editingSession?: any;
-  editingSessionName?: any;
-  formatTimeAgo?: any;
-  handleTouchClick?: any;
-  onCancelEditingSession?: () => void;
-  onDeleteSession?: () => void;
-  onEditingSessionNameChange?: () => void;
-  onProjectSelect?: () => void;
-  onSessionClick?: () => void;
-  onStartEditingSession?: () => void;
-  onUpdateSessionSummary?: () => void;
-  project?: Project;
-  selectedSession?: any;
-  session?: Session;
-  sessionData?: any;
-  t?: any;
+  currentTime?: Date | number;
+  editingSession?: string | null;
+  editingSessionName?: string;
+  formatTimeAgo: (timestamp: string, currentTime: Date | number, t: any) => string;
+  handleTouchClick: (handler: () => void) => (e: any) => void;
+  onCancelEditingSession: () => void;
+  onDeleteSession: (
+    projectName: string,
+    sessionId: string,
+    sessionTitle: string,
+    provider: string
+  ) => void;
+  onEditingSessionNameChange: (name: string) => void;
+  onProjectSelect: (project: Project) => void;
+  onSessionClick: (session: Session, projectName: string) => void;
+  onStartEditingSession: (session: Session) => void;
+  onUpdateSessionSummary: (projectName: string, sessionId: string, newSummary: string) => void;
+  project: Project;
+  selectedSession?: Session | null;
+  session: Session;
+  sessionData: any;
+  t: any;
 }
 
-const SessionItem: React.FC<SessionItemProps> = ({ 
+const SessionItem: React.FC<SessionItemProps> = ({
   session,
   project,
   sessionData,
@@ -45,8 +50,8 @@ const SessionItem: React.FC<SessionItemProps> = ({
   onEditingSessionNameChange,
   onUpdateSessionSummary,
   onStartEditingSession,
-  onCancelEditingSession
- }) => {
+  onCancelEditingSession,
+}) => {
   const {
     isCursorSession,
     isCodexSession,
@@ -54,7 +59,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
     sessionTime,
     sessionStatus,
     hasActiveStatus,
-    messageCount
+    messageCount,
   } = sessionData;
 
   return (
@@ -75,11 +80,14 @@ const SessionItem: React.FC<SessionItemProps> = ({
       <div className="md:hidden">
         <div
           className={cn(
-            "p-2 mx-3 my-0.5 rounded-md bg-card border active:scale-[0.98] transition-all duration-150 relative",
-            selectedSession?.id === session.id ? "bg-primary/10 border-primary/40 border-l-2 border-l-primary" :
-            sessionStatus === 'running' ? "border-blue-500/30 bg-blue-50/5 dark:bg-blue-900/5" :
-            sessionStatus === 'waiting_input' ? "border-amber-500/30 bg-amber-50/5 dark:bg-amber-900/5" :
-            "border-border/30"
+            'p-2 mx-3 my-0.5 rounded-md bg-card border active:scale-[0.98] transition-all duration-150 relative',
+            selectedSession?.id === session.id
+              ? 'bg-primary/10 border-primary/40 border-l-2 border-l-primary'
+              : sessionStatus === 'running'
+                ? 'border-blue-500/30 bg-blue-50/5 dark:bg-blue-900/5'
+                : sessionStatus === 'waiting_input'
+                  ? 'border-amber-500/30 bg-amber-50/5 dark:bg-amber-900/5'
+                  : 'border-border/30'
           )}
           onClick={() => {
             onProjectSelect(project);
@@ -91,10 +99,12 @@ const SessionItem: React.FC<SessionItemProps> = ({
           })}
         >
           <div className="flex items-center gap-2">
-            <div className={cn(
-              "w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0",
-              selectedSession?.id === session.id ? "bg-primary/10" : "bg-muted/50"
-            )}>
+            <div
+              className={cn(
+                'w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0',
+                selectedSession?.id === session.id ? 'bg-primary/10' : 'bg-muted/50'
+              )}
+            >
               {isCursorSession ? (
                 <CursorLogo className="w-3 h-3" />
               ) : isCodexSession ? (
@@ -104,13 +114,11 @@ const SessionItem: React.FC<SessionItemProps> = ({
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-medium truncate text-foreground">
-                {sessionName}
-              </div>
+              <div className="text-xs font-medium truncate text-foreground">{sessionName}</div>
               <div className="flex items-center gap-1 mt-0.5">
                 <Clock className="w-2.5 h-2.5 text-muted-foreground" />
                 <span className="text-xs text-muted-foreground">
-                  {formatTimeAgo(sessionTime, currentTime, t)}
+                  {formatTimeAgo(sessionTime, currentTime || Date.now(), t)}
                 </span>
                 {messageCount > 0 && (
                   <Badge variant="secondary" className="text-xs px-1 py-0 ml-auto">
@@ -133,9 +141,21 @@ const SessionItem: React.FC<SessionItemProps> = ({
                 className="w-5 h-5 rounded-md bg-red-50 dark:bg-red-900/20 flex items-center justify-center active:scale-95 transition-transform opacity-70 ml-1"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onDeleteSession(project.name, session.id, sessionName, session.__provider);
+                  onDeleteSession(
+                    project.name,
+                    session.id,
+                    sessionName,
+                    session.__provider || 'claude'
+                  );
                 }}
-                onTouchEnd={handleTouchClick(() => onDeleteSession(project.name, session.id, sessionName, session.__provider))}
+                onTouchEnd={handleTouchClick(() =>
+                  onDeleteSession(
+                    project.name,
+                    session.id,
+                    sessionName,
+                    session.__provider || 'claude'
+                  )
+                )}
               >
                 <Trash2 className="w-2.5 h-2.5 text-red-600 dark:text-red-400" />
               </button>
@@ -149,8 +169,9 @@ const SessionItem: React.FC<SessionItemProps> = ({
         <Button
           variant="ghost"
           className={cn(
-            "w-full justify-start p-2 h-auto font-normal text-left hover:bg-accent/50 transition-colors duration-200",
-            selectedSession?.id === session.id && "bg-primary/15 text-primary border-l-2 border-primary font-medium"
+            'w-full justify-start p-2 h-auto font-normal text-left hover:bg-accent/50 transition-colors duration-200',
+            selectedSession?.id === session.id &&
+              'bg-primary/15 text-primary border-l-2 border-primary font-medium'
           )}
           onClick={() => onSessionClick(session, project.name)}
           onTouchEnd={handleTouchClick(() => onSessionClick(session, project.name))}
@@ -164,16 +185,17 @@ const SessionItem: React.FC<SessionItemProps> = ({
               <ClaudeLogo className="w-3 h-3 mt-0.5 flex-shrink-0" />
             )}
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-medium truncate text-foreground">
-                {sessionName}
-              </div>
+              <div className="text-xs font-medium truncate text-foreground">{sessionName}</div>
               <div className="flex items-center gap-1 mt-0.5">
                 <Clock className="w-2.5 h-2.5 text-muted-foreground" />
                 <span className="text-xs text-muted-foreground">
-                  {formatTimeAgo(sessionTime, currentTime, t)}
+                  {formatTimeAgo(sessionTime, currentTime || Date.now(), t)}
                 </span>
                 {messageCount > 0 && (
-                  <Badge variant="secondary" className="text-xs px-1 py-0 ml-auto group-hover:opacity-0 transition-opacity">
+                  <Badge
+                    variant="secondary"
+                    className="text-xs px-1 py-0 ml-auto group-hover:opacity-0 transition-opacity"
+                  >
                     {messageCount}
                   </Badge>
                 )}
@@ -196,12 +218,14 @@ const SessionItem: React.FC<SessionItemProps> = ({
               <>
                 <input
                   type="text"
-                  value={editingSessionName}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => onEditingSessionNameChange(e.target.value)}
+                  value={editingSessionName || ''}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                    onEditingSessionNameChange(e.target.value)
+                  }
                   onKeyDown={(e) => {
                     e.stopPropagation();
                     if (e.key === 'Enter') {
-                      onUpdateSessionSummary(project.name, session.id, editingSessionName);
+                      onUpdateSessionSummary(project.name, session.id, editingSessionName || '');
                     } else if (e.key === 'Escape') {
                       onCancelEditingSession();
                     }
@@ -214,7 +238,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
                   className="w-6 h-6 bg-green-50 hover:bg-green-100 dark:bg-green-900/20 dark:hover:bg-green-900/40 rounded flex items-center justify-center"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onUpdateSessionSummary(project.name, session.id, editingSessionName);
+                    onUpdateSessionSummary(project.name, session.id, editingSessionName || '');
                   }}
                   title={t('tooltips.save')}
                 >
@@ -249,7 +273,12 @@ const SessionItem: React.FC<SessionItemProps> = ({
                   className="w-6 h-6 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 rounded flex items-center justify-center"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onDeleteSession(project.name, session.id, sessionName, session.__provider);
+                    onDeleteSession(
+                      project.name,
+                      session.id,
+                      sessionName,
+                      session.__provider || 'claude'
+                    );
                   }}
                   title={t('tooltips.deleteSession')}
                 >
@@ -262,6 +291,6 @@ const SessionItem: React.FC<SessionItemProps> = ({
       </div>
     </div>
   );
-}
+};
 
 export default SessionItem;

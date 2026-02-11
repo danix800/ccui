@@ -8,29 +8,28 @@ import ViewSettings from './ViewSettings';
 import InputSettings from './InputSettings';
 import NotificationSettings from './NotificationSettings';
 import WhisperSettings from './WhisperSettings';
-import type { Permission } from '../../../types/domain';
 
 interface QuickSettingsPanelProps {
-  autoExpandTools?: any[];
-  autoScrollToBottom?: any;
-  enableNotifications?: any[];
+  autoExpandTools?: boolean;
+  autoScrollToBottom?: boolean;
+  enableNotifications?: boolean;
   isMobile?: boolean;
   isOpen?: boolean;
-  notificationPermission?: any;
-  onAutoExpandChange?: () => void;
-  onAutoScrollChange?: () => void;
-  onEnableNotificationsChange?: () => void;
+  notificationPermission?: NotificationPermission;
+  onAutoExpandChange?: (expand: boolean) => void;
+  onAutoScrollChange?: (scroll: boolean) => void;
+  onEnableNotificationsChange?: (enable: boolean) => void;
   onRequestNotificationPermission?: () => void;
-  onSendByCtrlEnterChange?: () => void;
-  onShowRawParametersChange?: () => void;
-  onShowThinkingChange?: () => void;
-  onToggle?: () => void;
-  sendByCtrlEnter?: any;
+  onSendByCtrlEnterChange?: (send: boolean) => void;
+  onShowRawParametersChange?: (show: boolean) => void;
+  onShowThinkingChange?: (show: boolean) => void;
+  onToggle: (isOpen: boolean) => void;
+  sendByCtrlEnter?: boolean;
   showRawParameters?: boolean;
   showThinking?: boolean;
 }
 
-const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({ 
+const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({
   isOpen,
   onToggle,
   autoExpandTools,
@@ -47,8 +46,8 @@ const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({
   onEnableNotificationsChange,
   notificationPermission,
   onRequestNotificationPermission,
-  isMobile
- }: QuickSettingsPanelProps) => {
+  isMobile,
+}: QuickSettingsPanelProps) => {
   const { t } = useTranslation('settings');
   const [localIsOpen, setLocalIsOpen] = useState<any>(isOpen);
 
@@ -65,11 +64,7 @@ const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({
   return (
     <>
       {/* Pull Tab - Combined drag handle and toggle button */}
-      <DraggableHandle
-        isOpen={localIsOpen}
-        onToggle={handleToggle}
-        isMobile={isMobile}
-      />
+      <DraggableHandle isOpen={localIsOpen} onToggle={handleToggle} isMobile={isMobile} />
 
       {/* Panel */}
       <div
@@ -87,7 +82,9 @@ const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({
           </div>
 
           {/* Settings Content */}
-          <div className={`flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-6 bg-background ${isMobile ? 'pb-mobile-nav' : ''}`}>
+          <div
+            className={`flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-6 bg-background ${isMobile ? 'pb-mobile-nav' : ''}`}
+          >
             {/* Appearance Settings */}
             <AppearanceSettings />
 

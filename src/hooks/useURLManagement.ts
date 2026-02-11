@@ -10,13 +10,27 @@ interface UseURLManagementReturn {
  * Hook for managing URL parameters and session routing
  * Handles project and session selection from URL parameters
  */
+interface UseURLManagementProps {
+  projects: any[];
+  setSelectedProject: (project: any) => void;
+  setSelectedSession: (session: any) => void;
+  selectedSession: any;
+  setActiveTab: (tab: string) => void;
+  additionalSessions: Record<string, any[]>;
+}
+
+/**
+ * Hook for managing URL parameters and session routing
+ * Handles project and session selection from URL parameters
+ */
 export function useURLManagement({
   projects,
   setSelectedProject,
   setSelectedSession,
   selectedSession,
   setActiveTab,
-}): UseURLManagementReturn {
+  additionalSessions = {},
+}: UseURLManagementProps): UseURLManagementReturn {
   const { sessionId } = useParams();
   const [searchParams] = useSearchParams();
 
@@ -38,10 +52,11 @@ export function useURLManagement({
             ...(project.sessions || []),
             ...(project.cursorSessions || []),
             ...(project.codexSessions || []),
+            ...(additionalSessions[project.name] || []),
           ];
 
           // Find the session
-          const session = allSessions.find((s) => s.id === sessionParam);
+          const session = allSessions.find((s: any) => s.id === sessionParam);
 
           if (session) {
             setSelectedSession({ ...session, __projectName: project.name });
@@ -58,7 +73,7 @@ export function useURLManagement({
         }
       }
     }
-  }, [searchParams, projects, setSelectedProject, setSelectedSession]);
+  }, [searchParams, projects, setSelectedProject, setSelectedSession, additionalSessions]);
 
   // Handle URL-based session loading
   useEffect(() => {
@@ -71,7 +86,13 @@ export function useURLManagement({
 
         // Find the session across all projects
         for (const project of projects) {
-          const session = project.sessions?.find((s) => s.id === sessionId);
+          // Combine all potential session sources
+          const allProjectSessions = [
+            ...(project.sessions || []),
+            ...(additionalSessions[project.name] || []),
+          ];
+
+          const session = allProjectSessions.find((s: any) => s.id === sessionId);
           if (session) {
             setSelectedProject(project);
             setSelectedSession({ ...session, __provider: 'claude', __projectName: project.name });
@@ -99,7 +120,15 @@ export function useURLManagement({
         }
       }
     }
-  }, [sessionId, projects, selectedSession, setSelectedProject, setSelectedSession, setActiveTab]);
+  }, [
+    sessionId,
+    projects,
+    selectedSession,
+    setSelectedProject,
+    setSelectedSession,
+    setActiveTab,
+    additionalSessions,
+  ]);
 
   return {
     sessionId,

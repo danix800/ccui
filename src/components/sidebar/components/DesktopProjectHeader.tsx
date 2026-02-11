@@ -1,31 +1,41 @@
 import React from 'react';
 import { Button } from '../../ui/button';
-import { Brain, FolderOpen, Folder, Check, X, Star, ChevronDown, ChevronRight, Sparkles } from 'lucide-react';
+import {
+  Brain,
+  FolderOpen,
+  Folder,
+  Check,
+  X,
+  Star,
+  ChevronDown,
+  ChevronRight,
+  Sparkles,
+} from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import SessionStatusIndicator from '../../SessionStatusIndicator';
-import type { Project, Session } from '../types/domain';
+import type { Project, Session } from '../../../types/components';
 
 interface DesktopProjectHeaderProps {
-  displayName?: any;
-  editingName?: any;
-  editingProject?: any;
-  getAllSessions?: any[];
-  handleTouchClick?: any;
+  displayName?: string;
+  editingName?: string;
+  editingProject?: string | null;
+  getAllSessions: (projectName: string) => Session[];
+  handleTouchClick: (handler: () => void) => (e: any) => void;
   isAIMaster?: boolean;
   isExpanded?: boolean;
   isSelected?: boolean;
   isStarred?: boolean;
-  onCancelEditing?: () => void;
-  onContextMenu?: () => void;
-  onEditingNameChange?: () => void;
-  onProjectSelect?: () => void;
-  onSaveProjectName?: () => void;
-  onToggleProject?: () => void;
-  onToggleStarProject?: () => void;
-  project?: Project;
-  projectStatus?: any[];
-  selectedProject?: any;
-  t?: any;
+  onCancelEditing: () => void;
+  onContextMenu: (projectName: string, e: React.MouseEvent) => void;
+  onEditingNameChange: (name: string) => void;
+  onProjectSelect: (project: Project) => void;
+  onSaveProjectName: (projectName: string, newName: string) => void;
+  onToggleProject: (projectName: string) => void;
+  onToggleStarProject: (projectName: string) => void;
+  project: Project;
+  projectStatus?: 'running' | 'waiting_input' | 'idle' | 'completed' | 'error';
+  selectedProject?: Project | null;
+  t: any;
 }
 
 const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
@@ -48,21 +58,23 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
   onCancelEditing,
   onToggleStarProject,
   handleTouchClick,
-  t
- }) => {
+  t,
+}) => {
   return (
     <Button
       variant="ghost"
       className={cn(
-        "hidden md:flex w-full justify-between p-2 h-auto font-normal hover:bg-accent/50",
-        isSelected && "bg-primary/10 text-primary border-l-2 border-primary",
-        isStarred && !isSelected && "bg-yellow-50/50 dark:bg-yellow-900/10 hover:bg-yellow-100/50 dark:hover:bg-yellow-900/20"
+        'hidden md:flex w-full justify-between p-2 h-auto font-normal hover:bg-accent/50',
+        isSelected && 'bg-primary/10 text-primary border-l-2 border-primary',
+        isStarred &&
+          !isSelected &&
+          'bg-yellow-50/50 dark:bg-yellow-900/10 hover:bg-yellow-100/50 dark:hover:bg-yellow-900/20'
       )}
       onClick={() => {
         // Only toggle expand/collapse, don't change selected session
         onToggleProject(project.name);
       }}
-      onContextMenu={(e) => onContextMenu(e, project)}
+      onContextMenu={(e) => onContextMenu(project.name, e)}
       onTouchEnd={handleTouchClick(() => {
         // Only toggle expand/collapse, don't change selected session
         onToggleProject(project.name);
@@ -82,44 +94,45 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
               <input
                 type="text"
                 value={editingName}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => onEditingNameChange(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                  onEditingNameChange(e.target.value)
+                }
                 className="w-full px-2 py-1 text-sm border border-border rounded bg-background text-foreground focus:ring-2 focus:ring-primary/20"
                 placeholder={t('projects.projectNamePlaceholder')}
                 autoFocus
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') onSaveProjectName(project.name);
+                  if (e.key === 'Enter') onSaveProjectName(project.name, editingName || '');
                   if (e.key === 'Escape') onCancelEditing();
                 }}
               />
-              <div className="text-xs text-muted-foreground truncate" title={project.fullPath}>
-                {project.fullPath}
+              <div className="text-xs text-muted-foreground truncate" title={project.path}>
+                {project.path}
               </div>
             </div>
           ) : (
             <div>
               <div className="flex items-center gap-2">
-                <div className={cn(
-                  "text-sm font-semibold truncate",
-                  isAIMaster ? "text-purple-600 dark:text-purple-400" : "text-foreground"
-                )} title={displayName}>
+                <div
+                  className={cn(
+                    'text-sm font-semibold truncate',
+                    isAIMaster ? 'text-purple-600 dark:text-purple-400' : 'text-foreground'
+                  )}
+                  title={displayName}
+                >
                   {displayName}
                 </div>
-                {isAIMaster && (
-                  <Sparkles className="w-3 h-3 text-purple-400 flex-shrink-0" />
-                )}
-                {projectStatus && (
-                  <SessionStatusIndicator status={projectStatus} size="xs" />
-                )}
+                {isAIMaster && <Sparkles className="w-3 h-3 text-purple-400 flex-shrink-0" />}
+                {projectStatus && <SessionStatusIndicator status={projectStatus} size="xs" />}
               </div>
               <div className="text-xs text-muted-foreground">
                 {(() => {
-                  const sessionCount = getAllSessions(project).length;
+                  const sessionCount = getAllSessions(project.name).length;
                   const hasMore = project.sessionMeta?.hasMore !== false;
                   return hasMore && sessionCount >= 5 ? `${sessionCount}+` : sessionCount;
                 })()}
-                {project.fullPath !== project.displayName && (
-                  <span className="ml-1 opacity-60" title={project.fullPath}>
-                    • {project.fullPath.length > 25 ? '...' + project.fullPath.slice(-22) : project.fullPath}
+                {project.path !== project.displayName && (
+                  <span className="ml-1 opacity-60" title={project.path}>
+                    • {project.path.length > 25 ? '...' + project.path.slice(-22) : project.path}
                   </span>
                 )}
               </div>
@@ -135,7 +148,7 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
               className="w-6 h-6 text-green-600 hover:text-green-700 hover:bg-green-50 dark:hover:bg-green-900/20 flex items-center justify-center rounded cursor-pointer transition-colors"
               onClick={(e) => {
                 e.stopPropagation();
-                onSaveProjectName(project.name);
+                onSaveProjectName(project.name, editingName || '');
               }}
             >
               <Check className="w-3 h-3" />
@@ -153,26 +166,28 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
         ) : (
           <>
             {!isAIMaster && (
-            <div
-              className={cn(
-                "w-6 h-6 opacity-0 group-hover:opacity-100 transition-all duration-200 flex items-center justify-center rounded cursor-pointer touch:opacity-100",
-                isStarred
-                  ? "hover:bg-yellow-50 dark:hover:bg-yellow-900/20 opacity-100"
-                  : "hover:bg-accent"
-              )}
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleStarProject(project.name);
-              }}
-              title={isStarred ? t('tooltips.removeFromFavorites') : t('tooltips.addToFavorites')}
-            >
-              <Star className={cn(
-                "w-3 h-3 transition-colors",
-                isStarred
-                  ? "text-yellow-600 dark:text-yellow-400 fill-current"
-                  : "text-muted-foreground"
-              )} />
-            </div>
+              <div
+                className={cn(
+                  'w-6 h-6 opacity-0 group-hover:opacity-100 transition-all duration-200 flex items-center justify-center rounded cursor-pointer touch:opacity-100',
+                  isStarred
+                    ? 'hover:bg-yellow-50 dark:hover:bg-yellow-900/20 opacity-100'
+                    : 'hover:bg-accent'
+                )}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleStarProject(project.name);
+                }}
+                title={isStarred ? t('tooltips.removeFromFavorites') : t('tooltips.addToFavorites')}
+              >
+                <Star
+                  className={cn(
+                    'w-3 h-3 transition-colors',
+                    isStarred
+                      ? 'text-yellow-600 dark:text-yellow-400 fill-current'
+                      : 'text-muted-foreground'
+                  )}
+                />
+              </div>
             )}
             {isExpanded ? (
               <ChevronDown className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />
@@ -184,6 +199,6 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
       </div>
     </Button>
   );
-}
+};
 
 export default DesktopProjectHeader;
