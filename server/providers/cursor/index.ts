@@ -25,10 +25,8 @@ import {
 } from '../base-provider.js';
 import { promises as fs } from 'fs';
 import path from 'path';
-import os from 'os';
 import sqlite3 from 'sqlite3';
 import { open } from 'sqlite';
-import crypto from 'crypto';
 import {
   calculateCwdId,
   getCursorChatsPath,
@@ -102,7 +100,7 @@ class CursorProvider extends BaseProvider {
    */
   async createSession(
     projectPath: string,
-    options: CreateSessionOptions = {}
+    _options: CreateSessionOptions = {}
   ): Promise<CreateSessionResponse> {
     throw new Error(
       'CursorProvider.createSession: Cursor sessions must be created through Cursor IDE'
@@ -125,13 +123,13 @@ class CursorProvider extends BaseProvider {
         throw new Error('CursorProvider.getSession: projectPath is required');
       }
 
-      const cwdId = calculateCwdId(projectPath);
+      const _cwdId = calculateCwdId(projectPath);
       const storeDbPath = path.join(getCursorChatsPath(projectPath), sessionId, 'store.db');
 
       // Check if session exists
       try {
         await fs.access(storeDbPath);
-      } catch (error) {
+      } catch (_error) {
         return null; // Session not found
       }
 
@@ -170,7 +168,7 @@ class CursorProvider extends BaseProvider {
               sessionData.metadata!.mode = agentMeta.mode;
               sessionData.metadata!.agentId = agentMeta.agentId;
             }
-          } catch (e) {
+          } catch (_e) {
             sessionData.metadata![row.key] = row.value.toString();
           }
         }
@@ -213,13 +211,13 @@ class CursorProvider extends BaseProvider {
    */
   async listSessions(projectPath: string, options: SessionQueryOptions = {}): Promise<Session[]> {
     try {
-      const cwdId = calculateCwdId(projectPath);
+      const _cwdId = calculateCwdId(projectPath);
       const cursorChatsPath = getCursorChatsPath(projectPath);
 
       // Check if the directory exists
       try {
         await fs.access(cursorChatsPath);
-      } catch (error) {
+      } catch (_error) {
         return []; // No sessions for this project
       }
 
@@ -277,7 +275,7 @@ class CursorProvider extends BaseProvider {
       // Check if session exists
       try {
         await fs.access(sessionPath);
-      } catch (error) {
+      } catch (_error) {
         return false; // Session doesn't exist
       }
 
@@ -296,7 +294,7 @@ class CursorProvider extends BaseProvider {
   async sendMessage(
     sessionId: string,
     message: string,
-    options: MessageOptions = {}
+    _options: MessageOptions = {}
   ): Promise<SendMessageResponse> {
     throw new Error('CursorProvider.sendMessage: Cursor sessions are read-only');
   }
@@ -344,7 +342,7 @@ class CursorProvider extends BaseProvider {
           try {
             const parsed = JSON.parse(blob.data.toString('utf8'));
             jsonBlobs.push({ ...blob, parsed });
-          } catch (e) {
+          } catch (_e) {
             console.log('Failed to parse JSON blob:', blob.rowid);
           }
         } else if (blob.data) {
@@ -423,7 +421,7 @@ class CursorProvider extends BaseProvider {
                   messageOrder.set(jsonBlob.id, orderIndex++);
                 }
               }
-            } catch (e) {
+            } catch (_e) {
               // Skip if can't convert ID
             }
           }
@@ -501,7 +499,7 @@ class CursorProvider extends BaseProvider {
    * @param sessionId - Session identifier
    * @returns Always returns 'completed'
    */
-  async getStatus(sessionId: string): Promise<SessionStatus> {
+  async getStatus(_sessionId: string): Promise<SessionStatus> {
     return 'completed';
   }
 
@@ -529,7 +527,7 @@ class CursorProvider extends BaseProvider {
           config: config,
           path: configPath,
         };
-      } catch (error) {
+      } catch (_error) {
         // Return default config if file doesn't exist
         return {
           success: true,
@@ -580,7 +578,7 @@ class CursorProvider extends BaseProvider {
       try {
         const existing = await fs.readFile(configPath, 'utf8');
         config = JSON.parse(existing);
-      } catch (error) {
+      } catch (_error) {
         // Config doesn't exist, use defaults
       }
 
@@ -656,7 +654,7 @@ class CursorProvider extends BaseProvider {
           servers: servers,
           path: mcpPath,
         };
-      } catch (error) {
+      } catch (_error) {
         return {
           success: true,
           servers: [],
@@ -673,7 +671,7 @@ class CursorProvider extends BaseProvider {
    * @param sessionId - Session identifier
    * @throws Always throws - sessions cannot be aborted
    */
-  async abortSession(sessionId: string): Promise<boolean> {
+  async abortSession(_sessionId: string): Promise<boolean> {
     throw new Error('Cursor sessions cannot be aborted - they are static SQLite databases');
   }
 
@@ -683,7 +681,7 @@ class CursorProvider extends BaseProvider {
    * @param options - Resume options
    * @throws Always throws - sessions cannot be resumed
    */
-  async resumeSession(sessionId: string, options: ResumeSessionOptions = {}): Promise<Session> {
+  async resumeSession(_sessionId: string, _options: ResumeSessionOptions = {}): Promise<Session> {
     throw new Error('Cursor sessions cannot be resumed - they are static SQLite databases');
   }
 }

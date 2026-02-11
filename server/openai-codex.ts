@@ -39,15 +39,6 @@ interface CodexSessionInfo {
   startedAt: string;
 }
 
-interface CodexEvent {
-  type: string;
-  usage?: {
-    input_tokens?: number;
-    output_tokens?: number;
-  };
-  [key: string]: any;
-}
-
 // Track active sessions
 const activeCodexSessions = new Map<string, CodexSessionInfo>();
 
@@ -242,8 +233,8 @@ function sendMessage(ws: WebSocketLike, data: any): void {
       // Raw WebSocket - stringify here
       ws.send(JSON.stringify(data));
     }
-  } catch (error) {
-    console.error('[Codex] Error sending message:', error);
+  } catch (_error) {
+    console.error('[Codex] Error sending message:', _error);
   }
 }
 

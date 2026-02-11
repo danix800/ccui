@@ -159,7 +159,7 @@ export async function handleAgentRequest(
       // Verify the path exists
       try {
         await fs.access(finalProjectPath);
-      } catch (error) {
+      } catch (_error) {
         throw new Error(`Project path does not exist: ${finalProjectPath}`);
       }
     }

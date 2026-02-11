@@ -1,8 +1,8 @@
 import { spawn, ChildProcess } from 'child_process';
 import crossSpawn from 'cross-spawn';
-import { promises as fs } from 'fs';
-import path from 'path';
-import os from 'os';
+import { promises as _fs } from 'fs';
+import _path from 'path';
+import _os from 'os';
 
 // Use cross-spawn on Windows for better command execution
 const spawnFunction = process.platform === 'win32' ? crossSpawn : spawn;
@@ -56,7 +56,7 @@ async function spawnCursor(
           toolsSettings,
           skipPermissions,
           model,
-          images,
+          images: _images,
         } = options;
         let capturedSessionId = sessionId; // Track session ID throughout the process
         let sessionCreatedSent = false; // Track if we've already sent session-created event
@@ -232,7 +232,7 @@ async function spawnCursor(
                     sessionId: capturedSessionId || sessionId || null,
                   });
               }
-            } catch (parseError) {
+            } catch (_parseError) {
               console.log('📄 Non-JSON response:', line);
               // If not JSON, send as raw text
               ws.send({

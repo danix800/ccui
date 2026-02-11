@@ -67,14 +67,14 @@ export async function checkTaskMasterInstallation(): Promise<TaskMasterInstallat
     });
 
     let output = '';
-    let errorOutput = '';
+    let _errorOutput = '';
 
     child.stdout.on('data', (data: Buffer) => {
       output += data.toString();
     });
 
     child.stderr.on('data', (data: Buffer) => {
-      errorOutput += data.toString();
+      _errorOutput += data.toString();
     });
 
     child.on('close', (code: number | null) => {
@@ -168,7 +168,7 @@ export async function detectTaskMasterFolder(projectPath: string): Promise<TaskM
       try {
         await fsPromises.access(filePath, fs.constants.R_OK);
         fileStatus[file] = true;
-      } catch (error: unknown) {
+      } catch (_error: unknown) {
         fileStatus[file] = false;
         if (file === 'tasks/tasks.json') {
           hasEssentialFiles = false;

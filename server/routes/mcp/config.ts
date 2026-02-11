@@ -45,7 +45,7 @@ router.get('/config/read', async (req: Request, res: Response) => {
     const homeDir = os.homedir();
     const configPaths = [
       path.join(homeDir, '.claude.json'),
-      path.join(homeDir, '.claude', 'settings.json')
+      path.join(homeDir, '.claude', 'settings.json'),
     ];
 
     let configData: ClaudeConfig | null = null;
@@ -59,7 +59,7 @@ router.get('/config/read', async (req: Request, res: Response) => {
         configPath = filepath;
         console.log(`✅ Found Claude config at: ${filepath}`);
         break;
-      } catch (error) {
+      } catch (_error) {
         // File doesn't exist or is not valid JSON, try next
         console.log(`ℹ️ Config not found or invalid at: ${filepath}`);
       }
@@ -69,7 +69,7 @@ router.get('/config/read', async (req: Request, res: Response) => {
       return res.json({
         success: false,
         message: 'No Claude configuration file found',
-        servers: []
+        servers: [],
       });
     }
 
@@ -77,16 +77,20 @@ router.get('/config/read', async (req: Request, res: Response) => {
     const servers: ConfigServer[] = [];
 
     // Check for user-scoped MCP servers (at root level)
-    if (configData.mcpServers && typeof configData.mcpServers === 'object' && Object.keys(configData.mcpServers).length > 0) {
+    if (
+      configData.mcpServers &&
+      typeof configData.mcpServers === 'object' &&
+      Object.keys(configData.mcpServers).length > 0
+    ) {
       console.log('🔍 Found user-scoped MCP servers:', Object.keys(configData.mcpServers));
       for (const [name, config] of Object.entries(configData.mcpServers)) {
         const server: ConfigServer = {
           id: name,
           name: name,
           type: 'stdio', // Default type
-          scope: 'user',  // User scope - available across all projects
+          scope: 'user', // User scope - available across all projects
           config: {},
-          raw: config // Include raw config for full details
+          raw: config, // Include raw config for full details
         };
 
         // Determine transport type and extract config
@@ -111,17 +115,24 @@ router.get('/config/read', async (req: Request, res: Response) => {
     // Check under 'projects' key
     if (configData.projects && configData.projects[currentProjectPath]) {
       const projectConfig = configData.projects[currentProjectPath];
-      if (projectConfig.mcpServers && typeof projectConfig.mcpServers === 'object' && Object.keys(projectConfig.mcpServers).length > 0) {
-        console.log(`🔍 Found local-scoped MCP servers for ${currentProjectPath}:`, Object.keys(projectConfig.mcpServers));
+      if (
+        projectConfig.mcpServers &&
+        typeof projectConfig.mcpServers === 'object' &&
+        Object.keys(projectConfig.mcpServers).length > 0
+      ) {
+        console.log(
+          `🔍 Found local-scoped MCP servers for ${currentProjectPath}:`,
+          Object.keys(projectConfig.mcpServers)
+        );
         for (const [name, config] of Object.entries(projectConfig.mcpServers)) {
           const server: ConfigServer = {
-            id: `local:${name}`,  // Prefix with scope for uniqueness
-            name: name,           // Keep original name
+            id: `local:${name}`, // Prefix with scope for uniqueness
+            name: name, // Keep original name
             type: 'stdio', // Default type
-            scope: 'local',  // Local scope - only for this project
+            scope: 'local', // Local scope - only for this project
             projectPath: currentProjectPath,
             config: {},
-            raw: config // Include raw config for full details
+            raw: config, // Include raw config for full details
           };
 
           // Determine transport type and extract config
@@ -146,13 +157,13 @@ router.get('/config/read', async (req: Request, res: Response) => {
     res.json({
       success: true,
       configPath: configPath,
-      servers: servers
+      servers: servers,
     });
   } catch (error: any) {
     console.error('Error reading Claude config:', error);
     res.status(500).json({
       error: 'Failed to read Claude configuration',
-      details: error.message
+      details: error.message,
     });
   }
 });

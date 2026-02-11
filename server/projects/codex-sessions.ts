@@ -112,7 +112,7 @@ async function getCodexSessions(
     // Check if the directory exists
     try {
       await fs.access(codexSessionsDir);
-    } catch (error) {
+    } catch (_error) {
       // No Codex sessions directory
       return [];
     }
@@ -130,7 +130,7 @@ async function getCodexSessions(
             files.push(fullPath);
           }
         }
-      } catch (error) {
+      } catch (_error) {
         // Skip directories we can't read
       }
       return files;
@@ -236,7 +236,7 @@ async function parseCodexSessionFile(filePath: string): Promise<CodexSessionMeta
           ) {
             messageCount++;
           }
-        } catch (parseError) {
+        } catch (_parseError) {
           // Skip malformed lines
         }
       }
@@ -284,7 +284,7 @@ async function getCodexSessionMessages(
             return fullPath;
           }
         }
-      } catch (error) {
+      } catch (_error) {
         // Skip directories we can't read
       }
       return null;
@@ -393,7 +393,7 @@ async function getCodexSessionMessages(
               try {
                 const args = JSON.parse(entry.payload.arguments || '');
                 toolInput = JSON.stringify({ command: args.command });
-              } catch (e) {
+              } catch (_e) {
                 // Keep original if parsing fails
               }
             }
@@ -468,7 +468,7 @@ async function getCodexSessionMessages(
               output: entry.payload.output || '',
             });
           }
-        } catch (parseError) {
+        } catch (_parseError) {
           // Skip malformed lines
         }
       }

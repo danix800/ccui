@@ -21,15 +21,19 @@ interface ExecResult {
 export async function getSystemGitConfig(): Promise<GitConfig> {
   try {
     const [nameResult, emailResult]: ExecResult[] = await Promise.all([
-      execAsync('git config --global user.name').catch((): ExecResult => ({ stdout: '', stderr: '' })),
-      execAsync('git config --global user.email').catch((): ExecResult => ({ stdout: '', stderr: '' }))
+      execAsync('git config --global user.name').catch(
+        (): ExecResult => ({ stdout: '', stderr: '' })
+      ),
+      execAsync('git config --global user.email').catch(
+        (): ExecResult => ({ stdout: '', stderr: '' })
+      ),
     ]);
 
     return {
       git_name: nameResult.stdout.trim() || null,
-      git_email: emailResult.stdout.trim() || null
+      git_email: emailResult.stdout.trim() || null,
     };
-  } catch (error) {
+  } catch (_error) {
     return { git_name: null, git_email: null };
   }
 }

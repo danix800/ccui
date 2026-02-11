@@ -129,7 +129,7 @@ export async function updateConfig(req: Request, res: Response): Promise<void> {
     try {
       const existing = await fs.readFile(configPath, 'utf8');
       config = JSON.parse(existing) as CursorConfig;
-    } catch (error) {
+    } catch (_error) {
       // Config doesn't exist, use defaults
       console.log('Creating new Cursor config');
     }
@@ -267,7 +267,7 @@ export async function addMcpServer(req: Request, res: Response): Promise<void> {
       if (!mcpConfig.mcpServers) {
         mcpConfig.mcpServers = {};
       }
-    } catch (error) {
+    } catch (_error) {
       console.log('Creating new Cursor MCP config');
     }
 
@@ -328,7 +328,7 @@ export async function removeMcpServer(req: Request, res: Response): Promise<void
     try {
       const existing = await fs.readFile(mcpPath, 'utf8');
       mcpConfig = JSON.parse(existing) as McpConfig;
-    } catch (error) {
+    } catch (_error) {
       res.status(404).json({
         error: 'Cursor MCP configuration not found',
       });
@@ -397,7 +397,7 @@ export async function addMcpServerJson(req: Request, res: Response): Promise<voi
       if (!mcpConfig.mcpServers) {
         mcpConfig.mcpServers = {};
       }
-    } catch (error) {
+    } catch (_error) {
       console.log('Creating new Cursor MCP config');
     }
 

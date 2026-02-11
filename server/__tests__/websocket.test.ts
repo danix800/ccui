@@ -342,7 +342,7 @@ describe('WebSocket API', () => {
         finish(error as Error);
       });
 
-      ws.on('close', (code, reason) => {
+      ws.on('close', (_code, _reason) => {
         // Server closing connection for invalid JSON is acceptable behavior
         finish();
       });
@@ -377,7 +377,7 @@ describe('WebSocket API', () => {
         finish(error as Error);
       });
 
-      ws.on('close', (code, reason) => {
+      ws.on('close', (_code, _reason) => {
         // Server closing connection for unknown message is acceptable behavior
         finish();
       });
@@ -612,7 +612,7 @@ describe('WebSocket API', () => {
             expect(response).toHaveProperty('data');
             expect(typeof response.data).toBe('string');
           }
-        } catch (error) {
+        } catch (_error) {
           // Message might not be JSON (raw shell output), which is also valid
         }
       });

@@ -59,7 +59,7 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
     // Check if the directory exists
     try {
       await fs.access(cursorChatsPath);
-    } catch (error) {
+    } catch (_error) {
       // No sessions for this project
       res.json({
         success: true,
@@ -155,8 +155,8 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
                   sessionData.name = row.value.toString();
                 }
               }
-            } catch (e) {
-              console.log(`Could not parse meta value for key ${row.key}:`, (e as Error).message);
+            } catch (_e) {
+              console.log(`Could not parse meta value for key ${row.key}:`, (_e as Error).message);
             }
           }
         }
@@ -233,12 +233,12 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
                 sessionData.lastMessage =
                   preview.substring(0, 100) + (preview.length > 100 ? '...' : '');
               }
-            } catch (e) {
-              console.log('Could not parse blob data:', (e as Error).message);
+            } catch (_e) {
+              console.log('Could not parse blob data:', (_e as Error).message);
             }
           }
-        } catch (e) {
-          console.log('Could not read blobs:', (e as Error).message);
+        } catch (_e) {
+          console.log('Could not read blobs:', (_e as Error).message);
         }
 
         await db.close();
@@ -332,7 +332,7 @@ export async function getSession(req: Request, res: Response): Promise<void> {
         try {
           const parsed = JSON.parse(blob.data.toString('utf8'));
           jsonBlobs.push({ ...blob, parsed });
-        } catch (e) {
+        } catch (_e) {
           console.log('Failed to parse JSON blob:', blob.rowid);
         }
       } else if (blob.data) {
@@ -417,7 +417,7 @@ export async function getSession(req: Request, res: Response): Promise<void> {
                 messageOrder.set(jsonBlob.id, orderIndex++);
               }
             }
-          } catch (e) {
+          } catch (_e) {
             // Skip if can't convert ID
           }
         }
@@ -458,7 +458,7 @@ export async function getSession(req: Request, res: Response): Promise<void> {
           } else {
             metadata[row.key] = row.value.toString();
           }
-        } catch (e) {
+        } catch (_e) {
           metadata[row.key] = row.value.toString();
         }
       }

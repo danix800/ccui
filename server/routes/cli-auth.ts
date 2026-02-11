@@ -44,7 +44,7 @@ router.get('/claude/status', async (req: Request, res: Response): Promise<void> 
       res.json({
         authenticated: true,
         email: credentialsResult.email || 'Authenticated',
-        method: 'credentials_file'
+        method: 'credentials_file',
       });
       return;
     }
@@ -52,15 +52,14 @@ router.get('/claude/status', async (req: Request, res: Response): Promise<void> 
     res.json({
       authenticated: false,
       email: null,
-      error: credentialsResult.error || 'Not authenticated'
+      error: credentialsResult.error || 'Not authenticated',
     });
-
   } catch (error: any) {
     console.error('Error checking Claude auth status:', error);
     res.status(500).json({
       authenticated: false,
       email: null,
-      error: error.message
+      error: error.message,
     });
   }
 });
@@ -72,15 +71,14 @@ router.get('/cursor/status', async (req: Request, res: Response): Promise<void> 
     res.json({
       authenticated: result.authenticated,
       email: result.email,
-      error: result.error
+      error: result.error,
     });
-
   } catch (error: any) {
     console.error('Error checking Cursor auth status:', error);
     res.status(500).json({
       authenticated: false,
       email: null,
-      error: error.message
+      error: error.message,
     });
   }
 });
@@ -92,15 +90,14 @@ router.get('/codex/status', async (req: Request, res: Response): Promise<void> =
     res.json({
       authenticated: result.authenticated,
       email: result.email,
-      error: result.error
+      error: result.error,
     });
-
   } catch (error: any) {
     console.error('Error checking Codex auth status:', error);
     res.status(500).json({
       authenticated: false,
       email: null,
-      error: error.message
+      error: error.message,
     });
   }
 });
@@ -118,19 +115,19 @@ async function checkClaudeCredentials(): Promise<AuthStatusResponse> {
       if (!isExpired) {
         return {
           authenticated: true,
-          email: creds.email || creds.user || null
+          email: creds.email || creds.user || null,
         };
       }
     }
 
     return {
       authenticated: false,
-      email: null
+      email: null,
     };
-  } catch (error) {
+  } catch (_error) {
     return {
       authenticated: false,
-      email: null
+      email: null,
     };
   }
 }
@@ -148,7 +145,7 @@ function checkCursorStatus(): Promise<AuthStatusResponse> {
         resolve({
           authenticated: false,
           email: null,
-          error: 'Command timeout'
+          error: 'Command timeout',
         });
       }
     }, 5000);
@@ -156,13 +153,13 @@ function checkCursorStatus(): Promise<AuthStatusResponse> {
     let childProcess: ChildProcess;
     try {
       childProcess = spawn('cursor-agent', ['status']);
-    } catch (err) {
+    } catch (_err) {
       clearTimeout(timeout);
       processCompleted = true;
       resolve({
         authenticated: false,
         email: null,
-        error: 'Cursor CLI not found or not installed'
+        error: 'Cursor CLI not found or not installed',
       });
       return;
     }
@@ -184,37 +181,39 @@ function checkCursorStatus(): Promise<AuthStatusResponse> {
       clearTimeout(timeout);
 
       if (code === 0) {
-        const emailMatch = stdout.match(/Logged in as ([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/i);
+        const emailMatch = stdout.match(
+          /Logged in as ([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/i
+        );
 
         if (emailMatch) {
           resolve({
             authenticated: true,
             email: emailMatch[1],
-            output: stdout
+            output: stdout,
           });
         } else if (stdout.includes('Logged in')) {
           resolve({
             authenticated: true,
             email: 'Logged in',
-            output: stdout
+            output: stdout,
           });
         } else {
           resolve({
             authenticated: false,
             email: null,
-            error: 'Not logged in'
+            error: 'Not logged in',
           });
         }
       } else {
         resolve({
           authenticated: false,
           email: null,
-          error: stderr || 'Not logged in'
+          error: stderr || 'Not logged in',
         });
       }
     });
 
-    childProcess.on('error', (err: Error) => {
+    childProcess.on('error', (_err: Error) => {
       if (processCompleted) return;
       processCompleted = true;
       clearTimeout(timeout);
@@ -222,7 +221,7 @@ function checkCursorStatus(): Promise<AuthStatusResponse> {
       resolve({
         authenticated: false,
         email: null,
-        error: 'Cursor CLI not found or not installed'
+        error: 'Cursor CLI not found or not installed',
       });
     });
   });
@@ -247,10 +246,12 @@ async function checkCodexCredentials(): Promise<AuthStatusResponse> {
           const parts = tokens.id_token.split('.');
           if (parts.length >= 2) {
             // Decode the payload (second part)
-            const payload: JWTPayload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+            const payload: JWTPayload = JSON.parse(
+              Buffer.from(parts[1], 'base64url').toString('utf8')
+            );
             email = payload.email || payload.user || 'Authenticated';
           }
-        } catch {
+        } catch (_parseError) {
           // If JWT decoding fails, use fallback
           email = 'Authenticated';
         }
@@ -258,7 +259,7 @@ async function checkCodexCredentials(): Promise<AuthStatusResponse> {
 
       return {
         authenticated: true,
-        email
+        email,
       };
     }
 
@@ -266,27 +267,27 @@ async function checkCodexCredentials(): Promise<AuthStatusResponse> {
     if (auth.OPENAI_API_KEY) {
       return {
         authenticated: true,
-        email: 'API Key Auth'
+        email: 'API Key Auth',
       };
     }
 
     return {
       authenticated: false,
       email: null,
-      error: 'No valid tokens found'
+      error: 'No valid tokens found',
     };
-  } catch (error: any) {
-    if (error.code === 'ENOENT') {
+  } catch (_error: any) {
+    if (_error.code === 'ENOENT') {
       return {
         authenticated: false,
         email: null,
-        error: 'Codex not configured'
+        error: 'Codex not configured',
       };
     }
     return {
       authenticated: false,
       email: null,
-      error: error.message
+      error: _error.message,
     };
   }
 }

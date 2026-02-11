@@ -8,7 +8,7 @@ import path from 'path';
 import os from 'os';
 import { promises as fsPromises } from 'fs';
 import fetch from 'node-fetch';
-import { Request, Response, Express, RequestHandler } from 'express';
+import { Request, Response, Express } from 'express';
 import { authenticateToken } from '../middleware/auth.js';
 
 // Helper type to access user from request (set by auth middleware)
@@ -78,8 +78,8 @@ export function mountFileOperationRoutes(app: Express): void {
       const upload = multer({ storage: multer.memoryStorage() });
 
       // Handle multipart form data
-      upload.single('audio')(req as any, res, async (err: any) => {
-        if (err) {
+      upload.single('audio')(req as any, res, async (_err: any) => {
+        if (_err) {
           return res.status(400).json({ error: 'Failed to process audio file' });
         }
 
@@ -211,19 +211,19 @@ Agent instructions:`;
 
               transcribedText = completion.choices[0].message.content || transcribedText;
             }
-          } catch (gptError) {
-            console.error('GPT processing error:', gptError);
+          } catch (_gptError) {
+            console.error('GPT processing error:', _gptError);
             // Fall back to original transcription if GPT fails
           }
 
           res.json({ text: transcribedText });
-        } catch (error: any) {
-          console.error('Transcription error:', error);
-          res.status(500).json({ error: error.message });
+        } catch (_error: any) {
+          console.error('Transcription error:', _error);
+          res.status(500).json({ error: _error.message });
         }
       });
-    } catch (error) {
-      console.error('Endpoint error:', error);
+    } catch (_error) {
+      console.error('Endpoint error:', _error);
       res.status(500).json({ error: 'Internal server error' });
     }
   }) as any);
@@ -287,9 +287,9 @@ Agent instructions:`;
       });
 
       // Handle multipart form data
-      upload.array('images', 5)(req as any, res, async (err: any) => {
-        if (err) {
-          return res.status(400).json({ error: err.message });
+      upload.array('images', 5)(req as any, res, async (_err: any) => {
+        if (_err) {
+          return res.status(400).json({ error: _err.message });
         }
 
         if (!req.files || req.files.length === 0) {
@@ -318,15 +318,15 @@ Agent instructions:`;
           );
 
           res.json({ images: processedImages });
-        } catch (error) {
-          console.error('Error processing images:', error);
+        } catch (_error) {
+          console.error('Error processing images:', _error);
           // Clean up any remaining files
           await Promise.all(req.files!.map((f) => fs.unlink(f.path).catch(() => {})));
           res.status(500).json({ error: 'Failed to process images' });
         }
       });
-    } catch (error) {
-      console.error('Error in image upload endpoint:', error);
+    } catch (_error) {
+      console.error('Error in image upload endpoint:', _error);
       res.status(500).json({ error: 'Internal server error' });
     }
   }) as any);
@@ -337,7 +337,8 @@ Agent instructions:`;
     res: Response
   ) => {
     try {
-      const { projectName, sessionId } = req.params;
+      const { sessionId } = req.params;
+      const projectName = req.params.projectName;
       const { provider = 'claude' } = req.query;
       const homeDir = os.homedir();
 
@@ -376,7 +377,7 @@ Agent instructions:`;
                 return fullPath;
               }
             }
-          } catch (error) {
+          } catch (_error) {
             // Skip directories we can't read
           }
           return null;
@@ -424,7 +425,7 @@ Agent instructions:`;
               }
               break; // Stop after finding the latest token count
             }
-          } catch (parseError) {
+          } catch (_parseError) {
             // Skip lines that can't be parsed
             continue;
           }
@@ -485,7 +486,7 @@ Agent instructions:`;
 
             break; // Stop after finding the latest assistant message
           }
-        } catch (parseError) {
+        } catch (_parseError) {
           // Skip lines that can't be parsed
           continue;
         }
@@ -505,8 +506,8 @@ Agent instructions:`;
       };
 
       res.json(response);
-    } catch (error) {
-      console.error('Error reading session token usage:', error);
+    } catch (_error) {
+      console.error('Error reading session token usage:', _error);
       res.status(500).json({ error: 'Failed to read session token usage' });
     }
   }) as any);

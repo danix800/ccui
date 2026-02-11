@@ -17,7 +17,7 @@ import path from 'path';
 import os from 'os';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
-import { logger, c } from './utils/logger.js';
+import { c } from './utils/logger.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -54,7 +54,7 @@ function loadEnvFile(): void {
   try {
     const envPath = path.join(__dirname, '../.env');
     const envFile = fs.readFileSync(envPath, 'utf8');
-    envFile.split('\n').forEach(line => {
+    envFile.split('\n').forEach((line) => {
       const trimmedLine = line.trim();
       if (trimmedLine && !trimmedLine.startsWith('#')) {
         const [key, ...valueParts] = trimmedLine.split('=');
@@ -63,7 +63,7 @@ function loadEnvFile(): void {
         }
       }
     });
-  } catch (e) {
+  } catch (_e) {
     // .env file is optional
   }
 }
@@ -97,7 +97,9 @@ function showStatus(): void {
   const dbExists = fs.existsSync(dbPath);
   console.log(`\n${c.info('[INFO]')} Database Location:`);
   console.log(`       ${c.dim(dbPath)}`);
-  console.log(`       Status: ${dbExists ? c.ok('[OK] Exists') : c.warn('[WARN] Not created yet (will be created on first run)')}`);
+  console.log(
+    `       Status: ${dbExists ? c.ok('[OK] Exists') : c.warn('[WARN] Not created yet (will be created on first run)')}`
+  );
 
   if (dbExists) {
     const stats = fs.statSync(dbPath);
@@ -107,9 +109,15 @@ function showStatus(): void {
 
   // Environment variables
   console.log(`\n${c.info('[INFO]')} Configuration:`);
-  console.log(`       PORT: ${c.bright(process.env.PORT || '3001')} ${c.dim(process.env.PORT ? '' : '(default)')}`);
-  console.log(`       DATABASE_PATH: ${c.dim(process.env.DATABASE_PATH || '(using default location)')}`);
-  console.log(`       CLAUDE_CLI_PATH: ${c.dim(process.env.CLAUDE_CLI_PATH || 'claude (default)')}`);
+  console.log(
+    `       PORT: ${c.bright(process.env.PORT || '3001')} ${c.dim(process.env.PORT ? '' : '(default)')}`
+  );
+  console.log(
+    `       DATABASE_PATH: ${c.dim(process.env.DATABASE_PATH || '(using default location)')}`
+  );
+  console.log(
+    `       CLAUDE_CLI_PATH: ${c.dim(process.env.CLAUDE_CLI_PATH || 'claude (default)')}`
+  );
   console.log(`       CONTEXT_WINDOW: ${c.dim(process.env.CONTEXT_WINDOW || '160000 (default)')}`);
 
   // Claude projects folder
@@ -117,21 +125,31 @@ function showStatus(): void {
   const projectsExists = fs.existsSync(claudeProjectsPath);
   console.log(`\n${c.info('[INFO]')} Claude Projects Folder:`);
   console.log(`       ${c.dim(claudeProjectsPath)}`);
-  console.log(`       Status: ${projectsExists ? c.ok('[OK] Exists') : c.warn('[WARN] Not found')}`);
+  console.log(
+    `       Status: ${projectsExists ? c.ok('[OK] Exists') : c.warn('[WARN] Not found')}`
+  );
 
   // Config file location
   const envFilePath = path.join(__dirname, '../.env');
   const envExists = fs.existsSync(envFilePath);
   console.log(`\n${c.info('[INFO]')} Configuration File:`);
   console.log(`       ${c.dim(envFilePath)}`);
-  console.log(`       Status: ${envExists ? c.ok('[OK] Exists') : c.warn('[WARN] Not found (using defaults)')}`);
+  console.log(
+    `       Status: ${envExists ? c.ok('[OK] Exists') : c.warn('[WARN] Not found (using defaults)')}`
+  );
 
   console.log('\n' + c.dim('═'.repeat(60)));
   console.log(`\n${c.tip('[TIP]')} Hints:`);
-  console.log(`      ${c.dim('>')} Use ${c.bright('cloudcli --port 8080')} to run on a custom port`);
-  console.log(`      ${c.dim('>')} Use ${c.bright('cloudcli --database-path /path/to/db')} for custom database`);
+  console.log(
+    `      ${c.dim('>')} Use ${c.bright('cloudcli --port 8080')} to run on a custom port`
+  );
+  console.log(
+    `      ${c.dim('>')} Use ${c.bright('cloudcli --database-path /path/to/db')} for custom database`
+  );
   console.log(`      ${c.dim('>')} Run ${c.bright('cloudcli help')} for all options`);
-  console.log(`      ${c.dim('>')} Access the UI at http://localhost:${process.env.PORT || '3001'}\n`);
+  console.log(
+    `      ${c.dim('>')} Access the UI at http://localhost:${process.env.PORT || '3001'}\n`
+  );
 }
 
 // Show help
@@ -199,11 +217,15 @@ function isNewerVersion(v1: string, v2: string): boolean {
 async function checkForUpdates(silent = false): Promise<UpdateInfo> {
   try {
     const { execSync } = await import('child_process');
-    const latestVersion = execSync('npm show @siteboon/claude-code-ui version', { encoding: 'utf8' }).trim();
+    const latestVersion = execSync('npm show @siteboon/claude-code-ui version', {
+      encoding: 'utf8',
+    }).trim();
     const currentVersion = packageJson.version;
 
     if (isNewerVersion(latestVersion, currentVersion)) {
-      console.log(`\n${c.warn('[UPDATE]')} New version available: ${c.bright(latestVersion)} (current: ${currentVersion})`);
+      console.log(
+        `\n${c.warn('[UPDATE]')} New version available: ${c.bright(latestVersion)} (current: ${currentVersion})`
+      );
       console.log(`         Run ${c.bright('cloudcli update')} to update\n`);
       return { hasUpdate: true, latestVersion, currentVersion };
     } else if (!silent) {
@@ -318,7 +340,7 @@ async function main(): Promise<void> {
 }
 
 // Run the CLI
-main().catch(error => {
+main().catch((error) => {
   console.error('\n❌ Error:', error.message);
   process.exit(1);
 });

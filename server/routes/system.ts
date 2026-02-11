@@ -1,15 +1,14 @@
 import express, { Request, Response, RequestHandler } from 'express';
 import { spawn, ChildProcess } from 'child_process';
 import path from 'path';
-import fs from 'fs';
 import { authenticateToken } from '../middleware/auth.js';
 
 const router = express.Router();
 
-interface UserInfo {
-  id: number;
-  username: string;
-}
+// interface UserInfo {
+//   id: number;
+//   username: string;
+// }
 
 // Public health check endpoint (no authentication required)
 router.get('/health', (req: Request, res: Response): void => {
@@ -24,7 +23,6 @@ router.post('/api/system/update', authenticateToken, (async (
   req: Request,
   res: Response
 ): Promise<void> => {
-  const user = (req as Request & { user: UserInfo }).user;
   try {
     // Get the project root directory (parent of server directory)
     const projectRoot = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..');

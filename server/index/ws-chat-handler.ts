@@ -108,9 +108,9 @@ interface CheckSessionStatusData {
   provider?: string;
 }
 
-interface GetActiveSessionsData {
-  type: 'get-active-sessions';
-}
+// interface GetActiveSessionsData {
+//   type: 'get-active-sessions';
+// }
 
 /**
  * Handle chat WebSocket connections

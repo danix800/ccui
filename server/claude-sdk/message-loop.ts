@@ -255,7 +255,7 @@ export async function runPersistentMessageLoop({
   sessionCreatedSent,
   tempImagePaths,
   tempDir,
-  persistentWrapper,
+  persistentWrapper: _persistentWrapper,
   tempSessionKey,
 }: PersistentMessageLoopParams): Promise<MessageLoopResult> {
   console.log('🔄 Using manual iteration for persistent Query');

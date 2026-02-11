@@ -102,8 +102,9 @@ class MessageIndexer {
       }
 
       const duration = Date.now() - startTime;
-      logger.ok(`Indexing completed: ${totalMessages} messages from ${totalSessions} sessions (${duration}ms)`);
-
+      logger.ok(
+        `Indexing completed: ${totalMessages} messages from ${totalSessions} sessions (${duration}ms)`
+      );
     } catch (error) {
       logger.err(`Indexing failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
     } finally {
@@ -116,10 +117,14 @@ class MessageIndexer {
     try {
       const entries = await fs.readdir(this.CLAUDE_PROJECTS_PATH, { withFileTypes: true });
       return entries
-        .filter(entry => entry.isDirectory())
-        .map(entry => path.join(this.CLAUDE_PROJECTS_PATH, entry.name));
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => path.join(this.CLAUDE_PROJECTS_PATH, entry.name));
     } catch (error) {
-      console.error(c.error(`Failed to read projects directory: ${error instanceof Error ? error.message : 'Unknown error'}`));
+      console.error(
+        c.error(
+          `Failed to read projects directory: ${error instanceof Error ? error.message : 'Unknown error'}`
+        )
+      );
       return [];
     }
   }
@@ -132,10 +137,14 @@ class MessageIndexer {
 
       // Find all .jsonl files - these are the session files
       return entries
-        .filter(entry => entry.isFile() && entry.name.endsWith('.jsonl'))
-        .map(entry => entry.name.replace('.jsonl', ''));
+        .filter((entry) => entry.isFile() && entry.name.endsWith('.jsonl'))
+        .map((entry) => entry.name.replace('.jsonl', ''));
     } catch (error) {
-      console.error(c.error(`Failed to read project directory: ${error instanceof Error ? error.message : 'Unknown error'}`));
+      console.error(
+        c.error(
+          `Failed to read project directory: ${error instanceof Error ? error.message : 'Unknown error'}`
+        )
+      );
       return [];
     }
   }
@@ -159,7 +168,7 @@ class MessageIndexer {
       // Filter out already indexed messages if incremental
       let messagesToIndex = messages;
       if (status && status.last_message_id) {
-        const lastIndex = messages.findIndex(msg => msg.id === status.last_message_id);
+        const lastIndex = messages.findIndex((msg) => msg.id === status.last_message_id);
         if (lastIndex >= 0) {
           messagesToIndex = messages.slice(lastIndex + 1);
         }
@@ -179,13 +188,14 @@ class MessageIndexer {
       const lastMessage = messagesToIndex[messagesToIndex.length - 1];
       messageIndexDb.updateIndexStatus(projectName, sessionId, 'completed', {
         lastMessageId: lastMessage.id,
-        messageCount: (status?.message_count || 0) + indexed
+        messageCount: (status?.message_count || 0) + indexed,
       });
 
-      logger.debug(`Indexed ${indexed} messages for session ${sessionId} in project ${projectName}`);
+      logger.debug(
+        `Indexed ${indexed} messages for session ${sessionId} in project ${projectName}`
+      );
 
       return indexed;
-
     } catch (error) {
       const projectName = path.basename(projectPath);
 
@@ -194,11 +204,15 @@ class MessageIndexer {
         return 0;
       }
 
-      console.error(c.error(`Failed to index session ${sessionId}: ${error instanceof Error ? error.message : 'Unknown error'}`));
+      console.error(
+        c.error(
+          `Failed to index session ${sessionId}: ${error instanceof Error ? error.message : 'Unknown error'}`
+        )
+      );
 
       // Update status to failed
       messageIndexDb.updateIndexStatus(projectName, sessionId, 'failed', {
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : 'Unknown error',
       });
 
       return 0;
@@ -211,7 +225,7 @@ class MessageIndexer {
     const fileStream = createReadStream(filePath);
     const rl = createInterface({
       input: fileStream,
-      crlfDelay: Infinity
+      crlfDelay: Infinity,
     });
 
     for await (const line of rl) {
@@ -228,11 +242,11 @@ class MessageIndexer {
                 id: entry.uuid,
                 role: entry.type,
                 content: messageData.content,
-                created_at: entry.timestamp
+                created_at: entry.timestamp,
               });
             }
           }
-        } catch (error) {
+        } catch (_error) {
           // Skip malformed lines
           console.warn(c.warn(`Skipping malformed line in ${filePath}`));
         }
@@ -255,7 +269,9 @@ class MessageIndexer {
 
       logger.ok('Full reindex completed');
     } catch (error) {
-      logger.err(`Full reindex failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      logger.err(
+        `Full reindex failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+      );
       throw error;
     }
   }

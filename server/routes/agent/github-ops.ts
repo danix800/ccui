@@ -1,8 +1,6 @@
 import { spawn } from 'child_process';
 import { promises as fs } from 'fs';
 import path from 'path';
-import crypto from 'crypto';
-import os from 'os';
 import { Octokit } from '@octokit/rest';
 import { normalizeGitHubUrl, parseGitHubUrl } from './shared.js';
 
@@ -235,12 +233,12 @@ export async function cloneGitHubRepo(
                 `Directory ${cloneDir} already exists with a different repository (${existingUrl}). Expected: ${githubUrl}`
               );
             }
-          } catch (gitError) {
+          } catch (_gitError) {
             throw new Error(
               `Directory ${cloneDir} already exists but is not a valid git repository or git command failed`
             );
           }
-        } catch (accessError) {
+        } catch (_accessError) {
           // Directory doesn't exist - proceed with clone
         }
 
@@ -263,11 +261,10 @@ export async function cloneGitHubRepo(
           stdio: ['pipe', 'pipe', 'pipe'],
         });
 
-        let stdout = '';
         let stderr = '';
 
-        gitProcess.stdout.on('data', (data: Buffer) => {
-          stdout += data.toString();
+        gitProcess.stdout.on('data', (_data: Buffer) => {
+          // stdout not used, only stderr for errors
         });
 
         gitProcess.stderr.on('data', (data: Buffer) => {
@@ -355,10 +352,9 @@ export async function pushBranch(projectPath: string, branchName: string): Promi
 
   await new Promise<void>((resolve, reject) => {
     let stderr = '';
-    let stdout = '';
 
-    pushProcess.stdout.on('data', (data: Buffer) => {
-      stdout += data.toString();
+    pushProcess.stdout.on('data', (_data: Buffer) => {
+      // stdout not used, only stderr for errors
     });
 
     pushProcess.stderr.on('data', (data: Buffer) => {

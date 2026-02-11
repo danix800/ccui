@@ -234,7 +234,7 @@ router.get('/mcp/config/read', async (req: Request, res: Response): Promise<void
     try {
       const fileContent = await fs.readFile(configPath, 'utf8');
       configData = TOML.parse(fileContent);
-    } catch (error) {
+    } catch (_error) {
       // Config file doesn't exist
     }
 

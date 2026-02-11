@@ -381,7 +381,7 @@ export class PermissionEvaluator {
    * Evaluate MCP tool usage
    * @private
    */
-  private _evaluateMcpTool(toolName: string, toolInput: ToolInput | string): PermissionDecision {
+  private _evaluateMcpTool(toolName: string, _toolInput: ToolInput | string): PermissionDecision {
     // Cross-session coordination tools - safe for all sessions
     // These only send messages/status to AI Master, don't modify system state
     const coordinationTools = [

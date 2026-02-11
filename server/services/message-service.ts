@@ -165,7 +165,7 @@ class MessageService {
    * @param limit - Requested limit
    * @returns Normalized result with messages, total, hasMore
    */
-  normalizeMessageResult(result: any, limit: number | null): MessageResult {
+  normalizeMessageResult(result: any, _limit: number | null): MessageResult {
     // Handle array result (backward compatibility)
     if (Array.isArray(result)) {
       return {

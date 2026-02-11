@@ -10,7 +10,6 @@ import fsSync from 'fs';
 import path from 'path';
 import readline from 'readline';
 import os from 'os';
-import crypto from 'crypto';
 
 // ======================= Interfaces ========================
 
@@ -338,7 +337,7 @@ async function parseJsonlSessions(filePath: string): Promise<ParseJsonlResult> {
               session.lastActivity = new Date(entry.timestamp);
             }
           }
-        } catch (parseError) {
+        } catch (_parseError) {
           // Skip malformed lines silently
         }
       }

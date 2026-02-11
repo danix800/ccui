@@ -64,7 +64,7 @@ describe('Internal API (Localhost Only)', () => {
     // Cleanup test directory
     try {
       await fsPromises.rmdir(testProjectPath, { recursive: true });
-    } catch (error) {
+    } catch (_error) {
       // Ignore cleanup errors
     }
   });
@@ -97,7 +97,7 @@ describe('Internal API (Localhost Only)', () => {
           await request(TEST_CONFIG.BASE_URL)
             .delete(`/api/internal/projects/${testProjectName}`)
             .expect([200, 404]);
-        } catch (error) {
+        } catch (_error) {
           // Ignore cleanup errors
         }
       });
@@ -423,7 +423,7 @@ describe('Internal API (Localhost Only)', () => {
         await request(TEST_CONFIG.BASE_URL).delete(
           `/api/internal/orchestration/tasks/${testTaskId}`
         );
-      } catch (error) {
+      } catch (_error) {
         // Ignore cleanup errors
       }
     });

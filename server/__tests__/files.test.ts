@@ -95,7 +95,7 @@ describe('Files API', () => {
           .set('Authorization', `Bearer ${token}`);
       }
       await fsPromises.rmdir(testProjectPath, { recursive: true });
-    } catch (error) {
+    } catch (_error) {
       // Ignore cleanup errors
     }
   });
@@ -265,7 +265,7 @@ describe('Files API', () => {
       // Restore original content
       try {
         await fsPromises.writeFile(path.join(testProjectPath, 'test.txt'), 'Hello World!');
-      } catch (error) {
+      } catch (_error) {
         // Ignore restore errors
       }
     });

@@ -10,50 +10,46 @@ import fs from 'fs';
 import path from 'path';
 import { promises as fsPromises } from 'fs';
 import { extractProjectDirectory } from '../../projects.js';
-import {
-  executeTaskMasterCommand,
-  executeTaskMasterDirect,
-  TaskMasterResult,
-} from './cli-utils.js';
+import { executeTaskMasterCommand, executeTaskMasterDirect } from './cli-utils.js';
 import { broadcastTaskMasterTasksUpdate } from '../../utils/taskmaster-websocket.js';
 
 const router = express.Router();
 
-interface Task {
-  id: string;
-  title: string;
-  description: string;
-  status: string;
-  priority: string;
-  dependencies: string[];
-  createdAt: string;
-  updatedAt: string;
-  details?: string;
-  testStrategy?: string;
-  subtasks?: any[];
-}
+// interface Task {
+//   id: string;
+//   title: string;
+//   description: string;
+//   status: string;
+//   priority: string;
+//   dependencies: string[];
+//   createdAt: string;
+//   updatedAt: string;
+//   details?: string;
+//   testStrategy?: string;
+//   subtasks?: any[];
+// }
 
-interface TasksByStatus {
-  pending: number;
-  'in-progress': number;
-  done: number;
-  review: number;
-  deferred: number;
-  cancelled: number;
-}
+// interface TasksByStatus {
+//   pending: number;
+//   'in-progress': number;
+//   done: number;
+//   review: number;
+//   deferred: number;
+//   cancelled: number;
+// }
 
-interface TasksResponse {
-  projectName: string;
-  projectPath?: string;
-  tasks: Task[];
-  currentTag?: string;
-  totalTasks: number;
-  tasksByStatus: TasksByStatus;
-  timestamp: string;
-  message?: string;
-  nextTask?: any;
-  fallback?: boolean;
-}
+// interface TasksResponse {
+//   projectName: string;
+//   projectPath?: string;
+//   tasks: Task[];
+//   currentTag?: string;
+//   totalTasks: number;
+//   tasksByStatus: TasksByStatus;
+//   timestamp: string;
+//   message?: string;
+//   nextTask?: any;
+//   fallback?: boolean;
+// }
 
 /**
  * GET /api/taskmaster/next/:projectName
@@ -67,7 +63,7 @@ router.get('/next/:projectName', async (req: Request, res: Response): Promise<vo
     let projectPath;
     try {
       projectPath = await extractProjectDirectory(projectName);
-    } catch (error) {
+    } catch (_error) {
       res.status(404).json({
         error: 'Project not found',
         message: `Project "${projectName}" does not exist`,
@@ -85,7 +81,7 @@ router.get('/next/:projectName', async (req: Request, res: Response): Promise<vo
         if (result.stdout.trim()) {
           try {
             nextTaskData = JSON.parse(result.stdout);
-          } catch (parseError) {
+          } catch (_parseError) {
             // If not JSON, treat as plain text
             nextTaskData = { message: result.stdout.trim() };
           }
@@ -156,7 +152,7 @@ router.get('/:projectName', async (req: Request, res: Response): Promise<void> =
     let projectPath;
     try {
       projectPath = await extractProjectDirectory(projectName);
-    } catch (error) {
+    } catch (_error) {
       res.status(404).json({
         error: 'Project not found',
         message: `Project "${projectName}" does not exist`,
@@ -170,7 +166,7 @@ router.get('/:projectName', async (req: Request, res: Response): Promise<void> =
     // Check if tasks file exists
     try {
       await fsPromises.access(tasksFilePath);
-    } catch (error) {
+    } catch (_error) {
       res.json({
         projectName,
         tasks: [],
@@ -281,7 +277,7 @@ router.post('/add/:projectName', async (req: Request, res: Response): Promise<vo
     let projectPath;
     try {
       projectPath = await extractProjectDirectory(projectName);
-    } catch (error) {
+    } catch (_error) {
       res.status(404).json({
         error: 'Project not found',
         message: `Project "${projectName}" does not exist`,
@@ -361,7 +357,7 @@ router.put('/update/:projectName/:taskId', async (req: Request, res: Response): 
     let projectPath;
     try {
       projectPath = await extractProjectDirectory(projectName);
-    } catch (error) {
+    } catch (_error) {
       res.status(404).json({
         error: 'Project not found',
         message: `Project "${projectName}" does not exist`,
@@ -457,7 +453,7 @@ router.post('/init/:projectName', async (req: Request, res: Response): Promise<v
     let projectPath;
     try {
       projectPath = await extractProjectDirectory(projectName);
-    } catch (error) {
+    } catch (_error) {
       res.status(404).json({
         error: 'Project not found',
         message: `Project "${projectName}" does not exist`,
@@ -474,7 +470,7 @@ router.post('/init/:projectName', async (req: Request, res: Response): Promise<v
         message: 'TaskMaster is already configured for this project',
       });
       return;
-    } catch (error) {
+    } catch (_error) {
       // Directory doesn't exist, we can proceed
     }
 

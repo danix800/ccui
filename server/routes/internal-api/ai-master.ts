@@ -42,7 +42,7 @@ export default function createAiMasterRouter(dependencies: AiMasterDependencies)
       try {
         // Find active AI Master session
         let aiMasterSession: any = null;
-        for (const [key, session] of ptySessionsMap) {
+        for (const [_key, session] of ptySessionsMap) {
           if (session.projectPath && session.projectPath.includes('.claude-code-ui/ai-master')) {
             if (
               session.status === SESSION_STATUS.RUNNING ||

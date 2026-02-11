@@ -84,7 +84,7 @@ describe('Sessions API', () => {
           .set('Authorization', `Bearer ${token}`);
       }
       await fsPromises.rmdir(testProjectPath, { recursive: true });
-    } catch (error) {
+    } catch (_error) {
       // Ignore cleanup errors
     }
   });

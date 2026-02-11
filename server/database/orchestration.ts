@@ -77,7 +77,8 @@ interface TaskStats {
 // Orchestration tasks database operations
 const orchestrationTasksDb = {
   // Create a new task
-  createTask: (id: string, title: string, options: CreateTaskOptions = {}): CreateTaskResult => {
+  createTask: (_id: string, title: string, options: CreateTaskOptions = {}): CreateTaskResult => {
+    const id = _id;
     const {
       parentId = null,
       description = null,
@@ -186,7 +187,8 @@ const orchestrationTasksDb = {
   },
 
   // Get subtasks of a parent task
-  getSubtasks: (parentId: string): OrchestrationTaskWithParsedData[] => {
+  getSubtasks: (_parentId: string): OrchestrationTaskWithParsedData[] => {
+    const parentId = _parentId;
     const rows = db
       .prepare(
         `
@@ -269,7 +271,8 @@ const orchestrationTasksDb = {
   },
 
   // Delete a task and its subtasks
-  deleteTask: (taskId: string): number => {
+  deleteTask: (_taskId: string): number => {
+    const taskId = _taskId;
     const stmt = db.prepare('DELETE FROM orchestration_tasks WHERE id = ? OR parent_id = ?');
     const result = stmt.run(taskId, taskId) as RunResult;
     return result.changes;

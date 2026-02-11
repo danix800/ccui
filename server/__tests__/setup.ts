@@ -14,7 +14,7 @@ function getTestPort(): number {
     const stateData = fs.readFileSync(stateFile, 'utf8');
     const { port } = JSON.parse(stateData);
     return port || 3001;
-  } catch (error) {
+  } catch (_error) {
     console.warn('Could not read test server state file, using default port 3001');
     return 3001;
   }
@@ -46,7 +46,7 @@ const TEST_CONFIG: TestConfig = {
 };
 
 // Helper function to get auth token
-async function getAuthToken(app?: any): Promise<string> {
+async function getAuthToken(_app?: any): Promise<string> {
   // First check auth status
   const authStatus = await request(TEST_CONFIG.BASE_URL).get('/api/auth/status').expect(200);
 
@@ -97,7 +97,7 @@ function waitForWebSocketMessage(ws: WebSocket, timeout = 5000): Promise<any> {
       try {
         const message = JSON.parse(data.toString());
         resolve(message);
-      } catch (error) {
+      } catch (_error) {
         resolve(data.toString());
       }
     });

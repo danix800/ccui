@@ -2,7 +2,6 @@ import * as express from 'express';
 import { Request, Response, RequestHandler } from 'express';
 import { promises as fs } from 'fs';
 import * as path from 'path';
-import * as os from 'os';
 import { addProjectManually } from '../../projects.js';
 import { validateWorkspacePath, cloneGitHubRepository, getGithubTokenById } from './utils.js';
 
@@ -138,7 +137,7 @@ router.post('/create-workspace', (async (req: Request, res: Response): Promise<v
             details: `The destination path "${clonePath}" already exists. Please choose a different location or remove the existing directory.`,
           });
           return;
-        } catch (err) {
+        } catch (_err) {
           // Directory doesn't exist, which is what we want
         }
 
@@ -152,7 +151,7 @@ router.post('/create-workspace', (async (req: Request, res: Response): Promise<v
             if (stats.isDirectory()) {
               await fs.rm(clonePath, { recursive: true, force: true });
             }
-          } catch (cleanupError) {
+          } catch (_cleanupError) {
             // Directory doesn't exist or cleanup failed - ignore
           }
           throw new Error(`Failed to clone repository: ${(error as Error).message}`);

@@ -74,7 +74,7 @@ class MessageRepository extends BaseRepository<MessageIndexEntry, string> {
    * @param messageId - The message ID
    * @returns The message or null if not found
    */
-  async findById(messageId: string): Promise<MessageIndexEntry | null> {
+  async findById(_messageId: string): Promise<MessageIndexEntry | null> {
     // The current system doesn't support direct message lookup by ID alone
     // since messages are stored by session ID. This method would need session context.
     throw new Error('findById requires session context. Use findBySessionAndId instead.');
@@ -153,7 +153,7 @@ class MessageRepository extends BaseRepository<MessageIndexEntry, string> {
    * @param data - Data to update
    * @returns False (not supported)
    */
-  async update(messageId: string, data: Partial<MessageIndexEntry>): Promise<boolean> {
+  async update(_messageId: string, _data: Partial<MessageIndexEntry>): Promise<boolean> {
     // Message updates are not supported in the current implementation
     // Messages are typically immutable once indexed
     return false;
@@ -164,7 +164,7 @@ class MessageRepository extends BaseRepository<MessageIndexEntry, string> {
    * @param messageId - The message ID
    * @returns False (not supported without session context)
    */
-  async delete(messageId: string): Promise<boolean> {
+  async delete(_messageId: string): Promise<boolean> {
     // Individual message deletion is not supported
     // Only session-level deletion is available
     throw new Error('Individual message deletion not supported. Use deleteBySession instead.');

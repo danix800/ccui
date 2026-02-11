@@ -127,10 +127,12 @@ interface IndexStats {
 const sessionMetadataDb = {
   // Save or update session metadata
   saveSessionMetadata: (
-    sessionId: string,
-    projectPath: string,
+    _sessionId: string,
+    _projectPath: string,
     options: SessionSaveOptions = {}
   ): { sessionId: string; projectPath: string } => {
+    const sessionId = _sessionId;
+    const projectPath = _projectPath;
     const { permissionPolicy = null, model = null } = options;
     const stmt = db.prepare(`
       INSERT INTO session_metadata (session_id, project_path, permission_policy, model)
@@ -183,7 +185,8 @@ const sessionMetadataDb = {
   },
 
   // Get all sessions for a project
-  getSessionsByProject: (projectPath: string): SessionMetadataWithParsedPolicy[] => {
+  getSessionsByProject: (_projectPath: string): SessionMetadataWithParsedPolicy[] => {
+    const projectPath = _projectPath;
     const rows = db
       .prepare('SELECT * FROM session_metadata WHERE project_path = ?')
       .all(projectPath) as SessionMetadata[];
@@ -247,8 +250,8 @@ const messageIndexDb = {
       );
 
       return true;
-    } catch (err) {
-      const error = err as Error;
+    } catch (_err) {
+      const error = _err as Error;
       console.error('[ERROR] Failed to index message:', error.message);
       return false;
     }
@@ -375,10 +378,10 @@ const messageIndexDb = {
         limit,
         offset,
       };
-    } catch (err) {
-      const error = err as Error;
+    } catch (_err) {
+      const error = _err as Error;
       console.error('[ERROR] Search failed:', error.message);
-      throw err;
+      throw _err;
     }
   },
 
@@ -411,10 +414,10 @@ const messageIndexDb = {
         totalProjects: totalProjects.count,
         indexingStatus: statusStats,
       };
-    } catch (err) {
-      const error = err as Error;
+    } catch (_err) {
+      const error = _err as Error;
       console.error('[ERROR] Failed to get index stats:', error.message);
-      throw err;
+      throw _err;
     }
   },
 
@@ -424,8 +427,8 @@ const messageIndexDb = {
       db.prepare('DELETE FROM message_index WHERE session_id = ?').run(sessionId);
       db.prepare('DELETE FROM index_status WHERE session_id = ?').run(sessionId);
       return true;
-    } catch (err) {
-      const error = err as Error;
+    } catch (_err) {
+      const error = _err as Error;
       console.error('[ERROR] Failed to delete session index:', error.message);
       return false;
     }
@@ -433,13 +436,15 @@ const messageIndexDb = {
 
   // Update index status
   updateIndexStatus: (
-    projectPath: string,
-    sessionId: string,
+    _projectPath: string,
+    _sessionId: string,
     status: string,
     options: IndexStatusOptions = {}
   ): boolean => {
     try {
       const { lastMessageId = null, messageCount = null, error = null } = options;
+      const projectPath = _projectPath;
+      const sessionId = _sessionId;
       const stmt = db.prepare(`
         INSERT INTO index_status (project_path, session_id, status, last_indexed_at, last_message_id, message_count, error)
         VALUES (?, ?, ?, CURRENT_TIMESTAMP, ?, ?, ?)
@@ -453,8 +458,8 @@ const messageIndexDb = {
 
       stmt.run(projectPath, sessionId, status, lastMessageId, messageCount, error);
       return true;
-    } catch (err) {
-      const error = err as Error;
+    } catch (_err) {
+      const error = _err as Error;
       console.error('[ERROR] Failed to update index status:', error.message);
       return false;
     }
@@ -468,8 +473,8 @@ const messageIndexDb = {
           .prepare('SELECT * FROM index_status WHERE project_path = ? AND session_id = ?')
           .get(projectPath, sessionId) as IndexStatus | undefined) || null
       );
-    } catch (err) {
-      const error = err as Error;
+    } catch (_err) {
+      const error = _err as Error;
       console.error('[ERROR] Failed to get index status:', error.message);
       return null;
     }

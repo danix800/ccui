@@ -16,14 +16,18 @@ router.post('/fetch', async (req: Request, res: Response) => {
     await validateGitRepository(projectPath);
 
     // Get current branch and its upstream remote
-    const { stdout: currentBranch } = await execAsync('git rev-parse --abbrev-ref HEAD', { cwd: projectPath });
+    const { stdout: currentBranch } = await execAsync('git rev-parse --abbrev-ref HEAD', {
+      cwd: projectPath,
+    });
     const branch = currentBranch.trim();
 
     let remoteName = 'origin'; // fallback
     try {
-      const { stdout } = await execAsync(`git rev-parse --abbrev-ref ${branch}@{upstream}`, { cwd: projectPath });
+      const { stdout } = await execAsync(`git rev-parse --abbrev-ref ${branch}@{upstream}`, {
+        cwd: projectPath,
+      });
       remoteName = stdout.trim().split('/')[0]; // Extract remote name
-    } catch (error) {
+    } catch (_error) {
       // No upstream, try to fetch from origin anyway
       console.log('No upstream configured, using origin as fallback');
     }
@@ -38,9 +42,9 @@ router.post('/fetch', async (req: Request, res: Response) => {
       error: 'Fetch failed',
       details: errorMsg.includes('Could not resolve hostname')
         ? 'Unable to connect to remote repository. Check your internet connection.'
-        : errorMsg.includes('fatal: \'origin\' does not appear to be a git repository')
-        ? 'No remote repository configured. Add a remote with: git remote add origin <url>'
-        : errorMsg
+        : errorMsg.includes("fatal: 'origin' does not appear to be a git repository")
+          ? 'No remote repository configured. Add a remote with: git remote add origin <url>'
+          : errorMsg,
     });
   }
 });
@@ -58,28 +62,34 @@ router.post('/pull', async (req: Request, res: Response) => {
     await validateGitRepository(projectPath);
 
     // Get current branch and its upstream remote
-    const { stdout: currentBranch } = await execAsync('git rev-parse --abbrev-ref HEAD', { cwd: projectPath });
+    const { stdout: currentBranch } = await execAsync('git rev-parse --abbrev-ref HEAD', {
+      cwd: projectPath,
+    });
     const branch = currentBranch.trim();
 
     let remoteName = 'origin'; // fallback
     let remoteBranch = branch; // fallback
     try {
-      const { stdout } = await execAsync(`git rev-parse --abbrev-ref ${branch}@{upstream}`, { cwd: projectPath });
+      const { stdout } = await execAsync(`git rev-parse --abbrev-ref ${branch}@{upstream}`, {
+        cwd: projectPath,
+      });
       const tracking = stdout.trim();
       remoteName = tracking.split('/')[0]; // Extract remote name
       remoteBranch = tracking.split('/').slice(1).join('/'); // Extract branch name
-    } catch (error) {
+    } catch (_error) {
       // No upstream, use fallback
       console.log('No upstream configured, using origin/branch as fallback');
     }
 
-    const { stdout } = await execAsync(`git pull ${remoteName} ${remoteBranch}`, { cwd: projectPath });
+    const { stdout } = await execAsync(`git pull ${remoteName} ${remoteBranch}`, {
+      cwd: projectPath,
+    });
 
     res.json({
       success: true,
       output: stdout || 'Pull completed successfully',
       remoteName,
-      remoteBranch
+      remoteBranch,
     });
   } catch (error) {
     console.error('Git pull error:', error);
@@ -91,24 +101,26 @@ router.post('/pull', async (req: Request, res: Response) => {
 
     if (errorMsg.includes('CONFLICT')) {
       errorMessage = 'Merge conflicts detected';
-      details = 'Pull created merge conflicts. Please resolve conflicts manually in the editor, then commit the changes.';
+      details =
+        'Pull created merge conflicts. Please resolve conflicts manually in the editor, then commit the changes.';
     } else if (errorMsg.includes('Please commit your changes or stash them')) {
       errorMessage = 'Uncommitted changes detected';
       details = 'Please commit or stash your local changes before pulling.';
     } else if (errorMsg.includes('Could not resolve hostname')) {
       errorMessage = 'Network error';
       details = 'Unable to connect to remote repository. Check your internet connection.';
-    } else if (errorMsg.includes('fatal: \'origin\' does not appear to be a git repository')) {
+    } else if (errorMsg.includes("fatal: 'origin' does not appear to be a git repository")) {
       errorMessage = 'Remote not configured';
       details = 'No remote repository configured. Add a remote with: git remote add origin <url>';
     } else if (errorMsg.includes('diverged')) {
       errorMessage = 'Branches have diverged';
-      details = 'Your local branch and remote branch have diverged. Consider fetching first to review changes.';
+      details =
+        'Your local branch and remote branch have diverged. Consider fetching first to review changes.';
     }
 
     res.status(500).json({
       error: errorMessage,
-      details: details
+      details: details,
     });
   }
 });
@@ -126,28 +138,34 @@ router.post('/push', async (req: Request, res: Response) => {
     await validateGitRepository(projectPath);
 
     // Get current branch and its upstream remote
-    const { stdout: currentBranch } = await execAsync('git rev-parse --abbrev-ref HEAD', { cwd: projectPath });
+    const { stdout: currentBranch } = await execAsync('git rev-parse --abbrev-ref HEAD', {
+      cwd: projectPath,
+    });
     const branch = currentBranch.trim();
 
     let remoteName = 'origin'; // fallback
     let remoteBranch = branch; // fallback
     try {
-      const { stdout } = await execAsync(`git rev-parse --abbrev-ref ${branch}@{upstream}`, { cwd: projectPath });
+      const { stdout } = await execAsync(`git rev-parse --abbrev-ref ${branch}@{upstream}`, {
+        cwd: projectPath,
+      });
       const tracking = stdout.trim();
       remoteName = tracking.split('/')[0]; // Extract remote name
       remoteBranch = tracking.split('/').slice(1).join('/'); // Extract branch name
-    } catch (error) {
+    } catch (_error) {
       // No upstream, use fallback
       console.log('No upstream configured, using origin/branch as fallback');
     }
 
-    const { stdout } = await execAsync(`git push ${remoteName} ${remoteBranch}`, { cwd: projectPath });
+    const { stdout } = await execAsync(`git push ${remoteName} ${remoteBranch}`, {
+      cwd: projectPath,
+    });
 
     res.json({
       success: true,
       output: stdout || 'Push completed successfully',
       remoteName,
-      remoteBranch
+      remoteBranch,
     });
   } catch (error) {
     console.error('Git push error:', error);
@@ -165,7 +183,7 @@ router.post('/push', async (req: Request, res: Response) => {
     } else if (details.includes('Could not resolve hostname')) {
       errorMessage = 'Network error';
       details = 'Unable to connect to remote repository. Check your internet connection.';
-    } else if (details.includes('fatal: \'origin\' does not appear to be a git repository')) {
+    } else if (details.includes("fatal: 'origin' does not appear to be a git repository")) {
       errorMessage = 'Remote not configured';
       details = 'No remote repository configured. Add a remote with: git remote add origin <url>';
     } else if (details.includes('Permission denied')) {
@@ -178,7 +196,7 @@ router.post('/push', async (req: Request, res: Response) => {
 
     res.status(500).json({
       error: errorMessage,
-      details: details
+      details: details,
     });
   }
 });
@@ -199,12 +217,14 @@ router.post('/publish', async (req: Request, res: Response) => {
     await validateGitRepository(projectPath);
 
     // Get current branch to verify it matches the requested branch
-    const { stdout: currentBranch } = await execAsync('git rev-parse --abbrev-ref HEAD', { cwd: projectPath });
+    const { stdout: currentBranch } = await execAsync('git rev-parse --abbrev-ref HEAD', {
+      cwd: projectPath,
+    });
     const currentBranchName = currentBranch.trim();
 
     if (currentBranchName !== branch) {
       return res.status(400).json({
-        error: `Branch mismatch. Current branch is ${currentBranchName}, but trying to publish ${branch}`
+        error: `Branch mismatch. Current branch is ${currentBranchName}, but trying to publish ${branch}`,
       });
     }
 
@@ -212,27 +232,32 @@ router.post('/publish', async (req: Request, res: Response) => {
     let remoteName = 'origin';
     try {
       const { stdout } = await execAsync('git remote', { cwd: projectPath });
-      const remotes = stdout.trim().split('\n').filter(r => r.trim());
+      const remotes = stdout
+        .trim()
+        .split('\n')
+        .filter((r) => r.trim());
       if (remotes.length === 0) {
         return res.status(400).json({
-          error: 'No remote repository configured. Add a remote with: git remote add origin <url>'
+          error: 'No remote repository configured. Add a remote with: git remote add origin <url>',
         });
       }
       remoteName = remotes.includes('origin') ? 'origin' : remotes[0];
-    } catch (error) {
+    } catch (_error) {
       return res.status(400).json({
-        error: 'No remote repository configured. Add a remote with: git remote add origin <url>'
+        error: 'No remote repository configured. Add a remote with: git remote add origin <url>',
       });
     }
 
     // Publish the branch (set upstream and push)
-    const { stdout } = await execAsync(`git push --set-upstream ${remoteName} ${branch}`, { cwd: projectPath });
+    const { stdout } = await execAsync(`git push --set-upstream ${remoteName} ${branch}`, {
+      cwd: projectPath,
+    });
 
     res.json({
       success: true,
       output: stdout || 'Branch published successfully',
       remoteName,
-      branch
+      branch,
     });
   } catch (error) {
     console.error('Git publish error:', error);
@@ -250,14 +275,17 @@ router.post('/publish', async (req: Request, res: Response) => {
     } else if (details.includes('Permission denied')) {
       errorMessage = 'Authentication failed';
       details = 'Permission denied. Check your credentials or SSH keys.';
-    } else if (details.includes('fatal:') && details.includes('does not appear to be a git repository')) {
+    } else if (
+      details.includes('fatal:') &&
+      details.includes('does not appear to be a git repository')
+    ) {
       errorMessage = 'Remote not configured';
       details = 'Remote repository not properly configured. Check your remote URL.';
     }
 
     res.status(500).json({
       error: errorMessage,
-      details: details
+      details: details,
     });
   }
 });

@@ -96,7 +96,7 @@ describe('Authentication API', () => {
       // Ensure test user exists
       try {
         await request(TEST_CONFIG.BASE_URL).post('/api/auth/register').send(TEST_CONFIG.TEST_USER);
-      } catch (error) {
+      } catch (_error) {
         // User might already exist, ignore error
       }
     });

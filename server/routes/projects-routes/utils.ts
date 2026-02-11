@@ -238,7 +238,7 @@ export function cloneGitHubRepository(
         url.username = githubToken;
         url.password = '';
         cloneUrl = url.toString();
-      } catch (error) {
+      } catch (_error) {
         // SSH URL - use as-is
       }
     }

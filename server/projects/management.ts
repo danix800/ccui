@@ -9,8 +9,8 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import os from 'os';
-import { loadProjectConfig, saveProjectConfig, ProjectConfig } from './config.js';
-import { extractProjectDirectory, generateDisplayName, ProjectData } from './discovery.js';
+import { loadProjectConfig, saveProjectConfig } from './config.js';
+import { extractProjectDirectory, generateDisplayName } from './discovery.js';
 import { getSessions, SessionResult } from './claude-sessions.js';
 import { getCodexSessions, deleteCodexSession, CodexSessionData } from './codex-sessions.js';
 
@@ -30,13 +30,16 @@ interface AddProjectResult {
 // ======================= Functions ========================
 
 // Add a project manually to the config (without creating folders)
-async function addProjectManually(projectPath: string, displayName: string | null = null): Promise<AddProjectResult> {
+async function addProjectManually(
+  projectPath: string,
+  displayName: string | null = null
+): Promise<AddProjectResult> {
   const absolutePath = path.resolve(projectPath);
 
   try {
     // Check if the path exists
     await fs.access(absolutePath);
-  } catch (error) {
+  } catch (_error) {
     throw new Error(`Path does not exist: ${absolutePath}`);
   }
 
@@ -45,7 +48,6 @@ async function addProjectManually(projectPath: string, displayName: string | nul
 
   // Check if project already exists in config
   const config = await loadProjectConfig();
-  const projectDir = path.join(os.homedir(), '.claude', 'projects', projectName);
 
   if (config[projectName]) {
     throw new Error(`Project already configured for path: ${absolutePath}`);
@@ -57,7 +59,7 @@ async function addProjectManually(projectPath: string, displayName: string | nul
   // Add to config as manually added project
   config[projectName] = {
     manuallyAdded: true,
-    originalPath: absolutePath
+    originalPath: absolutePath,
   };
 
   if (displayName) {
@@ -70,11 +72,11 @@ async function addProjectManually(projectPath: string, displayName: string | nul
     name: projectName,
     path: absolutePath,
     fullPath: absolutePath,
-    displayName: displayName || await generateDisplayName(projectName, absolutePath),
+    displayName: displayName || (await generateDisplayName(projectName, absolutePath)),
     isManuallyAdded: true,
     sessions: [],
     cursorSessions: [],
-    sessionMeta: { hasMore: false, total: 0 }
+    sessionMeta: { hasMore: false, total: 0 },
   };
 }
 
@@ -134,12 +136,12 @@ async function deleteProject(projectName: string, force: boolean = false): Promi
         for (const session of codexSessions) {
           try {
             await deleteCodexSession(session.id);
-          } catch (err) {
-            console.warn(`Failed to delete Codex session ${session.id}:`, (err as Error).message);
+          } catch (_err) {
+            console.warn(`Failed to delete Codex session ${session.id}:`, (_err as Error).message);
           }
         }
-      } catch (err) {
-        console.warn('Failed to delete Codex sessions:', (err as Error).message);
+      } catch (_err) {
+        console.warn('Failed to delete Codex sessions:', (_err as Error).message);
       }
 
       // Delete Cursor sessions directory if it exists
@@ -147,7 +149,7 @@ async function deleteProject(projectName: string, force: boolean = false): Promi
         const hash = crypto.createHash('md5').update(projectPath).digest('hex');
         const cursorProjectDir = path.join(os.homedir(), '.cursor', 'chats', hash);
         await fs.rm(cursorProjectDir, { recursive: true, force: true });
-      } catch (err) {
+      } catch (_err) {
         // Cursor dir may not exist, ignore
       }
     }
@@ -163,13 +165,6 @@ async function deleteProject(projectName: string, force: boolean = false): Promi
   }
 }
 
-export {
-  addProjectManually,
-  renameProject,
-  isProjectEmpty,
-  deleteProject
-};
+export { addProjectManually, renameProject, isProjectEmpty, deleteProject };
 
-export type {
-  AddProjectResult
-};
+export type { AddProjectResult };

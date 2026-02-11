@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { userDb, apiKeysDb, githubTokensDb } from '../../database/db.js';
+import { userDb, apiKeysDb } from '../../database/db.js';
 
 // Types for Express requests with user context
 interface AuthenticatedRequest extends Request {

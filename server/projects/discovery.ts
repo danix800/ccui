@@ -10,7 +10,7 @@ import fsSync from 'fs';
 import path from 'path';
 import readline from 'readline';
 import os from 'os';
-import { loadProjectConfig, projectDirectoryCache, ProjectConfig } from './config.js';
+import { loadProjectConfig, projectDirectoryCache } from './config.js';
 import { getSessions, SessionData } from './claude-sessions.js';
 import { getCursorSessions, CursorSessionData } from './cursor-sessions.js';
 import { getCodexSessions, CodexSessionData } from './codex-sessions.js';
@@ -138,7 +138,7 @@ async function detectTaskMasterFolder(projectPath: string): Promise<TaskMasterDe
       try {
         await fs.access(filePath);
         fileStatus[file] = true;
-      } catch (error) {
+      } catch (_error) {
         fileStatus[file] = false;
         if (file === 'tasks/tasks.json') {
           hasEssentialFiles = false;
@@ -254,7 +254,7 @@ async function generateDisplayName(
     if (packageJson.name) {
       return packageJson.name;
     }
-  } catch (error) {
+  } catch (_error) {
     // Fall back to path-based naming if package.json doesn't exist or can't be read
   }
 
@@ -326,7 +326,7 @@ async function extractProjectDirectory(projectName: string): Promise<string> {
                   latestCwd = entry.cwd;
                 }
               }
-            } catch (parseError) {
+            } catch (_parseError) {
               // Skip malformed lines
             }
           }
@@ -429,8 +429,6 @@ async function getProjects(
         });
       }
 
-      const projectPath = path.join(claudeDir, entry.name);
-
       // Extract actual project directory from JSONL sessions
       const actualProjectDir = await extractProjectDirectory(entry.name);
 
@@ -524,14 +522,15 @@ async function getProjects(
       console.error('Error reading projects directory:', error);
     }
     // Calculate total for manual projects only (no directories exist)
-    totalProjects = Object.entries(config).filter(([name, cfg]) => cfg.manuallyAdded).length;
+    totalProjects = Object.entries(config).filter(([_name, cfg]) => cfg.manuallyAdded).length;
   }
 
   // Create a set of existing project paths to avoid duplicates
   const existingPaths = new Set(projects.map((p) => path.resolve(p.path || p.fullPath)));
 
   // Add manually configured projects that don't exist as folders yet
-  for (const [projectName, projectConfig] of Object.entries(config)) {
+  for (const [_name, projectConfig] of Object.entries(config)) {
+    const projectName = _name;
     if (!existingProjects.has(projectName) && projectConfig.manuallyAdded) {
       processedProjects++;
 
@@ -551,7 +550,7 @@ async function getProjects(
       if (!actualProjectDir) {
         try {
           actualProjectDir = await extractProjectDirectory(projectName);
-        } catch (error) {
+        } catch (_error) {
           // Fall back to decoded project name
           actualProjectDir = projectName.replace(/-/g, '/');
         }

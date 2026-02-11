@@ -24,17 +24,28 @@ import type { Server } from 'http';
 import type { WebSocketServer } from 'ws';
 
 // Load environment variables first
-import { loadEnv, findAvailablePort, getInitialPort, SESSION_STATUS, AI_MASTER_WORKSPACE } from './index/config.js';
+import {
+  loadEnv,
+  findAvailablePort,
+  getInitialPort,
+  SESSION_STATUS,
+  AI_MASTER_WORKSPACE,
+} from './index/config.js';
 loadEnv();
 
 // Import shared state
-import { setWss, getWss, getApp, getServer, getPtySessionsMap } from './index/shared-state.js';
+import { getWss, getApp, getServer, getPtySessionsMap } from './index/shared-state.js';
 
 // Import middleware
 import { createExpressApp, setupStaticFiles } from './index/middleware.js';
 
 // Import WebSocket handler
-import { createWebSocketServer, WebSocketWriter, detectSessionStatus, broadcastSessionStatus } from './index/websocket-handler.js';
+import {
+  createWebSocketServer,
+  WebSocketWriter,
+  detectSessionStatus,
+  broadcastSessionStatus,
+} from './index/websocket-handler.js';
 
 // Import routes
 import { mountRoutes, mountCatchAllRoute } from './index/api-routes.js';
@@ -46,21 +57,31 @@ import { mountFileOperationRoutes } from './index/file-operations.js';
 import { startServer, setupShutdownHandlers } from './index/server-lifecycle.js';
 
 // Import AI Master utilities
-import { ensureAIMasterWorkspace, setupPermissionHook, removePermissionHook } from './index/ai-master.js';
+import {
+  ensureAIMasterWorkspace,
+  setupPermissionHook,
+  removePermissionHook,
+} from './index/ai-master.js';
 
 // Import file tree utilities
 import { getFileTree, permToRwx } from './index/file-tree.js';
 
 // Import projects watcher utilities
-import { setupProjectsWatcher, broadcastProgress, generateLoadId } from './index/projects-watcher.js';
+import {
+  setupProjectsWatcher,
+  broadcastProgress,
+  generateLoadId,
+} from './index/projects-watcher.js';
 
 // Find available port (top-level await)
 const initialPort: number = getInitialPort();
 const PORT: number = await findAvailablePort(initialPort);
 
 if (PORT !== initialPort) {
-    const { c } = await import('./utils/logger.js');
-    console.log(`${c.info('[INFO]')} Using port ${PORT} (initial port ${initialPort} was unavailable)`);
+  const { c } = await import('./utils/logger.js');
+  console.log(
+    `${c.info('[INFO]')} Using port ${PORT} (initial port ${initialPort} was unavailable)`
+  );
 }
 
 // Create Express app and HTTP server
@@ -92,33 +113,33 @@ startServer(PORT);
 
 // Re-export for backward compatibility and testing
 export {
-    // Config
-    SESSION_STATUS,
-    AI_MASTER_WORKSPACE,
-    PORT,
+  // Config
+  SESSION_STATUS,
+  AI_MASTER_WORKSPACE,
+  PORT,
 
-    // Shared state
-    getWss,
-    getApp,
-    getServer,
-    getPtySessionsMap,
+  // Shared state
+  getWss,
+  getApp,
+  getServer,
+  getPtySessionsMap,
 
-    // WebSocket
-    WebSocketWriter,
-    detectSessionStatus,
-    broadcastSessionStatus,
+  // WebSocket
+  WebSocketWriter,
+  detectSessionStatus,
+  broadcastSessionStatus,
 
-    // AI Master
-    ensureAIMasterWorkspace,
-    setupPermissionHook,
-    removePermissionHook,
+  // AI Master
+  ensureAIMasterWorkspace,
+  setupPermissionHook,
+  removePermissionHook,
 
-    // File tree
-    getFileTree,
-    permToRwx,
+  // File tree
+  getFileTree,
+  permToRwx,
 
-    // Projects watcher
-    setupProjectsWatcher,
-    broadcastProgress,
-    generateLoadId
+  // Projects watcher
+  setupProjectsWatcher,
+  broadcastProgress,
+  generateLoadId,
 };

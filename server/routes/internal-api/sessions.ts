@@ -24,7 +24,7 @@ interface SessionsDependencies {
 
 // Export a factory function that creates the router with dependencies
 export default function createSessionsRouter(dependencies: SessionsDependencies): Router {
-  const { ptySessionsMap, AI_MASTER_WORKSPACE, SESSION_STATUS, wss, localhostOnly } = dependencies;
+  const { ptySessionsMap, AI_MASTER_WORKSPACE, localhostOnly } = dependencies;
 
   const router = express.Router();
 

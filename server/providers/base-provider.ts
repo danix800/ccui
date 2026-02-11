@@ -12,12 +12,12 @@
  * Provider capabilities that can be optionally supported
  */
 export interface ProviderCapabilities {
-  streaming: boolean;        // Supports real-time message streaming
-  permissions: boolean;      // Requires permission approval workflow
-  mcpTools: boolean;         // Supports MCP (Model Context Protocol) tools
+  streaming: boolean; // Supports real-time message streaming
+  permissions: boolean; // Requires permission approval workflow
+  mcpTools: boolean; // Supports MCP (Model Context Protocol) tools
   persistentQueries: boolean; // Supports persistent query sessions
-  configuration: boolean;    // Has configurable settings
-  readOnly: boolean;         // Sessions are read-only (no message sending)
+  configuration: boolean; // Has configurable settings
+  readOnly: boolean; // Sessions are read-only (no message sending)
 }
 
 /**
@@ -29,14 +29,14 @@ export type SessionStatus = 'idle' | 'running' | 'waiting_input' | 'completed' |
  * Session data structure
  */
 export interface Session {
-  id: string;                 // Unique session identifier
-  projectPath: string;        // Project path associated with the session
-  status: SessionStatus;      // Current session status
-  createdAt: Date;            // Session creation timestamp
-  lastActivity?: Date;        // Last activity timestamp
-  summary?: string;           // Session summary or title
-  messageCount?: number;      // Number of messages in session
-  model?: string;             // AI model used
+  id: string; // Unique session identifier
+  projectPath: string; // Project path associated with the session
+  status: SessionStatus; // Current session status
+  createdAt: Date; // Session creation timestamp
+  lastActivity?: Date; // Last activity timestamp
+  summary?: string; // Session summary or title
+  messageCount?: number; // Number of messages in session
+  model?: string; // AI model used
   metadata?: Record<string, any>; // Provider-specific metadata
 }
 
@@ -45,22 +45,22 @@ export interface Session {
  */
 export interface Message {
   type: 'user' | 'assistant' | 'tool_use' | 'tool_result' | 'thinking'; // Message type
-  timestamp: Date;            // Message timestamp
-  message: any;               // Message content
-  toolName?: string;          // Tool name for tool_use messages
-  toolInput?: string;         // Tool input for tool_use messages
-  toolCallId?: string;        // Tool call ID for tool messages
-  output?: string;            // Tool output for tool_result messages
+  timestamp: Date; // Message timestamp
+  message: any; // Message content
+  toolName?: string; // Tool name for tool_use messages
+  toolInput?: string; // Tool input for tool_use messages
+  toolCallId?: string; // Tool call ID for tool messages
+  output?: string; // Tool output for tool_result messages
 }
 
 /**
  * Session creation options
  */
 export interface CreateSessionOptions {
-  model?: string;             // AI model to use
-  initialMessage?: string;    // Initial message to send
+  model?: string; // AI model to use
+  initialMessage?: string; // Initial message to send
   permissionPolicy?: PermissionPolicy; // Permission handling policy
-  sessionId?: string;         // Specific session ID (for resuming)
+  sessionId?: string; // Specific session ID (for resuming)
   wsWriter?: WebSocketWriter; // WebSocket writer for real-time updates
 }
 
@@ -85,24 +85,24 @@ export interface WebSocketWriter {
  * Session query options
  */
 export interface SessionQueryOptions {
-  limit?: number;             // Maximum number of sessions to return
-  offset?: number;            // Number of sessions to skip
+  limit?: number; // Maximum number of sessions to return
+  offset?: number; // Number of sessions to skip
 }
 
 /**
  * Session operation options
  */
 export interface SessionOperationOptions {
-  projectPath?: string;       // Project path (required for some providers)
+  projectPath?: string; // Project path (required for some providers)
 }
 
 /**
  * Message sending options
  */
 export interface MessageOptions {
-  images?: Record<string, any>;     // Image attachments
+  images?: Record<string, any>; // Image attachments
   permissionPolicy?: PermissionPolicy; // Permission handling for this message
-  projectPath?: string;       // Project path
+  projectPath?: string; // Project path
   wsWriter?: WebSocketWriter; // WebSocket writer
 }
 
@@ -110,9 +110,9 @@ export interface MessageOptions {
  * Message query options
  */
 export interface MessageQueryOptions {
-  limit?: number;             // Maximum number of messages to return
-  offset?: number;            // Number of messages to skip
-  projectPath?: string;       // Project path (required for some providers)
+  limit?: number; // Maximum number of messages to return
+  offset?: number; // Number of messages to skip
+  projectPath?: string; // Project path (required for some providers)
 }
 
 /**
@@ -122,17 +122,17 @@ export interface MessagesResponse {
   messages: Message[];
   total: number;
   hasMore: boolean;
-  tokenUsage?: any;           // Optional token usage information
+  tokenUsage?: any; // Optional token usage information
 }
 
 /**
  * Session creation response
  */
 export interface CreateSessionResponse {
-  requestId?: string;         // Request ID for tracking async creation
-  sessionId?: string | null;  // Session ID (may be null during async creation)
-  projectPath: string;        // Project path
-  status: string;             // Current status
+  requestId?: string; // Request ID for tracking async creation
+  sessionId?: string | null; // Session ID (may be null during async creation)
+  projectPath: string; // Project path
+  status: string; // Current status
   queryPromise?: Promise<any>; // Promise for async operations
 }
 
@@ -149,8 +149,8 @@ export interface SendMessageResponse {
  * Resume session options
  */
 export interface ResumeSessionOptions {
-  message?: string;           // Message to send when resuming
-  [key: string]: any;         // Additional provider-specific options
+  message?: string; // Message to send when resuming
+  [key: string]: any; // Additional provider-specific options
 }
 
 /**
@@ -184,7 +184,10 @@ export abstract class BaseProvider {
    * @returns Created session data
    * @throws If session creation fails
    */
-  abstract createSession(projectPath: string, options?: CreateSessionOptions): Promise<CreateSessionResponse>;
+  abstract createSession(
+    projectPath: string,
+    options?: CreateSessionOptions
+  ): Promise<CreateSessionResponse>;
 
   /**
    * Gets a session by ID
@@ -192,7 +195,10 @@ export abstract class BaseProvider {
    * @param options - Additional options
    * @returns Session data or null if not found
    */
-  abstract getSession(sessionId: string, options?: SessionOperationOptions): Promise<Session | null>;
+  abstract getSession(
+    sessionId: string,
+    options?: SessionOperationOptions
+  ): Promise<Session | null>;
 
   /**
    * Lists all sessions for a project
@@ -223,7 +229,11 @@ export abstract class BaseProvider {
    * @returns Response data or stream
    * @throws If message sending fails or not supported
    */
-  abstract sendMessage(sessionId: string, message: string, options?: MessageOptions): Promise<SendMessageResponse>;
+  abstract sendMessage(
+    sessionId: string,
+    message: string,
+    options?: MessageOptions
+  ): Promise<SendMessageResponse>;
 
   /**
    * Gets messages from a session
@@ -265,7 +275,7 @@ export abstract class BaseProvider {
       mcpTools: false,
       persistentQueries: false,
       configuration: false,
-      readOnly: false
+      readOnly: false,
     };
   }
 
@@ -295,7 +305,7 @@ export abstract class BaseProvider {
    * @returns True if aborted successfully
    * @throws If abort fails or not supported
    */
-  async abortSession(sessionId: string): Promise<boolean> {
+  async abortSession(_sessionId: string): Promise<boolean> {
     throw new Error(`${this.name}: abortSession not supported`);
   }
 
@@ -306,7 +316,7 @@ export abstract class BaseProvider {
    * @returns Resumed session data
    * @throws If resume fails or not supported
    */
-  async resumeSession(sessionId: string, options?: ResumeSessionOptions): Promise<Session> {
+  async resumeSession(_sessionId: string, _options?: ResumeSessionOptions): Promise<Session> {
     throw new Error(`${this.name}: resumeSession not supported`);
   }
 }

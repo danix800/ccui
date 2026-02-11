@@ -38,7 +38,6 @@ import {
   getActiveClaudeSDKSessions,
   isClaudeSDKSessionActive,
   setSessionSummary,
-  scheduleSessionRemoval,
   removeSession,
   getSessionPermissionPolicy,
 } from '../../claude-sdk/index.js';
@@ -191,7 +190,7 @@ class ClaudeProvider extends BaseProvider {
    */
   async getSession(
     sessionId: string,
-    options: SessionOperationOptions = {}
+    _options: SessionOperationOptions = {}
   ): Promise<Session | null> {
     // Get from active sessions (in-memory)
     const activeSession = (getActiveSession(sessionId) as ClaudeSDKSession | undefined) ?? null;
@@ -238,7 +237,7 @@ class ClaudeProvider extends BaseProvider {
    * @param options - Query options
    * @returns Array of sessions
    */
-  async listSessions(projectPath: string, options: SessionQueryOptions = {}): Promise<Session[]> {
+  async listSessions(projectPath: string, _options: SessionQueryOptions = {}): Promise<Session[]> {
     const sessions: Session[] = [];
 
     // Get active in-memory sessions
@@ -269,7 +268,7 @@ class ClaudeProvider extends BaseProvider {
    * @param options - Additional options
    * @returns True if deleted successfully
    */
-  async deleteSession(sessionId: string, options: SessionOperationOptions = {}): Promise<boolean> {
+  async deleteSession(sessionId: string, _options: SessionOperationOptions = {}): Promise<boolean> {
     // First try to abort if running
     const session = getActiveSession(sessionId);
     if (session && (session.status === 'running' || session.status === 'waiting_input')) {
@@ -344,7 +343,7 @@ class ClaudeProvider extends BaseProvider {
    */
   async getMessages(
     sessionId: string,
-    options: MessageQueryOptions = {}
+    _options: MessageQueryOptions = {}
   ): Promise<MessagesResponse> {
     // Claude SDK sessions stream messages in real-time via WebSocket
     // Historical messages would need to be retrieved from the database

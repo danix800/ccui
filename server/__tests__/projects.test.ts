@@ -64,7 +64,7 @@ describe('Projects API', () => {
     // Cleanup temporary test project
     try {
       await fsPromises.rmdir(testProjectPath, { recursive: true });
-    } catch (error) {
+    } catch (_error) {
       // Ignore cleanup errors
     }
   });
@@ -114,7 +114,7 @@ describe('Projects API', () => {
         await request(TEST_CONFIG.BASE_URL)
           .delete(`/api/projects/${testProjectName}`)
           .set('Authorization', `Bearer ${token}`);
-      } catch (error) {
+      } catch (_error) {
         // Ignore cleanup errors
       }
     });
@@ -292,14 +292,14 @@ describe('Projects API', () => {
         await request(TEST_CONFIG.BASE_URL)
           .delete(`/api/projects/${encodedProjectName}`)
           .set('Authorization', `Bearer ${token}`);
-      } catch (error) {
+      } catch (_error) {
         // Ignore cleanup errors
       }
 
       // Remove test directory
       try {
         await fsPromises.rmdir(renameProjectPath);
-      } catch (error) {
+      } catch (_error) {
         // Ignore cleanup errors
       }
     });
@@ -361,7 +361,7 @@ describe('Projects API', () => {
       // Cleanup directory
       try {
         await fsPromises.rmdir(deleteProjectPath);
-      } catch (error) {
+      } catch (_error) {
         // Ignore cleanup errors
       }
     });

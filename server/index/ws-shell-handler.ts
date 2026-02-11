@@ -58,7 +58,7 @@ interface SessionResult {
 export function handleShellConnection(ws: WebSocket): void {
   console.log('Shell client connected');
   const ptySessionsMap = getPtySessionsMap();
-  const PTY_SESSION_TIMEOUT = getPtySessionTimeout();
+  const _PTY_SESSION_TIMEOUT = getPtySessionTimeout();
 
   let shellProcess: IPty | null = null;
   let ptySessionKey: string | null = null;
@@ -69,7 +69,7 @@ export function handleShellConnection(ws: WebSocket): void {
       console.log('Shell message received:', data.type);
 
       if (data.type === 'init') {
-        const result = handleInit(data, ws, ptySessionsMap as any, PTY_SESSION_TIMEOUT);
+        const result = handleInit(data, ws, ptySessionsMap as any, _PTY_SESSION_TIMEOUT);
         if (result) {
           ptySessionKey = result.key;
           shellProcess = result.process;
@@ -107,7 +107,7 @@ export function handleShellConnection(ws: WebSocket): void {
             session.pty.kill();
           }
           ptySessionsMap.delete(ptySessionKey!);
-        }, PTY_SESSION_TIMEOUT);
+        }, _PTY_SESSION_TIMEOUT);
       }
     }
   });
@@ -122,14 +122,14 @@ export function handleShellConnection(ws: WebSocket): void {
  * @param data - The init message data
  * @param ws - The WebSocket connection
  * @param ptySessionsMap - The PTY sessions map
- * @param PTY_SESSION_TIMEOUT - Session timeout in ms
+ * @param _PTY_SESSION_TIMEOUT - Session timeout in ms
  * @returns Session key and process, or null if reconnecting
  */
 function handleInit(
   data: InitData,
   ws: WebSocket,
   ptySessionsMap: Map<string, PtySession>,
-  PTY_SESSION_TIMEOUT: number
+  _PTY_SESSION_TIMEOUT: number
 ): SessionResult | null {
   const projectPath = data.projectPath || process.cwd();
   const sessionId = data.sessionId;

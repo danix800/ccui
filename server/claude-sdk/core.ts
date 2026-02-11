@@ -86,7 +86,14 @@ export interface MessageWriter {
  * Maps CLI options to SDK-compatible options format
  */
 function mapCliOptionsToSDK(options: ClaudeOptions = {}): SDKOptions {
-  const { sessionId, cwd, toolsSettings, permissionMode, permissionPolicy, images } = options;
+  const {
+    sessionId,
+    cwd,
+    toolsSettings,
+    permissionMode,
+    permissionPolicy,
+    images: _images,
+  } = options;
 
   // Debug log to verify permissionPolicy is received
   console.log('[mapCliOptionsToSDK] Received permissionPolicy:', JSON.stringify(permissionPolicy));
@@ -245,7 +252,7 @@ async function queryClaudeSDK(
     // Check if we should use persistent Query for browser MCPs
     browserMCP = hasBrowserMCP(mcpServers);
     let queryInstance: any;
-    let input: any = null;
+    let _input: any = null;
     let tempSessionKey: string | null = null;
 
     if (browserMCP) {
@@ -259,7 +266,7 @@ async function queryClaudeSDK(
         ws,
       });
       queryInstance = result.queryInstance;
-      input = result.input;
+      _input = result.input;
       persistentWrapper = result.persistentWrapper;
       tempSessionKey = result.tempSessionKey;
     } else {

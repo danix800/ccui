@@ -1,5 +1,5 @@
 import { BaseRepository, QueryOptions } from './base-repository.js';
-import { sessionMetadataDb, messageIndexDb } from '../database/sessions.js';
+import { sessionMetadataDb } from '../database/sessions.js';
 
 // Session-related types
 export interface SessionMetadata {

@@ -24,8 +24,10 @@ router.post('/initial-commit', async (req: Request, res: Response) => {
     // Check if there are already commits
     try {
       await execAsync('git rev-parse HEAD', { cwd: projectPath });
-      return res.status(400).json({ error: 'Repository already has commits. Use regular commit instead.' });
-    } catch (error) {
+      return res
+        .status(400)
+        .json({ error: 'Repository already has commits. Use regular commit instead.' });
+    } catch (_error) {
       // No HEAD - this is good, we can create initial commit
     }
 
@@ -43,7 +45,7 @@ router.post('/initial-commit', async (req: Request, res: Response) => {
     if (error instanceof Error && error.message.includes('nothing to commit')) {
       return res.status(400).json({
         error: 'Nothing to commit',
-        details: 'No files found in the repository. Add some files first.'
+        details: 'No files found in the repository. Add some files first.',
       });
     }
 
@@ -56,7 +58,7 @@ router.post('/commit', async (req: Request, res: Response) => {
   const { project, message, files } = req.body as {
     project?: string;
     message?: string;
-    files?: string[]
+    files?: string[];
   };
 
   if (!project || !message || !files || files.length === 0) {
@@ -75,7 +77,9 @@ router.post('/commit', async (req: Request, res: Response) => {
     }
 
     // Commit with message
-    const { stdout } = await execAsync(`git commit -m "${message.replace(/"/g, '\\"')}"`, { cwd: projectPath });
+    const { stdout } = await execAsync(`git commit -m "${message.replace(/"/g, '\\"')}"`, {
+      cwd: projectPath,
+    });
 
     res.json({ success: true, output: stdout });
   } catch (error) {
@@ -106,8 +110,8 @@ router.get('/commits', async (req: Request, res: Response) => {
 
     const commits = stdout
       .split('\n')
-      .filter(line => line.trim())
-      .map(line => {
+      .filter((line) => line.trim())
+      .map((line) => {
         const [hash, author, email, date, ...messageParts] = line.split('|');
         return {
           hash,
@@ -115,19 +119,18 @@ router.get('/commits', async (req: Request, res: Response) => {
           email,
           date,
           message: messageParts.join('|'),
-          stats: '' // Will be populated below
+          stats: '', // Will be populated below
         };
       });
 
     // Get stats for each commit
     for (const commit of commits) {
       try {
-        const { stdout: stats } = await execAsync(
-          `git show --stat --format='' ${commit.hash}`,
-          { cwd: projectPath }
-        );
+        const { stdout: stats } = await execAsync(`git show --stat --format='' ${commit.hash}`, {
+          cwd: projectPath,
+        });
         commit.stats = stats.trim().split('\n').pop() || ''; // Get the summary line
-      } catch (error) {
+      } catch (_error) {
         commit.stats = '';
       }
     }
@@ -154,10 +157,7 @@ router.get('/commit-diff', async (req: Request, res: Response) => {
     const projectPath = await getActualProjectPath(project);
 
     // Get diff for the commit
-    const { stdout } = await execAsync(
-      `git show ${commit}`,
-      { cwd: projectPath }
-    );
+    const { stdout } = await execAsync(`git show ${commit}`, { cwd: projectPath });
 
     res.json({ diff: stdout });
   } catch (error) {
@@ -168,7 +168,11 @@ router.get('/commit-diff', async (req: Request, res: Response) => {
 
 // Generate commit message based on staged changes using AI
 router.post('/generate-commit-message', async (req: Request, res: Response) => {
-  const { project, files, provider = 'claude' } = req.body as {
+  const {
+    project,
+    files,
+    provider = 'claude',
+  } = req.body as {
     project?: string;
     files?: string[];
     provider?: string;
@@ -190,10 +194,7 @@ router.post('/generate-commit-message', async (req: Request, res: Response) => {
     let diffContext = '';
     for (const file of files) {
       try {
-        const { stdout } = await execAsync(
-          `git diff HEAD -- "${file}"`,
-          { cwd: projectPath }
-        );
+        const { stdout } = await execAsync(`git diff HEAD -- "${file}"`, { cwd: projectPath });
         if (stdout) {
           diffContext += `\n--- ${file} ---\n${stdout}`;
         }
@@ -259,7 +260,7 @@ REQUIREMENTS:
 - Return ONLY the commit message (no markdown, explanations, or code blocks)
 
 FILES CHANGED:
-${files.map(f => `- ${f}`).join('\n')}
+${files.map((f) => `- ${f}`).join('\n')}
 
 DIFFS:
 ${diffContext.substring(0, 4000)}
@@ -279,7 +280,10 @@ Generate the commit message:`;
           // Claude SDK sends: {type: 'claude-response', data: {message: {content: [...]}}}
           if ((parsed as any).type === 'claude-response' && (parsed as any).data) {
             const message = (parsed as any).data.message || (parsed as any).data;
-            console.log('📦 Claude response message:', JSON.stringify(message, null, 2).substring(0, 500));
+            console.log(
+              '📦 Claude response message:',
+              JSON.stringify(message, null, 2).substring(0, 500)
+            );
             if (message.content && Array.isArray(message.content)) {
               // Extract text from content array
               for (const item of message.content) {
@@ -313,16 +317,24 @@ Generate the commit message:`;
 
     // Call the appropriate agent
     if (provider === 'claude') {
-      await queryClaudeSDK(prompt, {
-        cwd: projectPath,
-        permissionMode: 'bypassPermissions',
-        model: 'sonnet'
-      }, writer);
+      await queryClaudeSDK(
+        prompt,
+        {
+          cwd: projectPath,
+          permissionMode: 'bypassPermissions',
+          model: 'sonnet',
+        },
+        writer
+      );
     } else if (provider === 'cursor') {
-      await spawnCursor(prompt, {
-        cwd: projectPath,
-        skipPermissions: true
-      }, writer);
+      await spawnCursor(
+        prompt,
+        {
+          cwd: projectPath,
+          skipPermissions: true,
+        },
+        writer
+      );
     }
 
     console.log('📊 Total response text collected:', responseText.length, 'characters');
@@ -366,7 +378,9 @@ function cleanCommitMessage(text: string): string {
 
   // Remove any explanatory text before the actual commit message
   // Look for conventional commit pattern and start from there
-  const conventionalCommitMatch = cleaned.match(/(feat|fix|docs|style|refactor|perf|test|build|ci|chore)(\(.+?\))?:.+/s);
+  const conventionalCommitMatch = cleaned.match(
+    /(feat|fix|docs|style|refactor|perf|test|build|ci|chore)(\(.+?\))?:.+/s
+  );
   if (conventionalCommitMatch) {
     cleaned = cleaned.substring(cleaned.indexOf(conventionalCommitMatch[0]));
   }

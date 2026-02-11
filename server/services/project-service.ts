@@ -14,7 +14,6 @@ import {
   deleteProject as deleteProjectData,
   isProjectEmpty,
 } from '../projects/index.js';
-import { getProvider } from '../providers/index.js';
 import sessionService from './session-service.js';
 
 interface ProjectData {
@@ -100,7 +99,7 @@ class ProjectService {
         try {
           const sessionsResult = await sessionService.listSessions(project.name, { limit: 1 });
           (project as ProjectData).sessionCount = sessionsResult.total || 0;
-        } catch (err) {
+        } catch (_err) {
           (project as ProjectData).sessionCount = 0;
         }
       }

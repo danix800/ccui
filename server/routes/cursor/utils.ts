@@ -6,7 +6,10 @@ import os from 'os';
  * Calculate MD5 hash for project path (used by Cursor for session identification)
  */
 export function calculateCwdId(projectPath?: string): string {
-  return crypto.createHash('md5').update(projectPath || process.cwd()).digest('hex');
+  return crypto
+    .createHash('md5')
+    .update(projectPath || process.cwd())
+    .digest('hex');
 }
 
 /**
@@ -49,7 +52,7 @@ export function parseHexJson(value: any): any {
       return JSON.parse(jsonStr);
     }
     return value.toString();
-  } catch (e) {
+  } catch (_e) {
     return value.toString();
   }
 }

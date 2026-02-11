@@ -1,6 +1,6 @@
 import * as express from 'express';
 import { Request, Response } from 'express';
-import { spawn, ChildProcess, SpawnOptions } from 'child_process';
+import { ChildProcess, SpawnOptions } from 'child_process';
 
 const router = express.Router();
 
@@ -131,8 +131,6 @@ router.get('/cli/list', async (req: Request, res: Response) => {
     console.log('📋 Listing MCP servers using Claude CLI');
 
     const { spawn } = await import('child_process');
-    const { promisify } = await import('util');
-    const exec = promisify(spawn);
 
     const process: ChildProcess = spawn('claude', ['mcp', 'list'], {
       stdio: ['pipe', 'pipe', 'pipe'],

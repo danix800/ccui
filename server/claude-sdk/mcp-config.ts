@@ -146,9 +146,9 @@ async function loadMcpConfig(cwd?: string): Promise<MCPServers | null> {
           );
         }
       }
-    } catch (error: any) {
-      if (error.code !== 'ENOENT') {
-        console.error('Failed to parse ~/.claude.json:', error.message);
+    } catch (_error: any) {
+      if (_error.code !== 'ENOENT') {
+        console.error('Failed to parse ~/.claude.json:', _error.message);
       }
     }
 
@@ -166,9 +166,9 @@ async function loadMcpConfig(cwd?: string): Promise<MCPServers | null> {
             `Loaded ${Object.keys(projectMcpConfig.mcpServers).length} MCP servers from ${projectMcpPath}`
           );
         }
-      } catch (error: any) {
-        if (error.code !== 'ENOENT') {
-          console.error(`Failed to parse ${projectMcpPath}:`, error.message);
+      } catch (_parseError: any) {
+        if (_parseError.code !== 'ENOENT') {
+          console.error(`Failed to parse ${projectMcpPath}:`, _parseError.message);
         }
       }
     }

@@ -51,7 +51,7 @@ async function getCursorSessions(projectPath: string): Promise<CursorSessionData
     // Check if the directory exists
     try {
       await fs.access(cursorChatsPath);
-    } catch (error) {
+    } catch (_error) {
       // No sessions for this project
       return [];
     }
@@ -102,7 +102,7 @@ async function getCursorSessions(projectPath: string): Promise<CursorSessionData
               } else {
                 metadata[row.key] = row.value.toString();
               }
-            } catch (e) {
+            } catch (_e) {
               metadata[row.key] = row.value.toString();
             }
           }

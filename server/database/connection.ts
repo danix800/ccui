@@ -3,7 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
-import { logger, c } from '../utils/logger.js';
+import { c } from '../utils/logger.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -54,8 +54,8 @@ interface TableInfo {
 
 const runMigrations = (): void => {
   try {
-    const tableInfo = db.prepare("PRAGMA table_info(users)").all() as ColumnInfo[];
-    const columnNames = tableInfo.map(col => col.name);
+    const tableInfo = db.prepare('PRAGMA table_info(users)').all() as ColumnInfo[];
+    const columnNames = tableInfo.map((col) => col.name);
 
     if (!columnNames.includes('git_name')) {
       console.log('Running migration: Adding git_name column');
@@ -73,7 +73,9 @@ const runMigrations = (): void => {
     }
 
     // Check if master_messages table exists, create if not
-    const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='master_messages'").all() as TableInfo[];
+    const tables = db
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='master_messages'")
+      .all() as TableInfo[];
     if (tables.length === 0) {
       console.log('Running migration: Creating master_messages table');
       db.exec(`
@@ -101,7 +103,9 @@ const runMigrations = (): void => {
     }
 
     // Check if orchestration_tasks table exists, create if not
-    const orchTables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='orchestration_tasks'").all() as TableInfo[];
+    const orchTables = db
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='orchestration_tasks'")
+      .all() as TableInfo[];
     if (orchTables.length === 0) {
       console.log('Running migration: Creating orchestration_tasks table');
       db.exec(`
@@ -132,7 +136,9 @@ const runMigrations = (): void => {
     }
 
     // Check if session_metadata table exists, create if not
-    const sessionMetaTables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='session_metadata'").all() as TableInfo[];
+    const sessionMetaTables = db
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='session_metadata'")
+      .all() as TableInfo[];
     if (sessionMetaTables.length === 0) {
       console.log('Running migration: Creating session_metadata table');
       db.exec(`
@@ -149,7 +155,9 @@ const runMigrations = (): void => {
     }
 
     // Check if message_index table exists, create if not
-    const messageIndexTables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='message_index'").all() as TableInfo[];
+    const messageIndexTables = db
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='message_index'")
+      .all() as TableInfo[];
     if (messageIndexTables.length === 0) {
       console.log('Running migration: Creating message_index and FTS tables');
       db.exec(`

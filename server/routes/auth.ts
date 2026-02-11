@@ -146,8 +146,8 @@ router.post(
         user: { id: user.id, username: user.username },
         token,
       });
-    } catch (error) {
-      console.error('Login error:', error);
+    } catch (_error) {
+      console.error('Login error:', _error);
       res.status(500).json({ error: 'Internal server error' });
     }
   }

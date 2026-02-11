@@ -90,7 +90,7 @@ export class ResponseCollector {
         if (parsed.sessionId) {
           this.sessionId = parsed.sessionId;
         }
-      } catch (e) {
+      } catch (_e) {
         // Not JSON, ignore
       }
     } else if (data && data.sessionId) {
@@ -138,7 +138,7 @@ export class ResponseCollector {
           ) {
             assistantMessages.push(parsed.data);
           }
-        } catch (e) {
+        } catch (_e) {
           // Not JSON, skip
         }
       }
@@ -163,7 +163,7 @@ export class ResponseCollector {
       if (typeof msg === 'string') {
         try {
           data = JSON.parse(msg) as MessageData;
-        } catch (e) {
+        } catch (_e) {
           continue;
         }
       }

@@ -1,4 +1,4 @@
-import express, { Request, Response, RequestHandler } from 'express';
+import express, { RequestHandler } from 'express';
 import { validateExternalApiKey } from './shared.js';
 import { handleAgentRequest } from './agent-endpoint.js';
 

@@ -38,7 +38,7 @@ async function loadProjectConfig(): Promise<ProjectConfig> {
   try {
     const configData = await fs.readFile(configPath, 'utf8');
     return JSON.parse(configData);
-  } catch (error) {
+  } catch (_error) {
     // Return empty config if file doesn't exist
     return {};
   }
@@ -62,13 +62,6 @@ async function saveProjectConfig(config: ProjectConfig): Promise<void> {
   await fs.writeFile(configPath, JSON.stringify(config, null, 2), 'utf8');
 }
 
-export {
-  clearProjectDirectoryCache,
-  loadProjectConfig,
-  saveProjectConfig,
-  projectDirectoryCache
-};
+export { clearProjectDirectoryCache, loadProjectConfig, saveProjectConfig, projectDirectoryCache };
 
-export type {
-  ProjectConfig
-};
+export type { ProjectConfig };

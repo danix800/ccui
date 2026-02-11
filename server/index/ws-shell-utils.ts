@@ -25,10 +25,10 @@ interface ShellCommandConfig {
   shellCwd: string;
 }
 
-interface ExitCode {
-  exitCode: number;
-  signal?: string;
-}
+// interface ExitCode {
+//   exitCode: number;
+//   signal?: string;
+// }
 
 interface ShellInputData {
   data: string;

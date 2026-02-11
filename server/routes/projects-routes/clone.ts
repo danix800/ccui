@@ -96,7 +96,7 @@ router.get('/clone-progress', (async (req: Request, res: Response) => {
       });
       res.end();
       return;
-    } catch (err) {
+    } catch (_err) {
       // Directory doesn't exist, which is what we want
     }
 
@@ -107,7 +107,7 @@ router.get('/clone-progress', (async (req: Request, res: Response) => {
         url.username = githubToken;
         url.password = '';
         cloneUrl = url.toString();
-      } catch (error) {
+      } catch (_error) {
         // SSH URL or invalid - use as-is
       }
     }

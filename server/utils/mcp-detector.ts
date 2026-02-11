@@ -86,7 +86,7 @@ export async function detectTaskMasterMCPServer(): Promise<TaskMasterDetectionRe
         configData = JSON.parse(fileContent);
         configPath = filepath;
         break;
-      } catch (error) {
+      } catch (_error) {
         // File doesn't exist or is not valid JSON, try next
         continue;
       }
@@ -227,7 +227,7 @@ export async function getAllMCPServers(): Promise<AllMCPServersResult> {
         configData = JSON.parse(fileContent);
         configPath = filepath;
         break;
-      } catch (error) {
+      } catch (_error) {
         continue;
       }
     }

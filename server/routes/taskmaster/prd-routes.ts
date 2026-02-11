@@ -15,24 +15,24 @@ import { broadcastTaskMasterTasksUpdate } from '../../utils/taskmaster-websocket
 
 const router = express.Router();
 
-interface PrdFile {
-  name: string;
-  path: string;
-  size: number;
-  modified: string;
-  created: string;
-}
+// interface PrdFile {
+//   name: string;
+//   path: string;
+//   size: number;
+//   modified: string;
+//   created: string;
+// }
 
-interface PrdRequest {
-  fileName: string;
-  content: string;
-}
+// interface PrdRequest {
+//   fileName: string;
+//   content: string;
+// }
 
-interface ParsePrdRequest {
-  fileName?: string;
-  numTasks?: number;
-  append?: boolean;
-}
+// interface ParsePrdRequest {
+//   fileName?: string;
+//   numTasks?: number;
+//   append?: boolean;
+// }
 
 /**
  * GET /api/taskmaster/prd/:projectName
@@ -46,7 +46,7 @@ router.get('/:projectName', async (req: Request, res: Response): Promise<void> =
     let projectPath;
     try {
       projectPath = await extractProjectDirectory(projectName);
-    } catch (error) {
+    } catch (_error) {
       res.status(404).json({
         error: 'Project not found',
         message: `Project "${projectName}" does not exist`,
@@ -59,7 +59,7 @@ router.get('/:projectName', async (req: Request, res: Response): Promise<void> =
     // Check if docs directory exists
     try {
       await fsPromises.access(docsPath, fs.constants.R_OK);
-    } catch (error) {
+    } catch (_error) {
       res.json({
         projectName,
         prdFiles: [],
@@ -144,7 +144,7 @@ router.post('/:projectName', async (req: Request, res: Response): Promise<void> 
     let projectPath;
     try {
       projectPath = await extractProjectDirectory(projectName);
-    } catch (error) {
+    } catch (_error) {
       res.status(404).json({
         error: 'Project not found',
         message: `Project "${projectName}" does not exist`,
@@ -158,11 +158,11 @@ router.post('/:projectName', async (req: Request, res: Response): Promise<void> 
     // Ensure docs directory exists
     try {
       await fsPromises.mkdir(docsPath, { recursive: true });
-    } catch (error) {
-      console.error('Failed to create docs directory:', error);
+    } catch (_error) {
+      console.error('Failed to create docs directory:', _error);
       res.status(500).json({
         error: 'Failed to create directory',
-        message: error instanceof Error ? error.message : 'Unknown error',
+        message: _error instanceof Error ? _error.message : 'Unknown error',
       });
       return;
     }
@@ -214,7 +214,7 @@ router.get('/:projectName/:fileName', async (req: Request, res: Response): Promi
     let projectPath;
     try {
       projectPath = await extractProjectDirectory(projectName);
-    } catch (error) {
+    } catch (_error) {
       res.status(404).json({
         error: 'Project not found',
         message: `Project "${projectName}" does not exist`,
@@ -227,7 +227,7 @@ router.get('/:projectName/:fileName', async (req: Request, res: Response): Promi
     // Check if file exists
     try {
       await fsPromises.access(filePath, fs.constants.R_OK);
-    } catch (error) {
+    } catch (_error) {
       res.status(404).json({
         error: 'PRD file not found',
         message: `File "${fileName}" does not exist`,
@@ -280,7 +280,7 @@ router.delete('/:projectName/:fileName', async (req: Request, res: Response): Pr
     let projectPath;
     try {
       projectPath = await extractProjectDirectory(projectName);
-    } catch (error) {
+    } catch (_error) {
       res.status(404).json({
         error: 'Project not found',
         message: `Project "${projectName}" does not exist`,
@@ -293,7 +293,7 @@ router.delete('/:projectName/:fileName', async (req: Request, res: Response): Pr
     // Check if file exists
     try {
       await fsPromises.access(filePath, fs.constants.F_OK);
-    } catch (error) {
+    } catch (_error) {
       res.status(404).json({
         error: 'PRD file not found',
         message: `File "${fileName}" does not exist`,
@@ -342,7 +342,7 @@ router.post('/parse-prd/:projectName', async (req: Request, res: Response): Prom
     let projectPath;
     try {
       projectPath = await extractProjectDirectory(projectName);
-    } catch (error) {
+    } catch (_error) {
       res.status(404).json({
         error: 'Project not found',
         message: `Project "${projectName}" does not exist`,
@@ -355,7 +355,7 @@ router.post('/parse-prd/:projectName', async (req: Request, res: Response): Prom
     // Check if PRD file exists
     try {
       await fsPromises.access(prdPath, fs.constants.F_OK);
-    } catch (error) {
+    } catch (_error) {
       res.status(404).json({
         error: 'PRD file not found',
         message: `File "${fileName}" does not exist in .taskmaster/docs/`,

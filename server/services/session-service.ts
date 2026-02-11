@@ -11,16 +11,11 @@ import { getProvider, listProviders } from '../providers/index.js';
 import { sessionMetadataDb } from '../database/sessions.js';
 import {
   getSessions as getClaudeSessions,
-  getSessionMessages as getClaudeSessionMessages,
   deleteSession as deleteClaudeSession,
   deleteAllSessions as deleteAllClaudeSessions,
 } from '../projects/claude-sessions.js';
 import { getCursorSessions } from '../projects/cursor-sessions.js';
-import {
-  getCodexSessions,
-  getCodexSessionMessages,
-  deleteCodexSession,
-} from '../projects/codex-sessions.js';
+import { getCodexSessions, deleteCodexSession } from '../projects/codex-sessions.js';
 import type {
   PermissionPolicy,
   CreateSessionOptions,
@@ -76,14 +71,6 @@ interface ResumeSessionOptions {
   [key: string]: any;
 }
 
-interface SessionMetadata {
-  project_path: string;
-  permission_policy?: PermissionPolicy;
-  model?: string;
-  created_at: string;
-  updated_at: string;
-}
-
 /**
  * Session Service class
  * Provides unified session management across all providers
@@ -129,8 +116,8 @@ class SessionService {
           permissionPolicy: options.permissionPolicy || { mode: 'manual' },
           model: options.model,
         });
-      } catch (err) {
-        console.error('[SessionService] Failed to save session metadata:', (err as Error).message);
+      } catch (_err) {
+        console.error('[SessionService] Failed to save session metadata:', (_err as Error).message);
       }
 
       // Track active session
@@ -203,7 +190,7 @@ class SessionService {
             projectPath: session.projectPath,
           };
         }
-      } catch (err) {
+      } catch (_err) {
         // Continue to next provider
       }
     }
@@ -288,8 +275,8 @@ class SessionService {
     // Clean up database metadata
     try {
       sessionMetadataDb.deleteSessionMetadata(sessionId);
-    } catch (err) {
-      console.error('[SessionService] Failed to delete session metadata:', (err as Error).message);
+    } catch (_err) {
+      console.error('[SessionService] Failed to delete session metadata:', (_err as Error).message);
     }
 
     // Remove from active sessions
@@ -316,7 +303,7 @@ class SessionService {
         this.activeSessions.delete(sessionId);
         try {
           sessionMetadataDb.deleteSessionMetadata(sessionId);
-        } catch (err) {
+        } catch (_err) {
           // Ignore errors
         }
       }
@@ -339,7 +326,7 @@ class SessionService {
     message: string,
     options: SendMessageOptions = {}
   ): Promise<any> {
-    const { provider: providerName = 'claude', projectPath, permissionPolicy } = options;
+    const { provider: providerName = 'claude', permissionPolicy } = options;
 
     const provider = getProvider(providerName);
     const capabilities = provider.getCapabilities();

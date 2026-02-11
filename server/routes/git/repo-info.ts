@@ -1,7 +1,12 @@
 import express, { Request, Response } from 'express';
 import path from 'path';
 import { promises as fs } from 'fs';
-import { getActualProjectPath, validateGitRepository, stripDiffHeaders, execAsync } from './shared.js';
+import {
+  getActualProjectPath,
+  validateGitRepository,
+  stripDiffHeaders,
+  execAsync,
+} from './shared.js';
 
 const router = express.Router();
 
@@ -23,7 +28,9 @@ router.get('/status', async (req: Request, res: Response) => {
     let branch = 'main';
     let hasCommits = true;
     try {
-      const { stdout: branchOutput } = await execAsync('git rev-parse --abbrev-ref HEAD', { cwd: projectPath });
+      const { stdout: branchOutput } = await execAsync('git rev-parse --abbrev-ref HEAD', {
+        cwd: projectPath,
+      });
       branch = branchOutput.trim();
     } catch (error) {
       // No HEAD exists - repository has no commits yet
@@ -37,14 +44,16 @@ router.get('/status', async (req: Request, res: Response) => {
     }
 
     // Get git status
-    const { stdout: statusOutput } = await execAsync('git status --porcelain', { cwd: projectPath });
+    const { stdout: statusOutput } = await execAsync('git status --porcelain', {
+      cwd: projectPath,
+    });
 
     const modified: string[] = [];
     const added: string[] = [];
     const deleted: string[] = [];
     const untracked: string[] = [];
 
-    statusOutput.split('\n').forEach(line => {
+    statusOutput.split('\n').forEach((line) => {
       if (!line.trim()) return;
 
       const status = line.substring(0, 2);
@@ -67,18 +76,22 @@ router.get('/status', async (req: Request, res: Response) => {
       modified,
       added,
       deleted,
-      untracked
+      untracked,
     });
   } catch (error) {
     console.error('Git status error:', error);
     const errorMsg = error instanceof Error ? error.message : 'Unknown error';
     res.json({
-      error: errorMsg.includes('not a git repository') || errorMsg.includes('Project directory is not a git repository')
-        ? errorMsg
-        : 'Git operation failed',
-      details: errorMsg.includes('not a git repository') || errorMsg.includes('Project directory is not a git repository')
-        ? errorMsg
-        : `Failed to get git status: ${errorMsg}`
+      error:
+        errorMsg.includes('not a git repository') ||
+        errorMsg.includes('Project directory is not a git repository')
+          ? errorMsg
+          : 'Git operation failed',
+      details:
+        errorMsg.includes('not a git repository') ||
+        errorMsg.includes('Project directory is not a git repository')
+          ? errorMsg
+          : `Failed to get git status: ${errorMsg}`,
     });
   }
 });
@@ -101,7 +114,9 @@ router.get('/diff', async (req: Request, res: Response) => {
     await validateGitRepository(projectPath);
 
     // Check if file is untracked or deleted
-    const { stdout: statusOutput } = await execAsync(`git status --porcelain "${file}"`, { cwd: projectPath });
+    const { stdout: statusOutput } = await execAsync(`git status --porcelain "${file}"`, {
+      cwd: projectPath,
+    });
     const isUntracked = statusOutput.startsWith('??');
     const isDeleted = statusOutput.trim().startsWith('D ') || statusOutput.trim().startsWith(' D');
 
@@ -117,26 +132,34 @@ router.get('/diff', async (req: Request, res: Response) => {
       } else {
         const fileContent = await fs.readFile(filePath, 'utf-8');
         const lines = fileContent.split('\n');
-        diff = `--- /dev/null\n+++ b/${file}\n@@ -0,0 +1,${lines.length} @@\n` +
-               lines.map(line => `+${line}`).join('\n');
+        diff =
+          `--- /dev/null\n+++ b/${file}\n@@ -0,0 +1,${lines.length} @@\n` +
+          lines.map((line) => `+${line}`).join('\n');
       }
     } else if (isDeleted) {
       // For deleted files, show the entire file content from HEAD as deletions
-      const { stdout: fileContent } = await execAsync(`git show HEAD:"${file}"`, { cwd: projectPath });
+      const { stdout: fileContent } = await execAsync(`git show HEAD:"${file}"`, {
+        cwd: projectPath,
+      });
       const lines = fileContent.split('\n');
-      diff = `--- a/${file}\n+++ /dev/null\n@@ -1,${lines.length} +0,0 @@\n` +
-             lines.map(line => `-${line}`).join('\n');
+      diff =
+        `--- a/${file}\n+++ /dev/null\n@@ -1,${lines.length} +0,0 @@\n` +
+        lines.map((line) => `-${line}`).join('\n');
     } else {
       // Get diff for tracked files
       // First check for unstaged changes (working tree vs index)
-      const { stdout: unstagedDiff } = await execAsync(`git diff -- "${file}"`, { cwd: projectPath });
+      const { stdout: unstagedDiff } = await execAsync(`git diff -- "${file}"`, {
+        cwd: projectPath,
+      });
 
       if (unstagedDiff) {
         // Show unstaged changes if they exist
         diff = stripDiffHeaders(unstagedDiff);
       } else {
         // If no unstaged changes, check for staged changes (index vs HEAD)
-        const { stdout: stagedDiff } = await execAsync(`git diff --cached -- "${file}"`, { cwd: projectPath });
+        const { stdout: stagedDiff } = await execAsync(`git diff --cached -- "${file}"`, {
+          cwd: projectPath,
+        });
         diff = stripDiffHeaders(stagedDiff) || '';
       }
     }
@@ -166,7 +189,9 @@ router.get('/file-with-diff', async (req: Request, res: Response) => {
     await validateGitRepository(projectPath);
 
     // Check file status
-    const { stdout: statusOutput } = await execAsync(`git status --porcelain "${file}"`, { cwd: projectPath });
+    const { stdout: statusOutput } = await execAsync(`git status --porcelain "${file}"`, {
+      cwd: projectPath,
+    });
     const isUntracked = statusOutput.startsWith('??');
     const isDeleted = statusOutput.trim().startsWith('D ') || statusOutput.trim().startsWith(' D');
 
@@ -175,7 +200,9 @@ router.get('/file-with-diff', async (req: Request, res: Response) => {
 
     if (isDeleted) {
       // For deleted files, get content from HEAD
-      const { stdout: headContent } = await execAsync(`git show HEAD:"${file}"`, { cwd: projectPath });
+      const { stdout: headContent } = await execAsync(`git show HEAD:"${file}"`, {
+        cwd: projectPath,
+      });
       oldContent = headContent;
       currentContent = headContent; // Show the deleted content in editor
     } else {
@@ -193,9 +220,11 @@ router.get('/file-with-diff', async (req: Request, res: Response) => {
       if (!isUntracked) {
         // Get the old content from HEAD for tracked files
         try {
-          const { stdout: headContent } = await execAsync(`git show HEAD:"${file}"`, { cwd: projectPath });
+          const { stdout: headContent } = await execAsync(`git show HEAD:"${file}"`, {
+            cwd: projectPath,
+          });
           oldContent = headContent;
-        } catch (error) {
+        } catch (_error) {
           // File might be newly added to git (staged but not committed)
           oldContent = '';
         }
@@ -206,7 +235,7 @@ router.get('/file-with-diff', async (req: Request, res: Response) => {
       currentContent,
       oldContent,
       isDeleted,
-      isUntracked
+      isUntracked,
     });
   } catch (error) {
     console.error('Git file-with-diff error:', error);
@@ -227,28 +256,35 @@ router.get('/remote-status', async (req: Request, res: Response) => {
     await validateGitRepository(projectPath);
 
     // Get current branch
-    const { stdout: currentBranch } = await execAsync('git rev-parse --abbrev-ref HEAD', { cwd: projectPath });
+    const { stdout: currentBranch } = await execAsync('git rev-parse --abbrev-ref HEAD', {
+      cwd: projectPath,
+    });
     const branch = currentBranch.trim();
 
     // Check if there's a remote tracking branch (smart detection)
     let trackingBranch;
     let remoteName;
     try {
-      const { stdout } = await execAsync(`git rev-parse --abbrev-ref ${branch}@{upstream}`, { cwd: projectPath });
+      const { stdout } = await execAsync(`git rev-parse --abbrev-ref ${branch}@{upstream}`, {
+        cwd: projectPath,
+      });
       trackingBranch = stdout.trim();
       remoteName = trackingBranch.split('/')[0]; // Extract remote name (e.g., "origin/main" -> "origin")
-    } catch (error) {
+    } catch (_error) {
       // No upstream branch configured - but check if we have remotes
       let hasRemote = false;
       let remoteName = null;
       try {
         const { stdout } = await execAsync('git remote', { cwd: projectPath });
-        const remotes = stdout.trim().split('\n').filter(r => r.trim());
+        const remotes = stdout
+          .trim()
+          .split('\n')
+          .filter((r) => r.trim());
         if (remotes.length > 0) {
           hasRemote = true;
           remoteName = remotes.includes('origin') ? 'origin' : remotes[0];
         }
-      } catch (remoteError) {
+      } catch (_remoteError) {
         // No remotes configured
       }
 
@@ -257,7 +293,7 @@ router.get('/remote-status', async (req: Request, res: Response) => {
         hasUpstream: false,
         branch,
         remoteName,
-        message: 'No remote tracking branch configured'
+        message: 'No remote tracking branch configured',
       });
     }
 
@@ -277,7 +313,7 @@ router.get('/remote-status', async (req: Request, res: Response) => {
       remoteName,
       ahead: ahead || 0,
       behind: behind || 0,
-      isUpToDate: ahead === 0 && behind === 0
+      isUpToDate: ahead === 0 && behind === 0,
     });
   } catch (error) {
     console.error('Git remote status error:', error);

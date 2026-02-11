@@ -127,7 +127,7 @@ router.get(
     res: Response
   ): Promise<void> => {
     try {
-      const { q, project } = req.query;
+      const { q, project: _project } = req.query;
 
       if (!q || q.length < 2) {
         res.json({ suggestions: [] });

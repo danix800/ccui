@@ -14,21 +14,21 @@ type UserInfo = {
   username: string;
 };
 
-interface AuthenticatedRequest<P = any, ResBody = any, ReqBody = any> extends Request<
-  P,
-  ResBody,
-  ReqBody
-> {
-  user: {
-    id: number;
-    username: string;
-  };
-}
+// interface AuthenticatedRequest<P = any, ResBody = any, ReqBody = any> extends Request<
+//   P,
+//   ResBody,
+//   ReqBody
+// > {
+//   user: {
+//     id: number;
+//     username: string;
+//   };
+// }
 
-interface GitConfigRequestBody {
-  gitName: string;
-  gitEmail: string;
-}
+// interface GitConfigRequestBody {
+//   gitName: string;
+//   gitEmail: string;
+// }
 
 interface GitConfig {
   git_name: string | null;

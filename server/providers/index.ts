@@ -25,7 +25,7 @@ interface ProviderConstructor {
 const providers: Record<string, ProviderConstructor> = {
   claude: ClaudeProvider,
   cursor: CursorProvider,
-  codex: CodexProvider
+  codex: CodexProvider,
 };
 
 /**
@@ -54,7 +54,11 @@ interface ProviderInfo {
  * const claude = getProvider('claude');
  * const sessions = await claude.listSessions('/path/to/project');
  */
-function getProvider(name: string, config: Record<string, any> = {}, fresh: boolean = false): BaseProvider {
+function getProvider(
+  name: string,
+  config: Record<string, any> = {},
+  fresh: boolean = false
+): BaseProvider {
   const normalizedName = name.toLowerCase();
   const Provider = providers[normalizedName];
 
@@ -105,11 +109,11 @@ function listProviders(): string[] {
  * // ]
  */
 function getProvidersInfo(): ProviderInfo[] {
-  return listProviders().map(name => {
+  return listProviders().map((name) => {
     const provider = getProvider(name);
     return {
       name: provider.getName(),
-      capabilities: provider.getCapabilities()
+      capabilities: provider.getCapabilities(),
     };
   });
 }
@@ -124,7 +128,7 @@ async function isProviderAvailable(name: string): Promise<boolean> {
   try {
     const provider = getProvider(name);
     return await provider.isAvailable();
-  } catch (error) {
+  } catch (_error) {
     return false;
   }
 }
@@ -159,7 +163,7 @@ export {
   isProviderAvailable,
   getAvailableProviders,
   clearProviderCache,
-  providers
+  providers,
 };
 
 export type { ProviderInfo, ProviderConstructor };
@@ -172,5 +176,5 @@ export default {
   isProviderAvailable,
   getAvailableProviders,
   clearProviderCache,
-  providers
+  providers,
 };

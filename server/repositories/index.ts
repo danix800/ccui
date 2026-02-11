@@ -16,26 +16,21 @@ import orchestrationRepository from './orchestration-repository.js';
 export { BaseRepository };
 
 // Export repository instances
-export {
-  sessionRepository,
-  messageRepository,
-  masterMessagesRepository,
-  orchestrationRepository
-};
+export { sessionRepository, messageRepository, masterMessagesRepository, orchestrationRepository };
 
 // Export convenience object for easy destructuring
 export const repositories = {
   session: sessionRepository,
   message: messageRepository,
   masterMessages: masterMessagesRepository,
-  orchestration: orchestrationRepository
+  orchestration: orchestrationRepository,
 };
 
 // Repository type for the factory function
 export type RepositoryType = 'session' | 'message' | 'masterMessages' | 'orchestration';
 
 // Repository factory function (for future use if needed)
-export function createRepository(type: RepositoryType, ...args: any[]): any {
+export function createRepository(type: RepositoryType, ..._args: any[]): any {
   switch (type) {
     case 'session':
       return sessionRepository;

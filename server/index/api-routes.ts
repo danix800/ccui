@@ -11,7 +11,7 @@ import os from 'os';
 import mime from 'mime-types';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
-import { Application, Request, Response, NextFunction, Router } from 'express';
+import { Application, Request, Response } from 'express';
 import { Server as WebSocketServer } from 'ws';
 import { Readable } from 'stream';
 
@@ -74,13 +74,14 @@ interface ActiveSessionInfo {
   source?: string;
 }
 
-interface SDKSession {
-  sessionId: string;
-  projectPath: string;
-  status: string;
-  startTime: Date | string;
-  lastUserInput?: string | null;
-}
+// SDKSession - kept for documentation/reference but unused
+// interface SDKSession {
+//   sessionId: string;
+//   projectPath: string;
+//   status: string;
+//   startTime: Date | string;
+//   lastUserInput?: string | null;
+// }
 
 interface FileTreeItem {
   path: string;
@@ -128,12 +129,13 @@ interface SessionMessagesResponse {
   offset?: number;
 }
 
-interface InternalApiRouterOptions {
-  ptySessionsMap: Map<string, any>;
-  AI_MASTER_WORKSPACE: string;
-  SESSION_STATUS: Record<string, string>;
-  wss: WebSocketServer | null;
-}
+// InternalApiRouterOptions - kept for documentation/reference but unused
+// interface InternalApiRouterOptions {
+//   ptySessionsMap: Map<string, any>;
+//   AI_MASTER_WORKSPACE: string;
+//   SESSION_STATUS: Record<string, string>;
+//   wss: WebSocketServer | null;
+// }
 
 // Extend Express Application interface to include locals
 declare module 'express-serve-static-core' {
@@ -183,7 +185,7 @@ const expandWorkspacePath = (inputPath: string | undefined): string | undefined 
 /**
  * Mount all API routes on the Express app
  */
-export function mountRoutes(app: Application, PORT: number): void {
+export function mountRoutes(app: Application, _PORT: number): void {
   const wss = getWss();
   const ptySessionsMap = getPtySessionsMap();
 
@@ -480,7 +482,7 @@ export function mountRoutes(app: Application, PORT: number): void {
         if (!stats.isDirectory()) {
           return res.status(400).json({ error: 'Path is not a directory' });
         }
-      } catch (err) {
+      } catch (_err) {
         return res.status(404).json({ error: 'Directory not accessible' });
       }
 
@@ -508,7 +510,7 @@ export function mountRoutes(app: Application, PORT: number): void {
       let resolvedWorkspaceRoot = defaultRoot;
       try {
         resolvedWorkspaceRoot = await fsPromises.realpath(defaultRoot);
-      } catch (error) {
+      } catch (_error) {
         // Use default root as-is if realpath fails
       }
       if (resolvedPath === resolvedWorkspaceRoot) {
@@ -560,13 +562,13 @@ export function mountRoutes(app: Application, PORT: number): void {
       const parentDir = path.dirname(targetPath);
       try {
         await fs.promises.access(parentDir);
-      } catch (err) {
+      } catch (_err) {
         return res.status(404).json({ error: 'Parent directory does not exist' });
       }
       try {
         await fs.promises.access(targetPath);
         return res.status(409).json({ error: 'Folder already exists' });
-      } catch (err) {
+      } catch (_err) {
         // Folder doesn't exist, which is what we want
       }
       try {
@@ -695,7 +697,7 @@ export function mountRoutes(app: Application, PORT: number): void {
         // Check if file exists
         try {
           await fsPromises.access(resolved);
-        } catch (error) {
+        } catch (_error) {
           return res.status(404).json({ error: 'File not found' });
         }
 
@@ -799,7 +801,7 @@ export function mountRoutes(app: Application, PORT: number): void {
         // Check if path exists
         try {
           await fsPromises.access(actualPath);
-        } catch (e) {
+        } catch (_e) {
           return res.status(404).json({ error: `Project path not found: ${actualPath}` });
         }
 

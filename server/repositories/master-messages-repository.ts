@@ -2,7 +2,6 @@ import { BaseRepository, QueryOptions } from './base-repository.js';
 import {
   masterMessagesDb,
   MasterMessageWithParsedDetails,
-  CreateMessageResult,
   MessageStats as DbMessageStats,
 } from '../database/master-messages.js';
 
@@ -178,7 +177,7 @@ class MasterMessagesRepository extends BaseRepository<MasterMessage, number> {
    * @param data - Data to update
    * @returns False (not supported)
    */
-  async update(messageId: number, data: Partial<MasterMessage>): Promise<boolean> {
+  async update(_messageId: number, _data: Partial<MasterMessage>): Promise<boolean> {
     // Master messages don't support general updates
     // Use specific methods like markProcessing, markHandled, etc.
     throw new Error(
@@ -191,7 +190,7 @@ class MasterMessagesRepository extends BaseRepository<MasterMessage, number> {
    * @param messageId - The message ID
    * @returns False (not supported)
    */
-  async delete(messageId: number): Promise<boolean> {
+  async delete(_messageId: number): Promise<boolean> {
     // Master messages are typically not deleted, only marked as handled/dismissed
     throw new Error('Master message deletion not supported. Use dismiss method instead.');
   }
@@ -203,7 +202,7 @@ class MasterMessagesRepository extends BaseRepository<MasterMessage, number> {
    */
   async count(options: MasterMessageQueryOptions = {}): Promise<number> {
     try {
-      const { status = 'pending', priority, type } = options;
+      const { status: _status = 'pending', priority: _priority, type: _type } = options;
 
       // Get messages and count them (since the DB doesn't have a direct count method)
       const messages = await this.findAll({ ...options, limit: 1000 }); // High limit for counting

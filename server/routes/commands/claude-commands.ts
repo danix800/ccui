@@ -108,7 +108,7 @@ export const builtInCommands: Command[] = [
  * Each handler returns { type: 'builtin', action: string, data: any }
  */
 export const builtInHandlers: BuiltInHandlers = {
-  '/help': async (args: string[], context: CommandContext): Promise<CommandResult> => {
+  '/help': async (_args: string[], _context: CommandContext): Promise<CommandResult> => {
     const helpText = `# Claude Code Commands
 
 ## Built-in Commands
@@ -150,7 +150,7 @@ Custom commands can be created in:
     };
   },
 
-  '/clear': async (args: string[], context: CommandContext): Promise<CommandResult> => {
+  '/clear': async (_args: string[], _context: CommandContext): Promise<CommandResult> => {
     return {
       type: 'builtin',
       action: 'clear',
@@ -197,8 +197,8 @@ Custom commands can be created in:
       const packageJson = JSON.parse(await fs.readFile(packageJsonPath, 'utf8'));
       version = packageJson.version;
       packageName = packageJson.name;
-    } catch (err) {
-      console.error('Error reading package.json:', err);
+    } catch (_err) {
+      console.error('Error reading package.json:', _err);
     }
 
     const uptime = process.uptime();
@@ -223,7 +223,7 @@ Custom commands can be created in:
     };
   },
 
-  '/memory': async (args: string[], context: CommandContext): Promise<CommandResult> => {
+  '/memory': async (_args: string[], context: CommandContext): Promise<CommandResult> => {
     const projectPath = context?.projectPath;
 
     if (!projectPath) {
@@ -244,7 +244,7 @@ Custom commands can be created in:
     try {
       await fs.access(claudeMdPath);
       exists = true;
-    } catch (err) {
+    } catch (_err) {
       // File doesn't exist
     }
 
@@ -261,7 +261,7 @@ Custom commands can be created in:
     };
   },
 
-  '/config': async (args: string[], context: CommandContext): Promise<CommandResult> => {
+  '/config': async (_args: string[], _context: CommandContext): Promise<CommandResult> => {
     return {
       type: 'builtin',
       action: 'config',
@@ -271,7 +271,7 @@ Custom commands can be created in:
     };
   },
 
-  '/rewind': async (args: string[], context: CommandContext): Promise<CommandResult> => {
+  '/rewind': async (args: string[], _context: CommandContext): Promise<CommandResult> => {
     const steps = args[0] ? parseInt(args[0]) : 1;
 
     if (isNaN(steps) || steps < 1) {
