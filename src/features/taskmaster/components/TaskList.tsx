@@ -21,7 +21,7 @@ import { api } from '../../../utils/api';
 import { useTaskFiltering } from '../hooks/useTaskOperations';
 import type {
   Task,
-  TaskMasterTaskStatus,
+  TaskMasterTaskStatus as _TaskMasterTaskStatus,
   TaskMasterPriority,
   SortField,
   SortOrder,
@@ -59,7 +59,7 @@ const TaskList: React.FC<TaskListProps> = ({
   onTaskCreated,
   onShowPRDEditor,
   existingPRDs = [],
-  onRefreshPRDs,
+  _onRefreshPRDs,
 }: TaskListProps) => {
   const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
   const [showCLI, setShowCLI] = useState<boolean>(false);
@@ -306,8 +306,8 @@ const TaskList: React.FC<TaskListProps> = ({
                                     });
                                     setShowPRDDropdown(false);
                                   }
-                                } catch (error) {
-                                  console.error('Error loading PRD:', error);
+                                } catch (_error) {
+                                  console.error('Error loading PRD:', _error);
                                 }
                               }}
                               className="w-full text-left px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded flex items-center gap-2"

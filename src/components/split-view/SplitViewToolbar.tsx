@@ -19,8 +19,8 @@ const SplitViewToolbar: React.FC<SplitViewToolbarProps> = ({
   gridColumns,
   onAddColumn,
   onRemoveColumn,
-  onAddRow,
-  onRemoveRow,
+  onAddRow: _onAddRow,
+  onRemoveRow: _onRemoveRow,
   onExitSplitView,
 }) => {
   const { t } = useTranslation();

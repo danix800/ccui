@@ -72,7 +72,6 @@ const McpServerCard: React.FC<McpServerCardProps> = ({
 
   // Get server identifier for different agents
   const serverId = agent === 'claude' ? server.id : server.name;
-  const serverKey = server.id ?? server.name;
 
   return (
     <div className="bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 rounded-lg p-4">

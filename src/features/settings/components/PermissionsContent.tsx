@@ -6,7 +6,6 @@ import { SkipPermissionsSection } from './permissions/SkipPermissionsSection';
 import { PermissionSection } from './permissions/PermissionSection';
 import { PermissionModeCard } from './permissions/PermissionModeCard';
 import { HelpSection } from './permissions/HelpSection';
-import type { Permission } from '../../../types/domain';
 
 interface PermissionsContentProps {
   agent?: string;

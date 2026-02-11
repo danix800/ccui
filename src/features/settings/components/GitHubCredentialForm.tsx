@@ -2,7 +2,6 @@ import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { Eye, EyeOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { Credential } from '../../../types/domain';
 
 interface GitHubCredentialFormProps {
   description?: string;
@@ -17,7 +16,7 @@ interface GitHubCredentialFormProps {
   token?: any;
 }
 
-const GitHubCredentialForm: React.FC<GitHubCredentialFormProps> = ({ 
+const GitHubCredentialForm: React.FC<GitHubCredentialFormProps> = ({
   name,
   setName,
   token,
@@ -27,8 +26,8 @@ const GitHubCredentialForm: React.FC<GitHubCredentialFormProps> = ({
   showToken,
   setShowToken,
   onSubmit,
-  onCancel
- }) => {
+  onCancel,
+}) => {
   const { t } = useTranslation('settings');
 
   return (
@@ -63,9 +62,7 @@ const GitHubCredentialForm: React.FC<GitHubCredentialFormProps> = ({
       />
 
       <div className="flex gap-2">
-        <Button onClick={onSubmit}>
-          {t('apiKeys.github.form.addButton')}
-        </Button>
+        <Button onClick={onSubmit}>{t('apiKeys.github.form.addButton')}</Button>
         <Button variant="outline" onClick={onCancel}>
           {t('apiKeys.github.form.cancelButton')}
         </Button>
@@ -81,6 +78,6 @@ const GitHubCredentialForm: React.FC<GitHubCredentialFormProps> = ({
       </a>
     </div>
   );
-}
+};
 
 export default GitHubCredentialForm;

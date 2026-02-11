@@ -3,8 +3,8 @@ import { Settings, Terminal, FileText, Plus } from 'lucide-react';
 import { cn } from '../../../../lib/utils';
 import Shell from '../../../../components/Shell';
 import { api } from '../../../../utils/api';
-import type { Task, PRDFile } from '../../types';
-import type { Project, Session } from '@/types/components';
+import type { PRDFile } from '../../types';
+import type { Project } from '@/types/components';
 
 interface TaskMasterNotConfiguredProps {
   onInitialize?: () => void;
@@ -107,8 +107,8 @@ export const TaskMasterGettingStarted: React.FC<TaskMasterGettingStartedProps> =
       } else {
         console.error('Failed to load PRD:', response.statusText);
       }
-    } catch (error) {
-      console.error('Error loading PRD:', error);
+    } catch (_error) {
+      console.error('Error loading PRD:', _error);
     }
   };
 

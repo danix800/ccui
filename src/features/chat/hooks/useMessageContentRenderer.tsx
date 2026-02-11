@@ -57,7 +57,7 @@ export function useMessageContentRenderer(
             </div>
           </div>
         );
-      } catch (e) {
+      } catch (_e) {
         // Not valid JSON, fall through to normal rendering
       }
     }

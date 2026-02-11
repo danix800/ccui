@@ -1,5 +1,4 @@
 import React from 'react';
-import { cn } from '../../../lib/utils';
 import { useTaskMaster } from '../contexts/TaskMasterContext';
 import TaskDetail from './TaskDetail';
 import CreateTaskModal from './CreateTaskModal';
@@ -9,8 +8,6 @@ import { NextTaskBannerContent } from '../../../components/NextTaskBannerContent
 import { TaskCompletionBanner } from './TaskCompletionBanner';
 import { TaskMasterCLIModal } from './TaskMasterCLIModal';
 import { useNextTaskBanner } from '../hooks/useNextTaskBanner';
-import type { Task } from '../types';
-import type { Project } from '@/types/components';
 
 interface NextTaskBannerProps {
   className?: string;
@@ -33,8 +30,6 @@ const NextTaskBanner: React.FC<NextTaskBannerProps> = ({
     refreshProjects,
   } = useTaskMaster();
   const {
-    showDetails,
-    setShowDetails,
     showTaskOptions,
     setShowTaskOptions,
     showCreateTaskModal,
@@ -46,7 +41,6 @@ const NextTaskBanner: React.FC<NextTaskBannerProps> = ({
     showTaskDetail,
     setShowTaskDetail,
     isLoading,
-    handleInitializeTaskMaster,
     handleCreateManualTask,
     handleParsePRD,
   } = useNextTaskBanner(

@@ -1,9 +1,8 @@
-import { useState } from 'react';
 import { Button } from '../../../components/ui/button';
 import { Plus, Trash2, ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import React from 'react';
-import type { Credential, Message } from '../../../types/domain';
+import type { Credential } from '../../../types/domain';
 
 interface CredentialSectionProps {
   credentials?: Credential[];

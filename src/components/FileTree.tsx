@@ -8,7 +8,6 @@ import CodeEditor from './CodeEditor';
 import ImageViewer from './ImageViewer';
 import { useFileTreeData, useFileTreeViewMode, useFileSearch } from '../hooks/useFileOperations';
 import { FileTreeRenderers } from './FileTree/FileTreeRenderers';
-import type { Project } from '../types/components';
 
 interface FileTreeProps {
   selectedProject?: any;

@@ -59,13 +59,13 @@ import { useGlobalKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useAppUIState } from './hooks/useAppUIState';
 import { useSessionHandlers } from './features/chat/hooks/useSessionHandlers';
 import { useMainContentProps } from './hooks/useMainContentProps';
-import { useQuickSettingsPanelProps } from './features/settings/hooks/useQuickSettingsPanelProps';
-import { I18nextProvider, useTranslation } from 'react-i18next';
+import { I18nextProvider } from 'react-i18next';
 import i18n from './i18n/config.js';
 
 // Main App component with routing
 function AppContent(): JSX.Element {
-  const navigate = useNavigate();
+  // Keep useNavigate for future routing needs
+  useNavigate();
 
   const { updateAvailable, latestVersion, currentVersion, releaseInfo } = useVersionCheck(
     'siteboon',
@@ -119,7 +119,6 @@ function AppContent(): JSX.Element {
     markSessionAsProcessing,
     markSessionAsNotProcessing,
     replaceTemporarySession,
-    updateSelectedSessionFromProject,
     additionalSessions,
     loadingSessions,
     initialSessionsLoaded,
@@ -133,7 +132,6 @@ function AppContent(): JSX.Element {
     settingsInitialTab,
     showQuickSettings,
     setShowQuickSettings,
-    openSettings,
     autoExpandTools,
     setAutoExpandTools,
     showRawParameters,
@@ -147,7 +145,6 @@ function AppContent(): JSX.Element {
     sidebarVisible,
     setSidebarVisible,
     sidebarWidth,
-    setSidebarWidth,
     enableNotifications,
     setEnableNotifications,
     isSplitEnabled,
@@ -158,8 +155,6 @@ function AppContent(): JSX.Element {
     setShowGlobalSearch,
     isResizing,
     handleResizeStart,
-    handleResizeMove,
-    handleResizeEnd,
     handleResizeDoubleClick,
   } = useSettings();
 
@@ -182,7 +177,7 @@ function AppContent(): JSX.Element {
   useGlobalKeyboardShortcuts({ setShowGlobalSearch: setShowGlobalSearch as any });
 
   // Session handlers
-  const { handleProjectSelect, handleSessionSelect, handleNewSession, handleSessionDeleteWrapper } =
+  const { handleProjectSelect, handleSessionSelect, handleSessionDeleteWrapper } =
     useSessionHandlers({
       isSplitEnabled,
       activeTab,
@@ -249,7 +244,7 @@ function AppContent(): JSX.Element {
   });
 
   // Browser notifications for session state changes
-  const { permission: notificationPermission, requestPermission } = useBrowserNotification({
+  const { permission: notificationPermission } = useBrowserNotification({
     selectedSession,
     sessionStatuses: sessionStatuses as any,
     enabled: enableNotifications,

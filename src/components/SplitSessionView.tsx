@@ -10,7 +10,6 @@
  */
 
 import React, { useRef, memo } from 'react';
-import { useTranslation } from 'react-i18next';
 import ChatInterface from '../features/chat/components/ChatInterface';
 import ErrorBoundary from './ErrorBoundary';
 import SessionPanel from './split-view/SessionPanel';
@@ -19,7 +18,7 @@ import SplitViewSidebar from './split-view/SplitViewSidebar';
 import { useSplitViewState } from '../hooks/useSplitViewState';
 import { useProjectSessionSync } from '../hooks/useProjects';
 import { usePanelManagement } from '../hooks/usePanelManagement';
-import type { Message, Project, Session, Task } from '../types/components';
+import type { Message, Project, Session } from '../types/components';
 
 interface SplitSessionViewProps {
   // All available projects
@@ -71,10 +70,10 @@ interface SplitSessionViewProps {
   onExternalSelectHandled: () => void; // Callback to clear the external selection after handling
 }
 
-// Minimum panel width in pixels
-const MIN_PANEL_WIDTH = 400;
-// Maximum number of panels allowed
-const MAX_PANELS = 6;
+// Minimum panel width in pixels (reserved for future use)
+const _MIN_PANEL_WIDTH = 400;
+// Maximum number of panels allowed (reserved for future use)
+const _MAX_PANELS = 6;
 
 /**
  * SplitSessionView - Main container for multi-panel view
@@ -111,7 +110,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
   externalSessionSelect, // Session selected from sidebar
   onExternalSelectHandled, // Callback to clear the external selection after handling
 }) => {
-  const { t } = useTranslation();
+  // Removed unused t from useTranslation
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Use custom hooks for state management
@@ -148,7 +147,6 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
     handleRemoveColumn,
     handleAddRow,
     handleRemoveRow,
-    handleRemovePanel,
   } = usePanelManagement(
     gridRows,
     gridColumns,
@@ -158,9 +156,6 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
     setFocusedPanelId,
     onSplitChange
   );
-
-  // Total panel count
-  const totalPanels = gridRows * gridColumns;
 
   // If split is not enabled, render normal ChatInterface
   if (!isSplitEnabled) {

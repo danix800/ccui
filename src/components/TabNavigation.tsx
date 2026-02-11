@@ -7,7 +7,6 @@ import { useTranslation } from 'react-i18next';
 import Tooltip from './Tooltip';
 import ClaudeLogo from './ClaudeLogo';
 import CursorLogo from './CursorLogo';
-import type { Project, Session, Task } from '../types/components';
 
 interface TabNavigationProps {
   activeTab?: any;

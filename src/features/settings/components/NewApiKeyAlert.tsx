@@ -1,7 +1,6 @@
 import { Button } from '../../../components/ui/button';
 import { Copy, Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { ApiKey, Message } from '../../../types/domain';
 
 interface NewApiKeyAlertProps {
   copiedKey?: string | number | null;

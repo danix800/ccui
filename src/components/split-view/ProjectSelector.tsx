@@ -37,7 +37,7 @@ const ProjectSelector: React.FC<ProjectSelectorProps> = memo(
               });
             }
           }
-        } catch (error) {
+        } catch (_error) {
           // AI Master not available, ignore
         }
       };

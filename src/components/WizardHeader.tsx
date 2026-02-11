@@ -1,6 +1,5 @@
 import React from 'react';
 import { X, Sparkles } from 'lucide-react';
-import type { Task } from '../types/components';
 
 interface WizardHeaderProps {
   currentStep?: any;

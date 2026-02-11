@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom';
 import { Edit3, MessageSquare, Folder, Trash2 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useTranslation } from 'react-i18next';
-import type { Project, Session } from '../../types/components';
+import type { Project } from '../../types/components';
 
 interface ProjectContextMenuProps {
   contextMenu?: any;

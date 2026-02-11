@@ -1,6 +1,5 @@
 import React from 'react';
 import { GitBranch, User, Mail } from 'lucide-react';
-import type { User as UserType } from '../../types/components';
 
 interface GitConfigStepProps {
   gitEmail?: any;

@@ -12,21 +12,6 @@ import {
 } from '../../types/messageHandlers';
 
 export function handleSystemMessages(latestMessage: SystemMessage, deps: MessageHandlerDeps): void {
-  const {
-    setChatMessages,
-    setIsLoading,
-    setCanAbortSession,
-    setCurrentSessionId,
-    setIsSystemSessionChange,
-    setTokenBudget,
-    currentSessionId,
-    activeViewSessionId,
-    pendingViewSessionRef,
-    isSystemSessionChangeRef,
-    onReplaceTemporarySession,
-    onProjectsUpdated,
-  } = deps;
-
   switch (latestMessage.type) {
     case 'user-message':
       handleUserMessage(latestMessage, deps);

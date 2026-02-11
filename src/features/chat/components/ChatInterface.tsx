@@ -16,7 +16,7 @@
  * This ensures uninterrupted chat experience by coordinating with App.jsx to pause sidebar updates.
  */
 
-import React, { useState, useEffect, useRef, useMemo, useCallback, memo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import MessageComponent from './MessageComponent';
 import ChatInput from './ChatInput';
 import PermissionBanner from './PermissionBanner';
@@ -40,9 +40,6 @@ import ImagePreviewModal from './ImagePreviewModal';
 import PaginationIndicators from './PaginationIndicators';
 import ModeControlsRow from './ModeControlsRow';
 import StatusBarControls from './StatusBarControls';
-
-/** Provider type for AI providers */
-type ProviderType = 'claude' | 'cursor' | 'codex';
 
 /** Local Session type compatible with hooks */
 interface SessionType {
@@ -159,9 +156,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   autoScrollToBottom,
   sendByCtrlEnter,
   externalMessageUpdate,
-  onTaskClick,
+  onTaskClick: _onTaskClick,
   onShowAllTasks,
-  panelId,
+  panelId: _panelId,
   isFocused = true,
 }) => {
   const { t } = useTranslation('chat');
@@ -182,7 +179,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     setSessionMessages,
     isLoadingSessionMessages,
     isLoadingMoreMessages,
-    messagesOffset,
+    messagesOffset: _messagesOffset,
     messagesOffsetRef,
     hasMoreMessages,
     totalMessages,
@@ -190,8 +187,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     convertSessionMessages,
     loadSessionMessages,
     loadCursorSessionMessages,
-    setIsLoadingSessionMessages,
-    setIsLoadingMoreMessages,
+    setIsLoadingSessionMessages: _setIsLoadingSessionMessages,
+    setIsLoadingMoreMessages: _setIsLoadingMoreMessages,
     setMessagesOffset,
     setHasMoreMessages,
     setTotalMessages,
@@ -206,7 +203,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     scrollContainerRef,
     scrollToBottom,
     isNearBottom,
-    navigateUserMessages,
+    navigateUserMessages: _navigateUserMessages,
     handleScroll,
     loadingTargetSessionIdRef,
   } = useChatScroll({
@@ -227,8 +224,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const [globalPreviewImage, setGlobalPreviewImage] = useState<any | null>(null);
   // Track whether we've done the initial message load for this component instance
   const hasInitialLoadRef = useRef<boolean>(false);
-  const [isInputFocused, setIsInputFocused] = useState<boolean>(false);
-  const [isSystemSessionChange, setIsSystemSessionChange] = useState<boolean>(false);
+  const [isInputFocused, _setIsInputFocused] = useState<boolean>(false);
+  const _isSystemSessionChange: boolean = false;
+  const _setIsSystemSessionChange: (_value: boolean) => void = () => {};
   // Ref to track system session change without triggering useEffect re-runs
   const isSystemSessionChangeRef = useRef<boolean>(false);
   const [permissionMode, setPermissionMode] = useState<string>('default');
@@ -244,26 +242,27 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const streamTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Track the session that this view expects when starting a brand-new chat
   const pendingViewSessionRef = useRef<string | null>(null);
-  const [cursorPosition, setCursorPosition] = useState<number>(0);
+  const cursorPosition: number = 0;
+  const _setCursorPosition: (_value: number) => void = () => {};
 
   // File mentions hook
   const {
-    showFileDropdown,
-    fileList,
-    fileMentions,
-    filteredFiles,
-    selectedFileIndex,
-    atSymbolPosition,
-    activeFileMentions,
-    sortedFileMentions,
-    fileMentionRegex,
-    fileMentionSet,
-    setShowFileDropdown,
+    showFileDropdown: _showFileDropdown,
+    fileList: _fileList,
+    fileMentions: _fileMentions,
+    filteredFiles: _filteredFiles,
+    selectedFileIndex: _selectedFileIndex,
+    atSymbolPosition: _atSymbolPosition,
+    activeFileMentions: _activeFileMentions,
+    sortedFileMentions: _sortedFileMentions,
+    fileMentionRegex: _fileMentionRegex,
+    fileMentionSet: _fileMentionSet,
+    setShowFileDropdown: _setShowFileDropdown,
     setFileList,
-    setFileMentions,
-    setFilteredFiles,
-    setSelectedFileIndex,
-    setAtSymbolPosition,
+    setFileMentions: _setFileMentions,
+    setFilteredFiles: _setFilteredFiles,
+    setSelectedFileIndex: _setSelectedFileIndex,
+    setAtSymbolPosition: _setAtSymbolPosition,
   } = useFileMentions(input, cursorPosition);
 
   const [canAbortSession, setCanAbortSession] = useState<boolean>(false);
@@ -272,10 +271,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const [claudeStatus, setClaudeStatus] = useState<any | null>(null);
   const [thinkingMode, setThinkingMode] = useState<string>('none');
   // Streaming status display
-  const [streamingMessage, setStreamingMessage] = useState<string>('');
-  const [streamingThinking, setStreamingThinking] = useState<string>('');
+  const _streamingMessage: string = '';
+  const _setStreamingMessage: (_value: string) => void = () => {};
+  const _streamingThinking: string = '';
+  const _setStreamingThinking: (_value: string) => void = () => {};
   // Permission banner visibility
-  const [showPermissionBanner, setShowPermissionBanner] = useState<boolean>(false);
+  const _showPermissionBanner: boolean = false;
+  const _setShowPermissionBanner: (_value: boolean) => void = () => {};
 
   // Provider state hook
   const {
@@ -293,18 +295,18 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const {
     showCommandMenu,
     slashCommands,
-    filteredCommands,
-    commandQuery,
-    selectedCommandIndex,
-    commandQueryTimerRef,
+    filteredCommands: _filteredCommands,
+    commandQuery: _commandQuery,
+    selectedCommandIndex: _selectedCommandIndex,
+    commandQueryTimerRef: _commandQueryTimerRef,
     setShowCommandMenu,
-    setSlashCommands,
+    setSlashCommands: _setSlashCommands,
     setFilteredCommands,
     setCommandQuery,
     setSelectedCommandIndex,
-    executeCommand,
-    selectCommand,
-    toggleCommandMenu,
+    executeCommand: _executeCommand,
+    selectCommand: _selectCommand,
+    toggleCommandMenu: _toggleCommandMenu,
   } = useCommandHandling(
     selectedProject as any,
     currentSessionId,
@@ -354,24 +356,28 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   });
 
   // Session actions hook
-  const { handleNewSession, handleAbortSession, handleModeSwitch, handleEndSession } =
-    useSessionActions({
-      currentSessionId,
-      selectedSession: selectedSession as any,
-      processingSessions,
-      isLoading,
-      canAbortSession,
-      provider,
-      permissionMode,
-      sendMessage,
-      onSessionProcessing,
-      setChatMessages: setChatMessages as any,
-      setInput,
-      setIsLoading,
-      setCanAbortSession,
-      setPermissionMode,
-      setClaudeStatus,
-    });
+  const {
+    handleNewSession: _handleNewSession,
+    handleAbortSession,
+    handleModeSwitch,
+    handleEndSession,
+  } = useSessionActions({
+    currentSessionId,
+    selectedSession: selectedSession as any,
+    processingSessions,
+    isLoading,
+    canAbortSession,
+    provider,
+    permissionMode,
+    sendMessage,
+    onSessionProcessing,
+    setChatMessages: setChatMessages as any,
+    setInput,
+    setIsLoading,
+    setCanAbortSession,
+    setPermissionMode,
+    setClaudeStatus,
+  });
 
   // Session loader hook
   useSessionLoader({

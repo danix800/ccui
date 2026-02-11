@@ -4,7 +4,6 @@ import { Plus, Trash2, LucideIcon } from 'lucide-react';
 import { KeyCreationForm } from './KeyCreationForm';
 import { useKeyManagement } from '../hooks/useKeyManagement';
 import React from 'react';
-import type { Message } from '../../../types/domain';
 
 interface KeyItem {
   id: string | number;
@@ -57,7 +56,7 @@ export const KeyManagementSection: React.FC<KeyManagementSectionProps> = ({
   emptyMessage,
   config,
   onRefresh,
-  t,
+  t: _t,
 }) => {
   const [showForm, setShowForm] = useState<boolean>(false);
 
@@ -77,25 +76,25 @@ export const KeyManagementSection: React.FC<KeyManagementSectionProps> = ({
       if (config?.onKeyCreated) {
         config.onKeyCreated(result);
       }
-    } catch (error) {
+    } catch (_error) {
       // Error handling could be improved with proper error notifications
-      console.error('Failed to create key:', error);
+      console.error('Failed to create key:', _error);
     }
   };
 
   const handleDelete = async (item: KeyItem) => {
     try {
       await deleteKey(String(item.id), config?.deleteConfirmMessage ?? '');
-    } catch (error) {
-      console.error('Failed to delete key:', error);
+    } catch (_error) {
+      console.error('Failed to delete key:', _error);
     }
   };
 
   const handleToggle = async (item: KeyItem) => {
     try {
       await toggleKey(String(item.id), item.is_active);
-    } catch (error) {
-      console.error('Failed to toggle key:', error);
+    } catch (_error) {
+      console.error('Failed to toggle key:', _error);
     }
   };
 

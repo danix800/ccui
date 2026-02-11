@@ -3,9 +3,9 @@
  * Contains: useSidebarState, useSidebarProps
  */
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 
-interface UseSidebarReturn {
+interface _UseSidebarReturn {
   expandedProjects: any;
   setExpandedProjects: any;
   editingProject: any;
@@ -79,8 +79,8 @@ export const useSidebarState = () => {
           const settings = JSON.parse(savedSettings);
           setProjectSortOrder(settings.projectSortOrder || 'name');
         }
-      } catch (error) {
-        console.error('Error loading sort order:', error);
+      } catch (_error) {
+        console.error('Error loading sort order:', _error);
       }
     };
 

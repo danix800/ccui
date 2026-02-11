@@ -1,8 +1,7 @@
-import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import '@xterm/xterm/css/xterm.css';
 import { useTranslation } from 'react-i18next';
 import { useTerminal } from '../hooks/terminal/useTerminal';
-import type { Project, Session } from '../types/components';
 
 interface ShellProps {
   autoConnect?: any;
@@ -49,19 +48,13 @@ const Shell: React.FC<ShellProps> = ({
 
   // Use the consolidated terminal hook
   const {
-    terminal,
-    fitAddon,
     isInitialized,
     setupHandlers,
-    fit: fitTerminal,
-    clear: clearTerminal,
     dispose: disposeTerminal,
     isConnected,
     isConnecting,
     connect: connectToShell,
     disconnect: disconnectFromShell,
-    sendInput,
-    sendResize,
   } = useTerminal({
     terminalRef,
     selectedProject,

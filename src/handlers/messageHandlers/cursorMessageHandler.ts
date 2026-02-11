@@ -7,19 +7,19 @@ import { CursorMessage, MessageHandlerDeps, ChatMessage } from '../../types/mess
 
 export function handleCursorMessages(latestMessage: CursorMessage, deps: MessageHandlerDeps): void {
   const {
-    setChatMessages,
-    setIsLoading,
-    setCanAbortSession,
-    setClaudeStatus,
-    setCurrentSessionId,
-    setIsSystemSessionChange,
-    currentSessionId,
-    isSystemSessionChangeRef,
-    onNavigateToSession,
-    onSessionInactive,
-    onSessionNotProcessing,
-    streamBufferRef,
-    streamTimerRef,
+    setChatMessages: _setChatMessages,
+    setIsLoading: _setIsLoading,
+    setCanAbortSession: _setCanAbortSession,
+    setClaudeStatus: _setClaudeStatus,
+    setCurrentSessionId: _setCurrentSessionId,
+    setIsSystemSessionChange: _setIsSystemSessionChange,
+    currentSessionId: _currentSessionId,
+    isSystemSessionChangeRef: _isSystemSessionChangeRef,
+    onNavigateToSession: _onNavigateToSession,
+    onSessionInactive: _onSessionInactive,
+    onSessionNotProcessing: _onSessionNotProcessing,
+    streamBufferRef: _streamBufferRef,
+    streamTimerRef: _streamTimerRef,
     activeViewSessionId,
   } = deps;
 
@@ -101,8 +101,8 @@ function handleCursorSystem(
       }
     }
     // For other cursor-system messages, avoid dumping raw objects to chat
-  } catch (e) {
-    console.warn('Error handling cursor-system message:', e);
+  } catch (_e) {
+    console.warn('Error handling cursor-system message:', _e);
   }
 }
 
@@ -210,8 +210,8 @@ function handleCursorResult(latestMessage: CursorMessage, deps: MessageHandlerDe
         }
         return updated;
       });
-    } catch (e) {
-      console.warn('Error handling cursor-result message:', e);
+    } catch (_e) {
+      console.warn('Error handling cursor-result message:', _e);
     }
   }
 
@@ -278,7 +278,7 @@ function handleCursorOutput(latestMessage: CursorMessage, deps: MessageHandlerDe
         }, 100);
       }
     }
-  } catch (e) {
-    console.warn('Error handling cursor-output message:', e);
+  } catch (_e) {
+    console.warn('Error handling cursor-output message:', _e);
   }
 }

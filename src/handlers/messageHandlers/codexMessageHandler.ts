@@ -6,21 +6,6 @@
 import { CodexMessage, MessageHandlerDeps, ChatMessage } from '../../types/messageHandlers';
 
 export function handleCodexMessages(latestMessage: CodexMessage, deps: MessageHandlerDeps): void {
-  const {
-    setChatMessages,
-    setIsLoading,
-    setCanAbortSession,
-    setClaudeStatus,
-    setCurrentSessionId,
-    setIsSystemSessionChange,
-    currentSessionId,
-    isSystemSessionChangeRef,
-    onSessionInactive,
-    onSessionNotProcessing,
-    onNavigateToSession,
-    decodeHtmlEntities,
-  } = deps;
-
   switch (latestMessage.type) {
     case 'codex-response':
       handleCodexResponse(latestMessage, deps);

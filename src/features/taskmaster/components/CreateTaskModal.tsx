@@ -1,7 +1,5 @@
 import React from 'react';
 import { X, Sparkles } from 'lucide-react';
-import type { Task } from '../types';
-import type { Project } from '@/types/components';
 
 interface CreateTaskModalProps {
   currentProject?: any;
@@ -9,11 +7,7 @@ interface CreateTaskModalProps {
   onTaskCreated?: () => void;
 }
 
-const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
-  currentProject,
-  onClose,
-  onTaskCreated,
-}: CreateTaskModalProps) => {
+const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ onClose }: CreateTaskModalProps) => {
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-md border border-gray-200 dark:border-gray-700">

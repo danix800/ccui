@@ -73,7 +73,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onShowSettings,
   updateAvailable,
   latestVersion,
-  currentVersion,
+  currentVersion: _currentVersion,
   releaseInfo,
   onShowVersionModal,
   isPWA,
@@ -193,7 +193,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         // Project Creation Wizard
         showNewProject={sidebarState.showNewProject}
         onCloseNewProject={() => sidebarState.setShowNewProject(false)}
-        onProjectCreated={(project) => {
+        onProjectCreated={(_project) => {
           // Refresh projects list after creation
           if (window.refreshProjects) {
             window.refreshProjects();

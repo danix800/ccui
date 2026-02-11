@@ -1,7 +1,6 @@
 import { useState } from 'react';
 
-
-interface UseWizardStateReturn {
+interface _UseWizardStateReturn {
   step: any;
   setStep: any;
   workspaceType: any;
@@ -56,6 +55,6 @@ export const useWizardState = () => {
 
     // UI state
     error,
-    setError
+    setError,
   };
 };

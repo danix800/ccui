@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Project, LoadingProgress } from '../../types/components';
+import type { LoadingProgress } from '../../types/components';
 
 interface LoadingStateProps {
   loadingProgress?: LoadingProgress;

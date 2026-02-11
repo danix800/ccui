@@ -19,7 +19,7 @@ function ClaudeStatus({
   status,
   onAbort,
   isLoading,
-  provider = 'claude',
+  provider: _provider = 'claude',
   children,
   isFocused = true,
 }: ClaudeStatusProps) {

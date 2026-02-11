@@ -200,7 +200,7 @@ export function useTerminal({
 
     // Create and load addons
     fitAddon.current = new FitAddon();
-    const webglAddon = new WebglAddon();
+    const _webglAddon = new WebglAddon();
     const webLinksAddon = new WebLinksAddon();
 
     terminal.current.loadAddon(fitAddon.current);
@@ -208,8 +208,8 @@ export function useTerminal({
 
     // Try to load WebGL addon (fallback to canvas if unavailable)
     try {
-      terminal.current.loadAddon(webglAddon);
-    } catch (error) {
+      terminal.current.loadAddon(_webglAddon);
+    } catch (_error) {
       console.warn('[Shell] WebGL renderer unavailable, using Canvas fallback');
     }
 
@@ -368,7 +368,7 @@ export function useTerminal({
         }
       };
 
-      ws.current.onclose = (event: CloseEvent) => {
+      ws.current.onclose = (_event: CloseEvent) => {
         setIsConnected(false);
         setIsConnecting(false);
 
@@ -378,11 +378,11 @@ export function useTerminal({
         }
       };
 
-      ws.current.onerror = (error: Event) => {
+      ws.current.onerror = (_error: Event) => {
         setIsConnected(false);
         setIsConnecting(false);
       };
-    } catch (error) {
+    } catch (_error) {
       setIsConnected(false);
       setIsConnecting(false);
     }

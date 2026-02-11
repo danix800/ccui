@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback, MutableRefObject, RefObject } from 'react';
+import { useEffect, MutableRefObject } from 'react';
 import { SessionStatusChecker } from '../../../utils/SessionStatusChecker';
 
 const MESSAGES_PER_PAGE = 100;
@@ -593,8 +593,8 @@ export function useExternalMessageUpdates({
             }
             // If user scrolled up, preserve their position (they're reading history)
           }
-        } catch (error) {
-          console.error('[ERROR] Failed to reload external messages:', error);
+        } catch (_error) {
+          console.error('[ERROR] Failed to reload external messages:', _error);
         }
       };
 

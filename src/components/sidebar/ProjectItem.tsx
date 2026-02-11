@@ -97,7 +97,7 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
   onStartEditingSession,
   onCancelEditingSession,
   selectedProject,
-  isMobile,
+  isMobile: _isMobile,
 }) => {
   const { t } = useTranslation('sidebar');
   const { isAIMaster, displayName } = useProjectDisplay(project);
@@ -137,7 +137,7 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
           onToggleStarProject={onToggleStarProject || (() => {})}
           onDeleteProject={onDeleteProject || (() => {})}
           onStartEditing={onStartEditing || (() => {})}
-          handleTouchClick={handleTouchClick || ((cb) => () => {})}
+          handleTouchClick={handleTouchClick || ((_cb) => () => {})}
           t={t}
         />
 
@@ -161,7 +161,7 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
           onSaveProjectName={onSaveProjectName || (() => {})}
           onCancelEditing={onCancelEditing || (() => {})}
           onToggleStarProject={onToggleStarProject || (() => {})}
-          handleTouchClick={handleTouchClick || ((cb) => () => {})}
+          handleTouchClick={handleTouchClick || ((_cb) => () => {})}
           t={t}
         />
       </div>

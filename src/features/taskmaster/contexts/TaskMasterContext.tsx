@@ -11,7 +11,7 @@ import { useWebSocketContext } from '../../../contexts/WebSocketContext';
 import { TaskMasterProjectService } from '../services/taskMasterProjectService';
 import { TaskMasterTaskService, TaskMasterTask } from '../services/taskMasterTaskService';
 import { useTaskMasterWebSocket } from '../hooks/useTaskMasterWebSocket';
-import type { Project, Session } from '../../../types/components';
+import type { Project } from '../../../types/components';
 
 interface TaskMasterContextType {
   // TaskMaster project state

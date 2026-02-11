@@ -59,7 +59,7 @@ export function useDraggable(
       if (saved) {
         try {
           return JSON.parse(saved);
-        } catch (e) {
+        } catch (_e) {
           // ignore
         }
       }
@@ -239,7 +239,7 @@ export function useResizable(
       if (saved) {
         try {
           return JSON.parse(saved);
-        } catch (e) {
+        } catch (_e) {
           // ignore
         }
       }

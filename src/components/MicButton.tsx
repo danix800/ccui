@@ -237,7 +237,7 @@ export const MicButton: React.FC<MicButtonProps> = ({ onTranscript, className = 
     }
   };
 
-  const { icon, className: buttonClass, disabled } = getButtonAppearance();
+  const { icon, disabled } = getButtonAppearance();
 
   return (
     <div className="relative">

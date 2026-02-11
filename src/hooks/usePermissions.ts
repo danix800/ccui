@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { getClaudePermissionSuggestion } from '../utils/claudePermissions';
+import { getClaudePermissionSuggestion as _getClaudePermissionSuggestion } from '../utils/claudePermissions';
 import { getClaudePermissionSuggestion as getMessagePermissionSuggestion } from '../utils/messageUtils';
 import { safeLocalStorage } from '../utils/storageManager';
 
@@ -71,7 +71,7 @@ export function useMessagePermissions(message: Message, provider: string) {
 
   useEffect(() => {
     setPermissionGrantState('idle');
-  }, [permissionSuggestion?.entry, message.toolId]);
+  }, [message.toolId]);
 
   const handlePermissionGrant = (
     onGrantToolPermission?: (suggestion: PermissionSuggestion) => { success: boolean } | null
@@ -103,7 +103,7 @@ export function usePermissionHandling({
   selectedSession,
   currentSessionId,
   pendingPermissionRequests,
-  isLoading,
+  isLoading: _isLoading,
   provider,
   sendMessage,
   setPermissionMode,

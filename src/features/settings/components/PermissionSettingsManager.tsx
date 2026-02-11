@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import PermissionsContent from './PermissionsContent';
 import { useSettingsPersistence } from '../hooks/useSettings';
 import React from 'react';
-import type { Permission } from '../../../types/domain';
 
 interface PermissionSettings {
   claude: {

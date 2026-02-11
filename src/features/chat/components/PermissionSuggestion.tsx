@@ -1,5 +1,4 @@
 import React from 'react';
-import type { Permission } from '../../../types/domain';
 
 interface PermissionSuggestionProps {
   onGrantPermission?: () => void;
@@ -12,12 +11,12 @@ interface PermissionSuggestionProps {
  * PermissionSuggestion component - Renders permission suggestion UI for Claude permissions
  * @component
  */
-const PermissionSuggestion: React.FC<PermissionSuggestionProps> = ({ 
+const PermissionSuggestion: React.FC<PermissionSuggestionProps> = ({
   permissionSuggestion,
   permissionGrantState,
   onGrantPermission,
-  onShowSettings
- }: PermissionSuggestionProps) => {
+  onShowSettings,
+}: PermissionSuggestionProps) => {
   if (!permissionSuggestion) return null;
 
   return (

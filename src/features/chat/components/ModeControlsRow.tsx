@@ -2,7 +2,6 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import TokenUsagePie from '../../../components/TokenUsagePie';
 import ThinkingModeSelector from '../../../components/ThinkingModeSelector';
-import type { Message, Permission, User } from '../../../types/domain';
 
 /** Provider type */
 type Provider = 'claude' | 'cursor' | 'codex';
@@ -45,14 +44,14 @@ const ModeControlsRow: React.FC<ModeControlsRowProps> = ({
   thinkingMode,
   onThinkingModeChange,
   tokenBudget,
-  showCommandMenu,
+  showCommandMenu: _showCommandMenu,
   onToggleCommandMenu,
   slashCommands,
   input,
   onClearInput,
-  textareaRef,
-  isTextareaExpanded,
-  setIsTextareaExpanded,
+  textareaRef: _textareaRef,
+  isTextareaExpanded: _isTextareaExpanded,
+  setIsTextareaExpanded: _setIsTextareaExpanded,
   isUserScrolledUp,
   chatMessagesCount,
   onScrollToBottom,

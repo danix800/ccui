@@ -1,7 +1,5 @@
 import { Button } from '../../../../components/ui/button';
 import { X } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
-import type { Message } from '../../../../types/domain';
 
 type ColorKey = 'green' | 'red';
 
@@ -18,10 +16,8 @@ export const ToolList: React.FC<ToolListProps> = ({
   onRemove,
   color = 'green',
   emptyMessage,
-  type = 'tools',
+  type: _type = 'tools',
 }) => {
-  const { t } = useTranslation('settings');
-
   const colorClasses = {
     green: {
       bg: 'bg-green-50 dark:bg-green-900/20',

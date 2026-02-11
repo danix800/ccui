@@ -24,7 +24,7 @@ export const VersionUpgradeModal: React.FC<VersionUpgradeModalProps> = ({
   const { t } = useTranslation('common');
   const [isUpdating, setIsUpdating] = useState<boolean>(false);
   const [updateOutput, setUpdateOutput] = useState<string>('');
-  const [updateError, setUpdateError] = useState<string>('');
+  const [_updateError, setUpdateError] = useState<string>('');
 
   if (!showVersionModal) return null;
 

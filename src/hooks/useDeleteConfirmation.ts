@@ -61,13 +61,12 @@ export const useDeleteConfirmation = ({
   setSessionDeleteConfirmation,
   deleteAllSessionsConfirmation,
   setDeleteAllSessionsConfirmation,
-  deletingProjects,
+  deletingProjects: _deletingProjects,
   setDeletingProjects,
   onProjectDelete,
   onSessionDelete,
-  t
+  t,
 }: UseDeleteConfirmationProps): UseDeleteConfirmationReturn => {
-
   // Project delete confirmation handler
   const confirmDeleteProject = useCallback(async () => {
     if (!deleteConfirmation) return;
@@ -76,7 +75,7 @@ export const useDeleteConfirmation = ({
     const force = sessionCount > 0;
 
     setDeleteConfirmation(null);
-    setDeletingProjects(prev => new Set([...prev, project.name]));
+    setDeletingProjects((prev) => new Set([...prev, project.name]));
 
     try {
       const response = await api.deleteProject(project.name, force);
@@ -95,7 +94,7 @@ export const useDeleteConfirmation = ({
       console.error('Error deleting project:', error);
       alert(t('messages.deleteProjectError'));
     } finally {
-      setDeletingProjects(prev => {
+      setDeletingProjects((prev) => {
         const newSet = new Set(prev);
         newSet.delete(project.name);
         return newSet;
@@ -154,6 +153,6 @@ export const useDeleteConfirmation = ({
     confirmDeleteAllSessions,
     cancelDeleteProject,
     cancelDeleteSession,
-    cancelDeleteAllSessions
+    cancelDeleteAllSessions,
   };
 };

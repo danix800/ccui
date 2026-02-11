@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { ToolInputSection } from './ToolInputSection';
 import { QuickAddButtons } from './QuickAddButtons';
 import { ToolList } from './ToolList';
-import type { Message, Permission } from '../../../../types/domain';
 
 interface PermissionSectionProps {
   // 'allowed' or 'blocked'

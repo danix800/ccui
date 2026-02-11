@@ -3,7 +3,7 @@ import AgentListItem from './AgentListItem';
 import AccountContent from './AccountContent';
 import PermissionsContent from './PermissionsContent';
 import McpServersContent from './McpServersContent';
-import type { McpServer, Permission } from '../../../types/domain';
+import type { McpServer } from '../../../types/domain';
 
 interface AuthStatus {
   authenticated: boolean;

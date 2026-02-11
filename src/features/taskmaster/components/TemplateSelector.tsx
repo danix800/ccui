@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, ArrowRight, CheckCircle } from 'lucide-react';
 import { api } from '../../../utils/api';
-import type { Task } from '../types';
-import type { Project } from '@/types/components';
 
 interface Template {
   id: string;

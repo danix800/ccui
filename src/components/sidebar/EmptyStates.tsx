@@ -1,7 +1,6 @@
 import React from 'react';
 import { Folder, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { Project } from '../../types/components';
 
 interface EmptyStatesProps {
   type?: any;

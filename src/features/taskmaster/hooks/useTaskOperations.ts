@@ -611,7 +611,7 @@ export const useTaskFiltering = (
 export const useTaskMasterSetup = (
   currentProject: Project | null,
   onComplete?: () => void,
-  onClose?: () => void
+  _onClose?: () => void
 ): UseTaskMasterSetupReturn => {
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [loading, setLoading] = useState<boolean>(false);
@@ -660,7 +660,7 @@ export const useTaskMasterSetup = (
             mcpConfigured: mcpData.hasMCPServer && mcpData.isConfigured,
           }));
           setCurrentStep(3);
-        } catch (err) {
+        } catch (_err) {
           setError(
             'Failed to check MCP server status. You can continue but some features may not work.'
           );
@@ -737,7 +737,7 @@ export const useTaskMasterSetup = (
       }
 
       onComplete?.();
-      onClose?.();
+      _onClose?.();
     } catch (err) {
       setError((err as Error).message || 'Failed to complete TaskMaster setup');
     } finally {

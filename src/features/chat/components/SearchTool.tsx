@@ -21,7 +21,10 @@ interface SearchToolProps {
  * SearchTool component - Renders Grep/Glob tools in minimized form
  * @component
  */
-const SearchTool: React.FC<SearchToolProps> = ({ message, onFileOpen }: SearchToolProps) => {
+const SearchTool: React.FC<SearchToolProps> = ({
+  message,
+  onFileOpen: _onFileOpen,
+}: SearchToolProps) => {
   const { t } = useTranslation('chat');
 
   if (!message) return null;
@@ -65,7 +68,7 @@ const SearchTool: React.FC<SearchToolProps> = ({ message, onFileOpen }: SearchTo
                       )}
                     </span>
                   );
-                } catch (e) {
+                } catch (_e) {
                   return null;
                 }
               })()}

@@ -36,7 +36,7 @@ const GitRemoteActions: React.FC<GitRemoteActionsProps> = ({
   currentBranch,
   gitOps,
   onConfirmAction,
-  isMobile,
+  isMobile: _isMobile,
 }) => {
   if (!remoteStatus?.hasRemote) return null;
 

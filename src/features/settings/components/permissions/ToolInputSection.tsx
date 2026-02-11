@@ -18,7 +18,7 @@ export const ToolInputSection: React.FC<ToolInputSectionProps> = ({
   onAdd,
   placeholder,
   disabled,
-  type = 'tools', // 'tools' or 'commands'
+  type: _type = 'tools', // 'tools' or 'commands'
 }) => {
   const { t } = useTranslation('settings');
 

@@ -5,7 +5,6 @@ import ClaudeLogo from '../../../components/ClaudeLogo';
 import CursorLogo from '../../../components/CursorLogo';
 import CodexLogo from '../../../components/CodexLogo';
 import { useTranslation } from 'react-i18next';
-import type { User } from '../../../types/domain';
 
 interface AuthStatus {
   authenticated: boolean;

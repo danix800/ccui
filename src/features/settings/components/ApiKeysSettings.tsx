@@ -5,7 +5,7 @@ import { authenticatedFetch } from '../../../utils/api';
 import { useTranslation } from 'react-i18next';
 import { KeyManagementSection } from './KeyManagementSection';
 import React from 'react';
-import type { ApiKey, Message } from '../../../types/domain';
+import type { ApiKey } from '../../../types/domain';
 
 function ApiKeysSettings() {
   const { t } = useTranslation('settings');

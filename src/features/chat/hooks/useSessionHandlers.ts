@@ -42,10 +42,7 @@ interface UseSessionHandlersProps {
     isMobile: boolean,
     setSidebarOpen: (open: boolean) => void
   ) => void;
-  handleSessionDelete: (
-    sessionId: string,
-    callback: (setter: any) => void
-  ) => void;
+  handleSessionDelete: (sessionId: string, callback: (setter: any) => void) => void;
 }
 
 interface UseSessionHandlersReturn {
@@ -71,56 +68,91 @@ export function useSessionHandlers({
   setActiveTab,
   baseHandleSessionSelect,
   baseHandleNewSession,
-  handleSessionDelete
+  handleSessionDelete,
 }: UseSessionHandlersProps): UseSessionHandlersReturn {
   const navigate = useNavigate();
 
-  const handleProjectSelect = useCallback((project: Project) => {
-    // When split mode is enabled, route to focused panel instead of global state
-    if (isSplitEnabled && activeTab === 'chat') {
-      setExternalProjectSelect(project);
+  const handleProjectSelect = useCallback(
+    (project: Project) => {
+      // When split mode is enabled, route to focused panel instead of global state
+      if (isSplitEnabled && activeTab === 'chat') {
+        setExternalProjectSelect(project);
+        if (isMobile) {
+          setSidebarOpen(false);
+        }
+        return;
+      }
+
+      setSelectedProject(project);
+      setSelectedSession(null);
+      navigate('/');
       if (isMobile) {
         setSidebarOpen(false);
       }
-      return;
-    }
+    },
+    [
+      isSplitEnabled,
+      activeTab,
+      isMobile,
+      setSelectedProject,
+      setSelectedSession,
+      navigate,
+      setExternalProjectSelect,
+      setSidebarOpen,
+    ]
+  );
 
-    setSelectedProject(project);
-    setSelectedSession(null);
-    navigate('/');
-    if (isMobile) {
-      setSidebarOpen(false);
-    }
-  }, [isSplitEnabled, activeTab, isMobile, setSelectedProject, setSelectedSession, navigate, setExternalProjectSelect, setSidebarOpen]);
+  const handleSessionSelect = useCallback(
+    (session: Session) => {
+      const result = baseHandleSessionSelect(
+        session,
+        isSplitEnabled,
+        activeTab,
+        isMobile,
+        setSidebarOpen
+      );
 
-  const handleSessionSelect = useCallback((session: Session) => {
-    const result = baseHandleSessionSelect(session, isSplitEnabled, activeTab, isMobile, setSidebarOpen);
+      if (result.isExternal) {
+        setExternalSessionSelect(session);
+        return;
+      }
 
-    if (result.isExternal) {
-      setExternalSessionSelect(session);
-      return;
-    }
+      if (result.activeTab) {
+        setActiveTab(result.activeTab);
+      }
+    },
+    [
+      baseHandleSessionSelect,
+      isSplitEnabled,
+      activeTab,
+      isMobile,
+      setExternalSessionSelect,
+      setActiveTab,
+      setSidebarOpen,
+    ]
+  );
 
-    if (result.activeTab) {
-      setActiveTab(result.activeTab);
-    }
-  }, [baseHandleSessionSelect, isSplitEnabled, activeTab, isMobile, setExternalSessionSelect, setActiveTab, setSidebarOpen]);
+  const handleNewSession = useCallback(
+    (project: Project) => {
+      baseHandleNewSession(project, setActiveTab, isMobile, setSidebarOpen);
+      setSelectedProject(project);
+    },
+    [baseHandleNewSession, setSelectedProject, setActiveTab, isMobile, setSidebarOpen]
+  );
 
-  const handleNewSession = useCallback((project: Project) => {
-    baseHandleNewSession(project, setActiveTab, isMobile, setSidebarOpen);
-    setSelectedProject(project);
-  }, [baseHandleNewSession, setSelectedProject, setActiveTab, isMobile, setSidebarOpen]);
-
-  const handleSessionDeleteWrapper = useCallback((sessionId: string) => {
-    handleSessionDelete(sessionId, (setter: any) => {
-      // The hook doesn't need the setter - it uses the projects from the hook
-    });
-  }, [handleSessionDelete]);
+  const handleSessionDeleteWrapper = useCallback(
+    (sessionId: string) => {
+      handleSessionDelete(sessionId, (_setter: any) => {
+        // The hook doesn't need the setter - it uses the projects from the hook
+      });
+    },
+    [handleSessionDelete]
+  );
 
   return {
     handleProjectSelect,
     handleSessionSelect,
     handleNewSession,
-    handleSessionDeleteWrapper
+    handleSessionDeleteWrapper,
   };
 }

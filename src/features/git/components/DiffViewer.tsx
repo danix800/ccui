@@ -7,7 +7,12 @@ interface DiffViewerProps {
   wrapText?: boolean;
 }
 
-const DiffViewer: React.FC<DiffViewerProps> = ({ diff, fileName, isMobile, wrapText }) => {
+const DiffViewer: React.FC<DiffViewerProps> = ({
+  diff,
+  fileName: _fileName,
+  isMobile,
+  wrapText,
+}) => {
   if (!diff) {
     return (
       <div className="p-4 text-center text-gray-500 dark:text-gray-400 text-sm">

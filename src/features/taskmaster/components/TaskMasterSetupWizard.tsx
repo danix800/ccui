@@ -10,7 +10,6 @@ import ProgressBar from './ProgressBar';
 import StepContent from './StepContent';
 // @ts-expect-error - Wizard components to be created
 import WizardFooter from './WizardFooter';
-import type { Task } from '../types';
 import type { Project } from '../../../../types/domain';
 
 interface TaskMasterSetupWizardProps {

@@ -11,7 +11,7 @@ import PRDEditorHeader from './PRDEditorHeader';
 import PRDEditorFooter from './PRDEditorFooter';
 import GenerateTasksModal from './GenerateTasksModal';
 import OverwriteConfirmModal from '../../../components/OverwriteConfirmModal';
-import type { Task, FileItem } from '../types';
+import type { FileItem } from '../types';
 import type { Project } from '@/types/components';
 
 interface PRDEditorProps {
@@ -35,7 +35,6 @@ const PRDEditor: React.FC<PRDEditorProps> = ({
   onSave,
 }: PRDEditorProps) => {
   // UI state
-  const [saving, setSaving] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
   const [previewMode, setPreviewMode] = useState<boolean>(false);
@@ -120,7 +119,6 @@ const PRDEditor: React.FC<PRDEditorProps> = ({
           handleGenerateTasks={handleGenerateTasks}
           content={content}
           handleSave={handleSave}
-          saving={saving}
           saveSuccess={saveSuccess}
           isFullscreen={isFullscreen}
           toggleFullscreen={toggleFullscreen}

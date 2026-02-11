@@ -2,7 +2,6 @@ import React from 'react';
 import { Button } from '../ui/button';
 import { FolderPlus, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { Project } from '../../types/components';
 
 interface ActionButtonsProps {
   isLoading?: boolean;

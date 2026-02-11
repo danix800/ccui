@@ -87,8 +87,10 @@ const CommandMenu: React.FC<CommandMenuProps> = ({
   }
 
   // Process commands using utility
-  const { groupedCommands, orderedNamespaces, commandsWithIndex, hasFrequentCommands } =
-    processCommands(commands, frequentCommands);
+  const { groupedCommands, orderedNamespaces, commandsWithIndex } = processCommands(
+    commands,
+    frequentCommands
+  );
 
   return (
     <div

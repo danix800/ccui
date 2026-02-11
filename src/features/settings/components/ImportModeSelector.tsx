@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next';
-import type { McpServer } from '../../../types/domain';
 
 interface ImportModeSelectorProps {
   editingMcpServer?: any;
@@ -41,7 +40,7 @@ const ImportModeSelector: React.FC<ImportModeSelectorProps> = ({
           onJsonValidationError?.('');
         }
       }
-    } catch (err) {
+    } catch (_err) {
       if (value.trim()) {
         onJsonValidationError?.(t('mcpForm.validation.invalidJson'));
       } else {

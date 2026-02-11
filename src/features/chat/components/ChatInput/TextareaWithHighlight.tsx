@@ -1,9 +1,6 @@
 import React, { useRef, useCallback, useEffect, forwardRef, useImperativeHandle } from 'react';
 import { useTranslation } from 'react-i18next';
 
-/** Provider type for chat sessions */
-type Provider = 'claude' | 'cursor' | 'codex';
-
 interface TextareaWithHighlightProps {
   children?: React.ReactNode;
   fileMentionRegex?: RegExp | null;
@@ -17,7 +14,7 @@ interface TextareaWithHighlightProps {
   onInputChange?: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
   onKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   onPaste?: (e: React.ClipboardEvent<HTMLTextAreaElement>) => void;
-  provider?: Provider;
+  provider?: string;
   setIsTextareaExpanded?: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
@@ -63,7 +60,7 @@ const TextareaWithHighlight = forwardRef<HTMLTextAreaElement, TextareaWithHighli
       onClick,
       isLoading,
       provider,
-      isTextareaExpanded,
+      isTextareaExpanded: _isTextareaExpanded,
       setIsTextareaExpanded,
       fileMentionRegex,
       fileMentionSet,

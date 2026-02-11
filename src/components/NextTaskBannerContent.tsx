@@ -1,7 +1,6 @@
 import React from 'react';
 import { Target, Zap, Flag, Circle, Play, Eye, List } from 'lucide-react';
 import { cn } from '../lib/utils';
-import type { Task } from '../types/components';
 
 interface NextTaskBannerContentProps {
   className?: string;

@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
 import CredentialsSettings from './CredentialsSettings';
 import GitSettings from '../../git/components/GitSettings';
 import LoginModal from '../../../components/LoginModal';
@@ -42,8 +41,6 @@ const Settings: React.FC<SettingsProps> = ({
   projects = [],
   initialTab = 'agents',
 }) => {
-  const { t } = useTranslation('settings');
-
   // Claude permission settings
   const [allowedTools, setAllowedTools] = useState<string[]>([]);
   const [disallowedTools, setDisallowedTools] = useState<string[]>([]);
@@ -210,8 +207,8 @@ const Settings: React.FC<SettingsProps> = ({
       await fetchMcpServers();
       await fetchCursorMcpServers();
       await fetchCodexMcpServers();
-    } catch (error) {
-      console.error('Error loading tool settings:', error);
+    } catch (_error) {
+      console.error('Error loading tool settings:', _error);
       setAllowedTools([]);
       setDisallowedTools([]);
       setSkipPermissions(false);
@@ -253,8 +250,8 @@ const Settings: React.FC<SettingsProps> = ({
       } else {
         setSaveStatus('error');
       }
-    } catch (error) {
-      console.error('Error saving tool settings:', error);
+    } catch (_error) {
+      console.error('Error saving tool settings:', _error);
       setSaveStatus('error');
     } finally {
       setIsSaving(false);

@@ -1,5 +1,5 @@
 import React from 'react';
-import { MessageSquare, Folder, Terminal, GitBranch, Globe, CheckSquare, Sparkles } from 'lucide-react';
+import { MessageSquare, Folder, Terminal, GitBranch, CheckSquare, Sparkles } from 'lucide-react';
 import { useTasksSettings } from '../features/taskmaster/contexts/TasksSettingsContext';
 
 interface MobileNavProps {
@@ -14,34 +14,38 @@ const MobileNav: React.FC<MobileNavProps> = ({ activeTab, setActiveTab, isInputF
     {
       id: 'chat',
       icon: MessageSquare,
-      onClick: () => setActiveTab('chat')
+      onClick: () => setActiveTab('chat'),
     },
     {
       id: 'cli',
       icon: Sparkles,
-      onClick: () => setActiveTab('cli')
+      onClick: () => setActiveTab('cli'),
     },
     {
       id: 'shell',
       icon: Terminal,
-      onClick: () => setActiveTab('shell')
+      onClick: () => setActiveTab('shell'),
     },
     {
       id: 'files',
       icon: Folder,
-      onClick: () => setActiveTab('files')
+      onClick: () => setActiveTab('files'),
     },
     {
       id: 'git',
       icon: GitBranch,
-      onClick: () => setActiveTab('git')
+      onClick: () => setActiveTab('git'),
     },
     // Conditionally add tasks tab if enabled
-    ...(tasksEnabled ? [{
-      id: 'tasks',
-      icon: CheckSquare,
-      onClick: () => setActiveTab('tasks')
-    }] : [])
+    ...(tasksEnabled
+      ? [
+          {
+            id: 'tasks',
+            icon: CheckSquare,
+            onClick: () => setActiveTab('tasks'),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -54,7 +58,7 @@ const MobileNav: React.FC<MobileNavProps> = ({ activeTab, setActiveTab, isInputF
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
-          
+
           return (
             <button
               key={item.id}

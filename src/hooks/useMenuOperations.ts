@@ -129,8 +129,8 @@ export const useContextMenu = (
       await navigator.clipboard.writeText(text);
       setCopyToast({ message });
       setTimeout(() => setCopyToast(null), 2000);
-    } catch (error) {
-      console.error('Failed to copy:', error);
+    } catch (_error) {
+      console.error('Failed to copy:', _error);
     }
   };
 
@@ -277,7 +277,7 @@ export default useMenuPositioning;
 export function useCommandMenu({
   selectedProject,
   authenticatedFetch: authFetch,
-  onBuiltInCommand,
+  onBuiltInCommand: _onBuiltInCommand,
   currentSessionId,
   provider,
   claudeModel,
@@ -342,12 +342,12 @@ export function useCommandMenu({
               return bCount - aCount;
             });
             setSlashCommands(sortedCommands);
-          } catch (e) {
-            console.error('Error parsing command history:', e);
+          } catch (_e) {
+            console.error('Error parsing command history:', _e);
           }
         }
-      } catch (error) {
-        console.error('Error fetching slash commands:', error);
+      } catch (_error) {
+        console.error('Error fetching slash commands:', _error);
         setSlashCommands([]);
       }
     };
@@ -449,9 +449,9 @@ export function useCommandMenu({
         safeLocalStorage.setItem(historyKey, JSON.stringify(commandHistory));
 
         return { result, args };
-      } catch (error) {
-        console.error('Error executing command:', error);
-        throw error;
+      } catch (_error) {
+        console.error('Error executing command:', _error);
+        throw _error;
       }
     },
     [selectedProject, currentSessionId, provider, claudeModel, cursorModel, tokenBudget, authFetch]

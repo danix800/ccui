@@ -3,7 +3,7 @@
  * Contains: useFileContent, useFileManagement, useFileSearch, useFileTreeData, useFileTreeViewMode, useFolderBrowser
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { api } from '../utils/api';
 import { useTranslation } from 'react-i18next';
 
@@ -63,9 +63,9 @@ export function useFileContent(file: FileWithDiff | undefined | null, projectPat
 
         const data = await response.json();
         setContent(data.content);
-      } catch (error: unknown) {
-        console.error('Error loading file:', error);
-        const message = error instanceof Error ? error.message : 'Unknown error';
+      } catch (_error: unknown) {
+        console.error('Error loading file:', _error);
+        const message = _error instanceof Error ? _error.message : 'Unknown error';
         setContent(
           `// Error loading file: ${message}\n// File: ${file.name}\n// Path: ${file.path}`
         );
@@ -129,8 +129,8 @@ export function useFileManagement(
         const flatFiles = flattenFileTree(files);
         setFileList(flatFiles);
       }
-    } catch (error: unknown) {
-      console.error('Error fetching files:', error);
+    } catch (_error: unknown) {
+      console.error('Error fetching files:', _error);
     }
   };
 
@@ -260,8 +260,8 @@ export function useFileTreeData(selectedProject: Project | null) {
 
       const data = await response.json();
       setFiles(data);
-    } catch (error: unknown) {
-      console.error('Error fetching files:', error);
+    } catch (_error: unknown) {
+      console.error('Error fetching files:', _error);
       setFiles([]);
     } finally {
       setLoading(false);
@@ -363,8 +363,8 @@ export const useFolderBrowser = () => {
       const data: BrowserData = await response.json();
       setBrowserCurrentPath(data.path || path);
       setBrowserFolders(data.suggestions || []);
-    } catch (error: unknown) {
-      console.error('Error loading folders:', error);
+    } catch (_error: unknown) {
+      console.error('Error loading folders:', _error);
     } finally {
       setLoadingFolders(false);
     }
@@ -404,11 +404,11 @@ export const useFolderBrowser = () => {
       setNewFolderName('');
       setShowNewFolderInput(false);
       await loadBrowserFolders(data.path || folderPath);
-    } catch (error: unknown) {
-      console.error('Error creating folder:', error);
+    } catch (_error: unknown) {
+      console.error('Error creating folder:', _error);
       const message =
-        error instanceof Error
-          ? error.message
+        _error instanceof Error
+          ? _error.message
           : t('projectWizard.errors.failedToCreateFolder', 'Failed to create folder');
       setError(message);
     } finally {

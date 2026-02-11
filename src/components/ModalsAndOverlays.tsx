@@ -8,8 +8,6 @@ import ImageViewer from './ImageViewer';
 import TaskDetail from '../features/taskmaster/components/TaskDetail';
 import PRDEditor from '../features/taskmaster/components/PRDEditor';
 import FloatingTerminal from './FloatingTerminal';
-import type { Project, Session, Task } from '../types/components';
-import type { FileItem } from '../features/taskmaster/types';
 
 interface ModalsAndOverlaysProps {
   // Editor state

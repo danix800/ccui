@@ -46,7 +46,9 @@ export function useChatInputCommands({ selectedProject, safeLocalStorage }: Hook
       if (!selectedProject) return;
 
       try {
-        const response = await authenticatedFetch(`/api/projects/${selectedProject.name}/slash-commands`);
+        const response = await authenticatedFetch(
+          `/api/projects/${selectedProject.name}/slash-commands`
+        );
         if (response.ok) {
           const contentType = response.headers.get('content-type');
           // Only parse JSON if response is actually JSON
@@ -56,7 +58,7 @@ export function useChatInputCommands({ selectedProject, safeLocalStorage }: Hook
           }
         }
         // Silently ignore 404 - slash commands endpoint may not exist
-      } catch (error) {
+      } catch (_error) {
         // Silently ignore - slash commands are optional
       }
     };
@@ -71,12 +73,12 @@ export function useChatInputCommands({ selectedProject, safeLocalStorage }: Hook
       try {
         const stats: Record<string, CommandStats> = JSON.parse(saved);
         const sorted = Object.entries(stats)
-          .sort(([, a], [, b]) => (b.count + b.recent * 2) - (a.count + a.recent * 2))
+          .sort(([, a], [, b]) => b.count + b.recent * 2 - (a.count + a.recent * 2))
           .slice(0, 3)
           .map(([name]) => name);
         setFrequentCommands(sorted);
-      } catch (e) {
-        console.error('Failed to parse command stats:', e);
+      } catch (_e) {
+        console.error('Failed to parse command stats:', _e);
       }
     }
   }, [safeLocalStorage]);
@@ -88,9 +90,10 @@ export function useChatInputCommands({ selectedProject, safeLocalStorage }: Hook
       return;
     }
 
-    const filtered = slashCommands.filter(cmd =>
-      cmd.name.toLowerCase().includes(commandQuery.toLowerCase()) ||
-      cmd.description?.toLowerCase().includes(commandQuery.toLowerCase())
+    const filtered = slashCommands.filter(
+      (cmd) =>
+        cmd.name.toLowerCase().includes(commandQuery.toLowerCase()) ||
+        cmd.description?.toLowerCase().includes(commandQuery.toLowerCase())
     );
 
     setFilteredCommands(filtered);
@@ -152,25 +155,28 @@ export function useChatInputCommands({ selectedProject, safeLocalStorage }: Hook
   }, []);
 
   // Update command stats when a command is selected
-  const updateCommandStats = useCallback((commandName: string) => {
-    const stats = safeLocalStorage.getItem('commandStats');
-    let commandStats: Record<string, CommandStats> = {};
+  const updateCommandStats = useCallback(
+    (commandName: string) => {
+      const stats = safeLocalStorage.getItem('commandStats');
+      let commandStats: Record<string, CommandStats> = {};
 
-    try {
-      if (stats) commandStats = JSON.parse(stats);
-    } catch (e) {
-      console.error('Failed to parse command stats:', e);
-    }
+      try {
+        if (stats) commandStats = JSON.parse(stats);
+      } catch (_e) {
+        console.error('Failed to parse command stats:', _e);
+      }
 
-    if (!commandStats[commandName]) {
-      commandStats[commandName] = { count: 0, recent: 0 };
-    }
+      if (!commandStats[commandName]) {
+        commandStats[commandName] = { count: 0, recent: 0 };
+      }
 
-    commandStats[commandName].count++;
-    commandStats[commandName].recent = Date.now();
+      commandStats[commandName].count++;
+      commandStats[commandName].recent = Date.now();
 
-    safeLocalStorage.setItem('commandStats', JSON.stringify(commandStats));
-  }, [safeLocalStorage]);
+      safeLocalStorage.setItem('commandStats', JSON.stringify(commandStats));
+    },
+    [safeLocalStorage]
+  );
 
   // Reset command menu state
   const resetCommandMenu = useCallback(() => {
@@ -184,33 +190,32 @@ export function useChatInputCommands({ selectedProject, safeLocalStorage }: Hook
   }, []);
 
   // Handle keyboard navigation
-  const handleCommandKeyDown = useCallback((e: KeyboardEvent): boolean => {
-    if (!showCommandMenu || filteredCommands.length === 0) {
+  const handleCommandKeyDown = useCallback(
+    (e: KeyboardEvent): boolean => {
+      if (!showCommandMenu || filteredCommands.length === 0) {
+        return false;
+      }
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedCommandIndex((prev) => (prev < filteredCommands.length - 1 ? prev + 1 : 0));
+        return true;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedCommandIndex((prev) => (prev > 0 ? prev - 1 : filteredCommands.length - 1));
+        return true;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        resetCommandMenu();
+        return true;
+      }
+
       return false;
-    }
-
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      setSelectedCommandIndex(prev =>
-        prev < filteredCommands.length - 1 ? prev + 1 : 0
-      );
-      return true;
-    }
-    if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setSelectedCommandIndex(prev =>
-        prev > 0 ? prev - 1 : filteredCommands.length - 1
-      );
-      return true;
-    }
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      resetCommandMenu();
-      return true;
-    }
-
-    return false;
-  }, [showCommandMenu, filteredCommands.length, resetCommandMenu]);
+    },
+    [showCommandMenu, filteredCommands.length, resetCommandMenu]
+  );
 
   return {
     // State
@@ -235,6 +240,6 @@ export function useChatInputCommands({ selectedProject, safeLocalStorage }: Hook
     handleCommandKeyDown,
 
     // Refs
-    commandQueryTimerRef
+    commandQueryTimerRef,
   };
 }

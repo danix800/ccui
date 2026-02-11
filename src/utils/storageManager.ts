@@ -51,9 +51,9 @@ const STORAGE_CONFIG: StorageConfig = {
   // Key patterns with their cleanup priority (lower = cleaned first)
   // Note: chat_messages_ removed - messages are now stored in filesystem only
   CLEANUP_PRIORITY: {
-    'draft_input_': 1,        // Drafts first
-    'command_history_': 2,    // Then command history
-    'claude-settings': 10,    // Settings last
+    draft_input_: 1, // Drafts first
+    command_history_: 2, // Then command history
+    'claude-settings': 10, // Settings last
     'cursor-tools-settings': 10,
     'codex-settings': 10,
   },
@@ -82,11 +82,16 @@ function getStorageUsage(): StorageUsage {
       formatted: {
         used: formatBytes(used),
         total: formatBytes(STORAGE_CONFIG.ESTIMATED_QUOTA),
-      }
+      },
     };
   } catch (error) {
     console.error('Error calculating storage usage:', error);
-    return { used: 0, total: STORAGE_CONFIG.ESTIMATED_QUOTA, percentage: 0, formatted: { used: '0 B', total: formatBytes(STORAGE_CONFIG.ESTIMATED_QUOTA) } };
+    return {
+      used: 0,
+      total: STORAGE_CONFIG.ESTIMATED_QUOTA,
+      percentage: 0,
+      formatted: { used: '0 B', total: formatBytes(STORAGE_CONFIG.ESTIMATED_QUOTA) },
+    };
   }
 }
 
@@ -190,7 +195,9 @@ function performCleanup(targetFreeBytes: number = 500000): number {
   }
 
   if (removedKeys.length > 0) {
-    console.log(`[StorageManager] Cleanup complete: freed ${formatBytes(freedBytes)} from ${removedKeys.length} items`);
+    console.log(
+      `[StorageManager] Cleanup complete: freed ${formatBytes(freedBytes)} from ${removedKeys.length} items`
+    );
   }
 
   return freedBytes;
@@ -250,10 +257,12 @@ export const storageManager = {
         serialized = value;
       } else {
         // Add storage timestamp for cleanup tracking
-        const toStore = skipTimestamp ? value : {
-          ...value,
-          _storageTimestamp: Date.now()
-        };
+        const toStore = skipTimestamp
+          ? value
+          : {
+              ...value,
+              _storageTimestamp: Date.now(),
+            };
         serialized = JSON.stringify(toStore);
       }
 
@@ -267,15 +276,19 @@ export const storageManager = {
       const netNewSize = newSize - existingSize;
 
       // If adding this would exceed 80% usage, clean up first
-      if (currentUsage.used + netNewSize > STORAGE_CONFIG.ESTIMATED_QUOTA * STORAGE_CONFIG.MAX_USAGE_PERCENT) {
-        console.log(`[StorageManager] Storage at ${currentUsage.percentage}%, cleaning up before write`);
+      if (
+        currentUsage.used + netNewSize >
+        STORAGE_CONFIG.ESTIMATED_QUOTA * STORAGE_CONFIG.MAX_USAGE_PERCENT
+      ) {
+        console.log(
+          `[StorageManager] Storage at ${currentUsage.percentage}%, cleaning up before write`
+        );
         performCleanup(netNewSize + 500000); // Free requested space plus buffer
       }
 
       // Try to write
       localStorage.setItem(key, serialized);
       return true;
-
     } catch (error: any) {
       if (error.name === 'QuotaExceededError') {
         console.warn(`[StorageManager] Quota exceeded for ${key}, attempting cleanup`);
@@ -288,7 +301,7 @@ export const storageManager = {
           const serialized = typeof value === 'string' ? value : JSON.stringify(value);
           localStorage.setItem(key, serialized);
           return true;
-        } catch (finalError) {
+        } catch (_finalError) {
           console.error(`[StorageManager] Final save attempt failed for ${key}`);
           return false;
         }
@@ -348,7 +361,7 @@ export const storageManager = {
    */
   getConfig(): StorageConfig {
     return { ...STORAGE_CONFIG };
-  }
+  },
 };
 
 // Legacy compatibility - export as safeLocalStorage for gradual migration

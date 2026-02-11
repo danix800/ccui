@@ -1,8 +1,7 @@
 import React from 'react';
 import { Terminal, X } from 'lucide-react';
 import Shell from '../../../components/Shell';
-import type { Task } from '../types';
-import type { Project, Session } from '@/types/components';
+import type { Project } from '@/types/components';
 
 interface TaskMasterCLIModalProps {
   currentProject?: Project;

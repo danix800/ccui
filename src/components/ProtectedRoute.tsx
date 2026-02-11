@@ -4,7 +4,6 @@ import SetupForm from './SetupForm';
 import LoginForm from './LoginForm';
 import Onboarding from './Onboarding';
 import { MessageSquare } from 'lucide-react';
-import type { Message } from '../types/components';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;

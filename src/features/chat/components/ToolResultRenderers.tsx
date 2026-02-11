@@ -4,7 +4,6 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import TodoList from '../../../components/TodoList';
-import { markdownComponents } from '../../../utils/markdownComponents.jsx';
 import { DetailsCollapsible } from '../../shared';
 import ToolResultCard, { SuccessIcon, FileIcon, QuestionIcon, FileButton } from './ToolResultCard';
 import type { Project } from 'types/domain';
@@ -57,7 +56,7 @@ export function renderTodoResult(content: string): React.ReactNode {
         </ToolResultCard>
       );
     }
-  } catch {
+  } catch (_error) {
     // Fall through to regular handling
   }
   return null;
@@ -83,7 +82,7 @@ export function renderExitPlanModeResult(content: string): React.ReactNode {
         </ToolResultCard>
       );
     }
-  } catch {
+  } catch (_error) {
     // Fall through to regular handling
   }
   return null;
@@ -287,8 +286,8 @@ export function renderFileEditResult(
       } else {
         onFileOpen(fileEditMatch[1]);
       }
-    } catch (error) {
-      console.error('Error fetching file diff:', error);
+    } catch (_error) {
+      console.error('Error fetching file diff:', _error);
       onFileOpen(fileEditMatch[1]);
     }
   };
@@ -327,8 +326,8 @@ export function renderFileCreateResult(
       } else {
         onFileOpen(fileCreateMatch[1]);
       }
-    } catch (error) {
-      console.error('Error fetching file diff:', error);
+    } catch (_error) {
+      console.error('Error fetching file diff:', _error);
       onFileOpen(fileCreateMatch[1]);
     }
   };

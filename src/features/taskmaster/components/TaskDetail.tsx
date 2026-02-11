@@ -6,8 +6,7 @@ import TaskHeader from '../../../components/task/TaskHeader';
 import TaskMetadata from '../../../components/task/TaskMetadata';
 import TaskContent from '../../../components/task/TaskContent';
 import SubtaskList from '../../../components/task/SubtaskList';
-import type { Task, TaskMasterTaskStatus } from '../types';
-import type { Project } from '@/types/components';
+import type { TaskMasterTaskStatus } from '../types';
 
 interface EditedTask {
   id?: number | string;
@@ -46,7 +45,7 @@ const TaskDetail: React.FC<TaskDetailProps> = ({
   task,
   onClose,
   onEdit,
-  onStatusChange,
+  _onStatusChange,
   onTaskClick,
   isOpen = true,
   className = '',
@@ -97,29 +96,7 @@ const TaskDetail: React.FC<TaskDetailProps> = ({
     }
   };
 
-  const handleStatusChange = async (newStatus: TaskMasterTaskStatus): Promise<void> => {
-    if (!currentProject) return;
-
-    try {
-      const response = await api.taskmaster.updateTask(currentProject.name, String(task.id), {
-        status: newStatus,
-      });
-
-      if (response.ok) {
-        refreshTasks?.();
-        onStatusChange?.(task.id, newStatus);
-      } else {
-        const error = await response.json();
-        console.error('Failed to update task status:', error);
-        alert(`Failed to update task status: ${error.message}`);
-      }
-    } catch (error) {
-      console.error('Error updating task status:', error);
-      alert('Error updating task status. Please try again.');
-    }
-  };
-
-  const handleEditModeToggle = async (): Promise<void> => {
+  const _handleEditModeToggle = async (): Promise<void> => {
     if (editMode) {
       setEditMode(false);
       setEditedTask(task as EditedTask);

@@ -47,7 +47,7 @@ const SessionsList: React.FC<SessionsListProps> = ({
   loadingSessions,
   getAllSessions,
   selectedSession,
-  activeSessions,
+  activeSessions: _activeSessions,
   currentTime,
   editingSession,
   editingSessionName,

@@ -2,7 +2,6 @@ import React from 'react';
 import { Button } from '../ui/button';
 import { MessageSquare, RefreshCw, FolderPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { Message, Project } from '../../types/components';
 
 interface SidebarHeaderProps {
   isMobile?: boolean;

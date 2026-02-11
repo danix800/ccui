@@ -27,7 +27,7 @@ const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
     path: isPlatform ? '/workspace' : '',
   });
 
-  const { user } = useAuth();
+  const { user: _user } = useAuth();
 
   // Use custom hooks
   const {

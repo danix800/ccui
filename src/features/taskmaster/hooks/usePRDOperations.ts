@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
-import { authenticatedFetch, api, type FetchOptions } from '../../../utils/api';
-import { PRDFileLoader, type PRDFile, type LoadContentResult } from '../../../utils/PRDFileLoader';
+import { authenticatedFetch, api } from '../../../utils/api';
+import { PRDFileLoader, type PRDFile } from '../../../utils/PRDFileLoader';
 
 // Default PRD template
 export const PRD_TEMPLATE = `# Product Requirements Document - Example Project
@@ -371,16 +371,22 @@ export function usePRDTemplates(): PRDTemplatesHook {
   }, []);
 
   // Initialize content with template
-  const initializeWithTemplate = useCallback((templateName: TemplateName = 'default'): string => {
-    return getTemplate(templateName);
-  }, [getTemplate]);
+  const initializeWithTemplate = useCallback(
+    (templateName: TemplateName = 'default'): string => {
+      return getTemplate(templateName);
+    },
+    [getTemplate]
+  );
 
   // Apply template to existing content (could be used for template switching)
-  const applyTemplate = useCallback((templateName: TemplateName = 'default'): string => {
-    const template = getTemplate(templateName);
-    setSelectedTemplate(templateName);
-    return template;
-  }, [getTemplate]);
+  const applyTemplate = useCallback(
+    (templateName: TemplateName = 'default'): string => {
+      const template = getTemplate(templateName);
+      setSelectedTemplate(templateName);
+      return template;
+    },
+    [getTemplate]
+  );
 
   // Generate default filename based on current date
   const generateDefaultFileName = useCallback((): string => {
@@ -396,7 +402,7 @@ export function usePRDTemplates(): PRDTemplatesHook {
     initializeWithTemplate,
     applyTemplate,
     generateDefaultFileName,
-    PRD_TEMPLATE
+    PRD_TEMPLATE,
   };
 }
 
@@ -404,7 +410,9 @@ export function usePRDTemplates(): PRDTemplatesHook {
  * Hook for managing PRD conflict detection and resolution
  * Handles fetching existing PRDs and detecting potential conflicts
  */
-export function usePRDConflictDetector(project: Project | null | undefined): PRDConflictDetectorHook {
+export function usePRDConflictDetector(
+  project: Project | null | undefined
+): PRDConflictDetectorHook {
   const [existingPRDs, setExistingPRDs] = useState<PRDItem[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -451,8 +459,8 @@ export function usePRDConflictDetector(project: Project | null | undefined): PRD
   const hasConflict = (fileName: string): boolean => {
     if (!fileName || !existingPRDs.length) return false;
 
-    return existingPRDs.some(prd =>
-      prd.name && prd.name.toLowerCase() === fileName.toLowerCase()
+    return existingPRDs.some(
+      (prd) => prd.name && prd.name.toLowerCase() === fileName.toLowerCase()
     );
   };
 
@@ -510,7 +518,7 @@ export function usePRDConflictDetector(project: Project | null | undefined): PRD
     error,
     hasConflict,
     getConflictSuggestions,
-    refreshPRDs
+    refreshPRDs,
   };
 }
 
@@ -522,8 +530,8 @@ export function usePRDFileOperations({
   project,
   file,
   onSave,
-  existingPRDs,
-  setExistingPRDs
+  _existingPRDs,
+  setExistingPRDs,
 }: PRDFileOperationsParams): PRDFileOperationsHook {
   const [saving, setSaving] = useState<boolean>(false);
   const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
@@ -541,16 +549,17 @@ export function usePRDFileOperations({
     }
 
     // Check if file already exists
-    const fullFileName = fileName.endsWith('.txt') || fileName.endsWith('.md') ? fileName : `${fileName}.txt`;
-    const existingFile = existingPRDs.find(prd => prd.name === fullFileName);
+    const fullFileName =
+      fileName.endsWith('.txt') || fileName.endsWith('.md') ? fileName : `${fileName}.txt`;
+    const existingFile = _existingPRDs.find((prd) => prd.name === fullFileName);
 
     console.log('Save check:', {
       fullFileName,
-      existingPRDs,
+      existingPRDs: _existingPRDs,
       existingFile,
       isExisting: (file as any)?.isExisting,
       fileObject: file,
-      shouldShowModal: existingFile && !(file as any)?.isExisting
+      shouldShowModal: existingFile && !(file as any)?.isExisting,
     });
 
     if (existingFile && !(file as any)?.isExisting) {
@@ -567,15 +576,19 @@ export function usePRDFileOperations({
     setSaving(true);
     try {
       // Ensure filename has .txt extension
-      const fullFileName = fileName.endsWith('.txt') || fileName.endsWith('.md') ? fileName : `${fileName}.txt`;
+      const fullFileName =
+        fileName.endsWith('.txt') || fileName.endsWith('.md') ? fileName : `${fileName}.txt`;
 
-      const response = await authenticatedFetch(`/api/taskmaster/prd/${encodeURIComponent(project?.name || '')}`, {
-        method: 'POST',
-        body: JSON.stringify({
-          fileName: fullFileName,
-          content
-        })
-      });
+      const response = await authenticatedFetch(
+        `/api/taskmaster/prd/${encodeURIComponent(project?.name || '')}`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            fileName: fullFileName,
+            content,
+          }),
+        }
+      );
 
       if (!response.ok) {
         const errorData = await response.json();
@@ -597,7 +610,6 @@ export function usePRDFileOperations({
       if (onSave) {
         await onSave();
       }
-
     } catch (error) {
       console.error('Error saving PRD:', error);
       alert(`Error saving PRD: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -631,7 +643,7 @@ export function usePRDFileOperations({
     setShowOverwriteConfirm,
     handleSave,
     handleDownload,
-    handleConfirmOverwrite
+    handleConfirmOverwrite,
   };
 }
 
@@ -641,17 +653,21 @@ export function usePRDFileOperations({
  */
 export function usePRDEditor({
   file,
-  projectPath,
+  _projectPath,
   project,
   initialContent = '',
-  isNewFile = false
+  isNewFile = false,
 }: PRDEditorParams): PRDEditorHook {
   const [content, setContent] = useState<string>(initialContent);
   const [loading, setLoading] = useState<boolean>(!isNewFile);
   const [fileName, setFileName] = useState<string>('');
 
   // Use extracted hooks and utilities
-  const { PRD_TEMPLATE: template, initializeWithTemplate, generateDefaultFileName } = usePRDTemplates();
+  const {
+    PRD_TEMPLATE: template,
+    initializeWithTemplate,
+    generateDefaultFileName,
+  } = usePRDTemplates();
   const { existingPRDs, setExistingPRDs } = usePRDConflictDetector(project);
 
   // Initialize filename and load content
@@ -671,7 +687,10 @@ export function usePRDEditor({
 
       // Load content from file using extracted utility
       setLoading(true);
-      const { content: loadedContent, error } = await PRDFileLoader.loadContent(file || {}, template);
+      const { content: loadedContent, error } = await PRDFileLoader.loadContent(
+        file || {},
+        template
+      );
 
       setContent(loadedContent);
       if (error) {
@@ -681,7 +700,7 @@ export function usePRDEditor({
     };
 
     initializeEditor();
-  }, [file, projectPath, isNewFile, template, initializeWithTemplate, generateDefaultFileName]);
+  }, [file, _projectPath, isNewFile, template, initializeWithTemplate, generateDefaultFileName]);
 
   return {
     content,
@@ -691,6 +710,6 @@ export function usePRDEditor({
     setFileName,
     existingPRDs,
     setExistingPRDs,
-    PRD_TEMPLATE: template
+    PRD_TEMPLATE: template,
   };
 }

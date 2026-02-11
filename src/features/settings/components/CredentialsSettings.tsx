@@ -10,7 +10,6 @@ import GitHubCredentialForm from './GitHubCredentialForm';
 import NewApiKeyAlert from './NewApiKeyAlert';
 import VersionInfo from './VersionInfo';
 import React from 'react';
-import type { ApiKey, Credential, Message } from '../../../types/domain';
 
 function CredentialsSettings() {
   const { t } = useTranslation('settings');

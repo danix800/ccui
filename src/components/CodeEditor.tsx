@@ -1,7 +1,6 @@
 import React, { useState, useRef } from 'react';
 import CodeMirror, { ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { oneDark } from '@codemirror/theme-one-dark';
-import { EditorView } from '@codemirror/view';
 import { api } from '../utils/api';
 import { useTranslation } from 'react-i18next';
 

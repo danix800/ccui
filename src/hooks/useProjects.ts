@@ -4,11 +4,7 @@ import { createProjectFilter } from '../utils/projectFilter';
 import { isUpdateAdditive, hasActiveSession } from '../utils/projectUpdateStrategy';
 import { useLoadingProgress } from './useAppUtilities';
 import { useTranslation } from 'react-i18next';
-import type {
-  Project,
-  Session,
-  LoadingProgress as ComponentLoadingProgress,
-} from '../types/components';
+import type { Project, Session } from '../types/components';
 
 interface UpdateResult {
   shouldUpdate: boolean;
@@ -63,7 +59,7 @@ export const useProjects = () => {
           const aiMasterInfo = await aiMasterResponse.json();
           currentAIMasterPathRef.current = aiMasterInfo.workspacePath;
         }
-      } catch (error) {
+      } catch (_error) {
         // AI Master workspace not ready yet - this is expected on first load
       }
 
@@ -97,8 +93,8 @@ export const useProjects = () => {
           } else {
             project.cursorSessions = [];
           }
-        } catch (error) {
-          console.error(`Error fetching Cursor sessions for project ${project.name}:`, error);
+        } catch (_error) {
+          console.error(`Error fetching Cursor sessions for project ${project.name}:`, _error);
           project.cursorSessions = [];
         }
       }
@@ -133,8 +129,8 @@ export const useProjects = () => {
       });
 
       // Don't auto-select any project - user should choose manually
-    } catch (error) {
-      console.error('Error fetching projects:', error);
+    } catch (_error) {
+      console.error('Error fetching projects:', _error);
     } finally {
       setIsLoadingProjects(false);
     }
@@ -177,8 +173,8 @@ export const useProjects = () => {
       });
 
       return freshProjects;
-    } catch (error) {
-      console.error('Error refreshing projects:', error);
+    } catch (_error) {
+      console.error('Error refreshing projects:', _error);
       return [];
     }
   }, []);
@@ -267,8 +263,8 @@ export const useStarredProjects = () => {
     try {
       const saved = localStorage.getItem('starredProjects');
       return saved ? new Set(JSON.parse(saved) as string[]) : new Set();
-    } catch (error) {
-      console.error('Error loading starred projects:', error);
+    } catch (_error) {
+      console.error('Error loading starred projects:', _error);
       return new Set();
     }
   });
@@ -286,8 +282,8 @@ export const useStarredProjects = () => {
     // Persist to localStorage
     try {
       localStorage.setItem('starredProjects', JSON.stringify([...newStarred]));
-    } catch (error) {
-      console.error('Error saving starred projects:', error);
+    } catch (_error) {
+      console.error('Error saving starred projects:', _error);
     }
   };
 
@@ -407,8 +403,8 @@ export const useProjectCreation = () => {
                 eventSource.close();
                 reject(new Error(data.message));
               }
-            } catch (e) {
-              console.error('Error parsing SSE event:', e);
+            } catch (_e) {
+              console.error('Error parsing SSE event:', _e);
             }
           };
 
@@ -437,9 +433,9 @@ export const useProjectCreation = () => {
       }
 
       onClose();
-    } catch (error) {
-      console.error('Error creating workspace:', error);
-      setError((error as Error).message || t('projectWizard.errors.failedToCreate'));
+    } catch (_error) {
+      console.error('Error creating workspace:', _error);
+      setError((_error as Error).message || t('projectWizard.errors.failedToCreate'));
     } finally {
       setIsCreating(false);
     }
@@ -458,17 +454,17 @@ export const useProjectCreation = () => {
  * useProjectManagement - Handle project editing, deletion, and organization
  */
 export const useProjectManagement = ({
-  selectedProject,
+  selectedProject: _selectedProject,
   selectedSession,
-  expandedProjects,
+  expandedProjects: _expandedProjects,
   setExpandedProjects,
-  editingProject,
+  editingProject: _editingProject,
   setEditingProject,
   editingName,
   setEditingName,
   deleteConfirmation,
   setDeleteConfirmation,
-  deletingProjects,
+  deletingProjects: _deletingProjects,
   setDeletingProjects,
   deleteAllSessionsConfirmation,
   setDeleteAllSessionsConfirmation,
@@ -554,8 +550,8 @@ export const useProjectManagement = ({
       } else {
         console.error('Failed to rename project');
       }
-    } catch (error) {
-      console.error('Error renaming project:', error);
+    } catch (_error) {
+      console.error('Error renaming project:', _error);
     }
 
     setEditingProject(null);
@@ -584,12 +580,12 @@ export const useProjectManagement = ({
           onProjectDelete(project.name);
         }
       } else {
-        const error = await response.json();
+        const _error = await response.json();
         console.error('Failed to delete project');
-        alert(error.error || t('messages.deleteProjectFailed'));
+        alert(_error.error || t('messages.deleteProjectFailed'));
       }
-    } catch (error) {
-      console.error('Error deleting project:', error);
+    } catch (_error) {
+      console.error('Error deleting project:', _error);
       alert(t('messages.deleteProjectError'));
     } finally {
       setDeletingProjects((prev: Set<string>) => {
@@ -615,12 +611,12 @@ export const useProjectManagement = ({
           window.refreshProjects();
         }
       } else {
-        const error = await response.json();
+        const _error = await response.json();
         console.error('Failed to delete all sessions');
-        alert(error.error || t('messages.deleteAllSessionsFailed'));
+        alert(_error.error || t('messages.deleteAllSessionsFailed'));
       }
-    } catch (error) {
-      console.error('Error deleting all sessions:', error);
+    } catch (_error) {
+      console.error('Error deleting all sessions:', _error);
       alert(t('messages.deleteAllSessionsError'));
     }
   };

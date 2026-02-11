@@ -55,7 +55,7 @@ function cullMessages(messages: WebSocketMessage[]): WebSocketMessage[] {
 
   // Cull each session's messages to MAX_MESSAGES_PER_SESSION
   const culledMessages: WebSocketMessage[] = [];
-  for (const [sessionId, sessionMessages] of messagesBySession) {
+  for (const [_sessionId, sessionMessages] of messagesBySession) {
     if (sessionMessages.length > MAX_MESSAGES_PER_SESSION) {
       // Keep only the most recent messages
       culledMessages.push(...sessionMessages.slice(-MAX_MESSAGES_PER_SESSION));
@@ -191,7 +191,7 @@ export function useWebSocket(): UseWebSocketReturn {
           const data = JSON.parse(event.data) as WebSocketMessage;
           // Add timestamp to the message for proper ordering during culling
           data._receivedAt = Date.now();
-          setMessages(prev => {
+          setMessages((prev) => {
             const newMessages = [...prev, data];
             // Apply message culling to prevent unbounded memory growth
             return cullMessages(newMessages);
@@ -214,7 +214,6 @@ export function useWebSocket(): UseWebSocketReturn {
       websocket.onerror = (error) => {
         console.error('WebSocket error:', error);
       };
-
     } catch (error) {
       console.error('Error creating WebSocket connection:', error);
     }
@@ -232,6 +231,6 @@ export function useWebSocket(): UseWebSocketReturn {
     ws,
     sendMessage,
     messages,
-    isConnected
+    isConnected,
   };
 }

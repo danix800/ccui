@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import ClaudeStatus from '../../../components/ClaudeStatus';
 import TokenUsagePie from '../../../components/TokenUsagePie';
 import ThinkingModeSelector from '../../../components/ThinkingModeSelector';
-import type { Session, Message } from 'types/domain';
+import type { Session } from 'types/domain';
 
 /** Provider type */
 type Provider = 'claude' | 'cursor' | 'codex';
@@ -35,7 +35,7 @@ interface ClaudeStatusType {
 }
 
 interface StatusBarProps {
-  chatMessages: Message[];
+  chatMessages: any[];
   claudeStatus: ClaudeStatusType | null;
   currentSessionId: string | null;
   handleModeSwitch: () => void;
@@ -91,7 +91,7 @@ const StatusBar: React.FC<StatusBarProps> = ({
   setCanAbortSession,
   setIsLoading,
   setClaudeStatus,
-  onAbort,
+  _onAbort,
 }) => {
   const { t } = useTranslation('chat');
 

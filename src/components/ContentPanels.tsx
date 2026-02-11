@@ -9,7 +9,7 @@ import FileTree from './FileTree';
 import StandaloneShell from './StandaloneShell';
 import GitPanel from '../features/git/components/GitPanel';
 import TaskList from '../features/taskmaster/components/TaskList';
-import type { Message, Project, Session, Task } from '../types/components';
+import type { Message, Project, Session } from '../types/components';
 
 interface ContentPanelsProps {
   // Core props

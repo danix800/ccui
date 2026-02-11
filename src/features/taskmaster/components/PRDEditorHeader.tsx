@@ -1,7 +1,6 @@
 import React from 'react';
 import { X, Save, Download, Maximize2, Minimize2, Eye, FileText, Sparkles } from 'lucide-react';
 import { cn } from '../../../lib/utils';
-import type { Task } from '../types';
 
 interface PRDEditorHeaderProps {
   content?: any;
@@ -15,7 +14,6 @@ interface PRDEditorHeaderProps {
   onClose?: () => void;
   previewMode?: any;
   saveSuccess?: boolean;
-  saving?: any;
   setFileName?: any;
   setIsDarkMode?: any;
   setPreviewMode?: any;
@@ -38,7 +36,6 @@ const PRDEditorHeader: React.FC<PRDEditorHeaderProps> = ({
   handleGenerateTasks,
   content,
   handleSave,
-  saving,
   saveSuccess,
   isFullscreen,
   toggleFullscreen,
@@ -174,9 +171,8 @@ const PRDEditorHeader: React.FC<PRDEditorHeaderProps> = ({
 
         <button
           onClick={handleSave}
-          disabled={saving}
           className={cn(
-            'px-3 py-2 text-white rounded-md disabled:opacity-50 flex items-center gap-2 transition-colors',
+            'px-3 py-2 text-white rounded-md flex items-center gap-2 transition-colors',
             'min-h-[44px] md:min-h-0',
             saveSuccess ? 'bg-green-600 hover:bg-green-700' : 'bg-purple-600 hover:bg-purple-700'
           )}
@@ -201,7 +197,7 @@ const PRDEditorHeader: React.FC<PRDEditorHeaderProps> = ({
           ) : (
             <>
               <Save className="w-5 h-5 md:w-4 md:h-4" />
-              <span className="hidden sm:inline">{saving ? 'Saving...' : 'Save PRD'}</span>
+              <span className="hidden sm:inline">Save PRD</span>
             </>
           )}
         </button>

@@ -68,7 +68,7 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
   filteredProjects = [],
   expandedProjects = [],
   selectedProject,
-  starredProjects = [],
+  starredProjects: _starredProjects = [],
   deletingProjects = [],
   editingProject,
   editingName,
@@ -102,7 +102,7 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
   onCancelEditingSession,
   isMobile,
   isProjectStarred,
-  t,
+  t: _t,
 }) => {
   return (
     <ScrollArea

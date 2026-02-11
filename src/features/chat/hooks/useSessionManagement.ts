@@ -47,9 +47,22 @@ interface UseSessionManagementProps {
 }
 
 interface UseSessionManagementReturn {
-  handleSessionClick: (session: Session, projectName: string, onSessionSelect: (session: Session) => void) => void;
-  updateSessionSummary: (projectName: string, sessionId: string, newSummary: string) => Promise<void>;
-  showDeleteSessionConfirmation: (projectName: string, sessionId: string, sessionTitle: string, provider?: string) => void;
+  handleSessionClick: (
+    session: Session,
+    projectName: string,
+    onSessionSelect: (session: Session) => void
+  ) => void;
+  updateSessionSummary: (
+    projectName: string,
+    sessionId: string,
+    newSummary: string
+  ) => Promise<void>;
+  showDeleteSessionConfirmation: (
+    projectName: string,
+    sessionId: string,
+    sessionTitle: string,
+    provider?: string
+  ) => void;
   confirmDeleteSession: (onSessionDelete?: (sessionId: string) => void) => Promise<void>;
   loadMoreSessions: (project: Project) => Promise<void>;
 }
@@ -57,9 +70,9 @@ interface UseSessionManagementReturn {
 export const useSessionManagement = ({
   sessionDeleteConfirmation,
   setSessionDeleteConfirmation,
-  editingSession,
+  editingSession: _editingSession,
   setEditingSession,
-  editingSessionName,
+  editingSessionName: _editingSessionName,
   setEditingSessionName,
   loadingSessions,
   setLoadingSessions,
@@ -67,20 +80,26 @@ export const useSessionManagement = ({
   setAdditionalSessions,
   activeSessions,
   setActiveSessions,
-  t
+  t,
 }: UseSessionManagementProps): UseSessionManagementReturn => {
-
   // Wrapper to attach project context when session is clicked
-  const handleSessionClick = (session: Session, projectName: string, onSessionSelect: (session: Session) => void): void => {
+  const handleSessionClick = (
+    session: Session,
+    projectName: string,
+    onSessionSelect: (session: Session) => void
+  ): void => {
     // If the session has a completed/failed status, acknowledge it to clear the indicator
     const sessionStatus = activeSessions[session.id];
-    if (sessionStatus && (sessionStatus.status === 'completed' || sessionStatus.status === 'failed')) {
+    if (
+      sessionStatus &&
+      (sessionStatus.status === 'completed' || sessionStatus.status === 'failed')
+    ) {
       // Call API to acknowledge and remove from active sessions
-      api.acknowledgeSession(session.id).catch((err: Error) => {
-        console.error('Error acknowledging session:', err);
+      api.acknowledgeSession(session.id).catch((_err: Error) => {
+        console.error('Error acknowledging session:', _err);
       });
       // Optimistically remove from local state
-      setActiveSessions(prev => {
+      setActiveSessions((prev) => {
         const updated = { ...prev };
         delete updated[session.id];
         return updated;
@@ -89,7 +108,11 @@ export const useSessionManagement = ({
     onSessionSelect({ ...session, __projectName: projectName });
   };
 
-  const updateSessionSummary = async (projectName: string, sessionId: string, newSummary: string): Promise<void> => {
+  const updateSessionSummary = async (
+    projectName: string,
+    sessionId: string,
+    newSummary: string
+  ): Promise<void> => {
     try {
       const response = await api.updateSessionSummary(projectName, sessionId, newSummary);
 
@@ -101,19 +124,26 @@ export const useSessionManagement = ({
       } else {
         console.error('Failed to update session summary');
       }
-    } catch (error) {
-      console.error('Error updating session summary:', error);
+    } catch (_error) {
+      console.error('Error updating session summary:', _error);
     }
 
     setEditingSession(null);
     setEditingSessionName('');
   };
 
-  const showDeleteSessionConfirmation = (projectName: string, sessionId: string, sessionTitle: string, provider: string = 'claude'): void => {
+  const showDeleteSessionConfirmation = (
+    projectName: string,
+    sessionId: string,
+    sessionTitle: string,
+    provider: string = 'claude'
+  ): void => {
     setSessionDeleteConfirmation({ projectName, sessionId, sessionTitle, provider });
   };
 
-  const confirmDeleteSession = async (onSessionDelete?: (sessionId: string) => void): Promise<void> => {
+  const confirmDeleteSession = async (
+    onSessionDelete?: (sessionId: string) => void
+  ): Promise<void> => {
     if (!sessionDeleteConfirmation) return;
 
     const { projectName, sessionId, provider } = sessionDeleteConfirmation;
@@ -142,11 +172,14 @@ export const useSessionManagement = ({
         }
       } else {
         const errorText = await response.text();
-        console.error('[Sidebar] Failed to delete session:', { status: response.status, error: errorText });
+        console.error('[Sidebar] Failed to delete session:', {
+          status: response.status,
+          error: errorText,
+        });
         alert(t('messages.deleteSessionFailed'));
       }
-    } catch (error) {
-      console.error('[Sidebar] Error deleting session:', error);
+    } catch (_error) {
+      console.error('[Sidebar] Error deleting session:', _error);
       alert(t('messages.deleteSessionError'));
     }
   };
@@ -159,22 +192,20 @@ export const useSessionManagement = ({
       return;
     }
 
-    setLoadingSessions(prev => ({ ...prev, [project.name]: true }));
+    setLoadingSessions((prev) => ({ ...prev, [project.name]: true }));
 
     try {
-      const currentSessionCount = (project.sessions?.length || 0) + (additionalSessions[project.name]?.length || 0);
+      const currentSessionCount =
+        (project.sessions?.length || 0) + (additionalSessions[project.name]?.length || 0);
       const response = await api.sessions(project.name, 5, currentSessionCount);
 
       if (response.ok) {
         const result = await response.json();
 
         // Store additional sessions locally
-        setAdditionalSessions(prev => ({
+        setAdditionalSessions((prev) => ({
           ...prev,
-          [project.name]: [
-            ...(prev[project.name] || []),
-            ...result.sessions
-          ]
+          [project.name]: [...(prev[project.name] || []), ...result.sessions],
         }));
 
         // Update project metadata if needed
@@ -183,10 +214,10 @@ export const useSessionManagement = ({
           project.sessionMeta = { ...project.sessionMeta, hasMore: false };
         }
       }
-    } catch (error) {
-      console.error('Error loading more sessions:', error);
+    } catch (_error) {
+      console.error('Error loading more sessions:', _error);
     } finally {
-      setLoadingSessions(prev => ({ ...prev, [project.name]: false }));
+      setLoadingSessions((prev) => ({ ...prev, [project.name]: false }));
     }
   };
 
@@ -195,6 +226,6 @@ export const useSessionManagement = ({
     updateSessionSummary,
     showDeleteSessionConfirmation,
     confirmDeleteSession,
-    loadMoreSessions
+    loadMoreSessions,
   };
 };

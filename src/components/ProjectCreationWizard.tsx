@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import { Button } from './ui/button';
 import { useTranslation } from 'react-i18next';
-import type { Project } from '../types/components';
 
 interface ProjectCreationWizardProps {
   onClose?: () => void;
@@ -75,7 +74,7 @@ const ProjectCreationWizard: React.FC<ProjectCreationWizardProps> = ({
     if (availableTokens.length > 0 && !selectedGithubToken) {
       setSelectedGithubToken(availableTokens[0].id.toString());
     }
-  }, [availableTokens, selectedGithubToken]);
+  }, [availableTokens, selectedGithubToken, setSelectedGithubToken]);
 
   const handleNextStep = (): void => {
     handleNext(step, setStep, setError, workspaceType, workspacePath);

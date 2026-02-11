@@ -12,7 +12,6 @@
  */
 
 import React, { useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
 import LoadingScreen from './LoadingScreen';
 import EmptyProjectScreen from './EmptyProjectScreen';
 import TabNavigation from './TabNavigation';
@@ -72,7 +71,7 @@ const MainContent: React.FC<MainContentProps> = ({
   sendMessage,
   messages,
   isMobile,
-  isPWA,
+  isPWA: _isPWA,
   onMenuClick,
   isLoading,
   onInputFocusChange,
@@ -100,7 +99,7 @@ const MainContent: React.FC<MainContentProps> = ({
   externalSessionSelect, // Session selected from sidebar (for split view)
   onExternalSelectHandled, // Clear the external selection after handling
 }) => {
-  const { t } = useTranslation();
+  // Removed unused t from useTranslation
 
   // Custom hooks for state management
   const editorState = useEditorState();

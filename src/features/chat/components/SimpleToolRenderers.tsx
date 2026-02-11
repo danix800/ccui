@@ -1,6 +1,5 @@
 import React from 'react';
 import TodoList from '../../../components/TodoList';
-import type { Message } from '../../../types/domain';
 
 /** Tool object interface for render functions */
 interface ToolObject {
@@ -45,10 +44,10 @@ type OnFileOpenCallback = (filePath: string, diffInfo?: unknown) => void;
  */
 export function renderReadTool(
   tool: ToolObject,
-  createDiff?: CreateDiffFunction,
+  _createDiff?: CreateDiffFunction,
   onFileOpen?: OnFileOpenCallback,
-  selectedProject?: SelectedProject | null,
-  t?: TranslationFunction
+  _selectedProject?: SelectedProject | null,
+  _t?: TranslationFunction
 ): JSX.Element {
   // Handle both formats: tool.input (parsed object) or tool.toolInput (JSON string)
   let input = null;
@@ -60,7 +59,7 @@ export function renderReadTool(
     // Old format: toolInput is a JSON string
     try {
       input = JSON.parse(tool.toolInput);
-    } catch (e) {
+    } catch (_e) {
       // Parsing failed
     }
   }
@@ -124,7 +123,7 @@ export function renderReadTool(
  * @param {Function} t - Translation function (optional)
  * @returns {JSX.Element} Rendered TodoWrite tool
  */
-export function renderTodoWriteTool(tool: ToolObject, t?: TranslationFunction): JSX.Element {
+export function renderTodoWriteTool(tool: ToolObject, _t?: TranslationFunction): JSX.Element {
   // Handle both old format (message.toolInput) and new format (tool.input)
   let todos = null;
 
@@ -138,7 +137,7 @@ export function renderTodoWriteTool(tool: ToolObject, t?: TranslationFunction): 
       if (parsed.todos && Array.isArray(parsed.todos)) {
         todos = parsed.todos;
       }
-    } catch (e) {
+    } catch (_e) {
       // Parsing failed
     }
   }
@@ -196,7 +195,7 @@ export function renderTodoWriteTool(tool: ToolObject, t?: TranslationFunction): 
  * @param {Function} t - Translation function (optional)
  * @returns {JSX.Element} Rendered TodoRead tool
  */
-export function renderTodoReadTool(tool?: ToolObject, t?: TranslationFunction): JSX.Element {
+export function renderTodoReadTool(_tool?: ToolObject, _t?: TranslationFunction): JSX.Element {
   return (
     <div className="bg-gray-50/50 dark:bg-gray-800/30 border-l-2 border-gray-400 dark:border-gray-500 pl-3 py-2 my-2">
       <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">

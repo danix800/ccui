@@ -1,6 +1,5 @@
 import { AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { Permission } from '../../../../types/domain';
 
 interface SkipPermissionsSectionProps {
   agent?: string;

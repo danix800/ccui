@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import TokenUsagePie from '../../../components/TokenUsagePie';
 import ThinkingModeSelector from '../../../components/ThinkingModeSelector';
-import type { Permission, Session } from '../../../types/domain';
+import type { Session } from '../../../types/domain';
 
 /** Provider type */
 type Provider = 'claude' | 'cursor' | 'codex';
@@ -33,15 +33,15 @@ interface IdleSessionBarProps {
  * Displayed when a session exists but is not currently processing
  */
 const IdleSessionBar: React.FC<IdleSessionBarProps> = ({
-  currentSessionId,
-  selectedSession,
+  currentSessionId: _currentSessionId,
+  selectedSession: _selectedSession,
   provider,
   permissionMode,
   onModeSwitch,
   thinkingMode,
   onThinkingModeChange,
   tokenBudget,
-  showCommandMenu,
+  showCommandMenu: _showCommandMenu,
   onToggleCommandMenu,
   slashCommands,
   onEndSession,

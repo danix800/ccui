@@ -2,7 +2,6 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import TokenUsagePie from '../../../components/TokenUsagePie';
 import ThinkingModeSelector from '../../../components/ThinkingModeSelector';
-import type { Permission } from '../../../types/domain';
 
 interface StatusBarControlsProps {
   variant?: string; // 'dark' for active status bar, 'light' for idle bar
@@ -28,7 +27,7 @@ const StatusBarControls: React.FC<StatusBarControlsProps> = ({
   thinkingMode,
   onThinkingModeChange,
   tokenBudget,
-  showCommandMenu,
+  showCommandMenu: _showCommandMenu,
   onToggleCommandMenu,
   slashCommands,
   variant = 'dark', // 'dark' for active status bar, 'light' for idle bar

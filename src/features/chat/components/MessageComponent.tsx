@@ -1,41 +1,22 @@
 import React, { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
-import rehypeKatex from 'rehype-katex';
 import CopyButton from '../../../components/shared/CopyButton';
 import ClaudeLogo from '../../../components/ClaudeLogo';
 import CursorLogo from '../../../components/CursorLogo';
 import CodexLogo from '../../../components/CodexLogo';
-import { markdownComponents } from '../../../utils/markdownComponents.jsx';
 import UserMessage from './UserMessage';
 import MessageTimestamp from './MessageTimestamp';
 import InteractivePrompt from './InteractivePrompt';
 import ThinkingMessage from './ThinkingMessage';
 import SearchTool from './SearchTool';
-import PermissionSuggestion from './PermissionSuggestion';
 import { useMessagePermissions } from '../../../hooks/usePermissions';
 import { useToolAutoExpansion } from '../../../hooks/useToolAutoExpansion';
 import { useMessageContentRenderer } from '../hooks/useMessageContentRenderer.jsx';
 import { shouldGroupMessages } from '../../../utils/messageGrouping';
-import { authenticatedFetch } from '../../../utils/api';
-import {
-  renderTodoResult,
-  renderExitPlanModeResult,
-  renderSearchResult,
-  renderInteractivePromptResult,
-  renderFileEditResult,
-  renderFileCreateResult,
-  renderWriteToolResult,
-  renderReadToolResult,
-  renderLongContent,
-} from './ToolResultRenderers';
 import {
   renderEditToolInput,
   renderWriteToolInput,
   renderTodoWriteInput,
-  renderBashToolInput,
   renderReadToolInput,
   renderExitPlanModeInput,
   renderGenericToolInput,
@@ -436,7 +417,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
       if (toolInputStr) {
         try {
           input = JSON.parse(toolInputStr);
-        } catch (e) {
+        } catch (_e) {
           input = toolInputStr;
         }
       }
@@ -501,7 +482,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                             )}
                           </span>
                         );
-                      } catch (e) {
+                      } catch (_e) {
                         return null;
                       }
                     })()}

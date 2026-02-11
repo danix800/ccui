@@ -1,5 +1,4 @@
 // Utility function for authenticated API calls
-import type { APIResponse, Project, Session, Message, User } from 'types/domain';
 
 export interface FetchOptions extends RequestInit {
   headers?: Record<string, string>;
@@ -73,16 +72,18 @@ export const api = {
   // Auth endpoints (no token required)
   auth: {
     status: (): Promise<Response> => fetch('/api/auth/status'),
-    login: (username: string, password: string): Promise<Response> => fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password }),
-    }),
-    register: (username: string, password: string): Promise<Response> => fetch('/api/auth/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password }),
-    }),
+    login: (username: string, password: string): Promise<Response> =>
+      fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      }),
+    register: (username: string, password: string): Promise<Response> =>
+      fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      }),
     user: (): Promise<Response> => authenticatedFetch('/api/auth/user'),
     logout: (): Promise<Response> => authenticatedFetch('/api/auth/logout', { method: 'POST' }),
   },
@@ -91,9 +92,10 @@ export const api = {
   // config endpoint removed - no longer needed (frontend uses window.location)
   projects: (): Promise<Response> => authenticatedFetch('/api/projects'),
   activeSessions: (): Promise<Response> => authenticatedFetch('/api/active-sessions'),
-  acknowledgeSession: (sessionId: string): Promise<Response> => authenticatedFetch(`/api/sessions/${sessionId}/acknowledge`, {
-    method: 'POST',
-  }),
+  acknowledgeSession: (sessionId: string): Promise<Response> =>
+    authenticatedFetch(`/api/sessions/${sessionId}/acknowledge`, {
+      method: 'POST',
+    }),
   sessions: (projectName: string, limit: number = 5, offset: number = 0): Promise<Response> =>
     authenticatedFetch(`/api/projects/${projectName}/sessions?limit=${limit}&offset=${offset}`),
   sessionMessages: (
@@ -130,7 +132,11 @@ export const api = {
     authenticatedFetch(`/api/projects/${projectName}/sessions/${sessionId}`, {
       method: 'DELETE',
     }),
-  updateSessionSummary: (projectName: string, sessionId: string, summary: string): Promise<Response> =>
+  updateSessionSummary: (
+    projectName: string,
+    sessionId: string,
+    summary: string
+  ): Promise<Response> =>
     authenticatedFetch(`/api/projects/${projectName}/sessions/${sessionId}/summary`, {
       method: 'PUT',
       body: JSON.stringify({ summary }),
@@ -158,7 +164,9 @@ export const api = {
       body: JSON.stringify(workspaceData),
     }),
   readFile: (projectName: string, filePath: string): Promise<Response> =>
-    authenticatedFetch(`/api/projects/${projectName}/file?filePath=${encodeURIComponent(filePath)}`),
+    authenticatedFetch(
+      `/api/projects/${projectName}/file?filePath=${encodeURIComponent(filePath)}`
+    ),
   saveFile: (projectName: string, filePath: string, content: string): Promise<Response> =>
     authenticatedFetch(`/api/projects/${projectName}/file`, {
       method: 'PUT',
@@ -196,8 +204,7 @@ export const api = {
       }),
 
     // Get available PRD templates
-    getTemplates: (): Promise<Response> =>
-      authenticatedFetch('/api/taskmaster/prd-templates'),
+    getTemplates: (): Promise<Response> => authenticatedFetch('/api/taskmaster/prd-templates'),
 
     // Apply a PRD template
     applyTemplate: (projectName: string, templateRequest: TaskMasterTemplate): Promise<Response> =>

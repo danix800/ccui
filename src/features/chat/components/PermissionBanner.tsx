@@ -1,6 +1,6 @@
 import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Permission, Session, User } from '../../../types/domain';
+import type { Session } from '../../../types/domain';
 
 /** Provider type */
 type Provider = 'claude' | 'cursor' | 'codex';
@@ -84,8 +84,8 @@ function getClaudeSettings(): {
         projectSortOrder: parsed.projectSortOrder || 'name',
       };
     }
-  } catch (error) {
-    console.error('Error loading Claude settings:', error);
+  } catch (_error) {
+    console.error('Error loading Claude settings:', _error);
   }
   return {
     allowedTools: [],
@@ -116,8 +116,8 @@ function grantClaudeToolPermission(entry: string): {
     };
     localStorage.setItem('claude-settings', JSON.stringify(updatedSettings));
     return { success: true, alreadyAllowed, updatedSettings };
-  } catch (error) {
-    console.error('Error saving Claude settings:', error);
+  } catch (_error) {
+    console.error('Error saving Claude settings:', _error);
     return { success: false };
   }
 }

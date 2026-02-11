@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import ClaudeLogo from '../ClaudeLogo';
 import CursorLogo from '../CursorLogo';
-import type { Project, Session } from '../../types/components';
+import type { Session } from '../../types/components';
 
 interface SessionSelectorProps {
   onNewSession?: () => void;

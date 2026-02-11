@@ -9,7 +9,6 @@ import {
   ArrowRight,
   ChevronUp,
   Minus,
-  Flag,
 } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import Tooltip from '../../../components/Tooltip';
@@ -94,7 +93,7 @@ const TaskCard: React.FC<TaskCardProps> = ({
   };
 
   const config = getStatusConfig(task.status);
-  const Icon = config.icon;
+  const _Icon = config.icon;
 
   const getPriorityIcon = (priority: TaskMasterPriority | undefined) => {
     switch (priority) {

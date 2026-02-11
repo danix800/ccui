@@ -138,8 +138,8 @@ export const useMcpServers = () => {
         await fetchMcpServers();
         resetMcpForm();
         setSaveStatus('success');
-      } catch (error) {
-        alert(`Error: ${(error as Error).message}`);
+      } catch (_error) {
+        alert(`Error: ${(_error as Error).message}`);
         setSaveStatus('error');
       } finally {
         setMcpLoading(false);
@@ -159,8 +159,8 @@ export const useMcpServers = () => {
           await McpServerAPI.deleteServer(serverId, scope);
           await fetchMcpServers();
           setSaveStatus('success');
-        } catch (error) {
-          alert(`Error: ${(error as Error).message}`);
+        } catch (_error) {
+          alert(`Error: ${(_error as Error).message}`);
           setSaveStatus('error');
         }
       }
@@ -176,10 +176,10 @@ export const useMcpServers = () => {
       }));
       const result = await McpServerTester.testServer(serverId, scope);
       setMcpTestResults((prev: Record<string, McpTestResult>) => ({ ...prev, [serverId]: result }));
-    } catch (error) {
+    } catch (_error) {
       setMcpTestResults((prev: Record<string, McpTestResult>) => ({
         ...prev,
-        [serverId]: McpServerTester.getDefaultTestResult((error as Error).message),
+        [serverId]: McpServerTester.getDefaultTestResult((_error as Error).message),
       }));
     }
   }, []);
@@ -192,7 +192,7 @@ export const useMcpServers = () => {
         ...prev,
         [serverId]: result,
       }));
-    } catch (error) {
+    } catch (_error) {
       setMcpServerTools((prev: Record<string, McpToolsResult>) => ({
         ...prev,
         [serverId]: McpServerTester.getDefaultToolsResult(),
@@ -248,8 +248,8 @@ export const useCursorMcp = () => {
       } else {
         console.error('Failed to fetch Cursor MCP servers');
       }
-    } catch (error) {
-      console.error('Error fetching Cursor MCP servers:', error);
+    } catch (_error) {
+      console.error('Error fetching Cursor MCP servers:', _error);
     }
   }, []);
 
@@ -324,8 +324,8 @@ export const useCodexMcp = () => {
           setCodexMcpServers(servers);
         }
       }
-    } catch (error) {
-      console.error('Error fetching Codex MCP servers:', error);
+    } catch (_error) {
+      console.error('Error fetching Codex MCP servers:', _error);
     }
   }, []);
 
@@ -351,12 +351,12 @@ export const useCodexMcp = () => {
             throw new Error(result.error || 'Failed to save Codex MCP server');
           }
         } else {
-          const error = await response.json();
-          throw new Error(error.error || 'Failed to save server');
+          const _error = await response.json();
+          throw new Error(_error.error || 'Failed to save server');
         }
-      } catch (error) {
-        console.error('Error saving Codex MCP server:', error);
-        throw error;
+      } catch (_error) {
+        console.error('Error saving Codex MCP server:', _error);
+        throw _error;
       }
     },
     [fetchCodexMcpServers]
@@ -378,12 +378,12 @@ export const useCodexMcp = () => {
             throw new Error(result.error || 'Failed to delete Codex MCP server');
           }
         } else {
-          const error = await response.json();
-          throw new Error(error.error || 'Failed to delete server');
+          const _error = await response.json();
+          throw new Error(_error.error || 'Failed to delete server');
         }
-      } catch (error) {
-        console.error('Error deleting Codex MCP server:', error);
-        throw error;
+      } catch (_error) {
+        console.error('Error deleting Codex MCP server:', _error);
+        throw _error;
       }
     },
     [fetchCodexMcpServers]
@@ -436,8 +436,8 @@ export const useCodexMcp = () => {
         await saveCodexMcpServer(codexMcpFormData);
         resetCodexMcpForm();
         setSaveStatus('success');
-      } catch (error) {
-        alert(`Error: ${(error as Error).message}`);
+      } catch (_error) {
+        alert(`Error: ${(_error as Error).message}`);
         setSaveStatus('error');
       } finally {
         setCodexMcpLoading(false);
@@ -458,8 +458,8 @@ export const useCodexMcp = () => {
         try {
           await deleteCodexMcpServer(serverName);
           setSaveStatus('success');
-        } catch (error) {
-          alert(`Error: ${(error as Error).message}`);
+        } catch (_error) {
+          alert(`Error: ${(_error as Error).message}`);
           setSaveStatus('error');
         }
       }

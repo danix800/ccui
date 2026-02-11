@@ -10,7 +10,6 @@ import {
   Copy,
 } from 'lucide-react';
 import { copyMCPConfig, getMCPConfigText } from '../utils/mcpConfigHelpers';
-import type { Project, Task, User } from '../types/components';
 
 interface SetupData {
   projectRoot: string;

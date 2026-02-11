@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, MutableRefObject } from 'react';
+import { useState, useRef, useCallback } from 'react';
 
 interface UseAudioRecorderReturn {
   isRecording: boolean;
@@ -29,15 +29,13 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
           echoCancellation: true,
           noiseSuppression: true,
           sampleRate: 16000,
-        }
+        },
       });
 
       streamRef.current = stream;
 
       // Determine supported MIME type
-      const mimeType = MediaRecorder.isTypeSupported('audio/webm')
-        ? 'audio/webm'
-        : 'audio/mp4';
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4';
 
       // Create media recorder
       const recorder = new MediaRecorder(stream, { mimeType });
@@ -57,13 +55,13 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
 
         // Clean up stream
         if (streamRef.current) {
-          streamRef.current.getTracks().forEach(track => track.stop());
+          streamRef.current.getTracks().forEach((track) => track.stop());
           streamRef.current = null;
         }
       };
 
-      recorder.onerror = (event: Event) => {
-        console.error('MediaRecorder error:', event);
+      recorder.onerror = (_event: Event) => {
+        console.error('MediaRecorder error:', _event);
         setError('Recording failed');
         setRecording(false);
       };
@@ -97,7 +95,7 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
 
     // Clean up stream if still active
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
     }
   }, []);
@@ -114,6 +112,6 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
     error,
     start,
     stop,
-    reset
+    reset,
   };
 }

@@ -1,8 +1,7 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import { ChevronLeft, ChevronRight, GripVertical } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDragHandle } from '../../../hooks/useDraggable';
-import type { User } from '../../../types/domain';
 
 interface DraggableHandleProps {
   isMobile?: boolean;

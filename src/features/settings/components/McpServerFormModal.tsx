@@ -1,7 +1,6 @@
-import { useState } from 'react';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
-import { X, Terminal, Zap, Globe, FolderOpen } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import ImportModeSelector from './ImportModeSelector';
 import TransportSpecificConfig from './TransportSpecificConfig';

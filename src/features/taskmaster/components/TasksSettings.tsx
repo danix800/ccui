@@ -1,7 +1,5 @@
-import { Zap } from 'lucide-react';
 import { useTasksSettings } from '../contexts/TasksSettingsContext';
 import { useTranslation } from 'react-i18next';
-import type { Task } from '../types';
 
 function TasksSettings() {
   const { t } = useTranslation('settings');

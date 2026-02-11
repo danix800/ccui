@@ -140,8 +140,8 @@ export function useCommandHandling(
               return bCount - aCount;
             });
             setSlashCommands(sortedCommands);
-          } catch (e) {
-            console.error('Error parsing command history:', e);
+          } catch (_e) {
+            console.error('Error parsing command history:', _e);
           }
         }
       } catch (error) {
@@ -199,12 +199,12 @@ export function useCommandHandling(
         onShowSettings,
       });
     },
-    [setChatMessages, setSessionMessages, onFileOpen, onShowSettings]
+    [onFileOpen, onShowSettings]
   );
 
   // Handle custom command execution
   const handleCustomCommand = useCallback(
-    async (result: CommandResult, args: string[]) => {
+    async (result: CommandResult, _args: string[]) => {
       const { content, hasBashCommands } = result;
 
       // Show confirmation for bash commands
@@ -277,7 +277,7 @@ export function useCommandHandling(
           handleBuiltInCommandWrapper(result);
         } else if (result.type === 'custom') {
           // Handle custom commands - inject as system message
-          await handleCustomCommand(result, args);
+          handleCustomCommand(result, args);
         }
 
         // Clear the input after successful execution
