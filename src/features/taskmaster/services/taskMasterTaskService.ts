@@ -1,5 +1,6 @@
 import { api } from '../../../utils/api';
 import type { Project } from '@/types';
+import type { TaskMasterTask as Task } from '../types';
 
 /**
  * User authentication object
@@ -7,17 +8,13 @@ import type { Project } from '@/types';
 export interface User {
   id: string;
   username: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 /**
- * TaskMaster task object
+ * Re-export TaskMasterTask from types for backward compatibility
  */
-export interface TaskMasterTask {
-  id?: string;
-  status: 'pending' | 'in-progress' | 'completed' | 'failed';
-  [key: string]: any;
-}
+export type { TaskMasterTask } from '../types';
 
 /**
  * Options for fetchTasks method
@@ -32,8 +29,8 @@ export interface FetchTasksOptions {
  * Result object returned by fetchTasks and clearTasks
  */
 export interface TasksResult {
-  tasks: TaskMasterTask[];
-  nextTask: TaskMasterTask | null;
+  tasks: Task[];
+  nextTask: Task | null;
 }
 
 /**
@@ -63,16 +60,15 @@ export class TaskMasterTaskService {
 
     const data = await response.json();
 
-    const tasks: TaskMasterTask[] = data.tasks || [];
+    const tasks: Task[] = data.tasks || [];
 
     // Find next task (pending or in-progress)
-    const nextTask = tasks.find(task =>
-      task.status === 'pending' || task.status === 'in-progress'
-    ) || null;
+    const nextTask =
+      tasks.find((task) => task.status === 'pending' || task.status === 'in-progress') || null;
 
     return {
       tasks,
-      nextTask
+      nextTask,
     };
   }
 
@@ -82,7 +78,7 @@ export class TaskMasterTaskService {
   static clearTasks(): TasksResult {
     return {
       tasks: [],
-      nextTask: null
+      nextTask: null,
     };
   }
 }

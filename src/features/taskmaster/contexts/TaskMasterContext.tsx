@@ -1,16 +1,76 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useCallback,
+  ReactNode,
+} from 'react';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useWebSocketContext } from '../../../contexts/WebSocketContext';
 import { TaskMasterProjectService } from '../services/taskMasterProjectService';
-import { TaskMasterTaskService } from '../services/taskMasterTaskService';
+import { TaskMasterTaskService, TaskMasterTask } from '../services/taskMasterTaskService';
 import { useTaskMasterWebSocket } from '../hooks/useTaskMasterWebSocket';
-import type { Project, Session, Task } from '../../../types/components';
+import type { Project, Session } from '../../../types/components';
 
-interface TaskMasterContextProps {
-  children: React.ReactNode;
+interface TaskMasterContextType {
+  // TaskMaster project state
+  projects: Project[];
+  currentProject: Project | null;
+  projectTaskMaster: ProjectTaskMaster | null;
+
+  // MCP server state
+  mcpServerStatus: MCPServerStatus | null;
+
+  // Tasks state
+  tasks: TaskMasterTask[];
+  nextTask: TaskMasterTask | null;
+
+  // Loading states
+  isLoading: boolean;
+  isLoadingTasks: boolean;
+  isLoadingMCP: boolean;
+
+  // Error state
+  error: ErrorState | null;
+
+  // Actions
+  refreshProjects: () => Promise<void> | void;
+  setCurrentProject: (project: Project | null) => Promise<void> | void;
+  refreshTasks: () => Promise<void> | void;
+  refreshMCPStatus: () => Promise<void> | void;
+  clearError: () => void;
 }
 
-const TaskMasterContext = createContext({
+interface ProjectTaskMaster {
+  hasTaskmaster?: boolean;
+  isConfigured?: boolean;
+  hasMCPServer?: boolean;
+  metadata?: {
+    taskCount?: number;
+    completed?: number;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+interface MCPServerStatus {
+  hasMCPServer?: boolean;
+  isConfigured?: boolean;
+  [key: string]: unknown;
+}
+
+interface ErrorState {
+  message: string;
+  context: string;
+  timestamp: string;
+}
+
+interface TaskMasterContextProps {
+  children: ReactNode;
+}
+
+const TaskMasterContext = createContext<TaskMasterContextType>({
   // TaskMaster project state
   projects: [],
   currentProject: null,
@@ -33,13 +93,13 @@ const TaskMasterContext = createContext({
 
   // Actions
   refreshProjects: () => {},
-  setCurrentProject: (project: any) => {},
+  setCurrentProject: (_project: Project | null) => {},
   refreshTasks: () => {},
   refreshMCPStatus: () => {},
   clearError: () => {},
 });
 
-export const useTaskMaster = () => {
+export const useTaskMaster = (): TaskMasterContextType => {
   const context = useContext(TaskMasterContext);
   if (!context) {
     throw new Error('useTaskMaster must be used within a TaskMasterProvider');
@@ -47,7 +107,7 @@ export const useTaskMaster = () => {
   return context;
 };
 
-export const TaskMasterProvider = ({ children }) => {
+export const TaskMasterProvider: React.FC<TaskMasterContextProps> = ({ children }) => {
   // Get WebSocket messages from shared context to avoid duplicate connections
   const { messages } = useWebSocketContext();
 
@@ -59,18 +119,19 @@ export const TaskMasterProvider = ({ children }) => {
   const [currentProject, setCurrentProjectState] = useState<any | null>(null);
   const [projectTaskMaster, setProjectTaskMaster] = useState<any | null>(null);
   const [mcpServerStatus, setMCPServerStatus] = useState<any | null>(null);
-  const [tasks, setTasks] = useState<any[]>([]);
-  const [nextTask, setNextTask] = useState<any | null>(null);
+  const [tasks, setTasks] = useState<TaskMasterTask[]>([]);
+  const [nextTask, setNextTask] = useState<TaskMasterTask | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isLoadingTasks, setIsLoadingTasks] = useState<boolean>(false);
   const [isLoadingMCP, setIsLoadingMCP] = useState<boolean>(false);
-  const [error, setError] = useState<any | null>(null);
+  const [error, setError] = useState<ErrorState | null>(null);
 
   // Helper to handle API errors
-  const handleError = (error, context) => {
-    console.error(`TaskMaster ${context} error:`, error);
+  const handleError = (err: Error | unknown, context: string): void => {
+    const errorMessage = err instanceof Error ? err.message : `Failed to ${context}`;
+    console.error(`TaskMaster ${context} error:`, err);
     setError({
-      message: error.message || `Failed to ${context}`,
+      message: errorMessage,
       context,
       timestamp: new Date().toISOString(),
     });
@@ -115,7 +176,7 @@ export const TaskMasterProvider = ({ children }) => {
   }, [user, token]); // Remove currentProject dependency to avoid infinite loops
 
   // Set current project and load its TaskMaster details
-  const setCurrentProject = useCallback(async (project) => {
+  const setCurrentProject = useCallback(async (project: Project | null) => {
     try {
       setCurrentProjectState(project);
 
@@ -123,11 +184,15 @@ export const TaskMasterProvider = ({ children }) => {
       setTasks(tasks);
       setNextTask(nextTask);
 
-      setProjectTaskMaster(project?.taskmaster || null);
+      setProjectTaskMaster(
+        (project as Project & { taskmaster?: ProjectTaskMaster })?.taskmaster || null
+      );
     } catch (err) {
       console.error('Error in setCurrentProject:', err);
       handleError(err, 'set current project');
-      setProjectTaskMaster(project?.taskmaster || null);
+      setProjectTaskMaster(
+        (project as Project & { taskmaster?: ProjectTaskMaster })?.taskmaster || null
+      );
     }
   }, []);
 

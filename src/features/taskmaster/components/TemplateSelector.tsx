@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { X, ArrowRight, CheckCircle } from 'lucide-react';
 import { api } from '../../../utils/api';
-import type { Project, Task } from '../../../types/domain';
+import type { Task } from '../types';
+import type { Project } from '@/types/components';
 
 interface TemplateSelectorProps {
   currentProject?: any;
@@ -9,7 +10,11 @@ interface TemplateSelectorProps {
   onTemplateApplied?: () => void;
 }
 
-const TemplateSelector: React.FC<TemplateSelectorProps> = ({  currentProject, onClose, onTemplateApplied  }: TemplateSelectorProps) => {
+const TemplateSelector: React.FC<TemplateSelectorProps> = ({
+  currentProject,
+  onClose,
+  onTemplateApplied,
+}: TemplateSelectorProps) => {
   const [templates, setTemplates] = useState<any[]>([]);
   const [selectedTemplate, setSelectedTemplate] = useState<any | null>(null);
   const [customizations, setCustomizations] = useState<Record<string, any>>({});
@@ -40,10 +45,10 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({  currentProject, on
     setSelectedTemplate(template);
     // Find placeholders in template content
     const placeholders = template.content.match(/\[([^\]]+)\]/g) || [];
-    const uniquePlaceholders = [...new Set(placeholders.map(p => p.slice(1, -1)))];
+    const uniquePlaceholders = [...new Set(placeholders.map((p) => p.slice(1, -1)))];
 
     const initialCustomizations = {};
-    uniquePlaceholders.forEach(placeholder => {
+    uniquePlaceholders.forEach((placeholder) => {
       initialCustomizations[placeholder] = '';
     });
 
@@ -60,7 +65,7 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({  currentProject, on
       const applyResponse = await api.taskmaster.applyTemplate(currentProject.name, {
         templateId: selectedTemplate.id,
         fileName,
-        customizations
+        customizations,
       });
 
       if (!applyResponse.ok) {
@@ -71,7 +76,7 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({  currentProject, on
       // Parse PRD to generate tasks
       const parseResponse = await api.taskmaster.parsePRD(currentProject.name, {
         fileName,
-        numTasks: 10
+        numTasks: 10,
       });
 
       if (!parseResponse.ok) {
@@ -83,7 +88,6 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({  currentProject, on
       setTimeout(() => {
         onTemplateApplied();
       }, 2000);
-
     } catch (error) {
       console.error('Error applying template:', error);
       alert(`Error: ${error.message}`);
@@ -109,9 +113,11 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({  currentProject, on
       <div className="bg-white dark:bg-gray-800 rounded-lg p-6 w-full max-w-2xl max-h-[80vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-            {step === 'select' ? 'Select PRD Template' :
-             step === 'customize' ? 'Customize Template' :
-             'Generating Tasks'}
+            {step === 'select'
+              ? 'Select PRD Template'
+              : step === 'customize'
+                ? 'Customize Template'
+                : 'Generating Tasks'}
           </h3>
           <button
             onClick={onClose}
@@ -132,7 +138,9 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({  currentProject, on
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
                     <h4 className="font-medium text-gray-900 dark:text-white">{template.name}</h4>
-                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{template.description}</p>
+                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                      {template.description}
+                    </p>
                     <span className="inline-block text-xs bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 px-2 py-1 rounded mt-2">
                       {template.category}
                     </span>
@@ -168,12 +176,14 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({  currentProject, on
                   {Object.entries(customizations).map(([key, value]) => (
                     <div key={key}>
                       <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">
-                        {key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase())}
+                        {key.replace(/([A-Z])/g, ' $1').replace(/^./, (str) => str.toUpperCase())}
                       </label>
                       <input
                         type="text"
                         value={value}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCustomizations(prev => ({ ...prev, [key]: e.target.value }))}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                          setCustomizations((prev) => ({ ...prev, [key]: e.target.value }))
+                        }
                         className="w-full p-2 border border-gray-300 dark:border-gray-600 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
                         placeholder={`Enter ${key.toLowerCase()}`}
                       />

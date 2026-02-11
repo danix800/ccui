@@ -1,15 +1,20 @@
 import React from 'react';
 import { Terminal, X } from 'lucide-react';
 import Shell from '../../../components/Shell';
-import type { Project, Session, Task } from '../../../types/domain';
+import type { Task } from '../types';
+import type { Project, Session } from '@/types/components';
 
 interface TaskMasterCLIModalProps {
-  currentProject?: any;
-  setShowCLI?: any;
+  currentProject?: Project;
+  setShowCLI?: (show: boolean) => void;
   showCLI?: boolean;
 }
 
-export const TaskMasterCLIModal: React.FC<TaskMasterCLIModalProps> = ({  showCLI, setShowCLI, currentProject  }: TaskMasterCLIModalProps) => {
+export const TaskMasterCLIModal: React.FC<TaskMasterCLIModalProps> = ({
+  showCLI,
+  setShowCLI,
+  currentProject,
+}: TaskMasterCLIModalProps) => {
   if (!showCLI) return null;
 
   return (
@@ -22,8 +27,12 @@ export const TaskMasterCLIModal: React.FC<TaskMasterCLIModalProps> = ({  showCLI
               <Terminal className="w-4 h-4 text-blue-600 dark:text-blue-400" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">TaskMaster Setup</h2>
-              <p className="text-sm text-gray-500 dark:text-gray-400">Interactive CLI for {currentProject?.displayName}</p>
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+                TaskMaster Setup
+              </h2>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                Interactive CLI for {currentProject?.displayName}
+              </p>
             </div>
           </div>
           <button
@@ -40,7 +49,6 @@ export const TaskMasterCLIModal: React.FC<TaskMasterCLIModalProps> = ({  showCLI
             <Shell
               selectedProject={currentProject}
               selectedSession={null}
-              isActive={true}
               initialCommand="npx task-master init"
               isPlainShell={true}
             />

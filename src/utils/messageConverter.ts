@@ -172,11 +172,13 @@ function processUserMessage(msg: RawMessage): ConvertedMessage | null {
         textParts.push(decodeHtmlEntities(part.text));
       } else if (part.type === 'image' && part.source?.type === 'base64') {
         // Handle base64 image content blocks
-        imageParts.push({
-          type: 'base64',
-          mediaType: part.source.media_type,
-          data: part.source.data,
-        });
+        if (part.source.media_type && part.source.data) {
+          imageParts.push({
+            type: 'base64',
+            mediaType: part.source.media_type,
+            data: part.source.data,
+          });
+        }
       }
       // Skip tool_result parts - they're handled in the first pass
     }

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { api } from '../../../utils/api';
-import type { Provider, Task } from '../../../types/domain';
+import type { Provider, Task } from '../types';
 
 interface TasksSettingsContextProps {
   children: React.ReactNode;
@@ -13,7 +13,7 @@ const TasksSettingsContext = createContext({
   isTaskMasterInstalled: null,
   isTaskMasterReady: null,
   installationStatus: null,
-  isCheckingInstallation: true
+  isCheckingInstallation: true,
 });
 
 export const useTasksSettings = () => {
@@ -30,7 +30,7 @@ export const TasksSettingsProvider = ({ children }) => {
     const saved = localStorage.getItem('tasks-enabled');
     return saved !== null ? JSON.parse(saved) : true; // Default to true
   });
-  
+
   const [isTaskMasterInstalled, setIsTaskMasterInstalled] = useState<any | null>(null);
   const [isTaskMasterReady, setIsTaskMasterReady] = useState<any | null>(null);
   const [installationStatus, setInstallationStatus] = useState<any | null>(null);
@@ -51,7 +51,7 @@ export const TasksSettingsProvider = ({ children }) => {
           setInstallationStatus(data);
           setIsTaskMasterInstalled(data.installation?.isInstalled || false);
           setIsTaskMasterReady(data.isReady || false);
-          
+
           // If TaskMaster is not installed and user hasn't explicitly enabled tasks,
           // disable tasks automatically
           const userEnabledTasks = localStorage.getItem('tasks-enabled');
@@ -77,7 +77,7 @@ export const TasksSettingsProvider = ({ children }) => {
   }, []);
 
   const toggleTasksEnabled = () => {
-    setTasksEnabled(prev => !prev);
+    setTasksEnabled((prev) => !prev);
   };
 
   const contextValue = {
@@ -87,13 +87,11 @@ export const TasksSettingsProvider = ({ children }) => {
     isTaskMasterInstalled,
     isTaskMasterReady,
     installationStatus,
-    isCheckingInstallation
+    isCheckingInstallation,
   };
 
   return (
-    <TasksSettingsContext.Provider value={contextValue}>
-      {children}
-    </TasksSettingsContext.Provider>
+    <TasksSettingsContext.Provider value={contextValue}>{children}</TasksSettingsContext.Provider>
   );
 };
 

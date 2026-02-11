@@ -1,6 +1,6 @@
 /**
  * Core Domain Types for Claude Code UI
- * 
+ *
  * This file defines the key data structures used across the application:
  * - Session: Claude Code session management
  * - Project: Project/workspace data
@@ -23,7 +23,7 @@ export enum SessionStatus {
   PAUSED = 'paused',
   COMPLETED = 'completed',
   FAILED = 'failed',
-  CANCELLED = 'cancelled'
+  CANCELLED = 'cancelled',
 }
 
 /**
@@ -33,7 +33,7 @@ export enum MessageStatus {
   PENDING = 'pending',
   PROCESSING = 'processing',
   HANDLED = 'handled',
-  DISMISSED = 'dismissed'
+  DISMISSED = 'dismissed',
 }
 
 /**
@@ -42,7 +42,7 @@ export enum MessageStatus {
 export enum MessageRole {
   USER = 'user',
   ASSISTANT = 'assistant',
-  SYSTEM = 'system'
+  SYSTEM = 'system',
 }
 
 /**
@@ -52,7 +52,7 @@ export enum Priority {
   LOW = 'low',
   NORMAL = 'normal',
   HIGH = 'high',
-  URGENT = 'urgent'
+  URGENT = 'urgent',
 }
 
 /**
@@ -63,7 +63,7 @@ export enum TaskStatus {
   IN_PROGRESS = 'in_progress',
   COMPLETED = 'completed',
   FAILED = 'failed',
-  CANCELLED = 'cancelled'
+  CANCELLED = 'cancelled',
 }
 
 /**
@@ -73,7 +73,7 @@ export enum IndexStatus {
   PENDING = 'pending',
   INDEXING = 'indexing',
   COMPLETED = 'completed',
-  FAILED = 'failed'
+  FAILED = 'failed',
 }
 
 /**
@@ -85,7 +85,7 @@ export enum MasterMessageType {
   TASK_COMPLETED = 'task_completed',
   STATUS_UPDATE = 'status_update',
   ERROR_REPORT = 'error_report',
-  REQUEST = 'request'
+  REQUEST = 'request',
 }
 
 /**
@@ -94,7 +94,7 @@ export enum MasterMessageType {
 export enum PermissionMode {
   STRICT = 'strict',
   NORMAL = 'normal',
-  BYPASS_ALL = 'bypass_all'
+  BYPASS_ALL = 'bypass_all',
 }
 
 // ============================================================================
@@ -187,6 +187,15 @@ export interface ContentBlock {
   id?: string;
   name?: string;
   input?: Record<string, any>;
+  /** Error flag for tool_result blocks */
+  is_error?: boolean;
+  /** Image source for image blocks */
+  source?: {
+    type?: string;
+    media_type?: string;
+    data?: string;
+    [key: string]: unknown;
+  };
 }
 
 /**
@@ -563,4 +572,3 @@ export interface AsyncState<T> {
   loading: boolean;
   error: Error | null;
 }
-

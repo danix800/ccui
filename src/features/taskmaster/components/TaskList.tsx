@@ -1,12 +1,34 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Filter, ArrowUpDown, ArrowUp, ArrowDown, List, Grid, ChevronDown, Columns, Plus, HelpCircle, FileText } from 'lucide-react';
+import {
+  Search,
+  Filter,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  List,
+  Grid,
+  ChevronDown,
+  Columns,
+  Plus,
+  HelpCircle,
+  FileText,
+} from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import TaskCard from './TaskCard';
 import CreateTaskModal from './CreateTaskModal';
 import { useTaskMaster } from '../contexts/TaskMasterContext';
 import { api } from '../../../utils/api';
 import { useTaskFiltering } from '../hooks/useTaskOperations';
-import type { Project, Task } from '../../../types/domain';
+import type {
+  Task,
+  TaskMasterTaskStatus,
+  TaskMasterPriority,
+  SortField,
+  SortOrder,
+  ViewMode,
+  PRDFile,
+} from '../types';
+import type { Project } from '@/types/components';
 import {
   TaskMasterNotConfigured,
   TaskMasterGettingStarted,
@@ -16,18 +38,18 @@ import {
 
 interface TaskListProps {
   className?: string;
-  currentProject?: any;
-  defaultView?: any;
-  existingPRDs?: any[];
+  currentProject?: Project;
+  defaultView?: ViewMode;
+  existingPRDs?: PRDFile[];
   onRefreshPRDs?: () => void;
-  onShowPRDEditor?: () => void;
-  onTaskClick?: () => void;
+  onShowPRDEditor?: (prd?: { name: string; content: string; isExisting?: boolean }) => void;
+  onTaskClick?: (task: Task) => void;
   onTaskCreated?: () => void;
   showParentTasks?: boolean;
   tasks?: Task[];
 }
 
-const TaskList: React.FC<TaskListProps> = ({ 
+const TaskList: React.FC<TaskListProps> = ({
   tasks = [],
   onTaskClick,
   className = '',
@@ -37,8 +59,8 @@ const TaskList: React.FC<TaskListProps> = ({
   onTaskCreated,
   onShowPRDEditor,
   existingPRDs = [],
-  onRefreshPRDs
- }: TaskListProps) => {
+  onRefreshPRDs,
+}: TaskListProps) => {
   const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
   const [showCLI, setShowCLI] = useState<boolean>(false);
   const [showHelpGuide, setShowHelpGuide] = useState<boolean>(false);
@@ -69,12 +91,12 @@ const TaskList: React.FC<TaskListProps> = ({
     kanbanColumns,
     handleSortChange,
     clearFilters,
-  } = useTaskFiltering(tasks, defaultView);
+  } = useTaskFiltering(tasks as Task[], defaultView);
 
   // Close PRD dropdown when clicking outside
   useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (showPRDDropdown && !event.target.closest('.relative')) {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (showPRDDropdown && !(event.target as HTMLElement).closest('.relative')) {
         setShowPRDDropdown(false);
       }
     };
@@ -83,15 +105,26 @@ const TaskList: React.FC<TaskListProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [showPRDDropdown]);
 
-  const getSortIcon = (field) => {
+  const getSortIcon = (field: SortField) => {
     if (sortBy !== field) return <ArrowUpDown className="w-4 h-4" />;
-    return sortOrder === 'asc' ? <ArrowUp className="w-4 h-4" /> : <ArrowDown className="w-4 h-4" />;
+    return sortOrder === 'asc' ? (
+      <ArrowUp className="w-4 h-4" />
+    ) : (
+      <ArrowDown className="w-4 h-4" />
+    );
   };
 
   // Check if TaskMaster is configured
-  const hasTaskMasterDirectory = currentProject?.taskMasterConfigured ||
-    currentProject?.taskmaster?.hasTaskmaster ||
-    projectTaskMaster?.hasTaskmaster;
+  const hasTaskMasterDirectory =
+    (
+      currentProject as Project & {
+        taskMasterConfigured?: boolean;
+        taskmaster?: { hasTaskmaster?: boolean };
+      }
+    )?.taskMasterConfigured ||
+    (currentProject as Project & { taskmaster?: { hasTaskmaster?: boolean } })?.taskmaster
+      ?.hasTaskmaster ||
+    (projectTaskMaster as { hasTaskmaster?: boolean })?.hasTaskmaster;
 
   // Empty state handling
   if (tasks.length === 0) {
@@ -120,7 +153,7 @@ const TaskList: React.FC<TaskListProps> = ({
           }}
           currentProject={currentProject}
           isComplete={isTaskMasterComplete}
-          onProcessComplete={(exitCode) => {
+          onProcessComplete={(exitCode: number) => {
             setIsTaskMasterComplete(exitCode === 0);
           }}
           refreshProjects={refreshProjects}
@@ -200,7 +233,9 @@ const TaskList: React.FC<TaskListProps> = ({
           >
             <Filter className="w-4 h-4" />
             <span className="hidden sm:inline">Filters</span>
-            <ChevronDown className={cn('w-4 h-4 transition-transform', showFilters && 'rotate-180')} />
+            <ChevronDown
+              className={cn('w-4 h-4 transition-transform', showFilters && 'rotate-180')}
+            />
           </button>
 
           {/* Action Buttons */}
@@ -229,7 +264,12 @@ const TaskList: React.FC<TaskListProps> = ({
                       <span className="px-1.5 py-0.5 text-xs bg-purple-500 rounded-full min-w-[1.25rem] text-center">
                         {existingPRDs.length}
                       </span>
-                      <ChevronDown className={cn('w-3 h-3 transition-transform hidden sm:block', showPRDDropdown && 'rotate-180')} />
+                      <ChevronDown
+                        className={cn(
+                          'w-3 h-3 transition-transform hidden sm:block',
+                          showPRDDropdown && 'rotate-180'
+                        )}
+                      />
                     </button>
 
                     {showPRDDropdown && (
@@ -246,19 +286,23 @@ const TaskList: React.FC<TaskListProps> = ({
                             Create New PRD
                           </button>
                           <div className="border-t border-gray-200 dark:border-gray-700 my-1"></div>
-                          <div className="text-xs text-gray-500 dark:text-gray-400 px-3 py-1 font-medium">Existing PRDs:</div>
+                          <div className="text-xs text-gray-500 dark:text-gray-400 px-3 py-1 font-medium">
+                            Existing PRDs:
+                          </div>
                           {existingPRDs.map((prd) => (
                             <button
                               key={prd.name}
                               onClick={async () => {
                                 try {
-                                  const response = await api.get(`/taskmaster/prd/${encodeURIComponent(currentProject.name)}/${encodeURIComponent(prd.name)}`);
+                                  const response = await api.get(
+                                    `/taskmaster/prd/${encodeURIComponent(currentProject.name)}/${encodeURIComponent(prd.name)}`
+                                  );
                                   if (response.ok) {
                                     const prdData = await response.json();
                                     onShowPRDEditor?.({
                                       name: prd.name,
                                       content: prdData.content,
-                                      isExisting: true
+                                      isExisting: true,
                                     });
                                     setShowPRDDropdown(false);
                                   }
@@ -316,11 +360,13 @@ const TaskList: React.FC<TaskListProps> = ({
               </label>
               <select
                 value={statusFilter}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setStatusFilter(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+                  setStatusFilter(e.target.value as TaskMasterTaskStatus | 'all')
+                }
                 className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
               >
                 <option value="all">All Statuses</option>
-                {statuses.map(status => (
+                {statuses.map((status) => (
                   <option key={status} value={status}>
                     {status.charAt(0).toUpperCase() + status.slice(1).replace('-', ' ')}
                   </option>
@@ -335,11 +381,13 @@ const TaskList: React.FC<TaskListProps> = ({
               </label>
               <select
                 value={priorityFilter}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPriorityFilter(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+                  setPriorityFilter(e.target.value as TaskMasterPriority | 'all')
+                }
                 className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
               >
                 <option value="all">All Priorities</option>
-                {priorities.map(priority => (
+                {priorities.map((priority) => (
                   <option key={priority} value={priority}>
                     {priority.charAt(0).toUpperCase() + priority.slice(1)}
                   </option>
@@ -354,10 +402,10 @@ const TaskList: React.FC<TaskListProps> = ({
               </label>
               <select
                 value={`${sortBy}-${sortOrder}`}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
                   const [field, order] = e.target.value.split('-');
-                  setSortBy(field);
-                  setSortOrder(order);
+                  setSortBy(field as SortField);
+                  setSortOrder(order as SortOrder);
                 }}
                 className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
               >
@@ -436,17 +484,26 @@ const TaskList: React.FC<TaskListProps> = ({
         </div>
       ) : viewMode === 'kanban' ? (
         /* Kanban Board Layout */
-        <div className={cn(
-          "grid gap-6",
-          kanbanColumns.length === 1 && "grid-cols-1 max-w-md mx-auto",
-          kanbanColumns.length === 2 && "grid-cols-1 md:grid-cols-2",
-          kanbanColumns.length === 3 && "grid-cols-1 md:grid-cols-2 lg:grid-cols-3",
-          kanbanColumns.length === 4 && "grid-cols-1 md:grid-cols-2 lg:grid-cols-4",
-          kanbanColumns.length === 5 && "grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5",
-          kanbanColumns.length >= 6 && "grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
-        )}>
+        <div
+          className={cn(
+            'grid gap-6',
+            kanbanColumns.length === 1 && 'grid-cols-1 max-w-md mx-auto',
+            kanbanColumns.length === 2 && 'grid-cols-1 md:grid-cols-2',
+            kanbanColumns.length === 3 && 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3',
+            kanbanColumns.length === 4 && 'grid-cols-1 md:grid-cols-2 lg:grid-cols-4',
+            kanbanColumns.length === 5 &&
+              'grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5',
+            kanbanColumns.length >= 6 && 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6'
+          )}
+        >
           {kanbanColumns.map((column) => (
-            <div key={column.id} className={cn('rounded-xl border shadow-sm transition-shadow hover:shadow-md', column.color)}>
+            <div
+              key={column.id}
+              className={cn(
+                'rounded-xl border shadow-sm transition-shadow hover:shadow-md',
+                column.color
+              )}
+            >
               {/* Column Header */}
               <div className={cn('px-4 py-3 rounded-t-xl border-b', column.headerColor)}>
                 <div className="flex items-center justify-between">
@@ -464,17 +521,25 @@ const TaskList: React.FC<TaskListProps> = ({
                     <div className="w-8 h-8 mx-auto mb-2 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
                       <div className="w-3 h-3 rounded-full bg-gray-300 dark:bg-gray-600"></div>
                     </div>
-                    <div className="text-xs font-medium text-gray-500 dark:text-gray-400">No tasks yet</div>
+                    <div className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                      No tasks yet
+                    </div>
                     <div className="text-xs text-gray-400 dark:text-gray-500 mt-1">
-                      {column.status === 'pending' ? 'Tasks will appear here' :
-                        column.status === 'in-progress' ? 'Move tasks here when started' :
-                          column.status === 'done' ? 'Completed tasks appear here' :
-                            'Tasks with this status will appear here'}
+                      {column.status === 'pending'
+                        ? 'Tasks will appear here'
+                        : column.status === 'in-progress'
+                          ? 'Move tasks here when started'
+                          : column.status === 'done'
+                            ? 'Completed tasks appear here'
+                            : 'Tasks with this status will appear here'}
                     </div>
                   </div>
                 ) : (
                   column.tasks.map((task) => (
-                    <div key={task.id} className="transform transition-transform hover:scale-[1.02]">
+                    <div
+                      key={task.id}
+                      className="transform transition-transform hover:scale-[1.02]"
+                    >
                       <TaskCard
                         task={task}
                         onClick={() => onTaskClick?.(task)}
@@ -489,12 +554,12 @@ const TaskList: React.FC<TaskListProps> = ({
           ))}
         </div>
       ) : (
-        <div className={cn(
-          'gap-4',
-          viewMode === 'grid'
-            ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
-            : 'space-y-4'
-        )}>
+        <div
+          className={cn(
+            'gap-4',
+            viewMode === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3' : 'space-y-4'
+          )}
+        >
           {filteredAndSortedTasks.map((task) => (
             <TaskCard
               key={task.id}

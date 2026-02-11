@@ -6,29 +6,37 @@ import TaskHeader from '../../../components/task/TaskHeader';
 import TaskMetadata from '../../../components/task/TaskMetadata';
 import TaskContent from '../../../components/task/TaskContent';
 import SubtaskList from '../../../components/task/SubtaskList';
-import type { Project, Task } from '../../../types/domain';
+import type { Task, TaskMasterTaskStatus } from '../types';
+import type { Project } from '@/types/components';
+
+interface EditedTask {
+  title?: string;
+  description?: string;
+  details?: string;
+  [key: string]: unknown;
+}
 
 interface TaskDetailProps {
   className?: string;
   isOpen?: boolean;
   onClose?: () => void;
-  onEdit?: () => void;
-  onStatusChange?: () => void;
-  onTaskClick?: () => void;
+  onEdit?: (task: EditedTask) => void;
+  onStatusChange?: (taskId: string | number, newStatus: TaskMasterTaskStatus) => void;
+  onTaskClick?: ((taskId: string | number) => void) | null;
   task?: Task;
 }
 
-const TaskDetail: React.FC<TaskDetailProps> = ({ 
+const TaskDetail: React.FC<TaskDetailProps> = ({
   task,
   onClose,
   onEdit,
   onStatusChange,
   onTaskClick,
   isOpen = true,
-  className = ''
- }: TaskDetailProps) => {
+  className = '',
+}: TaskDetailProps) => {
   const [editMode, setEditMode] = useState<boolean>(false);
-  const [editedTask, setEditedTask] = useState<any>(task || {});
+  const [editedTask, setEditedTask] = useState<EditedTask>(task || {});
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const { currentProject, refreshTasks } = useTaskMaster();
 
@@ -36,18 +44,22 @@ const TaskDetail: React.FC<TaskDetailProps> = ({
 
   const handleSave = async (): Promise<void> => {
     if (!currentProject) return;
-    
+
     setIsSaving(true);
     try {
       // Only include changed fields
-      const updates = {};
+      const updates: Record<string, string | undefined> = {};
       if (editedTask.title !== task.title) updates.title = editedTask.title;
       if (editedTask.description !== task.description) updates.description = editedTask.description;
       if (editedTask.details !== task.details) updates.details = editedTask.details;
-      
+
       if (Object.keys(updates).length > 0) {
-        const response = await api.taskmaster.updateTask(currentProject.name, task.id, updates);
-        
+        const response = await api.taskmaster.updateTask(
+          currentProject.name,
+          String(task.id),
+          updates
+        );
+
         if (response.ok) {
           // Refresh tasks to get updated data
           refreshTasks?.();
@@ -69,11 +81,13 @@ const TaskDetail: React.FC<TaskDetailProps> = ({
     }
   };
 
-  const handleStatusChange = async (newStatus) => {
+  const handleStatusChange = async (newStatus: TaskMasterTaskStatus): Promise<void> => {
     if (!currentProject) return;
 
     try {
-      const response = await api.taskmaster.updateTask(currentProject.name, task.id, { status: newStatus });
+      const response = await api.taskmaster.updateTask(currentProject.name, String(task.id), {
+        status: newStatus,
+      });
 
       if (response.ok) {
         refreshTasks?.();
@@ -105,11 +119,13 @@ const TaskDetail: React.FC<TaskDetailProps> = ({
 
   return (
     <div className="modal-backdrop fixed inset-0 flex items-center justify-center z-[100] md:p-4 bg-black/50">
-      <div className={cn(
-        'bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 md:rounded-lg shadow-xl',
-        'w-full md:max-w-4xl h-full md:h-[90vh] flex flex-col',
-        className
-      )}>
+      <div
+        className={cn(
+          'bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 md:rounded-lg shadow-xl',
+          'w-full md:max-w-4xl h-full md:h-[90vh] flex flex-col',
+          className
+        )}
+      >
         {/* Header */}
         <TaskHeader
           task={task}
@@ -141,9 +157,7 @@ const TaskDetail: React.FC<TaskDetailProps> = ({
 
         {/* Footer */}
         <div className="flex items-center justify-between p-4 md:p-6 border-t border-gray-200 dark:border-gray-700 flex-shrink-0">
-          <div className="text-sm text-gray-500 dark:text-gray-400">
-            Task ID: {task.id}
-          </div>
+          <div className="text-sm text-gray-500 dark:text-gray-400">Task ID: {task.id}</div>
 
           <div className="flex items-center gap-2">
             <button

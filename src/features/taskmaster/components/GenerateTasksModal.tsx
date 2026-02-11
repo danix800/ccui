@@ -1,6 +1,6 @@
 import React from 'react';
 import { X, Sparkles } from 'lucide-react';
-import type { Task } from '../../../types/domain';
+import type { Task } from '../types';
 
 interface GenerateTasksModalProps {
   fileName?: any;
@@ -8,7 +8,11 @@ interface GenerateTasksModalProps {
   show?: boolean;
 }
 
-const GenerateTasksModal: React.FC<GenerateTasksModalProps> = ({  show, onClose, fileName  }: GenerateTasksModalProps) => {
+const GenerateTasksModal: React.FC<GenerateTasksModalProps> = ({
+  show,
+  onClose,
+  fileName,
+}: GenerateTasksModalProps) => {
   if (!show) return null;
 
   return (
@@ -20,7 +24,9 @@ const GenerateTasksModal: React.FC<GenerateTasksModalProps> = ({  show, onClose,
             <div className="w-8 h-8 bg-purple-100 dark:bg-purple-900/50 rounded-lg flex items-center justify-center">
               <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
             </div>
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Generate Tasks from PRD</h3>
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+              Generate Tasks from PRD
+            </h3>
           </div>
           <button
             onClick={onClose}
@@ -44,18 +50,27 @@ const GenerateTasksModal: React.FC<GenerateTasksModalProps> = ({  show, onClose,
                 </h4>
                 <p className="text-sm text-purple-800 dark:text-purple-200 mb-3">
                   You can simply ask Claude Code in the chat to parse your PRD and generate tasks.
-                  The AI assistant will automatically save your PRD and create detailed tasks with implementation details.
+                  The AI assistant will automatically save your PRD and create detailed tasks with
+                  implementation details.
                 </p>
 
                 <div className="bg-white dark:bg-gray-800 rounded border border-purple-200 dark:border-purple-700 p-3 mb-3">
-                  <p className="text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">💬 Example:</p>
+                  <p className="text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">
+                    💬 Example:
+                  </p>
                   <p className="text-xs text-gray-900 dark:text-white font-mono">
-                    "I've just initialized a new project with Claude Task Master. I have a PRD at .taskmaster/docs/{fileName.endsWith('.txt') || fileName.endsWith('.md') ? fileName : `${fileName}.txt`}. Can you help me parse it and set up the initial tasks?"
+                    "I've just initialized a new project with Claude Task Master. I have a PRD at
+                    .taskmaster/docs/
+                    {fileName.endsWith('.txt') || fileName.endsWith('.md')
+                      ? fileName
+                      : `${fileName}.txt`}
+                    . Can you help me parse it and set up the initial tasks?"
                   </p>
                 </div>
 
                 <p className="text-xs text-purple-700 dark:text-purple-300">
-                  <strong>This will:</strong> Save your PRD, analyze its content, and generate structured tasks with subtasks, dependencies, and implementation details.
+                  <strong>This will:</strong> Save your PRD, analyze its content, and generate
+                  structured tasks with subtasks, dependencies, and implementation details.
                 </p>
               </div>
             </div>

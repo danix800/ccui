@@ -9,7 +9,8 @@ import { NextTaskBannerContent } from '../../../components/NextTaskBannerContent
 import { TaskCompletionBanner } from './TaskCompletionBanner';
 import { TaskMasterCLIModal } from './TaskMasterCLIModal';
 import { useNextTaskBanner } from '../hooks/useNextTaskBanner';
-import type { Project, Task } from '../../../types/domain';
+import type { Task } from '../types';
+import type { Project } from '@/types/components';
 
 interface NextTaskBannerProps {
   className?: string;
@@ -17,8 +18,20 @@ interface NextTaskBannerProps {
   onStartTask?: () => void;
 }
 
-const NextTaskBanner: React.FC<NextTaskBannerProps> = ({  onShowAllTasks, onStartTask, className = ''  }: NextTaskBannerProps) => {
-  const { nextTask, tasks, currentProject, isLoadingTasks, projectTaskMaster, refreshTasks, refreshProjects } = useTaskMaster();
+const NextTaskBanner: React.FC<NextTaskBannerProps> = ({
+  onShowAllTasks,
+  onStartTask,
+  className = '',
+}: NextTaskBannerProps) => {
+  const {
+    nextTask,
+    tasks,
+    currentProject,
+    isLoadingTasks,
+    projectTaskMaster,
+    refreshTasks,
+    refreshProjects,
+  } = useTaskMaster();
   const {
     showDetails,
     setShowDetails,
@@ -35,7 +48,7 @@ const NextTaskBanner: React.FC<NextTaskBannerProps> = ({  onShowAllTasks, onStar
     isLoading,
     handleInitializeTaskMaster,
     handleCreateManualTask,
-    handleParsePRD
+    handleParsePRD,
   } = useNextTaskBanner(currentProject, refreshProjects, refreshTasks);
 
   // Don't show if no project or still loading
@@ -73,11 +86,7 @@ const NextTaskBanner: React.FC<NextTaskBannerProps> = ({  onShowAllTasks, onStar
   } else if (tasks && tasks.length > 0) {
     // Show completion message only if there are tasks and all are done
     bannerContent = (
-      <TaskCompletionBanner
-        className={className}
-        tasks={tasks}
-        onShowAllTasks={onShowAllTasks}
-      />
+      <TaskCompletionBanner className={className} tasks={tasks} onShowAllTasks={onShowAllTasks} />
     );
   } else {
     // TaskMaster is configured but no tasks exist - don't show anything in chat

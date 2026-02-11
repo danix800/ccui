@@ -1,7 +1,7 @@
 import React from 'react';
 import { X, Save, Download, Maximize2, Minimize2, Eye, FileText, Sparkles } from 'lucide-react';
 import { cn } from '../../../lib/utils';
-import type { Task } from '../../../types/domain';
+import type { Task } from '../types';
 
 interface PRDEditorHeaderProps {
   content?: any;
@@ -24,7 +24,7 @@ interface PRDEditorHeaderProps {
   wordWrap?: any;
 }
 
-const PRDEditorHeader: React.FC<PRDEditorHeaderProps> = ({ 
+const PRDEditorHeader: React.FC<PRDEditorHeaderProps> = ({
   fileName,
   setFileName,
   isNewFile,
@@ -42,8 +42,8 @@ const PRDEditorHeader: React.FC<PRDEditorHeaderProps> = ({
   saveSuccess,
   isFullscreen,
   toggleFullscreen,
-  onClose
- }: PRDEditorHeaderProps) => {
+  onClose,
+}: PRDEditorHeaderProps) => {
   return (
     <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700 flex-shrink-0 min-w-0">
       <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -68,15 +68,24 @@ const PRDEditorHeader: React.FC<PRDEditorHeaderProps> = ({
                   placeholder="Enter PRD filename"
                   maxLength={100}
                 />
-                <span className="text-sm sm:text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap ml-1">.txt</span>
+                <span className="text-sm sm:text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap ml-1">
+                  .txt
+                </span>
               </div>
               <button
-                onClick={() => document.querySelector('input[placeholder="Enter PRD filename"]')?.focus()}
+                onClick={() =>
+                  document.querySelector('input[placeholder="Enter PRD filename"]')?.focus()
+                }
                 className="p-1 text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 transition-colors"
                 title="Click to edit filename"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+                  />
                 </svg>
               </button>
             </div>
@@ -166,15 +175,23 @@ const PRDEditorHeader: React.FC<PRDEditorHeaderProps> = ({
           className={cn(
             'px-3 py-2 text-white rounded-md disabled:opacity-50 flex items-center gap-2 transition-colors',
             'min-h-[44px] md:min-h-0',
-            saveSuccess
-              ? 'bg-green-600 hover:bg-green-700'
-              : 'bg-purple-600 hover:bg-purple-700'
+            saveSuccess ? 'bg-green-600 hover:bg-green-700' : 'bg-purple-600 hover:bg-purple-700'
           )}
         >
           {saveSuccess ? (
             <>
-              <svg className="w-5 h-5 md:w-4 md:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              <svg
+                className="w-5 h-5 md:w-4 md:h-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M5 13l4 4L19 7"
+                />
               </svg>
               <span className="hidden sm:inline">Saved!</span>
             </>

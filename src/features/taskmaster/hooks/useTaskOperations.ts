@@ -84,7 +84,7 @@ export type SortOrder = 'asc' | 'desc';
 /**
  * View mode for tasks display
  */
-export type ViewMode = 'kanban' | 'list' | 'table' | 'calendar';
+export type ViewMode = 'kanban' | 'list' | 'table' | 'calendar' | 'grid';
 
 /**
  * Setup wizard data

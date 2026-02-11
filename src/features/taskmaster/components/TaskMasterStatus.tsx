@@ -1,17 +1,12 @@
 import React from 'react';
 import { useTaskMaster } from '../contexts/TaskMasterContext';
 import TaskIndicator from './TaskIndicator';
-import type { Project, Task } from '../../../types/domain';
+import type { Task } from '../types';
+import type { Project } from '@/types/components';
 
 const TaskMasterStatus = () => {
-  const { 
-    currentProject, 
-    projectTaskMaster, 
-    mcpServerStatus,
-    isLoading,
-    isLoadingMCP,
-    error 
-  } = useTaskMaster();
+  const { currentProject, projectTaskMaster, mcpServerStatus, isLoading, isLoadingMCP, error } =
+    useTaskMaster();
 
   if (isLoading || isLoadingMCP) {
     return (
@@ -33,7 +28,7 @@ const TaskMasterStatus = () => {
 
   // Show MCP server status
   const mcpConfigured = mcpServerStatus?.hasMCPServer && mcpServerStatus?.isConfigured;
-  
+
   // Show project TaskMaster status
   const projectConfigured = currentProject?.taskmaster?.hasTaskmaster;
   const taskCount = currentProject?.taskmaster?.metadata?.taskCount || 0;
@@ -61,11 +56,7 @@ const TaskMasterStatus = () => {
   return (
     <div className="flex items-center gap-3">
       {/* TaskMaster Status Indicator */}
-      <TaskIndicator 
-        status={overallStatus} 
-        size="md"
-        showLabel={true}
-      />
+      <TaskIndicator status={overallStatus} size="md" showLabel={true} />
 
       {/* Task Progress Info */}
       {projectConfigured && (

@@ -11,7 +11,8 @@ import PRDEditorHeader from './PRDEditorHeader';
 import PRDEditorFooter from './PRDEditorFooter';
 import GenerateTasksModal from './GenerateTasksModal';
 import OverwriteConfirmModal from '../../../components/OverwriteConfirmModal';
-import type { Task } from '../../../types/domain';
+import type { Task, FileItem } from '../types';
+import type { Project } from '@/types/components';
 
 interface PRDEditorProps {
   // Add project object
@@ -24,15 +25,15 @@ interface PRDEditorProps {
   projectPath?: any;
 }
 
-const PRDEditor: React.FC<PRDEditorProps> = ({ 
+const PRDEditor: React.FC<PRDEditorProps> = ({
   file,
   onClose,
   projectPath,
   project, // Add project object
   initialContent = '',
   isNewFile = false,
-  onSave
- }: PRDEditorProps) => {
+  onSave,
+}: PRDEditorProps) => {
   // UI state
   const [saving, setSaving] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
@@ -44,15 +45,8 @@ const PRDEditor: React.FC<PRDEditorProps> = ({
   const editorRef = useRef<HTMLDivElement>(null);
 
   // Custom hooks
-  const {
-    content,
-    setContent,
-    loading,
-    fileName,
-    setFileName,
-    existingPRDs,
-    setExistingPRDs
-  } = usePRDEditor({ file, projectPath, project, initialContent, isNewFile });
+  const { content, setContent, loading, fileName, setFileName, existingPRDs, setExistingPRDs } =
+    usePRDEditor({ file, projectPath, project, initialContent, isNewFile });
 
   const {
     saveSuccess,
@@ -60,7 +54,7 @@ const PRDEditor: React.FC<PRDEditorProps> = ({
     setShowOverwriteConfirm,
     handleSave: performSave,
     handleDownload,
-    handleConfirmOverwrite
+    handleConfirmOverwrite,
   } = usePRDFileOperations({ project, file, onSave, existingPRDs, setExistingPRDs });
 
   const { renderMarkdown } = useMarkdownRenderer();
@@ -99,16 +93,18 @@ const PRDEditor: React.FC<PRDEditorProps> = ({
   }
 
   return (
-    <div className={`fixed inset-0 z-[200] ${
-      'md:bg-black/50 md:flex md:items-center md:justify-center md:p-4'
-    } ${isFullscreen ? 'md:p-0' : ''}`}>
-      <div className={cn(
-        'bg-white dark:bg-gray-900 shadow-2xl flex flex-col',
-        'w-full h-full md:rounded-lg md:shadow-2xl',
-        isFullscreen
-          ? 'md:w-full md:h-full md:rounded-none'
-          : 'md:w-full md:max-w-6xl md:h-[85vh] md:max-h-[85vh]'
-      )}>
+    <div
+      className={`fixed inset-0 z-[200] ${'md:bg-black/50 md:flex md:items-center md:justify-center md:p-4'} ${isFullscreen ? 'md:p-0' : ''}`}
+    >
+      <div
+        className={cn(
+          'bg-white dark:bg-gray-900 shadow-2xl flex flex-col',
+          'w-full h-full md:rounded-lg md:shadow-2xl',
+          isFullscreen
+            ? 'md:w-full md:h-full md:rounded-none'
+            : 'md:w-full md:max-w-6xl md:h-[85vh] md:max-h-[85vh]'
+        )}
+      >
         {/* Header */}
         <PRDEditorHeader
           fileName={fileName}
@@ -145,10 +141,7 @@ const PRDEditor: React.FC<PRDEditorProps> = ({
               ref={editorRef}
               value={content}
               onChange={setContent}
-              extensions={[
-                markdown(),
-                ...(wordWrap ? [EditorView.lineWrapping] : [])
-              ]}
+              extensions={[markdown(), ...(wordWrap ? [EditorView.lineWrapping] : [])]}
               theme={isDarkMode ? oneDark : undefined}
               height="100%"
               style={{

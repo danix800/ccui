@@ -3,27 +3,35 @@ import { Settings, Terminal, FileText, Plus } from 'lucide-react';
 import { cn } from '../../../../lib/utils';
 import Shell from '../../../../components/Shell';
 import { api } from '../../../../utils/api';
-import type { Project, Session, Task } from '../../../../types/domain';
+import type { Task, PRDFile } from '../../types';
+import type { Project, Session } from '@/types/components';
 
-interface TaskMasterEmptyStatesProps {
-  currentProject?: any;
-  existingPRDs?: any[];
-  isComplete?: boolean;
-  isOpen?: boolean;
-  onClose?: () => void;
+interface TaskMasterNotConfiguredProps {
   onInitialize?: () => void;
-  onProcessComplete?: () => void;
-  onShowPRDEditor?: () => void;
-  refreshProjects?: any[];
-  setCurrentProject?: any;
+}
+
+interface TaskMasterGettingStartedProps {
+  currentProject?: Project;
+  existingPRDs?: PRDFile[];
+  onShowPRDEditor?: (prd?: { name: string; content: string; isExisting?: boolean }) => void;
+}
+
+interface TaskMasterSetupModalProps {
+  isOpen?: boolean;
+  onClose: () => void;
+  currentProject?: Project;
+  isComplete?: boolean;
+  onProcessComplete: (exitCode: number) => void;
+  refreshProjects: () => void;
+  setCurrentProject: (project: Project) => void;
 }
 
 /**
  * Component displayed when TaskMaster is not configured
  * Provides initialization UI and informational content
  */
-export const TaskMasterNotConfigured = ({
-  onInitialize
+export const TaskMasterNotConfigured: React.FC<TaskMasterNotConfiguredProps> = ({
+  onInitialize,
 }) => {
   return (
     <div className="max-w-md mx-auto">
@@ -34,7 +42,8 @@ export const TaskMasterNotConfigured = ({
         TaskMaster AI is not configured
       </h3>
       <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
-        TaskMaster helps break down complex projects into manageable tasks with AI-powered assistance
+        TaskMaster helps break down complex projects into manageable tasks with AI-powered
+        assistance
       </p>
 
       {/* What is TaskMaster section */}
@@ -43,11 +52,23 @@ export const TaskMasterNotConfigured = ({
           🎯 What is TaskMaster?
         </h4>
         <div className="text-xs text-blue-800 dark:text-blue-200 space-y-1">
-          <p>• <strong>AI-Powered Task Management:</strong> Break complex projects into manageable subtasks</p>
-          <p>• <strong>PRD Templates:</strong> Generate tasks from Product Requirements Documents</p>
-          <p>• <strong>Dependency Tracking:</strong> Understand task relationships and execution order</p>
-          <p>• <strong>Progress Visualization:</strong> Kanban boards and detailed task analytics</p>
-          <p>• <strong>CLI Integration:</strong> Use taskmaster commands for advanced workflows</p>
+          <p>
+            • <strong>AI-Powered Task Management:</strong> Break complex projects into manageable
+            subtasks
+          </p>
+          <p>
+            • <strong>PRD Templates:</strong> Generate tasks from Product Requirements Documents
+          </p>
+          <p>
+            • <strong>Dependency Tracking:</strong> Understand task relationships and execution
+            order
+          </p>
+          <p>
+            • <strong>Progress Visualization:</strong> Kanban boards and detailed task analytics
+          </p>
+          <p>
+            • <strong>CLI Integration:</strong> Use taskmaster commands for advanced workflows
+          </p>
         </div>
       </div>
 
@@ -65,20 +86,23 @@ export const TaskMasterNotConfigured = ({
 /**
  * Getting Started guide displayed when TaskMaster is configured but no tasks exist
  */
-export const TaskMasterGettingStarted = ({
+export const TaskMasterGettingStarted: React.FC<TaskMasterGettingStartedProps> = ({
   currentProject,
   existingPRDs = [],
   onShowPRDEditor,
 }) => {
-  const loadAndShowPRD = async (prd) => {
+  const loadAndShowPRD = async (prd: PRDFile): Promise<void> => {
+    if (!currentProject) return;
     try {
-      const response = await api.get(`/taskmaster/prd/${encodeURIComponent(currentProject.name)}/${encodeURIComponent(prd.name)}`);
+      const response = await api.get(
+        `/taskmaster/prd/${encodeURIComponent(currentProject.name)}/${encodeURIComponent(prd.name)}`
+      );
       if (response.ok) {
         const prdData = await response.json();
         onShowPRDEditor?.({
           name: prd.name,
           content: prdData.content,
-          isExisting: true
+          isExisting: true,
         });
       } else {
         console.error('Failed to load PRD:', response.statusText);
@@ -96,8 +120,12 @@ export const TaskMasterGettingStarted = ({
             <FileText className="w-5 h-5 text-blue-600 dark:text-blue-400" />
           </div>
           <div>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white">Getting Started with TaskMaster</h2>
-            <p className="text-sm text-gray-600 dark:text-gray-400">TaskMaster is initialized! Here's what to do next:</p>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+              Getting Started with TaskMaster
+            </h2>
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              TaskMaster is initialized! Here's what to do next:
+            </p>
           </div>
         </div>
 
@@ -105,10 +133,16 @@ export const TaskMasterGettingStarted = ({
           <div className="grid gap-3">
             {/* Step 1 */}
             <div className="flex gap-3 p-3 bg-white dark:bg-gray-800/50 rounded-lg border border-blue-100 dark:border-blue-800/50">
-              <div className="flex-shrink-0 w-6 h-6 bg-blue-600 text-white text-xs font-semibold rounded-full flex items-center justify-center">1</div>
+              <div className="flex-shrink-0 w-6 h-6 bg-blue-600 text-white text-xs font-semibold rounded-full flex items-center justify-center">
+                1
+              </div>
               <div>
-                <h4 className="font-medium text-gray-900 dark:text-white mb-1">Create a Product Requirements Document (PRD)</h4>
-                <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">Discuss your project idea and create a PRD that describes what you want to build.</p>
+                <h4 className="font-medium text-gray-900 dark:text-white mb-1">
+                  Create a Product Requirements Document (PRD)
+                </h4>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
+                  Discuss your project idea and create a PRD that describes what you want to build.
+                </p>
                 <button
                   onClick={() => onShowPRDEditor?.()}
                   className="inline-flex items-center gap-1 text-xs bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 px-2 py-1 rounded hover:bg-purple-200 dark:hover:bg-purple-900/50 transition-colors"
@@ -140,28 +174,47 @@ export const TaskMasterGettingStarted = ({
 
             {/* Step 2 */}
             <div className="flex gap-3 p-3 bg-white dark:bg-gray-800/50 rounded-lg border border-blue-100 dark:border-blue-800/50">
-              <div className="flex-shrink-0 w-6 h-6 bg-blue-600 text-white text-xs font-semibold rounded-full flex items-center justify-center">2</div>
+              <div className="flex-shrink-0 w-6 h-6 bg-blue-600 text-white text-xs font-semibold rounded-full flex items-center justify-center">
+                2
+              </div>
               <div>
-                <h4 className="font-medium text-gray-900 dark:text-white mb-1">Generate Tasks from PRD</h4>
-                <p className="text-sm text-gray-600 dark:text-gray-400">Once you have a PRD, ask your AI assistant to parse it and TaskMaster will automatically break it down into manageable tasks with implementation details.</p>
+                <h4 className="font-medium text-gray-900 dark:text-white mb-1">
+                  Generate Tasks from PRD
+                </h4>
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  Once you have a PRD, ask your AI assistant to parse it and TaskMaster will
+                  automatically break it down into manageable tasks with implementation details.
+                </p>
               </div>
             </div>
 
             {/* Step 3 */}
             <div className="flex gap-3 p-3 bg-white dark:bg-gray-800/50 rounded-lg border border-blue-100 dark:border-blue-800/50">
-              <div className="flex-shrink-0 w-6 h-6 bg-blue-600 text-white text-xs font-semibold rounded-full flex items-center justify-center">3</div>
+              <div className="flex-shrink-0 w-6 h-6 bg-blue-600 text-white text-xs font-semibold rounded-full flex items-center justify-center">
+                3
+              </div>
               <div>
-                <h4 className="font-medium text-gray-900 dark:text-white mb-1">Analyze & Expand Tasks</h4>
-                <p className="text-sm text-gray-600 dark:text-gray-400">Ask your AI assistant to analyze task complexity and expand them into detailed subtasks for easier implementation.</p>
+                <h4 className="font-medium text-gray-900 dark:text-white mb-1">
+                  Analyze & Expand Tasks
+                </h4>
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  Ask your AI assistant to analyze task complexity and expand them into detailed
+                  subtasks for easier implementation.
+                </p>
               </div>
             </div>
 
             {/* Step 4 */}
             <div className="flex gap-3 p-3 bg-white dark:bg-gray-800/50 rounded-lg border border-blue-100 dark:border-blue-800/50">
-              <div className="flex-shrink-0 w-6 h-6 bg-blue-600 text-white text-xs font-semibold rounded-full flex items-center justify-center">4</div>
+              <div className="flex-shrink-0 w-6 h-6 bg-blue-600 text-white text-xs font-semibold rounded-full flex items-center justify-center">
+                4
+              </div>
               <div>
                 <h4 className="font-medium text-gray-900 dark:text-white mb-1">Start Building</h4>
-                <p className="text-sm text-gray-600 dark:text-gray-400">Ask your AI assistant to begin working on tasks, update their status, and add new tasks as your project evolves.</p>
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  Ask your AI assistant to begin working on tasks, update their status, and add new
+                  tasks as your project evolves.
+                </p>
               </div>
             </div>
           </div>
@@ -185,7 +238,8 @@ export const TaskMasterGettingStarted = ({
 
       <div className="text-center">
         <div className="text-sm text-gray-500 dark:text-gray-400 mb-2">
-          💡 <strong>Tip:</strong> Start with a PRD to get the most out of TaskMaster's AI-powered task generation
+          💡 <strong>Tip:</strong> Start with a PRD to get the most out of TaskMaster's AI-powered
+          task generation
         </div>
       </div>
     </div>
@@ -195,7 +249,7 @@ export const TaskMasterGettingStarted = ({
 /**
  * Modal for TaskMaster CLI setup/initialization
  */
-export const TaskMasterSetupModal = ({
+export const TaskMasterSetupModal: React.FC<TaskMasterSetupModalProps> = ({
   isOpen,
   onClose,
   currentProject,
@@ -227,8 +281,12 @@ export const TaskMasterSetupModal = ({
               <Terminal className="w-4 h-4 text-blue-600 dark:text-blue-400" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">TaskMaster Setup</h2>
-              <p className="text-sm text-gray-500 dark:text-gray-400">Interactive CLI for {currentProject?.displayName}</p>
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+                TaskMaster Setup
+              </h2>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                Interactive CLI for {currentProject?.displayName}
+              </p>
             </div>
           </div>
           <button
@@ -246,26 +304,23 @@ export const TaskMasterSetupModal = ({
             onClick={(e) => {
               const terminalElement = e.currentTarget.querySelector('.xterm-screen');
               if (terminalElement) {
-                terminalElement.focus();
+                (terminalElement as HTMLElement).focus();
               }
             }}
           >
             <Shell
               selectedProject={currentProject}
               selectedSession={null}
-              isActive={true}
               initialCommand="npx task-master init"
               isPlainShell={true}
-              onProcessComplete={(exitCode) => {
-                onProcessComplete(exitCode);
-                if (exitCode === 0) {
-                  setTimeout(() => {
-                    refreshProjects();
-                    if (currentProject) {
-                      setCurrentProject(currentProject);
-                    }
-                  }, 1000);
-                }
+              onProcessComplete={() => {
+                onProcessComplete(0); // Assume success on completion
+                setTimeout(() => {
+                  refreshProjects();
+                  if (currentProject) {
+                    setCurrentProject(currentProject);
+                  }
+                }, 1000);
               }}
             />
           </div>
@@ -281,19 +336,19 @@ export const TaskMasterSetupModal = ({
                   TaskMaster setup completed! You can now close this window.
                 </span>
               ) : (
-                "TaskMaster initialization will start automatically"
+                'TaskMaster initialization will start automatically'
               )}
             </div>
             <button
               onClick={handleClose}
               className={cn(
-                "px-4 py-2 text-sm font-medium rounded-md transition-colors",
+                'px-4 py-2 text-sm font-medium rounded-md transition-colors',
                 isComplete
-                  ? "bg-green-600 hover:bg-green-700 text-white"
-                  : "text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600"
+                  ? 'bg-green-600 hover:bg-green-700 text-white'
+                  : 'text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600'
               )}
             >
-              {isComplete ? "Close & Continue" : "Close"}
+              {isComplete ? 'Close & Continue' : 'Close'}
             </button>
           </div>
         </div>

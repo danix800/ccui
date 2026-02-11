@@ -1,7 +1,7 @@
 import React from 'react';
 import { List, Settings, Terminal, Plus, FileText } from 'lucide-react';
 import { cn } from '../../../lib/utils';
-import type { Task } from '../../../types/domain';
+import type { Task } from '../types';
 
 interface TaskMasterSetupBannerProps {
   className?: string;
@@ -14,7 +14,7 @@ interface TaskMasterSetupBannerProps {
   showTaskOptions?: boolean;
 }
 
-export const TaskMasterSetupBanner: React.FC<TaskMasterSetupBannerProps> = ({ 
+export const TaskMasterSetupBanner: React.FC<TaskMasterSetupBannerProps> = ({
   className,
   showTaskOptions,
   setShowTaskOptions,
@@ -22,13 +22,15 @@ export const TaskMasterSetupBanner: React.FC<TaskMasterSetupBannerProps> = ({
   isLoading,
   setShowCLI,
   handleCreateManualTask,
-  handleParsePRD
- }: TaskMasterSetupBannerProps) => {
+  handleParsePRD,
+}: TaskMasterSetupBannerProps) => {
   return (
-    <div className={cn(
-      'bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-lg p-3 mb-4',
-      className
-    )}>
+    <div
+      className={cn(
+        'bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-lg p-3 mb-4',
+        className
+      )}
+    >
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <List className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -36,8 +38,7 @@ export const TaskMasterSetupBanner: React.FC<TaskMasterSetupBannerProps> = ({
             <div className="text-sm font-medium text-gray-900 dark:text-white">
               TaskMaster AI is not configured
             </div>
-            <div className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
-            </div>
+            <div className="text-xs text-gray-600 dark:text-gray-400 mt-0.5"></div>
           </div>
         </div>
         <div className="flex items-center gap-1">
@@ -59,11 +60,25 @@ export const TaskMasterSetupBanner: React.FC<TaskMasterSetupBannerProps> = ({
                 🎯 What is TaskMaster?
               </h4>
               <div className="text-xs text-blue-800 dark:text-blue-200 space-y-1">
-                <p>• <strong>AI-Powered Task Management:</strong> Break complex projects into manageable subtasks</p>
-                <p>• <strong>PRD Templates:</strong> Generate tasks from Product Requirements Documents</p>
-                <p>• <strong>Dependency Tracking:</strong> Understand task relationships and execution order</p>
-                <p>• <strong>Progress Visualization:</strong> Kanban boards and detailed task analytics</p>
-                <p>• <strong>CLI Integration:</strong> Use taskmaster commands for advanced workflows</p>
+                <p>
+                  • <strong>AI-Powered Task Management:</strong> Break complex projects into
+                  manageable subtasks
+                </p>
+                <p>
+                  • <strong>PRD Templates:</strong> Generate tasks from Product Requirements
+                  Documents
+                </p>
+                <p>
+                  • <strong>Dependency Tracking:</strong> Understand task relationships and
+                  execution order
+                </p>
+                <p>
+                  • <strong>Progress Visualization:</strong> Kanban boards and detailed task
+                  analytics
+                </p>
+                <p>
+                  • <strong>CLI Integration:</strong> Use taskmaster commands for advanced workflows
+                </p>
               </div>
             </div>
           )}
@@ -79,7 +94,8 @@ export const TaskMasterSetupBanner: React.FC<TaskMasterSetupBannerProps> = ({
             ) : (
               <>
                 <div className="mb-2 p-2 bg-green-50 dark:bg-green-900/30 rounded text-xs text-green-800 dark:text-green-200">
-                  <strong>Add more tasks:</strong> Create additional tasks manually or generate them from a PRD template
+                  <strong>Add more tasks:</strong> Create additional tasks manually or generate them
+                  from a PRD template
                 </div>
                 <button
                   className="text-xs px-3 py-2 bg-green-100 dark:bg-green-900 hover:bg-green-200 dark:hover:bg-green-800 text-green-800 dark:text-green-200 rounded transition-colors text-left flex items-center gap-2 disabled:opacity-50"
