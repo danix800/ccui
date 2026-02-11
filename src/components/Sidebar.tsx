@@ -220,7 +220,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         // Session Delete Modal
         sessionDeleteConfirmation={sidebarState.sessionDeleteConfirmation}
         onCancelDeleteSession={deleteConfirmationHandlers.cancelDeleteSession}
-        onConfirmDeleteSession={deleteConfirmationHandlers.confirmDeleteSession}
+        onConfirmDeleteSession={() => sessionManagement.confirmDeleteSession(onSessionDelete)}
         // Delete All Sessions Modal
         deleteAllSessionsConfirmation={sidebarState.deleteAllSessionsConfirmation}
         onCancelDeleteAllSessions={deleteConfirmationHandlers.cancelDeleteAllSessions}

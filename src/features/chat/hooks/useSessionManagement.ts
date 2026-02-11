@@ -150,8 +150,6 @@ export const useSessionManagement = ({
     setSessionDeleteConfirmation(null);
 
     try {
-      console.log('[Sidebar] Deleting session:', { projectName, sessionId, provider });
-
       // Call the appropriate API based on provider
       let response: Response;
       if (provider === 'codex') {
@@ -160,26 +158,16 @@ export const useSessionManagement = ({
         response = await api.deleteSession(projectName, sessionId);
       }
 
-      console.log('[Sidebar] Delete response:', { ok: response.ok, status: response.status });
-
       if (response.ok) {
-        console.log('[Sidebar] Session deleted successfully, calling callback');
         // Call parent callback if provided
         if (onSessionDelete) {
           onSessionDelete(sessionId);
-        } else {
-          console.warn('[Sidebar] No onSessionDelete callback provided');
         }
       } else {
-        const errorText = await response.text();
-        console.error('[Sidebar] Failed to delete session:', {
-          status: response.status,
-          error: errorText,
-        });
         alert(t('messages.deleteSessionFailed'));
       }
     } catch (_error) {
-      console.error('[Sidebar] Error deleting session:', _error);
+      console.error('Error deleting session:', _error);
       alert(t('messages.deleteSessionError'));
     }
   };

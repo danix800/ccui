@@ -20,8 +20,10 @@ interface DeleteConfirmation {
 }
 
 interface SessionDeleteConfirmation {
-  session: Session;
   projectName: string;
+  sessionId: string;
+  sessionTitle: string;
+  provider?: string;
 }
 
 interface DeleteAllSessionsConfirmation {
@@ -106,11 +108,11 @@ export const useDeleteConfirmation = ({
   const confirmDeleteSession = useCallback(async () => {
     if (!sessionDeleteConfirmation) return;
 
-    const { session, projectName } = sessionDeleteConfirmation;
+    const { sessionId, projectName } = sessionDeleteConfirmation;
     setSessionDeleteConfirmation(null);
 
     try {
-      await onSessionDelete(session.id, projectName);
+      await onSessionDelete(sessionId, projectName);
     } catch (error) {
       console.error('Error deleting session:', error);
     }
