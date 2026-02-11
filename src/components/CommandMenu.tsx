@@ -55,7 +55,7 @@ const CommandMenu: React.FC<CommandMenuProps> = ({
   const menuRef = useRef<HTMLDivElement>(null);
 
   // Use custom hooks for positioning and navigation
-  const { menuPosition } = useMenuPositioning(position, isOpen, onClose, menuRef);
+  const { menuPosition } = useMenuPositioning(position, isOpen, onClose ?? (() => {}), menuRef);
   const selectedItemRef = useKeyboardNavigation(selectedIndex, menuRef);
 
   if (!isOpen) {
@@ -125,7 +125,7 @@ const CommandMenu: React.FC<CommandMenuProps> = ({
               {namespaceLabels[namespace] || namespace}
             </div>
           )}
-          {groupedCommands[namespace].map((command: Command) => {
+          {groupedCommands[namespace]?.map((command: Command) => {
             const cmdWithIndex = commandsWithIndex.find(
               (c: CommandWithIndex) => c.name === command.name && c.namespace === namespace
             );
@@ -134,7 +134,7 @@ const CommandMenu: React.FC<CommandMenuProps> = ({
             return (
               <div
                 key={`${namespace}-${command.name}`}
-                ref={isSelected ? selectedItemRef : null}
+                ref={isSelected ? (selectedItemRef as React.RefObject<HTMLDivElement>) : null}
                 role="option"
                 aria-selected={isSelected}
                 className="command-item"

@@ -12,13 +12,25 @@ import {
 import { copyMCPConfig, getMCPConfigText } from '../utils/mcpConfigHelpers';
 import type { Project, Task, User } from '../types/components';
 
+interface SetupData {
+  projectRoot: string;
+  initGit: boolean;
+  storeTasksInGit: boolean;
+  addAliases: boolean;
+  rules: string[];
+  mcpConfigured: boolean;
+  prdContent: string;
+}
+
 interface StepContentProps {
-  currentStep?: any;
-  setSetupData?: any;
-  setupData?: any;
+  currentStep?: number;
+  setSetupData?: React.Dispatch<React.SetStateAction<SetupData>>;
+  setupData?: SetupData;
 }
 
 const StepContent: React.FC<StepContentProps> = ({ currentStep, setupData, setSetupData }) => {
+  if (!setupData) return null;
+
   switch (currentStep) {
     case 1:
       return (
@@ -42,7 +54,7 @@ const StepContent: React.FC<StepContentProps> = ({ currentStep, setupData, setSe
                 type="text"
                 value={setupData.projectRoot}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  setSetupData((prev) => ({ ...prev, projectRoot: e.target.value }))
+                  setSetupData?.((prev: SetupData) => ({ ...prev, projectRoot: e.target.value }))
                 }
                 className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
                 placeholder="/path/to/your/project"
@@ -57,7 +69,7 @@ const StepContent: React.FC<StepContentProps> = ({ currentStep, setupData, setSe
                   type="checkbox"
                   checked={setupData.initGit}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setSetupData((prev) => ({ ...prev, initGit: e.target.checked }))
+                    setSetupData?.((prev: SetupData) => ({ ...prev, initGit: e.target.checked }))
                   }
                   className="w-4 h-4 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
                 />
@@ -71,7 +83,10 @@ const StepContent: React.FC<StepContentProps> = ({ currentStep, setupData, setSe
                   type="checkbox"
                   checked={setupData.storeTasksInGit}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setSetupData((prev) => ({ ...prev, storeTasksInGit: e.target.checked }))
+                    setSetupData?.((prev: SetupData) => ({
+                      ...prev,
+                      storeTasksInGit: e.target.checked,
+                    }))
                   }
                   className="w-4 h-4 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
                 />
@@ -83,7 +98,7 @@ const StepContent: React.FC<StepContentProps> = ({ currentStep, setupData, setSe
                   type="checkbox"
                   checked={setupData.addAliases}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setSetupData((prev) => ({ ...prev, addAliases: e.target.checked }))
+                    setSetupData?.((prev: SetupData) => ({ ...prev, addAliases: e.target.checked }))
                   }
                   className="w-4 h-4 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
                 />
@@ -105,11 +120,14 @@ const StepContent: React.FC<StepContentProps> = ({ currentStep, setupData, setSe
                       checked={setupData.rules.includes(rule)}
                       onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                         if (e.target.checked) {
-                          setSetupData((prev) => ({ ...prev, rules: [...prev.rules, rule] }));
-                        } else {
-                          setSetupData((prev) => ({
+                          setSetupData?.((prev: SetupData) => ({
                             ...prev,
-                            rules: prev.rules.filter((r) => r !== rule),
+                            rules: [...prev.rules, rule],
+                          }));
+                        } else {
+                          setSetupData?.((prev: SetupData) => ({
+                            ...prev,
+                            rules: prev.rules.filter((r: string) => r !== rule),
                           }));
                         }
                       }}
@@ -227,8 +245,8 @@ const StepContent: React.FC<StepContentProps> = ({ currentStep, setupData, setSe
               </label>
               <textarea
                 value={setupData.prdContent}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  setSetupData((prev) => ({ ...prev, prdContent: e.target.value }))
+                onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
+                  setSetupData?.((prev: SetupData) => ({ ...prev, prdContent: e.target.value }))
                 }
                 rows={12}
                 className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-800 text-gray-900 dark:text-white font-mono text-sm"

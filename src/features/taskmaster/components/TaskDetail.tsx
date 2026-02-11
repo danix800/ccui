@@ -10,9 +10,25 @@ import type { Task, TaskMasterTaskStatus } from '../types';
 import type { Project } from '@/types/components';
 
 interface EditedTask {
+  id?: number | string;
   title?: string;
   description?: string;
   details?: string;
+  status?: string;
+  priority?: string;
+  dependencies?: (string | number)[];
+  [key: string]: unknown;
+}
+
+interface TaskMasterTask {
+  id: number | string;
+  title: string;
+  description?: string;
+  details?: string;
+  status: string;
+  priority: string;
+  dependencies?: (string | number)[];
+  subtasks?: TaskMasterTask[];
   [key: string]: unknown;
 }
 
@@ -23,7 +39,7 @@ interface TaskDetailProps {
   onEdit?: (task: EditedTask) => void;
   onStatusChange?: (taskId: string | number, newStatus: TaskMasterTaskStatus) => void;
   onTaskClick?: ((taskId: string | number) => void) | null;
-  task?: Task;
+  task?: TaskMasterTask;
 }
 
 const TaskDetail: React.FC<TaskDetailProps> = ({
@@ -36,7 +52,7 @@ const TaskDetail: React.FC<TaskDetailProps> = ({
   className = '',
 }: TaskDetailProps) => {
   const [editMode, setEditMode] = useState<boolean>(false);
-  const [editedTask, setEditedTask] = useState<EditedTask>(task || {});
+  const [editedTask, setEditedTask] = useState<EditedTask>((task as EditedTask) || {});
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const { currentProject, refreshTasks } = useTaskMaster();
 
@@ -106,7 +122,7 @@ const TaskDetail: React.FC<TaskDetailProps> = ({
   const handleEditModeToggle = async (): Promise<void> => {
     if (editMode) {
       setEditMode(false);
-      setEditedTask(task);
+      setEditedTask(task as EditedTask);
     } else {
       setEditMode(true);
     }
@@ -114,7 +130,7 @@ const TaskDetail: React.FC<TaskDetailProps> = ({
 
   const handleCancelEdit = async (): Promise<void> => {
     setEditMode(false);
-    setEditedTask(task);
+    setEditedTask(task as EditedTask);
   };
 
   return (
@@ -128,11 +144,11 @@ const TaskDetail: React.FC<TaskDetailProps> = ({
       >
         {/* Header */}
         <TaskHeader
-          task={task}
+          task={task as never}
           editMode={editMode}
-          editedTask={editedTask}
+          editedTask={editedTask as never}
           isSaving={isSaving}
-          onEdit={setEditedTask}
+          onEdit={setEditedTask as never}
           onSave={handleSave}
           onCancelEdit={handleCancelEdit}
           onClose={onClose}
@@ -141,14 +157,19 @@ const TaskDetail: React.FC<TaskDetailProps> = ({
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 min-h-0">
           {/* Status and Metadata Row */}
-          <TaskMetadata task={task} onTaskClick={onTaskClick} />
+          <TaskMetadata
+            task={task as never}
+            onTaskClick={
+              onTaskClick ? (t: { id: string | number }) => onTaskClick(t.id) : undefined
+            }
+          />
 
           {/* Task Content */}
           <TaskContent
-            task={task}
+            task={task as never}
             editMode={editMode}
-            editedTask={editedTask}
-            onEdit={setEditedTask}
+            editedTask={editedTask as never}
+            onEdit={setEditedTask as never}
           />
 
           {/* Subtasks */}

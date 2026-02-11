@@ -4,12 +4,12 @@ import { cn } from '../../lib/utils';
 import type { Task } from '../../types/components';
 
 interface TaskMetadataProps {
-  onTaskClick?: () => void;
-  task?: Task;
+  onTaskClick?: (task: { id: string | number }) => void;
+  task: Task;
 }
 
 const TaskMetadata: React.FC<TaskMetadataProps> = ({ task, onTaskClick }: TaskMetadataProps) => {
-  const getStatusConfig = (status) => {
+  const getStatusConfig = (status: string) => {
     switch (status) {
       case 'done':
         return {
@@ -50,7 +50,7 @@ const TaskMetadata: React.FC<TaskMetadataProps> = ({ task, onTaskClick }: TaskMe
     }
   };
 
-  const getPriorityColor = (priority) => {
+  const getPriorityColor = (priority: string) => {
     switch (priority) {
       case 'high':
         return 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950';
@@ -115,10 +115,10 @@ const TaskMetadata: React.FC<TaskMetadataProps> = ({ task, onTaskClick }: TaskMe
         <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Dependencies</label>
         {task.dependencies && task.dependencies.length > 0 ? (
           <div className="flex flex-wrap gap-1">
-            {task.dependencies.map((depId) => (
+            {task.dependencies.map((depId: string | number) => (
               <button
                 key={depId}
-                onClick={() => onTaskClick && onTaskClick({ id: depId })}
+                onClick={() => onTaskClick?.({ id: depId })}
                 className="px-2 py-1 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 rounded text-sm hover:bg-blue-200 dark:hover:bg-blue-800 transition-colors cursor-pointer disabled:cursor-default disabled:opacity-50"
                 disabled={!onTaskClick}
                 title={onTaskClick ? `Click to view Task ${depId}` : `Task ${depId}`}

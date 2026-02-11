@@ -110,7 +110,7 @@ const MainContent: React.FC<MainContentProps> = ({
   // Sync selectedProject with TaskMaster context
   useEffect(() => {
     if (selectedProject && selectedProject !== taskState.currentProject) {
-      taskState.setCurrentProject(selectedProject);
+      taskState.setCurrentProject?.(selectedProject as never);
     }
   }, [selectedProject, taskState.currentProject, taskState.setCurrentProject]);
 
@@ -158,7 +158,7 @@ const MainContent: React.FC<MainContentProps> = ({
             setShowFloatingTerminal={terminalState.setShowFloatingTerminal}
             shouldShowTasksTab={taskState.shouldShowTasksTab}
             isSplitEnabled={isSplitEnabled}
-            onSplitChange={onSplitChange}
+            onSplitChange={onSplitChange as unknown as () => void}
             isMobile={isMobile}
             onMenuClick={onMenuClick}
           />
@@ -187,7 +187,9 @@ const MainContent: React.FC<MainContentProps> = ({
             onSessionNotProcessing={onSessionNotProcessing}
             processingSessions={processingSessions}
             onReplaceTemporarySession={onReplaceTemporarySession}
-            onNavigateToSession={onNavigateToSession}
+            onNavigateToSession={(projectId: string, sessionId: string) =>
+              onNavigateToSession?.(sessionId)
+            }
             onShowSettings={onShowSettings}
             autoExpandTools={autoExpandTools}
             showRawParameters={showRawParameters}
@@ -205,7 +207,7 @@ const MainContent: React.FC<MainContentProps> = ({
             setActiveTab={setActiveTab}
             tasks={taskState.tasks}
             handleTaskClick={taskState.handleTaskClick}
-            currentProject={taskState.currentProject}
+            currentProject={taskState.currentProject ?? undefined}
             refreshTasks={taskState.refreshTasks}
             handleShowPRDEditor={taskState.handleShowPRDEditor}
             existingPRDs={taskState.existingPRDs}
@@ -218,9 +220,9 @@ const MainContent: React.FC<MainContentProps> = ({
           editingFile={editorState.editingFile}
           editingImage={editorState.editingImage}
           allImages={editorState.allImages}
-          editorWidth={editorState.editorWidth}
+          editorWidth={String(editorState.editorWidth)}
           editorExpanded={editorState.editorExpanded}
-          resizeRef={editorState.resizeRef}
+          resizeRef={editorState.resizeRef as unknown as number}
           handleCloseEditor={editorState.handleCloseEditor}
           handleToggleEditorExpand={editorState.handleToggleEditorExpand}
           handleMouseDown={handleMouseDown}

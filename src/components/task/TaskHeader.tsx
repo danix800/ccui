@@ -4,14 +4,14 @@ import { cn } from '../../lib/utils';
 import type { Task } from '../../types/components';
 
 interface TaskHeaderProps {
-  editMode?: any;
-  editedTask?: any;
+  editMode?: boolean;
+  editedTask?: Task | null;
   isSaving?: boolean;
   onCancelEdit?: () => void;
   onClose?: () => void;
-  onEdit?: () => void;
+  onEdit?: (task: Task) => void;
   onSave?: () => void;
-  task?: Task;
+  task: Task;
 }
 
 const TaskHeader: React.FC<TaskHeaderProps> = ({
@@ -25,10 +25,10 @@ const TaskHeader: React.FC<TaskHeaderProps> = ({
   onClose,
 }: TaskHeaderProps) => {
   const copyTaskId = () => {
-    navigator.clipboard.writeText(task.id.toString());
+    navigator.clipboard.writeText(String(task.id));
   };
 
-  const getStatusConfig = (status) => {
+  const getStatusConfig = (status: string) => {
     switch (status) {
       case 'done':
         return {
@@ -95,9 +95,9 @@ const TaskHeader: React.FC<TaskHeaderProps> = ({
           {editMode ? (
             <input
               type="text"
-              value={editedTask.title || ''}
+              value={editedTask?.title || ''}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                onEdit({ ...editedTask, title: e.target.value })
+                onEdit?.({ ...(editedTask || task), title: e.target.value })
               }
               className="w-full text-lg font-semibold bg-transparent border-b-2 border-blue-500 focus:outline-none text-gray-900 dark:text-white"
               placeholder="Task title"
@@ -132,7 +132,7 @@ const TaskHeader: React.FC<TaskHeaderProps> = ({
           </>
         ) : (
           <button
-            onClick={() => onEdit(task)}
+            onClick={() => onEdit?.(task)}
             className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors"
             title="Edit task"
           >

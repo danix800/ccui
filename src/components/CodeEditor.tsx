@@ -10,6 +10,8 @@ interface FileItem {
   path: string;
   projectName: string;
   diffInfo?: {
+    old_string?: string;
+    new_string?: string;
     oldContent?: string;
     newContent?: string;
   };
@@ -55,15 +57,30 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
   const editorRef = useRef<ReactCodeMirrorRef>(null);
 
   // Use extracted hooks
-  const { content, setContent, loading } = useFileContent(file, projectPath);
+  const { content, setContent, loading } = useFileContent(
+    file as
+      | {
+          name: string;
+          path: string;
+          projectName: string;
+          diffInfo?: { new_string?: string; old_string?: string };
+        }
+      | undefined,
+    projectPath
+  );
   const { isDarkMode, wordWrap, minimapEnabled, showLineNumbers, fontSize } =
     useCodeEditorSettings();
 
   const { getLanguageExtension, getMergeExtensions, getWordWrapExtensions } =
-    useCodeEditorExtensions(file, showDiff, minimapEnabled, isDarkMode);
+    useCodeEditorExtensions(
+      file as { diffInfo?: { old_string: string; new_string: string }; path?: string } | undefined,
+      showDiff,
+      minimapEnabled,
+      isDarkMode
+    );
 
   const editorToolbarPanel = useCodeEditorToolbar(
-    file,
+    file as { diffInfo?: { old_string: string; new_string: string } } | undefined,
     showDiff,
     setShowDiff,
     isSidebar,

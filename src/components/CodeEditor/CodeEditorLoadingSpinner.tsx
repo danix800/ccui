@@ -3,15 +3,20 @@ import { useTranslation } from 'react-i18next';
 
 interface FileInfo {
   name: string;
+  [key: string]: unknown;
 }
 
 interface CodeEditorLoadingSpinnerProps {
-  file: FileInfo;
+  file?: FileInfo;
   isSidebar: boolean;
   isDarkMode: boolean;
 }
 
-const CodeEditorLoadingSpinner: React.FC<CodeEditorLoadingSpinnerProps> = ({ file, isSidebar, isDarkMode }) => {
+const CodeEditorLoadingSpinner: React.FC<CodeEditorLoadingSpinnerProps> = ({
+  file,
+  isSidebar,
+  isDarkMode,
+}) => {
   const { t } = useTranslation('codeEditor');
 
   return (
@@ -30,7 +35,9 @@ const CodeEditorLoadingSpinner: React.FC<CodeEditorLoadingSpinnerProps> = ({ fil
         <div className="w-full h-full flex items-center justify-center bg-background">
           <div className="flex items-center gap-3">
             <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
-            <span className="text-gray-900 dark:text-white">{t('loading', { fileName: file.name })}</span>
+            <span className="text-gray-900 dark:text-white">
+              {t('loading', { fileName: file.name })}
+            </span>
           </div>
         </div>
       ) : (
@@ -38,7 +45,9 @@ const CodeEditorLoadingSpinner: React.FC<CodeEditorLoadingSpinnerProps> = ({ fil
           <div className="code-editor-loading w-full h-full md:rounded-lg md:w-auto md:h-auto p-8 flex items-center justify-center">
             <div className="flex items-center gap-3">
               <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
-              <span className="text-gray-900 dark:text-white">{t('loading', { fileName: file.name })}</span>
+              <span className="text-gray-900 dark:text-white">
+                {t('loading', { fileName: file.name })}
+              </span>
             </div>
           </div>
         </div>

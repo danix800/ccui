@@ -5,11 +5,12 @@ import { useTranslation } from 'react-i18next';
 interface FileInfo {
   name: string;
   path: string;
-  diffInfo?: any;
+  diffInfo?: unknown;
+  [key: string]: unknown;
 }
 
 interface CodeEditorHeaderProps {
-  file: FileInfo;
+  file?: FileInfo;
   handleDownload: () => void;
   handleSave: () => void;
   saving: boolean;
@@ -17,7 +18,7 @@ interface CodeEditorHeaderProps {
   isSidebar: boolean;
   isFullscreen: boolean;
   toggleFullscreen: () => void;
-  onClose: () => void;
+  onClose?: () => void;
 }
 
 const CodeEditorHeader: React.FC<CodeEditorHeaderProps> = ({
@@ -29,7 +30,7 @@ const CodeEditorHeader: React.FC<CodeEditorHeaderProps> = ({
   isSidebar,
   isFullscreen,
   toggleFullscreen,
-  onClose
+  onClose,
 }) => {
   const { t } = useTranslation('codeEditor');
 
@@ -38,14 +39,14 @@ const CodeEditorHeader: React.FC<CodeEditorHeaderProps> = ({
       <div className="flex items-center gap-3 min-w-0 flex-1">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
-            <h3 className="font-medium text-gray-900 dark:text-white truncate">{file.name}</h3>
-            {file.diffInfo && (
+            <h3 className="font-medium text-gray-900 dark:text-white truncate">{file?.name}</h3>
+            {file?.diffInfo && (
               <span className="text-xs bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-300 px-2 py-1 rounded whitespace-nowrap">
                 {t('header.showingChanges')}
               </span>
             )}
           </div>
-          <p className="text-sm text-gray-500 dark:text-gray-400 truncate">{file.path}</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400 truncate">{file?.path}</p>
         </div>
       </div>
 
@@ -62,22 +63,32 @@ const CodeEditorHeader: React.FC<CodeEditorHeaderProps> = ({
           onClick={handleSave}
           disabled={saving}
           className={`px-3 py-2 text-white rounded-md disabled:opacity-50 flex items-center gap-2 transition-colors min-h-[44px] md:min-h-0 ${
-            saveSuccess
-              ? 'bg-green-600 hover:bg-green-700'
-              : 'bg-blue-600 hover:bg-blue-700'
+            saveSuccess ? 'bg-green-600 hover:bg-green-700' : 'bg-blue-600 hover:bg-blue-700'
           }`}
         >
           {saveSuccess ? (
             <>
-              <svg className="w-5 h-5 md:w-4 md:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              <svg
+                className="w-5 h-5 md:w-4 md:h-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M5 13l4 4L19 7"
+                />
               </svg>
               <span className="hidden sm:inline">{t('actions.saved')}</span>
             </>
           ) : (
             <>
               <Save className="w-5 h-5 md:w-4 md:h-4" />
-              <span className="hidden sm:inline">{saving ? t('actions.saving') : t('actions.save')}</span>
+              <span className="hidden sm:inline">
+                {saving ? t('actions.saving') : t('actions.save')}
+              </span>
             </>
           )}
         </button>

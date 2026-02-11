@@ -25,13 +25,18 @@ interface FileWithDiff {
  * Hook for loading file content
  * Handles both diff content and loading from disk
  */
-export function useFileContent(file: FileWithDiff, projectPath: string) {
+export function useFileContent(file: FileWithDiff | undefined | null, projectPath?: string) {
   const [content, setContent] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
 
   // Load file content
   useEffect(() => {
     const loadFileContent = async () => {
+      if (!file) {
+        setLoading(false);
+        return;
+      }
+
       try {
         setLoading(true);
 

@@ -3,10 +3,10 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { Task } from '../../types/components';
 
 interface TaskContentProps {
-  editMode?: any;
-  editedTask?: any;
-  onEdit?: () => void;
-  task?: Task;
+  editMode?: boolean;
+  editedTask?: Task | null;
+  onEdit?: (task: Task) => void;
+  task: Task;
 }
 
 const TaskContent: React.FC<TaskContentProps> = ({
@@ -25,9 +25,9 @@ const TaskContent: React.FC<TaskContentProps> = ({
         <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Description</label>
         {editMode ? (
           <textarea
-            value={editedTask.description || ''}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-              onEdit({ ...editedTask, description: e.target.value })
+            value={editedTask?.description || ''}
+            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
+              onEdit?.({ ...(editedTask || task), description: e.target.value })
             }
             rows={3}
             className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
@@ -60,9 +60,9 @@ const TaskContent: React.FC<TaskContentProps> = ({
             <div className="border-t border-gray-200 dark:border-gray-700 p-4">
               {editMode ? (
                 <textarea
-                  value={editedTask.details || ''}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    onEdit({ ...editedTask, details: e.target.value })
+                  value={editedTask?.details || ''}
+                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
+                    onEdit?.({ ...(editedTask || task), details: e.target.value })
                   }
                   rows={4}
                   className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-800 text-gray-900 dark:text-white"

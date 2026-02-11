@@ -4,34 +4,11 @@ import { createProjectFilter } from '../utils/projectFilter';
 import { isUpdateAdditive, hasActiveSession } from '../utils/projectUpdateStrategy';
 import { useLoadingProgress } from './useAppUtilities';
 import { useTranslation } from 'react-i18next';
-
-// Project and Session types
-interface Session {
-  id: string;
-  name?: string;
-  summary?: string;
-  __provider?: string;
-  __projectName?: string;
-  [key: string]: unknown;
-}
-
-interface Project {
-  name: string;
-  displayName?: string;
-  path?: string;
-  fullPath?: string;
-  sessions?: Session[];
-  cursorSessions?: Session[];
-  codexSessions?: Session[];
-  sessionMeta?: Record<string, unknown>;
-  isVirtual?: boolean;
-  [key: string]: unknown;
-}
-
-interface LoadingProgress {
-  phase?: string;
-  [key: string]: unknown;
-}
+import type {
+  Project,
+  Session,
+  LoadingProgress as ComponentLoadingProgress,
+} from '../types/components';
 
 interface UpdateResult {
   shouldUpdate: boolean;
@@ -105,10 +82,10 @@ export const useProjects = () => {
       // Always fetch Cursor sessions for each project so we can combine views
       for (const project of data) {
         // Skip cursor session fetch for virtual AI Master
-        if (project.isVirtual) continue;
+        if ((project as Project & { isVirtual?: boolean }).isVirtual) continue;
 
         try {
-          const url = `/api/cursor/sessions?projectPath=${encodeURIComponent(project.fullPath || project.path)}`;
+          const url = `/api/cursor/sessions?projectPath=${encodeURIComponent(project.path || '')}`;
           const cursorResponse = await authenticatedFetch(url);
           if (cursorResponse.ok) {
             const cursorData = await cursorResponse.json();
@@ -143,7 +120,7 @@ export const useProjects = () => {
             return (
               newProject.name !== prevProject.name ||
               newProject.displayName !== prevProject.displayName ||
-              newProject.fullPath !== prevProject.fullPath ||
+              newProject.path !== prevProject.path ||
               JSON.stringify(newProject.sessionMeta) !== JSON.stringify(prevProject.sessionMeta) ||
               JSON.stringify(newProject.sessions) !== JSON.stringify(prevProject.sessions) ||
               JSON.stringify(newProject.cursorSessions) !==
@@ -190,7 +167,7 @@ export const useProjects = () => {
             return (
               newProject.name !== prevProject.name ||
               newProject.displayName !== prevProject.displayName ||
-              newProject.fullPath !== prevProject.fullPath ||
+              newProject.path !== prevProject.path ||
               JSON.stringify(newProject.sessionMeta) !== JSON.stringify(prevProject.sessionMeta) ||
               JSON.stringify(newProject.sessions) !== JSON.stringify(prevProject.sessions)
             );
@@ -220,7 +197,7 @@ export const useProjects = () => {
       activeSessions: Set<string>
     ): UpdateResult => {
       // Session Protection: Allow additions but prevent changes during active conversations
-      const hasActive = hasActiveSession(selectedSession, activeSessions);
+      const hasActive = hasActiveSession(selectedSession as never, activeSessions);
 
       if (hasActive) {
         const currentAIMasterPath = currentAIMasterPathRef.current;
@@ -263,7 +240,7 @@ export const useProjects = () => {
   }, []);
 
   useEffect(() => {
-    window.refreshProjects = fetchProjects;
+    (window as Window & { refreshProjects?: () => void }).refreshProjects = fetchProjects;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -272,7 +249,7 @@ export const useProjects = () => {
     selectedProject,
     setSelectedProject,
     isLoadingProjects,
-    loadingProgress,
+    loadingProgress: loadingProgress as ComponentLoadingProgress | undefined,
     setLoadingProgressWithTimeout,
     fetchProjects,
     refreshProjects,

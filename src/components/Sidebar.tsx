@@ -94,8 +94,8 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   // Project management
   const projectManagement = useProjectManagement({
-    selectedProject,
-    selectedSession,
+    selectedProject: selectedProject ?? null,
+    selectedSession: selectedSession ?? null,
     expandedProjects: sidebarState.expandedProjects,
     setExpandedProjects: sidebarState.setExpandedProjects,
     editingProject: sidebarState.editingProject,
@@ -108,7 +108,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     setDeletingProjects: sidebarState.setDeletingProjects,
     deleteAllSessionsConfirmation: sidebarState.deleteAllSessionsConfirmation,
     setDeleteAllSessionsConfirmation: sidebarState.setDeleteAllSessionsConfirmation,
-    t,
+    t: t as (key: string, fallback?: string) => string,
   });
 
   // Session management
@@ -134,7 +134,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     sidebarState.setContextMenu,
     sidebarState.copyToast,
     sidebarState.setCopyToast,
-    t
+    t as (key: string, fallback?: string) => string
   );
 
   // Delete confirmation handlers
@@ -207,23 +207,30 @@ const Sidebar: React.FC<SidebarProps> = ({
         onConfirmDeleteProject={deleteConfirmationHandlers.confirmDeleteProject}
         // Context Menu
         contextMenu={sidebarState.contextMenu}
-        onContextMenuRename={(project) =>
-          contextMenuHandlers.handleContextMenuRename(project, projectManagement.startEditing)
+        onContextMenuRename={(project: Project) =>
+          contextMenuHandlers.handleContextMenuRename(
+            project as never,
+            projectManagement.startEditing
+          )
         }
-        onContextMenuCopyName={contextMenuHandlers.handleContextMenuCopyName}
-        onContextMenuCopyPath={contextMenuHandlers.handleContextMenuCopyPath}
-        onContextMenuDeleteAllSessions={(project) =>
+        onContextMenuCopyName={
+          contextMenuHandlers.handleContextMenuCopyName as (project: Project) => void
+        }
+        onContextMenuCopyPath={
+          contextMenuHandlers.handleContextMenuCopyPath as (project: Project) => void
+        }
+        onContextMenuDeleteAllSessions={(project: Project) =>
           contextMenuHandlers.handleContextMenuDeleteAllSessions(
-            project,
-            getAllSessionsForProject,
+            project as never,
+            getAllSessionsForProject as never,
             sidebarState.setDeleteAllSessionsConfirmation
           )
         }
-        onContextMenuDelete={(project) =>
+        onContextMenuDelete={(project: Project) =>
           contextMenuHandlers.handleContextMenuDelete(
-            project,
-            projectManagement.deleteProject,
-            getAllSessionsForProject
+            project as never,
+            projectManagement.deleteProject as never,
+            getAllSessionsForProject as never
           )
         }
         getAllSessions={getAllSessionsForProject}
@@ -290,9 +297,9 @@ const Sidebar: React.FC<SidebarProps> = ({
           activeSessions={activeSessions || {}}
           selectedSession={selectedSession}
           tasksEnabled={tasksEnabled}
-          mcpServerStatus={mcpServerStatus || {}}
+          mcpServerStatus={(mcpServerStatus || {}) as Record<string, boolean>}
           currentTime={currentTime || Date.now()}
-          getAllSessions={getAllSessionsForProject}
+          getAllSessions={getAllSessionsForProject as (projectName: string) => Session[]}
           onToggleProject={projectManagement.toggleProject}
           onProjectSelect={handleProjectSelect}
           onSessionClick={(session: Session, projectName: string) =>
@@ -310,8 +317,13 @@ const Sidebar: React.FC<SidebarProps> = ({
             const project = projects?.find((p) => p.name === _projectName);
             if (project) projectManagement.deleteProject(project, getAllSessionsForProject);
           }}
-          onStartEditing={projectManagement.startEditing}
-          onContextMenu={contextMenuHandlers.handleContextMenu}
+          onStartEditing={projectManagement.startEditing as (projectName: string) => void}
+          onContextMenu={
+            contextMenuHandlers.handleContextMenu as (
+              projectName: string,
+              e: React.MouseEvent
+            ) => void
+          }
           handleTouchClick={handleTouchClick}
           onNewSession={onNewSession || (() => {})}
           loadingSessions={loadingSessions}

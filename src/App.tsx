@@ -29,12 +29,13 @@ import QuickSettingsPanel from './features/settings/components/QuickSettingsPane
 import GlobalSearch from './components/GlobalSearch';
 import CollapsedSidebar from './components/CollapsedSidebar';
 import { VersionUpgradeModal } from './components/VersionUpgradeModal';
-import type { Project } from 'types/domain';
+import type { Project } from './types/components';
 
 // Global interface extensions
 declare global {
   interface Window {
     __ROUTER_BASENAME__?: string;
+    refreshProjects?: () => void;
   }
 }
 

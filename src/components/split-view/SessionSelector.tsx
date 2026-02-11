@@ -40,19 +40,19 @@ const SessionSelector: React.FC<SessionSelectorProps> = memo(
     }
 
     const allSessions = [
-      ...(selectedProject.sessions || []).map((s) => ({
+      ...(selectedProject.sessions || []).map((s: Session) => ({
         ...s,
-        __provider: 'claude',
+        __provider: 'claude' as const,
         __projectName: selectedProject.name,
       })),
-      ...(selectedProject.cursorSessions || []).map((s) => ({
+      ...(selectedProject.cursorSessions || []).map((s: Session) => ({
         ...s,
-        __provider: 'cursor',
+        __provider: 'cursor' as const,
         __projectName: selectedProject.name,
       })),
-      ...(selectedProject.codexSessions || []).map((s) => ({
+      ...(selectedProject.codexSessions || []).map((s: Session) => ({
         ...s,
-        __provider: 'codex',
+        __provider: 'codex' as const,
         __projectName: selectedProject.name,
       })),
     ];

@@ -3,9 +3,10 @@
  */
 
 import { useState, useRef, useEffect, MutableRefObject } from 'react';
+import type { Project } from '../types/components';
 
 interface DiffInfo {
-  [key: string]: any; // Define specific structure based on your diff requirements
+  [key: string]: unknown; // Define specific structure based on your diff requirements
 }
 
 interface FileObject {
@@ -13,11 +14,6 @@ interface FileObject {
   path: string;
   projectName?: string;
   diffInfo?: DiffInfo | null;
-}
-
-interface Project {
-  name: string;
-  [key: string]: any;
 }
 
 interface UseEditorStateReturn {
@@ -32,9 +28,9 @@ interface UseEditorStateReturn {
     filePath: string,
     diffInfo?: DiffInfo | null,
     imageList?: string[] | null,
-    selectedProject?: Project
+    selectedProject?: Project | null
   ) => void;
-  handleImageNavigate: (direction: 'next' | 'prev', selectedProject?: Project) => void;
+  handleImageNavigate: (direction: 'next' | 'prev', selectedProject?: Project | null) => void;
   handleCloseEditor: () => void;
   handleToggleEditorExpand: () => void;
   handleMouseDown: (e: React.MouseEvent, isMobile: boolean) => void;
@@ -53,19 +49,19 @@ export function useEditorState(): UseEditorStateReturn {
     filePath: string,
     diffInfo: DiffInfo | null = null,
     imageList: string[] | null = null,
-    selectedProject?: Project
+    selectedProject?: Project | null
   ): void => {
     // Create a file object
     const file: FileObject = {
       name: filePath.split('/').pop() || '',
       path: filePath,
       projectName: selectedProject?.name,
-      diffInfo: diffInfo // Pass along diff information if available
+      diffInfo: diffInfo, // Pass along diff information if available
     };
 
     // Check if the file is an image
     const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico'];
-    const isImage = imageExtensions.some(ext => filePath.toLowerCase().endsWith(ext));
+    const isImage = imageExtensions.some((ext) => filePath.toLowerCase().endsWith(ext));
 
     if (isImage && !diffInfo) {
       // Open in image viewer (no diff support for images)
@@ -83,10 +79,13 @@ export function useEditorState(): UseEditorStateReturn {
   };
 
   // Navigate to next/previous image
-  const handleImageNavigate = (direction: 'next' | 'prev', selectedProject?: Project): void => {
+  const handleImageNavigate = (
+    direction: 'next' | 'prev',
+    selectedProject?: Project | null
+  ): void => {
     if (!editingImage || allImages.length === 0) return;
 
-    const currentIndex = allImages.findIndex(img => img === editingImage.path);
+    const currentIndex = allImages.findIndex((img) => img === editingImage.path);
     if (currentIndex === -1) return;
 
     let newIndex: number;
@@ -100,7 +99,7 @@ export function useEditorState(): UseEditorStateReturn {
     setEditingImage({
       name: newPath.split('/').pop() || '',
       path: newPath,
-      projectName: selectedProject?.name
+      projectName: selectedProject?.name,
     });
   };
 
@@ -171,6 +170,6 @@ export function useEditorState(): UseEditorStateReturn {
     handleImageNavigate,
     handleCloseEditor,
     handleToggleEditorExpand,
-    handleMouseDown
+    handleMouseDown,
   };
 }

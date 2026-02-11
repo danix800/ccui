@@ -1,5 +1,13 @@
 import React, { useEffect } from 'react';
-import { X, ChevronRight, ChevronLeft, Check, Loader2, AlertCircle } from 'lucide-react';
+import {
+  X,
+  ChevronRight,
+  ChevronLeft,
+  Check,
+  Loader2,
+  AlertCircle,
+  FolderPlus,
+} from 'lucide-react';
 import { Button } from './ui/button';
 import { useTranslation } from 'react-i18next';
 import type { Project } from '../types/components';

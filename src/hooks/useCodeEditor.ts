@@ -144,14 +144,14 @@ export function useCodeEditorSettings(): UseCodeEditorReturn {
  * Handles language, merge view, minimap, and word wrap extensions
  */
 export function useCodeEditorExtensions(
-  file: FileWithDiff,
+  file: FileWithDiff | undefined | null,
   showDiff: boolean,
   minimapEnabled: boolean,
   isDarkMode: boolean
 ) {
   // Create minimap extension with chunk-based gutters
   const minimapExtension = useMemo(() => {
-    if (!file.diffInfo || !showDiff || !minimapEnabled) return [];
+    if (!file?.diffInfo || !showDiff || !minimapEnabled) return [];
 
     const gutters: Record<number, string> = {};
 
@@ -183,11 +183,11 @@ export function useCodeEditorExtensions(
         };
       }),
     ];
-  }, [file.diffInfo, showDiff, minimapEnabled, isDarkMode]);
+  }, [file?.diffInfo, showDiff, minimapEnabled, isDarkMode]);
 
   // Create extension to scroll to first chunk on mount
   const scrollToFirstChunkExtension = useMemo(() => {
-    if (!file.diffInfo || !showDiff) return [];
+    if (!file?.diffInfo || !showDiff) return [];
 
     return [
       ViewPlugin.fromClass(
@@ -214,7 +214,7 @@ export function useCodeEditorExtensions(
         }
       ),
     ];
-  }, [file.diffInfo, showDiff]);
+  }, [file?.diffInfo, showDiff]);
 
   // Get language extension based on file extension
   const getLanguageExtension = (filename: string): Extension[] => {
@@ -245,7 +245,7 @@ export function useCodeEditorExtensions(
   };
 
   const getMergeExtensions = (): Extension[] => {
-    if (!file.diffInfo || !showDiff || file.diffInfo.old_string === undefined) {
+    if (!file?.diffInfo || !showDiff || file.diffInfo.old_string === undefined) {
       return [];
     }
 
@@ -285,7 +285,7 @@ export function useCodeEditorExtensions(
  * Handles diff navigation, settings button, and expand button
  */
 export function useCodeEditorToolbar(
-  file: FileWithDiff,
+  file: FileWithDiff | undefined | null,
   showDiff: boolean,
   setShowDiff: Dispatch<SetStateAction<boolean>>,
   isSidebar: boolean,
@@ -303,7 +303,7 @@ export function useCodeEditorToolbar(
 
       const updatePanel = () => {
         // Check if we have diff info and it's enabled
-        const hasDiff = file.diffInfo && showDiff;
+        const hasDiff = file?.diffInfo && showDiff;
         const chunksData = hasDiff ? getChunks(view.state) : null;
         const chunks = chunksData?.chunks || [];
         const chunkCount = chunks.length;
@@ -335,7 +335,7 @@ export function useCodeEditorToolbar(
         toolbarHTML += '<div style="display: flex; align-items: center; gap: 4px;">';
 
         // Show/hide diff button (only if there's diff info)
-        if (file.diffInfo) {
+        if (file?.diffInfo) {
           toolbarHTML += `
             <button class="cm-toolbar-btn cm-toggle-diff-btn" title="${showDiff ? t('toolbar.hideDiff') : t('toolbar.showDiff')}">
               <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">

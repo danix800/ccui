@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { Project, Session, Message } from '../types/domain';
+import type { Project, Session, Message } from '../types/components';
 
 interface MainContentPropsData {
   projects: Project[];

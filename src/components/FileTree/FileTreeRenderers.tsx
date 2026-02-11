@@ -25,7 +25,7 @@ interface SelectedFile {
 type TranslationFunction = (key: string) => string;
 
 const getFileIcon = (filename: string): React.ReactNode => {
-  const ext = filename.split('.').pop()?.toLowerCase();
+  const ext = filename.split('.').pop()?.toLowerCase() ?? '';
 
   const codeExtensions = [
     'js',
@@ -184,10 +184,10 @@ export const FileTreeRenderers = {
             <span className="text-sm truncate text-foreground">{item.name}</span>
           </div>
           <div className="col-span-2 text-sm text-muted-foreground">
-            {item.type === 'file' ? formatFileSize(item.size) : '-'}
+            {item.type === 'file' ? formatFileSize(item.size ?? 0) : '-'}
           </div>
           <div className="col-span-3 text-sm text-muted-foreground">
-            {formatRelativeTime(item.modified, t)}
+            {formatRelativeTime(item.modified ?? null, t)}
           </div>
           <div className="col-span-2 text-sm text-muted-foreground font-mono">
             {item.permissionsRwx || '-'}
@@ -252,7 +252,7 @@ export const FileTreeRenderers = {
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
             {item.type === 'file' && (
               <>
-                <span>{formatFileSize(item.size)}</span>
+                <span>{formatFileSize(item.size ?? 0)}</span>
                 <span className="font-mono">{item.permissionsRwx}</span>
               </>
             )}
