@@ -5,8 +5,15 @@ import LoadingState from '../sidebar/LoadingState';
 import EmptyStates from '../sidebar/EmptyStates';
 import type { Project, Session, LoadingProgress } from '../../types/components';
 
+interface ActiveSessionStatus {
+  status: string;
+  projectPath?: string;
+  lastActivity?: string;
+  lastUserInput?: string | null;
+}
+
 interface ProjectsListProps {
-  activeSessions?: string[];
+  activeSessions?: Record<string, ActiveSessionStatus> | string[];
   currentTime?: Date | number;
   deletingProjects?: string[];
   editingName?: string | null;
@@ -67,7 +74,7 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
   editingName,
   editingSession,
   editingSessionName,
-  activeSessions = [],
+  activeSessions = {},
   selectedSession,
   tasksEnabled,
   mcpServerStatus = {},

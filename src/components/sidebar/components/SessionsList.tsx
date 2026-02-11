@@ -4,8 +4,15 @@ import { Plus, ChevronDown } from 'lucide-react';
 import SessionItem from './SessionItem';
 import type { Project, Session } from '../../../types/components';
 
+interface ActiveSessionStatus {
+  status: string;
+  projectPath?: string;
+  lastActivity?: string;
+  lastUserInput?: string | null;
+}
+
 interface SessionsListProps {
-  activeSessions?: string[];
+  activeSessions?: Record<string, ActiveSessionStatus> | string[];
   currentTime?: Date | number;
   editingSession?: string | null;
   editingSessionName?: string;

@@ -68,7 +68,18 @@ const SessionItem: React.FC<SessionItemProps> = ({
       {hasActiveStatus && (
         <div className="absolute left-0 top-1/2 transform -translate-x-1 -translate-y-1/2">
           <div className="relative">
-            <div className="bg-blue-500 h-2 rounded-full w-2" />
+            <div
+              className={cn(
+                'h-2 rounded-full w-2',
+                sessionStatus === 'completed'
+                  ? 'bg-green-500'
+                  : sessionStatus === 'failed'
+                    ? 'bg-red-500'
+                    : sessionStatus === 'waiting_input'
+                      ? 'bg-amber-500'
+                      : 'bg-blue-500'
+              )}
+            />
             {sessionStatus === 'running' && (
               <div className="bg-blue-400 h-2 inset-0 opacity-75 rounded-full absolute animate-ping" />
             )}
@@ -87,7 +98,11 @@ const SessionItem: React.FC<SessionItemProps> = ({
                 ? 'border-blue-500/30 bg-blue-50/5 dark:bg-blue-900/5'
                 : sessionStatus === 'waiting_input'
                   ? 'border-amber-500/30 bg-amber-50/5 dark:bg-amber-900/5'
-                  : 'border-border/30'
+                  : sessionStatus === 'completed'
+                    ? 'border-green-500/30 bg-green-50/5 dark:bg-green-900/5'
+                    : sessionStatus === 'failed'
+                      ? 'border-red-500/30 bg-red-50/5 dark:bg-red-900/5'
+                      : 'border-border/30'
           )}
           onClick={() => {
             onProjectSelect(project);

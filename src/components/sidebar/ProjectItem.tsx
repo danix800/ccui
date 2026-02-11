@@ -8,8 +8,15 @@ import DesktopProjectHeader from './components/DesktopProjectHeader';
 import SessionsList from './components/SessionsList';
 import type { Project, Session } from '../../types/components';
 
+interface ActiveSessionStatus {
+  status: string;
+  projectPath?: string;
+  lastActivity?: string;
+  lastUserInput?: string | null;
+}
+
 interface ProjectItemProps {
-  activeSessions?: string[];
+  activeSessions?: Record<string, ActiveSessionStatus> | string[];
   currentTime?: Date | number;
   editingName?: string | null;
   editingProject?: string | null;
@@ -167,7 +174,7 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
           loadingSessions={loadingSessions || {}}
           getAllSessions={getAllSessions}
           selectedSession={selectedSession}
-          activeSessions={activeSessions || []}
+          activeSessions={activeSessions || {}}
           currentTime={currentTime || Date.now()}
           editingSession={editingSession}
           editingSessionName={editingSessionName}
