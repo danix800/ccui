@@ -3,28 +3,28 @@ import type { McpServer } from '../../../types/domain';
 
 interface ImportModeSelectorProps {
   editingMcpServer?: any;
-  importMode?: any;
-  jsonInput?: any;
+  importMode?: string;
+  jsonInput?: string;
   jsonValidationError?: string;
-  onImportModeChange?: () => void;
-  onJsonInputChange?: () => void;
-  onJsonValidationError?: () => void;
+  onImportModeChange?: (mode: string) => void;
+  onJsonInputChange?: (value: string) => void;
+  onJsonValidationError?: (error: string) => void;
 }
 
-const ImportModeSelector: React.FC<ImportModeSelectorProps> = ({ 
+const ImportModeSelector: React.FC<ImportModeSelectorProps> = ({
   importMode,
   onImportModeChange,
   jsonInput,
   onJsonInputChange,
   jsonValidationError,
   onJsonValidationError,
-  editingMcpServer
- }) => {
+  editingMcpServer,
+}) => {
   const { t } = useTranslation('settings');
 
-  const handleJsonInputChange = (e) => {
+  const handleJsonInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const value = e.target.value;
-    onJsonInputChange(value);
+    onJsonInputChange?.(value);
 
     // Validate JSON as user types
     try {
@@ -32,20 +32,20 @@ const ImportModeSelector: React.FC<ImportModeSelectorProps> = ({
         const parsed = JSON.parse(value);
         // Basic validation
         if (!parsed.type) {
-          onJsonValidationError(t('mcpForm.validation.missingType'));
+          onJsonValidationError?.(t('mcpForm.validation.missingType'));
         } else if (parsed.type === 'stdio' && !parsed.command) {
-          onJsonValidationError(t('mcpForm.validation.stdioRequiresCommand'));
+          onJsonValidationError?.(t('mcpForm.validation.stdioRequiresCommand'));
         } else if ((parsed.type === 'http' || parsed.type === 'sse') && !parsed.url) {
-          onJsonValidationError(t('mcpForm.validation.httpRequiresUrl', { type: parsed.type }));
+          onJsonValidationError?.(t('mcpForm.validation.httpRequiresUrl', { type: parsed.type }));
         } else {
-          onJsonValidationError('');
+          onJsonValidationError?.('');
         }
       }
     } catch (err) {
       if (value.trim()) {
-        onJsonValidationError(t('mcpForm.validation.invalidJson'));
+        onJsonValidationError?.(t('mcpForm.validation.invalidJson'));
       } else {
-        onJsonValidationError('');
+        onJsonValidationError?.('');
       }
     }
   };
@@ -57,7 +57,7 @@ const ImportModeSelector: React.FC<ImportModeSelectorProps> = ({
         <div className="flex gap-2 mb-4">
           <button
             type="button"
-            onClick={() => onImportModeChange('form')}
+            onClick={() => onImportModeChange?.('form')}
             className={`px-4 py-2 rounded-lg font-medium transition-colors ${
               importMode === 'form'
                 ? 'bg-blue-600 text-white'
@@ -68,7 +68,7 @@ const ImportModeSelector: React.FC<ImportModeSelectorProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => onImportModeChange('json')}
+            onClick={() => onImportModeChange?.('json')}
             className={`px-4 py-2 rounded-lg font-medium transition-colors ${
               importMode === 'json'
                 ? 'bg-blue-600 text-white'
@@ -91,12 +91,12 @@ const ImportModeSelector: React.FC<ImportModeSelectorProps> = ({
               value={jsonInput}
               onChange={handleJsonInputChange}
               className={`w-full px-3 py-2 border ${
-                jsonValidationError
-                  ? 'border-red-500'
-                  : 'border-gray-300 dark:border-gray-600'
+                jsonValidationError ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
               } bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500 font-mono text-sm`}
-              rows="8"
-              placeholder={'{\n  "type": "stdio",\n  "command": "/path/to/server",\n  "args": ["--api-key", "abc123"],\n  "env": {\n    "CACHE_DIR": "/tmp"\n  }\n}'}
+              rows={8}
+              placeholder={
+                '{\n  "type": "stdio",\n  "command": "/path/to/server",\n  "args": ["--api-key", "abc123"],\n  "env": {\n    "CACHE_DIR": "/tmp"\n  }\n}'
+              }
               required
             />
             {jsonValidationError && (
@@ -112,6 +112,6 @@ const ImportModeSelector: React.FC<ImportModeSelectorProps> = ({
       )}
     </>
   );
-}
+};
 
 export default ImportModeSelector;

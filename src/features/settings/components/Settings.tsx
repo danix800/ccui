@@ -4,20 +4,20 @@ import CredentialsSettings from './CredentialsSettings';
 import GitSettings from '../../git/components/GitSettings';
 import LoginModal from '../../../components/LoginModal';
 import React from 'react';
-import type {
-  Credential,
-  McpServer,
-  Permission,
-  Project,
-  Provider,
-  Task,
-} from '../../../types/domain';
+import type { McpServer as DomainMcpServer } from '../../../types/domain';
+
+// Use local interface definitions to avoid type conflicts
+interface LocalProject {
+  name: string;
+  path: string;
+  [key: string]: unknown;
+}
 
 interface SettingsProps {
   initialTab?: string;
   isOpen?: boolean;
   onClose?: () => void;
-  projects?: Project[];
+  projects?: LocalProject[];
 }
 
 // Settings components
@@ -53,7 +53,7 @@ const Settings: React.FC<SettingsProps> = ({
 
   // Save state
   const [isSaving, setIsSaving] = useState<boolean>(false);
-  const [saveStatus, setSaveStatus] = useState<string | null>(null);
+  const [saveStatus, setSaveStatus] = useState<'success' | 'error' | null>(null);
 
   // UI state
   const [projectSortOrder, setProjectSortOrder] = useState<string>('name');
@@ -140,7 +140,7 @@ const Settings: React.FC<SettingsProps> = ({
     handleCodexLogin,
     handleLoginComplete: authLoginComplete,
     closeLoginModal,
-  } = useAuthStatus(projects);
+  } = useAuthStatus(projects.map((p) => ({ name: p.name, fullPath: p.path || '' })));
 
   // Use settings persistence hook
   const { saveSettings: persistSettings } = useSettingsPersistence();
@@ -148,10 +148,13 @@ const Settings: React.FC<SettingsProps> = ({
   // Wrapper handlers that pass setSaveStatus
   const handleMcpSubmit = (e: React.FormEvent) => mcpSubmit(e, setSaveStatus);
   const handleMcpDelete = (serverId: string | number, scope: string) =>
-    mcpDelete(serverId, scope, setSaveStatus);
+    mcpDelete(String(serverId), scope, setSaveStatus);
   const handleCodexMcpSubmit = (e: React.FormEvent) => codexMcpSubmit(e, setSaveStatus);
   const handleCodexMcpDelete = (serverName: string) => codexMcpDelete(serverName, setSaveStatus);
-  const handleLoginComplete = (exitCode: number) => authLoginComplete(exitCode, setSaveStatus);
+  const handleLoginComplete = (exitCode: number) =>
+    authLoginComplete(exitCode, (status: string) =>
+      setSaveStatus(status as 'success' | 'error' | null)
+    );
 
   useEffect(() => {
     if (isOpen) {
@@ -245,7 +248,7 @@ const Settings: React.FC<SettingsProps> = ({
       if (success) {
         setSaveStatus('success');
         setTimeout(() => {
-          onClose();
+          onClose?.();
         }, 1000);
       } else {
         setSaveStatus('error');
@@ -285,8 +288,8 @@ const Settings: React.FC<SettingsProps> = ({
                 setCodeEditorShowMinimap={setCodeEditorShowMinimap}
                 codeEditorLineNumbers={codeEditorLineNumbers}
                 setCodeEditorLineNumbers={setCodeEditorLineNumbers}
-                codeEditorFontSize={codeEditorFontSize}
-                setCodeEditorFontSize={setCodeEditorFontSize}
+                codeEditorFontSize={parseInt(codeEditorFontSize, 10) || 14}
+                setCodeEditorFontSize={(size: number) => setCodeEditorFontSize(String(size))}
               />
             )}
 
@@ -328,17 +331,19 @@ const Settings: React.FC<SettingsProps> = ({
                 setNewCursorDisallowedCommand={setNewCursorDisallowedCommand}
                 codexPermissionMode={codexPermissionMode}
                 setCodexPermissionMode={setCodexPermissionMode}
-                mcpServers={mcpServers}
-                openMcpForm={openMcpForm}
+                mcpServers={mcpServers as unknown as DomainMcpServer[]}
+                openMcpForm={openMcpForm as (server?: DomainMcpServer) => void}
                 handleMcpDelete={handleMcpDelete}
-                handleMcpTest={handleMcpTest}
-                handleMcpToolsDiscovery={handleMcpToolsDiscovery}
+                handleMcpTest={handleMcpTest as (serverId: string | number, scope: string) => void}
+                handleMcpToolsDiscovery={
+                  handleMcpToolsDiscovery as (serverId: string | number, scope: string) => void
+                }
                 mcpTestResults={mcpTestResults}
-                mcpServerTools={mcpServerTools}
+                mcpServerTools={mcpServerTools as Record<string, unknown[]>}
                 mcpToolsLoading={mcpToolsLoading}
-                cursorMcpServers={cursorMcpServers}
-                codexMcpServers={codexMcpServers}
-                openCodexMcpForm={openCodexMcpForm}
+                cursorMcpServers={cursorMcpServers as unknown as DomainMcpServer[]}
+                codexMcpServers={codexMcpServers as unknown as DomainMcpServer[]}
+                openCodexMcpForm={openCodexMcpForm as (server?: DomainMcpServer) => void}
                 handleCodexMcpDelete={handleCodexMcpDelete}
               />
             )}
@@ -346,7 +351,7 @@ const Settings: React.FC<SettingsProps> = ({
             {/* MCP Server Form Modal */}
             <McpServerFormModal
               showMcpForm={showMcpForm}
-              editingMcpServer={editingMcpServer}
+              editingMcpServer={editingMcpServer as DomainMcpServer | null}
               mcpFormData={mcpFormData}
               setMcpFormData={setMcpFormData}
               mcpLoading={mcpLoading}
@@ -354,13 +359,13 @@ const Settings: React.FC<SettingsProps> = ({
               resetMcpForm={resetMcpForm}
               jsonValidationError={jsonValidationError}
               setJsonValidationError={setJsonValidationError}
-              projects={projects}
+              projects={projects as LocalProject[]}
             />
 
             {/* Codex MCP Server Form Modal */}
             <CodexMcpServerFormModal
               showCodexMcpForm={showCodexMcpForm}
-              editingCodexMcpServer={editingCodexMcpServer}
+              editingCodexMcpServer={editingCodexMcpServer as DomainMcpServer | null}
               codexMcpFormData={codexMcpFormData}
               setCodexMcpFormData={setCodexMcpFormData}
               codexMcpLoading={codexMcpLoading}
@@ -397,8 +402,8 @@ const Settings: React.FC<SettingsProps> = ({
         key={loginProvider}
         isOpen={showLoginModal}
         onClose={closeLoginModal}
-        provider={loginProvider}
-        project={selectedProject}
+        provider={loginProvider as 'claude' | 'cursor' | 'codex'}
+        project={selectedProject as unknown as LocalProject | undefined}
         onComplete={handleLoginComplete}
         isAuthenticated={
           loginProvider === 'claude'

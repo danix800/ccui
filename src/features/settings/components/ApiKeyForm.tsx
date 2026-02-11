@@ -7,15 +7,15 @@ interface ApiKeyFormProps {
   newKeyName?: string;
   onCancel?: () => void;
   onSubmit?: (e: React.FormEvent) => void;
-  setNewKeyName?: string;
+  setNewKeyName?: (name: string) => void;
 }
 
-const ApiKeyForm: React.FC<ApiKeyFormProps> = ({ 
+const ApiKeyForm: React.FC<ApiKeyFormProps> = ({
   newKeyName,
   setNewKeyName,
   onSubmit,
-  onCancel
- }) => {
+  onCancel,
+}) => {
   const { t } = useTranslation('settings');
 
   return (
@@ -23,19 +23,17 @@ const ApiKeyForm: React.FC<ApiKeyFormProps> = ({
       <Input
         placeholder={t('apiKeys.form.placeholder')}
         value={newKeyName}
-        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewKeyName(e.target.value)}
+        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewKeyName?.(e.target.value)}
         className="mb-2"
       />
       <div className="flex gap-2">
-        <Button onClick={onSubmit}>
-          {t('apiKeys.form.createButton')}
-        </Button>
+        <Button onClick={onSubmit}>{t('apiKeys.form.createButton')}</Button>
         <Button variant="outline" onClick={onCancel}>
           {t('apiKeys.form.cancelButton')}
         </Button>
       </div>
     </div>
   );
-}
+};
 
 export default ApiKeyForm;

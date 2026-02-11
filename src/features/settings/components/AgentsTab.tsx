@@ -44,8 +44,8 @@ interface AgentsTabProps {
   newCursorCommand?: string;
   newCursorDisallowedCommand?: string;
   newDisallowedTool?: string;
-  openCodexMcpForm?: () => void;
-  openMcpForm?: () => void;
+  openCodexMcpForm?: (server?: McpServer) => void;
+  openMcpForm?: (server?: McpServer) => void;
   selectedAgent?: string;
   selectedCategory?: string;
   setAllowedTools?: (tools: string[]) => void;
@@ -277,8 +277,8 @@ const AgentsTab: React.FC<AgentsTabProps> = ({
               servers={mcpServers}
               onAdd={() => openMcpForm?.()}
               onEdit={(server: McpServer) => openMcpForm?.(server)}
-              onDelete={(serverId: string | number, scope: string) =>
-                handleMcpDelete?.(serverId, scope)
+              onDelete={(serverId: string | number | undefined, scope?: string) =>
+                serverId !== undefined && handleMcpDelete?.(serverId, scope ?? '')
               }
               onTest={(serverId: string | number, scope: string) =>
                 handleMcpTest?.(serverId, scope)
@@ -286,8 +286,18 @@ const AgentsTab: React.FC<AgentsTabProps> = ({
               onDiscoverTools={(serverId: string | number, scope: string) =>
                 handleMcpToolsDiscovery?.(serverId, scope)
               }
-              testResults={mcpTestResults}
-              serverTools={mcpServerTools}
+              testResults={
+                mcpTestResults as Record<
+                  string | number,
+                  { success?: boolean; message?: string; [key: string]: unknown }
+                >
+              }
+              serverTools={
+                mcpServerTools as unknown as Record<
+                  string | number,
+                  { tools?: { name: string; [key: string]: unknown }[]; [key: string]: unknown }
+                >
+              }
               toolsLoading={mcpToolsLoading}
             />
           )}
@@ -299,10 +309,10 @@ const AgentsTab: React.FC<AgentsTabProps> = ({
               onAdd={() => {
                 /* TODO: Add cursor MCP form */
               }}
-              onEdit={(server: McpServer) => {
+              onEdit={() => {
                 /* TODO: Edit cursor MCP form */
               }}
-              onDelete={(serverId: string | number) => {
+              onDelete={() => {
                 /* TODO: Delete cursor MCP */
               }}
             />
@@ -314,7 +324,9 @@ const AgentsTab: React.FC<AgentsTabProps> = ({
               servers={codexMcpServers}
               onAdd={() => openCodexMcpForm?.()}
               onEdit={(server: McpServer) => openCodexMcpForm?.(server)}
-              onDelete={(serverId: string | number) => handleCodexMcpDelete?.(String(serverId))}
+              onDelete={(serverId: string | number | undefined) =>
+                serverId !== undefined && handleCodexMcpDelete?.(String(serverId))
+              }
             />
           )}
         </div>

@@ -8,20 +8,22 @@ import TransportSpecificConfig from './TransportSpecificConfig';
 import ScopeSelector from './ScopeSelector';
 import useJsonConfigValidator from '../hooks/useJsonConfigValidator';
 import React from 'react';
-import type { McpServer } from '../../../types/domain';
+import type { McpServer, Project } from '../../../types/domain';
 
 interface McpServerFormModalProps {
-  editingMcpServer?: any;
-  handleMcpSubmit?: any;
+  editingMcpServer?: McpServer | null;
+  handleMcpSubmit?: (e: React.FormEvent) => void;
   mcpFormData?: any;
-  mcpLoading?: any;
+  mcpLoading?: boolean;
   projects?: Project[];
-  resetMcpForm?: any;
-  setMcpFormData?: any;
+  resetMcpForm?: () => void;
+  setMcpFormData?: React.Dispatch<React.SetStateAction<any>>;
   showMcpForm?: boolean;
+  jsonValidationError?: string;
+  setJsonValidationError?: (error: string) => void;
 }
 
-const McpServerFormModal: React.FC<McpServerFormModalProps> = ({ 
+const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
   showMcpForm,
   editingMcpServer,
   mcpFormData,
@@ -29,18 +31,30 @@ const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
   mcpLoading,
   handleMcpSubmit,
   resetMcpForm,
-  projects
- }) => {
+  projects,
+  jsonValidationError: externalJsonValidationError,
+  setJsonValidationError: externalSetJsonValidationError,
+}) => {
   const { t } = useTranslation('settings');
-  const { jsonValidationError, setJsonValidationError } = useJsonConfigValidator();
+  const {
+    jsonValidationError: internalJsonValidationError,
+    setJsonValidationError: internalSetJsonValidationError,
+  } = useJsonConfigValidator();
 
-  const updateMcpConfig = (key, value) => {
-    setMcpFormData(prev => ({
+  // Use external validation error if provided, otherwise use internal
+  const jsonValidationError =
+    externalJsonValidationError !== undefined
+      ? externalJsonValidationError
+      : internalJsonValidationError;
+  const setJsonValidationError = externalSetJsonValidationError || internalSetJsonValidationError;
+
+  const updateMcpConfig = (key: string, value: any) => {
+    setMcpFormData?.((prev: any) => ({
       ...prev,
       config: {
         ...prev.config,
-        [key]: value
-      }
+        [key]: value,
+      },
     }));
   };
 
@@ -61,9 +75,13 @@ const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
         <form onSubmit={handleMcpSubmit} className="p-4 space-y-4">
           <ImportModeSelector
             importMode={mcpFormData.importMode}
-            onImportModeChange={(mode) => setMcpFormData(prev => ({...prev, importMode: mode}))}
+            onImportModeChange={(mode: string) =>
+              setMcpFormData?.((prev: any) => ({ ...prev, importMode: mode }))
+            }
             jsonInput={mcpFormData.jsonInput}
-            onJsonInputChange={(value) => setMcpFormData(prev => ({...prev, jsonInput: value}))}
+            onJsonInputChange={(value: string) =>
+              setMcpFormData?.((prev: any) => ({ ...prev, jsonInput: value }))
+            }
             jsonValidationError={jsonValidationError}
             onJsonValidationError={setJsonValidationError}
             editingMcpServer={editingMcpServer}
@@ -74,7 +92,9 @@ const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
             <ScopeSelector
               scope={mcpFormData.scope}
               projectPath={mcpFormData.projectPath}
-              onScopeChange={(scope, projectPath) => setMcpFormData(prev => ({...prev, scope, projectPath}))}
+              onScopeChange={(scope: string, projectPath: string) =>
+                setMcpFormData?.((prev: any) => ({ ...prev, scope, projectPath }))
+              }
               projects={projects}
               editingMcpServer={editingMcpServer}
             />
@@ -89,7 +109,7 @@ const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
               <Input
                 value={mcpFormData.name}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                  setMcpFormData(prev => ({...prev, name: e.target.value}));
+                  setMcpFormData?.((prev: any) => ({ ...prev, name: e.target.value }));
                 }}
                 placeholder={t('mcpForm.placeholders.serverName')}
                 required
@@ -103,8 +123,8 @@ const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
                 </label>
                 <select
                   value={mcpFormData.type}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                    setMcpFormData(prev => ({...prev, type: e.target.value}));
+                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
+                    setMcpFormData?.((prev: any) => ({ ...prev, type: e.target.value }));
                   }}
                   className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500"
                 >
@@ -120,7 +140,10 @@ const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
           {editingMcpServer && mcpFormData.raw && mcpFormData.importMode === 'form' && (
             <div className="bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
               <h4 className="text-sm font-medium text-foreground mb-2">
-                {t('mcpForm.configDetails', { configFile: editingMcpServer.scope === 'global' ? '~/.claude.json' : 'project config' })}
+                {t('mcpForm.configDetails', {
+                  configFile:
+                    editingMcpServer.scope === 'global' ? '~/.claude.json' : 'project config',
+                })}
               </h4>
               <pre className="text-xs bg-gray-100 dark:bg-gray-800 p-3 rounded overflow-x-auto">
                 {JSON.stringify(mcpFormData.raw, null, 2)}
@@ -145,13 +168,17 @@ const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
               disabled={mcpLoading}
               className="bg-purple-600 hover:bg-purple-700 disabled:opacity-50"
             >
-              {mcpLoading ? t('mcpForm.actions.saving') : (editingMcpServer ? t('mcpForm.actions.updateServer') : t('mcpForm.actions.addServer'))}
+              {mcpLoading
+                ? t('mcpForm.actions.saving')
+                : editingMcpServer
+                  ? t('mcpForm.actions.updateServer')
+                  : t('mcpForm.actions.addServer')}
             </Button>
           </div>
         </form>
       </div>
     </div>
   );
-}
+};
 
 export default McpServerFormModal;

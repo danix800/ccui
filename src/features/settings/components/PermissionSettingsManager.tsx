@@ -4,31 +4,47 @@ import { useSettingsPersistence } from '../hooks/useSettings';
 import React from 'react';
 import type { Permission } from '../../../types/domain';
 
+interface PermissionSettings {
+  claude: {
+    allowedTools: string[];
+    disallowedTools: string[];
+    skipPermissions: boolean;
+  };
+  cursor: {
+    allowedCommands: string[];
+    disallowedCommands: string[];
+    skipPermissions: boolean;
+  };
+  codex: {
+    permissionMode: string;
+  };
+}
+
 interface PermissionSettingsManagerProps {
-  onSettingsChange?: () => void;
-  selectedAgent?: any;
-  selectedCategory?: any;
+  onSettingsChange?: (settings: PermissionSettings) => void;
+  selectedAgent?: string;
+  selectedCategory?: string;
 }
 
 /**
  * Manages permission settings state for Claude, Cursor, and Codex
  * Abstracts state management and persistence logic from the main Settings component
  */
-const PermissionSettingsManager: React.FC<PermissionSettingsManagerProps> = ({ 
+const PermissionSettingsManager: React.FC<PermissionSettingsManagerProps> = ({
   selectedAgent,
   selectedCategory,
-  onSettingsChange
- }) => {
+  onSettingsChange,
+}) => {
   // Claude permission settings
-  const [allowedTools, setAllowedTools] = useState<any[]>([]);
-  const [disallowedTools, setDisallowedTools] = useState<any[]>([]);
+  const [allowedTools, setAllowedTools] = useState<string[]>([]);
+  const [disallowedTools, setDisallowedTools] = useState<string[]>([]);
   const [newAllowedTool, setNewAllowedTool] = useState<string>('');
   const [newDisallowedTool, setNewDisallowedTool] = useState<string>('');
   const [skipPermissions, setSkipPermissions] = useState<boolean>(false);
 
   // Cursor permission settings
-  const [cursorAllowedCommands, setCursorAllowedCommands] = useState<any[]>([]);
-  const [cursorDisallowedCommands, setCursorDisallowedCommands] = useState<any[]>([]);
+  const [cursorAllowedCommands, setCursorAllowedCommands] = useState<string[]>([]);
+  const [cursorDisallowedCommands, setCursorDisallowedCommands] = useState<string[]>([]);
   const [cursorSkipPermissions, setCursorSkipPermissions] = useState<boolean>(false);
   const [newCursorCommand, setNewCursorCommand] = useState<string>('');
   const [newCursorDisallowedCommand, setNewCursorDisallowedCommand] = useState<string>('');
@@ -67,23 +83,27 @@ const PermissionSettingsManager: React.FC<PermissionSettingsManagerProps> = ({
         claude: {
           allowedTools,
           disallowedTools,
-          skipPermissions
+          skipPermissions,
         },
         cursor: {
           allowedCommands: cursorAllowedCommands,
           disallowedCommands: cursorDisallowedCommands,
-          skipPermissions: cursorSkipPermissions
+          skipPermissions: cursorSkipPermissions,
         },
         codex: {
-          permissionMode: codexPermissionMode
-        }
+          permissionMode: codexPermissionMode,
+        },
       });
     }
   }, [
-    allowedTools, disallowedTools, skipPermissions,
-    cursorAllowedCommands, cursorDisallowedCommands, cursorSkipPermissions,
+    allowedTools,
+    disallowedTools,
+    skipPermissions,
+    cursorAllowedCommands,
+    cursorDisallowedCommands,
+    cursorSkipPermissions,
     codexPermissionMode,
-    onSettingsChange
+    onSettingsChange,
   ]);
 
   // Only render permissions content if we're on the permissions category
@@ -102,7 +122,7 @@ const PermissionSettingsManager: React.FC<PermissionSettingsManagerProps> = ({
     newAllowedTool,
     setNewAllowedTool,
     newDisallowedTool,
-    setNewDisallowedTool
+    setNewDisallowedTool,
   };
 
   // Props for Cursor permissions
@@ -116,22 +136,26 @@ const PermissionSettingsManager: React.FC<PermissionSettingsManagerProps> = ({
     newAllowedCommand: newCursorCommand,
     setNewAllowedCommand: setNewCursorCommand,
     newDisallowedCommand: newCursorDisallowedCommand,
-    setNewDisallowedCommand: setNewCursorDisallowedCommand
+    setNewDisallowedCommand: setNewCursorDisallowedCommand,
   };
 
   // Props for Codex permissions
   const codexProps = {
     permissionMode: codexPermissionMode,
-    setPermissionMode: setCodexPermissionMode
+    setPermissionMode: setCodexPermissionMode,
   };
 
   return (
     <PermissionsContent
       agent={selectedAgent}
-      {...(selectedAgent === 'claude' ? claudeProps :
-          selectedAgent === 'cursor' ? cursorProps :
-          selectedAgent === 'codex' ? codexProps : {})}
+      {...(selectedAgent === 'claude'
+        ? claudeProps
+        : selectedAgent === 'cursor'
+          ? cursorProps
+          : selectedAgent === 'codex'
+            ? codexProps
+            : {})}
     />
   );
-}
+};
 export default PermissionSettingsManager;

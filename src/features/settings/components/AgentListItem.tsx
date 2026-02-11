@@ -57,6 +57,9 @@ const colorClasses = {
   },
 };
 
+type AgentId = 'claude' | 'cursor' | 'codex';
+type ColorKey = 'blue' | 'purple' | 'gray';
+
 const AgentListItem: React.FC<AgentListItemProps> = ({
   agentId,
   authStatus,
@@ -65,8 +68,9 @@ const AgentListItem: React.FC<AgentListItemProps> = ({
   isMobile = false,
 }) => {
   const { t } = useTranslation('settings');
-  const config = agentConfig[agentId];
-  const colors = colorClasses[config.color];
+  const validAgentId = (agentId || 'claude') as AgentId;
+  const config = agentConfig[validAgentId];
+  const colors = colorClasses[config.color as ColorKey];
   const { Logo } = config;
 
   // Mobile: horizontal layout with bottom border
@@ -111,7 +115,7 @@ const AgentListItem: React.FC<AgentListItemProps> = ({
         ) : authStatus?.authenticated ? (
           <div className="flex items-center gap-1">
             <span className={`w-1.5 h-1.5 rounded-full ${colors.dot}`} />
-            <span className="truncate max-w-[120px]" title={authStatus.email}>
+            <span className="truncate max-w-[120px]" title={authStatus.email ?? undefined}>
               {authStatus.email || t('agents.authStatus.connected')}
             </span>
           </div>

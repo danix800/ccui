@@ -60,14 +60,21 @@ function ClaudePermissions({
 }: ClaudePermissionsProps) {
   const { createAddHandler, createRemoveHandler } = usePermissionManagement();
 
-  const addAllowedTool = createAddHandler(allowedTools, setAllowedTools, setNewAllowedTool);
-  const removeAllowedTool = createRemoveHandler(allowedTools, setAllowedTools);
-  const addDisallowedTool = createAddHandler(
-    disallowedTools,
-    setDisallowedTools,
-    setNewDisallowedTool
+  const addAllowedTool = createAddHandler(
+    allowedTools || [],
+    setAllowedTools || (() => {}),
+    setNewAllowedTool || (() => {})
   );
-  const removeDisallowedTool = createRemoveHandler(disallowedTools, setDisallowedTools);
+  const removeAllowedTool = createRemoveHandler(allowedTools || [], setAllowedTools || (() => {}));
+  const addDisallowedTool = createAddHandler(
+    disallowedTools || [],
+    setDisallowedTools || (() => {}),
+    setNewDisallowedTool || (() => {})
+  );
+  const removeDisallowedTool = createRemoveHandler(
+    disallowedTools || [],
+    setDisallowedTools || (() => {})
+  );
 
   return (
     <div className="space-y-6">
@@ -132,17 +139,23 @@ function CursorPermissions({
   const { createAddHandler, createRemoveHandler } = usePermissionManagement();
 
   const addAllowedCommand = createAddHandler(
-    allowedCommands,
-    setAllowedCommands,
-    setNewAllowedCommand
+    allowedCommands || [],
+    setAllowedCommands || (() => {}),
+    setNewAllowedCommand || (() => {})
   );
-  const removeAllowedCommand = createRemoveHandler(allowedCommands, setAllowedCommands);
+  const removeAllowedCommand = createRemoveHandler(
+    allowedCommands || [],
+    setAllowedCommands || (() => {})
+  );
   const addDisallowedCommand = createAddHandler(
-    disallowedCommands,
-    setDisallowedCommands,
-    setNewDisallowedCommand
+    disallowedCommands || [],
+    setDisallowedCommands || (() => {}),
+    setNewDisallowedCommand || (() => {})
   );
-  const removeDisallowedCommand = createRemoveHandler(disallowedCommands, setDisallowedCommands);
+  const removeDisallowedCommand = createRemoveHandler(
+    disallowedCommands || [],
+    setDisallowedCommands || (() => {})
+  );
 
   return (
     <div className="space-y-6">

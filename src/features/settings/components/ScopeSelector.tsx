@@ -3,20 +3,20 @@ import { useTranslation } from 'react-i18next';
 import type { McpServer, Project } from '../../../types/domain';
 
 interface ScopeSelectorProps {
-  editingMcpServer?: any;
-  onScopeChange?: () => void;
-  projectPath?: any;
+  editingMcpServer?: McpServer | null;
+  onScopeChange?: (scope: string, projectPath: string) => void;
+  projectPath?: string;
   projects?: Project[];
-  scope?: any;
+  scope?: string;
 }
 
-const ScopeSelector: React.FC<ScopeSelectorProps> = ({ 
+const ScopeSelector: React.FC<ScopeSelectorProps> = ({
   scope,
   projectPath,
   onScopeChange,
   projects,
-  editingMcpServer
- }) => {
+  editingMcpServer,
+}) => {
   const { t } = useTranslation('settings');
 
   return (
@@ -33,14 +33,10 @@ const ScopeSelector: React.FC<ScopeSelectorProps> = ({
               {scope === 'user' ? t('mcpForm.scope.userGlobal') : t('mcpForm.scope.projectLocal')}
             </span>
             {scope === 'local' && projectPath && (
-              <span className="text-xs text-muted-foreground">
-                - {projectPath}
-              </span>
+              <span className="text-xs text-muted-foreground">- {projectPath}</span>
             )}
           </div>
-          <p className="text-xs text-muted-foreground mt-2">
-            {t('mcpForm.scope.cannotChange')}
-          </p>
+          <p className="text-xs text-muted-foreground mt-2">{t('mcpForm.scope.cannotChange')}</p>
         </div>
       )}
 
@@ -54,7 +50,7 @@ const ScopeSelector: React.FC<ScopeSelectorProps> = ({
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => onScopeChange('user', '')}
+                onClick={() => onScopeChange?.('user', '')}
                 className={`flex-1 px-4 py-2 rounded-lg font-medium transition-colors ${
                   scope === 'user'
                     ? 'bg-blue-600 text-white'
@@ -68,7 +64,7 @@ const ScopeSelector: React.FC<ScopeSelectorProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => onScopeChange('local', projectPath)}
+                onClick={() => onScopeChange?.('local', projectPath || '')}
                 className={`flex-1 px-4 py-2 rounded-lg font-medium transition-colors ${
                   scope === 'local'
                     ? 'bg-blue-600 text-white'
@@ -84,8 +80,7 @@ const ScopeSelector: React.FC<ScopeSelectorProps> = ({
             <p className="text-xs text-muted-foreground mt-2">
               {scope === 'user'
                 ? t('mcpForm.scope.userDescription')
-                : t('mcpForm.scope.projectDescription')
-              }
+                : t('mcpForm.scope.projectDescription')}
             </p>
           </div>
 
@@ -96,14 +91,16 @@ const ScopeSelector: React.FC<ScopeSelectorProps> = ({
                 {t('mcpForm.fields.selectProject')} *
               </label>
               <select
-                value={projectPath}
-                onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onScopeChange('local', e.target.value)}
+                value={projectPath || ''}
+                onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+                  onScopeChange?.('local', e.target.value)
+                }
                 className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500"
                 required={scope === 'local'}
               >
                 <option value="">{t('mcpForm.fields.selectProject')}...</option>
-                {projects.map(project => (
-                  <option key={project.name} value={project.path || project.fullPath}>
+                {(projects || []).map((project) => (
+                  <option key={project.name} value={(project.path ?? project.fullPath) as string}>
                     {project.displayName || project.name}
                   </option>
                 ))}
@@ -119,6 +116,6 @@ const ScopeSelector: React.FC<ScopeSelectorProps> = ({
       )}
     </>
   );
-}
+};
 
 export default ScopeSelector;

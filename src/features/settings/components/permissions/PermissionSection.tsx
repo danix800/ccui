@@ -79,7 +79,7 @@ export const PermissionSection: React.FC<PermissionSectionProps> = ({
 
       {isAllowed && quickAddItems && quickAddItems.length > 0 && (
         <QuickAddButtons
-          items={quickAddItems}
+          items={[...quickAddItems]}
           onAdd={onAdd}
           disabledItems={items}
           type={itemType}
@@ -89,7 +89,7 @@ export const PermissionSection: React.FC<PermissionSectionProps> = ({
       <ToolList
         items={items}
         onRemove={onRemove}
-        color={listColor}
+        color={listColor as 'green' | 'red'}
         emptyMessage={t(emptyKey)}
         type={itemType}
       />

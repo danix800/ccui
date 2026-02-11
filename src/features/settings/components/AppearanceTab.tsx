@@ -94,7 +94,7 @@ const AppearanceTab: React.FC<AppearanceTabProps> = ({
             <select
               value={projectSortOrder}
               onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
-                setProjectSortOrder(e.target.value)
+                setProjectSortOrder?.(e.target.value)
               }
               className="text-sm bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500 p-2 w-32"
             >
@@ -123,7 +123,7 @@ const AppearanceTab: React.FC<AppearanceTabProps> = ({
               </div>
             </div>
             <button
-              onClick={() => setCodeEditorTheme(codeEditorTheme === 'dark' ? 'light' : 'dark')}
+              onClick={() => setCodeEditorTheme?.(codeEditorTheme === 'dark' ? 'light' : 'dark')}
               className="relative inline-flex h-8 w-14 items-center rounded-full bg-gray-200 dark:bg-gray-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
               role="switch"
               aria-checked={codeEditorTheme === 'dark'}
@@ -157,7 +157,7 @@ const AppearanceTab: React.FC<AppearanceTabProps> = ({
               </div>
             </div>
             <button
-              onClick={() => setCodeEditorWordWrap(!codeEditorWordWrap)}
+              onClick={() => setCodeEditorWordWrap?.(!codeEditorWordWrap)}
               className="relative inline-flex h-8 w-14 items-center rounded-full bg-gray-200 dark:bg-gray-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
               role="switch"
               aria-checked={codeEditorWordWrap}
@@ -185,7 +185,7 @@ const AppearanceTab: React.FC<AppearanceTabProps> = ({
               </div>
             </div>
             <button
-              onClick={() => setCodeEditorShowMinimap(!codeEditorShowMinimap)}
+              onClick={() => setCodeEditorShowMinimap?.(!codeEditorShowMinimap)}
               className="relative inline-flex h-8 w-14 items-center rounded-full bg-gray-200 dark:bg-gray-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
               role="switch"
               aria-checked={codeEditorShowMinimap}
@@ -213,7 +213,7 @@ const AppearanceTab: React.FC<AppearanceTabProps> = ({
               </div>
             </div>
             <button
-              onClick={() => setCodeEditorLineNumbers(!codeEditorLineNumbers)}
+              onClick={() => setCodeEditorLineNumbers?.(!codeEditorLineNumbers)}
               className="relative inline-flex h-8 w-14 items-center rounded-full bg-gray-200 dark:bg-gray-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
               role="switch"
               aria-checked={codeEditorLineNumbers}
@@ -243,7 +243,7 @@ const AppearanceTab: React.FC<AppearanceTabProps> = ({
             <select
               value={codeEditorFontSize}
               onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
-                setCodeEditorFontSize(e.target.value)
+                setCodeEditorFontSize?.(Number(e.target.value))
               }
               className="text-sm bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500 p-2 w-24"
             >

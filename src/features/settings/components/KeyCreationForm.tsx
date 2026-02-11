@@ -8,36 +8,36 @@ interface KeyCreationFormProps {
   config?: any;
   loading?: boolean;
   onCancel?: () => void;
-  onSubmit?: (e: React.FormEvent) => void;
+  onSubmit?: (formData: { name: string; value: string }) => void;
 }
 
 /**
  * Reusable form component for creating keys/tokens
  */
-export const KeyCreationForm: React.FC<KeyCreationFormProps> = ({ 
+export const KeyCreationForm: React.FC<KeyCreationFormProps> = ({
   onSubmit,
   onCancel,
   config,
-  loading = false
- }) => {
+  loading = false,
+}) => {
   const [formData, setFormData] = useState({
     name: '',
-    value: ''
+    value: '',
   });
   const [showValue, setShowValue] = useState<boolean>(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name.trim() || (config.requiresValue && !formData.value.trim())) {
       return;
     }
-    onSubmit(formData);
+    onSubmit?.(formData);
   };
 
   const handleCancel = async (): Promise<void> => {
     setFormData({ name: '', value: '' });
     setShowValue(false);
-    onCancel();
+    onCancel?.();
   };
 
   return (
@@ -46,7 +46,9 @@ export const KeyCreationForm: React.FC<KeyCreationFormProps> = ({
         <Input
           placeholder={config.namePlaceholder}
           value={formData.name}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData(prev => ({ ...prev, name: e.target.value }))}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+            setFormData((prev) => ({ ...prev, name: e.target.value }))
+          }
           className="mb-2"
           disabled={loading}
         />
@@ -57,7 +59,9 @@ export const KeyCreationForm: React.FC<KeyCreationFormProps> = ({
               type={showValue ? 'text' : 'password'}
               placeholder={config.valuePlaceholder}
               value={formData.value}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData(prev => ({ ...prev, value: e.target.value }))}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                setFormData((prev) => ({ ...prev, value: e.target.value }))
+              }
               className="mb-2 pr-10"
               disabled={loading}
             />
@@ -83,4 +87,4 @@ export const KeyCreationForm: React.FC<KeyCreationFormProps> = ({
       </form>
     </div>
   );
-}
+};

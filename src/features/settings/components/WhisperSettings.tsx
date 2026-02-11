@@ -4,11 +4,11 @@ import { useTranslation } from 'react-i18next';
 
 const WhisperSettings = () => {
   const { t } = useTranslation('settings');
-  const [whisperMode, setWhisperMode] = useState<any>(() => {
+  const [whisperMode, setWhisperMode] = useState<string>(() => {
     return localStorage.getItem('whisperMode') || 'default';
   });
 
-  const handleWhisperModeChange = (mode) => {
+  const handleWhisperModeChange = (mode: string) => {
     setWhisperMode(mode);
     localStorage.setItem('whisperMode', mode);
     window.dispatchEvent(new Event('whisperModeChanged'));
@@ -66,7 +66,11 @@ const WhisperSettings = () => {
             type="radio"
             name="whisperMode"
             value="vibe"
-            checked={whisperMode === 'vibe' || whisperMode === 'instructions' || whisperMode === 'architect'}
+            checked={
+              whisperMode === 'vibe' ||
+              whisperMode === 'instructions' ||
+              whisperMode === 'architect'
+            }
             onChange={() => handleWhisperModeChange('vibe')}
             className="mt-0.5 h-4 w-4 border-gray-300 dark:border-gray-600 text-blue-600 dark:text-blue-500 focus:ring-blue-500 dark:focus:ring-blue-400 dark:bg-gray-800 dark:checked:bg-blue-600"
           />

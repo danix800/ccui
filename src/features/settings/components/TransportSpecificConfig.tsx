@@ -3,21 +3,21 @@ import { Input } from '../../../components/ui/input';
 
 interface TransportSpecificConfigProps {
   config?: any;
-  importMode?: any;
-  onConfigChange?: () => void;
-  transportType?: any;
+  importMode?: string;
+  onConfigChange?: (key: string, value: any) => void;
+  transportType?: string;
 }
 
-const TransportSpecificConfig: React.FC<TransportSpecificConfigProps> = ({ 
+const TransportSpecificConfig: React.FC<TransportSpecificConfigProps> = ({
   importMode,
   transportType,
   config,
-  onConfigChange
- }) => {
+  onConfigChange,
+}) => {
   const { t } = useTranslation('settings');
 
-  const updateConfig = (key, value) => {
-    onConfigChange(key, value);
+  const updateConfig = (key: string, value: any) => {
+    onConfigChange?.(key, value);
   };
 
   // Only render transport-specific fields in form mode
@@ -34,7 +34,9 @@ const TransportSpecificConfig: React.FC<TransportSpecificConfigProps> = ({
             </label>
             <Input
               value={config.command || ''}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateConfig('command', e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                updateConfig('command', e.target.value)
+              }
               placeholder="/path/to/mcp-server"
               required
             />
@@ -46,9 +48,14 @@ const TransportSpecificConfig: React.FC<TransportSpecificConfigProps> = ({
             </label>
             <textarea
               value={Array.isArray(config.args) ? config.args.join('\n') : ''}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateConfig('args', e.target.value.split('\n').filter(arg => arg.trim()))}
+              onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
+                updateConfig(
+                  'args',
+                  e.target.value.split('\n').filter((arg) => arg.trim())
+                )
+              }
               className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500"
-              rows="3"
+              rows={3}
               placeholder="--api-key&#10;abc123"
             />
           </div>
@@ -64,7 +71,9 @@ const TransportSpecificConfig: React.FC<TransportSpecificConfigProps> = ({
             </label>
             <Input
               value={config.url || ''}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateConfig('url', e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                updateConfig('url', e.target.value)
+              }
               placeholder="https://api.example.com/mcp"
               type="url"
               required
@@ -76,10 +85,12 @@ const TransportSpecificConfig: React.FC<TransportSpecificConfigProps> = ({
               {t('mcpForm.fields.headers')}
             </label>
             <textarea
-              value={Object.entries(config.headers || {}).map(([k, v]) => `${k}=${v}`).join('\n')}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                const headers = {};
-                e.target.value.split('\n').forEach(line => {
+              value={Object.entries(config.headers || {})
+                .map(([k, v]) => `${k}=${v}`)
+                .join('\n')}
+              onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => {
+                const headers: Record<string, string> = {};
+                e.target.value.split('\n').forEach((line) => {
                   const [key, ...valueParts] = line.split('=');
                   if (key && key.trim()) {
                     headers[key.trim()] = valueParts.join('=').trim();
@@ -88,7 +99,7 @@ const TransportSpecificConfig: React.FC<TransportSpecificConfigProps> = ({
                 updateConfig('headers', headers);
               }}
               className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500"
-              rows="3"
+              rows={3}
               placeholder="Authorization=Bearer token&#10;X-API-Key=your-key"
             />
           </div>
@@ -101,10 +112,12 @@ const TransportSpecificConfig: React.FC<TransportSpecificConfigProps> = ({
           {t('mcpForm.fields.envVars')}
         </label>
         <textarea
-          value={Object.entries(config.env || {}).map(([k, v]) => `${k}=${v}`).join('\n')}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-            const env = {};
-            e.target.value.split('\n').forEach(line => {
+          value={Object.entries(config.env || {})
+            .map(([k, v]) => `${k}=${v}`)
+            .join('\n')}
+          onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => {
+            const env: Record<string, string> = {};
+            e.target.value.split('\n').forEach((line) => {
               const [key, ...valueParts] = line.split('=');
               if (key && key.trim()) {
                 env[key.trim()] = valueParts.join('=').trim();
@@ -113,12 +126,12 @@ const TransportSpecificConfig: React.FC<TransportSpecificConfigProps> = ({
             updateConfig('env', env);
           }}
           className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500"
-          rows="3"
+          rows={3}
           placeholder="API_KEY=your-key&#10;DEBUG=true"
         />
       </div>
     </div>
   );
-}
+};
 
 export default TransportSpecificConfig;

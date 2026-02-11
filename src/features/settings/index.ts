@@ -17,5 +17,4 @@ export { default as SettingsFooter } from './components/SettingsFooter';
 
 // Main settings hooks
 export { useSettings, useSettingsPersistence } from './hooks/useSettings';
-export { default as useKeyManagement } from './hooks/useKeyManagement';
 export { default as useJsonConfigValidator } from './hooks/useJsonConfigValidator';

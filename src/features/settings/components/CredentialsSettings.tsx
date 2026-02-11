@@ -28,7 +28,10 @@ function CredentialsSettings() {
   const [newlyCreatedKey, setNewlyCreatedKey] = useState<any | null>(null);
 
   // Version check hook
-  const { updateAvailable, latestVersion, releaseInfo } = useVersionCheck('siteboon', 'claudecodeui');
+  const { updateAvailable, latestVersion, releaseInfo } = useVersionCheck(
+    'siteboon',
+    'claudecodeui'
+  );
 
   useEffect(() => {
     fetchData();
@@ -44,7 +47,9 @@ function CredentialsSettings() {
       setApiKeys(apiKeysData.apiKeys || []);
 
       // Fetch GitHub credentials only
-      const credentialsRes = await authenticatedFetch('/api/settings/credentials?type=github_token');
+      const credentialsRes = await authenticatedFetch(
+        '/api/settings/credentials?type=github_token'
+      );
       const credentialsData = await credentialsRes.json();
       setGithubCredentials(credentialsData.credentials || []);
     } catch (error) {
@@ -60,7 +65,7 @@ function CredentialsSettings() {
     try {
       const res = await authenticatedFetch('/api/settings/api-keys', {
         method: 'POST',
-        body: JSON.stringify({ keyName: newKeyName })
+        body: JSON.stringify({ keyName: newKeyName }),
       });
 
       const data = await res.json();
@@ -75,12 +80,12 @@ function CredentialsSettings() {
     }
   };
 
-  const deleteApiKey = async (keyId) => {
+  const deleteApiKey = async (keyId: string | number) => {
     if (!confirm(t('apiKeys.confirmDelete'))) return;
 
     try {
       await authenticatedFetch(`/api/settings/api-keys/${keyId}`, {
-        method: 'DELETE'
+        method: 'DELETE',
       });
       fetchData();
     } catch (error) {
@@ -88,11 +93,11 @@ function CredentialsSettings() {
     }
   };
 
-  const toggleApiKey = async (keyId, isActive) => {
+  const toggleApiKey = async (keyId: string | number, isActive: boolean) => {
     try {
       await authenticatedFetch(`/api/settings/api-keys/${keyId}/toggle`, {
         method: 'PATCH',
-        body: JSON.stringify({ isActive: !isActive })
+        body: JSON.stringify({ isActive: !isActive }),
       });
       fetchData();
     } catch (error) {
@@ -110,8 +115,8 @@ function CredentialsSettings() {
           credentialName: newGithubName,
           credentialType: 'github_token',
           credentialValue: newGithubToken,
-          description: newGithubDescription
-        })
+          description: newGithubDescription,
+        }),
       });
 
       const data = await res.json();
@@ -127,12 +132,12 @@ function CredentialsSettings() {
     }
   };
 
-  const deleteGithubCredential = async (credentialId) => {
+  const deleteGithubCredential = async (credentialId: string | number) => {
     if (!confirm(t('apiKeys.github.confirmDelete'))) return;
 
     try {
       await authenticatedFetch(`/api/settings/credentials/${credentialId}`, {
-        method: 'DELETE'
+        method: 'DELETE',
       });
       fetchData();
     } catch (error) {
@@ -140,11 +145,11 @@ function CredentialsSettings() {
     }
   };
 
-  const toggleGithubCredential = async (credentialId, isActive) => {
+  const toggleGithubCredential = async (credentialId: string | number, isActive: boolean) => {
     try {
       await authenticatedFetch(`/api/settings/credentials/${credentialId}/toggle`, {
         method: 'PATCH',
-        body: JSON.stringify({ isActive: !isActive })
+        body: JSON.stringify({ isActive: !isActive }),
       });
       fetchData();
     } catch (error) {
@@ -152,19 +157,20 @@ function CredentialsSettings() {
     }
   };
 
-  const copyToClipboard = (text, id) => {
+  const copyToClipboard = (text: string, id: string | number) => {
     navigator.clipboard.writeText(text);
     setCopiedKey(id);
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  const renderApiKeyCredential = (credential) => (
+  const renderApiKeyCredential = (credential: any) => (
     <>
       <div className="font-medium">{credential.key_name}</div>
       <code className="text-xs text-muted-foreground">{credential.api_key}</code>
       <div className="text-xs text-muted-foreground mt-1">
         {t('apiKeys.list.created')} {new Date(credential.created_at).toLocaleDateString()}
-        {credential.last_used && ` • ${t('apiKeys.list.lastUsed')} ${new Date(credential.last_used).toLocaleDateString()}`}
+        {credential.last_used &&
+          ` • ${t('apiKeys.list.lastUsed')} ${new Date(credential.last_used).toLocaleDateString()}`}
       </div>
     </>
   );
@@ -187,23 +193,25 @@ function CredentialsSettings() {
         title={t('apiKeys.title')}
         description={t('apiKeys.description')}
         externalLink={{
-          url: "/api-docs.html",
-          text: t('apiKeys.apiDocsLink')
+          url: '/api-docs.html',
+          text: t('apiKeys.apiDocsLink'),
         }}
         credentials={apiKeys}
         showForm={showNewKeyForm}
-        onToggleForm={setShowNewKeyForm}
+        onToggleForm={(show: boolean) => setShowNewKeyForm(show)}
         formComponent={
           <ApiKeyForm
             newKeyName={newKeyName}
-            setNewKeyName={setNewKeyName}
+            setNewKeyName={(name: string) => setNewKeyName(name)}
             onSubmit={createApiKey}
             onCancel={() => setShowNewKeyForm(false)}
           />
         }
         emptyMessage={t('apiKeys.empty')}
-        onToggleCredential={toggleApiKey}
-        onDeleteCredential={deleteApiKey}
+        onToggleCredential={(keyId: string | number, isActive: boolean) =>
+          toggleApiKey(keyId, isActive)
+        }
+        onDeleteCredential={(keyId: string | number) => deleteApiKey(keyId)}
         renderCredential={renderApiKeyCredential}
       />
 
@@ -213,7 +221,7 @@ function CredentialsSettings() {
         description={t('apiKeys.github.descriptionAlt')}
         credentials={githubCredentials}
         showForm={showNewGithubForm}
-        onToggleForm={setShowNewGithubForm}
+        onToggleForm={(show: boolean) => setShowNewGithubForm(show)}
         formComponent={
           <GitHubCredentialForm
             name={newGithubName}
@@ -223,7 +231,7 @@ function CredentialsSettings() {
             description={newGithubDescription}
             setDescription={setNewGithubDescription}
             showToken={showToken['new']}
-            setShowToken={(show) => setShowToken({ ...showToken, new: show })}
+            setShowToken={(show: boolean) => setShowToken({ ...showToken, new: show })}
             onSubmit={createGithubCredential}
             onCancel={() => {
               setShowNewGithubForm(false);
@@ -234,8 +242,10 @@ function CredentialsSettings() {
           />
         }
         emptyMessage={t('apiKeys.github.empty')}
-        onToggleCredential={toggleGithubCredential}
-        onDeleteCredential={deleteGithubCredential}
+        onToggleCredential={(credentialId: string | number, isActive: boolean) =>
+          toggleGithubCredential(credentialId, isActive)
+        }
+        onDeleteCredential={(credentialId: string | number) => deleteGithubCredential(credentialId)}
       />
 
       <VersionInfo

@@ -8,24 +8,24 @@ interface ToolInputSectionProps {
   onAdd?: () => void;
   onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
   placeholder?: string;
-  type?: any;
+  type?: string;
   value?: string;
 }
 
-export const ToolInputSection: React.FC<ToolInputSectionProps> = ({ 
+export const ToolInputSection: React.FC<ToolInputSectionProps> = ({
   value,
   onChange,
   onAdd,
   placeholder,
   disabled,
-  type = 'tools' // 'tools' or 'commands'
- }) => {
+  type = 'tools', // 'tools' or 'commands'
+}) => {
   const { t } = useTranslation('settings');
 
-  const handleKeyPress = (e) => {
+  const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      onAdd();
+      onAdd?.();
     }
   };
 
@@ -38,15 +38,10 @@ export const ToolInputSection: React.FC<ToolInputSectionProps> = ({
         onKeyPress={handleKeyPress}
         className="flex-1 h-10"
       />
-      <Button
-        onClick={onAdd}
-        disabled={disabled}
-        size="sm"
-        className="h-10 px-4"
-      >
+      <Button onClick={onAdd} disabled={disabled} size="sm" className="h-10 px-4">
         <Plus className="w-4 h-4 mr-2 sm:mr-0" />
         <span className="sm:hidden">{t('permissions.actions.add')}</span>
       </Button>
     </div>
   );
-}
+};
