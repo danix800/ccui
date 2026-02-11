@@ -530,7 +530,7 @@ export function usePRDFileOperations({
   project,
   file,
   onSave,
-  _existingPRDs,
+  existingPRDs: _existingPRDs,
   setExistingPRDs,
 }: PRDFileOperationsParams): PRDFileOperationsHook {
   const [saving, setSaving] = useState<boolean>(false);
@@ -551,7 +551,7 @@ export function usePRDFileOperations({
     // Check if file already exists
     const fullFileName =
       fileName.endsWith('.txt') || fileName.endsWith('.md') ? fileName : `${fileName}.txt`;
-    const existingFile = _existingPRDs.find((prd) => prd.name === fullFileName);
+    const existingFile = _existingPRDs.find((prd: PRDItem) => prd.name === fullFileName);
 
     console.log('Save check:', {
       fullFileName,
@@ -653,7 +653,7 @@ export function usePRDFileOperations({
  */
 export function usePRDEditor({
   file,
-  _projectPath,
+  projectPath: _projectPath,
   project,
   initialContent = '',
   isNewFile = false,

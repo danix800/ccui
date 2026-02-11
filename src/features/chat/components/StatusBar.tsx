@@ -91,7 +91,7 @@ const StatusBar: React.FC<StatusBarProps> = ({
   setCanAbortSession,
   setIsLoading,
   setClaudeStatus,
-  _onAbort,
+  onAbort: _onAbort,
 }) => {
   const { t } = useTranslation('chat');
 

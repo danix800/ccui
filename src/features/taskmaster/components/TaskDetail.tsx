@@ -45,7 +45,7 @@ const TaskDetail: React.FC<TaskDetailProps> = ({
   task,
   onClose,
   onEdit,
-  _onStatusChange,
+  onStatusChange: _onStatusChange,
   onTaskClick,
   isOpen = true,
   className = '',

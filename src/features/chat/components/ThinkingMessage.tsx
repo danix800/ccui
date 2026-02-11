@@ -18,7 +18,7 @@ interface ThinkingMessageProps {
  */
 const ThinkingMessage: React.FC<ThinkingMessageProps> = ({
   message,
-  _provider,
+  provider: _provider,
 }: ThinkingMessageProps) => {
   return (
     <div className="text-sm text-gray-700 dark:text-gray-300">

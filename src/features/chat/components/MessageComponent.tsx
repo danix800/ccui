@@ -42,7 +42,7 @@ interface MessageType {
 }
 
 interface MessageComponentProps {
-  authenticatedFetch?: typeof authenticatedFetch;
+  authenticatedFetch?: (url: string, options?: RequestInit) => Promise<Response>;
   autoExpandTools?: boolean;
   createDiff?: (oldStr: string, newStr: string) => unknown;
   isError?: boolean;

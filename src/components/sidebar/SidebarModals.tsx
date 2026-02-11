@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
+import type { Project } from '../../types/components';
 
 interface SidebarModalsProps {
   // Context Menu

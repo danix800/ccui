@@ -59,7 +59,7 @@ const TaskList: React.FC<TaskListProps> = ({
   onTaskCreated,
   onShowPRDEditor,
   existingPRDs = [],
-  _onRefreshPRDs,
+  onRefreshPRDs: _onRefreshPRDs,
 }: TaskListProps) => {
   const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
   const [showCLI, setShowCLI] = useState<boolean>(false);
