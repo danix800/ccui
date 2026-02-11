@@ -232,6 +232,40 @@ Git hooks are configured via Husky + lint-staged. On every commit:
 
 - `*.ts`, `*.tsx` files: ESLint fix + Prettier format
 - `*.json`, `*.md`, `*.yml` files: Prettier format
+- **Full TypeScript type checking** runs after lint-staged
+
+### Before Every Commit
+
+**MANDATORY**: Run the full check before committing any code changes:
+
+```bash
+npm run check
+```
+
+This command runs:
+
+1. `npm run typecheck` - TypeScript type checking
+2. `npm run lint` - ESLint checks
+3. `npm run format:check` - Prettier formatting check
+
+### Verification Checklist
+
+Before committing, verify:
+
+- [ ] `npm run check` passes with zero errors
+- [ ] If fixing warnings, ensure no variables are accidentally removed that are actually used
+- [ ] For hook/component changes, test the frontend to verify no runtime errors
+
+### Common Pitfalls
+
+1. **Unused variables cleanup**: When removing unused variables, verify they're TRULY unused - some may be:
+   - Destructured but used implicitly (e.g., in JSX spreads)
+   - Referenced in closures
+   - Part of state management patterns
+
+2. **Type annotations**: Adding types should not change runtime behavior. If `any` is removed, ensure the replacement type is correct.
+
+3. **ESLint auto-fix**: Some fixes can change behavior. Review auto-fixes before committing.
 
 ### TypeScript Requirements
 
@@ -333,6 +367,7 @@ YOU **MUST USE** the `agent-browser` skill for frontend and E2E testing. This sk
    - Do NOT assume the session persists automatically between commands
 
 4. **Always close browser instances after use** to prevent instance leaks:
+
    ```bash
    # At the end of testing, always close the specific session:
    agent-browser close --session <session-name>
