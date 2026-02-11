@@ -268,7 +268,14 @@ export function useSessionLoader({
 
         // Get session change information
         const changeInfo = sessionChangeDetector.getSessionChangeInfo();
-        let { sessionChanged, isInitialLoad, isFirstLoad, shouldLoadMessages } = changeInfo;
+        const {
+          sessionChanged: sessionChangedFromDetector,
+          isInitialLoad,
+          isFirstLoad,
+          shouldLoadMessages: shouldLoadMessagesFromDetector,
+        } = changeInfo;
+        let sessionChanged = sessionChangedFromDetector;
+        let shouldLoadMessages = shouldLoadMessagesFromDetector;
 
         // Override sessionChanged if we know we are internally stable on this session
         // This blocks the "phantom" change that clears messages
