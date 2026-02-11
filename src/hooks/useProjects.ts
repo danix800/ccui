@@ -249,7 +249,7 @@ export const useProjects = () => {
     selectedProject,
     setSelectedProject,
     isLoadingProjects,
-    loadingProgress: loadingProgress as ComponentLoadingProgress | undefined,
+    loadingProgress: loadingProgress ?? undefined,
     setLoadingProgressWithTimeout,
     fetchProjects,
     refreshProjects,

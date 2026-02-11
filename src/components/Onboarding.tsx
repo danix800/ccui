@@ -9,6 +9,7 @@ import ProgressSteps from './onboarding/ProgressSteps';
 import GitConfigStep from './onboarding/GitConfigStep';
 import ConnectAgentsStep from './onboarding/ConnectAgentsStep';
 import NavigationButtons from './onboarding/NavigationButtons';
+import type { Project } from '../types/domain';
 
 interface OnboardingProps {
   onComplete?: () => void;
@@ -21,9 +22,8 @@ const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
   const [error, setError] = useState<string>('');
 
   const isPlatform = import.meta.env.VITE_IS_PLATFORM === 'true';
-  const [selectedProject] = useState<{ name: string; fullPath: string; path?: string }>({
+  const [selectedProject] = useState<Project>({
     name: 'default',
-    fullPath: isPlatform ? '/workspace' : '',
     path: isPlatform ? '/workspace' : '',
   });
 

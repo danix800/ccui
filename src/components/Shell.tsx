@@ -9,7 +9,7 @@ interface ShellProps {
   initialCommand?: any;
   isPlainShell?: boolean;
   minimal?: any;
-  onProcessComplete?: () => void;
+  onProcessComplete?: (exitCode: number) => void;
   selectedProject?: any;
   selectedSession?: any;
 }

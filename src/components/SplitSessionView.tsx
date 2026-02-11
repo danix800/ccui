@@ -133,7 +133,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
     externalSessionSelect,
     focusedPanelId,
     panels,
-    setPanels,
+    setPanels as any,
     projects,
     onExternalSelectHandled
   );
@@ -154,7 +154,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
     gridColumns,
     setGridRows,
     setGridColumns,
-    setPanels,
+    setPanels as any,
     setFocusedPanelId,
     onSplitChange
   );
@@ -169,7 +169,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
         <div className="flex-1 min-h-0">
           <ErrorBoundary showDetails={true}>
             <ChatInterface
-              selectedProject={selectedProject}
+              selectedProject={selectedProject as any}
               selectedSession={selectedSession}
               ws={ws}
               sendMessage={sendMessage}
@@ -182,7 +182,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
               onSessionNotProcessing={onSessionNotProcessing}
               processingSessions={processingSessions}
               onReplaceTemporarySession={onReplaceTemporarySession}
-              onNavigateToSession={onNavigateToSession}
+              onNavigateToSession={onNavigateToSession as any}
               onShowSettings={onShowSettings}
               autoExpandTools={autoExpandTools}
               showRawParameters={showRawParameters}
@@ -242,7 +242,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
                 ws={ws}
                 sendMessage={sendMessage}
                 messages={messages}
-                onProjectSelect={handleProjectSelect}
+                onProjectSelect={handleProjectSelect as any}
                 onSessionSelect={handleSessionSelect}
                 onNewSession={handleNewSession}
                 onSessionActive={onSessionActive}
@@ -251,7 +251,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
                 onSessionNotProcessing={onSessionNotProcessing}
                 processingSessions={processingSessions}
                 onReplaceTemporarySession={onReplaceTemporarySession}
-                onNavigateToSession={onNavigateToSession}
+                onNavigateToSession={onNavigateToSession as any}
                 onFileOpen={onFileOpen}
                 onShowSettings={onShowSettings}
                 autoExpandTools={autoExpandTools}

@@ -6,21 +6,45 @@ interface SubtaskListProps {
   subtasks?: any[];
 }
 
-const SubtaskList: React.FC<SubtaskListProps> = ({  subtasks  }: SubtaskListProps)  => {
-  const getStatusConfig = (status) => {
+const SubtaskList: React.FC<SubtaskListProps> = ({ subtasks }: SubtaskListProps) => {
+  const getStatusConfig = (status: string) => {
     switch (status) {
       case 'done':
-        return { icon: CheckCircle, color: 'text-green-600 dark:text-green-400', bg: 'bg-green-50 dark:bg-green-950' };
+        return {
+          icon: CheckCircle,
+          color: 'text-green-600 dark:text-green-400',
+          bg: 'bg-green-50 dark:bg-green-950',
+        };
       case 'in-progress':
-        return { icon: Clock, color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-50 dark:bg-blue-950' };
+        return {
+          icon: Clock,
+          color: 'text-blue-600 dark:text-blue-400',
+          bg: 'bg-blue-50 dark:bg-blue-950',
+        };
       case 'review':
-        return { icon: AlertCircle, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-950' };
+        return {
+          icon: AlertCircle,
+          color: 'text-amber-600 dark:text-amber-400',
+          bg: 'bg-amber-50 dark:bg-amber-950',
+        };
       case 'deferred':
-        return { icon: Pause, color: 'text-gray-500 dark:text-gray-400', bg: 'bg-gray-50 dark:bg-gray-800' };
+        return {
+          icon: Pause,
+          color: 'text-gray-500 dark:text-gray-400',
+          bg: 'bg-gray-50 dark:bg-gray-800',
+        };
       case 'cancelled':
-        return { icon: X, color: 'text-red-600 dark:text-red-400', bg: 'bg-red-50 dark:bg-red-950' };
+        return {
+          icon: X,
+          color: 'text-red-600 dark:text-red-400',
+          bg: 'bg-red-50 dark:bg-red-950',
+        };
       default:
-        return { icon: Circle, color: 'text-slate-500 dark:text-slate-400', bg: 'bg-slate-50 dark:bg-slate-800' };
+        return {
+          icon: Circle,
+          color: 'text-slate-500 dark:text-slate-400',
+          bg: 'bg-slate-50 dark:bg-slate-800',
+        };
     }
   };
 
@@ -34,11 +58,14 @@ const SubtaskList: React.FC<SubtaskListProps> = ({  subtasks  }: SubtaskListProp
         Subtasks ({subtasks.length})
       </label>
       <div className="space-y-2">
-        {subtasks.map(subtask => {
+        {subtasks.map((subtask) => {
           const subtaskConfig = getStatusConfig(subtask.status);
           const SubtaskIcon = subtaskConfig.icon;
           return (
-            <div key={subtask.id} className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800 rounded-md">
+            <div
+              key={subtask.id}
+              className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800 rounded-md"
+            >
               <SubtaskIcon className={cn('w-4 h-4', subtaskConfig.color)} />
               <div className="flex-1 min-w-0">
                 <h4 className="font-medium text-gray-900 dark:text-white truncate">
@@ -50,9 +77,7 @@ const SubtaskList: React.FC<SubtaskListProps> = ({  subtasks  }: SubtaskListProp
                   </p>
                 )}
               </div>
-              <span className="text-xs text-gray-500 dark:text-gray-400">
-                {subtask.id}
-              </span>
+              <span className="text-xs text-gray-500 dark:text-gray-400">{subtask.id}</span>
             </div>
           );
         })}

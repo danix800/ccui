@@ -11,7 +11,7 @@ import StepContent from './StepContent';
 // @ts-expect-error - Wizard components to be created
 import WizardFooter from './WizardFooter';
 import type { Task } from '../types';
-import type { Project } from '@/types/components';
+import type { Project } from '../../../../types/domain';
 
 interface TaskMasterSetupWizardProps {
   className?: string;
@@ -37,7 +37,7 @@ const TaskMasterSetupWizard: React.FC<TaskMasterSetupWizardProps> = ({
     setSetupData,
     handleNext,
     handlePrevious,
-  } = useTaskMasterSetup(currentProject, onComplete, onClose);
+  } = useTaskMasterSetup(currentProject ?? null, onComplete, onClose);
 
   const steps = [
     {

@@ -36,7 +36,7 @@ const CodeEditorLoadingSpinner: React.FC<CodeEditorLoadingSpinnerProps> = ({
           <div className="flex items-center gap-3">
             <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
             <span className="text-gray-900 dark:text-white">
-              {t('loading', { fileName: file.name })}
+              {t('loading', { fileName: file?.name })}
             </span>
           </div>
         </div>
@@ -46,7 +46,7 @@ const CodeEditorLoadingSpinner: React.FC<CodeEditorLoadingSpinnerProps> = ({
             <div className="flex items-center gap-3">
               <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
               <span className="text-gray-900 dark:text-white">
-                {t('loading', { fileName: file.name })}
+                {t('loading', { fileName: file?.name })}
               </span>
             </div>
           </div>

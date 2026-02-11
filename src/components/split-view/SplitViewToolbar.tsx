@@ -41,9 +41,9 @@ const SplitViewToolbar: React.FC<SplitViewToolbarProps> = ({
           {/* Remove column button - always visible */}
           <button
             onClick={onRemoveColumn}
-            disabled={gridColumns <= 1}
+            disabled={(gridColumns ?? 1) <= 1}
             className={`flex items-center justify-center w-5 h-5 text-xs rounded transition-colors ${
-              gridColumns <= 1
+              (gridColumns ?? 1) <= 1
                 ? 'text-gray-300 dark:text-gray-600 cursor-not-allowed'
                 : 'text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
             }`}
@@ -56,9 +56,9 @@ const SplitViewToolbar: React.FC<SplitViewToolbarProps> = ({
           {/* Add column button - always visible */}
           <button
             onClick={onAddColumn}
-            disabled={gridColumns >= 4}
+            disabled={(gridColumns ?? 1) >= 4}
             className={`flex items-center justify-center w-5 h-5 text-xs rounded transition-colors ${
-              gridColumns >= 4
+              (gridColumns ?? 1) >= 4
                 ? 'text-gray-300 dark:text-gray-600 cursor-not-allowed'
                 : 'text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20'
             }`}

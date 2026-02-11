@@ -5,12 +5,12 @@ import type { Task } from '../types';
 
 interface TaskMasterSetupBannerProps {
   className?: string;
-  handleCreateManualTask?: any;
-  handleParsePRD?: any;
+  handleCreateManualTask?: () => void;
+  handleParsePRD?: () => void;
   isLoading?: boolean;
-  projectTaskMaster?: any;
-  setShowCLI?: any;
-  setShowTaskOptions?: any[];
+  projectTaskMaster?: { hasTaskmaster?: boolean };
+  setShowCLI?: (show: boolean) => void;
+  setShowTaskOptions?: (show: boolean) => void;
   showTaskOptions?: boolean;
 }
 
@@ -43,7 +43,7 @@ export const TaskMasterSetupBanner: React.FC<TaskMasterSetupBannerProps> = ({
         </div>
         <div className="flex items-center gap-1">
           <button
-            onClick={() => setShowTaskOptions(!showTaskOptions)}
+            onClick={() => setShowTaskOptions?.(!showTaskOptions)}
             className="text-xs px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded transition-colors flex items-center gap-1"
           >
             <Settings className="w-3 h-3" />
@@ -86,7 +86,7 @@ export const TaskMasterSetupBanner: React.FC<TaskMasterSetupBannerProps> = ({
             {!projectTaskMaster?.hasTaskmaster ? (
               <button
                 className="text-xs px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 rounded transition-colors text-left flex items-center gap-2"
-                onClick={() => setShowCLI(true)}
+                onClick={() => setShowCLI?.(true)}
               >
                 <Terminal className="w-3 h-3" />
                 Initialize TaskMaster
@@ -121,3 +121,5 @@ export const TaskMasterSetupBanner: React.FC<TaskMasterSetupBannerProps> = ({
     </div>
   );
 };
+
+export default TaskMasterSetupBanner;

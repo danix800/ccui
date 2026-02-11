@@ -37,16 +37,19 @@ const DetailsCollapsible: React.FC<DetailsCollapsibleProps> = ({
   className = '',
   useMarkdown = false,
   showCharCount = false,
-  content = ''
+  content = '',
 }) => {
-  const displayTitle = showCharCount && content
-    ? `${title} (${content.length} chars)`
-    : title;
+  const displayTitle = showCharCount && content ? `${title} (${content.length} chars)` : title;
 
   return (
     <details open={isOpen} className={className}>
       <summary className="text-sm text-green-700 dark:text-green-300 cursor-pointer hover:text-green-800 dark:hover:text-green-200 mb-2 flex items-center gap-2">
-        <svg className="w-4 h-4 transition-transform details-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg
+          className="w-4 h-4 transition-transform details-chevron"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
         </svg>
         {displayTitle}
@@ -57,7 +60,7 @@ const DetailsCollapsible: React.FC<DetailsCollapsibleProps> = ({
             <ReactMarkdown
               remarkPlugins={[remarkGfm, remarkMath]}
               rehypePlugins={[rehypeKatex]}
-              components={markdownComponents}
+              components={markdownComponents as any}
             >
               {String(content || children || '')}
             </ReactMarkdown>

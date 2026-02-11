@@ -49,7 +49,13 @@ const NextTaskBanner: React.FC<NextTaskBannerProps> = ({
     handleInitializeTaskMaster,
     handleCreateManualTask,
     handleParsePRD,
-  } = useNextTaskBanner(currentProject, refreshProjects, refreshTasks);
+  } = useNextTaskBanner(
+    currentProject,
+    async () => {
+      await refreshProjects();
+    },
+    refreshTasks
+  );
 
   // Don't show if no project or still loading
   if (!currentProject || isLoadingTasks) {
@@ -65,7 +71,7 @@ const NextTaskBanner: React.FC<NextTaskBannerProps> = ({
         className={className}
         showTaskOptions={showTaskOptions}
         setShowTaskOptions={setShowTaskOptions}
-        projectTaskMaster={projectTaskMaster}
+        projectTaskMaster={projectTaskMaster || undefined}
         isLoading={isLoading}
         setShowCLI={setShowCLI}
         handleCreateManualTask={handleCreateManualTask}
@@ -131,7 +137,7 @@ const NextTaskBanner: React.FC<NextTaskBannerProps> = ({
       {/* Task Detail Modal */}
       {showTaskDetail && nextTask && (
         <TaskDetail
-          task={nextTask}
+          task={nextTask as any}
           isOpen={showTaskDetail}
           onClose={() => setShowTaskDetail(false)}
           onStatusChange={() => refreshTasks?.()}

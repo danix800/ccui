@@ -1,14 +1,5 @@
 import { api } from '../../../utils/api';
-import type { Project } from '@/types';
-
-/**
- * User authentication object
- */
-export interface User {
-  id: string;
-  username: string;
-  [key: string]: any;
-}
+import type { Project, User } from '../../../types/domain';
 
 /**
  * TaskMaster project metadata
@@ -77,12 +68,12 @@ export class TaskMasterProjectService {
     }
 
     // Filter and enrich projects with TaskMaster data
-    const enrichedProjects: EnrichedProject[] = projectsData.map(project => ({
+    const enrichedProjects: EnrichedProject[] = projectsData.map((project) => ({
       ...project,
       taskMasterConfigured: project.taskmaster?.hasTaskmaster || false,
       taskMasterStatus: project.taskmaster?.status || 'not-configured',
       taskCount: project.taskmaster?.metadata?.taskCount || 0,
-      completedCount: project.taskmaster?.metadata?.completed || 0
+      completedCount: project.taskmaster?.metadata?.completed || 0,
     }));
 
     return enrichedProjects;
@@ -97,7 +88,7 @@ export class TaskMasterProjectService {
   ): EnrichedProject | null {
     if (!currentProject) return null;
 
-    const updatedCurrent = projects.find(p => p.name === currentProject.name);
+    const updatedCurrent = projects.find((p) => p.name === (currentProject.name ?? ''));
     return updatedCurrent || null;
   }
 

@@ -23,8 +23,13 @@ export { default as PRDEditorFooter } from './components/PRDEditorFooter';
 export { default as TemplateSelector } from './components/TemplateSelector';
 
 // Hooks
-export { useTaskState, useTaskFiltering, useTaskMasterSetup, useTaskMasterWebSocket } from './hooks/useTaskOperations';
-export { usePRDOperations } from './hooks/usePRDOperations';
+export { useTaskState, useTaskFiltering, useTaskMasterSetup } from './hooks/useTaskOperations';
+export {
+  usePRDTemplates,
+  usePRDConflictDetector,
+  usePRDFileOperations,
+  usePRDEditor,
+} from './hooks/usePRDOperations';
 export { useNextTaskBanner } from './hooks/useNextTaskBanner';
 
 // Contexts

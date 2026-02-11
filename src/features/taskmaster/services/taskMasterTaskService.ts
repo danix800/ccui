@@ -1,15 +1,6 @@
 import { api } from '../../../utils/api';
-import type { Project } from '@/types';
+import type { Project, User } from '../../../types/domain';
 import type { TaskMasterTask as Task } from '../types';
-
-/**
- * User authentication object
- */
-export interface User {
-  id: string;
-  username: string;
-  [key: string]: unknown;
-}
 
 /**
  * Re-export TaskMasterTask from types for backward compatibility

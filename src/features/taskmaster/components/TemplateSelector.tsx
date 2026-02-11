@@ -4,6 +4,14 @@ import { api } from '../../../utils/api';
 import type { Task } from '../types';
 import type { Project } from '@/types/components';
 
+interface Template {
+  id: string;
+  name: string;
+  description: string;
+  content: string;
+  category: string;
+}
+
 interface TemplateSelectorProps {
   currentProject?: any;
   onClose?: () => void;
@@ -15,8 +23,8 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({
   onClose,
   onTemplateApplied,
 }: TemplateSelectorProps) => {
-  const [templates, setTemplates] = useState<any[]>([]);
-  const [selectedTemplate, setSelectedTemplate] = useState<any | null>(null);
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null);
   const [customizations, setCustomizations] = useState<Record<string, any>>({});
   const [fileName, setFileName] = useState<string>('prd.txt');
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -41,14 +49,14 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({
     loadTemplates();
   }, []);
 
-  const handleSelectTemplate = (template) => {
+  const handleSelectTemplate = (template: Template) => {
     setSelectedTemplate(template);
     // Find placeholders in template content
     const placeholders = template.content.match(/\[([^\]]+)\]/g) || [];
-    const uniquePlaceholders = [...new Set(placeholders.map((p) => p.slice(1, -1)))];
+    const uniquePlaceholders = [...new Set(placeholders.map((p: string) => p.slice(1, -1)))];
 
-    const initialCustomizations = {};
-    uniquePlaceholders.forEach((placeholder) => {
+    const initialCustomizations: Record<string, string> = {};
+    uniquePlaceholders.forEach((placeholder: string) => {
       initialCustomizations[placeholder] = '';
     });
 
@@ -86,11 +94,11 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({
 
       setStep('generate');
       setTimeout(() => {
-        onTemplateApplied();
+        onTemplateApplied?.();
       }, 2000);
     } catch (error) {
       console.error('Error applying template:', error);
-      alert(`Error: ${error.message}`);
+      alert(`Error: ${error instanceof Error ? error.message : String(error)}`);
       setIsApplying(false);
     }
   };

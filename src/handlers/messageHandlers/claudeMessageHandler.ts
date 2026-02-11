@@ -12,7 +12,7 @@ import {
   handleClaudePermissionApproved,
   handleClaudePermissionDenied,
   handleClaudePermissionTimeoutFallback,
-  handleClaudePermissionCancelled
+  handleClaudePermissionCancelled,
 } from './claude/permissionResponseHandlers';
 import { handleClaudeError } from './claude/errorHandler';
 import { handleClaudeComplete } from './claude/completeHandler';
@@ -54,9 +54,14 @@ interface ClaudeHandlerDeps {
 /**
  * Main dispatcher for all claude message types
  */
-export function handleClaudeMessages(latestMessage: WebSocketMessage, deps: ClaudeHandlerDeps): void {
+export function handleClaudeMessages(
+  latestMessage: WebSocketMessage,
+  deps: ClaudeHandlerDeps
+): void {
   const messageData = latestMessage.data;
-  const isSystemInitForView = latestMessage.isSystemInit && latestMessage.viewSessionId === deps.activeViewSessionId;
+  const isSystemInitForView =
+    (latestMessage.isSystemInit ?? false) &&
+    latestMessage.viewSessionId === deps.activeViewSessionId;
 
   // Dispatch to appropriate handler based on message type
   switch (latestMessage.type) {

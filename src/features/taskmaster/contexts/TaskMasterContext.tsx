@@ -37,7 +37,7 @@ interface TaskMasterContextType {
   // Actions
   refreshProjects: () => Promise<void> | void;
   setCurrentProject: (project: Project | null) => Promise<void> | void;
-  refreshTasks: () => Promise<void> | void;
+  refreshTasks: () => Promise<void>;
   refreshMCPStatus: () => Promise<void> | void;
   clearError: () => void;
 }
@@ -94,7 +94,7 @@ const TaskMasterContext = createContext<TaskMasterContextType>({
   // Actions
   refreshProjects: () => {},
   setCurrentProject: (_project: Project | null) => {},
-  refreshTasks: () => {},
+  refreshTasks: async () => {},
   refreshMCPStatus: () => {},
   clearError: () => {},
 });
@@ -271,7 +271,7 @@ export const TaskMasterProvider: React.FC<TaskMasterContextProps> = ({ children 
 
   // Handle WebSocket messages for TaskMaster updates using custom hook
   useTaskMasterWebSocket(
-    messages,
+    messages as any,
     {
       refreshProjects,
       refreshTasks,

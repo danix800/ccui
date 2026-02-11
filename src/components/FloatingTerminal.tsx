@@ -244,7 +244,7 @@ const FloatingTerminal: React.FC<FloatingTerminalProps> = ({
         <div className="flex-1 min-h-0 overflow-hidden">
           <StandaloneShell
             project={project}
-            session={session}
+            session={session ?? undefined}
             isPlainShell={isPlainShell}
             showHeader={false}
             minimal={true}

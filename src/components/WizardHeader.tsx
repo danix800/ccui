@@ -19,7 +19,7 @@ const WizardHeader: React.FC<WizardHeaderProps> = ({ currentStep, totalSteps, st
             TaskMaster Setup Wizard
           </h1>
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            Step {currentStep} of {totalSteps}: {steps[currentStep - 1]?.description}
+            Step {currentStep} of {totalSteps}: {steps?.[currentStep - 1]?.description}
           </p>
         </div>
       </div>

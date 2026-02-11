@@ -31,8 +31,8 @@ const TaskMasterStatus = () => {
 
   // Show project TaskMaster status
   const projectConfigured = currentProject?.taskmaster?.hasTaskmaster;
-  const taskCount = currentProject?.taskmaster?.metadata?.taskCount || 0;
-  const completedCount = currentProject?.taskmaster?.metadata?.completed || 0;
+  const taskCount = (projectTaskMaster as any)?.metadata?.taskCount || 0;
+  const completedCount = (projectTaskMaster as any)?.metadata?.completed || 0;
 
   if (!currentProject) {
     return (

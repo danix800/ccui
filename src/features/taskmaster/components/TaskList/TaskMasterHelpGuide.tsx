@@ -63,7 +63,7 @@ export const TaskMasterHelpGuide: React.FC<TaskMasterHelpGuideProps> = ({
                 <button
                   onClick={() => {
                     onShowPRDEditor?.();
-                    onClose();
+                    onClose?.();
                   }}
                   className="inline-flex items-center gap-2 text-sm bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 px-3 py-1.5 rounded-lg hover:bg-purple-200 dark:hover:bg-purple-900/50 transition-colors"
                 >

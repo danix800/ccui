@@ -24,7 +24,7 @@ export function handleCursorMessages(latestMessage: CursorMessage, deps: Message
   } = deps;
 
   const isSystemInitForView =
-    latestMessage.isSystemInit && latestMessage.viewSessionId === activeViewSessionId;
+    (latestMessage.isSystemInit ?? false) && latestMessage.viewSessionId === activeViewSessionId;
 
   switch (latestMessage.type) {
     case 'cursor-system':
@@ -227,7 +227,7 @@ function handleCursorResult(latestMessage: CursorMessage, deps: MessageHandlerDe
 
     // Trigger a project refresh to update the sidebar with the new session
     if (window.refreshProjects) {
-      setTimeout(() => window.refreshProjects(), 500);
+      setTimeout(() => window.refreshProjects?.(), 500);
     }
   }
 }

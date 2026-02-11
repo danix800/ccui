@@ -9,6 +9,7 @@ import TaskDetail from '../features/taskmaster/components/TaskDetail';
 import PRDEditor from '../features/taskmaster/components/PRDEditor';
 import FloatingTerminal from './FloatingTerminal';
 import type { Project, Session, Task } from '../types/components';
+import type { FileItem } from '../features/taskmaster/types';
 
 interface ModalsAndOverlaysProps {
   // Editor state
@@ -36,7 +37,7 @@ interface ModalsAndOverlaysProps {
   handleToggleEditorExpand?: any;
   isMobile?: boolean;
   prdNotification?: any;
-  resizeRef?: number;
+  resizeRef?: React.RefObject<HTMLDivElement>;
   selectedPRD?: any;
   selectedSession?: any;
   selectedTask?: any;
@@ -158,8 +159,9 @@ const ModalsAndOverlays: React.FC<ModalsAndOverlaysProps> = ({
           isNewFile={!selectedPRD?.isExisting}
           file={{
             name: selectedPRD?.name || 'prd.txt',
-            content: selectedPRD?.content || '',
+            path: selectedPRD?.path || '',
           }}
+          initialContent={selectedPRD?.content || ''}
           onSave={handlePRDSave}
         />
       )}

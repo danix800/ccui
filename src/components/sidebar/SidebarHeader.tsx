@@ -111,7 +111,7 @@ const SidebarHeader: React.FC<SidebarHeaderProps> = ({
               onClick={async () => {
                 setIsRefreshing(true);
                 try {
-                  await onRefresh();
+                  await onRefresh?.();
                 } finally {
                   setIsRefreshing(false);
                 }

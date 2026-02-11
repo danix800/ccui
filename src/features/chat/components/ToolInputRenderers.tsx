@@ -134,7 +134,7 @@ export function renderTodoWriteInput(
       summary={<ToolSummary icon="check" title="Updating Todo List" />}
       className="group/todo"
     >
-      <TodoList todos={input.todos} />
+      <TodoList todos={input.todos as any} />
       <RawParameterDisplay toolInput={message.toolInput} show={showRawParameters} />
       {showRawParameters && renderRawParameters && renderRawParameters()}
     </ToolInputCard>

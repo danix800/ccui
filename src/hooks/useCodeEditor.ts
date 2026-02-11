@@ -411,7 +411,7 @@ export function useCodeEditorToolbar(
         }
 
         // Attach event listener for toggle diff button
-        if (file.diffInfo) {
+        if (file?.diffInfo) {
           const toggleDiffBtn = dom.querySelector('.cm-toggle-diff-btn');
           toggleDiffBtn?.addEventListener('click', () => {
             setShowDiff(!showDiff);
@@ -445,7 +445,7 @@ export function useCodeEditorToolbar(
     };
 
     return [showPanel.of(createPanel)];
-  }, [file.diffInfo, showDiff, setShowDiff, isSidebar, isExpanded, onToggleExpand, t]);
+  }, [file?.diffInfo, showDiff, setShowDiff, isSidebar, isExpanded, onToggleExpand, t]);
 
   return editorToolbarPanel;
 }

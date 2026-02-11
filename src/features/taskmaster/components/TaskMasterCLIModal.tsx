@@ -36,7 +36,7 @@ export const TaskMasterCLIModal: React.FC<TaskMasterCLIModalProps> = ({
             </div>
           </div>
           <button
-            onClick={() => setShowCLI(false)}
+            onClick={() => setShowCLI?.(false)}
             className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800"
           >
             <X className="w-5 h-5" />
@@ -62,7 +62,7 @@ export const TaskMasterCLIModal: React.FC<TaskMasterCLIModalProps> = ({
               TaskMaster initialization will start automatically
             </div>
             <button
-              onClick={() => setShowCLI(false)}
+              onClick={() => setShowCLI?.(false)}
               className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
             >
               Close

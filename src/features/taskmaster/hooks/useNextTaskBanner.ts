@@ -28,7 +28,7 @@ interface UseNextTaskBannerReturn {
 export const useNextTaskBanner = (
   currentProject: Project | null,
   refreshProjects: () => Promise<void>,
-  refreshTasks: () => void
+  refreshTasks: () => Promise<void>
 ): UseNextTaskBannerReturn => {
   const [showDetails, setShowDetails] = useState<boolean>(false);
   const [showTaskOptions, setShowTaskOptions] = useState<boolean>(false);
@@ -87,6 +87,6 @@ export const useNextTaskBanner = (
     isLoading,
     handleInitializeTaskMaster,
     handleCreateManualTask,
-    handleParsePRD
+    handleParsePRD,
   };
 };

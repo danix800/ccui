@@ -28,7 +28,7 @@ const ProjectContextMenu: React.FC<ProjectContextMenuProps> = ({
 
   if (!contextMenu) return null;
 
-  const sessionCount = getAllSessions(contextMenu.project).length;
+  const sessionCount = getAllSessions?.(contextMenu.project).length ?? 0;
 
   return ReactDOM.createPortal(
     <div
@@ -41,21 +41,21 @@ const ProjectContextMenu: React.FC<ProjectContextMenuProps> = ({
     >
       <button
         className="w-full px-3 py-2 text-sm text-left hover:bg-accent flex items-center gap-2"
-        onClick={() => onRename(contextMenu.project)}
+        onClick={() => onRename?.(contextMenu.project)}
       >
         <Edit3 className="w-4 h-4" />
         {t('contextMenu.rename')}
       </button>
       <button
         className="w-full px-3 py-2 text-sm text-left hover:bg-accent flex items-center gap-2"
-        onClick={() => onCopyName(contextMenu.project)}
+        onClick={() => onCopyName?.(contextMenu.project)}
       >
         <MessageSquare className="w-4 h-4" />
         {t('contextMenu.copyName')}
       </button>
       <button
         className="w-full px-3 py-2 text-sm text-left hover:bg-accent flex items-center gap-2"
-        onClick={() => onCopyPath(contextMenu.project)}
+        onClick={() => onCopyPath?.(contextMenu.project)}
       >
         <Folder className="w-4 h-4" />
         {t('contextMenu.copyPath')}
@@ -68,7 +68,7 @@ const ProjectContextMenu: React.FC<ProjectContextMenuProps> = ({
             ? 'hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400'
             : 'text-muted-foreground/50 cursor-not-allowed'
         )}
-        onClick={() => sessionCount > 0 && onDeleteAllSessions(contextMenu.project)}
+        onClick={() => sessionCount > 0 && onDeleteAllSessions?.(contextMenu.project)}
         disabled={sessionCount === 0}
       >
         <Trash2 className="w-4 h-4" />
@@ -76,7 +76,7 @@ const ProjectContextMenu: React.FC<ProjectContextMenuProps> = ({
       </button>
       <button
         className="w-full px-3 py-2 text-sm text-left hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400 flex items-center gap-2"
-        onClick={() => onDelete(contextMenu.project)}
+        onClick={() => onDelete?.(contextMenu.project)}
       >
         <Trash2 className="w-4 h-4" />
         {t('contextMenu.delete')}

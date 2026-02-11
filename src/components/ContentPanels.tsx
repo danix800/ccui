@@ -160,7 +160,11 @@ const ContentPanels: React.FC<ContentPanelsProps> = ({
       {/* CLI Tab Content */}
       {activeTab === 'cli' && (
         <div className="h-full w-full overflow-hidden">
-          <StandaloneShell project={selectedProject} session={selectedSession} showHeader={false} />
+          <StandaloneShell
+            project={selectedProject ?? undefined}
+            session={selectedSession ?? undefined}
+            showHeader={false}
+          />
         </div>
       )}
 

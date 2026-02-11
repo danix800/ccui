@@ -34,15 +34,17 @@ const CodeEditorHeader: React.FC<CodeEditorHeaderProps> = ({
 }) => {
   const { t } = useTranslation('codeEditor');
 
+  const showingChangesText: string = String(t('header.showingChanges'));
+
   return (
     <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0 min-w-0">
       <div className="flex items-center gap-3 min-w-0 flex-1">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
             <h3 className="font-medium text-gray-900 dark:text-white truncate">{file?.name}</h3>
-            {file?.diffInfo && (
+            {Boolean(file?.diffInfo) && (
               <span className="text-xs bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-300 px-2 py-1 rounded whitespace-nowrap">
-                {t('header.showingChanges')}
+                {showingChangesText}
               </span>
             )}
           </div>

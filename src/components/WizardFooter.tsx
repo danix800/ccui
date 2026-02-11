@@ -3,19 +3,19 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface WizardFooterProps {
   currentStep?: any;
-  handleNext?: any;
-  handlePrevious?: any[];
+  handleNext?: () => void;
+  handlePrevious?: () => void;
   loading?: boolean;
   totalSteps?: any[];
 }
 
-const WizardFooter: React.FC<WizardFooterProps> = ({  
+const WizardFooter: React.FC<WizardFooterProps> = ({
   currentStep,
   totalSteps,
   loading,
   handlePrevious,
-  handleNext
-  }) => {
+  handleNext,
+}) => {
   return (
     <div className="flex items-center justify-between p-4 md:p-6 border-t border-gray-200 dark:border-gray-700 flex-shrink-0">
       <button

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAuth } from '../../contexts/AuthContext';
+import { authenticatedFetch } from '../../utils/api';
 import type { Project } from '../../types/components';
 
 interface ProjectSelectorProps {
@@ -18,7 +18,6 @@ const ProjectSelector: React.FC<ProjectSelectorProps> = memo(
     const [isOpen, setIsOpen] = useState<boolean>(false);
     const [aiMasterProject, setAiMasterProject] = useState<any | null>(null);
     const dropdownRef = useRef<HTMLDivElement>(null);
-    const { authenticatedFetch } = useAuth();
 
     // Fetch AI Master workspace info on mount
     useEffect(() => {
@@ -32,7 +31,6 @@ const ProjectSelector: React.FC<ProjectSelectorProps> = memo(
               setAiMasterProject({
                 name: data.workspacePath.replace(/\//g, '-').replace(/^-/, ''),
                 displayName: 'AI Master',
-                fullPath: data.workspacePath,
                 path: data.workspacePath,
                 isAIMaster: true,
                 sessionMeta: { total: 0 },
@@ -44,7 +42,7 @@ const ProjectSelector: React.FC<ProjectSelectorProps> = memo(
         }
       };
       fetchAIMaster();
-    }, [authenticatedFetch]);
+    }, []);
 
     // Combine AI Master with other projects, ensuring AI Master is first and not duplicated
     const allProjects = React.useMemo(() => {
@@ -52,7 +50,7 @@ const ProjectSelector: React.FC<ProjectSelectorProps> = memo(
 
       // Filter out any existing AI Master from projects list
       const filteredProjects = (projects || []).filter((p) => {
-        const projectPath = p.path || p.fullPath || '';
+        const projectPath = p.path || '';
         return !projectPath.includes('.claude-code-ui/ai-master');
       });
 

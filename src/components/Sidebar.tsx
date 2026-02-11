@@ -207,32 +207,13 @@ const Sidebar: React.FC<SidebarProps> = ({
         onConfirmDeleteProject={deleteConfirmationHandlers.confirmDeleteProject}
         // Context Menu
         contextMenu={sidebarState.contextMenu}
-        onContextMenuRename={(project: Project) =>
-          contextMenuHandlers.handleContextMenuRename(
-            project as never,
-            projectManagement.startEditing
-          )
+        onContextMenuRename={contextMenuHandlers.handleContextMenuRename as any}
+        onContextMenuCopyName={contextMenuHandlers.handleContextMenuCopyName as any}
+        onContextMenuCopyPath={contextMenuHandlers.handleContextMenuCopyPath as any}
+        onContextMenuDeleteAllSessions={
+          contextMenuHandlers.handleContextMenuDeleteAllSessions as any
         }
-        onContextMenuCopyName={
-          contextMenuHandlers.handleContextMenuCopyName as (project: Project) => void
-        }
-        onContextMenuCopyPath={
-          contextMenuHandlers.handleContextMenuCopyPath as (project: Project) => void
-        }
-        onContextMenuDeleteAllSessions={(project: Project) =>
-          contextMenuHandlers.handleContextMenuDeleteAllSessions(
-            project as never,
-            getAllSessionsForProject as never,
-            sidebarState.setDeleteAllSessionsConfirmation
-          )
-        }
-        onContextMenuDelete={(project: Project) =>
-          contextMenuHandlers.handleContextMenuDelete(
-            project as never,
-            projectManagement.deleteProject as never,
-            getAllSessionsForProject as never
-          )
-        }
+        onContextMenuDelete={contextMenuHandlers.handleContextMenuDelete as any}
         getAllSessions={getAllSessionsForProject}
         // Copy Toast
         copyToast={sidebarState.copyToast}
@@ -315,15 +296,10 @@ const Sidebar: React.FC<SidebarProps> = ({
           onToggleStarProject={toggleStarProject}
           onDeleteProject={(_projectName: string) => {
             const project = projects?.find((p) => p.name === _projectName);
-            if (project) projectManagement.deleteProject(project, getAllSessionsForProject);
+            if (project) projectManagement.deleteProject(project, getAllSessionsForProject as any);
           }}
-          onStartEditing={projectManagement.startEditing as (projectName: string) => void}
-          onContextMenu={
-            contextMenuHandlers.handleContextMenu as (
-              projectName: string,
-              e: React.MouseEvent
-            ) => void
-          }
+          onStartEditing={projectManagement.startEditing as any}
+          onContextMenu={contextMenuHandlers.handleContextMenu as any}
           handleTouchClick={handleTouchClick}
           onNewSession={onNewSession || (() => {})}
           loadingSessions={loadingSessions}

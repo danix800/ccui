@@ -6,7 +6,17 @@ interface TasksSettingsContextProps {
   children: React.ReactNode;
 }
 
-const TasksSettingsContext = createContext({
+interface TasksSettingsContextType {
+  tasksEnabled: boolean;
+  setTasksEnabled: React.Dispatch<React.SetStateAction<boolean>>;
+  toggleTasksEnabled: () => void;
+  isTaskMasterInstalled: boolean | null;
+  isTaskMasterReady: boolean | null;
+  installationStatus: Record<string, unknown> | null;
+  isCheckingInstallation: boolean;
+}
+
+const TasksSettingsContext = createContext<TasksSettingsContextType>({
   tasksEnabled: true,
   setTasksEnabled: () => {},
   toggleTasksEnabled: () => {},
@@ -24,16 +34,18 @@ export const useTasksSettings = () => {
   return context;
 };
 
-export const TasksSettingsProvider = ({ children }) => {
-  const [tasksEnabled, setTasksEnabled] = useState<any>(() => {
+export const TasksSettingsProvider: React.FC<TasksSettingsContextProps> = ({ children }) => {
+  const [tasksEnabled, setTasksEnabled] = useState<boolean>(() => {
     // Load from localStorage on initialization
     const saved = localStorage.getItem('tasks-enabled');
     return saved !== null ? JSON.parse(saved) : true; // Default to true
   });
 
-  const [isTaskMasterInstalled, setIsTaskMasterInstalled] = useState<any | null>(null);
-  const [isTaskMasterReady, setIsTaskMasterReady] = useState<any | null>(null);
-  const [installationStatus, setInstallationStatus] = useState<any | null>(null);
+  const [isTaskMasterInstalled, setIsTaskMasterInstalled] = useState<boolean | null>(null);
+  const [isTaskMasterReady, setIsTaskMasterReady] = useState<boolean | null>(null);
+  const [installationStatus, setInstallationStatus] = useState<Record<string, unknown> | null>(
+    null
+  );
   const [isCheckingInstallation, setIsCheckingInstallation] = useState<boolean>(true);
 
   // Save to localStorage whenever tasksEnabled changes
@@ -77,7 +89,7 @@ export const TasksSettingsProvider = ({ children }) => {
   }, []);
 
   const toggleTasksEnabled = () => {
-    setTasksEnabled((prev) => !prev);
+    setTasksEnabled((prev: boolean) => !prev);
   };
 
   const contextValue = {

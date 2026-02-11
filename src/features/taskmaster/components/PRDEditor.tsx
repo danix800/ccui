@@ -138,7 +138,7 @@ const PRDEditor: React.FC<PRDEditorProps> = ({
             </div>
           ) : (
             <CodeMirror
-              ref={editorRef}
+              ref={editorRef as any}
               value={content}
               onChange={setContent}
               extensions={[markdown(), ...(wordWrap ? [EditorView.lineWrapping] : [])]}

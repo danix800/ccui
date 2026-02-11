@@ -3,7 +3,13 @@
  * Handles system message types (user-message, session-created, token-budget, projects_updated)
  */
 
-import { SystemMessage, MessageHandlerDeps, ChatMessage, PermissionRequest, TokenBudget } from '../../types/messageHandlers';
+import {
+  SystemMessage,
+  MessageHandlerDeps,
+  ChatMessage,
+  PermissionRequest,
+  TokenBudget,
+} from '../../types/messageHandlers';
 
 export function handleSystemMessages(latestMessage: SystemMessage, deps: MessageHandlerDeps): void {
   const {
@@ -18,7 +24,7 @@ export function handleSystemMessages(latestMessage: SystemMessage, deps: Message
     pendingViewSessionRef,
     isSystemSessionChangeRef,
     onReplaceTemporarySession,
-    onProjectsUpdated
+    onProjectsUpdated,
   } = deps;
 
   switch (latestMessage.type) {
@@ -46,20 +52,24 @@ function handleUserMessage(latestMessage: SystemMessage, deps: MessageHandlerDep
   // User message broadcast from another panel/window
   // Add to chatMessages if it's for this session
   if (latestMessage.sessionId === activeViewSessionId && latestMessage.content) {
-    setChatMessages((prev: ChatMessage[]) => {
+    setChatMessages((prev: ChatMessage[]): ChatMessage[] => {
       // Check if this message already exists (avoid duplicates)
-      const exists = prev.some(msg =>
-        msg.type === 'user' &&
-        msg.content === latestMessage.content &&
-        Math.abs(new Date(msg.timestamp).getTime() - (latestMessage.timestamp || 0)) < 5000
+      const exists = prev.some(
+        (msg) =>
+          msg.type === 'user' &&
+          msg.content === latestMessage.content &&
+          Math.abs(new Date(msg.timestamp).getTime() - (latestMessage.timestamp || 0)) < 5000
       );
       if (exists) return prev;
 
-      return [...prev, {
-        type: 'user',
-        content: latestMessage.content,
-        timestamp: new Date(latestMessage.timestamp || Date.now())
-      }];
+      return [
+        ...prev,
+        {
+          type: 'user' as const,
+          content: latestMessage.content ?? '',
+          timestamp: new Date(latestMessage.timestamp || Date.now()),
+        },
+      ];
     });
 
     // Also set loading state for observer panels
@@ -76,7 +86,7 @@ function handleSessionCreated(latestMessage: SystemMessage, deps: MessageHandler
     currentSessionId,
     pendingViewSessionRef,
     isSystemSessionChangeRef,
-    onReplaceTemporarySession
+    onReplaceTemporarySession,
   } = deps;
 
   // New session created by Claude CLI - we receive the real session ID here
@@ -101,13 +111,13 @@ function handleSessionCreated(latestMessage: SystemMessage, deps: MessageHandler
 
     // Attach the real session ID to any pending permission requests so they
     // do not disappear during the "new-session -> real-session" transition.
-    setPendingPermissionRequests((prev: PermissionRequest[]) => prev.map(req => (
-      req.sessionId ? req : { ...req, sessionId: latestMessage.sessionId }
-    )));
+    setPendingPermissionRequests((prev: PermissionRequest[]) =>
+      prev.map((req) => (req.sessionId ? req : { ...req, sessionId: latestMessage.sessionId }))
+    );
 
     // Trigger a project refresh to update the sidebar
     if (window.refreshProjects) {
-      setTimeout(() => window.refreshProjects(), 500);
+      setTimeout(() => window.refreshProjects?.(), 500);
     }
   }
 }
@@ -135,7 +145,7 @@ function handleProjectsUpdated(latestMessage: SystemMessage, deps: MessageHandle
     autoScrollToBottom,
     scrollContainerRef,
     isNearBottom,
-    scrollToBottom
+    scrollToBottom,
   } = deps;
 
   // Handle external message updates for split view panels
@@ -150,23 +160,30 @@ function handleProjectsUpdated(latestMessage: SystemMessage, deps: MessageHandle
     // 1. We are not loading (to avoid race conditions with ongoing messages)
     // 2. Auto-reload is enabled in user settings
     // 3. This is the current session being viewed
-    if (!isLoading && autoReloadOnExternal && currentSessionId === latestMessage.data.sessionId) {
+    const sessionId = latestMessage.data?.sessionId;
+    if (!isLoading && autoReloadOnExternal && sessionId && currentSessionId === sessionId) {
       // Check if we have new messages by comparing counts
-      const currentMessageCount = chatMessages.filter(msg =>
-        msg.type === 'user' || msg.type === 'assistant'
+      const currentMessageCount = chatMessages.filter(
+        (msg) => msg.type === 'user' || msg.type === 'assistant'
       ).length;
 
-      if (latestMessage.data.messageCount && latestMessage.data.messageCount > currentMessageCount) {
+      if (
+        latestMessage.data?.messageCount &&
+        latestMessage.data.messageCount > currentMessageCount
+      ) {
         // We have new messages, reload from the provider
         const reloadMessages = async (): Promise<void> => {
           try {
-            if (provider === 'claude') {
-              await loadSessionMessages(latestMessage.data.sessionId, true);
-            } else if (provider === 'cursor' && selectedProject) {
-              await loadCursorSessionMessages({
-                projectPath: selectedProject.path,
-                sessionId: latestMessage.data.sessionId
-              }, true);
+            if (provider === 'claude' && sessionId) {
+              await loadSessionMessages(sessionId, true);
+            } else if (provider === 'cursor' && selectedProject && sessionId) {
+              await loadCursorSessionMessages(
+                {
+                  projectPath: selectedProject.path as string,
+                  sessionId,
+                },
+                true
+              );
             }
 
             // Auto-scroll if enabled and user is near bottom

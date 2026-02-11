@@ -29,7 +29,7 @@ const PanelHeader: React.FC<PanelHeaderProps> = ({
     <div className="flex items-center px-2 py-1.5 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 gap-2">
       <div className="flex items-center gap-1.5 min-w-0 flex-1">
         <span className="text-xs text-gray-400 dark:text-gray-500 font-medium w-4 text-center flex-shrink-0">
-          {panelIndex + 1}
+          {(panelIndex ?? 0) + 1}
         </span>
         <ProjectSelector
           projects={projects}

@@ -18,7 +18,7 @@ export function handleCodexMessages(latestMessage: CodexMessage, deps: MessageHa
     onSessionInactive,
     onSessionNotProcessing,
     onNavigateToSession,
-    decodeHtmlEntities
+    decodeHtmlEntities,
   } = deps;
 
   switch (latestMessage.type) {
@@ -48,79 +48,95 @@ function handleCodexResponse(latestMessage: CodexMessage, deps: MessageHandlerDe
       case 'agent_message':
         if (codexData.message?.content?.trim()) {
           const content = decodeHtmlEntities(codexData.message.content);
-          setChatMessages((prev: ChatMessage[]) => [...prev, {
-            type: 'assistant',
-            content: content,
-            timestamp: new Date()
-          }]);
+          setChatMessages((prev: ChatMessage[]) => [
+            ...prev,
+            {
+              type: 'assistant',
+              content: content,
+              timestamp: new Date(),
+            },
+          ]);
         }
         break;
 
       case 'reasoning':
         if (codexData.message?.content?.trim()) {
           const content = decodeHtmlEntities(codexData.message.content);
-          setChatMessages((prev: ChatMessage[]) => [...prev, {
-            type: 'assistant',
-            content: content,
-            timestamp: new Date(),
-            isThinking: true
-          }]);
+          setChatMessages((prev: ChatMessage[]) => [
+            ...prev,
+            {
+              type: 'assistant',
+              content: content,
+              timestamp: new Date(),
+              isThinking: true,
+            },
+          ]);
         }
         break;
 
       case 'command_execution':
         if (codexData.command) {
-          setChatMessages((prev: ChatMessage[]) => [...prev, {
-            type: 'assistant',
-            content: '',
-            timestamp: new Date(),
-            isToolUse: true,
-            toolName: 'Bash',
-            toolInput: codexData.command,
-            toolResult: codexData.output || null,
-            exitCode: codexData.exitCode
-          }]);
+          setChatMessages((prev: ChatMessage[]) => [
+            ...prev,
+            {
+              type: 'assistant',
+              content: '',
+              timestamp: new Date(),
+              isToolUse: true,
+              toolName: 'Bash',
+              toolInput: codexData.command,
+              toolResult: codexData.output || null,
+              exitCode: codexData.exitCode,
+            },
+          ]);
         }
         break;
 
       case 'file_change':
         if (codexData.changes?.length && codexData.changes.length > 0) {
-          const changesList = codexData.changes
-            .map(c => `${c.kind}: ${c.path}`)
-            .join('\n');
-          setChatMessages((prev: ChatMessage[]) => [...prev, {
-            type: 'assistant',
-            content: '',
-            timestamp: new Date(),
-            isToolUse: true,
-            toolName: 'FileChanges',
-            toolInput: changesList,
-            toolResult: `Status: ${codexData.status}`
-          }]);
+          const changesList = codexData.changes.map((c) => `${c.kind}: ${c.path}`).join('\n');
+          setChatMessages((prev: ChatMessage[]) => [
+            ...prev,
+            {
+              type: 'assistant',
+              content: '',
+              timestamp: new Date(),
+              isToolUse: true,
+              toolName: 'FileChanges',
+              toolInput: changesList,
+              toolResult: `Status: ${codexData.status}`,
+            },
+          ]);
         }
         break;
 
       case 'mcp_tool_call':
-        setChatMessages((prev: ChatMessage[]) => [...prev, {
-          type: 'assistant',
-          content: '',
-          timestamp: new Date(),
-          isToolUse: true,
-          toolName: `${codexData.server}:${codexData.tool}`,
-          toolInput: JSON.stringify(codexData.arguments, null, 2),
-          toolResult: codexData.result
-            ? JSON.stringify(codexData.result, null, 2)
-            : (codexData.error?.message || null)
-        }]);
+        setChatMessages((prev: ChatMessage[]) => [
+          ...prev,
+          {
+            type: 'assistant',
+            content: '',
+            timestamp: new Date(),
+            isToolUse: true,
+            toolName: `${codexData.server}:${codexData.tool}`,
+            toolInput: JSON.stringify(codexData.arguments, null, 2),
+            toolResult: codexData.result
+              ? JSON.stringify(codexData.result, null, 2)
+              : codexData.error?.message || null,
+          },
+        ]);
         break;
 
       case 'error':
         if (codexData.message?.content) {
-          setChatMessages((prev: ChatMessage[]) => [...prev, {
-            type: 'error',
-            content: codexData.message.content,
-            timestamp: new Date()
-          }]);
+          setChatMessages((prev: ChatMessage[]) => [
+            ...prev,
+            {
+              type: 'error',
+              content: codexData?.message?.content || '',
+              timestamp: new Date(),
+            },
+          ]);
         }
         break;
 
@@ -137,11 +153,14 @@ function handleCodexResponse(latestMessage: CodexMessage, deps: MessageHandlerDe
   // Handle turn failed
   if (codexData.type === 'turn_failed') {
     setIsLoading(false);
-    setChatMessages((prev: ChatMessage[]) => [...prev, {
-      type: 'error',
-      content: codexData.error?.message || 'Turn failed',
-      timestamp: new Date()
-    }]);
+    setChatMessages((prev: ChatMessage[]) => [
+      ...prev,
+      {
+        type: 'error',
+        content: codexData.error?.message || 'Turn failed',
+        timestamp: new Date(),
+      },
+    ]);
   }
 }
 
@@ -156,15 +175,18 @@ function handleCodexComplete(latestMessage: CodexMessage, deps: MessageHandlerDe
     isSystemSessionChangeRef,
     onSessionInactive,
     onSessionNotProcessing,
-    onNavigateToSession
+    onNavigateToSession,
   } = deps;
 
-  const codexCompletedSessionId = latestMessage.sessionId ||
-    currentSessionId ||
-    sessionStorage.getItem('pendingSessionId');
+  const codexCompletedSessionId =
+    latestMessage.sessionId || currentSessionId || sessionStorage.getItem('pendingSessionId');
 
   // Update UI state
-  if (codexCompletedSessionId === currentSessionId || !currentSessionId || !codexCompletedSessionId) {
+  if (
+    codexCompletedSessionId === currentSessionId ||
+    !currentSessionId ||
+    !codexCompletedSessionId
+  ) {
     setIsLoading(false);
     setCanAbortSession(false);
     setClaudeStatus(null);
@@ -190,7 +212,7 @@ function handleCodexComplete(latestMessage: CodexMessage, deps: MessageHandlerDe
     setIsSystemSessionChange(true);
 
     if (onNavigateToSession) {
-      onNavigateToSession(codexActualSessionId);
+      onNavigateToSession(codexActualSessionId || '');
     }
 
     sessionStorage.removeItem('pendingSessionId');
@@ -205,9 +227,12 @@ function handleCodexError(latestMessage: CodexMessage, deps: MessageHandlerDeps)
   setCanAbortSession(false);
   setClaudeStatus(null);
 
-  setChatMessages((prev: ChatMessage[]) => [...prev, {
-    type: 'error',
-    content: latestMessage.error || 'An error occurred with Codex',
-    timestamp: new Date()
-  }]);
+  setChatMessages((prev: ChatMessage[]) => [
+    ...prev,
+    {
+      type: 'error',
+      content: latestMessage.error || 'An error occurred with Codex',
+      timestamp: new Date(),
+    },
+  ]);
 }

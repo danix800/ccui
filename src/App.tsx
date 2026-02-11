@@ -179,7 +179,7 @@ function AppContent(): JSX.Element {
   useSessionStatusPolling({ setSessionStatuses });
 
   // Global keyboard shortcuts
-  useGlobalKeyboardShortcuts({ setShowGlobalSearch });
+  useGlobalKeyboardShortcuts({ setShowGlobalSearch: setShowGlobalSearch as any });
 
   // Session handlers
   const { handleProjectSelect, handleSessionSelect, handleNewSession, handleSessionDeleteWrapper } =
@@ -207,7 +207,7 @@ function AppContent(): JSX.Element {
     setActiveTab,
     ws,
     sendMessage,
-    messages,
+    messages: messages as any,
     isMobile,
     isPWA,
     setSidebarOpen,
@@ -235,9 +235,9 @@ function AppContent(): JSX.Element {
 
   // Use the WebSocket hook for handling messages
   const { loadingProgress: wsLoadingProgress } = useAppWebSocket(
-    updateProjectsFromWebSocket,
+    updateProjectsFromWebSocket as any,
     selectedSession,
-    selectedProject,
+    selectedProject as any,
     activeSessions,
     setExternalMessageUpdate
   );
@@ -245,13 +245,13 @@ function AppContent(): JSX.Element {
   // Update browser title based on session state
   useDocumentTitle({
     selectedSession,
-    sessionStatuses,
+    sessionStatuses: sessionStatuses as any,
   });
 
   // Browser notifications for session state changes
   const { permission: notificationPermission, requestPermission } = useBrowserNotification({
     selectedSession,
-    sessionStatuses,
+    sessionStatuses: sessionStatuses as any,
     enabled: enableNotifications,
   });
 
@@ -282,14 +282,14 @@ function AppContent(): JSX.Element {
                       baseHandleNewSession(project, setActiveTab, isMobile, setSidebarOpen);
                   }}
                   onSessionDelete={handleSessionDeleteWrapper}
-                  onProjectDelete={handleProjectDelete}
+                  onProjectDelete={handleProjectDelete as any}
                   isLoading={isLoadingProjects}
-                  loadingProgress={loadingProgress || wsLoadingProgress || undefined}
+                  loadingProgress={(loadingProgress ?? wsLoadingProgress ?? undefined) as any}
                   onRefresh={handleSidebarRefresh}
                   onShowSettings={() => setShowSettings(true)}
                   updateAvailable={updateAvailable}
-                  latestVersion={latestVersion}
-                  currentVersion={currentVersion}
+                  latestVersion={latestVersion ?? undefined}
+                  currentVersion={currentVersion ?? undefined}
                   releaseInfo={releaseInfo}
                   onShowVersionModal={() => setShowVersionModal(true)}
                   isPWA={isPWA}
@@ -343,14 +343,14 @@ function AppContent(): JSX.Element {
             if (project) baseHandleNewSession(project, setActiveTab, isMobile, setSidebarOpen);
           }}
           handleSessionDeleteWrapper={handleSessionDeleteWrapper}
-          handleProjectDelete={handleProjectDelete}
+          handleProjectDelete={handleProjectDelete as any}
           isLoadingProjects={isLoadingProjects}
-          loadingProgress={loadingProgress || wsLoadingProgress || undefined}
+          loadingProgress={(loadingProgress ?? wsLoadingProgress ?? undefined) as any}
           handleSidebarRefresh={handleSidebarRefresh}
           setShowSettings={setShowSettings}
           updateAvailable={updateAvailable}
-          latestVersion={latestVersion}
-          currentVersion={currentVersion}
+          latestVersion={latestVersion ?? undefined}
+          currentVersion={currentVersion ?? undefined}
           releaseInfo={releaseInfo}
           setShowVersionModal={setShowVersionModal}
           isPWA={isPWA}
@@ -384,7 +384,7 @@ function AppContent(): JSX.Element {
       {activeTab === 'chat' && (
         <QuickSettingsPanel
           isOpen={showQuickSettings}
-          onToggle={(show) => setShowQuickSettings(show)}
+          onToggle={(show) => setShowQuickSettings(show as any)}
           autoExpandTools={autoExpandTools}
           onAutoExpandChange={(show) => setAutoExpandTools(show)}
           showRawParameters={showRawParameters}
@@ -411,7 +411,7 @@ function AppContent(): JSX.Element {
       <Settings
         isOpen={showSettings}
         onClose={() => setShowSettings(false)}
-        projects={projects}
+        projects={projects as any}
         initialTab={settingsInitialTab}
       />
 

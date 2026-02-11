@@ -10,7 +10,7 @@ interface StandaloneShellProps {
   isPlainShell?: boolean;
   minimal?: any;
   onClose?: () => void;
-  onComplete?: () => void;
+  onComplete?: (exitCode: number) => void;
   project?: Project;
   session?: Session;
   showHeader?: boolean;
@@ -53,7 +53,7 @@ const StandaloneShell: React.FC<StandaloneShellProps> = ({
   const shouldUsePlainShell = isPlainShell !== null ? isPlainShell : command !== null;
 
   const handleProcessComplete = useCallback(
-    (exitCode) => {
+    (exitCode: number) => {
       setIsCompleted(true);
       if (onComplete) {
         onComplete(exitCode);

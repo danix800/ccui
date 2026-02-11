@@ -29,7 +29,7 @@ export const VersionUpgradeModal: React.FC<VersionUpgradeModalProps> = ({
   if (!showVersionModal) return null;
 
   // Clean up changelog by removing GitHub-specific metadata
-  const cleanChangelog = (body) => {
+  const cleanChangelog = (body: string) => {
     if (!body) return '';
 
     return (
@@ -73,8 +73,9 @@ export const VersionUpgradeModal: React.FC<VersionUpgradeModalProps> = ({
         );
       }
     } catch (error) {
-      setUpdateError(error.message);
-      setUpdateOutput((prev) => prev + '\n❌ Update failed: ' + error.message + '\n');
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      setUpdateError(errorMessage);
+      setUpdateOutput((prev) => prev + '\n❌ Update failed: ' + errorMessage + '\n');
     } finally {
       setIsUpdating(false);
     }

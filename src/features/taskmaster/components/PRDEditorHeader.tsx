@@ -7,14 +7,14 @@ interface PRDEditorHeaderProps {
   content?: any;
   fileName?: any;
   handleDownload?: any;
-  handleGenerateTasks?: any[];
+  handleGenerateTasks?: () => void;
   handleSave?: any;
   isDarkMode?: boolean;
   isFullscreen?: boolean;
   isNewFile?: boolean;
   onClose?: () => void;
   previewMode?: any;
-  saveSuccess?: any[];
+  saveSuccess?: boolean;
   saving?: any;
   setFileName?: any;
   setIsDarkMode?: any;
@@ -73,9 +73,12 @@ const PRDEditorHeader: React.FC<PRDEditorHeaderProps> = ({
                 </span>
               </div>
               <button
-                onClick={() =>
-                  document.querySelector('input[placeholder="Enter PRD filename"]')?.focus()
-                }
+                onClick={() => {
+                  const element = document.querySelector('input[placeholder="Enter PRD filename"]');
+                  if (element) {
+                    (element as HTMLElement).focus();
+                  }
+                }}
                 className="p-1 text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 transition-colors"
                 title="Click to edit filename"
               >

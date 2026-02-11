@@ -4,9 +4,7 @@
  */
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
-// @ts-expect-error - JSX file will be migrated to TypeScript separately
 import { useTaskMaster } from '../contexts/TaskMasterContext';
-// @ts-expect-error - JSX file will be migrated to TypeScript separately
 import { useTasksSettings } from '../contexts/TasksSettingsContext';
 import { api } from '../../../utils/api';
 import type { Project } from '../../../../types';

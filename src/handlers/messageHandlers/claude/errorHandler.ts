@@ -32,7 +32,13 @@ interface ErrorHandlerDeps {
 }
 
 export function handleClaudeError(latestMessage: WebSocketMessage, deps: ErrorHandlerDeps): void {
-  const { setIsLoading, setCanAbortSession, setChatMessages, setPendingPermissionRequests, setClaudeStatus } = deps;
+  const {
+    setIsLoading,
+    setCanAbortSession,
+    setChatMessages,
+    setPendingPermissionRequests,
+    setClaudeStatus,
+  } = deps;
 
   setIsLoading(false);
   setCanAbortSession(false);
@@ -41,9 +47,7 @@ export function handleClaudeError(latestMessage: WebSocketMessage, deps: ErrorHa
   // This prevents stale permission banners from lingering after errors like "Stream closed"
   const errorSessionId = latestMessage.sessionId;
   if (errorSessionId) {
-    setPendingPermissionRequests(prev =>
-      prev.filter(req => req.sessionId !== errorSessionId)
-    );
+    setPendingPermissionRequests((prev) => prev.filter((req) => req.sessionId !== errorSessionId));
   } else {
     // If no session ID, clear all pending requests as a fallback
     setPendingPermissionRequests([]);
@@ -55,10 +59,13 @@ export function handleClaudeError(latestMessage: WebSocketMessage, deps: ErrorHa
   }
 
   if (latestMessage.data && latestMessage.data.trim()) {
-    setChatMessages(prev => [...prev, {
-      type: 'error',
-      content: latestMessage.data,
-      timestamp: new Date()
-    }]);
+    setChatMessages((prev) => [
+      ...prev,
+      {
+        type: 'error' as const,
+        content: latestMessage.data || '',
+        timestamp: new Date(),
+      },
+    ]);
   }
 }

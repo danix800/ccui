@@ -187,7 +187,7 @@ export const FileTreeRenderers = {
             {item.type === 'file' ? formatFileSize(item.size ?? 0) : '-'}
           </div>
           <div className="col-span-3 text-sm text-muted-foreground">
-            {formatRelativeTime(item.modified ?? null, t)}
+            {formatRelativeTime(item.modified ? String(item.modified) : null, t)}
           </div>
           <div className="col-span-2 text-sm text-muted-foreground font-mono">
             {item.permissionsRwx || '-'}

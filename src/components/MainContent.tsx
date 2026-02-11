@@ -187,9 +187,7 @@ const MainContent: React.FC<MainContentProps> = ({
             onSessionNotProcessing={onSessionNotProcessing}
             processingSessions={processingSessions}
             onReplaceTemporarySession={onReplaceTemporarySession}
-            onNavigateToSession={(projectId: string, sessionId: string) =>
-              onNavigateToSession?.(sessionId)
-            }
+            onNavigateToSession={onNavigateToSession as any}
             onShowSettings={onShowSettings}
             autoExpandTools={autoExpandTools}
             showRawParameters={showRawParameters}
@@ -198,7 +196,7 @@ const MainContent: React.FC<MainContentProps> = ({
             sendByCtrlEnter={sendByCtrlEnter}
             externalMessageUpdate={externalMessageUpdate}
             isSplitEnabled={isSplitEnabled}
-            onSplitChange={onSplitChange}
+            onSplitChange={onSplitChange as any}
             externalProjectSelect={externalProjectSelect}
             externalSessionSelect={externalSessionSelect}
             onExternalSelectHandled={onExternalSelectHandled}
@@ -222,7 +220,7 @@ const MainContent: React.FC<MainContentProps> = ({
           allImages={editorState.allImages}
           editorWidth={String(editorState.editorWidth)}
           editorExpanded={editorState.editorExpanded}
-          resizeRef={editorState.resizeRef as unknown as number}
+          resizeRef={editorState.resizeRef as any}
           handleCloseEditor={editorState.handleCloseEditor}
           handleToggleEditorExpand={editorState.handleToggleEditorExpand}
           handleMouseDown={handleMouseDown}

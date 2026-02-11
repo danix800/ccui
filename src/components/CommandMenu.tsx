@@ -125,8 +125,8 @@ const CommandMenu: React.FC<CommandMenuProps> = ({
               {namespaceLabels[namespace] || namespace}
             </div>
           )}
-          {groupedCommands[namespace]?.map((command: Command) => {
-            const cmdWithIndex = commandsWithIndex.find(
+          {(groupedCommands[namespace] as any)?.map((command: Command) => {
+            const cmdWithIndex = (commandsWithIndex as any).find(
               (c: CommandWithIndex) => c.name === command.name && c.namespace === namespace
             );
             const isSelected = cmdWithIndex && cmdWithIndex.globalIndex === selectedIndex;

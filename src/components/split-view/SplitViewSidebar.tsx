@@ -18,9 +18,9 @@ const SplitViewSidebar: React.FC<SplitViewSidebarProps> = ({ gridRows, onAddRow,
       {/* Add row button - always visible */}
       <button
         onClick={onAddRow}
-        disabled={gridRows >= 4}
+        disabled={(gridRows ?? 1) >= 4}
         className={`flex items-center justify-center w-5 h-5 text-xs rounded transition-colors ${
-          gridRows >= 4
+          (gridRows ?? 1) >= 4
             ? 'text-gray-300 dark:text-gray-600 cursor-not-allowed'
             : 'text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20'
         }`}
@@ -33,9 +33,9 @@ const SplitViewSidebar: React.FC<SplitViewSidebarProps> = ({ gridRows, onAddRow,
       {/* Remove row button - always visible */}
       <button
         onClick={onRemoveRow}
-        disabled={gridRows <= 1}
+        disabled={(gridRows ?? 1) <= 1}
         className={`flex items-center justify-center w-5 h-5 text-xs rounded transition-colors ${
-          gridRows <= 1
+          (gridRows ?? 1) <= 1
             ? 'text-gray-300 dark:text-gray-600 cursor-not-allowed'
             : 'text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
         }`}

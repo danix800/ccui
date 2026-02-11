@@ -94,7 +94,7 @@ const ProjectCreationWizard: React.FC<ProjectCreationWizardProps> = ({
       selectedGithubToken,
       newGithubToken,
       onProjectCreated,
-      onClose,
+      onClose: onClose ?? (() => {}),
       setError,
     });
   };
@@ -160,12 +160,12 @@ const ProjectCreationWizard: React.FC<ProjectCreationWizardProps> = ({
               setNewGithubToken={setNewGithubToken}
               pathSuggestions={pathSuggestions}
               showPathDropdown={showPathDropdown}
-              selectPathSuggestion={(suggestion) =>
+              selectPathSuggestion={(suggestion: { path: string }) =>
                 selectPathSuggestion(suggestion, setWorkspacePath)
               }
               openFolderBrowser={folderBrowserProps.openFolderBrowser}
-              availableTokens={availableTokens}
-              loadingTokens={loadingTokens}
+              availableTokens={availableTokens as any}
+              loadingTokens={loadingTokens as any}
             />
           )}
 
@@ -178,9 +178,9 @@ const ProjectCreationWizard: React.FC<ProjectCreationWizardProps> = ({
               tokenMode={tokenMode}
               selectedGithubToken={selectedGithubToken}
               newGithubToken={newGithubToken}
-              availableTokens={availableTokens}
-              isCreating={isCreating}
-              cloneProgress={cloneProgress}
+              availableTokens={availableTokens as any}
+              isCreating={isCreating as any}
+              cloneProgress={cloneProgress as any}
             />
           )}
         </div>
@@ -230,7 +230,7 @@ const ProjectCreationWizard: React.FC<ProjectCreationWizardProps> = ({
 
       {/* Folder Browser Modal */}
       <FolderBrowserModal
-        {...folderBrowserProps}
+        {...(folderBrowserProps as any)}
         workspaceType={workspaceType}
         setWorkspacePath={setWorkspacePath}
         setStep={setStep}

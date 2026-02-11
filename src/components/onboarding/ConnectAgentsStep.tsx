@@ -35,7 +35,7 @@ const ConnectAgentsStep: React.FC<ConnectAgentsStepProps> = ({
         {/* Claude */}
         <AgentCard
           name="Claude Code"
-          logo={ClaudeLogo}
+          logo={ClaudeLogo as any}
           authStatus={claudeAuthStatus}
           onLogin={onClaudeLogin}
           bgColor="bg-blue-50 dark:bg-blue-900/20"
@@ -47,7 +47,7 @@ const ConnectAgentsStep: React.FC<ConnectAgentsStepProps> = ({
         {/* Cursor */}
         <AgentCard
           name="Cursor"
-          logo={CursorLogo}
+          logo={CursorLogo as any}
           authStatus={cursorAuthStatus}
           onLogin={onCursorLogin}
           bgColor="bg-purple-50 dark:bg-purple-900/20"
@@ -59,7 +59,7 @@ const ConnectAgentsStep: React.FC<ConnectAgentsStepProps> = ({
         {/* Codex */}
         <AgentCard
           name="OpenAI Codex"
-          logo={CodexLogo}
+          logo={CodexLogo as any}
           authStatus={codexAuthStatus}
           onLogin={onCodexLogin}
           bgColor="bg-gray-100 dark:bg-gray-800/50"

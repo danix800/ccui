@@ -154,7 +154,9 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
   useCodeEditorKeyboardShortcuts(content, handleSave, onClose);
 
   if (loading) {
-    return <CodeEditorLoadingSpinner file={file} isSidebar={isSidebar} isDarkMode={isDarkMode} />;
+    return (
+      <CodeEditorLoadingSpinner file={file as any} isSidebar={isSidebar} isDarkMode={isDarkMode} />
+    );
   }
 
   return (
@@ -185,7 +187,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
         >
           {/* Header */}
           <CodeEditorHeader
-            file={file}
+            file={file as any}
             handleDownload={handleDownload}
             handleSave={handleSave}
             saving={saving}
