@@ -198,13 +198,13 @@ router.post(
       cliArgs.push('--scope', scope);
 
       if (type === 'http') {
-        cliArgs.push('--transport', 'http', name, url);
+        cliArgs.push('--transport', 'http', name, url || '');
         // Add headers if provided
         Object.entries(headers).forEach(([key, value]) => {
           cliArgs.push('--header', `${key}: ${value}`);
         });
       } else if (type === 'sse') {
-        cliArgs.push('--transport', 'sse', name, url);
+        cliArgs.push('--transport', 'sse', name, url || '');
         // Add headers if provided
         Object.entries(headers).forEach(([key, value]) => {
           cliArgs.push('--header', `${key}: ${value}`);
@@ -216,7 +216,7 @@ router.post(
         Object.entries(env).forEach(([key, value]) => {
           cliArgs.push('-e', `${key}=${value}`);
         });
-        cliArgs.push(command);
+        cliArgs.push(command || '');
         if (args && args.length > 0) {
           cliArgs.push(...args);
         }

@@ -61,12 +61,13 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
       await fs.access(cursorChatsPath);
     } catch (error) {
       // No sessions for this project
-      return res.json({
+      res.json({
         success: true,
         sessions: [],
         cwdId: cwdId,
         path: cursorChatsPath,
       });
+      return;
     }
 
     // List all session directories
@@ -188,7 +189,7 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
                 if (parsed?.content) {
                   if (Array.isArray(parsed.content)) {
                     const firstText =
-                      parsed.content.find((p) => p?.type === 'text' && p.text)?.text || '';
+                      parsed.content.find((p: any) => p?.type === 'text' && p.text)?.text || '';
                     preview = firstText;
                   } else if (typeof parsed.content === 'string') {
                     preview = parsed.content;
@@ -215,7 +216,7 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
                     if (parsed?.content) {
                       if (Array.isArray(parsed.content)) {
                         const firstText =
-                          parsed.content.find((p) => p?.type === 'text' && p.text)?.text || '';
+                          parsed.content.find((p: any) => p?.type === 'text' && p.text)?.text || '';
                         preview = firstText;
                       } else if (typeof parsed.content === 'string') {
                         preview = parsed.content;

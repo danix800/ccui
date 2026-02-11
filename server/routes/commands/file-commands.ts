@@ -27,7 +27,11 @@ interface Command {
  * @param namespace - Namespace for commands (e.g., 'project', 'user')
  * @returns Array of command objects
  */
-export async function scanCommandsDirectory(dir: string, baseDir: string, namespace: string): Promise<Command[]> {
+export async function scanCommandsDirectory(
+  dir: string,
+  baseDir: string,
+  namespace: string
+): Promise<Command[]> {
   const commands: Command[] = [];
 
   try {
@@ -67,7 +71,7 @@ export async function scanCommandsDirectory(dir: string, baseDir: string, namesp
             relativePath,
             description,
             namespace,
-            metadata: frontmatter
+            metadata: frontmatter,
           });
         } catch (err: any) {
           console.error(`Error parsing command file ${fullPath}:`, err.message);
@@ -93,19 +97,23 @@ router.post('/load', async (req: Request, res: Response): Promise<void> => {
     const { commandPath } = req.body;
 
     if (!commandPath) {
-      return res.status(400).json({
-        error: 'Command path is required'
+      res.status(400).json({
+        error: 'Command path is required',
       });
+      return;
     }
 
     // Security: Prevent path traversal
     const resolvedPath = path.resolve(commandPath);
-    if (!resolvedPath.startsWith(path.resolve(os.homedir())) &&
-        !resolvedPath.includes('.claude/commands')) {
-      return res.status(403).json({
+    if (
+      !resolvedPath.startsWith(path.resolve(os.homedir())) &&
+      !resolvedPath.includes('.claude/commands')
+    ) {
+      res.status(403).json({
         error: 'Access denied',
-        message: 'Command must be in .claude/commands directory'
+        message: 'Command must be in .claude/commands directory',
       });
+      return;
     }
 
     // Read and parse the command file
@@ -115,20 +123,21 @@ router.post('/load', async (req: Request, res: Response): Promise<void> => {
     res.json({
       path: commandPath,
       metadata,
-      content: commandContent
+      content: commandContent,
     });
   } catch (error: any) {
     if (error.code === 'ENOENT') {
-      return res.status(404).json({
+      res.status(404).json({
         error: 'Command not found',
-        message: `Command file not found: ${req.body.commandPath}`
+        message: `Command file not found: ${req.body.commandPath}`,
       });
+      return;
     }
 
     console.error('Error loading command:', error);
     res.status(500).json({
       error: 'Failed to load command',
-      message: error.message
+      message: error.message,
     });
   }
 });

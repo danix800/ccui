@@ -28,12 +28,18 @@ interface CommandExecuteRequestBody {
  */
 router.post('/execute', async (req: Request, res: Response): Promise<void> => {
   try {
-    const { commandName, commandPath, args = [], context = {} }: CommandExecuteRequestBody = req.body;
+    const {
+      commandName,
+      commandPath,
+      args = [],
+      context = {},
+    }: CommandExecuteRequestBody = req.body;
 
     if (!commandName) {
-      return res.status(400).json({
-        error: 'Command name is required'
+      res.status(400).json({
+        error: 'Command name is required',
       });
+      return;
     }
 
     // Handle built-in commands
@@ -41,25 +47,28 @@ router.post('/execute', async (req: Request, res: Response): Promise<void> => {
     if (handler) {
       try {
         const result = await handler(args, context);
-        return res.json({
+        res.json({
           ...result,
-          command: commandName
+          command: commandName,
         });
+        return;
       } catch (error: any) {
         console.error(`Error executing built-in command ${commandName}:`, error);
-        return res.status(500).json({
+        res.status(500).json({
           error: 'Command execution failed',
           message: error.message,
-          command: commandName
+          command: commandName,
         });
+        return;
       }
     }
 
     // Handle custom commands
     if (!commandPath) {
-      return res.status(400).json({
-        error: 'Command path is required for custom commands'
+      res.status(400).json({
+        error: 'Command path is required for custom commands',
       });
+      return;
     }
 
     // Load command content
@@ -75,10 +84,11 @@ router.post('/execute', async (req: Request, res: Response): Promise<void> => {
         return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
       };
       if (!(isUnder(userBase) || (projectBase && isUnder(projectBase)))) {
-        return res.status(403).json({
+        res.status(403).json({
           error: 'Access denied',
-          message: 'Command must be in .claude/commands directory'
+          message: 'Command must be in .claude/commands directory',
         });
+        return;
       }
     }
     const content = await fs.readFile(commandPath, 'utf8');
@@ -102,20 +112,21 @@ router.post('/execute', async (req: Request, res: Response): Promise<void> => {
       content: processedContent,
       metadata,
       hasFileIncludes: processedContent.includes('@'),
-      hasBashCommands: processedContent.includes('!')
+      hasBashCommands: processedContent.includes('!'),
     });
   } catch (error: any) {
     if (error.code === 'ENOENT') {
-      return res.status(404).json({
+      res.status(404).json({
         error: 'Command not found',
-        message: `Command file not found: ${req.body.commandPath}`
+        message: `Command file not found: ${req.body.commandPath}`,
       });
+      return;
     }
 
     console.error('Error executing command:', error);
     res.status(500).json({
       error: 'Failed to execute command',
-      message: error.message
+      message: error.message,
     });
   }
 });

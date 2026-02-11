@@ -40,7 +40,18 @@ class SessionRepository extends BaseRepository<SessionMetadata, string> {
    */
   async findById(sessionId: string): Promise<SessionMetadata | null> {
     try {
-      return sessionMetadataDb.getSessionMetadata(sessionId);
+      const result = sessionMetadataDb.getSessionMetadata(sessionId);
+      if (!result) {
+        return null;
+      }
+      return {
+        session_id: result.session_id,
+        project_path: result.project_path,
+        permission_policy: result.permission_policy,
+        model: result.model,
+        created_at: result.created_at,
+        updated_at: result.updated_at,
+      };
     } catch (error) {
       throw new Error(`Failed to find session ${sessionId}: ${(error as Error).message}`);
     }
@@ -69,7 +80,14 @@ class SessionRepository extends BaseRepository<SessionMetadata, string> {
         sessions = sessions.slice(0, limit);
       }
 
-      return sessions;
+      return sessions.map((s: any) => ({
+        session_id: s.session_id,
+        project_path: s.project_path,
+        permission_policy: s.permission_policy,
+        model: s.model,
+        created_at: s.created_at,
+        updated_at: s.updated_at,
+      }));
     } catch (error) {
       throw new Error(`Failed to find sessions: ${(error as Error).message}`);
     }
@@ -101,12 +119,17 @@ class SessionRepository extends BaseRepository<SessionMetadata, string> {
         throw new Error('sessionId and projectPath are required');
       }
 
-      const result = sessionMetadataDb.saveSessionMetadata(sessionId, projectPath, {
+      sessionMetadataDb.saveSessionMetadata(sessionId, projectPath, {
         permissionPolicy,
         model,
       });
 
-      return result;
+      return {
+        session_id: sessionId,
+        project_path: projectPath,
+        permission_policy: permissionPolicy,
+        model: model,
+      };
     } catch (error) {
       throw new Error(`Failed to create session: ${(error as Error).message}`);
     }

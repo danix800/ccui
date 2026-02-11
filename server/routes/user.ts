@@ -1,6 +1,6 @@
 import express, { Request, Response } from 'express';
 import { userDb } from '../database/db.js';
-import { authenticateToken, AuthenticatedRequest } from '../middleware/auth.js';
+import { authenticateToken } from '../middleware/auth.js';
 import { getSystemGitConfig } from '../utils/gitConfig.js';
 import { exec } from 'child_process';
 import { promisify } from 'util';
@@ -8,9 +8,25 @@ import { promisify } from 'util';
 const execAsync = promisify(exec);
 const router = express.Router();
 
+interface AuthenticatedRequest<P = any, ResBody = any, ReqBody = any> extends Request<
+  P,
+  ResBody,
+  ReqBody
+> {
+  user: {
+    id: number;
+    username: string;
+  };
+}
+
 interface GitConfigRequestBody {
   gitName: string;
   gitEmail: string;
+}
+
+interface GitConfig {
+  git_name: string | null;
+  git_email: string | null;
 }
 
 router.get(
@@ -19,7 +35,7 @@ router.get(
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const userId = req.user.id;
-      let gitConfig = userDb.getGitConfig(userId);
+      let gitConfig: GitConfig | null = userDb.getGitConfig(userId as number) as GitConfig | null;
 
       // If database is empty, try to get from system git config
       if (!gitConfig || (!gitConfig.git_name && !gitConfig.git_email)) {
@@ -27,8 +43,12 @@ router.get(
 
         // If system has values, save them to database for this user
         if (systemConfig.git_name || systemConfig.git_email) {
-          userDb.updateGitConfig(userId, systemConfig.git_name, systemConfig.git_email);
-          gitConfig = systemConfig;
+          userDb.updateGitConfig(
+            userId,
+            systemConfig.git_name ?? null,
+            systemConfig.git_email ?? null
+          );
+          gitConfig = systemConfig as GitConfig;
           console.log(
             `Auto-populated git config from system for user ${userId}: ${systemConfig.git_name} <${systemConfig.git_email}>`
           );

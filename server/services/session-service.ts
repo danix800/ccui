@@ -13,28 +13,20 @@ import {
   getSessions as getClaudeSessions,
   getSessionMessages as getClaudeSessionMessages,
   deleteSession as deleteClaudeSession,
-  deleteAllSessions as deleteAllClaudeSessions
+  deleteAllSessions as deleteAllClaudeSessions,
 } from '../projects/claude-sessions.js';
-import {
-  getCursorSessions
-} from '../projects/cursor-sessions.js';
+import { getCursorSessions } from '../projects/cursor-sessions.js';
 import {
   getCodexSessions,
   getCodexSessionMessages,
-  deleteCodexSession
+  deleteCodexSession,
 } from '../projects/codex-sessions.js';
-
-interface PermissionPolicy {
-  mode: string;
-  [key: string]: any;
-}
-
-interface SessionCreateOptions {
-  model?: string;
-  initialMessage?: string;
-  permissionPolicy?: PermissionPolicy;
-  enablePermissionHook?: boolean;
-}
+import type {
+  PermissionPolicy,
+  CreateSessionOptions,
+  Session,
+  CreateSessionResponse,
+} from '../providers/base-provider.js';
 
 interface SessionData {
   id: string;
@@ -112,38 +104,49 @@ class SessionService {
    * @returns Created session data
    * @throws Error If session creation fails
    */
-  async createSession(projectPath: string, providerName = 'claude', options: SessionCreateOptions = {}): Promise<SessionData> {
+  async createSession(
+    projectPath: string,
+    providerName = 'claude',
+    options: CreateSessionOptions = {}
+  ): Promise<SessionData> {
     const provider = getProvider(providerName);
     const capabilities = provider.getCapabilities();
 
     // Check if provider supports session creation
     if (capabilities.readOnly) {
-      throw new Error(`Provider '${providerName}' is read-only and does not support session creation`);
+      throw new Error(
+        `Provider '${providerName}' is read-only and does not support session creation`
+      );
     }
 
     // Create session via provider
-    const session = await provider.createSession(projectPath, options);
+    const session: CreateSessionResponse = await provider.createSession(projectPath, options);
 
     // Persist session metadata to database
-    if (session && session.id) {
+    if (session && session.sessionId) {
       try {
-        sessionMetadataDb.saveSessionMetadata(session.id, projectPath, {
+        sessionMetadataDb.saveSessionMetadata(session.sessionId, projectPath, {
           permissionPolicy: options.permissionPolicy || { mode: 'manual' },
-          model: options.model
+          model: options.model,
         });
       } catch (err) {
         console.error('[SessionService] Failed to save session metadata:', (err as Error).message);
       }
 
       // Track active session
-      this.activeSessions.set(session.id, {
-        ...session,
+      const sessionData: SessionData = {
+        id: session.sessionId,
         provider: providerName,
-        projectPath
-      });
+        projectPath,
+      };
+      this.activeSessions.set(session.sessionId, sessionData);
     }
 
-    return session;
+    return {
+      id: session.sessionId || '',
+      provider: providerName,
+      projectPath,
+    };
   }
 
   /**
@@ -153,7 +156,10 @@ class SessionService {
    * @param options - Additional options
    * @returns Session data or null if not found
    */
-  async getSession(sessionId: string, options: SessionGetOptions = {}): Promise<SessionData | null> {
+  async getSession(
+    sessionId: string,
+    options: SessionGetOptions = {}
+  ): Promise<SessionData | null> {
     // Check active sessions first
     if (this.activeSessions.has(sessionId)) {
       return this.activeSessions.get(sessionId)!;
@@ -162,11 +168,18 @@ class SessionService {
     // If provider is specified, use it directly
     if (options.provider) {
       const provider = getProvider(options.provider);
-      return await provider.getSession(sessionId, options);
+      const session: Session | null = await provider.getSession(sessionId, options);
+      if (session) {
+        return {
+          id: session.id,
+          provider: options.provider,
+          projectPath: session.projectPath,
+        };
+      }
     }
 
     // Try to get metadata from database
-    const metadata: SessionMetadata | null = sessionMetadataDb.getSessionMetadata(sessionId);
+    const metadata: any = sessionMetadataDb.getSessionMetadata(sessionId);
     if (metadata) {
       return {
         id: sessionId,
@@ -174,7 +187,7 @@ class SessionService {
         permissionPolicy: metadata.permission_policy,
         model: metadata.model,
         createdAt: metadata.created_at,
-        updatedAt: metadata.updated_at
+        updatedAt: metadata.updated_at,
       };
     }
 
@@ -182,9 +195,13 @@ class SessionService {
     for (const providerName of listProviders()) {
       try {
         const provider = getProvider(providerName);
-        const session = await provider.getSession(sessionId, options);
+        const session: Session | null = await provider.getSession(sessionId, options);
         if (session) {
-          return { ...session, provider: providerName };
+          return {
+            id: session.id,
+            provider: providerName,
+            projectPath: session.projectPath,
+          };
         }
       } catch (err) {
         // Continue to next provider
@@ -201,7 +218,10 @@ class SessionService {
    * @param options - Query options
    * @returns Sessions with pagination info
    */
-  async listSessions(projectName: string, options: SessionListOptions = {}): Promise<SessionListResult> {
+  async listSessions(
+    projectName: string,
+    options: SessionListOptions = {}
+  ): Promise<SessionListResult> {
     const { limit = 20, offset = 0, provider = 'all' } = options;
 
     // Get sessions from the appropriate source
@@ -219,7 +239,7 @@ class SessionService {
         hasMore: offset + limit < total,
         total,
         offset,
-        limit
+        limit,
       };
     }
 
@@ -232,7 +252,7 @@ class SessionService {
         hasMore: offset + limit < total,
         total,
         offset,
-        limit
+        limit,
       };
     }
 
@@ -258,7 +278,7 @@ class SessionService {
     if (provider === 'claude') {
       await deleteClaudeSession(projectName, sessionId);
     } else if (provider === 'codex') {
-      await deleteCodexSession(projectName, sessionId);
+      await deleteCodexSession(sessionId); // Only takes sessionId
     } else {
       // Try using the provider interface
       const providerInstance = getProvider(provider);
@@ -314,7 +334,11 @@ class SessionService {
    * @returns Response data
    * @throws Error If message sending fails
    */
-  async sendMessage(sessionId: string, message: string, options: SendMessageOptions = {}): Promise<any> {
+  async sendMessage(
+    sessionId: string,
+    message: string,
+    options: SendMessageOptions = {}
+  ): Promise<any> {
     const { provider: providerName = 'claude', projectPath, permissionPolicy } = options;
 
     const provider = getProvider(providerName);
@@ -322,18 +346,21 @@ class SessionService {
 
     // Check if provider supports message sending
     if (capabilities.readOnly) {
-      throw new Error(`Provider '${providerName}' is read-only and does not support message sending`);
+      throw new Error(
+        `Provider '${providerName}' is read-only and does not support message sending`
+      );
     }
 
     // Use stored permission policy if not provided
-    let effectivePolicy = permissionPolicy;
+    let effectivePolicy: PermissionPolicy | undefined = permissionPolicy;
     if (!effectivePolicy) {
-      effectivePolicy = this.getSessionPermissionPolicy(sessionId);
+      const storedPolicy = this.getSessionPermissionPolicy(sessionId);
+      effectivePolicy = storedPolicy || undefined;
     }
 
     return await provider.sendMessage(sessionId, message, {
       ...options,
-      permissionPolicy: effectivePolicy
+      permissionPolicy: effectivePolicy,
     });
   }
 
@@ -376,7 +403,8 @@ class SessionService {
     }
 
     // Fall back to database
-    return sessionMetadataDb.getPermissionPolicy(sessionId);
+    const policy: PermissionPolicy | null = sessionMetadataDb.getPermissionPolicy(sessionId);
+    return policy;
   }
 
   /**

@@ -1,13 +1,25 @@
 import express, { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import { userDb, db } from '../database/db.js';
-import { generateToken, authenticateToken, AuthenticatedRequest } from '../middleware/auth.js';
+import { generateToken, authenticateToken } from '../middleware/auth.js';
 
 const router = express.Router();
 
 interface RegisterLoginRequestBody {
   username: string;
   password: string;
+}
+
+interface AuthenticatedRequest extends Request {
+  user?: {
+    id: number;
+    username: string;
+  };
+}
+
+interface User {
+  id: number;
+  username: string;
 }
 
 // Check auth status and setup requirements
@@ -41,11 +53,9 @@ router.post(
       }
 
       if (username.length < 3 || password.length < 6) {
-        res
-          .status(400)
-          .json({
-            error: 'Username must be at least 3 characters, password at least 6 characters',
-          });
+        res.status(400).json({
+          error: 'Username must be at least 3 characters, password at least 6 characters',
+        });
         return;
       }
 
@@ -68,10 +78,10 @@ router.post(
         const user = userDb.createUser(username, passwordHash);
 
         // Generate token
-        const token = generateToken(user);
+        const token = generateToken({ id: Number(user.id), username: user.username } as User);
 
         // Update last login
-        userDb.updateLastLogin(user.id);
+        userDb.updateLastLogin(Number(user.id));
 
         db.prepare('COMMIT').run();
 
@@ -119,17 +129,17 @@ router.post(
       }
 
       // Verify password
-      const isValidPassword = await bcrypt.compare(password, user.password_hash);
+      const isValidPassword = await bcrypt.compare(password, user.password_hash || '');
       if (!isValidPassword) {
         res.status(401).json({ error: 'Invalid username or password' });
         return;
       }
 
       // Generate token
-      const token = generateToken(user);
+      const token = generateToken({ id: user.id, username: user.username } as User);
 
       // Update last login
-      userDb.updateLastLogin(user.id);
+      userDb.updateLastLogin(user.id as number);
 
       res.json({
         success: true,

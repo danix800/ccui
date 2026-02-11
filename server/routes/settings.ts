@@ -1,8 +1,14 @@
 import express, { Request, Response } from 'express';
 import { apiKeysDb, credentialsDb } from '../database/db.js';
-import { AuthenticatedRequest } from '../middleware/auth.js';
 
 const router = express.Router();
+
+interface AuthenticatedRequest extends Request {
+  user: {
+    id: number;
+    username: string;
+  };
+}
 
 interface CreateApiKeyRequestBody {
   keyName: string;
