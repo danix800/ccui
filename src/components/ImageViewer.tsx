@@ -3,36 +3,51 @@ import { Button } from './ui/button';
 import { X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { authenticatedFetch } from '../utils/api';
 
+interface FileItem {
+  name: string;
+  path: string;
+  projectName: string;
+}
+
 interface ImageViewerProps {
   currentIndex?: number;
   file?: FileItem;
   onClose?: () => void;
-  onNavigate?: () => void;
-  totalImages?: any[];
+  onNavigate?: (direction: 'prev' | 'next') => void;
+  totalImages?: number;
 }
 
-const ImageViewer: React.FC<ImageViewerProps> = ({  file, onClose, onNavigate, currentIndex = -1, totalImages = 0  }) => {
-  const imagePath = `/api/projects/${file.projectName}/files/content?path=${encodeURIComponent(file.path)}`;
-  const [imageUrl, setImageUrl] = useState<any | null>(null);
-  const [error, setError] = useState<any | null>(null);
+const ImageViewer: React.FC<ImageViewerProps> = ({
+  file,
+  onClose,
+  onNavigate,
+  currentIndex = -1,
+  totalImages = 0,
+}) => {
+  const imagePath = `/api/projects/${file?.projectName}/files/content?path=${encodeURIComponent(file?.path ?? '')}`;
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
   const hasNavigation = totalImages > 1 && onNavigate;
 
   // Handle keyboard events
-  const handleKeyDown = useCallback((e) => {
-    if (e.key === 'Escape') {
-      onClose();
-    } else if (hasNavigation) {
-      if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
-        e.preventDefault();
-        onNavigate('prev');
-      } else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
-        e.preventDefault();
-        onNavigate('next');
+  const handleKeyDown = useCallback(
+    (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose?.();
+      } else if (hasNavigation) {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          onNavigate?.('prev');
+        } else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          onNavigate?.('next');
+        }
       }
-    }
-  }, [onClose, onNavigate, hasNavigation]);
+    },
+    [onClose, onNavigate, hasNavigation]
+  );
 
   useEffect(() => {
     document.addEventListener('keydown', handleKeyDown);
@@ -42,14 +57,14 @@ const ImageViewer: React.FC<ImageViewerProps> = ({  file, onClose, onNavigate, c
   }, [handleKeyDown]);
 
   // Handle click on backdrop to close modal
-  const handleBackdropClick = (e) => {
+  const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) {
-      onClose();
+      onClose?.();
     }
   };
 
   useEffect(() => {
-    let objectUrl;
+    let objectUrl: string | undefined;
     const controller = new AbortController();
 
     const loadImage = async () => {
@@ -59,7 +74,7 @@ const ImageViewer: React.FC<ImageViewerProps> = ({  file, onClose, onNavigate, c
         setImageUrl(null);
 
         const response = await authenticatedFetch(imagePath, {
-          signal: controller.signal
+          signal: controller.signal,
         });
 
         if (!response.ok) {
@@ -69,8 +84,8 @@ const ImageViewer: React.FC<ImageViewerProps> = ({  file, onClose, onNavigate, c
         const blob = await response.blob();
         objectUrl = URL.createObjectURL(blob);
         setImageUrl(objectUrl);
-      } catch (err) {
-        if (err.name === 'AbortError') {
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === 'AbortError') {
           return;
         }
         console.error('Error loading image:', err);
@@ -99,7 +114,7 @@ const ImageViewer: React.FC<ImageViewerProps> = ({  file, onClose, onNavigate, c
         <div className="flex items-center justify-between p-4 border-b">
           <div className="flex items-center gap-2">
             <h3 className="text-lg font-semibold text-gray-900 dark:text-white truncate">
-              {file.name}
+              {file?.name}
             </h3>
             {hasNavigation && (
               <span className="text-sm text-gray-500 dark:text-gray-400">
@@ -113,7 +128,7 @@ const ImageViewer: React.FC<ImageViewerProps> = ({  file, onClose, onNavigate, c
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => onNavigate('prev')}
+                  onClick={() => onNavigate?.('prev')}
                   className="h-8 w-8 p-0"
                   title="Previous image (↑/←)"
                 >
@@ -122,7 +137,7 @@ const ImageViewer: React.FC<ImageViewerProps> = ({  file, onClose, onNavigate, c
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => onNavigate('next')}
+                  onClick={() => onNavigate?.('next')}
                   className="h-8 w-8 p-0"
                   title="Next image (↓/→)"
                 >
@@ -151,22 +166,20 @@ const ImageViewer: React.FC<ImageViewerProps> = ({  file, onClose, onNavigate, c
           {!loading && imageUrl && (
             <img
               src={imageUrl}
-              alt={file.name}
+              alt={file?.name}
               className="max-w-full max-h-[70vh] object-contain rounded-lg shadow-md"
             />
           )}
           {!loading && !imageUrl && (
             <div className="text-center text-gray-500 dark:text-gray-400">
               <p>{error || 'Unable to load image'}</p>
-              <p className="text-sm mt-2 break-all">{file.path}</p>
+              <p className="text-sm mt-2 break-all">{file?.path}</p>
             </div>
           )}
         </div>
 
         <div className="p-4 border-t bg-gray-50 dark:bg-gray-800">
-          <p className="text-sm text-gray-600 dark:text-gray-400 truncate">
-            {file.path}
-          </p>
+          <p className="text-sm text-gray-600 dark:text-gray-400 truncate">{file?.path}</p>
           {hasNavigation && (
             <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
               Use ↑/↓ or ←/→ to navigate
@@ -176,6 +189,6 @@ const ImageViewer: React.FC<ImageViewerProps> = ({  file, onClose, onNavigate, c
       </div>
     </div>
   );
-}
+};
 
 export default ImageViewer;

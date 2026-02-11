@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom';
 import { AlertTriangle, Trash2 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { useTranslation } from 'react-i18next';
-import type { Project } from '../types/domain';
+import type { Project } from '../../types/components';
 
 interface DeleteConfirmationModalProps {
   deleteConfirmation?: any;
@@ -11,7 +11,11 @@ interface DeleteConfirmationModalProps {
   onConfirm?: () => void;
 }
 
-const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({  deleteConfirmation, onCancel, onConfirm  }) => {
+const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({
+  deleteConfirmation,
+  onCancel,
+  onConfirm,
+}) => {
   const { t } = useTranslation('sidebar');
 
   if (!deleteConfirmation) return null;
@@ -32,12 +36,15 @@ const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({  dele
                 {t('deleteConfirmation.confirmDelete')}{' '}
                 <span className="font-medium text-foreground">
                   {deleteConfirmation.project.displayName || deleteConfirmation.project.name}
-                </span>?
+                </span>
+                ?
               </p>
               {deleteConfirmation.sessionCount > 0 && (
                 <div className="mt-3 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
                   <p className="text-sm text-red-700 dark:text-red-300 font-medium">
-                    {t('deleteConfirmation.sessionCount', { count: deleteConfirmation.sessionCount })}
+                    {t('deleteConfirmation.sessionCount', {
+                      count: deleteConfirmation.sessionCount,
+                    })}
                   </p>
                   <p className="text-xs text-red-600 dark:text-red-400 mt-1">
                     {t('deleteConfirmation.allConversationsDeleted')}
@@ -51,11 +58,7 @@ const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({  dele
           </div>
         </div>
         <div className="flex gap-3 p-4 bg-muted/30 border-t border-border">
-          <Button
-            variant="outline"
-            className="flex-1"
-            onClick={onCancel}
-          >
+          <Button variant="outline" className="flex-1" onClick={onCancel}>
             {t('actions.cancel')}
           </Button>
           <Button
@@ -71,6 +74,6 @@ const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({  dele
     </div>,
     document.body
   );
-}
+};
 
 export default DeleteConfirmationModal;

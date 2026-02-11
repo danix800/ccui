@@ -2,7 +2,7 @@ import React from 'react';
 import { Button } from '../ui/button';
 import { MessageSquare, RefreshCw, FolderPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { Message, Project } from '../types/domain';
+import type { Message, Project } from '../../types/components';
 
 interface SidebarHeaderProps {
   isMobile?: boolean;
@@ -14,15 +14,15 @@ interface SidebarHeaderProps {
   setShowNewProject?: any;
 }
 
-const SidebarHeader: React.FC<SidebarHeaderProps> = ({ 
+const SidebarHeader: React.FC<SidebarHeaderProps> = ({
   isPWA,
   isMobile,
   onToggleSidebar,
   onRefresh,
   setShowNewProject,
   isRefreshing,
-  setIsRefreshing
- }) => {
+  setIsRefreshing,
+}) => {
   const { t } = useTranslation('sidebar');
 
   return (
@@ -62,13 +62,13 @@ const SidebarHeader: React.FC<SidebarHeaderProps> = ({
             onClick={onToggleSidebar}
             title={t('tooltips.hideSidebar')}
           >
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M15 19l-7-7 7-7"
+              />
             </svg>
           </Button>
         )}
@@ -119,9 +119,7 @@ const SidebarHeader: React.FC<SidebarHeaderProps> = ({
               disabled={isRefreshing}
             >
               <RefreshCw
-                className={`w-4 h-4 text-muted-foreground ${
-                  isRefreshing ? 'animate-spin' : ''
-                }`}
+                className={`w-4 h-4 text-muted-foreground ${isRefreshing ? 'animate-spin' : ''}`}
               />
             </button>
             <button
@@ -135,6 +133,6 @@ const SidebarHeader: React.FC<SidebarHeaderProps> = ({
       </div>
     </div>
   );
-}
+};
 
 export default SidebarHeader;

@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import Shell from './Shell';
-import type { Project, Session } from '../types/domain';
+import type { Project, Session } from '../types/components';
 
 interface StandaloneShellProps {
   autoConnect?: any;
@@ -34,7 +34,7 @@ interface StandaloneShellProps {
  * @param {boolean} compact - Use compact layout (default: false)
  * @param {boolean} minimal - Use minimal mode: no header, no overlays, auto-connect (default: false)
  */
-const StandaloneShell: React.FC<StandaloneShellProps> = ({ 
+const StandaloneShell: React.FC<StandaloneShellProps> = ({
   project,
   session = null,
   command = null,
@@ -43,29 +43,42 @@ const StandaloneShell: React.FC<StandaloneShellProps> = ({
   onComplete = null,
   onClose = null,
   title = null,
-  className = "",
+  className = '',
   showHeader = true,
   compact = false,
-  minimal = false
- }) => {
+  minimal = false,
+}) => {
   const [isCompleted, setIsCompleted] = useState<boolean>(false);
 
-  const shouldUsePlainShell = isPlainShell !== null ? isPlainShell : (command !== null);
+  const shouldUsePlainShell = isPlainShell !== null ? isPlainShell : command !== null;
 
-  const handleProcessComplete = useCallback((exitCode) => {
-    setIsCompleted(true);
-    if (onComplete) {
-      onComplete(exitCode);
-    }
-  }, [onComplete]);
+  const handleProcessComplete = useCallback(
+    (exitCode) => {
+      setIsCompleted(true);
+      if (onComplete) {
+        onComplete(exitCode);
+      }
+    },
+    [onComplete]
+  );
 
   if (!project) {
     return (
       <div className={`h-full flex items-center justify-center ${className}`}>
         <div className="text-center text-gray-500 dark:text-gray-400">
           <div className="w-16 h-16 mx-auto mb-4 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center">
-            <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 002 2z" />
+            <svg
+              className="w-8 h-8 text-gray-400"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 002 2z"
+              />
             </svg>
           </div>
           <h3 className="text-lg font-semibold mb-2">No Project Selected</h3>
@@ -83,18 +96,17 @@ const StandaloneShell: React.FC<StandaloneShellProps> = ({
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2">
               <h3 className="text-sm font-medium text-gray-200">{title}</h3>
-              {isCompleted && (
-                <span className="text-xs text-green-400">(Completed)</span>
-              )}
+              {isCompleted && <span className="text-xs text-green-400">(Completed)</span>}
             </div>
             {onClose && (
-              <button
-                onClick={onClose}
-                className="text-gray-400 hover:text-white"
-                title="Close"
-              >
+              <button onClick={onClose} className="text-gray-400 hover:text-white" title="Close">
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
                 </svg>
               </button>
             )}
@@ -116,6 +128,6 @@ const StandaloneShell: React.FC<StandaloneShellProps> = ({
       </div>
     </div>
   );
-}
+};
 
 export default StandaloneShell;

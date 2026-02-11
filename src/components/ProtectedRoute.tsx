@@ -4,7 +4,7 @@ import SetupForm from './SetupForm';
 import LoginForm from './LoginForm';
 import Onboarding from './Onboarding';
 import { MessageSquare } from 'lucide-react';
-import type { Message } from '../types/domain';
+import type { Message } from '../types/components';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -21,16 +21,23 @@ const LoadingScreen = () => (
       <h1 className="text-2xl font-bold text-foreground mb-2">Claude Code UI</h1>
       <div className="flex items-center justify-center space-x-2">
         <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce"></div>
-        <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
-        <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+        <div
+          className="w-2 h-2 bg-blue-500 rounded-full animate-bounce"
+          style={{ animationDelay: '0.1s' }}
+        ></div>
+        <div
+          className="w-2 h-2 bg-blue-500 rounded-full animate-bounce"
+          style={{ animationDelay: '0.2s' }}
+        ></div>
       </div>
       <p className="text-muted-foreground mt-2">Loading...</p>
     </div>
   </div>
 );
 
-const ProtectedRoute: React.FC<ProtectedRouteProps> = ({  children  }: ProtectedRouteProps)  => {
-  const { user, isLoading, needsSetup, hasCompletedOnboarding, refreshOnboardingStatus } = useAuth();
+const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }: ProtectedRouteProps) => {
+  const { user, isLoading, needsSetup, hasCompletedOnboarding, refreshOnboardingStatus } =
+    useAuth();
 
   if (import.meta.env.VITE_IS_PLATFORM === 'true') {
     if (isLoading) {

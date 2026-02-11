@@ -1,12 +1,12 @@
 import React, { memo } from 'react';
 import ProjectSelector from './ProjectSelector';
 import SessionSelector from './SessionSelector';
-import type { Project, Session } from '../types/domain';
+import type { Project, Session } from '../../types/components';
 
 interface PanelHeaderProps {
   onNewSession?: () => void;
-  onProjectSelect?: () => void;
-  onSessionSelect?: () => void;
+  onProjectSelect?: (project: Project) => void;
+  onSessionSelect?: (session: Session) => void;
   panelIndex?: number;
   projects?: Project[];
   selectedProject?: any;
@@ -23,7 +23,7 @@ const PanelHeader: React.FC<PanelHeaderProps> = ({
   selectedSession,
   onProjectSelect,
   onSessionSelect,
-  onNewSession
+  onNewSession,
 }) => {
   return (
     <div className="flex items-center px-2 py-1.5 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 gap-2">

@@ -1,14 +1,35 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useRef, useEffect, CSSProperties } from 'react';
 import StandaloneShell from './StandaloneShell';
 import { X, Minimize2, Maximize2, Terminal } from 'lucide-react';
-import { useDraggable, useResizable } from '../hooks/useDraggable.js';
+import { useDraggable, useResizable } from '../hooks/useDraggable';
+
+interface Project {
+  name: string;
+  displayName?: string;
+  path: string;
+}
+
+interface Session {
+  id: string;
+  name?: string;
+}
+
+interface Position {
+  x: number;
+  y: number;
+}
+
+interface Size {
+  width: number;
+  height: number;
+}
 
 interface FloatingTerminalProps {
   isPlainShell?: boolean;
   onClose?: () => void;
   project?: Project;
-  session?: Session;
-  title?: string;
+  session?: Session | null;
+  title?: string | null;
   visible?: boolean;
 }
 
@@ -22,34 +43,39 @@ interface FloatingTerminalProps {
  * @param {boolean} visible - 是否显示
  * @param {string} title - 窗口标题
  */
-const FloatingTerminal: React.FC<FloatingTerminalProps> = ({ 
+const FloatingTerminal: React.FC<FloatingTerminalProps> = ({
   project,
   session = null,
   isPlainShell = false,
   onClose,
   visible = true,
-  title = null
- }) => {
+  title = null,
+}) => {
   // 窗口状态
   const [isMinimized, setIsMinimized] = useState<boolean>(false);
   const [isMaximized, setIsMaximized] = useState<boolean>(false);
-  const [beforeMaximize, setBeforeMaximize] = useState<any | null>(null);
+  const [beforeMaximize, setBeforeMaximize] = useState<{ position: Position; size: Size } | null>(
+    null
+  );
 
   const terminalRef = useRef<HTMLDivElement>(null);
 
   // 默认位置和尺寸
-  const defaultPosition = {
+  const defaultPosition: Position = {
     x: Math.max(50, (window.innerWidth - 700) / 2),
-    y: Math.max(50, window.innerHeight - 450)
+    y: Math.max(50, window.innerHeight - 450),
   };
-  const defaultSize = { width: 700, height: 400 };
+  const defaultSize: Size = { width: 700, height: 400 };
 
   // 使用拖拽和调整大小钩子
   const { isDragging, position, setPosition, handleMouseDown, adjustPositionForViewport } =
     useDraggable(defaultPosition, isMaximized, 'floatingTerminalPosition');
 
-  const { isResizing, size, setSize, handleResizeMouseDown, handleResizeMove } =
-    useResizable(defaultSize, isMaximized, 'floatingTerminalSize');
+  const { isResizing, size, setSize, handleResizeMouseDown, handleResizeMove } = useResizable(
+    defaultSize,
+    isMaximized,
+    'floatingTerminalSize'
+  );
 
   // 当窗口可见或视口大小改变时，确保终端在视口内
   useEffect(() => {
@@ -71,7 +97,7 @@ const FloatingTerminal: React.FC<FloatingTerminalProps> = ({
   useEffect(() => {
     if (!isResizing) return;
 
-    const handleMouseMove = (e) => {
+    const handleMouseMove = (e: MouseEvent): void => {
       handleResizeMove(e, setPosition);
     };
 
@@ -109,21 +135,23 @@ const FloatingTerminal: React.FC<FloatingTerminalProps> = ({
 
   const displayTitle = title || (isPlainShell ? 'Terminal' : 'Claude CLI');
 
-  const windowStyle = isMaximized ? {
-    position: 'fixed',
-    top: 0,
-    left: 0,
-    width: '100vw',
-    height: '100vh',
-    zIndex: 1000
-  } : {
-    position: 'fixed',
-    left: `${position.x}px`,
-    top: `${position.y}px`,
-    width: `${size.width}px`,
-    height: isMinimized ? 'auto' : `${size.height}px`,
-    zIndex: 1000
-  };
+  const windowStyle: CSSProperties = isMaximized
+    ? {
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        width: '100vw',
+        height: '100vh',
+        zIndex: 1000,
+      }
+    : {
+        position: 'fixed',
+        left: `${position.x}px`,
+        top: `${position.y}px`,
+        width: `${size.width}px`,
+        height: isMinimized ? 'auto' : `${size.height}px`,
+        zIndex: 1000,
+      };
 
   return (
     <div
@@ -160,14 +188,14 @@ const FloatingTerminal: React.FC<FloatingTerminalProps> = ({
             <button
               onClick={toggleMinimize}
               className="w-3 h-3 bg-yellow-500 hover:bg-yellow-600 rounded-full transition-colors flex items-center justify-center group"
-              title={isMinimized ? "Expand" : "Minimize"}
+              title={isMinimized ? 'Expand' : 'Minimize'}
             >
               <Minimize2 size={8} className="text-yellow-900 opacity-0 group-hover:opacity-100" />
             </button>
             <button
               onClick={toggleMaximize}
               className="w-3 h-3 bg-green-500 hover:bg-green-600 rounded-full transition-colors flex items-center justify-center group"
-              title={isMaximized ? "Restore" : "Maximize"}
+              title={isMaximized ? 'Restore' : 'Maximize'}
             >
               <Maximize2 size={8} className="text-green-900 opacity-0 group-hover:opacity-100" />
             </button>
@@ -176,9 +204,7 @@ const FloatingTerminal: React.FC<FloatingTerminalProps> = ({
           {/* 标题 */}
           <div className="flex items-center space-x-2">
             <Terminal size={14} className="text-gray-400" />
-            <span className="text-sm font-medium text-gray-200">
-              {displayTitle}
-            </span>
+            <span className="text-sm font-medium text-gray-200">{displayTitle}</span>
             {project && (
               <span className="text-xs text-gray-500 truncate max-w-[200px]">
                 - {project.name || project.displayName}
@@ -192,14 +218,14 @@ const FloatingTerminal: React.FC<FloatingTerminalProps> = ({
           <button
             onClick={toggleMinimize}
             className="p-1.5 hover:bg-gray-700 rounded text-gray-400 hover:text-white transition-colors"
-            title={isMinimized ? "Expand" : "Minimize"}
+            title={isMinimized ? 'Expand' : 'Minimize'}
           >
             <Minimize2 size={14} />
           </button>
           <button
             onClick={toggleMaximize}
             className="p-1.5 hover:bg-gray-700 rounded text-gray-400 hover:text-white transition-colors"
-            title={isMaximized ? "Restore" : "Maximize"}
+            title={isMaximized ? 'Restore' : 'Maximize'}
           >
             <Maximize2 size={14} />
           </button>
@@ -229,9 +255,7 @@ const FloatingTerminal: React.FC<FloatingTerminalProps> = ({
 
       {/* 最小化时的占位内容 */}
       {isMinimized && (
-        <div className="px-3 py-2 text-xs text-gray-500">
-          Terminal minimized - click to expand
-        </div>
+        <div className="px-3 py-2 text-xs text-gray-500">Terminal minimized - click to expand</div>
       )}
 
       {/* 调整大小手柄 */}
@@ -282,6 +306,6 @@ const FloatingTerminal: React.FC<FloatingTerminalProps> = ({
       )}
     </div>
   );
-}
+};
 
 export default FloatingTerminal;

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import ClaudeLogo from './ClaudeLogo';
-import type { User } from '../types/domain';
 
 const SetupForm = () => {
   const [username, setUsername] = useState<string>('');
@@ -9,36 +8,36 @@ const SetupForm = () => {
   const [confirmPassword, setConfirmPassword] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
-  
+
   const { register } = useAuth();
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError('');
-    
+
     if (password !== confirmPassword) {
       setError('Passwords do not match');
       return;
     }
-    
+
     if (username.length < 3) {
       setError('Username must be at least 3 characters long');
       return;
     }
-    
+
     if (password.length < 6) {
       setError('Password must be at least 6 characters long');
       return;
     }
-    
+
     setIsLoading(true);
-    
+
     const result = await register(username, password);
-    
+
     if (!result.success) {
-      setError(result.error);
+      setError(result.error || 'Registration failed');
     }
-    
+
     setIsLoading(false);
   };
 
@@ -52,9 +51,7 @@ const SetupForm = () => {
               <ClaudeLogo size={64} />
             </div>
             <h1 className="text-2xl font-bold text-foreground">Welcome to Claude Code UI</h1>
-            <p className="text-muted-foreground mt-2">
-              Set up your account to get started
-            </p>
+            <p className="text-muted-foreground mt-2">Set up your account to get started</p>
           </div>
 
           {/* Setup Form */}
@@ -92,14 +89,19 @@ const SetupForm = () => {
             </div>
 
             <div>
-              <label htmlFor="confirmPassword" className="block text-sm font-medium text-foreground mb-1">
+              <label
+                htmlFor="confirmPassword"
+                className="block text-sm font-medium text-foreground mb-1"
+              >
                 Confirm Password
               </label>
               <input
                 type="password"
                 id="confirmPassword"
                 value={confirmPassword}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setConfirmPassword(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                  setConfirmPassword(e.target.value)
+                }
                 className="w-full px-3 py-2 border border-border rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 placeholder="Confirm your password"
                 required

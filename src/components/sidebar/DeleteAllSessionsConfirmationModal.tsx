@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom';
 import { AlertTriangle, Trash2 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { useTranslation } from 'react-i18next';
-import type { Session } from '../types/domain';
+import type { Session } from '../../types/components';
 
 interface DeleteAllSessionsConfirmationModalProps {
   deleteAllSessionsConfirmation?: any;
@@ -11,7 +11,11 @@ interface DeleteAllSessionsConfirmationModalProps {
   onConfirm?: () => void;
 }
 
-const DeleteAllSessionsConfirmationModal: React.FC<DeleteAllSessionsConfirmationModalProps> = ({  deleteAllSessionsConfirmation, onCancel, onConfirm  }) => {
+const DeleteAllSessionsConfirmationModal: React.FC<DeleteAllSessionsConfirmationModalProps> = ({
+  deleteAllSessionsConfirmation,
+  onCancel,
+  onConfirm,
+}) => {
   const { t } = useTranslation('sidebar');
 
   if (!deleteAllSessionsConfirmation) return null;
@@ -31,13 +35,17 @@ const DeleteAllSessionsConfirmationModal: React.FC<DeleteAllSessionsConfirmation
               <p className="text-sm text-muted-foreground mb-1">
                 {t('deleteConfirmation.confirmDeleteAllSessions')}{' '}
                 <span className="font-medium text-foreground">
-                  {deleteAllSessionsConfirmation.project.displayName || deleteAllSessionsConfirmation.project.name}
-                </span>?
+                  {deleteAllSessionsConfirmation.project.displayName ||
+                    deleteAllSessionsConfirmation.project.name}
+                </span>
+                ?
               </p>
               {deleteAllSessionsConfirmation.sessionCount > 0 && (
                 <div className="mt-3 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
                   <p className="text-sm text-red-700 dark:text-red-300 font-medium">
-                    {t('deleteConfirmation.sessionCount', { count: deleteAllSessionsConfirmation.sessionCount })}
+                    {t('deleteConfirmation.sessionCount', {
+                      count: deleteAllSessionsConfirmation.sessionCount,
+                    })}
                   </p>
                   <p className="text-xs text-red-600 dark:text-red-400 mt-1">
                     {t('deleteConfirmation.allConversationsDeleted')}
@@ -51,11 +59,7 @@ const DeleteAllSessionsConfirmationModal: React.FC<DeleteAllSessionsConfirmation
           </div>
         </div>
         <div className="flex gap-3 p-4 bg-muted/30 border-t border-border">
-          <Button
-            variant="outline"
-            className="flex-1"
-            onClick={onCancel}
-          >
+          <Button variant="outline" className="flex-1" onClick={onCancel}>
             {t('actions.cancel')}
           </Button>
           <Button
@@ -71,6 +75,6 @@ const DeleteAllSessionsConfirmationModal: React.FC<DeleteAllSessionsConfirmation
     </div>,
     document.body
   );
-}
+};
 
 export default DeleteAllSessionsConfirmationModal;

@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface SplitViewSidebarProps {
-  gridRows?: string;
+  gridRows?: number;
   onAddRow?: () => void;
   onRemoveRow?: () => void;
 }
@@ -10,11 +10,7 @@ interface SplitViewSidebarProps {
 /**
  * SplitViewSidebar - Right sidebar for split view with row controls
  */
-const SplitViewSidebar: React.FC<SplitViewSidebarProps> = ({ 
-  gridRows,
-  onAddRow,
-  onRemoveRow
- }) => {
+const SplitViewSidebar: React.FC<SplitViewSidebarProps> = ({ gridRows, onAddRow, onRemoveRow }) => {
   const { t } = useTranslation();
 
   return (
@@ -54,6 +50,6 @@ const SplitViewSidebar: React.FC<SplitViewSidebarProps> = ({
       </span>
     </div>
   );
-}
+};
 
 export default SplitViewSidebar;

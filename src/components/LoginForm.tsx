@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { MessageSquare } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { Message, User } from '../types/domain';
 
 const LoginForm = () => {
   const { t } = useTranslation('auth');
@@ -10,7 +9,7 @@ const LoginForm = () => {
   const [password, setPassword] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
-  const usernameInputRef = useRef<HTMLDivElement>(null);
+  const usernameInputRef = useRef<HTMLInputElement>(null);
 
   const { login } = useAuth();
 
@@ -21,7 +20,7 @@ const LoginForm = () => {
     }
   }, []);
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError('');
 
@@ -35,7 +34,7 @@ const LoginForm = () => {
     const result = await login(username, password);
 
     if (!result.success) {
-      setError(result.error);
+      setError(result.error || 'Login failed');
     }
 
     setIsLoading(false);
@@ -53,9 +52,7 @@ const LoginForm = () => {
               </div>
             </div>
             <h1 className="text-2xl font-bold text-foreground">{t('login.title')}</h1>
-            <p className="text-muted-foreground mt-2">
-              {t('login.description')}
-            </p>
+            <p className="text-muted-foreground mt-2">{t('login.description')}</p>
           </div>
 
           {/* Login Form */}
@@ -94,7 +91,10 @@ const LoginForm = () => {
             </div>
 
             {error && (
-              <div className="p-3 bg-red-100 dark:bg-red-900/20 border border-red-300 dark:border-red-800 rounded-md" data-testid="login-error">
+              <div
+                className="p-3 bg-red-100 dark:bg-red-900/20 border border-red-300 dark:border-red-800 rounded-md"
+                data-testid="login-error"
+              >
                 <p className="text-sm text-red-700 dark:text-red-400">{error}</p>
               </div>
             )}

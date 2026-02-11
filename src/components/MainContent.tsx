@@ -21,10 +21,10 @@ import ModalsAndOverlays from './ModalsAndOverlays';
 import { useEditorState } from '../hooks/useEditorState';
 import { useTaskState } from '../features/taskmaster/hooks/useTaskOperations';
 import { useTerminalState } from '../hooks/useTerminalState';
-import type { Project } from '../types';
+import type { Project } from '../types/components';
 
 interface MainContentProps {
-  projects: Project[];               // All available projects for split view
+  projects: Project[]; // All available projects for split view
   selectedProject: Project | null;
   selectedSession: any;
   activeTab: string;
@@ -39,31 +39,31 @@ interface MainContentProps {
   onInputFocusChange: (focused: boolean) => void;
   // Session Protection Props: Functions passed down from App.tsx to manage active session state
   // These functions control when project updates are paused during active conversations
-  onSessionActive: (sessionId: string) => void;        // Mark session as active when user sends message
-  onSessionInactive: (sessionId: string) => void;      // Mark session as inactive when conversation completes/aborts
-  onSessionProcessing: (sessionId: string) => void;    // Mark session as processing (thinking/working)
+  onSessionActive: (sessionId: string) => void; // Mark session as active when user sends message
+  onSessionInactive: (sessionId: string) => void; // Mark session as inactive when conversation completes/aborts
+  onSessionProcessing: (sessionId: string) => void; // Mark session as processing (thinking/working)
   onSessionNotProcessing: (sessionId: string) => void; // Mark session as not processing (finished thinking)
-  processingSessions: Set<string>;     // Set of session IDs currently processing
+  processingSessions: Set<string>; // Set of session IDs currently processing
   onReplaceTemporarySession: (tempId: string, realId: string) => void; // Replace temporary session ID with real session ID from WebSocket
-  onNavigateToSession: (projectId: string, sessionId: string) => void;    // Navigate to a specific session (for Claude CLI session duplication workaround)
-  onShowSettings: () => void;         // Show tools settings panel
-  autoExpandTools: boolean;        // Auto-expand tool accordions
-  showRawParameters: boolean;      // Show raw parameters in tool accordions
-  showThinking: boolean;           // Show thinking/reasoning sections
-  autoScrollToBottom: boolean;     // Auto-scroll to bottom when new messages arrive
-  sendByCtrlEnter: boolean;        // Send by Ctrl+Enter mode for East Asian language input
-  externalMessageUpdate: any;  // Trigger for external CLI updates to current session
+  onNavigateToSession: (projectId: string, sessionId: string) => void; // Navigate to a specific session (for Claude CLI session duplication workaround)
+  onShowSettings: () => void; // Show tools settings panel
+  autoExpandTools: boolean; // Auto-expand tool accordions
+  showRawParameters: boolean; // Show raw parameters in tool accordions
+  showThinking: boolean; // Show thinking/reasoning sections
+  autoScrollToBottom: boolean; // Auto-scroll to bottom when new messages arrive
+  sendByCtrlEnter: boolean; // Send by Ctrl+Enter mode for East Asian language input
+  externalMessageUpdate: any; // Trigger for external CLI updates to current session
   // Split View props
-  isSplitEnabled: boolean;         // Enable split view mode for multiple panels
-  onSplitChange: (enabled: boolean) => void;          // Callback when split view is toggled
+  isSplitEnabled: boolean; // Enable split view mode for multiple panels
+  onSplitChange: (enabled: boolean) => void; // Callback when split view is toggled
   // External selection props for split view - routes sidebar clicks to focused panel
-  externalProjectSelect: Project | null;   // Project selected from sidebar (for split view)
-  externalSessionSelect: any;   // Session selected from sidebar (for split view)
-  onExternalSelectHandled: () => void;  // Clear the external selection after handling
+  externalProjectSelect: Project | null; // Project selected from sidebar (for split view)
+  externalSessionSelect: any; // Session selected from sidebar (for split view)
+  onExternalSelectHandled: () => void; // Clear the external selection after handling
 }
 
 const MainContent: React.FC<MainContentProps> = ({
-  projects,               // All available projects for split view
+  projects, // All available projects for split view
   selectedProject,
   selectedSession,
   activeTab,
@@ -78,27 +78,27 @@ const MainContent: React.FC<MainContentProps> = ({
   onInputFocusChange,
   // Session Protection Props: Functions passed down from App.jsx to manage active session state
   // These functions control when project updates are paused during active conversations
-  onSessionActive,        // Mark session as active when user sends message
-  onSessionInactive,      // Mark session as inactive when conversation completes/aborts
-  onSessionProcessing,    // Mark session as processing (thinking/working)
+  onSessionActive, // Mark session as active when user sends message
+  onSessionInactive, // Mark session as inactive when conversation completes/aborts
+  onSessionProcessing, // Mark session as processing (thinking/working)
   onSessionNotProcessing, // Mark session as not processing (finished thinking)
-  processingSessions,     // Set of session IDs currently processing
+  processingSessions, // Set of session IDs currently processing
   onReplaceTemporarySession, // Replace temporary session ID with real session ID from WebSocket
-  onNavigateToSession,    // Navigate to a specific session (for Claude CLI session duplication workaround)
-  onShowSettings,         // Show tools settings panel
-  autoExpandTools,        // Auto-expand tool accordions
-  showRawParameters,      // Show raw parameters in tool accordions
-  showThinking,           // Show thinking/reasoning sections
-  autoScrollToBottom,     // Auto-scroll to bottom when new messages arrive
-  sendByCtrlEnter,        // Send by Ctrl+Enter mode for East Asian language input
-  externalMessageUpdate,  // Trigger for external CLI updates to current session
+  onNavigateToSession, // Navigate to a specific session (for Claude CLI session duplication workaround)
+  onShowSettings, // Show tools settings panel
+  autoExpandTools, // Auto-expand tool accordions
+  showRawParameters, // Show raw parameters in tool accordions
+  showThinking, // Show thinking/reasoning sections
+  autoScrollToBottom, // Auto-scroll to bottom when new messages arrive
+  sendByCtrlEnter, // Send by Ctrl+Enter mode for East Asian language input
+  externalMessageUpdate, // Trigger for external CLI updates to current session
   // Split View props
-  isSplitEnabled,         // Enable split view mode for multiple panels
-  onSplitChange,          // Callback when split view is toggled
+  isSplitEnabled, // Enable split view mode for multiple panels
+  onSplitChange, // Callback when split view is toggled
   // External selection props for split view - routes sidebar clicks to focused panel
-  externalProjectSelect,   // Project selected from sidebar (for split view)
-  externalSessionSelect,   // Session selected from sidebar (for split view)
-  onExternalSelectHandled  // Clear the external selection after handling
+  externalProjectSelect, // Project selected from sidebar (for split view)
+  externalSessionSelect, // Session selected from sidebar (for split view)
+  onExternalSelectHandled, // Clear the external selection after handling
 }) => {
   const { t } = useTranslation();
 
@@ -122,17 +122,17 @@ const MainContent: React.FC<MainContentProps> = ({
   }, [taskState.shouldShowTasksTab, activeTab, setActiveTab]);
 
   // Wrapper function for file open to pass selectedProject
-  const handleFileOpen = (filePath, diffInfo = null, imageList = null) => {
+  const handleFileOpen = (filePath: string, diffInfo: any = null, imageList: any = null) => {
     editorState.handleFileOpen(filePath, diffInfo, imageList, selectedProject);
   };
 
   // Wrapper function for image navigate to pass selectedProject
-  const handleImageNavigate = (direction) => {
+  const handleImageNavigate = (direction: 'prev' | 'next') => {
     editorState.handleImageNavigate(direction, selectedProject);
   };
 
   // Wrapper function for mouse down to pass isMobile
-  const handleMouseDown = (e) => {
+  const handleMouseDown = (e: React.MouseEvent) => {
     editorState.handleMouseDown(e, isMobile);
   };
 
@@ -167,7 +167,9 @@ const MainContent: React.FC<MainContentProps> = ({
 
       {/* Content Area with Right Sidebar */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
-        <div className={`flex-1 flex flex-col min-h-0 overflow-hidden ${editorState.editingFile ? 'mr-0' : ''} ${editorState.editorExpanded ? 'hidden' : ''}`}>
+        <div
+          className={`flex-1 flex flex-col min-h-0 overflow-hidden ${editorState.editingFile ? 'mr-0' : ''} ${editorState.editorExpanded ? 'hidden' : ''}`}
+        >
           <ContentPanels
             activeTab={activeTab}
             shouldShowTasksTab={taskState.shouldShowTasksTab}
@@ -248,6 +250,6 @@ const MainContent: React.FC<MainContentProps> = ({
       </div>
     </div>
   );
-}
+};
 
 export default React.memo(MainContent);

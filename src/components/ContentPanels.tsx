@@ -9,7 +9,7 @@ import FileTree from './FileTree';
 import StandaloneShell from './StandaloneShell';
 import GitPanel from '../features/git/components/GitPanel';
 import TaskList from '../features/taskmaster/components/TaskList';
-import type { Message, Project, Session, Task } from '../types/domain';
+import type { Message, Project, Session, Task } from '../types/components';
 
 interface ContentPanelsProps {
   // Core props
@@ -70,7 +70,7 @@ interface ContentPanelsProps {
   handleRefreshPRDs?: () => void;
 }
 
-const ContentPanels: React.FC<ContentPanelsProps> = ({ 
+const ContentPanels: React.FC<ContentPanelsProps> = ({
   activeTab,
   shouldShowTasksTab,
   projects,
@@ -110,8 +110,8 @@ const ContentPanels: React.FC<ContentPanelsProps> = ({
   refreshTasks,
   handleShowPRDEditor,
   existingPRDs,
-  handleRefreshPRDs
- }) => {
+  handleRefreshPRDs,
+}) => {
   return (
     <>
       {/* Chat Tab Content */}
@@ -140,7 +140,7 @@ const ContentPanels: React.FC<ContentPanelsProps> = ({
             autoScrollToBottom={autoScrollToBottom}
             sendByCtrlEnter={sendByCtrlEnter}
             externalMessageUpdate={externalMessageUpdate}
-            onShowAllTasks={tasksEnabled ? () => setActiveTab('tasks') : null}
+            onShowAllTasks={tasksEnabled ? () => setActiveTab('tasks') : undefined}
             isSplitEnabled={isSplitEnabled && !isMobile}
             onSplitChange={onSplitChange}
             externalProjectSelect={externalProjectSelect}
@@ -160,18 +160,18 @@ const ContentPanels: React.FC<ContentPanelsProps> = ({
       {/* CLI Tab Content */}
       {activeTab === 'cli' && (
         <div className="h-full w-full overflow-hidden">
-          <StandaloneShell
-            project={selectedProject}
-            session={selectedSession}
-            showHeader={false}
-          />
+          <StandaloneShell project={selectedProject} session={selectedSession} showHeader={false} />
         </div>
       )}
 
       {/* Git Tab Content */}
       {activeTab === 'git' && (
         <div className="h-full overflow-hidden">
-          <GitPanel selectedProject={selectedProject} isMobile={isMobile} onFileOpen={handleFileOpen} />
+          <GitPanel
+            selectedProject={selectedProject}
+            isMobile={isMobile}
+            onFileOpen={handleFileOpen}
+          />
         </div>
       )}
 
@@ -200,6 +200,6 @@ const ContentPanels: React.FC<ContentPanelsProps> = ({
       </div>
     </>
   );
-}
+};
 
 export default ContentPanels;

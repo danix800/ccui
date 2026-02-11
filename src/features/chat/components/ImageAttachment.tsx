@@ -2,10 +2,10 @@ import React, { useState, useEffect } from 'react';
 
 interface ImageAttachmentProps {
   error?: string | null;
-  file?: FileItem;
-  fileId?: string;
-  onRemove?: () => void;
-  uploadProgress?: any[];
+  file: File;
+  fileId: string;
+  onRemove: (fileId: string) => void;
+  uploading?: boolean;
 }
 
 /**
@@ -14,11 +14,17 @@ interface ImageAttachmentProps {
  * @param {File} file - The image file object
  * @param {string} fileId - Unique identifier for the file
  * @param {function} onRemove - Callback when image is removed, receives fileId
- * @param {number} uploadProgress - Upload progress percentage (0-100)
+ * @param {boolean} uploading - Whether the image is currently uploading
  * @param {string} error - Error message if upload failed
  */
-const ImageAttachment: React.FC<ImageAttachmentProps> = ({  file, fileId, onRemove, uploadProgress, error  }: ImageAttachmentProps) => {
-  const [preview, setPreview] = useState<any | null>(null);
+const ImageAttachment: React.FC<ImageAttachmentProps> = ({
+  file,
+  fileId,
+  onRemove,
+  uploading,
+  error,
+}) => {
+  const [preview, setPreview] = useState<string | null>(null);
   const [showFullPreview, setShowFullPreview] = useState<boolean>(false);
 
   useEffect(() => {
@@ -28,7 +34,7 @@ const ImageAttachment: React.FC<ImageAttachmentProps> = ({  file, fileId, onRemo
   }, [file]);
 
   // Handle keyboard events for accessibility
-  const handleKeyDown = (e) => {
+  const handleKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       setShowFullPreview(false);
     }
@@ -45,21 +51,31 @@ const ImageAttachment: React.FC<ImageAttachmentProps> = ({  file, fileId, onRemo
     <>
       <div className="relative group">
         <img
-          src={preview}
+          src={preview || undefined}
           alt={file.name}
           className="w-20 h-20 object-cover rounded cursor-pointer hover:opacity-80 transition-opacity"
           onClick={() => setShowFullPreview(true)}
           title="Click to preview"
         />
-        {uploadProgress !== undefined && uploadProgress < 100 && (
+        {uploading && (
           <div className="absolute inset-0 bg-black/50 flex items-center justify-center rounded">
-            <div className="text-white text-xs">{uploadProgress}%</div>
+            <div className="text-white text-xs">Uploading...</div>
           </div>
         )}
         {error && (
           <div className="absolute inset-0 bg-red-500/50 flex items-center justify-center rounded">
-            <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            <svg
+              className="w-6 h-6 text-white"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
             </svg>
           </div>
         )}
@@ -72,7 +88,12 @@ const ImageAttachment: React.FC<ImageAttachmentProps> = ({  file, fileId, onRemo
           title="Remove image"
         >
           <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M6 18L18 6M6 6l12 12"
+            />
           </svg>
         </button>
       </div>
@@ -85,7 +106,7 @@ const ImageAttachment: React.FC<ImageAttachmentProps> = ({  file, fileId, onRemo
         >
           <div className="relative max-w-full max-h-full">
             <img
-              src={preview}
+              src={preview || undefined}
               alt={file.name}
               className="max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl"
               onClick={(e) => e.stopPropagation()}
@@ -100,7 +121,12 @@ const ImageAttachment: React.FC<ImageAttachmentProps> = ({  file, fileId, onRemo
               title="Close preview (Esc)"
             >
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M6 18L18 6M6 6l12 12"
+                />
               </svg>
             </button>
           </div>

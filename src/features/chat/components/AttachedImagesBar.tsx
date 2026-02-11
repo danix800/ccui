@@ -2,23 +2,29 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import ImageAttachment from './ImageAttachment';
 
+/** Attached image item */
+interface AttachedImage {
+  id: string;
+  file: File;
+}
+
 interface AttachedImagesBarProps {
-  attachedImages?: any[];
-  imageErrors?: any[];
-  onRemoveImage?: () => void;
-  uploadingImages?: any[];
+  attachedImages: AttachedImage[];
+  imageErrors: Map<string, string>;
+  onRemoveImage: (fileId: string) => void;
+  uploadingImages: Map<string, boolean>;
 }
 
 /**
  * AttachedImagesBar component for displaying attached images
  * Shows thumbnails with remove buttons and upload/error states
  */
-const AttachedImagesBar: React.FC<AttachedImagesBarProps> = ({ 
+const AttachedImagesBar: React.FC<AttachedImagesBarProps> = ({
   attachedImages,
   uploadingImages,
   imageErrors,
-  onRemoveImage
- }) => {
+  onRemoveImage,
+}) => {
   const { t } = useTranslation('chat');
 
   if (attachedImages.length === 0) {
@@ -46,6 +52,6 @@ const AttachedImagesBar: React.FC<AttachedImagesBarProps> = ({
       </div>
     </div>
   );
-}
+};
 
 export default React.memo(AttachedImagesBar);

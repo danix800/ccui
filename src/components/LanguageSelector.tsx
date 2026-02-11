@@ -16,10 +16,10 @@ interface LanguageSelectorProps {
   compact?: any;
 }
 
-const LanguageSelector: React.FC<LanguageSelectorProps> = ({  compact = false  }) => {
+const LanguageSelector: React.FC<LanguageSelectorProps> = ({ compact = false }) => {
   const { i18n, t } = useTranslation('settings');
 
-  const handleLanguageChange = (event) => {
+  const handleLanguageChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
     const newLanguage = event.target.value;
     i18n.changeLanguage(newLanguage);
   };
@@ -73,6 +73,6 @@ const LanguageSelector: React.FC<LanguageSelectorProps> = ({  compact = false  }
       </div>
     </div>
   );
-}
+};
 
 export default LanguageSelector;

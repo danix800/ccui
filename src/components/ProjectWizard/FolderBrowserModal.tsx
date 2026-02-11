@@ -15,7 +15,7 @@ interface FolderBrowserModalProps {
   setError?: any;
   setNewFolderName?: any;
   setShowFolderBrowser?: any;
-  setShowHiddenFolders?: string;
+  setShowHiddenFolders?: (show: boolean) => void;
   setShowNewFolderInput?: any;
   setStep?: any;
   setWorkspacePath?: any;
@@ -25,7 +25,7 @@ interface FolderBrowserModalProps {
   workspaceType?: any;
 }
 
-const FolderBrowserModal: React.FC<FolderBrowserModalProps> = ({  
+const FolderBrowserModal: React.FC<FolderBrowserModalProps> = ({
   showFolderBrowser,
   setShowFolderBrowser,
   browserCurrentPath,
@@ -44,8 +44,8 @@ const FolderBrowserModal: React.FC<FolderBrowserModalProps> = ({
   workspaceType,
   setWorkspacePath,
   setStep,
-  setError
-  }) => {
+  setError,
+}) => {
   if (!showFolderBrowser) return null;
 
   return (
@@ -57,13 +57,11 @@ const FolderBrowserModal: React.FC<FolderBrowserModalProps> = ({
             <div className="w-8 h-8 bg-blue-100 dark:bg-blue-900/50 rounded-lg flex items-center justify-center">
               <FolderOpen className="w-4 h-4 text-blue-600 dark:text-blue-400" />
             </div>
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-              Select Folder
-            </h3>
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Select Folder</h3>
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={() => setShowHiddenFolders(!showHiddenFolders)}
+              onClick={() => setShowHiddenFolders?.(!showHiddenFolders)}
               className={`p-2 rounded-md transition-colors ${
                 showHiddenFolders
                   ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30'
@@ -100,7 +98,9 @@ const FolderBrowserModal: React.FC<FolderBrowserModalProps> = ({
               <Input
                 type="text"
                 value={newFolderName}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewFolderName(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                  setNewFolderName(e.target.value)
+                }
                 placeholder="New folder name"
                 className="flex-1"
                 onKeyDown={(e) => {
@@ -142,55 +142,69 @@ const FolderBrowserModal: React.FC<FolderBrowserModalProps> = ({
           ) : (
             <div className="space-y-1">
               {/* Parent Directory - check for Windows root (e.g., C:\) and Unix root */}
-              {browserCurrentPath !== '~' && browserCurrentPath !== '/' && !/^[A-Za-z]:\\?$/.test(browserCurrentPath) && (
-                <button
-                  onClick={() => {
-                    const lastSlash = Math.max(browserCurrentPath.lastIndexOf('/'), browserCurrentPath.lastIndexOf('\\'));
-                    let parentPath;
-                    if (lastSlash <= 0) {
-                      parentPath = '/';
-                    } else if (lastSlash === 2 && /^[A-Za-z]:/.test(browserCurrentPath)) {
-                      parentPath = browserCurrentPath.substring(0, 3);
-                    } else {
-                      parentPath = browserCurrentPath.substring(0, lastSlash);
-                    }
-                    navigateToFolder(parentPath);
-                  }}
-                  className="w-full px-4 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg flex items-center gap-3"
-                >
-                  <FolderOpen className="w-5 h-5 text-gray-400" />
-                  <span className="font-medium text-gray-700 dark:text-gray-300">..</span>
-                </button>
-              )}
+              {browserCurrentPath !== '~' &&
+                browserCurrentPath !== '/' &&
+                !/^[A-Za-z]:\\?$/.test(browserCurrentPath) && (
+                  <button
+                    onClick={() => {
+                      const lastSlash = Math.max(
+                        browserCurrentPath.lastIndexOf('/'),
+                        browserCurrentPath.lastIndexOf('\\')
+                      );
+                      let parentPath;
+                      if (lastSlash <= 0) {
+                        parentPath = '/';
+                      } else if (lastSlash === 2 && /^[A-Za-z]:/.test(browserCurrentPath)) {
+                        parentPath = browserCurrentPath.substring(0, 3);
+                      } else {
+                        parentPath = browserCurrentPath.substring(0, lastSlash);
+                      }
+                      navigateToFolder(parentPath);
+                    }}
+                    className="w-full px-4 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg flex items-center gap-3"
+                  >
+                    <FolderOpen className="w-5 h-5 text-gray-400" />
+                    <span className="font-medium text-gray-700 dark:text-gray-300">..</span>
+                  </button>
+                )}
 
               {/* Folders */}
-              {browserFolders.length === 0 ? (
+              {!browserFolders || browserFolders.length === 0 ? (
                 <div className="text-center py-8 text-gray-500 dark:text-gray-400">
                   No subfolders found
                 </div>
               ) : (
                 browserFolders
-                  .filter(folder => showHiddenFolders || !folder.name.startsWith('.'))
+                  ?.filter((folder) => showHiddenFolders || !folder.name.startsWith('.'))
                   .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()))
                   .map((folder, index) => (
-                  <div key={index} className="flex items-center gap-2">
-                    <button
-                      onClick={() => navigateToFolder(folder.path)}
-                      className="flex-1 px-4 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg flex items-center gap-3"
-                    >
-                      <FolderPlus className="w-5 h-5 text-blue-500" />
-                      <span className="font-medium text-gray-900 dark:text-white">{folder.name}</span>
-                    </button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => selectFolder(folder.path, setWorkspacePath, setStep, workspaceType === 'existing')}
-                      className="text-xs px-3"
-                    >
-                      Select
-                    </Button>
-                  </div>
-                ))
+                    <div key={index} className="flex items-center gap-2">
+                      <button
+                        onClick={() => navigateToFolder(folder.path)}
+                        className="flex-1 px-4 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg flex items-center gap-3"
+                      >
+                        <FolderPlus className="w-5 h-5 text-blue-500" />
+                        <span className="font-medium text-gray-900 dark:text-white">
+                          {folder.name}
+                        </span>
+                      </button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          selectFolder(
+                            folder.path,
+                            setWorkspacePath,
+                            setStep,
+                            workspaceType === 'existing'
+                          )
+                        }
+                        className="text-xs px-3"
+                      >
+                        Select
+                      </Button>
+                    </div>
+                  ))
               )}
             </div>
           )}
@@ -217,7 +231,14 @@ const FolderBrowserModal: React.FC<FolderBrowserModalProps> = ({
             </Button>
             <Button
               variant="outline"
-              onClick={() => selectFolder(browserCurrentPath, setWorkspacePath, setStep, workspaceType === 'existing')}
+              onClick={() =>
+                selectFolder(
+                  browserCurrentPath,
+                  setWorkspacePath,
+                  setStep,
+                  workspaceType === 'existing'
+                )
+              }
             >
               Use this folder
             </Button>

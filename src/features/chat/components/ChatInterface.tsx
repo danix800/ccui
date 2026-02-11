@@ -40,14 +40,48 @@ import ImagePreviewModal from './ImagePreviewModal';
 import PaginationIndicators from './PaginationIndicators';
 import ModeControlsRow from './ModeControlsRow';
 import StatusBarControls from './StatusBarControls';
-import type { Message, Model, Permission, Project, Provider, Session, Task, User } from '../../../types/domain';
+
+/** Provider type for AI providers */
+type ProviderType = 'claude' | 'cursor' | 'codex';
+
+/** Local Session type compatible with hooks */
+interface SessionType {
+  id: string | number;
+  session_id?: string;
+  name?: string;
+  projectId?: string | number;
+  projectPath?: string;
+  status?: string;
+  __provider?: string;
+  [key: string]: unknown;
+}
+
+/** Local Project type compatible with hooks */
+interface ProjectType {
+  id?: string | number;
+  name: string;
+  path: string;
+  fullPath?: string;
+  displayName?: string;
+  [key: string]: unknown;
+}
+
+/** Local Message type compatible with hooks */
+interface MessageType {
+  id?: string | number;
+  role: string;
+  content: string | unknown[];
+  timestamp?: string;
+  type?: string;
+  [key: string]: unknown;
+}
 
 interface ChatInterfaceProps {
-  selectedProject: Project | null;
-  selectedSession: Session | null;
+  selectedProject: ProjectType | null;
+  selectedSession: SessionType | null;
   ws: WebSocket | null;
-  sendMessage: (message: any) => void;
-  messages: Message[];
+  sendMessage: (message: unknown) => void;
+  messages: MessageType[];
 
   // File handling
   onFileOpen: (filePath: string, diffInfo?: any, imageList?: any) => void;
@@ -103,7 +137,33 @@ const MESSAGES_PER_PAGE = 100;
 // - onReplaceTemporarySession: Called to replace temporary session ID with real WebSocket session ID
 //
 // This ensures uninterrupted chat experience by pausing sidebar refreshes during conversations.
-const ChatInterface: React.FC<ChatInterfaceProps> = ({  selectedProject, selectedSession, ws, sendMessage, messages, onFileOpen, onInputFocusChange, onSessionActive, onSessionInactive, onSessionProcessing, onSessionNotProcessing, processingSessions, onReplaceTemporarySession, onNavigateToSession, onShowSettings, autoExpandTools, showRawParameters, showThinking, autoScrollToBottom, sendByCtrlEnter, externalMessageUpdate, onTaskClick, onShowAllTasks, panelId, isFocused = true  }) => {
+const ChatInterface: React.FC<ChatInterfaceProps> = ({
+  selectedProject,
+  selectedSession,
+  ws,
+  sendMessage,
+  messages,
+  onFileOpen,
+  onInputFocusChange,
+  onSessionActive,
+  onSessionInactive,
+  onSessionProcessing,
+  onSessionNotProcessing,
+  processingSessions,
+  onReplaceTemporarySession,
+  onNavigateToSession,
+  onShowSettings,
+  autoExpandTools,
+  showRawParameters,
+  showThinking,
+  autoScrollToBottom,
+  sendByCtrlEnter,
+  externalMessageUpdate,
+  onTaskClick,
+  onShowAllTasks,
+  panelId,
+  isFocused = true,
+}) => {
   const { t } = useTranslation('chat');
   const [input, setInput] = useState<any>(() => {
     if (typeof window !== 'undefined' && selectedProject) {
@@ -134,11 +194,11 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({  selectedProject, selecte
     setIsLoadingMoreMessages,
     setMessagesOffset,
     setHasMoreMessages,
-    setTotalMessages
+    setTotalMessages,
   } = useSessionMessages(setTokenBudget);
 
   // Refs needed by scroll management (must be declared before useChatScroll)
-  const isLoadingSessionRef = useRef<HTMLDivElement>(false);
+  const isLoadingSessionRef = useRef<boolean>(false);
 
   // Scroll management hook (consolidated from useScrollManagement + useScrollEffects)
   const [isUserScrolledUp, setIsUserScrolledUp] = useState<boolean>(false);
@@ -148,42 +208,42 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({  selectedProject, selecte
     isNearBottom,
     navigateUserMessages,
     handleScroll,
-    loadingTargetSessionIdRef
+    loadingTargetSessionIdRef,
   } = useChatScroll({
     hasMoreMessages,
     isLoadingMoreMessages,
-    selectedSession,
-    selectedProject,
-    loadSessionMessages,
-    setSessionMessages,
+    selectedSession: selectedSession as any,
+    selectedProject: selectedProject as any,
+    loadSessionMessages: loadSessionMessages as any,
+    setSessionMessages: setSessionMessages as any,
     setIsUserScrolledUp,
-    chatMessages,
+    chatMessages: chatMessages as any,
     autoScrollToBottom,
     isUserScrolledUp,
-    isLoadingSessionRef
+    isLoadingSessionRef,
   });
 
   // Global image preview state for unified preview experience
   const [globalPreviewImage, setGlobalPreviewImage] = useState<any | null>(null);
   // Track whether we've done the initial message load for this component instance
-  const hasInitialLoadRef = useRef<HTMLDivElement>(false);
+  const hasInitialLoadRef = useRef<boolean>(false);
   const [isInputFocused, setIsInputFocused] = useState<boolean>(false);
   const [isSystemSessionChange, setIsSystemSessionChange] = useState<boolean>(false);
   // Ref to track system session change without triggering useEffect re-runs
-  const isSystemSessionChangeRef = useRef<HTMLDivElement>(false);
+  const isSystemSessionChangeRef = useRef<boolean>(false);
   const [permissionMode, setPermissionMode] = useState<string>('default');
   // In-memory queue of tool permission prompts for the current UI view
   const [pendingPermissionRequests, setPendingPermissionRequests] = useState<any[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   // Track the number of processed WebSocket messages to handle batched updates
-  const processedMessagesCountRef = useRef<HTMLDivElement>(0);
-  const textareaRef = useRef<HTMLDivElement>(null);
+  const processedMessagesCountRef = useRef<number>(0);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const inputContainerRef = useRef<HTMLDivElement>(null);
   // Streaming throttle buffers
-  const streamBufferRef = useRef<HTMLDivElement>('');
-  const streamTimerRef = useRef<HTMLDivElement>(null);
+  const streamBufferRef = useRef<string>('');
+  const streamTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Track the session that this view expects when starting a brand-new chat
-  const pendingViewSessionRef = useRef<HTMLDivElement>(null);
+  const pendingViewSessionRef = useRef<string | null>(null);
   const [cursorPosition, setCursorPosition] = useState<number>(0);
 
   // File mentions hook
@@ -203,7 +263,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({  selectedProject, selecte
     setFileMentions,
     setFilteredFiles,
     setSelectedFileIndex,
-    setAtSymbolPosition
+    setAtSymbolPosition,
   } = useFileMentions(input, cursorPosition);
 
   const [canAbortSession, setCanAbortSession] = useState<boolean>(false);
@@ -226,8 +286,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({  selectedProject, selecte
     setProvider,
     setCursorModel,
     setClaudeModel,
-    setCodexModel
-  } = useProviderState(selectedSession, setPendingPermissionRequests);
+    setCodexModel,
+  } = useProviderState(selectedSession as any, setPendingPermissionRequests);
 
   // Command handling hook
   const {
@@ -244,33 +304,43 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({  selectedProject, selecte
     setSelectedCommandIndex,
     executeCommand,
     selectCommand,
-    toggleCommandMenu
-  } = useCommandHandling(selectedProject, currentSessionId, provider, cursorModel, claudeModel, tokenBudget, input, setInput, setChatMessages, setSessionMessages, onFileOpen, onShowSettings);
+    toggleCommandMenu,
+  } = useCommandHandling(
+    selectedProject as any,
+    currentSessionId,
+    provider,
+    cursorModel,
+    claudeModel,
+    tokenBudget,
+    input,
+    setInput,
+    setChatMessages as any,
+    setSessionMessages as any,
+    onFileOpen,
+    onShowSettings
+  );
 
   // File management hook
-  useFileManagement(selectedProject, setFileList);
+  useFileManagement(selectedProject as any, setFileList);
 
   // Image tracking hook
-  const {
-    registerImagePath,
-    handleFileOpenWithImages
-  } = useImageTracking({ selectedSession, onFileOpen });
+  const { registerImagePath, handleFileOpenWithImages } = useImageTracking({
+    selectedSession: selectedSession as any,
+    onFileOpen,
+  });
 
   // Reset streaming state helper
   const resetStreamingState = useCallback(() => {
     if (streamTimerRef.current) {
-      clearTimeout(streamTimerRef.current);
+      clearTimeout(streamTimerRef.current as unknown as number);
       streamTimerRef.current = null;
     }
     streamBufferRef.current = '';
   }, []);
 
   // Permission handling hook
-  const {
-    handleGrantToolPermission,
-    handlePermissionDecision
-  } = usePermissionHandling({
-    selectedSession,
+  const { handleGrantToolPermission, handlePermissionDecision } = usePermissionHandling({
+    selectedSession: selectedSession as any,
     currentSessionId,
     pendingPermissionRequests,
     isLoading,
@@ -280,52 +350,48 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({  selectedProject, selecte
     setPendingPermissionRequests,
     setIsLoading,
     setCanAbortSession,
-    setClaudeStatus
+    setClaudeStatus,
   });
 
   // Session actions hook
-  const {
-    handleNewSession,
-    handleAbortSession,
-    handleModeSwitch,
-    handleEndSession
-  } = useSessionActions({
-    currentSessionId,
-    selectedSession,
-    processingSessions,
-    isLoading,
-    canAbortSession,
-    provider,
-    permissionMode,
-    sendMessage,
-    onSessionProcessing,
-    setChatMessages,
-    setInput,
-    setIsLoading,
-    setCanAbortSession,
-    setPermissionMode,
-    setClaudeStatus
-  });
+  const { handleNewSession, handleAbortSession, handleModeSwitch, handleEndSession } =
+    useSessionActions({
+      currentSessionId,
+      selectedSession: selectedSession as any,
+      processingSessions,
+      isLoading,
+      canAbortSession,
+      provider,
+      permissionMode,
+      sendMessage,
+      onSessionProcessing,
+      setChatMessages: setChatMessages as any,
+      setInput,
+      setIsLoading,
+      setCanAbortSession,
+      setPermissionMode,
+      setClaudeStatus,
+    });
 
   // Session loader hook
   useSessionLoader({
-    selectedSession,
-    selectedProject,
+    selectedSession: selectedSession as any,
+    selectedProject: selectedProject as any,
     currentSessionId,
     ws,
     sendMessage,
-    loadCursorSessionMessages,
-    loadSessionMessages,
-    convertSessionMessages,
+    loadCursorSessionMessages: loadCursorSessionMessages as any,
+    loadSessionMessages: loadSessionMessages as any,
+    convertSessionMessages: convertSessionMessages as any,
     resetStreamingState,
     hasInitialLoadRef,
     loadingTargetSessionIdRef,
     isLoadingSessionRef,
     isSystemSessionChangeRef,
     messagesOffsetRef,
-    pendingViewSessionRef,
-    setChatMessages,
-    setSessionMessages,
+    pendingViewSessionRef: pendingViewSessionRef as any,
+    setChatMessages: setChatMessages as any,
+    setSessionMessages: setSessionMessages as any,
     setClaudeStatus,
     setCanAbortSession,
     setIsLoading,
@@ -334,53 +400,53 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({  selectedProject, selecte
     setTotalMessages,
     setTokenBudget,
     setCurrentSessionId,
-    setIsSystemSessionChange
+    setIsSystemSessionChange,
   });
 
   // External message updates hook
   useExternalMessageUpdates({
     externalMessageUpdate,
-    selectedSession,
-    selectedProject,
-    loadCursorSessionMessages,
-    loadSessionMessages,
-    convertSessionMessages,
+    selectedSession: selectedSession as any,
+    selectedProject: selectedProject as any,
+    loadCursorSessionMessages: loadCursorSessionMessages as any,
+    loadSessionMessages: loadSessionMessages as any,
+    convertSessionMessages: convertSessionMessages as any,
     loadingTargetSessionIdRef,
     messagesOffsetRef,
     autoScrollToBottom,
-    isNearBottom,
+    isNearBottom: isNearBottom as any,
     scrollToBottom,
-    setChatMessages,
-    setSessionMessages
+    setChatMessages: setChatMessages as any,
+    setSessionMessages: setSessionMessages as any,
   });
 
   // Message processor hook
   useMessageProcessor({
-    messages,
+    messages: messages as any,
     currentSessionId,
-    selectedSession,
+    selectedSession: selectedSession as any,
     processingSessions,
     isLoading,
-    pendingViewSessionRef,
+    pendingViewSessionRef: pendingViewSessionRef as any,
     isSystemSessionChangeRef,
     provider,
-    selectedProject,
+    selectedProject: selectedProject as any,
     autoScrollToBottom,
     scrollContainerRef,
-    isNearBottom,
+    isNearBottom: isNearBottom as any,
     scrollToBottom,
-    chatMessages,
-    loadSessionMessages,
-    loadCursorSessionMessages,
-    authenticatedFetch,
+    chatMessages: chatMessages as any,
+    loadSessionMessages: loadSessionMessages as any,
+    loadCursorSessionMessages: loadCursorSessionMessages as any,
+    authenticatedFetch: authenticatedFetch as any,
     decodeHtmlEntities,
     safeJsonParse,
     streamBufferRef,
-    streamTimerRef,
+    streamTimerRef: streamTimerRef as any,
     processedMessagesCountRef,
     setIsLoading,
     setCanAbortSession,
-    setChatMessages,
+    setChatMessages: setChatMessages as any,
     setPendingPermissionRequests,
     setCurrentSessionId,
     setIsSystemSessionChange,
@@ -392,14 +458,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({  selectedProject, selecte
     onReplaceTemporarySession,
     onNavigateToSession,
     onSessionInactive,
-    onSessionNotProcessing
+    onSessionNotProcessing,
   });
 
   // Textarea effects hook
   useTextareaEffects({
     textareaRef,
     input,
-    setIsTextareaExpanded
+    setIsTextareaExpanded,
   });
 
   // When the user navigates to a specific session, clear any pending "new session" marker
@@ -444,7 +510,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({  selectedProject, selecte
 
   // Load token usage when session changes for Claude sessions only
   useEffect(() => {
-    if (!selectedProject || !selectedSession?.id || selectedSession.id.startsWith('new-session-')) {
+    const sessionId = selectedSession?.id;
+    if (
+      !selectedProject ||
+      !sessionId ||
+      (typeof sessionId === 'string' && sessionId.startsWith('new-session-'))
+    ) {
       setTokenBudget(null);
       return;
     }
@@ -479,8 +550,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({  selectedProject, selecte
 
   // Memoized diff calculation to prevent recalculating on every render
   const createDiff = useMemo(() => {
-    const cache = new Map();
-    return (oldStr, newStr) => {
+    const cache = new Map<string, ReturnType<typeof calculateDiff>>();
+    return (oldStr: string, newStr: string) => {
       const key = `${oldStr.length}-${newStr.length}-${oldStr.slice(0, 50)}`;
       if (cache.has(key)) {
         return cache.get(key);
@@ -490,7 +561,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({  selectedProject, selecte
       cache.set(key, result);
       if (cache.size > 100) {
         const firstKey = cache.keys().next().value;
-        cache.delete(firstKey);
+        if (firstKey) cache.delete(firstKey);
       }
       return result;
     };
@@ -507,7 +578,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({  selectedProject, selecte
 
   // Load earlier messages by increasing the visible message count
   const loadEarlierMessages = useCallback(() => {
-    setVisibleMessageCount(prevCount => prevCount + 100);
+    setVisibleMessageCount((prevCount) => prevCount + 100);
   }, []);
 
   // Don't render if no project is selected
@@ -532,242 +603,240 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({  selectedProject, selecte
       </style>
       <div className="h-full flex flex-col">
         {/* Messages Area - Scrollable Middle Section */}
-      <div
-        ref={scrollContainerRef}
-        onWheel={handleScroll}
-        onTouchMove={handleScroll}
-        className="flex-1 overflow-y-auto overflow-x-hidden px-0 py-3 sm:p-4 space-y-3 sm:space-y-4 relative"
-      >
-        {isLoadingSessionMessages && chatMessages.length === 0 ? (
-          <div className="text-center text-gray-500 dark:text-gray-400 mt-8">
-            <div className="flex items-center justify-center space-x-2">
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-400"></div>
-              <p>{t('session.loading.sessionMessages')}</p>
-            </div>
-          </div>
-        ) : chatMessages.length === 0 ? (
-          <EmptyStateView
-            selectedSession={selectedSession}
-            currentSessionId={currentSessionId}
-            provider={provider}
-            setProvider={setProvider}
-            claudeModel={claudeModel}
-            setClaudeModel={setClaudeModel}
-            cursorModel={cursorModel}
-            setCursorModel={setCursorModel}
-            codexModel={codexModel}
-            setCodexModel={setCodexModel}
-            textareaRef={textareaRef}
-            setInput={setInput}
-            onShowAllTasks={onShowAllTasks}
-          />
-        ) : (
-          <>
-            <PaginationIndicators
-              isLoadingMoreMessages={isLoadingMoreMessages}
-              hasMoreMessages={hasMoreMessages}
-              totalMessages={totalMessages}
-              sessionMessagesCount={sessionMessages.length}
-              chatMessagesCount={chatMessages.length}
-              visibleMessageCount={visibleMessageCount}
-              onLoadEarlierMessages={loadEarlierMessages}
-            />
-
-            {visibleMessages.map((message, index) => {
-              const prevMessage = index > 0 ? visibleMessages[index - 1] : null;
-
-              return (
-                <MessageComponent
-                  key={message.id || `msg-${index}`}
-                  message={message}
-                  index={index}
-                  prevMessage={prevMessage}
-                  createDiff={createDiff}
-                  onFileOpen={handleFileOpenWithImages}
-                  onShowSettings={onShowSettings}
-                  onGrantToolPermission={handleGrantToolPermission}
-                  autoExpandTools={autoExpandTools}
-                  showRawParameters={showRawParameters}
-                  showThinking={showThinking}
-                  selectedProject={selectedProject}
-                  provider={provider}
-                  onRegisterImage={registerImagePath}
-                  onPreviewImage={setGlobalPreviewImage}
-                />
-              );
-            })}
-          </>
-        )}
-
-        {isLoading && <ThinkingIndicator />}
-
-        <div ref={messagesEndRef} />
-      </div>
-
-
-      {/* Input Area - Fixed Bottom */}
-      <div className={`p-2 sm:p-4 md:p-4 flex-shrink-0 ${
-        isInputFocused ? 'pb-2 sm:pb-4 md:pb-6' : 'pb-2 sm:pb-4 md:pb-6'
-      }`}>
-
-        <div className="flex-1">
-              <ClaudeStatus
-                status={claudeStatus}
-                isLoading={isLoading}
-                onAbort={handleAbortSession}
-                provider={provider}
-                showThinking={showThinking}
-                isFocused={isFocused}
-              >
-                <StatusBarControls
-                  provider={provider}
-                  permissionMode={permissionMode}
-                  onModeSwitch={handleModeSwitch}
-                  thinkingMode={thinkingMode}
-                  onThinkingModeChange={setThinkingMode}
-                  tokenBudget={tokenBudget}
-                  showCommandMenu={showCommandMenu}
-                  onToggleCommandMenu={() => {
-                    const isOpening = !showCommandMenu;
-                    setShowCommandMenu(isOpening);
-                    setCommandQuery('');
-                    setSelectedCommandIndex(-1);
-                    if (isOpening) {
-                      setFilteredCommands(slashCommands);
-                    }
-                    if (textareaRef.current) {
-                      textareaRef.current.focus();
-                    }
-                  }}
-                  slashCommands={slashCommands}
-                  variant="dark"
-                />
-              </ClaudeStatus>
-              {/* End Session button - shows when session exists but not loading (stuck state) */}
-              {!isLoading && (currentSessionId || selectedSession?.id) && chatMessages.length > 0 && (
-                <IdleSessionBar
-                  currentSessionId={currentSessionId}
-                  selectedSession={selectedSession}
-                  provider={provider}
-                  permissionMode={permissionMode}
-                  onModeSwitch={handleModeSwitch}
-                  thinkingMode={thinkingMode}
-                  onThinkingModeChange={setThinkingMode}
-                  tokenBudget={tokenBudget}
-                  showCommandMenu={showCommandMenu}
-                  onToggleCommandMenu={() => {
-                    const isOpening = !showCommandMenu;
-                    setShowCommandMenu(isOpening);
-                    setCommandQuery('');
-                    setSelectedCommandIndex(-1);
-                    if (isOpening) {
-                      setFilteredCommands(slashCommands);
-                    }
-                    if (textareaRef.current) {
-                      textareaRef.current.focus();
-                    }
-                  }}
-                  slashCommands={slashCommands}
-                  onEndSession={handleEndSession}
-                />
-              )}
+        <div
+          ref={scrollContainerRef}
+          onWheel={handleScroll}
+          onTouchMove={handleScroll}
+          className="flex-1 overflow-y-auto overflow-x-hidden px-0 py-3 sm:p-4 space-y-3 sm:space-y-4 relative"
+        >
+          {isLoadingSessionMessages && chatMessages.length === 0 ? (
+            <div className="text-center text-gray-500 dark:text-gray-400 mt-8">
+              <div className="flex items-center justify-center space-x-2">
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-400"></div>
+                <p>{t('session.loading.sessionMessages')}</p>
               </div>
-        {/* Permission Mode Selector with scroll to bottom button - Above input, clickable for mobile */}
-        <div ref={inputContainerRef} className="max-w-4xl mx-auto mb-3">
-          <PermissionBanner
-            pendingPermissionRequests={pendingPermissionRequests}
-            currentSessionId={currentSessionId}
-            selectedSession={selectedSession}
-            isLoading={isLoading}
-            pendingViewSessionRef={pendingViewSessionRef}
-            handlePermissionDecision={handlePermissionDecision}
-            provider={provider}
-          />
-
-          {/* Mode selector row - hidden when loading or session is idle (controls shown in status bar) */}
-          {!isLoading && !((currentSessionId || selectedSession?.id) && chatMessages.length > 0) && (
-            <ModeControlsRow
+            </div>
+          ) : chatMessages.length === 0 ? (
+            <EmptyStateView
+              selectedSession={selectedSession as any}
+              currentSessionId={currentSessionId}
               provider={provider}
-              permissionMode={permissionMode}
-              onModeSwitch={handleModeSwitch}
-              thinkingMode={thinkingMode}
-              onThinkingModeChange={setThinkingMode}
-              tokenBudget={tokenBudget}
-              showCommandMenu={showCommandMenu}
-              onToggleCommandMenu={() => {
-                const isOpening = !showCommandMenu;
-                setShowCommandMenu(isOpening);
-                setCommandQuery('');
-                setSelectedCommandIndex(-1);
-                if (isOpening) {
-                  setFilteredCommands(slashCommands);
-                }
-                if (textareaRef.current) {
-                  textareaRef.current.focus();
-                }
-              }}
-              slashCommands={slashCommands}
-              input={input}
-              onClearInput={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setInput('');
-                if (textareaRef.current) {
-                  textareaRef.current.style.height = 'auto';
-                  textareaRef.current.focus();
-                }
-                setIsTextareaExpanded(false);
-              }}
+              setProvider={setProvider}
+              claudeModel={claudeModel}
+              setClaudeModel={setClaudeModel}
+              cursorModel={cursorModel}
+              setCursorModel={setCursorModel}
+              codexModel={codexModel}
+              setCodexModel={setCodexModel}
               textareaRef={textareaRef}
-              isTextareaExpanded={isTextareaExpanded}
-              setIsTextareaExpanded={setIsTextareaExpanded}
-              isUserScrolledUp={isUserScrolledUp}
-              chatMessagesCount={chatMessages.length}
-              onScrollToBottom={scrollToBottom}
+              setInput={setInput}
+              onShowAllTasks={onShowAllTasks}
             />
+          ) : (
+            <>
+              <PaginationIndicators
+                isLoadingMoreMessages={isLoadingMoreMessages}
+                hasMoreMessages={hasMoreMessages}
+                totalMessages={totalMessages}
+                sessionMessagesCount={sessionMessages.length}
+                chatMessagesCount={chatMessages.length}
+                visibleMessageCount={visibleMessageCount}
+                onLoadEarlierMessages={loadEarlierMessages}
+              />
+
+              {visibleMessages.map((message, index) => {
+                const prevMessage = index > 0 ? visibleMessages[index - 1] : null;
+
+                return (
+                  <MessageComponent
+                    key={message.id || `msg-${index}`}
+                    message={message as any}
+                    index={index}
+                    prevMessage={prevMessage as any}
+                    createDiff={createDiff}
+                    onFileOpen={handleFileOpenWithImages as any}
+                    onShowSettings={onShowSettings}
+                    onGrantToolPermission={handleGrantToolPermission as any}
+                    autoExpandTools={autoExpandTools as any}
+                    showRawParameters={showRawParameters}
+                    showThinking={showThinking}
+                    selectedProject={selectedProject as any}
+                    provider={provider}
+                    onRegisterImage={registerImagePath as any}
+                    onPreviewImage={setGlobalPreviewImage as any}
+                  />
+                );
+              })}
+            </>
           )}
+
+          {isLoading && <ThinkingIndicator />}
+
+          <div ref={messagesEndRef} />
         </div>
 
-        <ChatInput
-          selectedProject={selectedProject}
-          selectedSession={selectedSession}
-          currentSessionId={currentSessionId}
-          input={input}
-          setInput={setInput}
-          isLoading={isLoading}
-          setIsLoading={setIsLoading}
-          provider={provider}
-          sendMessage={sendMessage}
-          onSessionActive={onSessionActive}
-          chatMessages={chatMessages}
-          setChatMessages={setChatMessages}
-          scrollToBottom={scrollToBottom}
-          cursorModel={cursorModel}
-          codexModel={codexModel}
-          claudeModel={claudeModel}
-          tokenBudget={tokenBudget}
-          permissionMode={permissionMode}
-          setPermissionMode={setPermissionMode}
-          sendByCtrlEnter={sendByCtrlEnter}
-          thinkingMode={thinkingMode}
-          setThinkingMode={setThinkingMode}
-          thinkingModes={thinkingModes}
-          pendingViewSessionRef={pendingViewSessionRef}
-          onInputFocusChange={onInputFocusChange}
-          safeLocalStorage={safeLocalStorage}
-          isTextareaExpanded={isTextareaExpanded}
-          setIsTextareaExpanded={setIsTextareaExpanded}
-        />
-      </div>
-    </div>
+        {/* Input Area - Fixed Bottom */}
+        <div
+          className={`p-2 sm:p-4 md:p-4 flex-shrink-0 ${
+            isInputFocused ? 'pb-2 sm:pb-4 md:pb-6' : 'pb-2 sm:pb-4 md:pb-6'
+          }`}
+        >
+          <div className="flex-1">
+            <ClaudeStatus
+              status={claudeStatus}
+              isLoading={isLoading}
+              onAbort={handleAbortSession}
+              provider={provider as any}
+              showThinking={showThinking}
+              isFocused={isFocused}
+            >
+              <StatusBarControls
+                provider={provider}
+                permissionMode={permissionMode}
+                onModeSwitch={handleModeSwitch}
+                thinkingMode={thinkingMode}
+                onThinkingModeChange={setThinkingMode as any}
+                tokenBudget={tokenBudget}
+                showCommandMenu={showCommandMenu}
+                onToggleCommandMenu={() => {
+                  const isOpening = !showCommandMenu;
+                  setShowCommandMenu(isOpening);
+                  setCommandQuery('');
+                  setSelectedCommandIndex(-1);
+                  if (isOpening) {
+                    setFilteredCommands(slashCommands);
+                  }
+                  if (textareaRef.current) {
+                    textareaRef.current.focus();
+                  }
+                }}
+                slashCommands={slashCommands}
+                variant="dark"
+              />
+            </ClaudeStatus>
+            {/* End Session button - shows when session exists but not loading (stuck state) */}
+            {!isLoading && (currentSessionId || selectedSession?.id) && chatMessages.length > 0 && (
+              <IdleSessionBar
+                currentSessionId={currentSessionId}
+                selectedSession={selectedSession as any}
+                provider={provider}
+                permissionMode={permissionMode}
+                onModeSwitch={handleModeSwitch}
+                thinkingMode={thinkingMode}
+                onThinkingModeChange={setThinkingMode as any}
+                tokenBudget={tokenBudget}
+                showCommandMenu={showCommandMenu}
+                onToggleCommandMenu={() => {
+                  const isOpening = !showCommandMenu;
+                  setShowCommandMenu(isOpening);
+                  setCommandQuery('');
+                  setSelectedCommandIndex(-1);
+                  if (isOpening) {
+                    setFilteredCommands(slashCommands);
+                  }
+                  if (textareaRef.current) {
+                    textareaRef.current.focus();
+                  }
+                }}
+                slashCommands={slashCommands}
+                onEndSession={handleEndSession}
+              />
+            )}
+          </div>
+          {/* Permission Mode Selector with scroll to bottom button - Above input, clickable for mobile */}
+          <div ref={inputContainerRef} className="max-w-4xl mx-auto mb-3">
+            <PermissionBanner
+              pendingPermissionRequests={pendingPermissionRequests}
+              currentSessionId={currentSessionId}
+              selectedSession={selectedSession as any}
+              isLoading={isLoading}
+              pendingViewSessionRef={pendingViewSessionRef as any}
+              handlePermissionDecision={handlePermissionDecision}
+              provider={provider}
+            />
 
-    {/* Global image preview modal - unified style with ImageViewer */}
-    <ImagePreviewModal
-      image={globalPreviewImage}
-      onClose={() => setGlobalPreviewImage(null)}
-    />
+            {/* Mode selector row - hidden when loading or session is idle (controls shown in status bar) */}
+            {!isLoading &&
+              !((currentSessionId || selectedSession?.id) && chatMessages.length > 0) && (
+                <ModeControlsRow
+                  provider={provider}
+                  permissionMode={permissionMode}
+                  onModeSwitch={handleModeSwitch}
+                  thinkingMode={thinkingMode}
+                  onThinkingModeChange={setThinkingMode as any}
+                  tokenBudget={tokenBudget}
+                  showCommandMenu={showCommandMenu}
+                  onToggleCommandMenu={() => {
+                    const isOpening = !showCommandMenu;
+                    setShowCommandMenu(isOpening);
+                    setCommandQuery('');
+                    setSelectedCommandIndex(-1);
+                    if (isOpening) {
+                      setFilteredCommands(slashCommands);
+                    }
+                    if (textareaRef.current) {
+                      textareaRef.current.focus();
+                    }
+                  }}
+                  slashCommands={slashCommands}
+                  input={input}
+                  onClearInput={(e: React.MouseEvent) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setInput('');
+                    if (textareaRef.current) {
+                      textareaRef.current.style.height = 'auto';
+                      textareaRef.current.focus();
+                    }
+                    setIsTextareaExpanded(false);
+                  }}
+                  textareaRef={textareaRef}
+                  isTextareaExpanded={isTextareaExpanded}
+                  setIsTextareaExpanded={setIsTextareaExpanded}
+                  isUserScrolledUp={isUserScrolledUp}
+                  chatMessagesCount={chatMessages.length}
+                  onScrollToBottom={scrollToBottom}
+                />
+              )}
+          </div>
+
+          <ChatInput
+            selectedProject={selectedProject as any}
+            selectedSession={selectedSession as any}
+            currentSessionId={currentSessionId}
+            input={input}
+            setInput={setInput}
+            isLoading={isLoading}
+            setIsLoading={setIsLoading}
+            provider={provider}
+            sendMessage={sendMessage}
+            onSessionActive={onSessionActive}
+            chatMessages={chatMessages as any}
+            setChatMessages={setChatMessages as any}
+            scrollToBottom={scrollToBottom}
+            cursorModel={cursorModel}
+            codexModel={codexModel}
+            claudeModel={claudeModel}
+            tokenBudget={tokenBudget}
+            permissionMode={permissionMode}
+            setPermissionMode={setPermissionMode}
+            sendByCtrlEnter={sendByCtrlEnter}
+            thinkingMode={thinkingMode}
+            setThinkingMode={setThinkingMode}
+            thinkingModes={thinkingModes}
+            pendingViewSessionRef={pendingViewSessionRef as any}
+            onInputFocusChange={onInputFocusChange}
+            safeLocalStorage={safeLocalStorage}
+            isTextareaExpanded={isTextareaExpanded}
+            setIsTextareaExpanded={setIsTextareaExpanded}
+          />
+        </div>
+      </div>
+
+      {/* Global image preview modal - unified style with ImageViewer */}
+      <ImagePreviewModal image={globalPreviewImage} onClose={() => setGlobalPreviewImage(null)} />
     </>
   );
-}
+};
 
 export default React.memo(ChatInterface);

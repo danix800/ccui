@@ -2,23 +2,36 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Search, X, Loader2, FileText, MessageSquare, AlertCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import SearchResultItem from './SearchResultItem';
-import type { Message, Project, Session } from '../types/domain';
+import type { Message, Project, Session } from '../types/components';
 
 interface GlobalSearchProps {
   isOpen?: boolean;
   onClose?: () => void;
 }
 
+interface SearchResult {
+  session_id: string;
+  message_id: string;
+  project_path: string;
+  [key: string]: any;
+}
+
+interface SearchStats {
+  totalMessages: number;
+  totalSessions: number;
+  totalProjects: number;
+}
+
 const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose }) => {
   const [query, setQuery] = useState<string>('');
-  const [results, setResults] = useState<any[]>([]);
+  const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<any | null>(null);
-  const [stats, setStats] = useState<any | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [stats, setStats] = useState<SearchStats | null>(null);
   const [offset, setOffset] = useState<number>(0);
   const [hasMore, setHasMore] = useState<boolean>(false);
-  const searchInputRef = useRef<HTMLDivElement>(null);
-  const searchTimeout = useRef(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navigate = useNavigate();
 
   // Focus input when modal opens
@@ -32,11 +45,11 @@ const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose }) => {
   useEffect(() => {
     if (!isOpen) return;
 
-    const handleEscKeyDown = (e) => {
+    const handleEscKeyDown = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        onClose();
+        onClose?.();
       }
     };
 
@@ -59,8 +72,8 @@ const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose }) => {
     try {
       const response = await fetch('/api/search/stats', {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('auth-token')}`
-        }
+          Authorization: `Bearer ${localStorage.getItem('auth-token')}`,
+        },
       });
 
       if (!response.ok) {
@@ -74,7 +87,7 @@ const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose }) => {
     }
   };
 
-  const performSearch = useCallback(async (searchQuery, searchOffset = 0) => {
+  const performSearch = useCallback(async (searchQuery: string, searchOffset: number = 0) => {
     if (!searchQuery.trim()) {
       setResults([]);
       setHasMore(false);
@@ -87,8 +100,8 @@ const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose }) => {
     try {
       const params = new URLSearchParams({
         q: searchQuery,
-        limit: 20,
-        offset: searchOffset
+        limit: '20',
+        offset: String(searchOffset),
       });
 
       const token = localStorage.getItem('auth-token');
@@ -98,13 +111,15 @@ const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose }) => {
 
       const response = await fetch(`/api/search?${params}`, {
         headers: {
-          'Authorization': `Bearer ${token}`
-        }
+          Authorization: `Bearer ${token}`,
+        },
       });
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || errorData.error || `Search failed (${response.status})`);
+        throw new Error(
+          errorData.message || errorData.error || `Search failed (${response.status})`
+        );
       }
 
       const data = await response.json();
@@ -112,14 +127,14 @@ const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose }) => {
       if (searchOffset === 0) {
         setResults(data.results);
       } else {
-        setResults(prev => [...prev, ...data.results]);
+        setResults((prev) => [...prev, ...data.results]);
       }
 
       setHasMore(data.results.length === data.limit && data.total > searchOffset + data.limit);
       setOffset(searchOffset);
-
-    } catch (err) {
-      setError(err.message);
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : 'Search failed';
+      setError(errorMessage);
       if (searchOffset === 0) {
         setResults([]);
       }
@@ -151,16 +166,18 @@ const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose }) => {
     }
   };
 
-  const handleResultClick = (result) => {
+  const handleResultClick = (result: SearchResult): void => {
     // Navigate to the session
     const projectPath = result.project_path;
     const sessionId = result.session_id;
 
     // Close the search modal
-    onClose();
+    onClose?.();
 
     // Navigate to the project/session
-    navigate(`/?project=${encodeURIComponent(projectPath)}&session=${encodeURIComponent(sessionId)}`);
+    navigate(
+      `/?project=${encodeURIComponent(projectPath)}&session=${encodeURIComponent(sessionId)}`
+    );
   };
 
   if (!isOpen) return null;
@@ -172,7 +189,7 @@ const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose }) => {
     >
       <div
         className="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-3xl max-h-[80vh] flex flex-col"
-        onClick={e => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
       >
         {/* Search Header */}
         <div className="p-4 border-b border-gray-200 dark:border-gray-700">
@@ -200,11 +217,9 @@ const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose }) => {
           {/* Stats */}
           {stats && (
             <div className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-              {stats.totalMessages === 0 ? (
-                'No messages indexed yet. Indexing is in progress...'
-              ) : (
-                `Searching ${stats.totalMessages.toLocaleString()} messages across ${stats.totalSessions} sessions in ${stats.totalProjects} projects`
-              )}
+              {stats.totalMessages === 0
+                ? 'No messages indexed yet. Indexing is in progress...'
+                : `Searching ${stats.totalMessages.toLocaleString()} messages across ${stats.totalSessions} sessions in ${stats.totalProjects} projects`}
             </div>
           )}
         </div>

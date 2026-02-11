@@ -3,9 +3,16 @@ import CursorLogo from '../../../components/CursorLogo';
 import CodexLogo from '../../../components/CodexLogo';
 import { useTranslation } from 'react-i18next';
 
+interface AuthStatus {
+  authenticated: boolean;
+  email?: string | null;
+  loading: boolean;
+  error?: string | null;
+}
+
 interface AgentListItemProps {
   agentId?: string;
-  authStatus?: any[];
+  authStatus?: AuthStatus;
   isMobile?: boolean;
   isSelected?: boolean;
   onClick?: () => void;
@@ -50,7 +57,13 @@ const colorClasses = {
   },
 };
 
-const AgentListItem: React.FC<AgentListItemProps> = ({  agentId, authStatus, isSelected, onClick, isMobile = false  })  => {
+const AgentListItem: React.FC<AgentListItemProps> = ({
+  agentId,
+  authStatus,
+  isSelected,
+  onClick,
+  isMobile = false,
+}) => {
   const { t } = useTranslation('settings');
   const config = agentConfig[agentId];
   const colors = colorClasses[config.color];
@@ -111,6 +124,6 @@ const AgentListItem: React.FC<AgentListItemProps> = ({  agentId, authStatus, isS
       </div>
     </button>
   );
-}
+};
 
 export default AgentListItem;

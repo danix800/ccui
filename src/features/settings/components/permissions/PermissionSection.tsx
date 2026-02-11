@@ -7,17 +7,17 @@ import type { Message, Permission } from '../../../../types/domain';
 
 interface PermissionSectionProps {
   // 'allowed' or 'blocked'
-  items?: any[];
-  itemType?: any;
-  newItem?: any;
-  onAdd?: () => void;
-  onRemove?: () => void;
-  quickAddItems?: any[];
-  setNewItem?: any;
-  type?: any;
+  items?: string[];
+  itemType?: string;
+  newItem?: string;
+  onAdd?: (item: string) => void;
+  onRemove?: (item: string) => void;
+  quickAddItems?: readonly string[];
+  setNewItem?: (item: string) => void;
+  type?: string;
 }
 
-export const PermissionSection: React.FC<PermissionSectionProps> = ({ 
+export const PermissionSection: React.FC<PermissionSectionProps> = ({
   type = 'allowed', // 'allowed' or 'blocked'
   items,
   onAdd,
@@ -25,8 +25,8 @@ export const PermissionSection: React.FC<PermissionSectionProps> = ({
   newItem,
   setNewItem,
   quickAddItems = [],
-  itemType = 'tools' // 'tools' or 'commands'
- }) => {
+  itemType = 'tools', // 'tools' or 'commands'
+}) => {
   const { t } = useTranslation('settings');
 
   const isAllowed = type === 'allowed';
@@ -34,48 +34,50 @@ export const PermissionSection: React.FC<PermissionSectionProps> = ({
   const Icon = isAllowed ? Shield : AlertTriangle;
   const listColor = isAllowed ? 'green' : 'red';
 
-  const titleKey = itemType === 'commands'
-    ? `permissions.${isAllowed ? 'allowedCommands' : 'blockedCommands'}.title`
-    : `permissions.${isAllowed ? 'allowedTools' : 'blockedTools'}.title`;
+  const titleKey =
+    itemType === 'commands'
+      ? `permissions.${isAllowed ? 'allowedCommands' : 'blockedCommands'}.title`
+      : `permissions.${isAllowed ? 'allowedTools' : 'blockedTools'}.title`;
 
-  const descriptionKey = itemType === 'commands'
-    ? `permissions.${isAllowed ? 'allowedCommands' : 'blockedCommands'}.description`
-    : `permissions.${isAllowed ? 'allowedTools' : 'blockedTools'}.description`;
+  const descriptionKey =
+    itemType === 'commands'
+      ? `permissions.${isAllowed ? 'allowedCommands' : 'blockedCommands'}.description`
+      : `permissions.${isAllowed ? 'allowedTools' : 'blockedTools'}.description`;
 
-  const placeholderKey = itemType === 'commands'
-    ? `permissions.${isAllowed ? 'allowedCommands' : 'blockedCommands'}.placeholder`
-    : `permissions.${isAllowed ? 'allowedTools' : 'blockedTools'}.placeholder`;
+  const placeholderKey =
+    itemType === 'commands'
+      ? `permissions.${isAllowed ? 'allowedCommands' : 'blockedCommands'}.placeholder`
+      : `permissions.${isAllowed ? 'allowedTools' : 'blockedTools'}.placeholder`;
 
-  const emptyKey = itemType === 'commands'
-    ? `permissions.${isAllowed ? 'allowedCommands' : 'blockedCommands'}.empty`
-    : `permissions.${isAllowed ? 'allowedTools' : 'blockedTools'}.empty`;
+  const emptyKey =
+    itemType === 'commands'
+      ? `permissions.${isAllowed ? 'allowedCommands' : 'blockedCommands'}.empty`
+      : `permissions.${isAllowed ? 'allowedTools' : 'blockedTools'}.empty`;
 
   const handleAdd = async (): Promise<void> => {
-    onAdd(newItem);
+    if (newItem) {
+      onAdd?.(newItem);
+    }
   };
 
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
         <Icon className={`w-5 h-5 ${iconColor}`} />
-        <h3 className="text-lg font-medium text-foreground">
-          {t(titleKey)}
-        </h3>
+        <h3 className="text-lg font-medium text-foreground">{t(titleKey)}</h3>
       </div>
-      <p className="text-sm text-muted-foreground">
-        {t(descriptionKey)}
-      </p>
+      <p className="text-sm text-muted-foreground">{t(descriptionKey)}</p>
 
       <ToolInputSection
         value={newItem}
-        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewItem(e.target.value)}
+        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewItem?.(e.target.value)}
         onAdd={handleAdd}
         placeholder={t(placeholderKey)}
         disabled={!newItem}
         type={itemType}
       />
 
-      {isAllowed && quickAddItems.length > 0 && (
+      {isAllowed && quickAddItems && quickAddItems.length > 0 && (
         <QuickAddButtons
           items={quickAddItems}
           onAdd={onAdd}
@@ -93,4 +95,4 @@ export const PermissionSection: React.FC<PermissionSectionProps> = ({
       />
     </div>
   );
-}
+};

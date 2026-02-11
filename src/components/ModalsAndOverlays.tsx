@@ -8,7 +8,7 @@ import ImageViewer from './ImageViewer';
 import TaskDetail from '../features/taskmaster/components/TaskDetail';
 import PRDEditor from '../features/taskmaster/components/PRDEditor';
 import FloatingTerminal from './FloatingTerminal';
-import type { Project, Session, Task } from '../types/domain';
+import type { Project, Session, Task } from '../types/components';
 
 interface ModalsAndOverlaysProps {
   // Editor state
@@ -45,7 +45,7 @@ interface ModalsAndOverlaysProps {
   showTaskDetail?: boolean;
 }
 
-const ModalsAndOverlays: React.FC<ModalsAndOverlaysProps> = ({ 
+const ModalsAndOverlays: React.FC<ModalsAndOverlaysProps> = ({
   // Editor state
   editingFile,
   editingImage,
@@ -80,8 +80,8 @@ const ModalsAndOverlays: React.FC<ModalsAndOverlaysProps> = ({
   // Other props
   selectedProject,
   selectedSession,
-  isMobile
- }) => {
+  isMobile,
+}) => {
   return (
     <>
       {/* Code Editor Right Sidebar - Desktop only, Mobile uses modal */}
@@ -128,12 +128,12 @@ const ModalsAndOverlays: React.FC<ModalsAndOverlaysProps> = ({
       )}
 
       {/* Image Viewer Modal */}
-      {editingImage && (
+      {editingImage && allImages && (
         <ImageViewer
           file={editingImage}
           onClose={handleCloseEditor}
           onNavigate={handleImageNavigate}
-          currentIndex={allImages.findIndex(img => img === editingImage.path)}
+          currentIndex={allImages.findIndex((img) => img === editingImage.path)}
           totalImages={allImages.length}
         />
       )}
@@ -150,7 +150,7 @@ const ModalsAndOverlays: React.FC<ModalsAndOverlaysProps> = ({
       )}
 
       {/* PRD Editor Modal */}
-      {showPRDEditor && (
+      {showPRDEditor && currentProject && (
         <PRDEditor
           project={currentProject}
           projectPath={currentProject?.fullPath || currentProject?.path}
@@ -158,7 +158,7 @@ const ModalsAndOverlays: React.FC<ModalsAndOverlaysProps> = ({
           isNewFile={!selectedPRD?.isExisting}
           file={{
             name: selectedPRD?.name || 'prd.txt',
-            content: selectedPRD?.content || ''
+            content: selectedPRD?.content || '',
           }}
           onSave={handlePRDSave}
         />
@@ -169,7 +169,12 @@ const ModalsAndOverlays: React.FC<ModalsAndOverlaysProps> = ({
         <div className="fixed bottom-4 right-4 z-50 animate-in slide-in-from-bottom-2 duration-300">
           <div className="bg-green-600 text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-3">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M5 13l4 4L19 7"
+              />
             </svg>
             <span className="font-medium">{prdNotification}</span>
           </div>
@@ -189,6 +194,6 @@ const ModalsAndOverlays: React.FC<ModalsAndOverlaysProps> = ({
       )}
     </>
   );
-}
+};
 
 export default ModalsAndOverlays;

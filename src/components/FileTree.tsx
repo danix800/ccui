@@ -8,20 +8,22 @@ import CodeEditor from './CodeEditor';
 import ImageViewer from './ImageViewer';
 import { useFileTreeData, useFileTreeViewMode, useFileSearch } from '../hooks/useFileOperations';
 import { FileTreeRenderers } from './FileTree/FileTreeRenderers';
-import type { Project } from '../types/domain';
+import type { Project } from '../types/components';
 
 interface FileTreeProps {
   selectedProject?: any;
 }
 
-const FileTree: React.FC<FileTreeProps> = ({  selectedProject  }) => {
+const FileTree: React.FC<FileTreeProps> = ({ selectedProject }) => {
   const { t } = useTranslation();
   const [selectedFile, setSelectedFile] = useState<any | null>(null);
   const [selectedImage, setSelectedImage] = useState<any | null>(null);
 
   // Use custom hooks for data management
-  const { files, loading, expandedDirs, setExpandedDirs, toggleDirectory } = useFileTreeData(selectedProject);
-  const { searchQuery, setSearchQuery, filteredFiles, expandMatchingDirectories } = useFileSearch(files);
+  const { files, loading, expandedDirs, setExpandedDirs, toggleDirectory } =
+    useFileTreeData(selectedProject);
+  const { searchQuery, setSearchQuery, filteredFiles, expandMatchingDirectories } =
+    useFileSearch(files);
   const { viewMode, changeViewMode } = useFileTreeViewMode();
 
   // Auto-expand directories when search matches are found
@@ -34,9 +36,7 @@ const FileTree: React.FC<FileTreeProps> = ({  selectedProject  }) => {
   if (loading) {
     return (
       <div className="h-full flex items-center justify-center">
-        <div className="text-gray-500 dark:text-gray-400">
-          {t('fileTree.loading')}
-        </div>
+        <div className="text-gray-500 dark:text-gray-400">{t('fileTree.loading')}</div>
       </div>
     );
   }
@@ -121,9 +121,7 @@ const FileTree: React.FC<FileTreeProps> = ({  selectedProject  }) => {
               <Folder className="w-6 h-6 text-muted-foreground" />
             </div>
             <h4 className="font-medium text-foreground mb-1">{t('fileTree.noFilesFound')}</h4>
-            <p className="text-sm text-muted-foreground">
-              {t('fileTree.checkProjectPath')}
-            </p>
+            <p className="text-sm text-muted-foreground">{t('fileTree.checkProjectPath')}</p>
           </div>
         ) : filteredFiles.length === 0 && searchQuery ? (
           <div className="text-center py-8">
@@ -131,15 +129,41 @@ const FileTree: React.FC<FileTreeProps> = ({  selectedProject  }) => {
               <Search className="w-6 h-6 text-muted-foreground" />
             </div>
             <h4 className="font-medium text-foreground mb-1">{t('fileTree.noMatchesFound')}</h4>
-            <p className="text-sm text-muted-foreground">
-              {t('fileTree.tryDifferentSearch')}
-            </p>
+            <p className="text-sm text-muted-foreground">{t('fileTree.tryDifferentSearch')}</p>
           </div>
         ) : (
           <div className={viewMode === 'detailed' ? '' : 'space-y-1'}>
-            {viewMode === 'simple' && FileTreeRenderers.renderSimple(filteredFiles, 0, selectedProject, expandedDirs, toggleDirectory, setSelectedImage, setSelectedFile)}
-            {viewMode === 'compact' && FileTreeRenderers.renderCompact(filteredFiles, 0, selectedProject, expandedDirs, toggleDirectory, setSelectedImage, setSelectedFile)}
-            {viewMode === 'detailed' && FileTreeRenderers.renderDetailed(filteredFiles, 0, selectedProject, expandedDirs, toggleDirectory, setSelectedImage, setSelectedFile, t)}
+            {viewMode === 'simple' &&
+              FileTreeRenderers.renderSimple(
+                filteredFiles,
+                0,
+                selectedProject,
+                expandedDirs,
+                toggleDirectory,
+                setSelectedImage,
+                setSelectedFile
+              )}
+            {viewMode === 'compact' &&
+              FileTreeRenderers.renderCompact(
+                filteredFiles,
+                0,
+                selectedProject,
+                expandedDirs,
+                toggleDirectory,
+                setSelectedImage,
+                setSelectedFile
+              )}
+            {viewMode === 'detailed' &&
+              FileTreeRenderers.renderDetailed(
+                filteredFiles,
+                0,
+                selectedProject,
+                expandedDirs,
+                toggleDirectory,
+                setSelectedImage,
+                setSelectedFile,
+                t
+              )}
           </div>
         )}
       </ScrollArea>
@@ -154,14 +178,9 @@ const FileTree: React.FC<FileTreeProps> = ({  selectedProject  }) => {
       )}
 
       {/* Image Viewer Modal */}
-      {selectedImage && (
-        <ImageViewer
-          file={selectedImage}
-          onClose={() => setSelectedImage(null)}
-        />
-      )}
+      {selectedImage && <ImageViewer file={selectedImage} onClose={() => setSelectedImage(null)} />}
     </div>
   );
-}
+};
 
 export default FileTree;

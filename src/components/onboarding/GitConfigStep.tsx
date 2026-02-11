@@ -1,6 +1,6 @@
 import React from 'react';
 import { GitBranch, User, Mail } from 'lucide-react';
-import type { User as UserType } from '../types/domain';
+import type { User as UserType } from '../../types/components';
 
 interface GitConfigStepProps {
   gitEmail?: any;
@@ -10,7 +10,13 @@ interface GitConfigStepProps {
   setGitName?: any;
 }
 
-const GitConfigStep: React.FC<GitConfigStepProps> = ({   gitName, setGitName, gitEmail, setGitEmail, isSubmitting   }) => {
+const GitConfigStep: React.FC<GitConfigStepProps> = ({
+  gitName,
+  setGitName,
+  gitEmail,
+  setGitEmail,
+  isSubmitting,
+}) => {
   return (
     <div className="space-y-6">
       <div className="text-center mb-8">
@@ -25,7 +31,10 @@ const GitConfigStep: React.FC<GitConfigStepProps> = ({   gitName, setGitName, gi
 
       <div className="space-y-4">
         <div>
-          <label htmlFor="gitName" className="flex items-center gap-2 text-sm font-medium text-foreground mb-2">
+          <label
+            htmlFor="gitName"
+            className="flex items-center gap-2 text-sm font-medium text-foreground mb-2"
+          >
             <User className="w-4 h-4" />
             Git Name <span className="text-red-500">*</span>
           </label>
@@ -45,7 +54,10 @@ const GitConfigStep: React.FC<GitConfigStepProps> = ({   gitName, setGitName, gi
         </div>
 
         <div>
-          <label htmlFor="gitEmail" className="flex items-center gap-2 text-sm font-medium text-foreground mb-2">
+          <label
+            htmlFor="gitEmail"
+            className="flex items-center gap-2 text-sm font-medium text-foreground mb-2"
+          >
             <Mail className="w-4 h-4" />
             Git Email <span className="text-red-500">*</span>
           </label>

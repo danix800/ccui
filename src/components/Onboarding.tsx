@@ -9,20 +9,23 @@ import ProgressSteps from './onboarding/ProgressSteps';
 import GitConfigStep from './onboarding/GitConfigStep';
 import ConnectAgentsStep from './onboarding/ConnectAgentsStep';
 import NavigationButtons from './onboarding/NavigationButtons';
-import type { Message, Project, Provider } from '../types/domain';
 
 interface OnboardingProps {
   onComplete?: () => void;
 }
 
-const Onboarding: React.FC<OnboardingProps> = ({   onComplete   }) => {
+const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
   const [currentStep, setCurrentStep] = useState<number>(0);
   const [activeLoginProvider, setActiveLoginProvider] = useState<any | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
 
   const isPlatform = import.meta.env.VITE_IS_PLATFORM === 'true';
-  const [selectedProject] = useState({ name: 'default', fullPath: isPlatform ? '/workspace' : '' });
+  const [selectedProject] = useState<{ name: string; fullPath: string; path?: string }>({
+    name: 'default',
+    fullPath: isPlatform ? '/workspace' : '',
+    path: isPlatform ? '/workspace' : '',
+  });
 
   const { user } = useAuth();
 
@@ -33,7 +36,7 @@ const Onboarding: React.FC<OnboardingProps> = ({   onComplete   }) => {
     codexAuthStatus,
     checkClaudeAuthStatus,
     checkCursorAuthStatus,
-    checkCodexAuthStatus
+    checkCodexAuthStatus,
   } = useAuthStatus(activeLoginProvider);
 
   const {
@@ -42,7 +45,7 @@ const Onboarding: React.FC<OnboardingProps> = ({   onComplete   }) => {
     gitEmail,
     setGitEmail,
     saveGitConfig,
-    isValid: isGitConfigValid
+    isValid: isGitConfigValid,
   } = useGitConfig();
 
   // Login handlers
@@ -50,7 +53,7 @@ const Onboarding: React.FC<OnboardingProps> = ({   onComplete   }) => {
   const handleCursorLogin = (): void => setActiveLoginProvider('cursor');
   const handleCodexLogin = (): void => setActiveLoginProvider('codex');
 
-  const handleLoginComplete = (exitCode) => {
+  const handleLoginComplete = (exitCode: number) => {
     if (exitCode === 0) {
       if (activeLoginProvider === 'claude') {
         checkClaudeAuthStatus();
@@ -91,7 +94,7 @@ const Onboarding: React.FC<OnboardingProps> = ({   onComplete   }) => {
 
     try {
       const response = await authenticatedFetch('/api/user/complete-onboarding', {
-        method: 'POST'
+        method: 'POST',
       });
 
       if (!response.ok) {
@@ -102,8 +105,8 @@ const Onboarding: React.FC<OnboardingProps> = ({   onComplete   }) => {
       if (onComplete) {
         onComplete();
       }
-    } catch (err) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to complete onboarding');
     } finally {
       setIsSubmitting(false);
     }
@@ -114,14 +117,14 @@ const Onboarding: React.FC<OnboardingProps> = ({   onComplete   }) => {
       title: 'Git Configuration',
       description: 'Set up your git identity for commits',
       icon: GitBranch,
-      required: true
+      required: true,
     },
     {
       title: 'Connect Agents',
       description: 'Connect your AI coding assistants',
       icon: LogIn,
-      required: false
-    }
+      required: false,
+    },
   ];
 
   const renderStepContent = () => {

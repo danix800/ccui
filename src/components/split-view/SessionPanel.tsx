@@ -2,10 +2,10 @@ import React from 'react';
 import ChatInterface from '../../features/chat/components/ChatInterface';
 import ErrorBoundary from '../ErrorBoundary';
 import PanelHeader from './PanelHeader';
-import type { Message, Project, Session } from '../types/domain';
+import type { Message, Project, Session } from '../../types/components';
 
 interface SessionPanelProps {
-  panel: any;  // Panel state object
+  panel: any; // Panel state object
   panelIndex: number;
   projects: Project[];
   ws: WebSocket | null;
@@ -26,7 +26,7 @@ interface SessionPanelProps {
   onReplaceTemporarySession: (tempId: string, realId: string) => void;
 
   // Navigation and file handling
-  onNavigateToSession: (sessionId: string) => void;
+  onNavigateToSession: (projectId: string, sessionId: string) => void;
   onFileOpen: (filePath: string, diffInfo?: any, imageList?: any) => void;
   onShowSettings: () => void;
 
@@ -47,7 +47,7 @@ interface SessionPanelProps {
  * Note: memo removed because it was causing issues with session selection updates
  * The panel prop changes correctly but memo's shallow comparison was preventing re-renders
  */
-const SessionPanel: React.FC<SessionPanelProps> = ({ 
+const SessionPanel: React.FC<SessionPanelProps> = ({
   panel,
   panelIndex,
   projects,
@@ -72,8 +72,8 @@ const SessionPanel: React.FC<SessionPanelProps> = ({
   autoScrollToBottom,
   sendByCtrlEnter,
   externalMessageUpdate,
-  isFocused
- }) => {
+  isFocused,
+}) => {
   return (
     <div className="flex flex-col min-w-0 h-full bg-white dark:bg-gray-900">
       <PanelHeader
@@ -118,6 +118,6 @@ const SessionPanel: React.FC<SessionPanelProps> = ({
       </div>
     </div>
   );
-}
+};
 
 export default SessionPanel;

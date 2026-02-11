@@ -1,7 +1,7 @@
 import React from 'react';
 import { X, Edit, Save, Copy, CheckCircle, Circle, AlertCircle, Pause, Clock } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import type { Task } from '../types/domain';
+import type { Task } from '../../types/components';
 
 interface TaskHeaderProps {
   editMode?: any;
@@ -14,7 +14,7 @@ interface TaskHeaderProps {
   task?: Task;
 }
 
-const TaskHeader: React.FC<TaskHeaderProps> = ({ 
+const TaskHeader: React.FC<TaskHeaderProps> = ({
   task,
   editMode,
   editedTask,
@@ -22,8 +22,8 @@ const TaskHeader: React.FC<TaskHeaderProps> = ({
   onEdit,
   onSave,
   onCancelEdit,
-  onClose
- }: TaskHeaderProps)  => {
+  onClose,
+}: TaskHeaderProps) => {
   const copyTaskId = () => {
     navigator.clipboard.writeText(task.id.toString());
   };
@@ -31,17 +31,41 @@ const TaskHeader: React.FC<TaskHeaderProps> = ({
   const getStatusConfig = (status) => {
     switch (status) {
       case 'done':
-        return { icon: CheckCircle, color: 'text-green-600 dark:text-green-400', bg: 'bg-green-50 dark:bg-green-950' };
+        return {
+          icon: CheckCircle,
+          color: 'text-green-600 dark:text-green-400',
+          bg: 'bg-green-50 dark:bg-green-950',
+        };
       case 'in-progress':
-        return { icon: Clock, color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-50 dark:bg-blue-950' };
+        return {
+          icon: Clock,
+          color: 'text-blue-600 dark:text-blue-400',
+          bg: 'bg-blue-50 dark:bg-blue-950',
+        };
       case 'review':
-        return { icon: AlertCircle, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-950' };
+        return {
+          icon: AlertCircle,
+          color: 'text-amber-600 dark:text-amber-400',
+          bg: 'bg-amber-50 dark:bg-amber-950',
+        };
       case 'deferred':
-        return { icon: Pause, color: 'text-gray-500 dark:text-gray-400', bg: 'bg-gray-50 dark:bg-gray-800' };
+        return {
+          icon: Pause,
+          color: 'text-gray-500 dark:text-gray-400',
+          bg: 'bg-gray-50 dark:bg-gray-800',
+        };
       case 'cancelled':
-        return { icon: X, color: 'text-red-600 dark:text-red-400', bg: 'bg-red-50 dark:bg-red-950' };
+        return {
+          icon: X,
+          color: 'text-red-600 dark:text-red-400',
+          bg: 'bg-red-50 dark:bg-red-950',
+        };
       default:
-        return { icon: Circle, color: 'text-slate-500 dark:text-slate-400', bg: 'bg-slate-50 dark:bg-slate-800' };
+        return {
+          icon: Circle,
+          color: 'text-slate-500 dark:text-slate-400',
+          bg: 'bg-slate-50 dark:bg-slate-800',
+        };
     }
   };
 
@@ -72,7 +96,9 @@ const TaskHeader: React.FC<TaskHeaderProps> = ({
             <input
               type="text"
               value={editedTask.title || ''}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => onEdit({ ...editedTask, title: e.target.value })}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                onEdit({ ...editedTask, title: e.target.value })
+              }
               className="w-full text-lg font-semibold bg-transparent border-b-2 border-blue-500 focus:outline-none text-gray-900 dark:text-white"
               placeholder="Task title"
             />
@@ -91,9 +117,9 @@ const TaskHeader: React.FC<TaskHeaderProps> = ({
               onClick={onSave}
               disabled={isSaving}
               className="p-2 text-green-600 hover:text-green-700 hover:bg-green-50 dark:hover:bg-green-950 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              title={isSaving ? "Saving..." : "Save changes"}
+              title={isSaving ? 'Saving...' : 'Save changes'}
             >
-              <Save className={cn("w-5 h-5", isSaving && "animate-spin")} />
+              <Save className={cn('w-5 h-5', isSaving && 'animate-spin')} />
             </button>
             <button
               onClick={onCancelEdit}

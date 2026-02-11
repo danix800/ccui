@@ -6,20 +6,20 @@ import type { Project } from '../../../types/domain';
 
 interface AppearanceTabProps {
   codeEditorFontSize?: number;
-  codeEditorLineNumbers?: any[];
-  codeEditorShowMinimap?: any;
-  codeEditorTheme?: any;
-  codeEditorWordWrap?: any;
-  projectSortOrder?: any;
-  setCodeEditorFontSize?: number;
-  setCodeEditorLineNumbers?: any[];
-  setCodeEditorShowMinimap?: any;
-  setCodeEditorTheme?: any;
-  setCodeEditorWordWrap?: any;
-  setProjectSortOrder?: any;
+  codeEditorLineNumbers?: boolean;
+  codeEditorShowMinimap?: boolean;
+  codeEditorTheme?: string;
+  codeEditorWordWrap?: boolean;
+  projectSortOrder?: string;
+  setCodeEditorFontSize?: (size: number) => void;
+  setCodeEditorLineNumbers?: (show: boolean) => void;
+  setCodeEditorShowMinimap?: (show: boolean) => void;
+  setCodeEditorTheme?: (theme: string) => void;
+  setCodeEditorWordWrap?: (wrap: boolean) => void;
+  setProjectSortOrder?: (order: string) => void;
 }
 
-const AppearanceTab: React.FC<AppearanceTabProps> = ({ 
+const AppearanceTab: React.FC<AppearanceTabProps> = ({
   projectSortOrder,
   setProjectSortOrder,
   codeEditorTheme,
@@ -31,8 +31,8 @@ const AppearanceTab: React.FC<AppearanceTabProps> = ({
   codeEditorLineNumbers,
   setCodeEditorLineNumbers,
   codeEditorFontSize,
-  setCodeEditorFontSize
- }) => {
+  setCodeEditorFontSize,
+}) => {
   const { isDarkMode, toggleDarkMode } = useTheme();
   const { t } = useTranslation('settings');
 
@@ -93,7 +93,9 @@ const AppearanceTab: React.FC<AppearanceTabProps> = ({
             </div>
             <select
               value={projectSortOrder}
-              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setProjectSortOrder(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+                setProjectSortOrder(e.target.value)
+              }
               className="text-sm bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500 p-2 w-32"
             >
               <option value="name">{t('appearanceSettings.projectSorting.alphabetical')}</option>
@@ -105,7 +107,9 @@ const AppearanceTab: React.FC<AppearanceTabProps> = ({
 
       {/* Code Editor Settings */}
       <div className="space-y-4">
-        <h3 className="text-lg font-semibold text-foreground">{t('appearanceSettings.codeEditor.title')}</h3>
+        <h3 className="text-lg font-semibold text-foreground">
+          {t('appearanceSettings.codeEditor.title')}
+        </h3>
 
         {/* Editor Theme */}
         <div className="bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
@@ -238,7 +242,9 @@ const AppearanceTab: React.FC<AppearanceTabProps> = ({
             </div>
             <select
               value={codeEditorFontSize}
-              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setCodeEditorFontSize(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+                setCodeEditorFontSize(e.target.value)
+              }
               className="text-sm bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500 p-2 w-24"
             >
               <option value="10">10px</option>
@@ -256,6 +262,6 @@ const AppearanceTab: React.FC<AppearanceTabProps> = ({
       </div>
     </div>
   );
-}
+};
 
 export default AppearanceTab;

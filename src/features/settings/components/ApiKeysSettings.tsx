@@ -9,11 +9,11 @@ import type { ApiKey, Message } from '../../../types/domain';
 
 function ApiKeysSettings() {
   const { t } = useTranslation('settings');
-  const [apiKeys, setApiKeys] = useState<any[]>([]);
+  const [apiKeys, setApiKeys] = useState<ApiKey[]>([]);
   const [githubTokens, setGithubTokens] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [newlyCreatedKey, setNewlyCreatedKey] = useState<any | null>(null);
-  const [copiedKey, setCopiedKey] = useState<any | null>(null);
+  const [newlyCreatedKey, setNewlyCreatedKey] = useState<ApiKey | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | number | null>(null);
 
   useEffect(() => {
     fetchData();
@@ -39,7 +39,7 @@ function ApiKeysSettings() {
     }
   };
 
-  const copyToClipboard = (text, id) => {
+  const copyToClipboard = (text: string, id: string | number) => {
     navigator.clipboard.writeText(text);
     setCopiedKey(id);
     setTimeout(() => setCopiedKey(null), 2000);
@@ -58,16 +58,16 @@ function ApiKeysSettings() {
     lastUsedText: t('apiKeys.list.lastUsed'),
     activeText: t('apiKeys.status.active'),
     inactiveText: t('apiKeys.status.inactive'),
-    getDisplayName: (key) => key.key_name,
-    getDisplayValue: (key) => key.api_key,
-    onKeyCreated: (result) => setNewlyCreatedKey(result.apiKey),
+    getDisplayName: (key: any) => key.key_name,
+    getDisplayValue: (key: any) => key.api_key,
+    onKeyCreated: (result: any) => setNewlyCreatedKey(result.apiKey),
     form: {
       namePlaceholder: t('apiKeys.form.placeholder'),
       submitText: t('apiKeys.form.createButton'),
       cancelText: t('apiKeys.form.cancelButton'),
       loadingText: t('apiKeys.form.creating', { defaultValue: 'Creating...' }),
-      requiresValue: false
-    }
+      requiresValue: false,
+    },
   };
 
   const githubTokenConfig = {
@@ -78,15 +78,15 @@ function ApiKeysSettings() {
     createdText: t('apiKeys.github.added'),
     activeText: t('apiKeys.status.active'),
     inactiveText: t('apiKeys.status.inactive'),
-    getDisplayName: (token) => token.credential_name,
+    getDisplayName: (token: any) => token.credential_name,
     form: {
       namePlaceholder: t('apiKeys.github.form.namePlaceholder'),
       valuePlaceholder: t('apiKeys.github.form.tokenPlaceholder'),
       submitText: t('apiKeys.github.form.addButton'),
       cancelText: t('apiKeys.github.form.cancelButton'),
       loadingText: t('apiKeys.github.form.adding', { defaultValue: 'Adding...' }),
-      requiresValue: true
-    }
+      requiresValue: true,
+    },
   };
 
   return (
@@ -95,9 +95,7 @@ function ApiKeysSettings() {
       {newlyCreatedKey && (
         <div className="p-4 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
           <h4 className="font-semibold text-yellow-500 mb-2">{t('apiKeys.newKey.alertTitle')}</h4>
-          <p className="text-sm text-muted-foreground mb-3">
-            {t('apiKeys.newKey.alertMessage')}
-          </p>
+          <p className="text-sm text-muted-foreground mb-3">{t('apiKeys.newKey.alertMessage')}</p>
           <div className="flex items-center gap-2">
             <code className="flex-1 px-3 py-2 bg-background/50 rounded font-mono text-sm break-all">
               {newlyCreatedKey.apiKey}

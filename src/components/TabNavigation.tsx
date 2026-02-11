@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import Tooltip from './Tooltip';
 import ClaudeLogo from './ClaudeLogo';
 import CursorLogo from './CursorLogo';
-import type { Project, Session, Task } from '../types/domain';
+import type { Project, Session, Task } from '../types/components';
 
 interface TabNavigationProps {
   activeTab?: any;
@@ -23,7 +23,7 @@ interface TabNavigationProps {
   showFloatingTerminal?: boolean;
 }
 
-const TabNavigation: React.FC<TabNavigationProps> = ({ 
+const TabNavigation: React.FC<TabNavigationProps> = ({
   activeTab,
   setActiveTab,
   selectedSession,
@@ -34,8 +34,8 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
   isSplitEnabled,
   onSplitChange,
   isMobile,
-  onMenuClick
- }) => {
+  onMenuClick,
+}) => {
   const { t } = useTranslation();
 
   return (
@@ -51,7 +51,12 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
             className="p-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 touch-manipulation active:scale-95 pwa-menu-button flex-shrink-0"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M4 6h16M4 12h16M4 18h16"
+              />
             </svg>
           </button>
         )}
@@ -69,7 +74,9 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
             {activeTab === 'chat' && selectedSession ? (
               <div className="min-w-0">
                 <h2 className="text-sm sm:text-base font-semibold text-gray-900 dark:text-white whitespace-nowrap overflow-x-auto scrollbar-hide">
-                  {selectedSession.__provider === 'cursor' ? (selectedSession.name || 'Untitled Session') : (selectedSession.summary || 'New Session')}
+                  {selectedSession.__provider === 'cursor'
+                    ? selectedSession.name || 'Untitled Session'
+                    : selectedSession.summary || 'New Session'}
                 </h2>
                 <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
                   {selectedProject.displayName}
@@ -87,10 +94,13 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
             ) : (
               <div className="min-w-0">
                 <h2 className="text-sm sm:text-base font-semibold text-gray-900 dark:text-white">
-                  {activeTab === 'files' ? t('mainContent.projectFiles') :
-                   activeTab === 'git' ? t('tabs.git') :
-                   (activeTab === 'tasks' && shouldShowTasksTab) ? 'TaskMaster' :
-                   'Project'}
+                  {activeTab === 'files'
+                    ? t('mainContent.projectFiles')
+                    : activeTab === 'git'
+                      ? t('tabs.git')
+                      : activeTab === 'tasks' && shouldShowTasksTab
+                        ? 'TaskMaster'
+                        : 'Project'}
                 </h2>
                 <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
                   {selectedProject.displayName}
@@ -114,8 +124,18 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
               }`}
             >
               <span className="flex items-center gap-1 sm:gap-1.5">
-                <svg className="w-3 sm:w-3.5 h-3 sm:h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                <svg
+                  className="w-3 sm:w-3.5 h-3 sm:h-3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+                  />
                 </svg>
                 <span className="hidden md:hidden lg:inline">{t('tabs.chat')}</span>
               </span>
@@ -131,8 +151,18 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
               }`}
             >
               <span className="flex items-center gap-1 sm:gap-1.5">
-                <svg className="w-3 sm:w-3.5 h-3 sm:h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z" />
+                <svg
+                  className="w-3 sm:w-3.5 h-3 sm:h-3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z"
+                  />
                 </svg>
                 <span className="hidden md:hidden lg:inline">{t('tabs.cli')}</span>
               </span>
@@ -148,8 +178,18 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
               }`}
             >
               <span className="flex items-center gap-1 sm:gap-1.5">
-                <svg className="w-3 sm:w-3.5 h-3 sm:h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                <svg
+                  className="w-3 sm:w-3.5 h-3 sm:h-3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                  />
                 </svg>
                 <span className="hidden md:hidden lg:inline">{t('tabs.shell')}</span>
               </span>
@@ -165,8 +205,18 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
               }`}
             >
               <span className="flex items-center gap-1 sm:gap-1.5">
-                <svg className="w-3 sm:w-3.5 h-3 sm:h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-5l-2-2H5a2 2 0 00-2 2z" />
+                <svg
+                  className="w-3 sm:w-3.5 h-3 sm:h-3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-5l-2-2H5a2 2 0 00-2 2z"
+                  />
                 </svg>
                 <span className="hidden md:hidden lg:inline">{t('tabs.files')}</span>
               </span>
@@ -182,8 +232,18 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
               }`}
             >
               <span className="flex items-center gap-1 sm:gap-1.5">
-                <svg className="w-3 sm:w-3.5 h-3 sm:h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                <svg
+                  className="w-3 sm:w-3.5 h-3 sm:h-3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M13 10V3L4 14h7v7l9-11h-7z"
+                  />
                 </svg>
                 <span className="hidden md:hidden lg:inline">{t('tabs.git')}</span>
               </span>
@@ -200,8 +260,18 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
                 }`}
               >
                 <span className="flex items-center gap-1 sm:gap-1.5">
-                  <svg className="w-3 sm:w-3.5 h-3 sm:h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                  <svg
+                    className="w-3 sm:w-3.5 h-3 sm:h-3.5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"
+                    />
                   </svg>
                   <span className="hidden md:hidden lg:inline">{t('tabs.tasks')}</span>
                 </span>
@@ -210,7 +280,14 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
           )}
           {/* Split View Toggle - Only show on large screens */}
           {!isMobile && activeTab === 'chat' && (
-            <Tooltip content={isSplitEnabled ? t('splitView.disable', 'Exit split view') : t('splitView.enable', 'Split view')} position="bottom">
+            <Tooltip
+              content={
+                isSplitEnabled
+                  ? t('splitView.disable', 'Exit split view')
+                  : t('splitView.enable', 'Split view')
+              }
+              position="bottom"
+            >
               <button
                 onClick={() => onSplitChange?.(!isSplitEnabled)}
                 className={`relative px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 ml-2 ${
@@ -221,7 +298,12 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
               >
                 <span className="flex items-center gap-2">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7" />
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7"
+                    />
                   </svg>
                   <span className="hidden sm:inline">{isSplitEnabled ? 'Split' : 'Split'}</span>
                 </span>
@@ -232,6 +314,6 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
       </div>
     </div>
   );
-}
+};
 
 export default TabNavigation;

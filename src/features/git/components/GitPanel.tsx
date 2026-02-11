@@ -12,25 +12,40 @@ import GitRemoteActions from '../../../components/git/GitRemoteActions';
 import GitFileList from '../../../components/git/GitFileList';
 import GitHistoryView from '../../../components/git/GitHistoryView';
 import GitFileSelectionControls from '../../../components/git/GitFileSelectionControls';
-import type { Message, Project } from '../../../types/domain';
+
+interface DiffInfo {
+  old_string: string;
+  new_string: string;
+}
+
+interface ConfirmActionPayload {
+  type: string;
+  file?: string;
+  message: string;
+}
+
+interface Project {
+  name: string;
+  path?: string;
+}
 
 interface GitPanelProps {
   isMobile?: boolean;
-  onFileOpen?: () => void;
-  selectedProject?: any;
+  onFileOpen?: (path: string, diffInfo?: DiffInfo) => void;
+  selectedProject?: Project | null;
 }
 
-const GitPanel: React.FC<GitPanelProps> = ({  selectedProject, isMobile, onFileOpen  }) => {
+const GitPanel: React.FC<GitPanelProps> = ({ selectedProject, isMobile, onFileOpen }) => {
   // Use the extracted git operations hook
-  const gitOps = useGitOperations(selectedProject);
+  const gitOps = useGitOperations(selectedProject ?? null);
 
   // Local state for UI interactions
   const [wrapText, setWrapText] = useState<boolean>(true);
   const [showLegend, setShowLegend] = useState<boolean>(false);
   const [activeView, setActiveView] = useState<string>('changes'); // 'changes' or 'history'
-  const [isCommitAreaCollapsed, setIsCommitAreaCollapsed] = useState<any>(isMobile);
-  const [confirmAction, setConfirmAction] = useState<any | null>(null);
-  const textareaRef = useRef<HTMLDivElement>(null);
+  const [isCommitAreaCollapsed, setIsCommitAreaCollapsed] = useState<boolean>(isMobile ?? false);
+  const [confirmAction, setConfirmAction] = useState<ConfirmActionPayload | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Use extracted hooks
   const gitStatusHook = useGitStatus(selectedProject, gitOps, activeView);
@@ -67,14 +82,14 @@ const GitPanel: React.FC<GitPanelProps> = ({  selectedProject, isMobile, onFileO
   };
 
   // File operations
-  const handleDiscardChanges = async (filePath) => {
+  const handleDiscardChanges = async (filePath: string) => {
     const success = await gitOps.discardChanges(filePath);
     if (success) {
       gitStatusHook.handleFileOperationSuccess(filePath);
     }
   };
 
-  const handleDeleteUntrackedFile = async (filePath) => {
+  const handleDeleteUntrackedFile = async (filePath: string) => {
     const success = await gitOps.deleteUntrackedFile(filePath);
     if (success) {
       gitStatusHook.handleFileOperationSuccess(filePath);
@@ -90,10 +105,10 @@ const GitPanel: React.FC<GitPanelProps> = ({  selectedProject, isMobile, onFileO
     try {
       switch (type) {
         case 'discard':
-          await handleDiscardChanges(file);
+          if (file) await handleDiscardChanges(file);
           break;
         case 'delete':
-          await handleDeleteUntrackedFile(file);
+          if (file) await handleDeleteUntrackedFile(file);
           break;
         case 'commit':
           await gitPanelOps.handleCommit(gitStatusHook.selectedFiles);
@@ -113,8 +128,15 @@ const GitPanel: React.FC<GitPanelProps> = ({  selectedProject, isMobile, onFileO
     }
   };
 
-  const handleFileOpen = (filePath) => {
-    gitOps.handleFileOpen(filePath, onFileOpen);
+  const handleFileOpen = (filePath: string) => {
+    if (onFileOpen) {
+      gitOps.handleFileOpen(filePath, onFileOpen);
+    }
+  };
+
+  // Wrapper function for setting confirm action
+  const handleSetConfirmAction = (action: ConfirmActionPayload) => {
+    setConfirmAction(action);
   };
 
   if (!selectedProject) {
@@ -128,7 +150,9 @@ const GitPanel: React.FC<GitPanelProps> = ({  selectedProject, isMobile, onFileO
   return (
     <div className="h-full flex flex-col bg-background">
       {/* Header */}
-      <div className={`flex items-center justify-between border-b border-gray-200 dark:border-gray-700 ${isMobile ? 'px-3 py-2' : 'px-4 py-3'}`}>
+      <div
+        className={`flex items-center justify-between border-b border-gray-200 dark:border-gray-700 ${isMobile ? 'px-3 py-2' : 'px-4 py-3'}`}
+      >
         <BranchSelector
           ref={gitPanelOps.dropdownRef}
           currentBranch={gitStatusHook.currentBranch}
@@ -136,8 +160,12 @@ const GitPanel: React.FC<GitPanelProps> = ({  selectedProject, isMobile, onFileO
           remoteStatus={gitStatusHook.remoteStatus}
           showDropdown={gitPanelOps.showBranchDropdown}
           isMobile={isMobile}
-          onToggleDropdown={() => gitPanelOps.setShowBranchDropdown(!gitPanelOps.showBranchDropdown)}
-          onSwitchBranch={(branchName) => gitPanelOps.handleSwitchBranch(branchName, gitStatusHook.setCurrentBranch)}
+          onToggleDropdown={() =>
+            gitPanelOps.setShowBranchDropdown(!gitPanelOps.showBranchDropdown)
+          }
+          onSwitchBranch={(branchName) =>
+            gitPanelOps.handleSwitchBranch(branchName, gitStatusHook.setCurrentBranch)
+          }
           onCreateNewBranch={gitPanelOps.openNewBranchModal}
         />
 
@@ -146,7 +174,7 @@ const GitPanel: React.FC<GitPanelProps> = ({  selectedProject, isMobile, onFileO
             remoteStatus={gitStatusHook.remoteStatus}
             currentBranch={gitStatusHook.currentBranch}
             gitOps={gitOps}
-            onConfirmAction={setConfirmAction}
+            onConfirmAction={handleSetConfirmAction}
             isMobile={isMobile}
           />
 
@@ -155,7 +183,9 @@ const GitPanel: React.FC<GitPanelProps> = ({  selectedProject, isMobile, onFileO
             disabled={gitOps.isLoading}
             className={`hover:bg-gray-100 dark:hover:bg-gray-800 rounded ${isMobile ? 'p-1' : 'p-1.5'}`}
           >
-            <RefreshCw className={`${gitOps.isLoading ? 'animate-spin' : ''} ${isMobile ? 'w-3 h-3' : 'w-4 h-4'}`} />
+            <RefreshCw
+              className={`${gitOps.isLoading ? 'animate-spin' : ''} ${isMobile ? 'w-3 h-3' : 'w-4 h-4'}`}
+            />
           </button>
         </div>
       </div>
@@ -166,22 +196,30 @@ const GitPanel: React.FC<GitPanelProps> = ({  selectedProject, isMobile, onFileO
           <GitBranch className="w-20 h-20 mb-6 opacity-30" />
           <h3 className="text-xl font-medium mb-3 text-center">{gitStatusHook.gitStatus.error}</h3>
           {gitStatusHook.gitStatus.details && (
-            <p className="text-sm text-center leading-relaxed mb-6 max-w-md">{gitStatusHook.gitStatus.details}</p>
+            <p className="text-sm text-center leading-relaxed mb-6 max-w-md">
+              {gitStatusHook.gitStatus.details}
+            </p>
           )}
           <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800 max-w-md">
             <p className="text-sm text-blue-700 dark:text-blue-300 text-center">
-              <strong>Tip:</strong> Run <code className="bg-blue-100 dark:bg-blue-900 px-2 py-1 rounded font-mono text-xs">git init</code> in your project directory to initialize git source control.
+              <strong>Tip:</strong> Run{' '}
+              <code className="bg-blue-100 dark:bg-blue-900 px-2 py-1 rounded font-mono text-xs">
+                git init
+              </code>{' '}
+              in your project directory to initialize git source control.
             </p>
           </div>
         </div>
       ) : (
         <>
           {/* Tab Navigation */}
-          <div className={`flex border-b border-gray-200 dark:border-gray-700 transition-all duration-300 ease-in-out ${
-            gitStatusHook.expandedFiles.size === 0
-              ? 'max-h-16 opacity-100 translate-y-0'
-              : 'max-h-0 opacity-0 -translate-y-2 overflow-hidden'
-          }`}>
+          <div
+            className={`flex border-b border-gray-200 dark:border-gray-700 transition-all duration-300 ease-in-out ${
+              gitStatusHook.expandedFiles.size === 0
+                ? 'max-h-16 opacity-100 translate-y-0'
+                : 'max-h-0 opacity-0 -translate-y-2 overflow-hidden'
+            }`}
+          >
             <button
               onClick={() => setActiveView('changes')}
               className={`flex-1 px-4 py-2 text-sm font-medium transition-colors ${
@@ -214,11 +252,13 @@ const GitPanel: React.FC<GitPanelProps> = ({  selectedProject, isMobile, onFileO
           {activeView === 'changes' && (
             <>
               {/* Commit Area */}
-              <div className={`transition-all duration-300 ease-in-out ${
-                gitStatusHook.expandedFiles.size === 0
-                  ? 'max-h-96 opacity-100 translate-y-0'
-                  : 'max-h-0 opacity-0 -translate-y-2 overflow-hidden'
-              }`}>
+              <div
+                className={`transition-all duration-300 ease-in-out ${
+                  gitStatusHook.expandedFiles.size === 0
+                    ? 'max-h-96 opacity-100 translate-y-0'
+                    : 'max-h-0 opacity-0 -translate-y-2 overflow-hidden'
+                }`}
+              >
                 <CommitArea
                   commitMessage={gitPanelOps.commitMessage}
                   selectedFiles={gitStatusHook.selectedFiles}
@@ -228,11 +268,15 @@ const GitPanel: React.FC<GitPanelProps> = ({  selectedProject, isMobile, onFileO
                   isMobile={isMobile}
                   textareaRef={textareaRef}
                   onCommitMessageChange={gitPanelOps.setCommitMessage}
-                  onCommit={() => setConfirmAction({
-                    type: 'commit',
-                    message: `Commit ${gitStatusHook.selectedFiles.size} file${gitStatusHook.selectedFiles.size !== 1 ? 's' : ''} with message: "${gitPanelOps.commitMessage.trim()}"?`
-                  })}
-                  onGenerateMessage={() => gitPanelOps.handleGenerateCommitMessage(gitStatusHook.selectedFiles)}
+                  onCommit={() =>
+                    setConfirmAction({
+                      type: 'commit',
+                      message: `Commit ${gitStatusHook.selectedFiles.size} file${gitStatusHook.selectedFiles.size !== 1 ? 's' : ''} with message: "${gitPanelOps.commitMessage.trim()}"?`,
+                    })
+                  }
+                  onGenerateMessage={() =>
+                    gitPanelOps.handleGenerateCommitMessage(gitStatusHook.selectedFiles)
+                  }
                   onToggleCollapsed={setIsCommitAreaCollapsed}
                 />
               </div>
@@ -270,7 +314,7 @@ const GitPanel: React.FC<GitPanelProps> = ({  selectedProject, isMobile, onFileO
                 onToggleExpanded={gitStatusHook.toggleFileExpanded}
                 onToggleSelected={gitStatusHook.toggleFileSelected}
                 onFileOpen={handleFileOpen}
-                onConfirmAction={setConfirmAction}
+                onConfirmAction={handleSetConfirmAction}
                 onWrapToggle={setWrapText}
                 onCreateInitialCommit={() => gitPanelOps.handleCreateInitialCommit()}
               />
@@ -324,6 +368,6 @@ const GitPanel: React.FC<GitPanelProps> = ({  selectedProject, isMobile, onFileO
       />
     </div>
   );
-}
+};
 
 export default GitPanel;

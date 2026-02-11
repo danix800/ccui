@@ -1,37 +1,51 @@
 import React from 'react';
 
+interface GitStatus {
+  error?: string;
+  modified?: string[];
+  added?: string[];
+  deleted?: string[];
+  untracked?: string[];
+}
+
 interface GitFileSelectionControlsProps {
-  expandedFiles?: any[];
-  gitStatus?: any[];
+  expandedFiles?: Set<string>;
+  gitStatus?: GitStatus | null;
   isMobile?: boolean;
   onDeselectAll?: () => void;
   onSelectAll?: () => void;
-  selectedFiles?: any[];
+  selectedFiles?: Set<string>;
 }
 
-const GitFileSelectionControls: React.FC<GitFileSelectionControlsProps> = ({ 
+const GitFileSelectionControls: React.FC<GitFileSelectionControlsProps> = ({
   gitStatus,
   selectedFiles,
   isMobile,
   expandedFiles,
   onSelectAll,
-  onDeselectAll
- }) => {
+  onDeselectAll,
+}) => {
   if (!gitStatus || gitStatus.error) return null;
 
-  const totalFiles = (gitStatus?.modified?.length || 0) +
-                     (gitStatus?.added?.length || 0) +
-                     (gitStatus?.deleted?.length || 0) +
-                     (gitStatus?.untracked?.length || 0);
+  const totalFiles =
+    (gitStatus?.modified?.length || 0) +
+    (gitStatus?.added?.length || 0) +
+    (gitStatus?.deleted?.length || 0) +
+    (gitStatus?.untracked?.length || 0);
+
+  const expandedSize = expandedFiles?.size ?? 0;
+  const selectedSize = selectedFiles?.size ?? 0;
 
   return (
-    <div className={`border-b border-gray-200 dark:border-gray-700 flex items-center justify-between transition-all duration-300 ease-in-out ${isMobile ? 'px-3 py-1.5' : 'px-4 py-2'} ${
-      expandedFiles.size === 0
-        ? 'max-h-16 opacity-100 translate-y-0'
-        : 'max-h-0 opacity-0 -translate-y-2 overflow-hidden'
-    }`}>
+    <div
+      className={`border-b border-gray-200 dark:border-gray-700 flex items-center justify-between transition-all duration-300 ease-in-out ${isMobile ? 'px-3 py-1.5' : 'px-4 py-2'} ${
+        expandedSize === 0
+          ? 'max-h-16 opacity-100 translate-y-0'
+          : 'max-h-0 opacity-0 -translate-y-2 overflow-hidden'
+      }`}
+    >
       <span className={`text-gray-600 dark:text-gray-400 ${isMobile ? 'text-xs' : 'text-xs'}`}>
-        {selectedFiles.size} of {totalFiles} {isMobile ? '' : 'files'} selected
+        {selectedSize} of {totalFiles} {isMobile ? '' : 'files'} selected
       </span>
       <div className={`flex ${isMobile ? 'gap-1' : 'gap-2'}`}>
         <button
@@ -50,6 +64,6 @@ const GitFileSelectionControls: React.FC<GitFileSelectionControlsProps> = ({
       </div>
     </div>
   );
-}
+};
 
 export default GitFileSelectionControls;

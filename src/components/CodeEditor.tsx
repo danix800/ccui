@@ -1,9 +1,19 @@
 import React, { useState, useRef } from 'react';
-import CodeMirror from '@uiw/react-codemirror';
+import CodeMirror, { ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorView } from '@codemirror/view';
 import { api } from '../utils/api';
 import { useTranslation } from 'react-i18next';
+
+interface FileItem {
+  name: string;
+  path: string;
+  projectName: string;
+  diffInfo?: {
+    oldContent?: string;
+    newContent?: string;
+  };
+}
 
 interface CodeEditorProps {
   file?: FileItem;
@@ -11,11 +21,15 @@ interface CodeEditorProps {
   isSidebar?: boolean;
   onClose?: () => void;
   onToggleExpand?: () => void;
-  projectPath?: any;
+  projectPath?: string;
 }
 
 // Import extracted hooks
-import { useCodeEditorSettings, useCodeEditorExtensions, useCodeEditorToolbar } from '../hooks/useCodeEditor';
+import {
+  useCodeEditorSettings,
+  useCodeEditorExtensions,
+  useCodeEditorToolbar,
+} from '../hooks/useCodeEditor';
 import { useFileContent } from '../hooks/useFileOperations';
 import { useCodeEditorKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 
@@ -25,30 +39,28 @@ import CodeEditorHeader from './CodeEditor/CodeEditorHeader';
 import CodeEditorFooter from './CodeEditor/CodeEditorFooter';
 import CodeEditorStyles from './CodeEditor/CodeEditorStyles';
 
-const CodeEditor: React.FC<CodeEditorProps> = ({  file, onClose, projectPath, isSidebar = false, isExpanded = false, onToggleExpand = null  }) => {
+const CodeEditor: React.FC<CodeEditorProps> = ({
+  file,
+  onClose,
+  projectPath,
+  isSidebar = false,
+  isExpanded = false,
+  onToggleExpand,
+}) => {
   const { t } = useTranslation('codeEditor');
   const [saving, setSaving] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
-  const [showDiff, setShowDiff] = useState<any>(!!file.diffInfo);
-  const editorRef = useRef<HTMLDivElement>(null);
+  const [showDiff, setShowDiff] = useState<boolean>(!!file?.diffInfo);
+  const editorRef = useRef<ReactCodeMirrorRef>(null);
 
   // Use extracted hooks
   const { content, setContent, loading } = useFileContent(file, projectPath);
-  const {
-    isDarkMode,
-    wordWrap,
-    minimapEnabled,
-    showLineNumbers,
-    fontSize
-  } = useCodeEditorSettings();
+  const { isDarkMode, wordWrap, minimapEnabled, showLineNumbers, fontSize } =
+    useCodeEditorSettings();
 
-  const { getLanguageExtension, getMergeExtensions, getWordWrapExtensions } = useCodeEditorExtensions(
-    file,
-    showDiff,
-    minimapEnabled,
-    isDarkMode
-  );
+  const { getLanguageExtension, getMergeExtensions, getWordWrapExtensions } =
+    useCodeEditorExtensions(file, showDiff, minimapEnabled, isDarkMode);
 
   const editorToolbarPanel = useCodeEditorToolbar(
     file,
@@ -61,12 +73,13 @@ const CodeEditor: React.FC<CodeEditorProps> = ({  file, onClose, projectPath, is
   );
 
   const handleSave = async (): Promise<void> => {
+    if (!file) return;
     setSaving(true);
     try {
       console.log('Saving file:', {
         projectName: file.projectName,
         path: file.path,
-        contentLength: content?.length
+        contentLength: content?.length,
       });
 
       const response = await api.saveFile(file.projectName, file.path, content);
@@ -74,7 +87,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({  file, onClose, projectPath, is
       console.log('Save response:', {
         status: response.status,
         ok: response.ok,
-        contentType: response.headers.get('content-type')
+        contentType: response.headers.get('content-type'),
       });
 
       if (!response.ok) {
@@ -94,16 +107,17 @@ const CodeEditor: React.FC<CodeEditorProps> = ({  file, onClose, projectPath, is
 
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2000);
-
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Error saving file:', error);
-      alert(`Error saving file: ${error.message}`);
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      alert(`Error saving file: ${errorMessage}`);
     } finally {
       setSaving(false);
     }
   };
 
   const handleDownload = async (): Promise<void> => {
+    if (!file) return;
     const blob = new Blob([content], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -123,82 +137,89 @@ const CodeEditor: React.FC<CodeEditorProps> = ({  file, onClose, projectPath, is
   useCodeEditorKeyboardShortcuts(content, handleSave, onClose);
 
   if (loading) {
-    return (
-      <CodeEditorLoadingSpinner file={file} isSidebar={isSidebar} isDarkMode={isDarkMode} />
-    );
+    return <CodeEditorLoadingSpinner file={file} isSidebar={isSidebar} isDarkMode={isDarkMode} />;
   }
 
   return (
     <>
       <CodeEditorStyles isDarkMode={isDarkMode} />
-      <div className={isSidebar ?
-        'w-full h-full flex flex-col' :
-        `fixed inset-0 z-40 ${
-          // Mobile: native fullscreen, Desktop: modal with backdrop
-          'md:bg-black/50 md:flex md:items-center md:justify-center md:p-4'
-        } ${isFullscreen ? 'md:p-0' : ''}`}>
-        <div className={isSidebar ?
-          'bg-background flex flex-col w-full h-full' :
-          `bg-background shadow-2xl flex flex-col ${
-          // Mobile: always fullscreen, Desktop: modal sizing
-          'w-full h-full md:rounded-lg md:shadow-2xl' +
-          (isFullscreen ? ' md:w-full md:h-full md:rounded-none' : ' md:w-full md:max-w-6xl md:h-[80vh] md:max-h-[80vh]')
-        }`}>
-
-        {/* Header */}
-        <CodeEditorHeader
-          file={file}
-          handleDownload={handleDownload}
-          handleSave={handleSave}
-          saving={saving}
-          saveSuccess={saveSuccess}
-          isSidebar={isSidebar}
-          isFullscreen={isFullscreen}
-          toggleFullscreen={toggleFullscreen}
-          onClose={onClose}
-        />
-
-        {/* Editor */}
-        <div className="flex-1 overflow-hidden">
-          <CodeMirror
-            ref={editorRef}
-            value={content}
-            onChange={setContent}
-            extensions={[
-              ...getLanguageExtension(file.name),
-              // Always show the toolbar
-              ...editorToolbarPanel,
-              // Only show diff-related extensions when diff is enabled
-              ...getMergeExtensions(),
-              ...getWordWrapExtensions(wordWrap)
-            ]}
-            theme={isDarkMode ? oneDark : undefined}
-            height="100%"
-            style={{
-              fontSize: `${fontSize}px`,
-              height: '100%',
-            }}
-            basicSetup={{
-              lineNumbers: showLineNumbers,
-              foldGutter: true,
-              dropCursor: false,
-              allowMultipleSelections: false,
-              indentOnInput: true,
-              bracketMatching: true,
-              closeBrackets: true,
-              autocompletion: true,
-              highlightSelectionMatches: true,
-              searchKeymap: true,
-            }}
+      <div
+        className={
+          isSidebar
+            ? 'w-full h-full flex flex-col'
+            : `fixed inset-0 z-40 ${
+                // Mobile: native fullscreen, Desktop: modal with backdrop
+                'md:bg-black/50 md:flex md:items-center md:justify-center md:p-4'
+              } ${isFullscreen ? 'md:p-0' : ''}`
+        }
+      >
+        <div
+          className={
+            isSidebar
+              ? 'bg-background flex flex-col w-full h-full'
+              : `bg-background shadow-2xl flex flex-col ${
+                  // Mobile: always fullscreen, Desktop: modal sizing
+                  'w-full h-full md:rounded-lg md:shadow-2xl' +
+                  (isFullscreen
+                    ? ' md:w-full md:h-full md:rounded-none'
+                    : ' md:w-full md:max-w-6xl md:h-[80vh] md:max-h-[80vh]')
+                }`
+          }
+        >
+          {/* Header */}
+          <CodeEditorHeader
+            file={file}
+            handleDownload={handleDownload}
+            handleSave={handleSave}
+            saving={saving}
+            saveSuccess={saveSuccess}
+            isSidebar={isSidebar}
+            isFullscreen={isFullscreen}
+            toggleFullscreen={toggleFullscreen}
+            onClose={onClose}
           />
-        </div>
 
-        {/* Footer */}
-        <CodeEditorFooter content={content} />
+          {/* Editor */}
+          <div className="flex-1 overflow-hidden">
+            <CodeMirror
+              ref={editorRef}
+              value={content}
+              onChange={setContent}
+              extensions={[
+                ...getLanguageExtension(file?.name ?? ''),
+                // Always show the toolbar
+                ...editorToolbarPanel,
+                // Only show diff-related extensions when diff is enabled
+                ...getMergeExtensions(),
+                ...getWordWrapExtensions(wordWrap),
+              ]}
+              theme={isDarkMode ? oneDark : undefined}
+              height="100%"
+              style={{
+                fontSize: `${fontSize}px`,
+                height: '100%',
+              }}
+              basicSetup={{
+                lineNumbers: showLineNumbers,
+                foldGutter: true,
+                dropCursor: false,
+                allowMultipleSelections: false,
+                indentOnInput: true,
+                bracketMatching: true,
+                closeBrackets: true,
+                autocompletion: true,
+                highlightSelectionMatches: true,
+                searchKeymap: true,
+              }}
+            />
+          </div>
+
+          {/* Footer */}
+          <CodeEditorFooter content={content} />
+        </div>
       </div>
-    </div>
     </>
   );
-}
+};
 
 export default CodeEditor;

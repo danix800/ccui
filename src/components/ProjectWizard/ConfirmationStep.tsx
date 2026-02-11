@@ -13,7 +13,7 @@ interface ConfirmationStepProps {
   workspaceType?: any;
 }
 
-const ConfirmationStep: React.FC<ConfirmationStepProps> = ({  
+const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
   workspaceType,
   workspacePath,
   githubUrl,
@@ -22,8 +22,8 @@ const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
   newGithubToken,
   availableTokens,
   isCreating,
-  cloneProgress
-  }) => {
+  cloneProgress,
+}) => {
   const { t } = useTranslation();
 
   return (
@@ -34,13 +34,19 @@ const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
         </h4>
         <div className="space-y-2">
           <div className="flex justify-between text-sm">
-            <span className="text-gray-600 dark:text-gray-400">{t('projectWizard.step3.workspaceType')}</span>
+            <span className="text-gray-600 dark:text-gray-400">
+              {t('projectWizard.step3.workspaceType')}
+            </span>
             <span className="font-medium text-gray-900 dark:text-white">
-              {workspaceType === 'existing' ? t('projectWizard.step3.existingWorkspace') : t('projectWizard.step3.newWorkspace')}
+              {workspaceType === 'existing'
+                ? t('projectWizard.step3.existingWorkspace')
+                : t('projectWizard.step3.newWorkspace')}
             </span>
           </div>
           <div className="flex justify-between text-sm">
-            <span className="text-gray-600 dark:text-gray-400">{t('projectWizard.step3.path')}</span>
+            <span className="text-gray-600 dark:text-gray-400">
+              {t('projectWizard.step3.path')}
+            </span>
             <span className="font-mono text-xs text-gray-900 dark:text-white break-all">
               {workspacePath}
             </span>
@@ -48,21 +54,25 @@ const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
           {workspaceType === 'new' && githubUrl && (
             <>
               <div className="flex justify-between text-sm">
-                <span className="text-gray-600 dark:text-gray-400">{t('projectWizard.step3.cloneFrom')}</span>
+                <span className="text-gray-600 dark:text-gray-400">
+                  {t('projectWizard.step3.cloneFrom')}
+                </span>
                 <span className="font-mono text-xs text-gray-900 dark:text-white break-all">
                   {githubUrl}
                 </span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-gray-600 dark:text-gray-400">{t('projectWizard.step3.authentication')}</span>
+                <span className="text-gray-600 dark:text-gray-400">
+                  {t('projectWizard.step3.authentication')}
+                </span>
                 <span className="text-xs text-gray-900 dark:text-white">
                   {tokenMode === 'stored' && selectedGithubToken
-                    ? `${t('projectWizard.step3.usingStoredToken')} ${availableTokens.find(t => t.id.toString() === selectedGithubToken)?.credential_name || 'Unknown'}`
+                    ? `${t('projectWizard.step3.usingStoredToken')} ${availableTokens?.find((t) => t.id.toString() === selectedGithubToken)?.credential_name || 'Unknown'}`
                     : tokenMode === 'new' && newGithubToken
-                    ? t('projectWizard.step3.usingProvidedToken')
-                    : (githubUrl.startsWith('git@') || githubUrl.startsWith('ssh://'))
-                    ? t('projectWizard.step3.sshKey', 'SSH Key')
-                    : t('projectWizard.step3.noAuthentication')}
+                      ? t('projectWizard.step3.usingProvidedToken')
+                      : githubUrl.startsWith('git@') || githubUrl.startsWith('ssh://')
+                        ? t('projectWizard.step3.sshKey', 'SSH Key')
+                        : t('projectWizard.step3.noAuthentication')}
                 </span>
               </div>
             </>
@@ -73,7 +83,9 @@ const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
       <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 border border-blue-200 dark:border-blue-800">
         {isCreating && cloneProgress ? (
           <div className="space-y-2">
-            <p className="text-sm font-medium text-blue-800 dark:text-blue-200">{t('projectWizard.step3.cloningRepository', 'Cloning repository...')}</p>
+            <p className="text-sm font-medium text-blue-800 dark:text-blue-200">
+              {t('projectWizard.step3.cloningRepository', 'Cloning repository...')}
+            </p>
             <code className="block text-xs font-mono text-blue-700 dark:text-blue-300 whitespace-pre-wrap break-all">
               {cloneProgress}
             </code>
@@ -83,8 +95,8 @@ const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
             {workspaceType === 'existing'
               ? t('projectWizard.step3.existingInfo')
               : githubUrl
-              ? t('projectWizard.step3.newWithClone')
-              : t('projectWizard.step3.newEmpty')}
+                ? t('projectWizard.step3.newWithClone')
+                : t('projectWizard.step3.newEmpty')}
           </p>
         )}
       </div>

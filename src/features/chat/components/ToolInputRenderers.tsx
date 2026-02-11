@@ -1,24 +1,41 @@
 import React from 'react';
 import CopyButton from '../../../components/shared/CopyButton';
 import TodoList from '../../../components/TodoList';
-import { ToolInputCard, FileDisplayCard, DiffDisplay, ToolSummary, FileButton } from './ToolInputCard';
+import {
+  ToolInputCard,
+  FileDisplayCard,
+  DiffDisplay,
+  ToolSummary,
+  FileButton,
+} from './ToolInputCard';
 import { RawParameterDisplay, MarkdownDisplay } from './ParameterDisplay';
 import { createEditFileHandler, createWriteFileHandler, parseToolInput } from './FileHandlerUtils';
-import type { Message, Project } from '../../../types/domain';
+import type { Project } from 'types/domain';
+
+/** Chat message with tool input */
+interface ToolMessage {
+  toolInput: string;
+  toolName?: string;
+}
+
+/** Diff line for display */
+interface DiffLine {
+  type: 'add' | 'remove' | 'equal';
+  content: string;
+}
 
 /**
  * Render Edit tool input with diff
- * @param {Object} message - Message object
- * @param {boolean} autoExpandTools - Whether to auto-expand tools
- * @param {Function} onFileOpen - File open callback
- * @param {Object} selectedProject - Selected project object
- * @param {Object} api - API object for making requests
- * @param {Function} createDiff - Create diff function
- * @param {boolean} showRawParameters - Whether to show raw parameters
- * @param {Function} renderRawParameters - Render raw parameters function
- * @returns {JSX.Element} Rendered Edit tool input
  */
-export function renderEditToolInput(message, autoExpandTools, onFileOpen, selectedProject, createDiff, showRawParameters, renderRawParameters) {
+export function renderEditToolInput(
+  message: ToolMessage,
+  autoExpandTools: boolean,
+  onFileOpen: (filePath: string, diffInfo?: { oldString: string; newString: string }) => void,
+  selectedProject: Project | null,
+  createDiff: (oldStr: string, newStr: string) => DiffLine[],
+  showRawParameters: boolean,
+  renderRawParameters?: () => React.ReactNode
+): React.ReactNode {
   const input = parseToolInput(message.toolInput);
   if (!input || !input.file_path || !input.old_string || !input.new_string) {
     return renderGenericToolInput(message, autoExpandTools);
@@ -52,16 +69,16 @@ export function renderEditToolInput(message, autoExpandTools, onFileOpen, select
 
 /**
  * Render Write tool input
- * @param {Object} message - Message object
- * @param {boolean} autoExpandTools - Whether to auto-expand tools
- * @param {Function} onFileOpen - File open callback
- * @param {Object} selectedProject - Selected project object
- * @param {Function} createDiff - Create diff function
- * @param {boolean} showRawParameters - Whether to show raw parameters
- * @param {Function} renderRawParameters - Render raw parameters function
- * @returns {JSX.Element} Rendered Write tool input
  */
-export function renderWriteToolInput(message, autoExpandTools, onFileOpen, selectedProject, createDiff, showRawParameters, renderRawParameters) {
+export function renderWriteToolInput(
+  message: ToolMessage,
+  autoExpandTools: boolean,
+  onFileOpen: (filePath: string, diffInfo?: { content: string }) => void,
+  selectedProject: Project | null,
+  createDiff: (oldStr: string, newStr: string) => DiffLine[],
+  showRawParameters: boolean,
+  renderRawParameters?: () => React.ReactNode
+): React.ReactNode {
   const input = parseToolInput(message.toolInput);
   if (!input || !input.file_path || input.content === undefined) {
     return renderGenericToolInput(message, autoExpandTools);
@@ -74,7 +91,7 @@ export function renderWriteToolInput(message, autoExpandTools, onFileOpen, selec
     <ToolInputCard
       open={autoExpandTools}
       summary={
-        <ToolSummary icon="📄" title="Creating new file:">
+        <ToolSummary icon="file" title="Creating new file:">
           <FileButton filePath={input.file_path} onClick={fileHandler} />
         </ToolSummary>
       }
@@ -95,13 +112,13 @@ export function renderWriteToolInput(message, autoExpandTools, onFileOpen, selec
 
 /**
  * Render TodoWrite input
- * @param {Object} message - Message object
- * @param {boolean} autoExpandTools - Whether to auto-expand tools
- * @param {boolean} showRawParameters - Whether to show raw parameters
- * @param {Function} renderRawParameters - Render raw parameters function
- * @returns {JSX.Element} Rendered TodoWrite input
  */
-export function renderTodoWriteInput(message, autoExpandTools, showRawParameters, renderRawParameters) {
+export function renderTodoWriteInput(
+  message: ToolMessage,
+  autoExpandTools: boolean,
+  showRawParameters: boolean,
+  renderRawParameters?: () => React.ReactNode
+): React.ReactNode {
   const input = parseToolInput(message.toolInput);
   if (!input || !input.todos || !Array.isArray(input.todos)) {
     return renderGenericToolInput(message, autoExpandTools);
@@ -110,7 +127,7 @@ export function renderTodoWriteInput(message, autoExpandTools, showRawParameters
   return (
     <ToolInputCard
       open={autoExpandTools}
-      summary={<ToolSummary icon="✓" title="Updating Todo List" />}
+      summary={<ToolSummary icon="check" title="Updating Todo List" />}
       className="group/todo"
     >
       <TodoList todos={input.todos} />
@@ -122,10 +139,11 @@ export function renderTodoWriteInput(message, autoExpandTools, showRawParameters
 
 /**
  * Render Bash tool input
- * @param {Object} message - Message object
- * @returns {JSX.Element} Rendered Bash tool input
  */
-export function renderBashToolInput(message) {
+export function renderBashToolInput(
+  message: ToolMessage,
+  autoExpandTools: boolean = false
+): React.ReactNode {
   const input = parseToolInput(message.toolInput);
   if (!input || !input.command) {
     return renderGenericToolInput(message, autoExpandTools);
@@ -152,11 +170,11 @@ export function renderBashToolInput(message) {
 
 /**
  * Render Read tool input
- * @param {Object} message - Message object
- * @param {Function} onFileOpen - File open callback
- * @returns {JSX.Element} Rendered Read tool input
  */
-export function renderReadToolInput(message, onFileOpen) {
+export function renderReadToolInput(
+  message: ToolMessage,
+  onFileOpen?: (filePath: string) => void
+): React.ReactNode {
   const input = parseToolInput(message.toolInput);
   if (!input || !input.file_path) {
     return renderGenericToolInput(message, false);
@@ -179,11 +197,11 @@ export function renderReadToolInput(message, onFileOpen) {
 
 /**
  * Render ExitPlanMode input
- * @param {Object} message - Message object
- * @param {boolean} autoExpandTools - Whether to auto-expand tools
- * @returns {JSX.Element} Rendered ExitPlanMode input
  */
-export function renderExitPlanModeInput(message, autoExpandTools) {
+export function renderExitPlanModeInput(
+  message: ToolMessage,
+  autoExpandTools: boolean
+): React.ReactNode {
   const input = parseToolInput(message.toolInput);
   if (!input || !input.plan) {
     return renderGenericToolInput(message, autoExpandTools);
@@ -192,10 +210,15 @@ export function renderExitPlanModeInput(message, autoExpandTools) {
   return (
     <details className="mt-2" open={autoExpandTools}>
       <summary className="text-sm text-blue-700 dark:text-blue-300 cursor-pointer hover:text-blue-800 dark:hover:text-blue-200 flex items-center gap-2">
-        <svg className="w-4 h-4 transition-transform details-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg
+          className="w-4 h-4 transition-transform details-chevron"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
         </svg>
-        📋 View implementation plan
+        View implementation plan
       </summary>
       <div className="mt-3">
         <MarkdownDisplay content={input.plan} />
@@ -206,17 +229,13 @@ export function renderExitPlanModeInput(message, autoExpandTools) {
 
 /**
  * Render generic tool input
- * @param {Object} message - Message object
- * @param {boolean} autoExpandTools - Whether to auto-expand tools
- * @returns {JSX.Element} Rendered generic tool input
  */
-export function renderGenericToolInput(message, autoExpandTools) {
+export function renderGenericToolInput(
+  message: ToolMessage,
+  autoExpandTools: boolean
+): React.ReactNode {
   return (
-    <ToolInputCard
-      open={autoExpandTools}
-      summary="View input parameters"
-      className="group/params"
-    >
+    <ToolInputCard open={autoExpandTools} summary="View input parameters" className="group/params">
       <pre className="text-xs bg-gray-50 dark:bg-gray-800/50 border border-gray-200/60 dark:border-gray-700/60 p-3 rounded-lg whitespace-pre-wrap break-words overflow-hidden text-gray-700 dark:text-gray-300 font-mono">
         {message.toolInput}
       </pre>

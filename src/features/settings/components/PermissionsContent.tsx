@@ -9,30 +9,43 @@ import { HelpSection } from './permissions/HelpSection';
 import type { Permission } from '../../../types/domain';
 
 interface PermissionsContentProps {
-  agent?: any;
-  allowedCommands?: any[];
-  allowedTools?: any[];
-  disallowedCommands?: any[];
-  disallowedTools?: any[];
-  newAllowedCommand?: any;
-  newAllowedTool?: any;
-  newDisallowedCommand?: any;
-  newDisallowedTool?: any;
-  permissionMode?: any;
-  setAllowedCommands?: any[];
-  setAllowedTools?: any[];
-  setDisallowedCommands?: any[];
-  setDisallowedTools?: any[];
-  setNewAllowedCommand?: any;
-  setNewAllowedTool?: any;
-  setNewDisallowedCommand?: any;
-  setNewDisallowedTool?: any;
-  setPermissionMode?: any;
-  setSkipPermissions?: any[];
-  skipPermissions?: any[];
+  agent?: string;
+  allowedCommands?: string[];
+  allowedTools?: string[];
+  disallowedCommands?: string[];
+  disallowedTools?: string[];
+  newAllowedCommand?: string;
+  newAllowedTool?: string;
+  newDisallowedCommand?: string;
+  newDisallowedTool?: string;
+  permissionMode?: string;
+  setAllowedCommands?: (commands: string[]) => void;
+  setAllowedTools?: (tools: string[]) => void;
+  setDisallowedCommands?: (commands: string[]) => void;
+  setDisallowedTools?: (tools: string[]) => void;
+  setNewAllowedCommand?: (command: string) => void;
+  setNewAllowedTool?: (tool: string) => void;
+  setNewDisallowedCommand?: (command: string) => void;
+  setNewDisallowedTool?: (tool: string) => void;
+  setPermissionMode?: (mode: string) => void;
+  setSkipPermissions?: (skip: boolean) => void;
+  skipPermissions?: boolean;
 }
 
 // Claude Permissions
+interface ClaudePermissionsProps {
+  skipPermissions?: boolean;
+  setSkipPermissions?: (skip: boolean) => void;
+  allowedTools?: string[];
+  setAllowedTools?: (tools: string[]) => void;
+  disallowedTools?: string[];
+  setDisallowedTools?: (tools: string[]) => void;
+  newAllowedTool?: string;
+  setNewAllowedTool?: (tool: string) => void;
+  newDisallowedTool?: string;
+  setNewDisallowedTool?: (tool: string) => void;
+}
+
 function ClaudePermissions({
   skipPermissions,
   setSkipPermissions,
@@ -44,12 +57,16 @@ function ClaudePermissions({
   setNewAllowedTool,
   newDisallowedTool,
   setNewDisallowedTool,
-}) {
+}: ClaudePermissionsProps) {
   const { createAddHandler, createRemoveHandler } = usePermissionManagement();
 
   const addAllowedTool = createAddHandler(allowedTools, setAllowedTools, setNewAllowedTool);
   const removeAllowedTool = createRemoveHandler(allowedTools, setAllowedTools);
-  const addDisallowedTool = createAddHandler(disallowedTools, setDisallowedTools, setNewDisallowedTool);
+  const addDisallowedTool = createAddHandler(
+    disallowedTools,
+    setDisallowedTools,
+    setNewDisallowedTool
+  );
   const removeDisallowedTool = createRemoveHandler(disallowedTools, setDisallowedTools);
 
   return (
@@ -87,6 +104,19 @@ function ClaudePermissions({
 }
 
 // Cursor Permissions
+interface CursorPermissionsProps {
+  skipPermissions?: boolean;
+  setSkipPermissions?: (skip: boolean) => void;
+  allowedCommands?: string[];
+  setAllowedCommands?: (commands: string[]) => void;
+  disallowedCommands?: string[];
+  setDisallowedCommands?: (commands: string[]) => void;
+  newAllowedCommand?: string;
+  setNewAllowedCommand?: (command: string) => void;
+  newDisallowedCommand?: string;
+  setNewDisallowedCommand?: (command: string) => void;
+}
+
 function CursorPermissions({
   skipPermissions,
   setSkipPermissions,
@@ -98,12 +128,20 @@ function CursorPermissions({
   setNewAllowedCommand,
   newDisallowedCommand,
   setNewDisallowedCommand,
-}) {
+}: CursorPermissionsProps) {
   const { createAddHandler, createRemoveHandler } = usePermissionManagement();
 
-  const addAllowedCommand = createAddHandler(allowedCommands, setAllowedCommands, setNewAllowedCommand);
+  const addAllowedCommand = createAddHandler(
+    allowedCommands,
+    setAllowedCommands,
+    setNewAllowedCommand
+  );
   const removeAllowedCommand = createRemoveHandler(allowedCommands, setAllowedCommands);
-  const addDisallowedCommand = createAddHandler(disallowedCommands, setDisallowedCommands, setNewDisallowedCommand);
+  const addDisallowedCommand = createAddHandler(
+    disallowedCommands,
+    setDisallowedCommands,
+    setNewDisallowedCommand
+  );
   const removeDisallowedCommand = createRemoveHandler(disallowedCommands, setDisallowedCommands);
 
   return (
@@ -141,7 +179,12 @@ function CursorPermissions({
 }
 
 // Codex Permissions
-function CodexPermissions({ permissionMode, setPermissionMode }) {
+interface CodexPermissionsProps {
+  permissionMode?: string;
+  setPermissionMode?: (mode: string) => void;
+}
+
+function CodexPermissions({ permissionMode, setPermissionMode }: CodexPermissionsProps) {
   const { t } = useTranslation('settings');
 
   return (
@@ -153,9 +196,7 @@ function CodexPermissions({ permissionMode, setPermissionMode }) {
             {t('permissions.codex.permissionMode')}
           </h3>
         </div>
-        <p className="text-sm text-muted-foreground">
-          {t('permissions.codex.description')}
-        </p>
+        <p className="text-sm text-muted-foreground">{t('permissions.codex.description')}</p>
 
         <PermissionModeCard
           mode="default"
@@ -184,10 +225,21 @@ function CodexPermissions({ permissionMode, setPermissionMode }) {
             {t('permissions.codex.technicalDetails')}
           </summary>
           <div className="mt-2 p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg text-xs text-muted-foreground space-y-2">
-            <p><strong>{t('permissions.codex.modes.default.title')}:</strong> {t('permissions.codex.technicalInfo.default')}</p>
-            <p><strong>{t('permissions.codex.modes.acceptEdits.title')}:</strong> {t('permissions.codex.technicalInfo.acceptEdits')}</p>
-            <p><strong>{t('permissions.codex.modes.bypassPermissions.title')}:</strong> {t('permissions.codex.technicalInfo.bypassPermissions')}</p>
-            <p className="text-xs opacity-75">{t('permissions.codex.technicalInfo.overrideNote')}</p>
+            <p>
+              <strong>{t('permissions.codex.modes.default.title')}:</strong>{' '}
+              {t('permissions.codex.technicalInfo.default')}
+            </p>
+            <p>
+              <strong>{t('permissions.codex.modes.acceptEdits.title')}:</strong>{' '}
+              {t('permissions.codex.technicalInfo.acceptEdits')}
+            </p>
+            <p>
+              <strong>{t('permissions.codex.modes.bypassPermissions.title')}:</strong>{' '}
+              {t('permissions.codex.technicalInfo.bypassPermissions')}
+            </p>
+            <p className="text-xs opacity-75">
+              {t('permissions.codex.technicalInfo.overrideNote')}
+            </p>
           </div>
         </details>
       </div>
@@ -196,7 +248,7 @@ function CodexPermissions({ permissionMode, setPermissionMode }) {
 }
 
 // Main component
-const PermissionsContent: React.FC<PermissionsContentProps> = ({  agent, ...props  })  => {
+const PermissionsContent: React.FC<PermissionsContentProps> = ({ agent, ...props }) => {
   if (agent === 'claude') {
     return <ClaudePermissions {...props} />;
   }
@@ -207,6 +259,6 @@ const PermissionsContent: React.FC<PermissionsContentProps> = ({  agent, ...prop
     return <CodexPermissions {...props} />;
   }
   return null;
-}
+};
 
 export default PermissionsContent;

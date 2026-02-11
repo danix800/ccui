@@ -19,7 +19,7 @@ import SplitViewSidebar from './split-view/SplitViewSidebar';
 import { useSplitViewState } from '../hooks/useSplitViewState';
 import { useProjectSessionSync } from '../hooks/useProjects';
 import { usePanelManagement } from '../hooks/usePanelManagement';
-import type { Message, Project, Session, Task } from '../types/domain';
+import type { Message, Project, Session, Task } from '../types/components';
 
 interface SplitSessionViewProps {
   // All available projects
@@ -66,9 +66,9 @@ interface SplitSessionViewProps {
   onSplitChange: (enabled: boolean) => void;
 
   // External selection update props (from sidebar)
-  externalProjectSelect: Project | null;  // Project selected from sidebar
-  externalSessionSelect: Session | null;  // Session selected from sidebar
-  onExternalSelectHandled: () => void;     // Callback to clear the external selection after handling
+  externalProjectSelect: Project | null; // Project selected from sidebar
+  externalSessionSelect: Session | null; // Session selected from sidebar
+  onExternalSelectHandled: () => void; // Callback to clear the external selection after handling
 }
 
 // Minimum panel width in pixels
@@ -76,14 +76,13 @@ const MIN_PANEL_WIDTH = 400;
 // Maximum number of panels allowed
 const MAX_PANELS = 6;
 
-
 /**
  * SplitSessionView - Main container for multi-panel view
  */
 const SplitSessionView: React.FC<SplitSessionViewProps> = ({
-  projects,           // All available projects
+  projects, // All available projects
   selectedProject,
-  selectedSession,    // Primary session (used for first panel by default)
+  selectedSession, // Primary session (used for first panel by default)
   ws,
   sendMessage,
   messages,
@@ -108,10 +107,10 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
   isSplitEnabled = false,
   onSplitChange,
   // External selection update props (from sidebar)
-  externalProjectSelect,   // Project selected from sidebar
-  externalSessionSelect,   // Session selected from sidebar
-  onExternalSelectHandled  // Callback to clear the external selection after handling
- }) => {
+  externalProjectSelect, // Project selected from sidebar
+  externalSessionSelect, // Session selected from sidebar
+  onExternalSelectHandled, // Callback to clear the external selection after handling
+}) => {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -124,7 +123,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
     setGridRows,
     setGridColumns,
     setPanels,
-    setFocusedPanelId
+    setFocusedPanelId,
   } = useSplitViewState(selectedProject, selectedSession, projects, isSplitEnabled);
 
   // Handle external project/session selections from sidebar
@@ -149,7 +148,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
     handleRemoveColumn,
     handleAddRow,
     handleRemoveRow,
-    handleRemovePanel
+    handleRemovePanel,
   } = usePanelManagement(
     gridRows,
     gridColumns,
@@ -275,6 +274,6 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
       </div>
     </div>
   );
-}
+};
 
 export default memo(SplitSessionView);

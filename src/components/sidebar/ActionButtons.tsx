@@ -2,7 +2,7 @@ import React from 'react';
 import { Button } from '../ui/button';
 import { FolderPlus, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { Project } from '../types/domain';
+import type { Project } from '../../types/components';
 
 interface ActionButtonsProps {
   isLoading?: boolean;
@@ -13,14 +13,14 @@ interface ActionButtonsProps {
   setShowNewProject?: any;
 }
 
-const ActionButtons: React.FC<ActionButtonsProps> = ({ 
+const ActionButtons: React.FC<ActionButtonsProps> = ({
   isLoading,
   isMobile,
   onRefresh,
   setShowNewProject,
   isRefreshing,
-  setIsRefreshing
- }) => {
+  setIsRefreshing,
+}) => {
   const { t } = useTranslation('sidebar');
 
   if (isLoading || isMobile) return null;
@@ -53,11 +53,13 @@ const ActionButtons: React.FC<ActionButtonsProps> = ({
           disabled={isRefreshing}
           title={t('tooltips.refresh')}
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''} group-hover:rotate-180 transition-transform duration-300`} />
+          <RefreshCw
+            className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''} group-hover:rotate-180 transition-transform duration-300`}
+          />
         </Button>
       </div>
     </div>
   );
-}
+};
 
 export default ActionButtons;

@@ -5,58 +5,65 @@ import PermissionsContent from './PermissionsContent';
 import McpServersContent from './McpServersContent';
 import type { McpServer, Permission } from '../../../types/domain';
 
-interface AgentsTabProps {
-  // MCP Server props
-  mcpServers?: any[];
-  // Permissions props for Claude
-  skipPermissions?: any[];
-  // Permissions props for Codex
-  codexPermissionMode?: any;
-  // Permissions props for Cursor
-  cursorSkipPermissions?: any[];
-  allowedTools?: any[];
-  claudeAuthStatus?: any[];
-  codexAuthStatus?: any[];
-  codexMcpServers?: any[];
-  cursorAllowedCommands?: any[];
-  cursorAuthStatus?: any[];
-  cursorDisallowedCommands?: any[];
-  cursorMcpServers?: any[];
-  disallowedTools?: any[];
-  handleClaudeLogin?: any;
-  handleCodexLogin?: any;
-  handleCodexMcpDelete?: any;
-  handleCursorLogin?: any;
-  handleMcpDelete?: any;
-  handleMcpTest?: any;
-  handleMcpToolsDiscovery?: any;
-  mcpServerTools?: any[];
-  mcpTestResults?: any[];
-  mcpToolsLoading?: any;
-  newAllowedTool?: any;
-  newCursorCommand?: any;
-  newCursorDisallowedCommand?: any;
-  newDisallowedTool?: any;
-  openCodexMcpForm?: any;
-  openMcpForm?: any;
-  selectedAgent?: any;
-  selectedCategory?: any;
-  setAllowedTools?: any[];
-  setCodexPermissionMode?: any;
-  setCursorAllowedCommands?: any[];
-  setCursorDisallowedCommands?: any[];
-  setCursorSkipPermissions?: any[];
-  setDisallowedTools?: any[];
-  setNewAllowedTool?: any;
-  setNewCursorCommand?: any;
-  setNewCursorDisallowedCommand?: any;
-  setNewDisallowedTool?: any;
-  setSelectedAgent?: any;
-  setSelectedCategory?: any;
-  setSkipPermissions?: any[];
+interface AuthStatus {
+  authenticated: boolean;
+  email?: string | null;
+  loading: boolean;
+  error?: string | null;
 }
 
-const AgentsTab: React.FC<AgentsTabProps> = ({ 
+interface AgentsTabProps {
+  // MCP Server props
+  mcpServers?: McpServer[];
+  // Permissions props for Claude
+  skipPermissions?: boolean;
+  // Permissions props for Codex
+  codexPermissionMode?: string;
+  // Permissions props for Cursor
+  cursorSkipPermissions?: boolean;
+  allowedTools?: string[];
+  claudeAuthStatus?: AuthStatus;
+  codexAuthStatus?: AuthStatus;
+  codexMcpServers?: McpServer[];
+  cursorAllowedCommands?: string[];
+  cursorAuthStatus?: AuthStatus;
+  cursorDisallowedCommands?: string[];
+  cursorMcpServers?: McpServer[];
+  disallowedTools?: string[];
+  handleClaudeLogin?: () => void;
+  handleCodexLogin?: () => void;
+  handleCodexMcpDelete?: (serverName: string) => void;
+  handleCursorLogin?: () => void;
+  handleMcpDelete?: (serverId: string | number, scope: string) => void;
+  handleMcpTest?: (serverId: string | number, scope: string) => void;
+  handleMcpToolsDiscovery?: (serverId: string | number, scope: string) => void;
+  mcpServerTools?: Record<string, any[]>;
+  mcpTestResults?: Record<string, any>;
+  mcpToolsLoading?: Record<string, boolean>;
+  newAllowedTool?: string;
+  newCursorCommand?: string;
+  newCursorDisallowedCommand?: string;
+  newDisallowedTool?: string;
+  openCodexMcpForm?: () => void;
+  openMcpForm?: () => void;
+  selectedAgent?: string;
+  selectedCategory?: string;
+  setAllowedTools?: (tools: string[]) => void;
+  setCodexPermissionMode?: (mode: string) => void;
+  setCursorAllowedCommands?: (commands: string[]) => void;
+  setCursorDisallowedCommands?: (commands: string[]) => void;
+  setCursorSkipPermissions?: (skip: boolean) => void;
+  setDisallowedTools?: (tools: string[]) => void;
+  setNewAllowedTool?: (tool: string) => void;
+  setNewCursorCommand?: (command: string) => void;
+  setNewCursorDisallowedCommand?: (command: string) => void;
+  setNewDisallowedTool?: (tool: string) => void;
+  setSelectedAgent?: (agent: string) => void;
+  setSelectedCategory?: (category: string) => void;
+  setSkipPermissions?: (skip: boolean) => void;
+}
+
+const AgentsTab: React.FC<AgentsTabProps> = ({
   selectedAgent,
   setSelectedAgent,
   selectedCategory,
@@ -104,8 +111,8 @@ const AgentsTab: React.FC<AgentsTabProps> = ({
   cursorMcpServers,
   codexMcpServers,
   openCodexMcpForm,
-  handleCodexMcpDelete
- }) => {
+  handleCodexMcpDelete,
+}) => {
   const { t } = useTranslation('settings');
 
   return (
@@ -117,21 +124,21 @@ const AgentsTab: React.FC<AgentsTabProps> = ({
             agentId="claude"
             authStatus={claudeAuthStatus}
             isSelected={selectedAgent === 'claude'}
-            onClick={() => setSelectedAgent('claude')}
+            onClick={() => setSelectedAgent?.('claude')}
             isMobile={true}
           />
           <AgentListItem
             agentId="cursor"
             authStatus={cursorAuthStatus}
             isSelected={selectedAgent === 'cursor'}
-            onClick={() => setSelectedAgent('cursor')}
+            onClick={() => setSelectedAgent?.('cursor')}
             isMobile={true}
           />
           <AgentListItem
             agentId="codex"
             authStatus={codexAuthStatus}
             isSelected={selectedAgent === 'codex'}
-            onClick={() => setSelectedAgent('codex')}
+            onClick={() => setSelectedAgent?.('codex')}
             isMobile={true}
           />
         </div>
@@ -144,19 +151,19 @@ const AgentsTab: React.FC<AgentsTabProps> = ({
             agentId="claude"
             authStatus={claudeAuthStatus}
             isSelected={selectedAgent === 'claude'}
-            onClick={() => setSelectedAgent('claude')}
+            onClick={() => setSelectedAgent?.('claude')}
           />
           <AgentListItem
             agentId="cursor"
             authStatus={cursorAuthStatus}
             isSelected={selectedAgent === 'cursor'}
-            onClick={() => setSelectedAgent('cursor')}
+            onClick={() => setSelectedAgent?.('cursor')}
           />
           <AgentListItem
             agentId="codex"
             authStatus={codexAuthStatus}
             isSelected={selectedAgent === 'codex'}
-            onClick={() => setSelectedAgent('codex')}
+            onClick={() => setSelectedAgent?.('codex')}
           />
         </div>
       </div>
@@ -167,7 +174,7 @@ const AgentsTab: React.FC<AgentsTabProps> = ({
         <div className="border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
           <div className="flex px-2 md:px-4 overflow-x-auto">
             <button
-              onClick={() => setSelectedCategory('account')}
+              onClick={() => setSelectedCategory?.('account')}
               className={`px-3 md:px-4 py-2 md:py-3 text-xs md:text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
                 selectedCategory === 'account'
                   ? 'border-blue-600 text-blue-600 dark:text-blue-400'
@@ -177,7 +184,7 @@ const AgentsTab: React.FC<AgentsTabProps> = ({
               {t('tabs.account')}
             </button>
             <button
-              onClick={() => setSelectedCategory('permissions')}
+              onClick={() => setSelectedCategory?.('permissions')}
               className={`px-3 md:px-4 py-2 md:py-3 text-xs md:text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
                 selectedCategory === 'permissions'
                   ? 'border-blue-600 text-blue-600 dark:text-blue-400'
@@ -187,7 +194,7 @@ const AgentsTab: React.FC<AgentsTabProps> = ({
               {t('tabs.permissions')}
             </button>
             <button
-              onClick={() => setSelectedCategory('mcp')}
+              onClick={() => setSelectedCategory?.('mcp')}
               className={`px-3 md:px-4 py-2 md:py-3 text-xs md:text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
                 selectedCategory === 'mcp'
                   ? 'border-blue-600 text-blue-600 dark:text-blue-400'
@@ -206,14 +213,18 @@ const AgentsTab: React.FC<AgentsTabProps> = ({
             <AccountContent
               agent={selectedAgent}
               authStatus={
-                selectedAgent === 'claude' ? claudeAuthStatus :
-                selectedAgent === 'cursor' ? cursorAuthStatus :
-                codexAuthStatus
+                selectedAgent === 'claude'
+                  ? claudeAuthStatus
+                  : selectedAgent === 'cursor'
+                    ? cursorAuthStatus
+                    : codexAuthStatus
               }
               onLogin={
-                selectedAgent === 'claude' ? handleClaudeLogin :
-                selectedAgent === 'cursor' ? handleCursorLogin :
-                handleCodexLogin
+                selectedAgent === 'claude'
+                  ? handleClaudeLogin
+                  : selectedAgent === 'cursor'
+                    ? handleCursorLogin
+                    : handleCodexLogin
               }
             />
           )}
@@ -264,11 +275,17 @@ const AgentsTab: React.FC<AgentsTabProps> = ({
             <McpServersContent
               agent="claude"
               servers={mcpServers}
-              onAdd={() => openMcpForm()}
-              onEdit={(server) => openMcpForm(server)}
-              onDelete={(serverId, scope) => handleMcpDelete(serverId, scope)}
-              onTest={(serverId, scope) => handleMcpTest(serverId, scope)}
-              onDiscoverTools={(serverId, scope) => handleMcpToolsDiscovery(serverId, scope)}
+              onAdd={() => openMcpForm?.()}
+              onEdit={(server: McpServer) => openMcpForm?.(server)}
+              onDelete={(serverId: string | number, scope: string) =>
+                handleMcpDelete?.(serverId, scope)
+              }
+              onTest={(serverId: string | number, scope: string) =>
+                handleMcpTest?.(serverId, scope)
+              }
+              onDiscoverTools={(serverId: string | number, scope: string) =>
+                handleMcpToolsDiscovery?.(serverId, scope)
+              }
               testResults={mcpTestResults}
               serverTools={mcpServerTools}
               toolsLoading={mcpToolsLoading}
@@ -279,9 +296,15 @@ const AgentsTab: React.FC<AgentsTabProps> = ({
             <McpServersContent
               agent="cursor"
               servers={cursorMcpServers}
-              onAdd={() => {/* TODO: Add cursor MCP form */}}
-              onEdit={(server) => {/* TODO: Edit cursor MCP form */}}
-              onDelete={(serverId) => {/* TODO: Delete cursor MCP */}}
+              onAdd={() => {
+                /* TODO: Add cursor MCP form */
+              }}
+              onEdit={(server: McpServer) => {
+                /* TODO: Edit cursor MCP form */
+              }}
+              onDelete={(serverId: string | number) => {
+                /* TODO: Delete cursor MCP */
+              }}
             />
           )}
 
@@ -289,15 +312,15 @@ const AgentsTab: React.FC<AgentsTabProps> = ({
             <McpServersContent
               agent="codex"
               servers={codexMcpServers}
-              onAdd={() => openCodexMcpForm()}
-              onEdit={(server) => openCodexMcpForm(server)}
-              onDelete={(serverId) => handleCodexMcpDelete(serverId)}
+              onAdd={() => openCodexMcpForm?.()}
+              onEdit={(server: McpServer) => openCodexMcpForm?.(server)}
+              onDelete={(serverId: string | number) => handleCodexMcpDelete?.(String(serverId))}
             />
           )}
         </div>
       </div>
     </div>
   );
-}
+};
 
 export default AgentsTab;

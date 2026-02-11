@@ -4,10 +4,17 @@ import CredentialsSettings from './CredentialsSettings';
 import GitSettings from '../../git/components/GitSettings';
 import LoginModal from '../../../components/LoginModal';
 import React from 'react';
-import type { Credential, McpServer, Permission, Project, Provider, Task } from '../../../types/domain';
+import type {
+  Credential,
+  McpServer,
+  Permission,
+  Project,
+  Provider,
+  Task,
+} from '../../../types/domain';
 
 interface SettingsProps {
-  initialTab?: any;
+  initialTab?: string;
   isOpen?: boolean;
   onClose?: () => void;
   projects?: Project[];
@@ -29,23 +36,28 @@ import { useAuthStatus } from '../../../hooks/useAuthStatus';
 import { useSettingsPersistence } from '../hooks/useSettings';
 import { useCodeEditorSettings } from '../../../hooks/useCodeEditor';
 
-const Settings: React.FC<SettingsProps> = ({  isOpen, onClose, projects = [], initialTab = 'agents'  }) => {
+const Settings: React.FC<SettingsProps> = ({
+  isOpen,
+  onClose,
+  projects = [],
+  initialTab = 'agents',
+}) => {
   const { t } = useTranslation('settings');
 
   // Claude permission settings
-  const [allowedTools, setAllowedTools] = useState<any[]>([]);
-  const [disallowedTools, setDisallowedTools] = useState<any[]>([]);
+  const [allowedTools, setAllowedTools] = useState<string[]>([]);
+  const [disallowedTools, setDisallowedTools] = useState<string[]>([]);
   const [newAllowedTool, setNewAllowedTool] = useState<string>('');
   const [newDisallowedTool, setNewDisallowedTool] = useState<string>('');
   const [skipPermissions, setSkipPermissions] = useState<boolean>(false);
 
   // Save state
   const [isSaving, setIsSaving] = useState<boolean>(false);
-  const [saveStatus, setSaveStatus] = useState<any | null>(null);
+  const [saveStatus, setSaveStatus] = useState<string | null>(null);
 
   // UI state
   const [projectSortOrder, setProjectSortOrder] = useState<string>('name');
-  const [activeTab, setActiveTab] = useState<any>(initialTab);
+  const [activeTab, setActiveTab] = useState<string>(initialTab);
   const [selectedAgent, setSelectedAgent] = useState<string>('claude');
   const [selectedCategory, setSelectedCategory] = useState<string>('account');
 
@@ -60,16 +72,16 @@ const Settings: React.FC<SettingsProps> = ({  isOpen, onClose, projects = [], in
     showLineNumbers: codeEditorLineNumbers,
     setShowLineNumbers: setCodeEditorLineNumbers,
     fontSize: codeEditorFontSize,
-    setFontSize: setCodeEditorFontSize
+    setFontSize: setCodeEditorFontSize,
   } = useCodeEditorSettings();
 
   // Convert boolean dark mode to theme string for compatibility
   const codeEditorTheme = codeEditorThemeIsDark ? 'dark' : 'light';
-  const setCodeEditorTheme = (theme) => setCodeEditorThemeIsDark(theme === 'dark');
+  const setCodeEditorTheme = (theme: string) => setCodeEditorThemeIsDark(theme === 'dark');
 
   // Cursor-specific states
-  const [cursorAllowedCommands, setCursorAllowedCommands] = useState<any[]>([]);
-  const [cursorDisallowedCommands, setCursorDisallowedCommands] = useState<any[]>([]);
+  const [cursorAllowedCommands, setCursorAllowedCommands] = useState<string[]>([]);
+  const [cursorDisallowedCommands, setCursorDisallowedCommands] = useState<string[]>([]);
   const [cursorSkipPermissions, setCursorSkipPermissions] = useState<boolean>(false);
   const [newCursorCommand, setNewCursorCommand] = useState<string>('');
   const [newCursorDisallowedCommand, setNewCursorDisallowedCommand] = useState<string>('');
@@ -96,7 +108,7 @@ const Settings: React.FC<SettingsProps> = ({  isOpen, onClose, projects = [], in
     handleMcpSubmit: mcpSubmit,
     handleMcpDelete: mcpDelete,
     handleMcpTest,
-    handleMcpToolsDiscovery
+    handleMcpToolsDiscovery,
   } = useMcpServers();
 
   const {
@@ -110,7 +122,7 @@ const Settings: React.FC<SettingsProps> = ({  isOpen, onClose, projects = [], in
     openCodexMcpForm,
     resetCodexMcpForm,
     handleCodexMcpSubmit: codexMcpSubmit,
-    handleCodexMcpDelete: codexMcpDelete
+    handleCodexMcpDelete: codexMcpDelete,
   } = useCodexMcp();
 
   const { cursorMcpServers, fetchCursorMcpServers } = useCursorMcp();
@@ -127,18 +139,19 @@ const Settings: React.FC<SettingsProps> = ({  isOpen, onClose, projects = [], in
     handleCursorLogin,
     handleCodexLogin,
     handleLoginComplete: authLoginComplete,
-    closeLoginModal
+    closeLoginModal,
   } = useAuthStatus(projects);
 
   // Use settings persistence hook
   const { saveSettings: persistSettings } = useSettingsPersistence();
 
   // Wrapper handlers that pass setSaveStatus
-  const handleMcpSubmit = (e) => mcpSubmit(e, setSaveStatus);
-  const handleMcpDelete = (serverId, scope) => mcpDelete(serverId, scope, setSaveStatus);
-  const handleCodexMcpSubmit = (e) => codexMcpSubmit(e, setSaveStatus);
-  const handleCodexMcpDelete = (serverName) => codexMcpDelete(serverName, setSaveStatus);
-  const handleLoginComplete = (exitCode) => authLoginComplete(exitCode, setSaveStatus);
+  const handleMcpSubmit = (e: React.FormEvent) => mcpSubmit(e, setSaveStatus);
+  const handleMcpDelete = (serverId: string | number, scope: string) =>
+    mcpDelete(serverId, scope, setSaveStatus);
+  const handleCodexMcpSubmit = (e: React.FormEvent) => codexMcpSubmit(e, setSaveStatus);
+  const handleCodexMcpDelete = (serverName: string) => codexMcpDelete(serverName, setSaveStatus);
+  const handleLoginComplete = (exitCode: number) => authLoginComplete(exitCode, setSaveStatus);
 
   useEffect(() => {
     if (isOpen) {
@@ -213,17 +226,17 @@ const Settings: React.FC<SettingsProps> = ({  isOpen, onClose, projects = [], in
         allowedTools,
         disallowedTools,
         skipPermissions,
-        projectSortOrder
+        projectSortOrder,
       };
 
       const cursorData = {
         allowedCommands: cursorAllowedCommands,
         disallowedCommands: cursorDisallowedCommands,
-        skipPermissions: cursorSkipPermissions
+        skipPermissions: cursorSkipPermissions,
       };
 
       const codexData = {
-        permissionMode: codexPermissionMode
+        permissionMode: codexPermissionMode,
       };
 
       // Use the persistence hook
@@ -245,17 +258,20 @@ const Settings: React.FC<SettingsProps> = ({  isOpen, onClose, projects = [], in
     }
   };
 
+  const handleClose = () => {
+    onClose?.();
+  };
+
   if (!isOpen) return null;
 
   return (
     <div className="modal-backdrop fixed inset-0 flex items-center justify-center z-[9999] md:p-4 bg-background/95">
       <div className="bg-background border border-border md:rounded-lg shadow-xl w-full md:max-w-4xl h-full md:h-[90vh] flex flex-col">
-        <SettingsHeader onClose={onClose} />
+        <SettingsHeader onClose={handleClose} />
 
         <div className="flex-1 overflow-y-auto">
           <TabNavigation activeTab={activeTab} setActiveTab={setActiveTab} />
           <div className="p-4 md:p-6 space-y-6 md:space-y-8 pb-safe-area-inset-bottom">
-
             {/* Appearance Tab */}
             {activeTab === 'appearance' && (
               <AppearanceTab
@@ -371,7 +387,7 @@ const Settings: React.FC<SettingsProps> = ({  isOpen, onClose, projects = [], in
         <SettingsFooter
           saveStatus={saveStatus}
           isSaving={isSaving}
-          onClose={onClose}
+          onClose={handleClose}
           saveSettings={saveSettings}
         />
       </div>
@@ -385,14 +401,17 @@ const Settings: React.FC<SettingsProps> = ({  isOpen, onClose, projects = [], in
         project={selectedProject}
         onComplete={handleLoginComplete}
         isAuthenticated={
-          loginProvider === 'claude' ? claudeAuthStatus.authenticated :
-          loginProvider === 'cursor' ? cursorAuthStatus.authenticated :
-          loginProvider === 'codex' ? codexAuthStatus.authenticated :
-          false
+          loginProvider === 'claude'
+            ? claudeAuthStatus.authenticated
+            : loginProvider === 'cursor'
+              ? cursorAuthStatus.authenticated
+              : loginProvider === 'codex'
+                ? codexAuthStatus.authenticated
+                : false
         }
       />
     </div>
   );
-}
+};
 
 export default Settings;

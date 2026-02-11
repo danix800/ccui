@@ -487,3 +487,29 @@ export type ButtonVariant = 'default' | 'destructive' | 'outline' | 'secondary' 
  * Button sizes
  */
 export type ButtonSize = 'default' | 'sm' | 'lg' | 'icon';
+
+/**
+ * Message data type for chat messages
+ */
+export interface Message {
+  id?: string;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  timestamp?: string;
+  sessionId?: string;
+  toolCalls?: any[];
+  [key: string]: any;
+}
+
+/**
+ * User data type for authentication
+ */
+export interface User {
+  id?: string;
+  username?: string;
+  email?: string;
+  name?: string;
+  role?: string;
+  createdAt?: string;
+  [key: string]: any;
+}

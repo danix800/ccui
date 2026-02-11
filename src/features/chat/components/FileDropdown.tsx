@@ -1,9 +1,15 @@
 import React from 'react';
 
+/** File item for file mentions */
+interface FileItem {
+  name: string;
+  path: string;
+}
+
 interface FileDropdownProps {
-  files?: FileItem[];
+  files: FileItem[];
   isVisible?: boolean;
-  onSelectFile?: () => void;
+  onSelectFile: (file: FileItem) => void;
   selectedIndex?: number;
 }
 
@@ -11,12 +17,12 @@ interface FileDropdownProps {
  * FileDropdown component for displaying file mention suggestions
  * Shows filtered file list with keyboard navigation support
  */
-const FileDropdown: React.FC<FileDropdownProps> = ({ 
+const FileDropdown: React.FC<FileDropdownProps> = ({
   files,
   selectedIndex,
   onSelectFile,
-  isVisible
- }) => {
+  isVisible,
+}) => {
   if (!isVisible || files.length === 0) {
     return null;
   }
@@ -42,13 +48,11 @@ const FileDropdown: React.FC<FileDropdownProps> = ({
           }}
         >
           <div className="font-medium text-sm">{file.name}</div>
-          <div className="text-xs text-gray-500 dark:text-gray-400 font-mono">
-            {file.path}
-          </div>
+          <div className="text-xs text-gray-500 dark:text-gray-400 font-mono">{file.path}</div>
         </div>
       ))}
     </div>
   );
-}
+};
 
 export default React.memo(FileDropdown);

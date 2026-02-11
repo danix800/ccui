@@ -1,6 +1,6 @@
 import React from 'react';
 import { X, Sparkles } from 'lucide-react';
-import type { Task } from '../types/domain';
+import type { Task } from '../types/components';
 
 interface WizardHeaderProps {
   currentStep?: any;
@@ -9,7 +9,7 @@ interface WizardHeaderProps {
   totalSteps?: any[];
 }
 
-const WizardHeader: React.FC<WizardHeaderProps> = ({   currentStep, totalSteps, steps, onClose   }) => {
+const WizardHeader: React.FC<WizardHeaderProps> = ({ currentStep, totalSteps, steps, onClose }) => {
   return (
     <div className="flex items-center justify-between p-4 md:p-6 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
       <div className="flex items-center gap-3">

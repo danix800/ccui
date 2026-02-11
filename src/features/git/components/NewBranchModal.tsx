@@ -2,11 +2,11 @@ import React from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
 
 interface NewBranchModalProps {
-  branchName?: any;
-  currentBranch?: any;
+  branchName?: string;
+  currentBranch?: string;
   isCreating?: boolean;
   isVisible?: boolean;
-  onBranchNameChange?: () => void;
+  onBranchNameChange?: (name: string) => void;
   onClose?: () => void;
   onCreateBranch?: () => void;
 }
@@ -15,37 +15,34 @@ interface NewBranchModalProps {
  * NewBranchModal Component
  * Modal for creating a new git branch
  */
-const NewBranchModal: React.FC<NewBranchModalProps> = ({ 
+const NewBranchModal: React.FC<NewBranchModalProps> = ({
   isVisible,
   branchName,
   currentBranch,
   isCreating,
   onBranchNameChange,
   onCreateBranch,
-  onClose
- }) => {
+  onClose,
+}) => {
   if (!isVisible) return null;
 
-  const handleKeyDown = (e) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && !isCreating) {
-      onCreateBranch();
+      onCreateBranch?.();
     }
   };
 
   const handleBackdropClick = async (): Promise<void> => {
-    onClose();
+    onClose?.();
   };
 
-  const handleModalClick = (e) => {
+  const handleModalClick = (e: React.MouseEvent) => {
     e.stopPropagation();
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div
-        className="fixed inset-0 bg-black bg-opacity-50"
-        onClick={handleBackdropClick}
-      />
+      <div className="fixed inset-0 bg-black bg-opacity-50" onClick={handleBackdropClick} />
       <div
         className="relative bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full"
         onClick={handleModalClick}
@@ -59,7 +56,9 @@ const NewBranchModal: React.FC<NewBranchModalProps> = ({
             <input
               type="text"
               value={branchName}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => onBranchNameChange(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                onBranchNameChange?.(e.target.value)
+              }
               onKeyDown={handleKeyDown}
               placeholder="feature/new-feature"
               className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -78,7 +77,7 @@ const NewBranchModal: React.FC<NewBranchModalProps> = ({
             </button>
             <button
               onClick={onCreateBranch}
-              disabled={!branchName.trim() || isCreating}
+              disabled={!branchName?.trim() || isCreating}
               className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2"
             >
               {isCreating ? (
@@ -98,6 +97,6 @@ const NewBranchModal: React.FC<NewBranchModalProps> = ({
       </div>
     </div>
   );
-}
+};
 
 export default NewBranchModal;

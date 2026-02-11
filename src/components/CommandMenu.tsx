@@ -1,15 +1,35 @@
-import React, { useRef } from 'react';
+import React, { useRef, CSSProperties } from 'react';
 import useMenuPositioning from '../hooks/useMenuOperations';
 import useKeyboardNavigation from '../hooks/useKeyboardNavigation';
 import { processCommands, namespaceLabels, namespaceIcons } from '../utils/commandGrouper';
 
+interface Command {
+  name: string;
+  description?: string;
+  namespace?: string;
+  metadata?: {
+    type?: string;
+  };
+}
+
+interface CommandWithIndex extends Command {
+  globalIndex: number;
+}
+
+interface Position {
+  top: number;
+  left: number;
+}
+
 interface CommandMenuProps {
-  commands?: any[];
-  left?: any;
+  commands?: Command[];
+  left?: number;
   onClose?: () => void;
-  onSelect?: () => void;
-  position?: any;
+  onSelect?: (command: Command, index: number, isHover: boolean) => void;
+  position?: Position;
   selectedIndex?: number;
+  isOpen?: boolean;
+  frequentCommands?: Command[];
 }
 
 /**
@@ -23,7 +43,15 @@ interface CommandMenuProps {
  * @param {boolean} isOpen - Whether the menu is open
  * @param {Array} frequentCommands - Array of frequently used command objects
  */
-const CommandMenu = ({ commands = [], selectedIndex = -1, onSelect, onClose, position = { top: 0, left: 0 }, isOpen = false, frequentCommands = [] }) => {
+const CommandMenu: React.FC<CommandMenuProps> = ({
+  commands = [],
+  selectedIndex = -1,
+  onSelect,
+  onClose,
+  position = { top: 0, left: 0 },
+  isOpen = false,
+  frequentCommands = [],
+}) => {
   const menuRef = useRef<HTMLDivElement>(null);
 
   // Use custom hooks for positioning and navigation
@@ -41,7 +69,7 @@ const CommandMenu = ({ commands = [], selectedIndex = -1, onSelect, onClose, pos
         ref={menuRef}
         className="command-menu command-menu-empty"
         style={{
-          ...menuPosition,
+          ...(menuPosition as CSSProperties),
           maxHeight: '300px',
           borderRadius: '8px',
           boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
@@ -50,7 +78,7 @@ const CommandMenu = ({ commands = [], selectedIndex = -1, onSelect, onClose, pos
           opacity: 1,
           transform: 'translateY(0)',
           transition: 'opacity 150ms ease-in-out, transform 150ms ease-in-out',
-          textAlign: 'center'
+          textAlign: 'center',
         }}
       >
         No commands available
@@ -59,7 +87,8 @@ const CommandMenu = ({ commands = [], selectedIndex = -1, onSelect, onClose, pos
   }
 
   // Process commands using utility
-  const { groupedCommands, orderedNamespaces, commandsWithIndex, hasFrequentCommands } = processCommands(commands, frequentCommands);
+  const { groupedCommands, orderedNamespaces, commandsWithIndex, hasFrequentCommands } =
+    processCommands(commands, frequentCommands);
 
   return (
     <div
@@ -68,7 +97,7 @@ const CommandMenu = ({ commands = [], selectedIndex = -1, onSelect, onClose, pos
       aria-label="Available commands"
       className="command-menu"
       style={{
-        ...menuPosition,
+        ...(menuPosition as CSSProperties),
         maxHeight: '300px',
         overflowY: 'auto',
         borderRadius: '8px',
@@ -77,10 +106,10 @@ const CommandMenu = ({ commands = [], selectedIndex = -1, onSelect, onClose, pos
         padding: '8px',
         opacity: isOpen ? 1 : 0,
         transform: isOpen ? 'translateY(0)' : 'translateY(-10px)',
-        transition: 'opacity 150ms ease-in-out, transform 150ms ease-in-out'
+        transition: 'opacity 150ms ease-in-out, transform 150ms ease-in-out',
       }}
     >
-      {orderedNamespaces.map((namespace) => (
+      {orderedNamespaces.map((namespace: string) => (
         <div key={namespace} className="command-group">
           {orderedNamespaces.length > 1 && (
             <div
@@ -90,14 +119,16 @@ const CommandMenu = ({ commands = [], selectedIndex = -1, onSelect, onClose, pos
                 textTransform: 'uppercase',
                 color: '#6b7280',
                 padding: '8px 12px 4px',
-                letterSpacing: '0.05em'
+                letterSpacing: '0.05em',
               }}
             >
               {namespaceLabels[namespace] || namespace}
             </div>
           )}
-          {groupedCommands[namespace].map((command) => {
-            const cmdWithIndex = commandsWithIndex.find(c => c.name === command.name && c.namespace === namespace);
+          {groupedCommands[namespace].map((command: Command) => {
+            const cmdWithIndex = commandsWithIndex.find(
+              (c: CommandWithIndex) => c.name === command.name && c.namespace === namespace
+            );
             const isSelected = cmdWithIndex && cmdWithIndex.globalIndex === selectedIndex;
 
             return (
@@ -107,8 +138,12 @@ const CommandMenu = ({ commands = [], selectedIndex = -1, onSelect, onClose, pos
                 role="option"
                 aria-selected={isSelected}
                 className="command-item"
-                onMouseEnter={() => onSelect && onSelect(command, cmdWithIndex.globalIndex, true)}
-                onClick={() => onSelect && onSelect(command, cmdWithIndex.globalIndex, false)}
+                onMouseEnter={() =>
+                  onSelect && cmdWithIndex && onSelect(command, cmdWithIndex.globalIndex, true)
+                }
+                onClick={() =>
+                  onSelect && cmdWithIndex && onSelect(command, cmdWithIndex.globalIndex, false)
+                }
                 style={{
                   display: 'flex',
                   alignItems: 'flex-start',
@@ -117,7 +152,7 @@ const CommandMenu = ({ commands = [], selectedIndex = -1, onSelect, onClose, pos
                   cursor: 'pointer',
                   backgroundColor: isSelected ? '#eff6ff' : 'transparent',
                   transition: 'background-color 100ms ease-in-out',
-                  marginBottom: '2px'
+                  marginBottom: '2px',
                 }}
                 onMouseDown={(e) => e.preventDefault()} // Prevent textarea blur
               >
@@ -127,14 +162,14 @@ const CommandMenu = ({ commands = [], selectedIndex = -1, onSelect, onClose, pos
                       display: 'flex',
                       alignItems: 'center',
                       gap: '8px',
-                      marginBottom: command.description ? '4px' : 0
+                      marginBottom: command.description ? '4px' : 0,
                     }}
                   >
                     {/* Command icon based on namespace */}
                     <span
                       style={{
                         fontSize: '16px',
-                        flexShrink: 0
+                        flexShrink: 0,
                       }}
                     >
                       {namespaceIcons[namespace]}
@@ -146,7 +181,7 @@ const CommandMenu = ({ commands = [], selectedIndex = -1, onSelect, onClose, pos
                         fontWeight: 600,
                         fontSize: '14px',
                         color: '#111827',
-                        fontFamily: 'monospace'
+                        fontFamily: 'monospace',
                       }}
                     >
                       {command.name}
@@ -162,7 +197,7 @@ const CommandMenu = ({ commands = [], selectedIndex = -1, onSelect, onClose, pos
                           borderRadius: '4px',
                           backgroundColor: '#f3f4f6',
                           color: '#6b7280',
-                          fontWeight: 500
+                          fontWeight: 500,
                         }}
                       >
                         {command.metadata.type}
@@ -179,7 +214,7 @@ const CommandMenu = ({ commands = [], selectedIndex = -1, onSelect, onClose, pos
                         marginLeft: '24px',
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
-                        textOverflow: 'ellipsis'
+                        textOverflow: 'ellipsis',
                       }}
                     >
                       {command.description}
@@ -194,7 +229,7 @@ const CommandMenu = ({ commands = [], selectedIndex = -1, onSelect, onClose, pos
                       marginLeft: '8px',
                       color: '#3b82f6',
                       fontSize: '12px',
-                      fontWeight: 600
+                      fontWeight: 600,
                     }}
                   >
                     ↵

@@ -7,13 +7,32 @@ import CodexLogo from '../../../components/CodexLogo';
 import { useTranslation } from 'react-i18next';
 import type { User } from '../../../types/domain';
 
+interface AuthStatus {
+  authenticated: boolean;
+  email?: string | null;
+  loading: boolean;
+  error?: string | null;
+}
+
 interface AccountContentProps {
-  agent?: any;
-  authStatus?: any[];
+  agent?: string;
+  authStatus?: AuthStatus;
   onLogin?: () => void;
 }
 
-const agentConfig = {
+const agentConfig: Record<
+  string,
+  {
+    name: string;
+    description: string;
+    Logo: React.FC<{ className?: string }>;
+    bgClass: string;
+    borderClass: string;
+    textClass: string;
+    subtextClass: string;
+    buttonClass: string;
+  }
+> = {
   claude: {
     name: 'Claude',
     description: 'Anthropic Claude AI assistant',
@@ -46,9 +65,18 @@ const agentConfig = {
   },
 };
 
-const AccountContent: React.FC<AccountContentProps> = ({  agent, authStatus, onLogin  })  => {
+const AccountContent: React.FC<AccountContentProps> = ({
+  agent = 'claude',
+  authStatus,
+  onLogin,
+}) => {
   const { t } = useTranslation('settings');
   const config = agentConfig[agent];
+
+  if (!config) {
+    return null;
+  }
+
   const { Logo } = config;
 
   return (
@@ -57,7 +85,9 @@ const AccountContent: React.FC<AccountContentProps> = ({  agent, authStatus, onL
         <Logo className="w-6 h-6" />
         <div>
           <h3 className="text-lg font-medium text-foreground">{config.name}</h3>
-          <p className="text-sm text-muted-foreground">{t(`agents.account.${agent}.description`)}</p>
+          <p className="text-sm text-muted-foreground">
+            {t(`agents.account.${agent}.description`)}
+          </p>
         </div>
       </div>
 
@@ -70,13 +100,13 @@ const AccountContent: React.FC<AccountContentProps> = ({  agent, authStatus, onL
                 {t('agents.connectionStatus')}
               </div>
               <div className={`text-sm ${config.subtextClass}`}>
-                {authStatus?.loading ? (
-                  t('agents.authStatus.checkingAuth')
-                ) : authStatus?.authenticated ? (
-                  t('agents.authStatus.loggedInAs', { email: authStatus.email || t('agents.authStatus.authenticatedUser') })
-                ) : (
-                  t('agents.authStatus.notConnected')
-                )}
+                {authStatus?.loading
+                  ? t('agents.authStatus.checkingAuth')
+                  : authStatus?.authenticated
+                    ? t('agents.authStatus.loggedInAs', {
+                        email: authStatus.email || t('agents.authStatus.authenticatedUser'),
+                      })
+                    : t('agents.authStatus.notConnected')}
               </div>
             </div>
             <div>
@@ -85,11 +115,17 @@ const AccountContent: React.FC<AccountContentProps> = ({  agent, authStatus, onL
                   {t('agents.authStatus.checking')}
                 </Badge>
               ) : authStatus?.authenticated ? (
-                <Badge variant="success" className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300">
+                <Badge
+                  variant="success"
+                  className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
+                >
                   {t('agents.authStatus.connected')}
                 </Badge>
               ) : (
-                <Badge variant="secondary" className="bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300">
+                <Badge
+                  variant="secondary"
+                  className="bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300"
+                >
                   {t('agents.authStatus.disconnected')}
                 </Badge>
               )}
@@ -100,7 +136,9 @@ const AccountContent: React.FC<AccountContentProps> = ({  agent, authStatus, onL
             <div className="flex items-center justify-between">
               <div>
                 <div className={`font-medium ${config.textClass}`}>
-                  {authStatus?.authenticated ? t('agents.login.reAuthenticate') : t('agents.login.title')}
+                  {authStatus?.authenticated
+                    ? t('agents.login.reAuthenticate')
+                    : t('agents.login.title')}
                 </div>
                 <div className={`text-sm ${config.subtextClass}`}>
                   {authStatus?.authenticated
@@ -108,13 +146,11 @@ const AccountContent: React.FC<AccountContentProps> = ({  agent, authStatus, onL
                     : t('agents.login.description', { agent: config.name })}
                 </div>
               </div>
-              <Button
-                onClick={onLogin}
-                className={`${config.buttonClass} text-white`}
-                size="sm"
-              >
+              <Button onClick={onLogin} className={`${config.buttonClass} text-white`} size="sm">
                 <LogIn className="w-4 h-4 mr-2" />
-                {authStatus?.authenticated ? t('agents.login.reLoginButton') : t('agents.login.button')}
+                {authStatus?.authenticated
+                  ? t('agents.login.reLoginButton')
+                  : t('agents.login.button')}
               </Button>
             </div>
           </div>
@@ -130,6 +166,6 @@ const AccountContent: React.FC<AccountContentProps> = ({  agent, authStatus, onL
       </div>
     </div>
   );
-}
+};
 
 export default AccountContent;

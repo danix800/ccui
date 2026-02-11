@@ -25,7 +25,7 @@ interface WorkspaceConfigurationProps {
   workspaceType?: any;
 }
 
-const WorkspaceConfiguration: React.FC<WorkspaceConfigurationProps> = ({  
+const WorkspaceConfiguration: React.FC<WorkspaceConfigurationProps> = ({
   workspaceType,
   workspacePath,
   setWorkspacePath,
@@ -42,8 +42,8 @@ const WorkspaceConfiguration: React.FC<WorkspaceConfigurationProps> = ({
   selectPathSuggestion,
   openFolderBrowser,
   availableTokens,
-  loadingTokens
-  }) => {
+  loadingTokens,
+}) => {
   const { t } = useTranslation();
 
   return (
@@ -51,18 +51,26 @@ const WorkspaceConfiguration: React.FC<WorkspaceConfigurationProps> = ({
       {/* Workspace Path */}
       <div>
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          {workspaceType === 'existing' ? t('projectWizard.step2.existingPath') : t('projectWizard.step2.newPath')}
+          {workspaceType === 'existing'
+            ? t('projectWizard.step2.existingPath')
+            : t('projectWizard.step2.newPath')}
         </label>
         <div className="relative flex gap-2">
           <div className="flex-1 relative">
             <Input
               type="text"
               value={workspacePath}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setWorkspacePath(e.target.value)}
-              placeholder={workspaceType === 'existing' ? '/path/to/existing/workspace' : '/path/to/new/workspace'}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                setWorkspacePath(e.target.value)
+              }
+              placeholder={
+                workspaceType === 'existing'
+                  ? '/path/to/existing/workspace'
+                  : '/path/to/new/workspace'
+              }
               className="w-full"
             />
-            {showPathDropdown && pathSuggestions.length > 0 && (
+            {showPathDropdown && pathSuggestions && pathSuggestions.length > 0 && (
               <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg max-h-60 overflow-y-auto">
                 {pathSuggestions.map((suggestion, index) => (
                   <button
@@ -70,8 +78,12 @@ const WorkspaceConfiguration: React.FC<WorkspaceConfigurationProps> = ({
                     onClick={() => selectPathSuggestion(suggestion)}
                     className="w-full px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-700 text-sm"
                   >
-                    <div className="font-medium text-gray-900 dark:text-white">{suggestion.name}</div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400">{suggestion.path}</div>
+                    <div className="font-medium text-gray-900 dark:text-white">
+                      {suggestion.name}
+                    </div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400">
+                      {suggestion.path}
+                    </div>
                   </button>
                 ))}
               </div>
@@ -132,7 +144,7 @@ const WorkspaceConfiguration: React.FC<WorkspaceConfigurationProps> = ({
                   <Loader2 className="w-4 h-4 animate-spin" />
                   {t('projectWizard.step2.loadingTokens')}
                 </div>
-              ) : availableTokens.length > 0 ? (
+              ) : availableTokens && availableTokens.length > 0 ? (
                 <>
                   <TokenSelectionTabs
                     tokenMode={tokenMode}
@@ -148,11 +160,13 @@ const WorkspaceConfiguration: React.FC<WorkspaceConfigurationProps> = ({
                       </label>
                       <select
                         value={selectedGithubToken}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSelectedGithubToken(e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+                          setSelectedGithubToken(e.target.value)
+                        }
                         className="w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm"
                       >
                         <option value="">{t('projectWizard.step2.selectTokenPlaceholder')}</option>
-                        {availableTokens.map((token) => (
+                        {availableTokens?.map((token) => (
                           <option key={token.id} value={token.id}>
                             {token.credential_name}
                           </option>
@@ -167,7 +181,9 @@ const WorkspaceConfiguration: React.FC<WorkspaceConfigurationProps> = ({
                       <Input
                         type="password"
                         value={newGithubToken}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewGithubToken(e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                          setNewGithubToken(e.target.value)
+                        }
                         placeholder="ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
                         className="w-full"
                       />
@@ -192,7 +208,9 @@ const WorkspaceConfiguration: React.FC<WorkspaceConfigurationProps> = ({
                     <Input
                       type="password"
                       value={newGithubToken}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewGithubToken(e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                        setNewGithubToken(e.target.value)
+                      }
                       placeholder={t('projectWizard.step2.tokenPublicPlaceholder')}
                       className="w-full"
                     />

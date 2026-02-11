@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { X, ChevronRight, ChevronLeft, Check, Loader2, AlertCircle } from 'lucide-react';
 import { Button } from './ui/button';
 import { useTranslation } from 'react-i18next';
-import type { Project } from '../types/domain';
+import type { Project } from '../types/components';
 
 interface ProjectCreationWizardProps {
   onClose?: () => void;
@@ -23,7 +23,10 @@ import { usePathSuggestions } from '../hooks/usePathSuggestions';
 import { useFolderBrowser } from '../hooks/useFileOperations';
 import { useProjectCreation } from '../hooks/useProjects';
 
-const ProjectCreationWizard: React.FC<ProjectCreationWizardProps> = ({   onClose, onProjectCreated   }) => {
+const ProjectCreationWizard: React.FC<ProjectCreationWizardProps> = ({
+  onClose,
+  onProjectCreated,
+}) => {
   const { t } = useTranslation();
 
   // Extract state management to custom hooks
@@ -43,14 +46,15 @@ const ProjectCreationWizard: React.FC<ProjectCreationWizardProps> = ({   onClose
     newGithubToken,
     setNewGithubToken,
     error,
-    setError
+    setError,
   } = useWizardState();
 
   // GitHub tokens management
   const { availableTokens, loadingTokens } = useGithubTokens(step, workspaceType, githubUrl);
 
   // Path suggestions
-  const { pathSuggestions, showPathDropdown, selectPathSuggestion } = usePathSuggestions(workspacePath);
+  const { pathSuggestions, showPathDropdown, selectPathSuggestion } =
+    usePathSuggestions(workspacePath);
 
   // Folder browser
   const folderBrowserProps = useFolderBrowser();
@@ -83,7 +87,7 @@ const ProjectCreationWizard: React.FC<ProjectCreationWizardProps> = ({   onClose
       newGithubToken,
       onProjectCreated,
       onClose,
-      setError
+      setError,
     });
   };
 
@@ -148,7 +152,9 @@ const ProjectCreationWizard: React.FC<ProjectCreationWizardProps> = ({   onClose
               setNewGithubToken={setNewGithubToken}
               pathSuggestions={pathSuggestions}
               showPathDropdown={showPathDropdown}
-              selectPathSuggestion={(suggestion) => selectPathSuggestion(suggestion, setWorkspacePath)}
+              selectPathSuggestion={(suggestion) =>
+                selectPathSuggestion(suggestion, setWorkspacePath)
+              }
               openFolderBrowser={folderBrowserProps.openFolderBrowser}
               availableTokens={availableTokens}
               loadingTokens={loadingTokens}
@@ -195,7 +201,9 @@ const ProjectCreationWizard: React.FC<ProjectCreationWizardProps> = ({   onClose
             {isCreating ? (
               <>
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                {githubUrl ? t('projectWizard.buttons.cloning', 'Cloning...') : t('projectWizard.buttons.creating')}
+                {githubUrl
+                  ? t('projectWizard.buttons.cloning', 'Cloning...')
+                  : t('projectWizard.buttons.creating')}
               </>
             ) : step === 3 ? (
               <>

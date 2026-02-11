@@ -1,17 +1,16 @@
 import React from 'react';
 import { User, Bot, Clock, ChevronRight } from 'lucide-react';
-import type { Session, User as UserType } from '../types/domain';
 
 interface SearchResultItemProps {
   onClick?: () => void;
   result?: any;
 }
 
-const SearchResultItem: React.FC<SearchResultItemProps> = ({  result, onClick  })  => {
-  const formatDate = (dateString) => {
+const SearchResultItem: React.FC<SearchResultItemProps> = ({ result, onClick }) => {
+  const formatDate = (dateString: string) => {
     const date = new Date(dateString);
     const now = new Date();
-    const diffInMs = now - date;
+    const diffInMs = now.getTime() - date.getTime();
     const diffInMinutes = Math.floor(diffInMs / (1000 * 60));
     const diffInHours = Math.floor(diffInMs / (1000 * 60 * 60));
     const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24));
@@ -29,7 +28,7 @@ const SearchResultItem: React.FC<SearchResultItemProps> = ({  result, onClick  }
     }
   };
 
-  const getRoleIcon = (role) => {
+  const getRoleIcon = (role: string) => {
     return role === 'user' ? (
       <User className="w-4 h-4 text-blue-500" />
     ) : (
@@ -37,11 +36,13 @@ const SearchResultItem: React.FC<SearchResultItemProps> = ({  result, onClick  }
     );
   };
 
-  const getRoleColor = (role) => {
-    return role === 'user' ? 'text-blue-600 dark:text-blue-400' : 'text-green-600 dark:text-green-400';
+  const getRoleColor = (role: string) => {
+    return role === 'user'
+      ? 'text-blue-600 dark:text-blue-400'
+      : 'text-green-600 dark:text-green-400';
   };
 
-  const cleanSnippet = (snippet) => {
+  const cleanSnippet = (snippet: string) => {
     // Remove HTML entities and clean up the snippet
     return snippet
       .replace(/&lt;/g, '<')
@@ -63,9 +64,7 @@ const SearchResultItem: React.FC<SearchResultItemProps> = ({  result, onClick  }
           <span className={`text-sm font-medium ${getRoleColor(result.role)}`}>
             {result.role === 'user' ? 'User' : 'Assistant'}
           </span>
-          <span className="text-xs text-gray-500 dark:text-gray-400">
-            in {result.project_path}
-          </span>
+          <span className="text-xs text-gray-500 dark:text-gray-400">in {result.project_path}</span>
         </div>
         <div className="flex items-center text-xs text-gray-500 dark:text-gray-400">
           <Clock className="w-3 h-3 mr-1" />
@@ -77,7 +76,7 @@ const SearchResultItem: React.FC<SearchResultItemProps> = ({  result, onClick  }
       <div
         className="text-sm text-gray-700 dark:text-gray-300 line-clamp-2"
         dangerouslySetInnerHTML={{
-          __html: cleanSnippet(result.snippet)
+          __html: cleanSnippet(result.snippet),
         }}
       />
 
@@ -90,6 +89,6 @@ const SearchResultItem: React.FC<SearchResultItemProps> = ({  result, onClick  }
       </div>
     </div>
   );
-}
+};
 
 export default SearchResultItem;

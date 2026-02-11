@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom';
 import { AlertTriangle, Trash2 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { useTranslation } from 'react-i18next';
-import type { Session } from '../types/domain';
+import type { Session } from '../../types/components';
 
 interface SessionDeleteConfirmationModalProps {
   onCancel?: () => void;
@@ -11,7 +11,11 @@ interface SessionDeleteConfirmationModalProps {
   sessionDeleteConfirmation?: any;
 }
 
-const SessionDeleteConfirmationModal: React.FC<SessionDeleteConfirmationModalProps> = ({  sessionDeleteConfirmation, onCancel, onConfirm  }) => {
+const SessionDeleteConfirmationModal: React.FC<SessionDeleteConfirmationModalProps> = ({
+  sessionDeleteConfirmation,
+  onCancel,
+  onConfirm,
+}) => {
   const { t } = useTranslation('sidebar');
 
   if (!sessionDeleteConfirmation) return null;
@@ -32,7 +36,8 @@ const SessionDeleteConfirmationModal: React.FC<SessionDeleteConfirmationModalPro
                 {t('deleteConfirmation.confirmDelete')}{' '}
                 <span className="font-medium text-foreground">
                   {sessionDeleteConfirmation.sessionTitle || t('sessions.unnamed')}
-                </span>?
+                </span>
+                ?
               </p>
               <p className="text-xs text-muted-foreground mt-3">
                 {t('deleteConfirmation.cannotUndo')}
@@ -41,11 +46,7 @@ const SessionDeleteConfirmationModal: React.FC<SessionDeleteConfirmationModalPro
           </div>
         </div>
         <div className="flex gap-3 p-4 bg-muted/30 border-t border-border">
-          <Button
-            variant="outline"
-            className="flex-1"
-            onClick={onCancel}
-          >
+          <Button variant="outline" className="flex-1" onClick={onCancel}>
             {t('actions.cancel')}
           </Button>
           <Button
@@ -61,6 +62,6 @@ const SessionDeleteConfirmationModal: React.FC<SessionDeleteConfirmationModalPro
     </div>,
     document.body
   );
-}
+};
 
 export default SessionDeleteConfirmationModal;

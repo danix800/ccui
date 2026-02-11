@@ -1,18 +1,50 @@
 import { authenticatedFetch } from '../../../utils/api';
-import type { Project } from '../../../types/domain';
+import type { Project } from 'types/domain';
 
 /**
  * Common file handling utilities for tool inputs
  */
 
+/** Edit tool input */
+interface EditToolInput {
+  file_path: string;
+  old_string: string;
+  new_string: string;
+}
+
+/** Write tool input */
+interface WriteToolInput {
+  file_path: string;
+  content: string;
+}
+
+/** Generic parsed tool input */
+interface ParsedToolInput {
+  file_path?: string;
+  old_string?: string;
+  new_string?: string;
+  content?: string;
+  command?: string;
+  description?: string;
+  plan?: string;
+  todos?: Array<{ content: string; status: string; activeForm?: string }>;
+  [key: string]: unknown;
+}
+
+/** File open callback with diff info */
+type FileOpenCallback = (
+  filePath: string,
+  diffInfo?: { old_string: string; new_string: string }
+) => void;
+
 /**
  * Create a file click handler for Edit tool
- * @param {Object} input - Tool input parameters
- * @param {Function} onFileOpen - File open callback
- * @param {Object} selectedProject - Selected project object
- * @returns {Function} Click handler function
  */
-export function createEditFileHandler(input, onFileOpen, selectedProject) {
+export function createEditFileHandler(
+  input: EditToolInput,
+  onFileOpen: FileOpenCallback | undefined,
+  selectedProject: Project | null
+): (e?: React.MouseEvent) => Promise<void> {
   return async (e) => {
     if (e) {
       e.preventDefault();
@@ -23,7 +55,9 @@ export function createEditFileHandler(input, onFileOpen, selectedProject) {
 
     try {
       // Fetch the current file (after the edit)
-      const response = await authenticatedFetch(`/api/read-file?project=${encodeURIComponent(selectedProject?.name)}&file=${encodeURIComponent(input.file_path)}`);
+      const response = await authenticatedFetch(
+        `/api/read-file?project=${encodeURIComponent(selectedProject?.name || '')}&file=${encodeURIComponent(input.file_path)}`
+      );
       const data = await response.json();
 
       if (!response.ok || data.error) {
@@ -39,7 +73,7 @@ export function createEditFileHandler(input, onFileOpen, selectedProject) {
       // Pass the full file before and after the edit
       onFileOpen(input.file_path, {
         old_string: oldContent,
-        new_string: currentContent
+        new_string: currentContent,
       });
     } catch (error) {
       console.error('Error preparing diff:', error);
@@ -50,12 +84,12 @@ export function createEditFileHandler(input, onFileOpen, selectedProject) {
 
 /**
  * Create a file click handler for Write tool
- * @param {Object} input - Tool input parameters
- * @param {Function} onFileOpen - File open callback
- * @param {Object} selectedProject - Selected project object
- * @returns {Function} Click handler function
  */
-export function createWriteFileHandler(input, onFileOpen, selectedProject) {
+export function createWriteFileHandler(
+  input: WriteToolInput,
+  onFileOpen: FileOpenCallback | undefined,
+  selectedProject: Project | null
+): (e?: React.MouseEvent) => Promise<void> {
   return async (e) => {
     if (e) {
       e.preventDefault();
@@ -66,22 +100,24 @@ export function createWriteFileHandler(input, onFileOpen, selectedProject) {
 
     try {
       // Fetch the written file from disk
-      const response = await authenticatedFetch(`/api/read-file?project=${encodeURIComponent(selectedProject?.name)}&file=${encodeURIComponent(input.file_path)}`);
+      const response = await authenticatedFetch(
+        `/api/read-file?project=${encodeURIComponent(selectedProject?.name || '')}&file=${encodeURIComponent(input.file_path)}`
+      );
       const data = await response.json();
 
-      const newContent = (response.ok && !data.error) ? data.content || '' : input.content || '';
+      const newContent = response.ok && !data.error ? data.content || '' : input.content || '';
 
       // New file: old_string is empty, new_string is the full file
       onFileOpen(input.file_path, {
         old_string: '',
-        new_string: newContent
+        new_string: newContent,
       });
     } catch (error) {
       console.error('Error preparing diff:', error);
       // Fallback to tool input content
       onFileOpen(input.file_path, {
         old_string: '',
-        new_string: input.content || ''
+        new_string: input.content || '',
       });
     }
   };
@@ -89,16 +125,16 @@ export function createWriteFileHandler(input, onFileOpen, selectedProject) {
 
 /**
  * Parse tool input, handling both string and object formats
- * @param {string|Object} toolInput - Tool input to parse
- * @returns {Object|null} Parsed input or null if parsing fails
  */
-export function parseToolInput(toolInput) {
+export function parseToolInput(
+  toolInput: string | Record<string, unknown>
+): ParsedToolInput | null {
   try {
     if (typeof toolInput === 'string') {
-      return JSON.parse(toolInput);
+      return JSON.parse(toolInput) as ParsedToolInput;
     }
-    return toolInput;
-  } catch (e) {
+    return toolInput as ParsedToolInput;
+  } catch {
     return null;
   }
 }

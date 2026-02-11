@@ -5,22 +5,22 @@ import CodexLogo from '../CodexLogo';
 import AgentCard from './AgentCard';
 
 interface ConnectAgentsStepProps {
-  claudeAuthStatus?: any[];
-  codexAuthStatus?: any[];
-  cursorAuthStatus?: any[];
+  claudeAuthStatus?: any;
+  codexAuthStatus?: any;
+  cursorAuthStatus?: any;
   onClaudeLogin?: () => void;
   onCodexLogin?: () => void;
   onCursorLogin?: () => void;
 }
 
-const ConnectAgentsStep: React.FC<ConnectAgentsStepProps> = ({  
+const ConnectAgentsStep: React.FC<ConnectAgentsStepProps> = ({
   claudeAuthStatus,
   cursorAuthStatus,
   codexAuthStatus,
   onClaudeLogin,
   onCursorLogin,
-  onCodexLogin
-  }) => {
+  onCodexLogin,
+}) => {
   return (
     <div className="space-y-6">
       <div className="text-center mb-6">

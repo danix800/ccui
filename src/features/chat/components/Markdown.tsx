@@ -19,13 +19,27 @@ interface MarkdownProps {
   className?: string;
 }
 
+interface CodeBlockProps {
+  children?: React.ReactNode;
+  className?: string;
+  inline?: boolean;
+  node?: unknown;
+}
+
+interface ChildrenProps {
+  children?: React.ReactNode;
+}
+
+interface LinkProps {
+  href?: string;
+  children?: React.ReactNode;
+}
+
 /**
  * Normalize markdown text where providers mistakenly wrap short inline code with single-line triple fences.
  * Only convert fences that do NOT contain any newline to avoid touching real code blocks.
- * @param {string} text - The text to normalize
- * @returns {string} Normalized text
  */
-function normalizeInlineCodeFences(text) {
+function normalizeInlineCodeFences(text: string): string {
   if (!text || typeof text !== 'string') return text;
   try {
     // ```code```  -> `code`
@@ -37,13 +51,11 @@ function normalizeInlineCodeFences(text) {
 
 /**
  * Unescape \n, \t, \r while protecting LaTeX formulas ($...$ and $$...$$) from being corrupted
- * @param {string} text - The text to unescape
- * @returns {string} Unescaped text with protected LaTeX
  */
-function unescapeWithMathProtection(text) {
+function unescapeWithMathProtection(text: string): string {
   if (!text || typeof text !== 'string') return text;
 
-  const mathBlocks = [];
+  const mathBlocks: string[] = [];
   const PLACEHOLDER_PREFIX = '__MATH_BLOCK_';
   const PLACEHOLDER_SUFFIX = '__';
 
@@ -60,7 +72,7 @@ function unescapeWithMathProtection(text) {
   // Restore math formulas
   processedText = processedText.replace(
     new RegExp(`${PLACEHOLDER_PREFIX}(\\d+)${PLACEHOLDER_SUFFIX}`, 'g'),
-    (match, index) => {
+    (_match, index) => {
       return mathBlocks[parseInt(index)];
     }
   );
@@ -70,13 +82,13 @@ function unescapeWithMathProtection(text) {
 
 // Common markdown components to ensure consistent rendering (tables, inline code, links, etc.)
 const markdownComponents = {
-  code: CodeBlock,
-  blockquote: ({ children }) => (
+  code: CodeBlock as React.ComponentType<CodeBlockProps>,
+  blockquote: ({ children }: ChildrenProps) => (
     <blockquote className="border-l-4 border-gray-300 dark:border-gray-600 pl-4 italic text-gray-600 dark:text-gray-400 my-2">
       {children}
     </blockquote>
   ),
-  a: ({ href, children }) => (
+  a: ({ href, children }: LinkProps) => (
     <a
       href={href}
       className="text-blue-600 dark:text-blue-400 hover:underline"
@@ -86,22 +98,24 @@ const markdownComponents = {
       {children}
     </a>
   ),
-  p: ({ children }) => <div className="mb-2 last:mb-0">{children}</div>,
+  p: ({ children }: ChildrenProps) => <div className="mb-2 last:mb-0">{children}</div>,
   // GFM tables
-  table: ({ children }) => (
+  table: ({ children }: ChildrenProps) => (
     <div className="overflow-x-auto my-2">
       <table className="min-w-full border-collapse border border-gray-200 dark:border-gray-700">
         {children}
       </table>
     </div>
   ),
-  thead: ({ children }) => <thead className="bg-gray-50 dark:bg-gray-800">{children}</thead>,
-  th: ({ children }) => (
+  thead: ({ children }: ChildrenProps) => (
+    <thead className="bg-gray-50 dark:bg-gray-800">{children}</thead>
+  ),
+  th: ({ children }: ChildrenProps) => (
     <th className="px-3 py-2 text-left text-sm font-semibold border border-gray-200 dark:border-gray-700">
       {children}
     </th>
   ),
-  td: ({ children }) => (
+  td: ({ children }: ChildrenProps) => (
     <td className="px-3 py-2 align-top text-sm border border-gray-200 dark:border-gray-700">
       {children}
     </td>
@@ -110,22 +124,21 @@ const markdownComponents = {
 
 /**
  * Small wrapper to keep markdown behavior consistent in one place
- * @param {Object} props - Component props
- * @param {string} props.children - The markdown content to render
- * @param {string} props.className - Optional CSS class name
  */
 const Markdown: React.FC<MarkdownProps> = ({ children, className }) => {
   const content = normalizeInlineCodeFences(unescapeWithMathProtection(String(children ?? '')));
   const remarkPlugins = useMemo(() => [remarkGfm, remarkMath], []);
   // Configure KaTeX with strict: false to ignore malformed LaTeX instead of throwing warnings
-  const rehypePlugins = useMemo(() => [[rehypeKatex, { strict: false }]], []);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rehypePlugins = useMemo(() => [[rehypeKatex, { strict: false }]] as any, []);
 
   return (
     <div className={className}>
       <ReactMarkdown
         remarkPlugins={remarkPlugins}
         rehypePlugins={rehypePlugins}
-        components={markdownComponents}
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        components={markdownComponents as any}
       >
         {content}
       </ReactMarkdown>

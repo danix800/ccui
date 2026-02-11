@@ -21,7 +21,7 @@ interface EmptyStateViewProps {
   setCodexModel: (model: string) => void;
   textareaRef: React.RefObject<HTMLTextAreaElement>;
   setInput: (input: string) => void;
-  onShowAllTasks: () => void;
+  onShowAllTasks?: () => void;
 }
 
 /**
@@ -41,7 +41,7 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
   setCodexModel,
   textareaRef,
   setInput,
-  onShowAllTasks
+  onShowAllTasks,
 }) => {
   const { t } = useTranslation('chat');
   const { tasksEnabled, isTaskMasterInstalled } = useTasksSettings();
@@ -50,7 +50,9 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
     <div className="flex items-center justify-center h-full">
       {!selectedSession && !currentSessionId && (
         <div className="text-center px-6 sm:px-4 py-8">
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">{t('providerSelection.title')}</h2>
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">
+            {t('providerSelection.title')}
+          </h2>
           <p className="text-gray-600 dark:text-gray-400 mb-8">
             {t('providerSelection.description')}
           </p>
@@ -73,14 +75,26 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
                 <ClaudeLogo className="w-10 h-10" />
                 <div>
                   <p className="font-semibold text-gray-900 dark:text-white">Claude Code</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">{t('providerSelection.providerInfo.anthropic')}</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {t('providerSelection.providerInfo.anthropic')}
+                  </p>
                 </div>
               </div>
               {provider === 'claude' && (
                 <div className="absolute top-2 right-2">
                   <div className="w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center">
-                    <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                    <svg
+                      className="w-3 h-3 text-white"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={3}
+                        d="M5 13l4 4L19 7"
+                      />
                     </svg>
                   </div>
                 </div>
@@ -104,14 +118,26 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
                 <CursorLogo className="w-10 h-10" />
                 <div>
                   <p className="font-semibold text-gray-900 dark:text-white">Cursor</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">{t('providerSelection.providerInfo.cursorEditor')}</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {t('providerSelection.providerInfo.cursorEditor')}
+                  </p>
                 </div>
               </div>
               {provider === 'cursor' && (
                 <div className="absolute top-2 right-2">
                   <div className="w-5 h-5 bg-purple-500 rounded-full flex items-center justify-center">
-                    <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                    <svg
+                      className="w-3 h-3 text-white"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={3}
+                        d="M5 13l4 4L19 7"
+                      />
                     </svg>
                   </div>
                 </div>
@@ -135,14 +161,26 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
                 <CodexLogo className="w-10 h-10" />
                 <div>
                   <p className="font-semibold text-gray-900 dark:text-white">Codex</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">{t('providerSelection.providerInfo.openai')}</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {t('providerSelection.providerInfo.openai')}
+                  </p>
                 </div>
               </div>
               {provider === 'codex' && (
                 <div className="absolute top-2 right-2">
                   <div className="w-5 h-5 bg-gray-800 dark:bg-gray-300 rounded-full flex items-center justify-center">
-                    <svg className="w-3 h-3 text-white dark:text-gray-800" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                    <svg
+                      className="w-3 h-3 text-white dark:text-gray-800"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={3}
+                        d="M5 13l4 4L19 7"
+                      />
                     </svg>
                   </div>
                 </div>
@@ -151,7 +189,9 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
           </div>
 
           {/* Model Selection - Always reserve space to prevent jumping */}
-          <div className={`mb-6 transition-opacity duration-200 ${provider ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+          <div
+            className={`mb-6 transition-opacity duration-200 ${provider ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+          >
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               {t('providerSelection.selectModel')}
             </label>
@@ -165,7 +205,9 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
                 className="pl-4 pr-10 py-2 text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 min-w-[140px]"
               >
                 {CLAUDE_MODELS.OPTIONS.map(({ value, label }) => (
-                  <option key={value} value={value}>{label}</option>
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
                 ))}
               </select>
             ) : provider === 'codex' ? (
@@ -178,7 +220,9 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
                 className="pl-4 pr-10 py-2 text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-gray-500 focus:border-gray-500 min-w-[140px]"
               >
                 {CODEX_MODELS.OPTIONS.map(({ value, label }) => (
-                  <option key={value} value={value}>{label}</option>
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
                 ))}
               </select>
             ) : (
@@ -192,7 +236,9 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
                 disabled={provider !== 'cursor'}
               >
                 {CURSOR_MODELS.OPTIONS.map(({ value, label }) => (
-                  <option key={value} value={value}>{label}</option>
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
                 ))}
               </select>
             )}
@@ -202,11 +248,10 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
             {provider === 'claude'
               ? t('providerSelection.readyPrompt.claude', { model: claudeModel })
               : provider === 'cursor'
-              ? t('providerSelection.readyPrompt.cursor', { model: cursorModel })
-              : provider === 'codex'
-              ? t('providerSelection.readyPrompt.codex', { model: codexModel })
-              : t('providerSelection.readyPrompt.default')
-            }
+                ? t('providerSelection.readyPrompt.cursor', { model: cursorModel })
+                : provider === 'codex'
+                  ? t('providerSelection.readyPrompt.codex', { model: codexModel })
+                  : t('providerSelection.readyPrompt.default')}
           </p>
 
           {/* Show NextTaskBanner when provider is selected and ready, only if TaskMaster is installed */}

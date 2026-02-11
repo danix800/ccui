@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import type { Task } from '../types/domain';
+import type { Task } from '../../types/components';
 
 interface TaskContentProps {
   editMode?: any;
@@ -9,7 +9,12 @@ interface TaskContentProps {
   task?: Task;
 }
 
-const TaskContent: React.FC<TaskContentProps> = ({  task, editMode, editedTask, onEdit  }: TaskContentProps)  => {
+const TaskContent: React.FC<TaskContentProps> = ({
+  task,
+  editMode,
+  editedTask,
+  onEdit,
+}: TaskContentProps) => {
   const [showDetails, setShowDetails] = useState<boolean>(false);
   const [showTestStrategy, setShowTestStrategy] = useState<boolean>(false);
 
@@ -21,7 +26,9 @@ const TaskContent: React.FC<TaskContentProps> = ({  task, editMode, editedTask, 
         {editMode ? (
           <textarea
             value={editedTask.description || ''}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => onEdit({ ...editedTask, description: e.target.value })}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+              onEdit({ ...editedTask, description: e.target.value })
+            }
             rows={3}
             className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
             placeholder="Task description"
@@ -54,7 +61,9 @@ const TaskContent: React.FC<TaskContentProps> = ({  task, editMode, editedTask, 
               {editMode ? (
                 <textarea
                   value={editedTask.details || ''}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => onEdit({ ...editedTask, details: e.target.value })}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                    onEdit({ ...editedTask, details: e.target.value })
+                  }
                   rows={4}
                   className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
                   placeholder="Implementation details"

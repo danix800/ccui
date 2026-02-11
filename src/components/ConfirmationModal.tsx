@@ -1,8 +1,14 @@
 import React from 'react';
 import { AlertTriangle, Trash2, Check, Download, Upload } from 'lucide-react';
 
+interface ConfirmAction {
+  type: string;
+  file?: string;
+  message: string;
+}
+
 interface ConfirmationModalProps {
-  confirmAction?: any;
+  confirmAction?: ConfirmAction | null;
   onCancel?: () => void;
   onConfirm?: () => void;
 }
@@ -11,28 +17,35 @@ interface ConfirmationModalProps {
  * ConfirmationModal Component
  * Generic confirmation modal for various git operations
  */
-const ConfirmationModal: React.FC<ConfirmationModalProps> = ({ 
+const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   confirmAction,
   onConfirm,
-  onCancel
- }) => {
+  onCancel,
+}) => {
   if (!confirmAction) return null;
 
   const { type, message } = confirmAction;
 
-  const getTitle = () => {
+  const getTitle = (): string => {
     switch (type) {
-      case 'discard': return 'Discard Changes';
-      case 'delete': return 'Delete File';
-      case 'commit': return 'Confirm Commit';
-      case 'pull': return 'Confirm Pull';
-      case 'publish': return 'Publish Branch';
-      case 'push': return 'Confirm Push';
-      default: return 'Confirm Action';
+      case 'discard':
+        return 'Discard Changes';
+      case 'delete':
+        return 'Delete File';
+      case 'commit':
+        return 'Confirm Commit';
+      case 'pull':
+        return 'Confirm Pull';
+      case 'publish':
+        return 'Publish Branch';
+      case 'push':
+        return 'Confirm Push';
+      default:
+        return 'Confirm Action';
     }
   };
 
-  const getIcon = () => {
+  const getIcon = (): React.ReactNode => {
     switch (type) {
       case 'discard':
       case 'delete':
@@ -49,19 +62,26 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
     }
   };
 
-  const getButtonText = () => {
+  const getButtonText = (): string => {
     switch (type) {
-      case 'discard': return 'Discard';
-      case 'delete': return 'Delete';
-      case 'commit': return 'Commit';
-      case 'pull': return 'Pull';
-      case 'publish': return 'Publish';
-      case 'push': return 'Push';
-      default: return 'Confirm';
+      case 'discard':
+        return 'Discard';
+      case 'delete':
+        return 'Delete';
+      case 'commit':
+        return 'Commit';
+      case 'pull':
+        return 'Pull';
+      case 'publish':
+        return 'Publish';
+      case 'push':
+        return 'Push';
+      default:
+        return 'Confirm';
     }
   };
 
-  const getButtonStyle = () => {
+  const getButtonStyle = (): string => {
     switch (type) {
       case 'discard':
       case 'delete':
@@ -79,41 +99,42 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
     }
   };
 
-  const handleBackdropClick = async (): Promise<void> => {
-    onCancel();
+  const handleBackdropClick = (): void => {
+    onCancel?.();
   };
 
-  const handleModalClick = (e) => {
+  const handleModalClick = (e: React.MouseEvent): void => {
     e.stopPropagation();
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div
-        className="fixed inset-0 bg-black bg-opacity-50"
-        onClick={handleBackdropClick}
-      />
+      <div className="fixed inset-0 bg-black bg-opacity-50" onClick={handleBackdropClick} />
       <div
         className="relative bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full"
         onClick={handleModalClick}
       >
         <div className="p-6">
           <div className="flex items-center mb-4">
-            <div className={`p-2 rounded-full mr-3 ${
-              (type === 'discard' || type === 'delete') ? 'bg-red-100 dark:bg-red-900' : 'bg-yellow-100 dark:bg-yellow-900'
-            }`}>
-              <AlertTriangle className={`w-5 h-5 ${
-                (type === 'discard' || type === 'delete') ? 'text-red-600 dark:text-red-400' : 'text-yellow-600 dark:text-yellow-400'
-              }`} />
+            <div
+              className={`p-2 rounded-full mr-3 ${
+                type === 'discard' || type === 'delete'
+                  ? 'bg-red-100 dark:bg-red-900'
+                  : 'bg-yellow-100 dark:bg-yellow-900'
+              }`}
+            >
+              <AlertTriangle
+                className={`w-5 h-5 ${
+                  type === 'discard' || type === 'delete'
+                    ? 'text-red-600 dark:text-red-400'
+                    : 'text-yellow-600 dark:text-yellow-400'
+                }`}
+              />
             </div>
-            <h3 className="text-lg font-semibold">
-              {getTitle()}
-            </h3>
+            <h3 className="text-lg font-semibold">{getTitle()}</h3>
           </div>
 
-          <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
-            {message}
-          </p>
+          <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">{message}</p>
 
           <div className="flex justify-end space-x-3">
             <button
@@ -134,6 +155,6 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
       </div>
     </div>
   );
-}
+};
 
 export default ConfirmationModal;

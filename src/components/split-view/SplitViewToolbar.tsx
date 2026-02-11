@@ -2,8 +2,8 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface SplitViewToolbarProps {
-  gridColumns?: string;
-  gridRows?: string;
+  gridColumns?: number;
+  gridRows?: number;
   onAddColumn?: () => void;
   onAddRow?: () => void;
   onExitSplitView?: () => void;
@@ -14,15 +14,15 @@ interface SplitViewToolbarProps {
 /**
  * SplitViewToolbar - Top toolbar for split view with row/column controls
  */
-const SplitViewToolbar: React.FC<SplitViewToolbarProps> = ({ 
+const SplitViewToolbar: React.FC<SplitViewToolbarProps> = ({
   gridRows,
   gridColumns,
   onAddColumn,
   onRemoveColumn,
   onAddRow,
   onRemoveRow,
-  onExitSplitView
- }) => {
+  onExitSplitView,
+}) => {
   const { t } = useTranslation();
 
   return (
@@ -65,7 +65,12 @@ const SplitViewToolbar: React.FC<SplitViewToolbarProps> = ({
             title={t('splitView.addColumn', 'Add column')}
           >
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M12 4v16m8-8H4"
+              />
             </svg>
           </button>
           {/* Separator */}
@@ -77,7 +82,12 @@ const SplitViewToolbar: React.FC<SplitViewToolbarProps> = ({
             title={t('splitView.disable', 'Exit split view')}
           >
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
             </svg>
           </button>
         </div>
@@ -86,6 +96,6 @@ const SplitViewToolbar: React.FC<SplitViewToolbarProps> = ({
       {/* Right Sidebar - Row controls (rendered separately in main component) */}
     </>
   );
-}
+};
 
 export default SplitViewToolbar;
