@@ -225,8 +225,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   // Track whether we've done the initial message load for this component instance
   const hasInitialLoadRef = useRef<boolean>(false);
   const [isInputFocused, _setIsInputFocused] = useState<boolean>(false);
-  const _isSystemSessionChange: boolean = false;
-  const _setIsSystemSessionChange: (_value: boolean) => void = () => {};
+
+  const [_isSystemSessionChange, setIsSystemSessionChange] = useState<boolean>(false);
   // Ref to track system session change without triggering useEffect re-runs
   const isSystemSessionChangeRef = useRef<boolean>(false);
   const [permissionMode, setPermissionMode] = useState<string>('default');
@@ -271,13 +271,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const [claudeStatus, setClaudeStatus] = useState<any | null>(null);
   const [thinkingMode, setThinkingMode] = useState<string>('none');
   // Streaming status display
-  const _streamingMessage: string = '';
-  const _setStreamingMessage: (_value: string) => void = () => {};
-  const _streamingThinking: string = '';
-  const _setStreamingThinking: (_value: string) => void = () => {};
+
+  const [_streamingMessage, setStreamingMessage] = useState<string>('');
+
+  const [_streamingThinking, setStreamingThinking] = useState<string>('');
   // Permission banner visibility
-  const _showPermissionBanner: boolean = false;
-  const _setShowPermissionBanner: (_value: boolean) => void = () => {};
+
+  const [_showPermissionBanner, setShowPermissionBanner] = useState<boolean>(false);
 
   // Provider state hook
   const {
