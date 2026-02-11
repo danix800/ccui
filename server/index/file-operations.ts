@@ -9,17 +9,19 @@ import os from 'os';
 import { promises as fsPromises } from 'fs';
 import fetch from 'node-fetch';
 import { Request, Response, Express, RequestHandler } from 'express';
-import { ParamsDictionary } from 'express-serve-static-core';
-import { ParsedQs } from 'qs';
 import { authenticateToken } from '../middleware/auth.js';
 
-interface AuthenticatedRequest extends Request {
-  user?: {
-    id: string | number;
-  };
+// Helper type to access user from request (set by auth middleware)
+type UserInfo = {
+  id: string | number;
+};
+
+// Extend Request with Multer fields
+type AuthenticatedRequest = Request & {
+  user?: UserInfo;
   file?: Express.Multer.File;
   files?: Express.Multer.File[];
-}
+};
 
 interface ProcessedImage {
   name: string;

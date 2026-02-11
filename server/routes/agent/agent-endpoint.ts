@@ -10,15 +10,8 @@ import { spawnCursor } from '../../cursor-cli.js';
 import { queryCodex } from '../../openai-codex.js';
 import { CODEX_MODELS } from '../../../shared/modelConstants.js';
 import { SSEStreamWriter, ResponseCollector } from './stream-handlers.js';
-import {
-  validateBranchName,
-  autogenerateBranchName,
-  cleanupProject
-} from './shared.js';
-import {
-  cloneGitHubRepo,
-  handleGitHubWorkflow
-} from './github-ops.js';
+import { validateBranchName, autogenerateBranchName, cleanupProject } from './shared.js';
+import { cloneGitHubRepo, handleGitHubWorkflow } from './github-ops.js';
 
 // Types for request body
 interface AgentRequestBody {
@@ -80,15 +73,32 @@ interface AgentResponse {
  * Trigger an AI agent (Claude, Cursor, or Codex) to work on a project.
  * Supports automatic GitHub branch and pull request creation after successful completion.
  */
-export async function handleAgentRequest(req: AuthenticatedRequest, res: Response<AgentResponse>): Promise<void> {
-  const { githubUrl, projectPath, message, provider = 'claude', model, githubToken, branchName } = req.body;
+export async function handleAgentRequest(
+  req: AuthenticatedRequest,
+  res: Response<AgentResponse>
+): Promise<void> {
+  const {
+    githubUrl,
+    projectPath,
+    message,
+    provider = 'claude',
+    model,
+    githubToken,
+    branchName,
+  } = req.body;
 
   // Parse stream and cleanup as booleans (handle string "true"/"false" from curl)
-  const stream = req.body.stream === undefined ? true : (req.body.stream === true || req.body.stream === 'true');
-  const cleanup = req.body.cleanup === undefined ? true : (req.body.cleanup === true || req.body.cleanup === 'true');
+  const stream =
+    req.body.stream === undefined ? true : req.body.stream === true || req.body.stream === 'true';
+  const cleanup =
+    req.body.cleanup === undefined
+      ? true
+      : req.body.cleanup === true || req.body.cleanup === 'true';
 
   // If branchName is provided, automatically enable createBranch
-  const createBranch = branchName ? true : (req.body.createBranch === true || req.body.createBranch === 'true');
+  const createBranch = branchName
+    ? true
+    : req.body.createBranch === true || req.body.createBranch === 'true';
   const createPR = req.body.createPR === true || req.body.createPR === 'true';
 
   // Validate inputs
@@ -103,7 +113,9 @@ export async function handleAgentRequest(req: AuthenticatedRequest, res: Respons
   }
 
   if (!['claude', 'cursor', 'codex'].includes(provider)) {
-    res.status(400).json({ success: false, error: 'provider must be "claude", "cursor", or "codex"' });
+    res
+      .status(400)
+      .json({ success: false, error: 'provider must be "claude", "cursor", or "codex"' });
     return;
   }
 
@@ -112,7 +124,8 @@ export async function handleAgentRequest(req: AuthenticatedRequest, res: Respons
   if ((createBranch || createPR) && !githubUrl && !projectPath) {
     res.status(400).json({
       success: false,
-      error: 'createBranch and createPR require either githubUrl or projectPath with a GitHub remote'
+      error:
+        'createBranch and createPR require either githubUrl or projectPath with a GitHub remote',
     });
     return;
   }
@@ -131,7 +144,10 @@ export async function handleAgentRequest(req: AuthenticatedRequest, res: Respons
         targetPath = projectPath;
       } else {
         // Generate a unique path for cloning
-        const repoHash = crypto.createHash('md5').update(githubUrl + Date.now()).digest('hex');
+        const repoHash = crypto
+          .createHash('md5')
+          .update(githubUrl + Date.now())
+          .digest('hex');
         targetPath = path.join(os.homedir(), '.claude', 'external-projects', repoHash);
       }
 
@@ -177,7 +193,7 @@ export async function handleAgentRequest(req: AuthenticatedRequest, res: Respons
       writer.send({
         type: 'status',
         message: githubUrl ? 'Repository cloned and session started' : 'Session started',
-        projectPath: finalProjectPath
+        projectPath: finalProjectPath,
       });
     } else {
       // Non-streaming mode: collect messages
@@ -187,42 +203,54 @@ export async function handleAgentRequest(req: AuthenticatedRequest, res: Respons
       writer.send({
         type: 'status',
         message: githubUrl ? 'Repository cloned and session started' : 'Session started',
-        projectPath: finalProjectPath
+        projectPath: finalProjectPath,
       });
     }
 
     // Start the appropriate session
+    // Use 'as any' cast to handle compatibility between different writer types
+    const sdkWriter = writer as any;
     if (provider === 'claude') {
       console.log('🤖 Starting Claude SDK session');
 
-      await queryClaudeSDK(message.trim(), {
-        projectPath: finalProjectPath,
-        cwd: finalProjectPath,
-        sessionId: null, // New session
-        model: model,
-        permissionMode: 'bypassPermissions' // Bypass all permissions for API calls
-      }, writer);
-
+      await queryClaudeSDK(
+        message.trim(),
+        {
+          cwd: finalProjectPath,
+          sessionId: undefined, // New session
+          model: model,
+          permissionMode: 'bypassPermissions', // Bypass all permissions for API calls
+        },
+        sdkWriter
+      );
     } else if (provider === 'cursor') {
       console.log('🖱️ Starting Cursor CLI session');
 
-      await spawnCursor(message.trim(), {
-        projectPath: finalProjectPath,
-        cwd: finalProjectPath,
-        sessionId: null, // New session
-        model: model || undefined,
-        skipPermissions: true // Bypass permissions for Cursor
-      }, writer);
+      await spawnCursor(
+        message.trim(),
+        {
+          projectPath: finalProjectPath,
+          cwd: finalProjectPath,
+          sessionId: undefined, // New session
+          model: model || undefined,
+          skipPermissions: true, // Bypass permissions for Cursor
+        },
+        sdkWriter
+      );
     } else if (provider === 'codex') {
       console.log('🤖 Starting Codex SDK session');
 
-      await queryCodex(message.trim(), {
-        projectPath: finalProjectPath,
-        cwd: finalProjectPath,
-        sessionId: null,
-        model: model || CODEX_MODELS.DEFAULT,
-        permissionMode: 'bypassPermissions'
-      }, writer);
+      await queryCodex(
+        message.trim(),
+        {
+          projectPath: finalProjectPath,
+          cwd: finalProjectPath,
+          sessionId: undefined,
+          model: model || CODEX_MODELS.DEFAULT,
+          permissionMode: 'bypassPermissions',
+        },
+        sdkWriter
+      );
     }
 
     // Handle GitHub branch and PR creation after successful agent completion
@@ -255,11 +283,11 @@ export async function handleAgentRequest(req: AuthenticatedRequest, res: Respons
         message,
         createBranch,
         createPR,
-        writer: stream ? writer : null
+        writer: stream ? writer : null,
       });
 
-      branchInfo = result.branchInfo;
-      prInfo = result.prInfo;
+      branchInfo = result.branchInfo ?? null;
+      prInfo = result.prInfo ?? null;
     }
 
     // Handle response based on streaming mode
@@ -277,7 +305,7 @@ export async function handleAgentRequest(req: AuthenticatedRequest, res: Respons
         sessionId: collector.getSessionId() || undefined,
         messages: assistantMessages,
         tokens: tokenSummary,
-        projectPath: finalProjectPath
+        projectPath: finalProjectPath,
       };
 
       // Add branch/PR info if created
@@ -299,7 +327,6 @@ export async function handleAgentRequest(req: AuthenticatedRequest, res: Respons
         cleanupProject(finalProjectPath!, sessionIdForCleanup);
       }, 5000);
     }
-
   } catch (error: any) {
     console.error('❌ External session error:', error);
 
@@ -324,14 +351,14 @@ export async function handleAgentRequest(req: AuthenticatedRequest, res: Respons
         writer.send({
           type: 'error',
           error: error.message,
-          message: `Failed: ${error.message}`
+          message: `Failed: ${error.message}`,
         });
         writer.end();
       }
     } else if (!res.headersSent) {
       res.status(500).json({
         success: false,
-        error: error.message
+        error: error.message,
       });
     }
   }

@@ -48,7 +48,7 @@ class SessionRepository extends BaseRepository<SessionMetadata, string> {
         session_id: result.session_id,
         project_path: result.project_path,
         permission_policy: result.permission_policy,
-        model: result.model,
+        model: result.model ?? undefined,
         created_at: result.created_at,
         updated_at: result.updated_at,
       };

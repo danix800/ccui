@@ -8,12 +8,26 @@
  * @module providers/codex
  */
 
-import { BaseProvider, Session, SessionStatus, ProviderCapabilities, CreateSessionOptions, CreateSessionResponse, SessionOperationOptions, SessionQueryOptions, MessageOptions, SendMessageResponse, MessageQueryOptions, MessagesResponse, ResumeSessionOptions } from '../base-provider.js';
+import {
+  BaseProvider,
+  Session,
+  SessionStatus,
+  ProviderCapabilities,
+  CreateSessionOptions,
+  CreateSessionResponse,
+  SessionOperationOptions,
+  SessionQueryOptions,
+  MessageOptions,
+  SendMessageResponse,
+  MessageQueryOptions,
+  MessagesResponse,
+  ResumeSessionOptions,
+} from '../base-provider.js';
 import {
   getCodexSessions,
   getCodexSessionMessages,
   deleteCodexSession,
-  parseCodexSessionFile
+  parseCodexSessionFile,
 } from '../../projects/codex-sessions.js';
 import { promises as fs } from 'fs';
 import path from 'path';
@@ -24,25 +38,26 @@ import os from 'os';
  */
 interface CodexSessionData {
   id: string;
-  cwd: string;
-  timestamp: string;
+  cwd?: string;
+  timestamp?: string;
   summary?: string;
   messageCount?: number;
   model?: string;
-  git?: any;
+  git?: unknown;
 }
 
 /**
- * Codex sessions list response
+ * Codex sessions list response from getCodexSessions
  */
 interface CodexSessionsResponse {
   id: string;
-  cwd: string;
-  lastActivity: string;
+  cwd?: string;
+  lastActivity: Date;
   summary: string;
   messageCount: number;
   model?: string;
-  filePath: string;
+  filePath?: string;
+  provider: 'codex';
 }
 
 /**
@@ -60,12 +75,12 @@ class CodexProvider extends BaseProvider {
    */
   getCapabilities(): ProviderCapabilities {
     return {
-      streaming: false,       // No streaming - read-only access to JSONL files
-      permissions: false,     // No permission workflow
-      mcpTools: false,        // Codex has its own tool system
+      streaming: false, // No streaming - read-only access to JSONL files
+      permissions: false, // No permission workflow
+      mcpTools: false, // Codex has its own tool system
       persistentQueries: false,
-      configuration: false,   // No configuration through UI
-      readOnly: true          // Sessions are read-only (created via Codex CLI)
+      configuration: false, // No configuration through UI
+      readOnly: true, // Sessions are read-only (created via Codex CLI)
     };
   }
 
@@ -75,7 +90,10 @@ class CodexProvider extends BaseProvider {
    * @param options - Session options
    * @throws Always throws - sessions must be created via Codex CLI
    */
-  async createSession(projectPath: string, options: CreateSessionOptions = {}): Promise<CreateSessionResponse> {
+  async createSession(
+    projectPath: string,
+    options: CreateSessionOptions = {}
+  ): Promise<CreateSessionResponse> {
     // Codex sessions are created through Codex CLI, not via API
     throw new Error('Codex sessions must be created through Codex CLI, not through this interface');
   }
@@ -86,7 +104,10 @@ class CodexProvider extends BaseProvider {
    * @param options - Additional options
    * @returns Session data or null if not found
    */
-  async getSession(sessionId: string, options: SessionOperationOptions = {}): Promise<Session | null> {
+  async getSession(
+    sessionId: string,
+    options: SessionOperationOptions = {}
+  ): Promise<Session | null> {
     try {
       const codexSessionsDir = path.join(os.homedir(), '.codex', 'sessions');
 
@@ -115,7 +136,7 @@ class CodexProvider extends BaseProvider {
       }
 
       // Parse the session file to get metadata
-      const sessionData: CodexSessionData = await parseCodexSessionFile(sessionFilePath);
+      const sessionData = (await parseCodexSessionFile(sessionFilePath)) as CodexSessionData | null;
       if (!sessionData || sessionData.id !== sessionId) {
         return null;
       }
@@ -123,20 +144,19 @@ class CodexProvider extends BaseProvider {
       // Convert to provider format
       return {
         id: sessionData.id,
-        projectPath: sessionData.cwd,
+        projectPath: sessionData.cwd || '',
         status: 'completed', // All Codex sessions are completed JSONL files
-        createdAt: new Date(sessionData.timestamp),
-        lastActivity: new Date(sessionData.timestamp),
+        createdAt: sessionData.timestamp ? new Date(sessionData.timestamp) : new Date(),
+        lastActivity: sessionData.timestamp ? new Date(sessionData.timestamp) : new Date(),
         summary: sessionData.summary || 'Codex Session',
         messageCount: sessionData.messageCount || 0,
         model: sessionData.model,
         metadata: {
           filePath: sessionFilePath,
           provider: 'codex',
-          git: sessionData.git
-        }
+          git: sessionData.git,
+        },
       };
-
     } catch (error: any) {
       console.error(`CodexProvider.getSession error for ${sessionId}:`, error);
       return null;
@@ -154,27 +174,34 @@ class CodexProvider extends BaseProvider {
       const { limit = 5, offset = 0 } = options;
 
       // Use existing getCodexSessions function
-      const codexSessions: CodexSessionsResponse[] = await getCodexSessions(projectPath, { limit: limit + offset });
+      const codexSessions = (await getCodexSessions(projectPath, {
+        limit: limit + offset,
+      })) as unknown as CodexSessionsResponse[];
 
       // Apply offset by slicing the array
       const paginatedSessions = codexSessions.slice(offset, offset + limit);
 
       // Convert to provider format
-      return paginatedSessions.map(session => ({
+      return paginatedSessions.map((session) => ({
         id: session.id,
-        projectPath: session.cwd,
+        projectPath: session.cwd || '',
         status: 'completed' as SessionStatus,
-        createdAt: new Date(session.lastActivity),
-        lastActivity: new Date(session.lastActivity),
+        createdAt:
+          session.lastActivity instanceof Date
+            ? session.lastActivity
+            : new Date(session.lastActivity),
+        lastActivity:
+          session.lastActivity instanceof Date
+            ? session.lastActivity
+            : new Date(session.lastActivity),
         summary: session.summary,
         messageCount: session.messageCount,
         model: session.model,
         metadata: {
           filePath: session.filePath,
-          provider: 'codex'
-        }
+          provider: 'codex',
+        },
       }));
-
     } catch (error: any) {
       console.error(`CodexProvider.listSessions error for ${projectPath}:`, error);
       return [];
@@ -205,7 +232,11 @@ class CodexProvider extends BaseProvider {
    * @param options - Message options
    * @throws Always throws - Codex sessions are read-only
    */
-  async sendMessage(sessionId: string, message: string, options: MessageOptions = {}): Promise<SendMessageResponse> {
+  async sendMessage(
+    sessionId: string,
+    message: string,
+    options: MessageOptions = {}
+  ): Promise<SendMessageResponse> {
     throw new Error('Codex sessions are read-only - messages cannot be sent to completed sessions');
   }
 
@@ -215,21 +246,28 @@ class CodexProvider extends BaseProvider {
    * @param options - Query options
    * @returns Messages with pagination info
    */
-  async getMessages(sessionId: string, options: MessageQueryOptions = {}): Promise<MessagesResponse> {
+  async getMessages(
+    sessionId: string,
+    options: MessageQueryOptions = {}
+  ): Promise<MessagesResponse> {
     try {
       const { limit, offset = 0 } = options;
 
       // Use existing getCodexSessionMessages function
-      const result = await getCodexSessionMessages(sessionId, limit || undefined, offset);
+      const result = (await getCodexSessionMessages(sessionId, limit || undefined, offset)) as {
+        messages?: unknown[];
+        total?: number;
+        hasMore?: boolean;
+        tokenUsage?: unknown;
+      };
 
       // Return in provider format (getCodexSessionMessages already returns correct format)
       return {
-        messages: result.messages || [],
-        total: result.total || 0,
-        hasMore: result.hasMore || false,
-        tokenUsage: result.tokenUsage || undefined
-      };
-
+        messages: (result.messages || []) as unknown as MessagesResponse['messages'],
+        total: (result as { total?: number }).total || 0,
+        hasMore: (result as { hasMore?: boolean }).hasMore || false,
+        tokenUsage: result.tokenUsage || undefined,
+      } as MessagesResponse;
     } catch (error: any) {
       console.error(`CodexProvider.getMessages error for ${sessionId}:`, error);
       return { messages: [], total: 0, hasMore: false };

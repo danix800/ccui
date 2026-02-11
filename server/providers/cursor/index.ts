@@ -165,8 +165,8 @@ class CursorProvider extends BaseProvider {
             if (row.key === 'agent' && typeof parsed === 'object') {
               const agentMeta = parsed as CursorAgentMeta;
               sessionData.summary = agentMeta.name || sessionData.summary;
-              sessionData.createdAt =
-                normalizeTimestamp(agentMeta.createdAt) || sessionData.createdAt;
+              const normalizedTs = normalizeTimestamp(agentMeta.createdAt);
+              sessionData.createdAt = normalizedTs ? new Date(normalizedTs) : sessionData.createdAt;
               sessionData.metadata!.mode = agentMeta.mode;
               sessionData.metadata!.agentId = agentMeta.agentId;
             }

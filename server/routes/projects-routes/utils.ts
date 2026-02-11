@@ -196,10 +196,19 @@ export async function getGithubTokenById(
 ): Promise<GitHubToken | null> {
   const { db } = await import('../../database/db.js');
 
-  const credential = await db.get(
-    'SELECT * FROM user_credentials WHERE id = ? AND user_id = ? AND credential_type = ? AND is_active = 1',
-    [tokenId, userId, 'github_token']
-  );
+  const credential = db
+    .prepare(
+      'SELECT * FROM user_credentials WHERE id = ? AND user_id = ? AND credential_type = ? AND is_active = 1'
+    )
+    .get(tokenId, userId, 'github_token') as
+    | {
+        credential_value: string;
+        id: number;
+        user_id: number;
+        credential_type: string;
+        is_active: number;
+      }
+    | undefined;
 
   // Return in the expected format (github_token field for compatibility)
   if (credential) {

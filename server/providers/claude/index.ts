@@ -11,7 +11,23 @@
  * @module providers/claude
  */
 
-import { BaseProvider, Session, SessionStatus, ProviderCapabilities, CreateSessionOptions, CreateSessionResponse, SessionOperationOptions, SessionQueryOptions, MessageOptions, SendMessageResponse, MessageQueryOptions, MessagesResponse, ResumeSessionOptions, WebSocketWriter, PermissionPolicy } from '../base-provider.js';
+import {
+  BaseProvider,
+  Session,
+  SessionStatus,
+  ProviderCapabilities,
+  CreateSessionOptions,
+  CreateSessionResponse,
+  SessionOperationOptions,
+  SessionQueryOptions,
+  MessageOptions,
+  SendMessageResponse,
+  MessageQueryOptions,
+  MessagesResponse,
+  ResumeSessionOptions,
+  WebSocketWriter,
+  PermissionPolicy,
+} from '../base-provider.js';
 
 // Import from existing claude-sdk modules
 import {
@@ -24,7 +40,7 @@ import {
   setSessionSummary,
   scheduleSessionRemoval,
   removeSession,
-  getSessionPermissionPolicy
+  getSessionPermissionPolicy,
 } from '../../claude-sdk/index.js';
 
 /**
@@ -84,12 +100,12 @@ class ClaudeProvider extends BaseProvider {
    */
   getCapabilities(): ProviderCapabilities {
     return {
-      streaming: true,        // Supports real-time message streaming
-      permissions: true,      // Requires permission approval workflow
-      mcpTools: true,         // Supports MCP tools
+      streaming: true, // Supports real-time message streaming
+      permissions: true, // Requires permission approval workflow
+      mcpTools: true, // Supports MCP tools
       persistentQueries: true, // Supports persistent query sessions
-      configuration: false,   // No separate config (uses claude.ai account)
-      readOnly: false         // Can send messages
+      configuration: false, // No separate config (uses claude.ai account)
+      readOnly: false, // Can send messages
     };
   }
 
@@ -99,13 +115,16 @@ class ClaudeProvider extends BaseProvider {
    * @param options - Session creation options
    * @returns Created session data with requestId
    */
-  async createSession(projectPath: string, options: CreateSessionOptions = {}): Promise<CreateSessionResponse> {
+  async createSession(
+    projectPath: string,
+    options: CreateSessionOptions = {}
+  ): Promise<CreateSessionResponse> {
     const {
       model,
       initialMessage,
       permissionPolicy = { mode: 'manual' },
       sessionId,
-      wsWriter
+      wsWriter,
     } = options;
 
     if (!projectPath) {
@@ -132,7 +151,7 @@ class ClaudeProvider extends BaseProvider {
       setSessionId: (id: string) => {
         capturedSessionId = id;
       },
-      getSessionId: () => capturedSessionId
+      getSessionId: () => capturedSessionId,
     };
 
     // Build options for the SDK
@@ -146,8 +165,8 @@ class ClaudeProvider extends BaseProvider {
       toolsSettings: {
         allowedTools: [],
         disallowedTools: [],
-        skipPermissions: false
-      }
+        skipPermissions: false,
+      },
     };
 
     // Start the query (returns a Promise that completes when the session finishes)
@@ -160,7 +179,7 @@ class ClaudeProvider extends BaseProvider {
       sessionId: capturedSessionId,
       projectPath,
       status: 'starting',
-      queryPromise // Caller can await this if needed
+      queryPromise, // Caller can await this if needed
     };
   }
 
@@ -170,9 +189,12 @@ class ClaudeProvider extends BaseProvider {
    * @param options - Additional options
    * @returns Session data or null if not found
    */
-  async getSession(sessionId: string, options: SessionOperationOptions = {}): Promise<Session | null> {
+  async getSession(
+    sessionId: string,
+    options: SessionOperationOptions = {}
+  ): Promise<Session | null> {
     // Get from active sessions (in-memory)
-    const activeSession: ClaudeSDKSession | null = getActiveSession(sessionId);
+    const activeSession = (getActiveSession(sessionId) as ClaudeSDKSession | undefined) ?? null;
 
     if (activeSession) {
       return {
@@ -184,8 +206,8 @@ class ClaudeProvider extends BaseProvider {
         summary: activeSession.summary || undefined,
         metadata: {
           lastUserInput: activeSession.lastUserInput,
-          permissionPolicy: activeSession.permissionPolicy
-        }
+          permissionPolicy: activeSession.permissionPolicy,
+        },
       };
     }
 
@@ -199,7 +221,7 @@ class ClaudeProvider extends BaseProvider {
             projectPath: metadata.projectPath,
             status: 'idle' as SessionStatus, // Persisted sessions are not actively running
             createdAt: metadata.createdAt ? new Date(metadata.createdAt) : new Date(),
-            metadata: metadata
+            metadata: metadata,
           };
         }
       } catch (err: any) {
@@ -220,7 +242,7 @@ class ClaudeProvider extends BaseProvider {
     const sessions: Session[] = [];
 
     // Get active in-memory sessions
-    const activeSessions: ClaudeSDKSession[] = getActiveClaudeSDKSessions();
+    const activeSessions = getActiveClaudeSDKSessions() as ClaudeSDKSession[];
     for (const session of activeSessions) {
       // Filter by project path if specified
       if (!projectPath || session.projectPath === projectPath) {
@@ -232,8 +254,8 @@ class ClaudeProvider extends BaseProvider {
           lastActivity: session.startTime ? new Date(session.startTime) : undefined,
           metadata: {
             lastUserInput: session.lastUserInput,
-            source: 'active'
-          }
+            source: 'active',
+          },
         });
       }
     }
@@ -267,13 +289,12 @@ class ClaudeProvider extends BaseProvider {
    * @param options - Message options
    * @returns Response data
    */
-  async sendMessage(sessionId: string, message: string, options: MessageOptions = {}): Promise<SendMessageResponse> {
-    const {
-      projectPath,
-      permissionPolicy,
-      wsWriter,
-      images
-    } = options;
+  async sendMessage(
+    sessionId: string,
+    message: string,
+    options: MessageOptions = {}
+  ): Promise<SendMessageResponse> {
+    const { projectPath, permissionPolicy, wsWriter, images } = options;
 
     if (!projectPath) {
       throw new Error('projectPath is required');
@@ -285,33 +306,31 @@ class ClaudeProvider extends BaseProvider {
     // Get existing permission policy if not provided
     let policy = permissionPolicy;
     if (!policy) {
-      policy = getSessionPermissionPolicy(sessionId);
+      policy = (getSessionPermissionPolicy(sessionId) as PermissionPolicy | undefined) ?? undefined;
     }
 
     // Create a writer for updates
     const writer: WebSocketWriter = wsWriter || {
       send: () => {},
       setSessionId: () => {},
-      getSessionId: () => sessionId
+      getSessionId: () => sessionId,
     };
 
     // Build options for resuming the session
-    const sdkOptions = {
+    const sdkOptions: any = {
       cwd: projectPath,
-      projectPath: projectPath,
       sessionId: sessionId,
-      resume: true,
       permissionPolicy: policy,
-      images: images
+      images: images,
     };
 
     // Start the query (runs asynchronously)
-    const queryPromise = queryClaudeSDK(message, sdkOptions, writer);
+    const queryPromise = queryClaudeSDK(message, sdkOptions, writer as any);
 
     return {
       sessionId,
       status: 'message_sent',
-      queryPromise
+      queryPromise,
     };
   }
 
@@ -323,7 +342,10 @@ class ClaudeProvider extends BaseProvider {
    * @param options - Query options
    * @returns Messages with pagination info
    */
-  async getMessages(sessionId: string, options: MessageQueryOptions = {}): Promise<MessagesResponse> {
+  async getMessages(
+    sessionId: string,
+    options: MessageQueryOptions = {}
+  ): Promise<MessagesResponse> {
     // Claude SDK sessions stream messages in real-time via WebSocket
     // Historical messages would need to be retrieved from the database
     // This is a limitation of the current architecture
@@ -333,7 +355,7 @@ class ClaudeProvider extends BaseProvider {
       return {
         messages: [],
         total: 0,
-        hasMore: false
+        hasMore: false,
       };
     }
 
@@ -343,14 +365,14 @@ class ClaudeProvider extends BaseProvider {
       messages.push({
         type: 'user',
         timestamp: new Date(session.startTime),
-        message: { content: session.lastUserInput }
+        message: { content: session.lastUserInput },
       });
     }
 
     return {
       messages,
       total: messages.length,
-      hasMore: false
+      hasMore: false,
     };
   }
 

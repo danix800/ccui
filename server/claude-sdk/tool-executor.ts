@@ -11,19 +11,22 @@ import {
   waitForToolApproval,
   generateFileRequestId,
   waitForFileBasedApproval,
-  matchesToolPermission
+  matchesToolPermission,
 } from './permission-approval.js';
-import { ClaudeOptions, SDKOptions } from './core.js';
+import { ClaudeOptions, SDKOptions, MessageWriter } from './core.js';
+
+// Combined writer type that accepts both WebSocket and MessageWriter
+type WriterType = (WebSocket | MessageWriter) & {
+  getSessionId?: () => string | null;
+  send?: (data: unknown) => void;
+  setSessionId?: (id: string) => void;
+};
 
 // Type definitions
 export interface CanUseToolCallbackParams {
   sdkOptions: SDKOptions;
   options: ClaudeOptions;
-  ws: WebSocket & {
-    getSessionId?: () => string | null;
-    send?: (data: any) => void;
-    setSessionId?: (id: string) => void;
-  };
+  ws: WriterType;
   getSessionId: () => string | null;
 }
 
@@ -43,11 +46,11 @@ export interface PermissionDecision {
 
 export interface HandlePermissionParams {
   safeToolName: string;
-  input: any;
+  input: unknown;
   currentSessionId: string | null;
   requestId: string;
   options?: ClaudeOptions;
-  ws: WebSocket & { send?: (data: any) => void };
+  ws: WriterType;
   context?: { signal?: AbortSignal };
 }
 
@@ -109,9 +112,16 @@ export function getAIMasterOrchestrationTools(): string[] {
  * Creates a canUseTool callback for the SDK
  * This gates tool usage with explicit UI approval when not auto-approved
  */
-export function createCanUseToolCallback({ sdkOptions, options, ws, getSessionId }: CanUseToolCallbackParams):
-  (toolName: string, input: any, context?: any) => Promise<CanUseToolResult> {
-
+export function createCanUseToolCallback({
+  sdkOptions,
+  options,
+  ws,
+  getSessionId,
+}: CanUseToolCallbackParams): (
+  toolName: string,
+  input: any,
+  context?: any
+) => Promise<CanUseToolResult> {
   return async (toolName: string, input: any, context?: any): Promise<CanUseToolResult> => {
     // Debug log to track permission mode
     console.log(`[canUseTool] Tool: ${toolName}, permissionMode: ${sdkOptions.permissionMode}`);
@@ -123,7 +133,7 @@ export function createCanUseToolCallback({ sdkOptions, options, ws, getSessionId
     }
 
     // Check if tool is in disallowed list
-    const isDisallowed = (sdkOptions.disallowedTools || []).some(entry =>
+    const isDisallowed = (sdkOptions.disallowedTools || []).some((entry) =>
       matchesToolPermission(entry, toolName, input)
     );
     if (isDisallowed) {
@@ -131,7 +141,7 @@ export function createCanUseToolCallback({ sdkOptions, options, ws, getSessionId
     }
 
     // Check if tool is in allowed list
-    const isAllowed = (sdkOptions.allowedTools || []).some(entry =>
+    const isAllowed = (sdkOptions.allowedTools || []).some((entry) =>
       matchesToolPermission(entry, toolName, input)
     );
     if (isAllowed) {
@@ -145,9 +155,10 @@ export function createCanUseToolCallback({ sdkOptions, options, ws, getSessionId
       const evalResult = permissionEvaluator.evaluate(toolName, input, permissionPolicy);
 
       // Use ws.getSessionId() if available for dynamic session ID lookup
-      const evalSessionId = (ws.getSessionId && typeof ws.getSessionId === 'function')
-        ? ws.getSessionId()
-        : getSessionId();
+      const evalSessionId =
+        ws.getSessionId && typeof ws.getSessionId === 'function'
+          ? ws.getSessionId()
+          : getSessionId();
 
       if (evalResult.decision === 'allow') {
         console.log(`[PermissionEval] ALLOW: ${toolName} - ${evalResult.reason}`);
@@ -155,7 +166,7 @@ export function createCanUseToolCallback({ sdkOptions, options, ws, getSessionId
           type: 'claude-permission-auto-allowed',
           toolName,
           reason: evalResult.reason,
-          sessionId: evalSessionId
+          sessionId: evalSessionId,
         });
         return { behavior: 'allow', updatedInput: input };
       }
@@ -166,7 +177,7 @@ export function createCanUseToolCallback({ sdkOptions, options, ws, getSessionId
           type: 'claude-permission-auto-denied',
           toolName,
           reason: evalResult.reason,
-          sessionId: evalSessionId
+          sessionId: evalSessionId,
         });
         return { behavior: 'deny', message: evalResult.reason };
       }
@@ -179,11 +190,12 @@ export function createCanUseToolCallback({ sdkOptions, options, ws, getSessionId
 
     // Use ws.getSessionId() if available for dynamic session ID lookup
     // This handles persistent Query reuse where the closure's capturedSessionId may be stale
-    const currentSessionId = (ws.getSessionId && typeof ws.getSessionId === 'function')
-      ? ws.getSessionId()
-      : getSessionId();
+    const currentSessionId =
+      ws.getSessionId && typeof ws.getSessionId === 'function' ? ws.getSessionId() : getSessionId();
 
-    console.log(`[DEBUG] Tool permission request: toolName=${toolName}, sessionId=${currentSessionId}, input=${JSON.stringify(input).slice(0, 100)}`);
+    console.log(
+      `[DEBUG] Tool permission request: toolName=${toolName}, sessionId=${currentSessionId}, input=${JSON.stringify(input).slice(0, 100)}`
+    );
 
     // Update session status to waiting_input
     if (currentSessionId) {
@@ -191,11 +203,12 @@ export function createCanUseToolCallback({ sdkOptions, options, ws, getSessionId
     }
 
     // Ensure toolName is valid and not empty
-    const safeToolName = toolName && typeof toolName === 'string' && toolName.trim()
-      ? toolName.trim()
-      : 'UnknownTool';
+    const safeToolName =
+      toolName && typeof toolName === 'string' && toolName.trim() ? toolName.trim() : 'UnknownTool';
 
-    console.log(`[PERMISSION] Requesting permission for tool: "${safeToolName}" (original: "${toolName}")`);
+    console.log(
+      `[PERMISSION] Requesting permission for tool: "${safeToolName}" (original: "${toolName}")`
+    );
 
     // Check if file-based permission hook is enabled (for AI Master managed sessions)
     if ((options as any)?.enablePermissionHook) {
@@ -206,7 +219,7 @@ export function createCanUseToolCallback({ sdkOptions, options, ws, getSessionId
         requestId,
         options,
         ws,
-        context
+        context,
       });
 
       if (result) {
@@ -223,7 +236,7 @@ export function createCanUseToolCallback({ sdkOptions, options, ws, getSessionId
       requestId,
       sdkOptions,
       ws,
-      context
+      context,
     });
   };
 }
@@ -238,7 +251,7 @@ async function handleFileBasedPermission({
   requestId,
   options,
   ws,
-  context
+  context,
 }: HandlePermissionParams): Promise<CanUseToolResult | null> {
   console.log(`[PERMISSION] Using file-based permission hook for: ${safeToolName}`);
 
@@ -251,7 +264,7 @@ async function handleFileBasedPermission({
     toolName: safeToolName,
     input,
     sessionId: currentSessionId,
-    fileBasedHook: true
+    fileBasedHook: true,
   });
 
   // Wait for file-based decision from AI Master
@@ -268,9 +281,9 @@ async function handleFileBasedPermission({
           type: 'claude-permission-cancelled',
           requestId: fileRequestId,
           reason,
-          sessionId: currentSessionId
+          sessionId: currentSessionId,
         });
-      }
+      },
     }
   );
 
@@ -288,7 +301,7 @@ async function handleFileBasedPermission({
       type: 'claude-permission-cancelled',
       requestId: fileRequestId,
       reason: 'timeout_fallback_to_ui',
-      sessionId: currentSessionId
+      sessionId: currentSessionId,
     });
 
     // Send a notification to help users understand what happened
@@ -297,7 +310,7 @@ async function handleFileBasedPermission({
       originalRequestId: fileRequestId,
       toolName: safeToolName,
       sessionId: currentSessionId,
-      message: 'AI Master did not respond in time. Please approve manually.'
+      message: 'AI Master did not respond in time. Please approve manually.',
     });
 
     return null; // Fall through to UI-based approval
@@ -324,14 +337,14 @@ async function handleUIPermission({
   requestId,
   sdkOptions,
   ws,
-  context
+  context,
 }: HandleUIPermissionParams): Promise<CanUseToolResult> {
   (ws as any).send({
     type: 'claude-permission-request',
     requestId,
     toolName: safeToolName,
     input,
-    sessionId: currentSessionId
+    sessionId: currentSessionId,
   });
 
   // Wait for the UI; if the SDK cancels, notify the UI so it can dismiss the banner.
@@ -343,9 +356,9 @@ async function handleUIPermission({
         type: 'claude-permission-cancelled',
         requestId,
         reason,
-        sessionId: currentSessionId
+        sessionId: currentSessionId,
       });
-    }
+    },
   });
 
   // Restore session status to running after getting response
@@ -370,7 +383,7 @@ async function handleUIPermission({
       }
       if (Array.isArray(sdkOptions.disallowedTools)) {
         sdkOptions.disallowedTools = sdkOptions.disallowedTools.filter(
-          entry => entry !== decision.rememberEntry
+          (entry) => entry !== decision.rememberEntry
         );
       }
     }

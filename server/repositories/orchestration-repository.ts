@@ -75,7 +75,8 @@ class OrchestrationRepository extends BaseRepository<OrchestrationTask, string> 
    */
   async findById(taskId: string): Promise<OrchestrationTask | null> {
     try {
-      return orchestrationTasksDb.getTask(taskId);
+      const result = orchestrationTasksDb.getTask(taskId);
+      return (result as OrchestrationTask | undefined) ?? null;
     } catch (error) {
       throw new Error(`Failed to find orchestration task ${taskId}: ${(error as Error).message}`);
     }
@@ -90,7 +91,7 @@ class OrchestrationRepository extends BaseRepository<OrchestrationTask, string> 
     try {
       const { limit = 100, offset, ...filterOptions } = options;
 
-      let tasks = orchestrationTasksDb.listTasks(filterOptions);
+      let tasks = orchestrationTasksDb.listTasks(filterOptions) as OrchestrationTask[];
 
       // Apply pagination if specified
       if (offset) {
@@ -120,7 +121,7 @@ class OrchestrationRepository extends BaseRepository<OrchestrationTask, string> 
       }
 
       const result = orchestrationTasksDb.createTask(id, title, options);
-      return result;
+      return result as OrchestrationTask;
     } catch (error) {
       throw new Error(`Failed to create orchestration task: ${(error as Error).message}`);
     }
@@ -187,7 +188,7 @@ class OrchestrationRepository extends BaseRepository<OrchestrationTask, string> 
    */
   async findSubtasks(parentId: string): Promise<OrchestrationTask[]> {
     try {
-      return orchestrationTasksDb.getSubtasks(parentId);
+      return orchestrationTasksDb.getSubtasks(parentId) as OrchestrationTask[];
     } catch (error) {
       throw new Error(`Failed to find subtasks for ${parentId}: ${(error as Error).message}`);
     }
@@ -214,7 +215,7 @@ class OrchestrationRepository extends BaseRepository<OrchestrationTask, string> 
   async findReady(options: { phase?: number } = {}): Promise<OrchestrationTask[]> {
     try {
       const { phase } = options;
-      return orchestrationTasksDb.getReadyTasks(phase);
+      return orchestrationTasksDb.getReadyTasks(phase) as OrchestrationTask[];
     } catch (error) {
       throw new Error(`Failed to find ready tasks: ${(error as Error).message}`);
     }
@@ -275,7 +276,7 @@ class OrchestrationRepository extends BaseRepository<OrchestrationTask, string> 
    */
   async getStats(): Promise<OrchestrationStats> {
     try {
-      return orchestrationTasksDb.getStats();
+      return orchestrationTasksDb.getStats() as unknown as OrchestrationStats;
     } catch (error) {
       throw new Error(`Failed to get orchestration stats: ${(error as Error).message}`);
     }

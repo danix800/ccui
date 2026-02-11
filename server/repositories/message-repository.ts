@@ -32,8 +32,11 @@ export interface MessageCreateData {
 export interface SearchResult {
   results: MessageIndexEntry[];
   total: number;
-  query: string;
-  options: MessageQueryOptions;
+  query?: string;
+  options?: MessageQueryOptions;
+  limit?: number;
+  offset?: number;
+  message?: string;
 }
 
 export interface SearchOptions extends MessageQueryOptions {
@@ -47,7 +50,9 @@ export interface SearchOptions extends MessageQueryOptions {
 export interface IndexStats {
   totalMessages: number;
   totalSessions: number;
-  indexSize: number;
+  totalProjects?: number;
+  indexingStatus?: Array<{ status: string; count: number }>;
+  indexSize?: number;
   [key: string]: any;
 }
 
@@ -97,7 +102,7 @@ class MessageRepository extends BaseRepository<MessageIndexEntry, string> {
         sessionId,
         role,
         limit,
-        offset
+        offset,
       };
 
       // Since the current messageIndexDb only supports FTS search,
@@ -114,9 +119,11 @@ class MessageRepository extends BaseRepository<MessageIndexEntry, string> {
    * @param data - Message data
    * @returns The indexed message info
    */
-  async create(data: MessageCreateData): Promise<MessageIndexEntry> {
+  async create(data: Partial<MessageIndexEntry> | MessageCreateData): Promise<MessageIndexEntry> {
     try {
-      const { sessionId, projectPath, message } = data;
+      // Handle MessageCreateData format
+      const createData = data as MessageCreateData;
+      const { sessionId, projectPath, message } = createData;
 
       if (!sessionId || !projectPath || !message) {
         throw new Error('sessionId, projectPath, and message are required');
@@ -133,7 +140,7 @@ class MessageRepository extends BaseRepository<MessageIndexEntry, string> {
         project_path: projectPath,
         message_id: message.id,
         role: message.role,
-        content: message.content
+        content: message.content,
       };
     } catch (error) {
       throw new Error(`Failed to create message: ${(error as Error).message}`);
@@ -209,7 +216,8 @@ class MessageRepository extends BaseRepository<MessageIndexEntry, string> {
    */
   async search(query: string, options: SearchOptions = {}): Promise<SearchResult> {
     try {
-      return messageIndexDb.search(query, options);
+      const result = messageIndexDb.search(query, options);
+      return result as unknown as SearchResult;
     } catch (error) {
       throw new Error(`Failed to search messages: ${(error as Error).message}`);
     }
@@ -248,7 +256,12 @@ class MessageRepository extends BaseRepository<MessageIndexEntry, string> {
    * @param options - Additional options
    * @returns True if updated
    */
-  async updateIndexStatus(projectPath: string, sessionId: string, status: string, options: Record<string, any> = {}): Promise<boolean> {
+  async updateIndexStatus(
+    projectPath: string,
+    sessionId: string,
+    status: string,
+    options: Record<string, any> = {}
+  ): Promise<boolean> {
     try {
       return messageIndexDb.updateIndexStatus(projectPath, sessionId, status, options);
     } catch (error) {

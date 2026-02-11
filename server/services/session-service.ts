@@ -386,7 +386,16 @@ class SessionService {
   async resumeSession(sessionId: string, options: ResumeSessionOptions = {}): Promise<SessionData> {
     const { provider: providerName = 'claude' } = options;
     const provider = getProvider(providerName);
-    return await provider.resumeSession(sessionId, options);
+    const session = await provider.resumeSession(sessionId, options);
+    // Convert Session to SessionData
+    return {
+      id: session.id,
+      provider: providerName,
+      projectPath: session.projectPath,
+      createdAt:
+        session.createdAt instanceof Date ? session.createdAt.toISOString() : session.createdAt,
+      summary: session.summary,
+    } as SessionData;
   }
 
   /**
@@ -403,8 +412,9 @@ class SessionService {
     }
 
     // Fall back to database
-    const policy: PermissionPolicy | null = sessionMetadataDb.getPermissionPolicy(sessionId);
-    return policy;
+    const policy = sessionMetadataDb.getPermissionPolicy(sessionId);
+    // Handle type compatibility between database and provider PermissionPolicy
+    return policy as PermissionPolicy | null;
   }
 
   /**

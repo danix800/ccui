@@ -12,7 +12,7 @@ import {
   addProjectManually as addProject,
   renameProject as renameProjectData,
   deleteProject as deleteProjectData,
-  isProjectEmpty
+  isProjectEmpty,
 } from '../projects/index.js';
 import { getProvider } from '../providers/index.js';
 import sessionService from './session-service.js';
@@ -99,9 +99,9 @@ class ProjectService {
       for (const project of projects) {
         try {
           const sessionsResult = await sessionService.listSessions(project.name, { limit: 1 });
-          project.sessionCount = sessionsResult.total || 0;
+          (project as ProjectData).sessionCount = sessionsResult.total || 0;
         } catch (err) {
-          project.sessionCount = 0;
+          (project as ProjectData).sessionCount = 0;
         }
       }
     }
@@ -109,7 +109,7 @@ class ProjectService {
     // Update cache
     this.projectCache.set(cacheKey, {
       data: projects,
-      timestamp: Date.now()
+      timestamp: Date.now(),
     });
 
     return projects;
@@ -123,7 +123,7 @@ class ProjectService {
    */
   async getProject(projectName: string): Promise<ProjectData | null> {
     const projects = await this.listProjects();
-    return projects.find(p => p.name === projectName) || null;
+    return projects.find((p) => p.name === projectName) || null;
   }
 
   /**
@@ -144,7 +144,7 @@ class ProjectService {
       success: true,
       projectName: project.name,
       displayName: project.displayName,
-      path: project.fullPath || projectPath
+      path: project.fullPath || projectPath,
     };
   }
 
@@ -221,7 +221,7 @@ class ProjectService {
       displayName: project.displayName,
       path: project.fullPath,
       totalSessions: sessionsResult.total,
-      providers: this.getAvailableProvidersForProject(project)
+      providers: this.getAvailableProvidersForProject(project),
     };
   }
 

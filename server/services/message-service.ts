@@ -9,12 +9,8 @@
 
 import { getProvider } from '../providers/index.js';
 import { messageIndexDb } from '../database/sessions.js';
-import {
-  getSessionMessages as getClaudeMessages
-} from '../projects/claude-sessions.js';
-import {
-  getCodexSessionMessages
-} from '../projects/codex-sessions.js';
+import { getSessionMessages as getClaudeMessages } from '../projects/claude-sessions.js';
+import { getCodexSessionMessages } from '../projects/codex-sessions.js';
 
 interface MessageOptions {
   projectName: string;
@@ -138,14 +134,15 @@ class MessageService {
     if (provider === 'claude') {
       result = await getClaudeMessages(projectName, sessionId, limit, offset);
     } else if (provider === 'codex') {
-      result = await getCodexSessionMessages(projectName, sessionId, limit, offset);
+      // getCodexSessionMessages takes (sessionId, limit, offset)
+      result = await getCodexSessionMessages(sessionId, limit, offset);
     } else {
       // Try using the provider interface
       const providerInstance = getProvider(provider);
       result = await providerInstance.getMessages(sessionId, {
         projectPath: projectName,
-        limit,
-        offset
+        limit: limit ?? undefined,
+        offset,
       });
     }
 
@@ -155,7 +152,7 @@ class MessageService {
     // Update cache
     this.messageCache.set(cacheKey, {
       data: normalizedResult,
-      timestamp: Date.now()
+      timestamp: Date.now(),
     });
 
     return normalizedResult;
@@ -174,7 +171,7 @@ class MessageService {
       return {
         messages: result,
         total: result.length,
-        hasMore: false
+        hasMore: false,
       };
     }
 
@@ -184,7 +181,7 @@ class MessageService {
       total: result.total || 0,
       hasMore: result.hasMore || false,
       offset: result.offset,
-      limit: result.limit
+      limit: result.limit,
     };
   }
 
@@ -195,14 +192,17 @@ class MessageService {
    * @param options - Query options
    * @returns Recent messages
    */
-  async getRecentMessages(sessionId: string, options: { projectName: string; count?: number; provider?: string }): Promise<any[]> {
+  async getRecentMessages(
+    sessionId: string,
+    options: { projectName: string; count?: number; provider?: string }
+  ): Promise<any[]> {
     const { projectName, count = 10, provider = 'claude' } = options;
 
     const result = await this.getMessages(sessionId, {
       projectName,
       limit: count,
       offset: 0,
-      provider
+      provider,
     });
 
     return result.messages;
@@ -216,21 +216,24 @@ class MessageService {
    * @returns Search results with pagination
    */
   async searchMessages(query: string, options: SearchOptions = {}): Promise<SearchResult> {
-    const {
-      projectPath = null,
-      sessionId = null,
-      role = null,
-      limit = 50,
-      offset = 0
-    } = options;
+    const { projectPath = null, sessionId = null, role = null, limit = 50, offset = 0 } = options;
 
-    return messageIndexDb.search(query, {
+    const result = messageIndexDb.search(query, {
       projectPath,
       sessionId,
       role,
       limit,
-      offset
+      offset,
     });
+
+    // Convert SearchResponse to SearchResult format
+    return {
+      messages: result.results || [],
+      total: result.total,
+      hasMore: result.offset + result.limit < result.total,
+      offset: result.offset,
+      limit: result.limit,
+    };
   }
 
   /**
@@ -286,7 +289,12 @@ class MessageService {
    * @param options - Additional status options
    * @returns True if updated successfully
    */
-  updateIndexStatus(projectPath: string, sessionId: string, status: string, options: IndexStatusOptions = {}): boolean {
+  updateIndexStatus(
+    projectPath: string,
+    sessionId: string,
+    status: string,
+    options: IndexStatusOptions = {}
+  ): boolean {
     return messageIndexDb.updateIndexStatus(projectPath, sessionId, status, options);
   }
 
@@ -317,8 +325,8 @@ class MessageService {
 
     if (Array.isArray(message.content)) {
       return message.content
-        .filter(item => item.type === 'text')
-        .map(item => item.text)
+        .filter((item) => item.type === 'text')
+        .map((item) => item.text)
         .join('\n');
     }
 
@@ -332,14 +340,14 @@ class MessageService {
    * @returns Formatted messages
    */
   formatMessagesForDisplay(messages: Message[]): FormattedMessage[] {
-    return messages.map(msg => {
+    return messages.map((msg) => {
       const formatted: FormattedMessage = {
         id: msg.uuid || msg.id || '',
         sessionId: msg.sessionId,
         type: msg.type,
         role: msg.message?.role,
         timestamp: msg.timestamp,
-        content: this.extractTextContent(msg)
+        content: this.extractTextContent(msg),
       };
 
       // Add tool information if present

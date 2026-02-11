@@ -1,5 +1,5 @@
 import * as express from 'express';
-import { Request, Response } from 'express';
+import { Request, Response, RequestHandler } from 'express';
 import { promises as fs } from 'fs';
 import * as path from 'path';
 import { spawn } from 'child_process';
@@ -8,20 +8,18 @@ import { validateWorkspacePath, getGithubTokenById, sanitizeGitError } from './u
 
 const router: express.Router = express.Router();
 
+// Helper type to access user from request (set by auth middleware)
+type UserInfo = {
+  id: number;
+};
+
 // Define interfaces for request types
 interface CloneQueryParams {
-  path: string;
-  githubUrl: string;
+  path?: string;
+  githubUrl?: string;
   githubTokenId?: string;
   newGithubToken?: string;
   [key: string]: string | undefined;
-}
-
-interface AuthenticatedRequest extends Request {
-  user: {
-    id: number;
-  };
-  query: CloneQueryParams;
 }
 
 // Define SSE event types
@@ -35,8 +33,10 @@ interface SSEEvent {
  * Clone repository with progress streaming (SSE)
  * GET /api/projects/clone-progress
  */
-router.get('/clone-progress', async (req: AuthenticatedRequest, res: Response) => {
-  const { path: workspacePath, githubUrl, githubTokenId, newGithubToken } = req.query;
+router.get('/clone-progress', (async (req: Request, res: Response) => {
+  const user = (req as Request & { user: UserInfo }).user;
+  const query = req.query as CloneQueryParams;
+  const { path: workspacePath, githubUrl, githubTokenId, newGithubToken } = query;
 
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
@@ -62,12 +62,17 @@ router.get('/clone-progress', async (req: AuthenticatedRequest, res: Response) =
     }
 
     const absolutePath = validation.resolvedPath;
+    if (!absolutePath) {
+      sendEvent('error', { message: 'Invalid workspace path' });
+      res.end();
+      return;
+    }
 
     await fs.mkdir(absolutePath, { recursive: true });
 
     let githubToken: string | null = null;
     if (githubTokenId) {
-      const token = await getGithubTokenById(parseInt(githubTokenId), req.user.id);
+      const token = await getGithubTokenById(parseInt(githubTokenId), user.id);
       if (!token) {
         await fs.rm(absolutePath, { recursive: true, force: true });
         sendEvent('error', { message: 'GitHub token not found' });
@@ -86,7 +91,9 @@ router.get('/clone-progress', async (req: AuthenticatedRequest, res: Response) =
     // Check if clone destination already exists to prevent data loss
     try {
       await fs.access(clonePath);
-      sendEvent('error', { message: `Directory "${repoName}" already exists. Please choose a different location or remove the existing directory.` });
+      sendEvent('error', {
+        message: `Directory "${repoName}" already exists. Please choose a different location or remove the existing directory.`,
+      });
       res.end();
       return;
     } catch (err) {
@@ -111,8 +118,8 @@ router.get('/clone-progress', async (req: AuthenticatedRequest, res: Response) =
       stdio: ['ignore', 'pipe', 'pipe'],
       env: {
         ...process.env,
-        GIT_TERMINAL_PROMPT: '0'
-      }
+        GIT_TERMINAL_PROMPT: '0',
+      },
     });
 
     let lastError: string = '';
@@ -138,12 +145,17 @@ router.get('/clone-progress', async (req: AuthenticatedRequest, res: Response) =
           const project = await addProjectManually(clonePath);
           sendEvent('complete', { project, message: 'Repository cloned successfully' });
         } catch (error: any) {
-          sendEvent('error', { message: `Clone succeeded but failed to add project: ${error.message}` });
+          sendEvent('error', {
+            message: `Clone succeeded but failed to add project: ${error.message}`,
+          });
         }
       } else {
         const sanitizedError = sanitizeGitError(lastError, githubToken);
         let errorMessage = 'Git clone failed';
-        if (lastError.includes('Authentication failed') || lastError.includes('could not read Username')) {
+        if (
+          lastError.includes('Authentication failed') ||
+          lastError.includes('could not read Username')
+        ) {
           errorMessage = 'Authentication failed. Please check your credentials.';
         } else if (lastError.includes('Repository not found')) {
           errorMessage = 'Repository not found. Please check the URL and ensure you have access.';
@@ -155,7 +167,10 @@ router.get('/clone-progress', async (req: AuthenticatedRequest, res: Response) =
         try {
           await fs.rm(clonePath, { recursive: true, force: true });
         } catch (cleanupError: any) {
-          console.error('Failed to clean up after clone failure:', sanitizeGitError(cleanupError.message, githubToken));
+          console.error(
+            'Failed to clean up after clone failure:',
+            sanitizeGitError(cleanupError.message, githubToken)
+          );
         }
         sendEvent('error', { message: errorMessage });
       }
@@ -174,11 +189,10 @@ router.get('/clone-progress', async (req: AuthenticatedRequest, res: Response) =
     req.on('close', () => {
       gitProcess.kill();
     });
-
   } catch (error: any) {
     sendEvent('error', { message: error.message });
     res.end();
   }
-});
+}) as RequestHandler);
 
 export default router;

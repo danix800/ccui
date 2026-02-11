@@ -9,7 +9,7 @@ import { WebSocket } from 'ws';
 // Import from our modular components
 import { addSession, getSession, scheduleSessionRemoval } from './session-management.js';
 import { loadMcpConfig, hasBrowserMCP } from './mcp-config.js';
-import { handleImages, cleanupTempFiles } from './image-handling.js';
+import { handleImages, cleanupTempFiles, ImageData } from './image-handling.js';
 
 // Import from the new split modules
 import {
@@ -41,7 +41,7 @@ export interface PermissionPolicy {
   mode?: 'manual' | 'auto_safe' | 'bypass_all';
   allowList?: string[];
   denyList?: string[];
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 export interface ClaudeOptions {
@@ -49,8 +49,8 @@ export interface ClaudeOptions {
   cwd?: string;
   toolsSettings?: ToolSettings;
   permissionMode?: string;
-  permissionPolicy?: PermissionPolicy;
-  images?: any[];
+  permissionPolicy?: PermissionPolicy | null;
+  images?: unknown[];
   model?: string;
 }
 
@@ -66,8 +66,20 @@ export interface SDKOptions {
   };
   settingSources?: string[];
   resume?: string;
-  mcpServers?: any;
-  canUseTool?: (toolName: string) => boolean;
+  mcpServers?: unknown;
+  // canUseTool has a complex signature that doesn't match SDK's simpler type
+  // We cast when passing to SDK
+  canUseTool?: unknown;
+}
+
+/**
+ * Minimal writer interface for sending messages
+ * This allows both WebSocket and custom writer objects to be used
+ */
+export interface MessageWriter {
+  send: (data: unknown) => void;
+  setSessionId?: (id: string) => void;
+  getSessionId?: () => string | null;
 }
 
 /**
@@ -172,7 +184,7 @@ function mapCliOptionsToSDK(options: ClaudeOptions = {}): SDKOptions {
 async function queryClaudeSDK(
   command: string,
   options: ClaudeOptions = {},
-  ws: WebSocket
+  ws: WebSocket | MessageWriter
 ): Promise<void> {
   const { sessionId } = options;
   let capturedSessionId: string | undefined = sessionId;
@@ -205,7 +217,12 @@ async function queryClaudeSDK(
     }
 
     // Handle images - save to persistent files and create base64 content blocks
-    const imageResult = await handleImages(command, options.images, options.cwd, options.sessionId);
+    const imageResult = await handleImages(
+      command,
+      options.images as ImageData[] | undefined,
+      options.cwd,
+      options.sessionId
+    );
     const finalCommand = imageResult.modifiedCommand;
     const imageContentBlocks = imageResult.imageContentBlocks || [];
     // Note: We no longer store these for cleanup since images are now persistent
@@ -217,7 +234,11 @@ async function queryClaudeSDK(
     sdkOptions.canUseTool = createCanUseToolCallback({
       sdkOptions,
       options,
-      ws,
+      ws: ws as (WebSocket | MessageWriter) & {
+        getSessionId?: () => string | null;
+        send?: (data: unknown) => void;
+        setSessionId?: (id: string) => void;
+      },
       getSessionId: () => capturedSessionId || sessionId || null,
     });
 
@@ -272,7 +293,10 @@ async function queryClaudeSDK(
     if (persistentWrapper) {
       loopResult = await runPersistentMessageLoop({
         queryInstance,
-        ws,
+        ws: ws as (WebSocket | MessageWriter) & {
+          send?: (data: unknown) => void;
+          setSessionId?: (id: string) => void;
+        },
         options,
         finalCommand: finalCommand || command,
         sessionId,
@@ -286,7 +310,10 @@ async function queryClaudeSDK(
     } else {
       loopResult = await runRegularMessageLoop({
         queryInstance,
-        ws,
+        ws: ws as (WebSocket | MessageWriter) & {
+          send?: (data: unknown) => void;
+          setSessionId?: (id: string) => void;
+        },
         options,
         finalCommand: finalCommand || command,
         sessionId,

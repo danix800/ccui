@@ -5,14 +5,18 @@ interface MessageData {
   type?: string;
   sessionId?: string;
   data?: any;
-  message?: {
-    usage?: {
-      input_tokens?: number;
-      output_tokens?: number;
-      cache_read_input_tokens?: number;
-      cache_creation_input_tokens?: number;
-    };
-  };
+  message?:
+    | string
+    | {
+        usage?: {
+          input_tokens?: number;
+          output_tokens?: number;
+          cache_read_input_tokens?: number;
+          cache_creation_input_tokens?: number;
+        };
+      };
+  error?: string;
+  projectPath?: string;
 }
 
 // Types for token summary
@@ -35,7 +39,7 @@ export class SSEStreamWriter {
   constructor(res: Response) {
     this.res = res;
     this.sessionId = null;
-    this.isSSEStreamWriter = true;  // Marker for transport detection
+    this.isSSEStreamWriter = true; // Marker for transport detection
   }
 
   send(data: any): void {
@@ -127,7 +131,11 @@ export class ResponseCollector {
         try {
           const parsed = JSON.parse(msg) as MessageData;
           // Only include claude-response messages with assistant type
-          if (parsed.type === 'claude-response' && parsed.data && parsed.data.type === 'assistant') {
+          if (
+            parsed.type === 'claude-response' &&
+            parsed.data &&
+            parsed.data.type === 'assistant'
+          ) {
             assistantMessages.push(parsed.data);
           }
         } catch (e) {
@@ -178,7 +186,7 @@ export class ResponseCollector {
       outputTokens: totalOutput,
       cacheReadTokens: totalCacheRead,
       cacheCreationTokens: totalCacheCreation,
-      totalTokens: totalInput + totalOutput + totalCacheRead + totalCacheCreation
+      totalTokens: totalInput + totalOutput + totalCacheRead + totalCacheCreation,
     };
   }
 }

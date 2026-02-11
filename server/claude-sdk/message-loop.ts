@@ -5,21 +5,20 @@
 
 import { WebSocket } from 'ws';
 import { transformMessage, extractTokenBudget } from './message-handling.js';
-import {
-  addSession,
-  updateSessionStatus,
-  scheduleSessionRemoval
-} from './session-management.js';
+import { addSession, updateSessionStatus, scheduleSessionRemoval } from './session-management.js';
 import { resetQueryTimeout } from './persistent-queries.js';
-import { ClaudeOptions } from './core.js';
+import { ClaudeOptions, MessageWriter } from './core.js';
+
+// Combined writer type that accepts both WebSocket and MessageWriter
+type WriterType = (WebSocket | MessageWriter) & {
+  send?: (data: unknown) => void;
+  setSessionId?: (id: string) => void;
+};
 
 // Type definitions
 export interface MessageLoopParams {
-  queryInstance: any;
-  ws: WebSocket & {
-    send?: (data: any) => void;
-    setSessionId?: (id: string) => void;
-  };
+  queryInstance: unknown;
+  ws: WriterType;
   options: ClaudeOptions;
   finalCommand: string;
   sessionId?: string | null;
@@ -30,17 +29,14 @@ export interface MessageLoopParams {
 }
 
 export interface PersistentMessageLoopParams extends MessageLoopParams {
-  persistentWrapper: any;
+  persistentWrapper: unknown;
   tempSessionKey?: string | null;
 }
 
 export interface SessionCaptureParams {
-  message: any;
-  ws: WebSocket & {
-    send?: (data: any) => void;
-    setSessionId?: (id: string) => void;
-  };
-  queryInstance: any;
+  message: unknown;
+  ws: WriterType;
+  queryInstance: unknown;
   options: ClaudeOptions;
   finalCommand: string;
   sessionId?: string | null;
@@ -51,9 +47,9 @@ export interface SessionCaptureParams {
 }
 
 export interface ProcessMessageParams {
-  message: any;
-  ws: WebSocket & { send?: (data: any) => void };
-  queryInstance: any;
+  message: unknown;
+  ws: WriterType;
+  queryInstance: unknown;
   options: ClaudeOptions;
   finalCommand: string;
   sessionId?: string | null;
@@ -77,6 +73,13 @@ export interface MessageLoopResult extends SessionState {
   loopCompleted: boolean;
 }
 
+// SDK message type for type guards
+interface SDKMessage {
+  session_id?: string;
+  type?: string;
+  [key: string]: unknown;
+}
+
 export interface QueryCompletionParams {
   isPersistent: boolean;
   persistentWrapper?: any;
@@ -95,26 +98,34 @@ export interface QueryErrorParams {
 /**
  * Sends a transformed message to the WebSocket client
  */
-function sendTransformedMessage(ws: WebSocket & { send?: (data: any) => void }, message: any, sessionId: string | null): void {
+function sendTransformedMessage(
+  ws: { send?: (data: unknown) => void },
+  message: unknown,
+  sessionId: string | null
+): void {
   const transformedMessage = transformMessage(message);
-  (ws as any).send({
+  ws.send?.({
     type: 'claude-response',
     data: transformedMessage,
-    sessionId: sessionId || null
+    sessionId: sessionId || null,
   });
 }
 
 /**
  * Handles token budget extraction and sending
  */
-function handleTokenBudget(ws: WebSocket & { send?: (data: any) => void }, message: any, sessionId: string | null): void {
-  const tokenBudget = extractTokenBudget(message);
+function handleTokenBudget(
+  ws: { send?: (data: unknown) => void },
+  message: unknown,
+  sessionId: string | null
+): void {
+  const tokenBudget = extractTokenBudget(message as any);
   if (tokenBudget) {
     console.log('Token budget from modelUsage:', tokenBudget);
-    (ws as any).send({
+    ws.send?.({
       type: 'token-budget',
       data: tokenBudget,
-      sessionId: sessionId || null
+      sessionId: sessionId || null,
     });
   }
 }
@@ -132,13 +143,14 @@ function handleSessionCapture({
   capturedSessionId,
   sessionCreatedSent,
   tempImagePaths,
-  tempDir
+  tempDir,
 }: SessionCaptureParams): SessionState {
-  if (!message.session_id || capturedSessionId) {
+  const msg = message as SDKMessage;
+  if (!msg.session_id || capturedSessionId) {
     return { capturedSessionId, sessionCreatedSent };
   }
 
-  const newCapturedSessionId = message.session_id;
+  const newCapturedSessionId = msg.session_id;
   addSession(
     newCapturedSessionId,
     queryInstance,
@@ -156,15 +168,15 @@ function handleSessionCapture({
   let newSessionCreatedSent = sessionCreatedSent;
   if (!sessionId && !sessionCreatedSent) {
     newSessionCreatedSent = true;
-    (ws as any).send({
+    (ws as { send?: (data: unknown) => void }).send?.({
       type: 'session-created',
-      sessionId: newCapturedSessionId
+      sessionId: newCapturedSessionId,
     });
   }
 
   return {
     capturedSessionId: newCapturedSessionId,
-    sessionCreatedSent: newSessionCreatedSent
+    sessionCreatedSent: newSessionCreatedSent,
   };
 }
 
@@ -182,8 +194,10 @@ function processMessage({
   sessionCreatedSent,
   tempImagePaths,
   tempDir,
-  isPersistent
+  isPersistent,
 }: ProcessMessageParams): ProcessMessageResult {
+  const msg = message as SDKMessage;
+
   // Handle session capture
   const sessionState = handleSessionCapture({
     message,
@@ -195,18 +209,22 @@ function processMessage({
     capturedSessionId,
     sessionCreatedSent,
     tempImagePaths,
-    tempDir
+    tempDir,
   });
 
   const currentSessionId = sessionState.capturedSessionId || sessionId;
 
   // Send transformed message
-  sendTransformedMessage(ws, message, currentSessionId || null);
+  sendTransformedMessage(
+    ws as { send?: (data: unknown) => void },
+    message,
+    currentSessionId || null
+  );
 
   // Handle result messages
   let shouldBreak = false;
-  if (message.type === 'result') {
-    handleTokenBudget(ws, message, currentSessionId || null);
+  if (msg.type === 'result') {
+    handleTokenBudget(ws as { send?: (data: unknown) => void }, message, currentSessionId || null);
 
     if (isPersistent) {
       // For persistent queries, result means this turn is complete
@@ -219,7 +237,7 @@ function processMessage({
   return {
     capturedSessionId: sessionState.capturedSessionId,
     sessionCreatedSent: sessionState.sessionCreatedSent,
-    shouldBreak
+    shouldBreak,
   };
 }
 
@@ -238,7 +256,7 @@ export async function runPersistentMessageLoop({
   tempImagePaths,
   tempDir,
   persistentWrapper,
-  tempSessionKey
+  tempSessionKey,
 }: PersistentMessageLoopParams): Promise<MessageLoopResult> {
   console.log('🔄 Using manual iteration for persistent Query');
 
@@ -246,8 +264,11 @@ export async function runPersistentMessageLoop({
   let currentSessionCreatedSent = sessionCreatedSent;
   let loopCompleted = false;
 
+  // Cast queryInstance to async iterator
+  const iterator = queryInstance as AsyncIterator<SDKMessage>;
+
   while (true) {
-    const { value: message, done } = await queryInstance.next();
+    const { value: message, done } = await iterator.next();
 
     if (done || !message) {
       console.log('📍 Query iteration done or no message');
@@ -266,7 +287,7 @@ export async function runPersistentMessageLoop({
       sessionCreatedSent: currentSessionCreatedSent,
       tempImagePaths,
       tempDir,
-      isPersistent: true
+      isPersistent: true,
     });
 
     currentCapturedSessionId = result.capturedSessionId;
@@ -288,7 +309,7 @@ export async function runPersistentMessageLoop({
   return {
     capturedSessionId: currentCapturedSessionId,
     sessionCreatedSent: currentSessionCreatedSent,
-    loopCompleted
+    loopCompleted,
   };
 }
 
@@ -305,12 +326,15 @@ export async function runRegularMessageLoop({
   capturedSessionId,
   sessionCreatedSent,
   tempImagePaths,
-  tempDir
+  tempDir,
 }: MessageLoopParams): Promise<MessageLoopResult> {
   let currentCapturedSessionId = capturedSessionId;
   let currentSessionCreatedSent = sessionCreatedSent;
 
-  for await (const message of queryInstance) {
+  // Cast queryInstance to async iterable
+  const iterable = queryInstance as AsyncIterable<SDKMessage>;
+
+  for await (const message of iterable) {
     const result = processMessage({
       message,
       ws,
@@ -322,7 +346,7 @@ export async function runRegularMessageLoop({
       sessionCreatedSent: currentSessionCreatedSent,
       tempImagePaths,
       tempDir,
-      isPersistent: false
+      isPersistent: false,
     });
 
     currentCapturedSessionId = result.capturedSessionId;
@@ -332,7 +356,7 @@ export async function runRegularMessageLoop({
   return {
     capturedSessionId: currentCapturedSessionId,
     sessionCreatedSent: currentSessionCreatedSent,
-    loopCompleted: true
+    loopCompleted: true,
   };
 }
 
@@ -344,7 +368,7 @@ export function handleQueryCompletion({
   persistentWrapper,
   capturedSessionId,
   sessionId,
-  options
+  options,
 }: QueryCompletionParams): void {
   if (isPersistent && persistentWrapper) {
     // For persistent queries, don't cleanup - just reset timeout
@@ -372,7 +396,7 @@ export function handleQueryError({
   isPersistent,
   capturedSessionId,
   sessionId,
-  options
+  options,
 }: QueryErrorParams): void {
   if (isPersistent) {
     // For persistent queries, keep them alive even after error

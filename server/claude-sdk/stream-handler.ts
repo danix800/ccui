@@ -3,7 +3,7 @@
  * Handles query creation and input stream management
  */
 
-import { query } from '@anthropic-ai/claude-agent-sdk';
+import { query, Options } from '@anthropic-ai/claude-agent-sdk';
 import { WebSocket } from 'ws';
 import { Pushable } from './utilities.js';
 import { textToSDKUserMessage } from './message-handling.js';
@@ -12,7 +12,7 @@ import {
   createPersistentQuery,
   resetQueryTimeout,
 } from './persistent-queries.js';
-import { ClaudeOptions, SDKOptions } from './core.js';
+import { ClaudeOptions, SDKOptions, MessageWriter } from './core.js';
 
 // Type definitions
 export interface ImageContentBlock {
@@ -36,7 +36,7 @@ export interface CreatePersistentQuerySessionParams {
   sdkOptions: SDKOptions;
   sessionId?: string | null;
   options: ClaudeOptions;
-  ws: WebSocket & { setSessionId?: (id: string) => void };
+  ws: (WebSocket | MessageWriter) & { setSessionId?: (id: string) => void };
 }
 
 export interface PersistentQueryResult {
@@ -47,14 +47,14 @@ export interface PersistentQueryResult {
 }
 
 export interface CompletionEventParams {
-  ws: WebSocket;
+  ws: WebSocket | MessageWriter;
   capturedSessionId: string | undefined;
   sessionId: string | undefined;
   command: string;
 }
 
 export interface ErrorEventParams {
-  ws: WebSocket;
+  ws: WebSocket | MessageWriter;
   error: Error;
   capturedSessionId: string | undefined;
   sessionId: string | undefined;
@@ -93,14 +93,14 @@ export function createRegularQuery({
     }
 
     return query({
-      prompt: messageGenerator(),
-      options: sdkOptions,
+      prompt: messageGenerator() as any,
+      options: sdkOptions as unknown as Options,
     });
   }
 
   return query({
     prompt: finalCommand,
-    options: sdkOptions,
+    options: sdkOptions as unknown as Options,
   });
 }
 
@@ -163,8 +163,8 @@ export function createPersistentQuerySession({
     input.push(sdkMessage);
 
     queryInstance = query({
-      prompt: input, // Use Pushable as input stream (AsyncIterable<SDKUserMessage>)
-      options: sdkOptions,
+      prompt: input as any, // Use Pushable as input stream (AsyncIterable<SDKUserMessage>)
+      options: sdkOptions as unknown as Options,
     });
 
     // Store as persistent Query

@@ -11,7 +11,8 @@ export {
   type ClaudeOptions,
   type SDKOptions,
   type ToolSettings,
-  type PermissionPolicy
+  type PermissionPolicy,
+  type MessageWriter,
 } from './core.js';
 
 // Tool execution and permission handling
@@ -21,7 +22,7 @@ export {
   createCanUseToolCallback,
   type CanUseToolCallbackParams,
   type CanUseToolResult,
-  type PermissionDecision
+  type PermissionDecision,
 } from './tool-executor.js';
 
 // Message processing loops
@@ -34,7 +35,7 @@ export {
   type PersistentMessageLoopParams,
   type MessageLoopResult,
   type QueryCompletionParams,
-  type QueryErrorParams
+  type QueryErrorParams,
 } from './message-loop.js';
 
 // Stream handling and query creation
@@ -48,7 +49,7 @@ export {
   type CreatePersistentQuerySessionParams,
   type PersistentQueryResult,
   type CompletionEventParams,
-  type ErrorEventParams
+  type ErrorEventParams,
 } from './stream-handler.js';
 
 // Session management
@@ -65,7 +66,7 @@ export {
   isClaudeSDKSessionActive,
   getActiveClaudeSDKSessions,
   type SessionData,
-  type ActiveSessionInfo
+  type ActiveSessionInfo,
 } from './session-management.js';
 
 // Persistent queries for browser MCPs
@@ -77,7 +78,7 @@ export {
   closeAllPersistentQueries,
   getPersistentQueryStats,
   type PersistentQueryWrapper,
-  type PersistentQueryStats
+  type PersistentQueryStats,
 } from './persistent-queries.js';
 
 // Permission approval system
@@ -92,7 +93,7 @@ export {
   type WaitForApprovalOptions,
   type ApprovalDecision,
   type FileDecision,
-  type FilePermissionRequest
+  type FilePermissionRequest,
 } from './permission-approval.js';
 
 // Message handling and transformation
@@ -103,7 +104,7 @@ export {
   type SDKUserMessage,
   type TokenBudget,
   type ModelUsageData,
-  type ResultMessage
+  type ResultMessage,
 } from './message-handling.js';
 
 // MCP configuration
@@ -114,7 +115,7 @@ export {
   type MCPServerConfig,
   type MCPServers,
   type ClaudeConfig,
-  type ProjectMCPConfig
+  type ProjectMCPConfig,
 } from './mcp-config.js';
 
 // Image handling
@@ -122,13 +123,8 @@ export {
   handleImages,
   cleanupTempFiles,
   type ImageData,
-  type ImageResult
+  type ImageResult,
 } from './image-handling.js';
 
 // Utilities
-export {
-  Pushable,
-  getProjectHash,
-  getProjectStoragePath,
-  createRequestId
-} from './utilities.js';
+export { Pushable, getProjectHash, getProjectStoragePath, createRequestId } from './utilities.js';

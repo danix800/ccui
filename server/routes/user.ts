@@ -1,4 +1,4 @@
-import express, { Request, Response } from 'express';
+import express, { Request, Response, RequestHandler } from 'express';
 import { userDb } from '../database/db.js';
 import { authenticateToken } from '../middleware/auth.js';
 import { getSystemGitConfig } from '../utils/gitConfig.js';
@@ -7,6 +7,12 @@ import { promisify } from 'util';
 
 const execAsync = promisify(exec);
 const router = express.Router();
+
+// Helper type to access user from request (set by auth middleware)
+type UserInfo = {
+  id: number;
+  username: string;
+};
 
 interface AuthenticatedRequest<P = any, ResBody = any, ReqBody = any> extends Request<
   P,
@@ -31,11 +37,12 @@ interface GitConfig {
 
 router.get(
   '/git-config',
-  authenticateToken,
-  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  authenticateToken as RequestHandler,
+  async (req: Request, res: Response): Promise<void> => {
     try {
-      const userId = req.user.id;
-      let gitConfig: GitConfig | null = userDb.getGitConfig(userId as number) as GitConfig | null;
+      const user = (req as Request & { user: UserInfo }).user;
+      const userId = user.id;
+      let gitConfig: GitConfig | null = userDb.getGitConfig(userId) as GitConfig | null;
 
       // If database is empty, try to get from system git config
       if (!gitConfig || (!gitConfig.git_name && !gitConfig.git_email)) {
@@ -43,11 +50,7 @@ router.get(
 
         // If system has values, save them to database for this user
         if (systemConfig.git_name || systemConfig.git_email) {
-          userDb.updateGitConfig(
-            userId,
-            systemConfig.git_name ?? null,
-            systemConfig.git_email ?? null
-          );
+          userDb.updateGitConfig(userId, systemConfig.git_name || '', systemConfig.git_email || '');
           gitConfig = systemConfig as GitConfig;
           console.log(
             `Auto-populated git config from system for user ${userId}: ${systemConfig.git_name} <${systemConfig.git_email}>`
@@ -70,18 +73,12 @@ router.get(
 // Apply git config globally via git config --global
 router.post(
   '/git-config',
-  authenticateToken,
-  async (
-    req: AuthenticatedRequest<
-      Record<string, unknown>,
-      Record<string, unknown>,
-      GitConfigRequestBody
-    >,
-    res: Response
-  ): Promise<void> => {
+  authenticateToken as RequestHandler,
+  async (req: Request, res: Response): Promise<void> => {
     try {
-      const userId = req.user.id;
-      const { gitName, gitEmail } = req.body;
+      const user = (req as Request & { user: UserInfo }).user;
+      const userId = user.id;
+      const { gitName, gitEmail } = req.body as { gitName?: string; gitEmail?: string };
 
       if (!gitName || !gitEmail) {
         res.status(400).json({ error: 'Git name and email are required' });
@@ -119,10 +116,11 @@ router.post(
 
 router.post(
   '/complete-onboarding',
-  authenticateToken,
-  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  authenticateToken as RequestHandler,
+  async (req: Request, res: Response): Promise<void> => {
     try {
-      const userId = req.user.id;
+      const user = (req as Request & { user: UserInfo }).user;
+      const userId = user.id;
       userDb.completeOnboarding(userId);
 
       res.json({
@@ -138,10 +136,11 @@ router.post(
 
 router.get(
   '/onboarding-status',
-  authenticateToken,
-  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  authenticateToken as RequestHandler,
+  async (req: Request, res: Response): Promise<void> => {
     try {
-      const userId = req.user.id;
+      const user = (req as Request & { user: UserInfo }).user;
+      const userId = user.id;
       const hasCompleted = userDb.hasCompletedOnboarding(userId);
 
       res.json({

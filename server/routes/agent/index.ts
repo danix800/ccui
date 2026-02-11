@@ -1,4 +1,4 @@
-import express, { Request, Response } from 'express';
+import express, { Request, Response, RequestHandler } from 'express';
 import { validateExternalApiKey } from './shared.js';
 import { handleAgentRequest } from './agent-endpoint.js';
 
@@ -12,6 +12,6 @@ const router = express.Router();
  *
  * See agent-endpoint.js for detailed documentation of parameters and behavior.
  */
-router.post('/', validateExternalApiKey, handleAgentRequest);
+router.post('/', validateExternalApiKey as RequestHandler, handleAgentRequest as RequestHandler);
 
 export default router;
