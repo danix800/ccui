@@ -144,7 +144,7 @@ function AppContent(): JSX.Element {
   useGlobalKeyboardShortcuts({ setShowGlobalSearch: setShowGlobalSearch as any });
 
   // Session handlers
-  const { handleProjectSelect, handleSessionSelect, handleSessionDeleteWrapper } =
+  const { handleProjectSelect, handleSessionSelect, handleNewSession, handleSessionDeleteWrapper } =
     useSessionHandlers({
       isSplitEnabled,
       activeTab,
@@ -240,8 +240,9 @@ function AppContent(): JSX.Element {
                   onSessionSelect={handleSessionSelect}
                   onNewSession={(projectName: string) => {
                     const project = projects.find((p: Project) => p.name === projectName);
-                    if (project)
-                      baseHandleNewSession(project, setActiveTab, isMobile, setSidebarOpen);
+                    if (project) {
+                      handleNewSession(project);
+                    }
                   }}
                   onSessionDelete={handleSessionDeleteWrapper}
                   onProjectDelete={handleProjectDelete as any}
@@ -302,7 +303,9 @@ function AppContent(): JSX.Element {
           handleSessionSelect={handleSessionSelect}
           handleNewSession={(projectName: string) => {
             const project = projects.find((p: Project) => p.name === projectName);
-            if (project) baseHandleNewSession(project, setActiveTab, isMobile, setSidebarOpen);
+            if (project) {
+              handleNewSession(project);
+            }
           }}
           handleSessionDeleteWrapper={handleSessionDeleteWrapper}
           handleProjectDelete={handleProjectDelete as any}
