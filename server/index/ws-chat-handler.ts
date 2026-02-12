@@ -130,7 +130,32 @@ export function handleChatConnection(ws: WebSocket): void {
 
   ws.on('message', async (message: Buffer | string) => {
     try {
-      const data: MessageData = JSON.parse(message.toString());
+      const raw = message.toString();
+      // Optional WS debug logging (server-side). Enable with:
+      //   CCUI_WS_DEBUG=1
+      //   CCUI_WS_DEBUG_INCLUDE_CONTENT=1  (optional, includes raw payload content)
+      if (process.env.CCUI_WS_DEBUG === '1') {
+        const includeContent = process.env.CCUI_WS_DEBUG_INCLUDE_CONTENT === '1';
+        const meta = includeContent
+          ? { raw }
+          : {
+              size: raw.length,
+              type: (() => {
+                try {
+                  const parsed = JSON.parse(raw) as { type?: unknown };
+                  return typeof parsed?.type === 'string' ? parsed.type : undefined;
+                } catch {
+                  return undefined;
+                }
+              })(),
+            };
+        console.log(
+          '[WSDBG]',
+          JSON.stringify({ ts: new Date().toISOString(), direction: 'in', ...meta })
+        );
+      }
+
+      const data: MessageData = JSON.parse(raw);
 
       if (data.type === 'claude-command') {
         await handleClaudeCommand(data as ClaudeCommandData, writer, connectedClients);

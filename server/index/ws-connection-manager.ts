@@ -51,6 +51,65 @@ interface WebSocketData {
   [key: string]: any;
 }
 
+type WsDebugDirection = 'in' | 'out';
+type WsDebugIncludeMode = 'none' | 'metadata' | 'full';
+
+function getWsDebugIncludeMode(): WsDebugIncludeMode {
+  const enabled = process.env.CCUI_WS_DEBUG === '1';
+  if (!enabled) return 'none';
+  return process.env.CCUI_WS_DEBUG_INCLUDE_CONTENT === '1' ? 'full' : 'metadata';
+}
+
+function redactValue(value: unknown): unknown {
+  if (typeof value === 'string') {
+    // Avoid logging huge blobs by default.
+    return value.length > 200 ? `${value.slice(0, 200)}…(truncated)` : value;
+  }
+  return value;
+}
+
+function toWsDebugMeta(data: unknown, include: WsDebugIncludeMode): unknown {
+  if (include === 'none') return undefined;
+  if (include === 'full') return data;
+
+  // metadata-only: keep common routing keys, omit content-ish fields
+  if (!data || typeof data !== 'object') return data;
+  const obj = data as Record<string, unknown>;
+
+  const meta: Record<string, unknown> = {
+    type: obj.type,
+    sessionId: obj.sessionId ?? obj.session_id,
+    provider: obj.provider,
+    requestId: obj.requestId,
+    allow: obj.allow,
+    status: obj.status,
+  };
+
+  // Keep a stable list of other keys for debugging without dumping payloads.
+  const keys = Object.keys(obj).sort();
+  meta.keys = keys;
+  return meta;
+}
+
+function logWsDebug(direction: WsDebugDirection, connectionId: number, data: unknown): void {
+  const include = getWsDebugIncludeMode();
+  if (include === 'none') return;
+
+  const record = {
+    ts: new Date().toISOString(),
+    direction,
+    connectionId,
+    data: toWsDebugMeta(data, include),
+  };
+
+  // Use a single-line JSON record; users can `tee` it and parse later.
+  // Prefix makes it easy to grep without breaking JSON parsing (strip prefix if needed).
+  console.log(
+    '[WSDBG]',
+    JSON.stringify(record, (_k, v) => redactValue(v))
+  );
+}
+
 /**
  * Helper function to detect session status from output
  * @param output - The output to analyze
@@ -149,13 +208,17 @@ export function broadcastSessionStatus(): void {
 export class WebSocketWriter {
   private ws: WebSocket;
   private sessionId: string | null = null;
+  private connectionId: number;
   public readonly isWebSocketWriter = true; // Marker for transport detection
+
+  private static nextConnectionId = 1;
 
   /**
    * @param ws - The WebSocket connection
    */
   constructor(ws: WebSocket) {
     this.ws = ws;
+    this.connectionId = WebSocketWriter.nextConnectionId++;
   }
 
   /**
@@ -181,6 +244,8 @@ export class WebSocketWriter {
     ];
 
     const message = JSON.stringify(data);
+
+    logWsDebug('out', this.connectionId, data);
 
     if (broadcastTypes.includes(data.type)) {
       // Broadcast to all connected clients

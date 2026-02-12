@@ -5,23 +5,88 @@ export interface WebSocketMessage {
   sessionId?: string;
   _receivedAt?: number;
   timestamp?: number;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 export interface ExtendedWebSocket extends WebSocket {
   onMessage?: (handler: (event: MessageEvent) => void) => () => void;
-  sendMessage?: (message: any) => void;
+  sendMessage?: (message: unknown) => void;
 }
 
 export interface UseWebSocketReturn {
   ws: WebSocket | null;
-  sendMessage: (message: any) => void;
+  sendMessage: (message: unknown) => void;
   messages: WebSocketMessage[];
   isConnected: boolean;
 }
 
 // Global WebSocket connection instance
 let globalWebSocketConnection: ExtendedWebSocket | null = null;
+
+type WebSocketDebugEntry =
+  | {
+      receivedAt: number;
+      kind: 'message';
+      raw: string;
+      parsed: unknown;
+    }
+  | {
+      receivedAt: number;
+      kind: 'parse_error';
+      raw: string;
+      error: string;
+    };
+
+const WS_DEBUG_MAX = 500;
+let wsDebugBuffer: WebSocketDebugEntry[] = [];
+
+function isWsDebugEnabled(): boolean {
+  try {
+    return localStorage.getItem('ccui-ws-debug') === '1';
+  } catch {
+    return false;
+  }
+}
+
+function recordWsDebugEntry(entry: WebSocketDebugEntry): void {
+  if (!isWsDebugEnabled()) return;
+  wsDebugBuffer = [...wsDebugBuffer, entry].slice(-WS_DEBUG_MAX);
+}
+
+function installWsDebugGlobals(): void {
+  if (typeof window === 'undefined') return;
+  const w = window as unknown as {
+    __ccuiWsDebugInstalled?: boolean;
+    __ccuiWsDump?: () => WebSocketDebugEntry[];
+    __ccuiWsClear?: () => void;
+    __ccuiWsDownload?: (filename?: string) => void;
+  };
+
+  if (w.__ccuiWsDebugInstalled) return;
+  w.__ccuiWsDebugInstalled = true;
+
+  w.__ccuiWsDump = () => wsDebugBuffer.slice();
+  w.__ccuiWsClear = () => {
+    wsDebugBuffer = [];
+  };
+  w.__ccuiWsDownload = (filename = 'ccui-ws-log.json') => {
+    const payload = {
+      createdAt: new Date().toISOString(),
+      url: window.location.href,
+      userAgent: navigator.userAgent,
+      entries: wsDebugBuffer,
+    };
+
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(link.href);
+  };
+}
 
 // Maximum number of messages to retain per session
 // After this limit, older messages are discarded to prevent unbounded memory growth
@@ -89,6 +154,8 @@ export async function getWebSocketConnection(): Promise<ExtendedWebSocket> {
     return globalWebSocketConnection;
   }
 
+  installWsDebugGlobals();
+
   return new Promise((resolve, reject) => {
     const isPlatform = import.meta.env.VITE_IS_PLATFORM === 'true';
 
@@ -125,7 +192,7 @@ export async function getWebSocketConnection(): Promise<ExtendedWebSocket> {
     };
 
     // Add send wrapper
-    ws.sendMessage = (message: any) => {
+    ws.sendMessage = (message: unknown) => {
       if (ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify(message));
       }
@@ -140,6 +207,7 @@ export function useWebSocket(): UseWebSocketReturn {
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
+    installWsDebugGlobals();
     connect();
 
     return () => {
@@ -187,8 +255,15 @@ export function useWebSocket(): UseWebSocketReturn {
       };
 
       websocket.onmessage = (event: MessageEvent) => {
+        const raw = typeof event.data === 'string' ? event.data : String(event.data);
         try {
-          const data = JSON.parse(event.data) as WebSocketMessage;
+          const data = JSON.parse(raw) as WebSocketMessage;
+          recordWsDebugEntry({
+            receivedAt: Date.now(),
+            kind: 'message',
+            raw,
+            parsed: data,
+          });
           // Add timestamp to the message for proper ordering during culling
           data._receivedAt = Date.now();
           setMessages((prev) => {
@@ -197,6 +272,12 @@ export function useWebSocket(): UseWebSocketReturn {
             return cullMessages(newMessages);
           });
         } catch (error) {
+          recordWsDebugEntry({
+            receivedAt: Date.now(),
+            kind: 'parse_error',
+            raw,
+            error: error instanceof Error ? error.message : String(error),
+          });
           console.error('Error parsing WebSocket message:', error);
         }
       };
@@ -219,7 +300,7 @@ export function useWebSocket(): UseWebSocketReturn {
     }
   };
 
-  const sendMessage = (message: any): void => {
+  const sendMessage = (message: unknown): void => {
     if (ws && isConnected) {
       ws.send(JSON.stringify(message));
     } else {
