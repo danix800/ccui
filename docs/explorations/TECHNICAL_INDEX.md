@@ -9,6 +9,7 @@ This index provides quick access to key technical documentation and code locatio
 ## Documentation Files
 
 **Main Overview:**
+
 - `/SESSION_FLOW_OVERVIEW.md` - Comprehensive technical guide (13 sections)
 - `/ARCHITECTURE_DIAGRAM.txt` - Visual architecture with data flows
 
@@ -17,13 +18,15 @@ This index provides quick access to key technical documentation and code locatio
 ## Key Technical Concepts
 
 ### 1. Session Lifecycle
+
 - **Location**: SESSION_FLOW_OVERVIEW.md - Section 1 & 9
-- **Files**: 
+- **Files**:
   - `server/claude-sdk/session-management.ts` - Session tracking
   - `server/database/sessions.ts` - Database operations
   - `src/hooks/useProjects.ts` - Frontend state management
 
 ### 2. WebSocket Communication
+
 - **Location**: SESSION_FLOW_OVERVIEW.md - Section 3
 - **Files**:
   - `src/utils/websocket.ts` - Frontend WebSocket hook
@@ -32,6 +35,7 @@ This index provides quick access to key technical documentation and code locatio
   - `server/index/ws-chat-handler.ts` - Chat message routing
 
 ### 3. Claude SDK Integration
+
 - **Location**: SESSION_FLOW_OVERVIEW.md - Section 4
 - **Files**:
   - `server/claude-sdk/core.ts` - Main queryClaudeSDK function
@@ -40,6 +44,7 @@ This index provides quick access to key technical documentation and code locatio
   - `server/claude-sdk/tool-executor.ts` - Tool execution
 
 ### 4. Database Layer
+
 - **Location**: SESSION_FLOW_OVERVIEW.md - Section 2
 - **Files**:
   - `server/database/init.sql` - Database schema
@@ -47,6 +52,7 @@ This index provides quick access to key technical documentation and code locatio
   - `server/database/connection.ts` - Database connection
 
 ### 5. Permission System
+
 - **Location**: SESSION_FLOW_OVERVIEW.md - Section 4.2, 10
 - **Files**:
   - `server/claude-sdk/permission-approval.ts` (9,227 bytes)
@@ -54,12 +60,14 @@ This index provides quick access to key technical documentation and code locatio
   - `server/permission-evaluator.ts` - Permission rules
 
 ### 6. AI Master Orchestration
+
 - **Location**: SESSION_FLOW_OVERVIEW.md - Section 7
 - **Files**:
   - `server/index/ai-master.ts` - AI Master setup
   - `server/database/orchestration.ts` - Task tracking
 
 ### 7. Frontend Message Sending
+
 - **Location**: SESSION_FLOW_OVERVIEW.md - Section 5
 - **Files**:
   - `src/features/chat/components/ChatInput/useMessageSubmit.ts` - Message prep
@@ -71,6 +79,7 @@ This index provides quick access to key technical documentation and code locatio
 ## File Sizes (Quick Reference)
 
 ### Backend
+
 ```
 server/index/api-routes.ts              29,915 bytes
 server/database/sessions.ts             14,195 bytes
@@ -82,6 +91,7 @@ server/permission-evaluator.ts          11,609 bytes
 ```
 
 ### Frontend
+
 ```
 src/hooks/useProjects.ts                18,678 bytes
 src/hooks/useCommandHandling.ts          9,649 bytes
@@ -89,6 +99,7 @@ src/utils/websocket.ts                   200+ lines
 ```
 
 ### Database
+
 ```
 server/database/init.sql                177 lines (5 major tables)
 ```
@@ -98,6 +109,7 @@ server/database/init.sql                177 lines (5 major tables)
 ## Database Schema Quick Reference
 
 ### Core Tables
+
 1. **session_metadata** - Session settings & permissions
 2. **message_index** - Indexed messages (for search)
 3. **messages_fts** - FTS5 full-text search table
@@ -105,6 +117,7 @@ server/database/init.sql                177 lines (5 major tables)
 5. **orchestration_tasks** - AI Master task tracking
 
 **Key Query Patterns:**
+
 - Load permission policy: `sessionMetadataDb.getPermissionPolicy(sessionId)`
 - Search messages: `/api/search/messages` (POST)
 - Get session messages: `/api/projects/:name/messages?sessionId=...`
@@ -114,15 +127,18 @@ server/database/init.sql                177 lines (5 major tables)
 ## API Endpoints Summary
 
 ### WebSocket (Real-time)
+
 - **Protocol**: `ws://localhost:PORT/ws?token=...`
 - **Message Types**: `claude-command`, `cursor-command`, `shell-command`, `claude-permission-response`
 
 ### REST (Session Management)
+
 - `GET /api/projects` - List projects with sessions
 - `GET /api/projects/:name/messages` - Get session messages
 - `POST /api/search/messages` - Full-text search
 
 ### Internal APIs (localhost only)
+
 - `GET /api/internal/sessions` - Active sessions (for AI Master)
 
 ---
@@ -170,19 +186,19 @@ UI Re-renders
 ```
 1. Permission policy saved in DB:
    session_metadata.permission_policy = JSON
-   
+
 2. When resuming session:
    getPermissionPolicy(sessionId) → retrieve from DB
-   
+
 3. Pass to SDK:
    mapCliOptionsToSDK() → includes in SDK options
-   
+
 4. Permission checking:
    canUseTool() callback checks mode:
    - "bypass_all" → auto-approve
    - "auto_safe" → check tool safety
    - "manual" → send to UI for approval
-   
+
 5. Manual approval flow:
    - Tool pending → send tool-use message
    - Store requestId in pendingApprovals map
@@ -221,6 +237,7 @@ ARCHIVED
 ## Key Callbacks & Hooks
 
 ### Frontend
+
 - `useWebSocket()` - WebSocket connection management
 - `useProjects()` - Project/session state
 - `useMessageSubmit()` - Message preparation & sending
@@ -228,6 +245,7 @@ ARCHIVED
 - `useAppWebSocket()` - WebSocket message handling
 
 ### Backend
+
 - `queryClaudeSDK()` - Main SDK entry point
 - `canUseTool()` - Permission checking callback
 - `handleChatCommand()` - Message routing
@@ -238,11 +256,13 @@ ARCHIVED
 ## Performance Optimizations
 
 ### Message Memory Management
+
 - `MAX_MESSAGES_PER_SESSION = 500`
 - `MAX_TOTAL_MESSAGES = 2000`
 - `cullMessages()` function in `src/utils/websocket.ts`
 
 ### Database Indexing
+
 ```sql
 idx_session_metadata_project
 idx_message_index_session
@@ -252,6 +272,7 @@ idx_orchestration_tasks_phase
 ```
 
 ### Message Streaming
+
 - Chunked delivery (WebSocketWriter)
 - Backpressure handling
 - Temp files for images (not memory)
@@ -261,11 +282,13 @@ idx_orchestration_tasks_phase
 ## Error Handling & Recovery
 
 ### WebSocket
+
 - Automatic reconnection with exponential backoff
 - Re-authentication with token
 - Message replay
 
 ### Session Management
+
 - `abortClaudeSDKSession()` - Cancel in-flight query
 - Timeout handling for permission requests
 - Graceful degradation
@@ -275,6 +298,7 @@ idx_orchestration_tasks_phase
 ## Testing & Debugging
 
 ### Key Debug Points
+
 1. **WebSocket Messages**: Check Network tab in browser DevTools
 2. **Session Creation**: Look for "session-created" message
 3. **Permission Requests**: Search for "tool-use" message type
@@ -282,6 +306,7 @@ idx_orchestration_tasks_phase
 5. **Active Sessions**: Check `activeSessions` map in memory (server-side)
 
 ### Log Patterns
+
 - `[DEBUG]` - Detailed tracing
 - `[INFO]` - General information
 - `[OK]` - Success messages
@@ -293,16 +318,19 @@ idx_orchestration_tasks_phase
 ## Advanced Topics
 
 ### Multi-Session Support
+
 - Each session has unique `sessionId`
 - `activeSessions` map tracks concurrent sessions
 - Cross-tab communication via WebSocket broadcasts
 
 ### AI Master Orchestration
+
 - Auto-permissions for orchestration tools
 - Task decomposition with phases
 - Cross-session coordination via `master_messages` table
 
 ### Session Resumption
+
 - Supported via `sessionId` in options
 - SDK loads previous context from JSONL
 - New messages appended to existing session
@@ -313,6 +341,7 @@ idx_orchestration_tasks_phase
 ## Useful Commands
 
 ### Inspect Database
+
 ```bash
 # List sessions
 sqlite3 server/database/auth.db "SELECT * FROM session_metadata;"
@@ -325,11 +354,12 @@ sqlite3 server/database/auth.db "SELECT * FROM messages_fts WHERE messages_fts M
 ```
 
 ### Monitor WebSocket
+
 ```javascript
 // In browser console
 const ws = new WebSocket('ws://localhost:PORT/ws?token=...');
 ws.onmessage = (e) => console.log('Received:', JSON.parse(e.data));
-ws.send(JSON.stringify({type: 'claude-command', command: 'test', options: {}}));
+ws.send(JSON.stringify({ type: 'claude-command', command: 'test', options: {} }));
 ```
 
 ---

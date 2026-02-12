@@ -5,6 +5,7 @@
 Claude Code UI is a full-stack web application that manages multiple AI sessions (Claude, Cursor, Codex) with real-time WebSocket communication, persistent storage, and orchestration capabilities.
 
 ### Tech Stack
+
 - **Frontend**: React 18 + Vite + TailwindCSS
 - **Backend**: Node.js + Express + WebSocket (ws)
 - **Database**: SQLite (better-sqlite3) with FTS5 for full-text search
@@ -17,6 +18,7 @@ Claude Code UI is a full-stack web application that manages multiple AI sessions
 ### 1.1 Session Creation Flow
 
 **Frontend (User sends message):**
+
 ```
 User Input (ChatInput.tsx)
   ↓
@@ -40,6 +42,7 @@ WebSocket.send(JSON.stringify(message))
 ```
 
 **Backend (Receives message on /ws):**
+
 ```
 WebSocket connection (ws-connection-manager.ts)
   ↓
@@ -71,6 +74,7 @@ Run message loop:
 ### 1.2 Session Resumption
 
 When a user wants to continue an existing session:
+
 - Frontend passes `sessionId` in options
 - `mapCliOptionsToSDK()` sets `resume: sessionId`
 - SDK loads previous conversation state
@@ -83,6 +87,7 @@ When a user wants to continue an existing session:
 ### 2.1 Core Tables
 
 **session_metadata** - Persists session settings:
+
 ```sql
 - session_id (PK): Claude Code session ID
 - project_path: Associated project directory
@@ -92,6 +97,7 @@ When a user wants to continue an existing session:
 ```
 
 **message_index** - Indexes all session messages for search:
+
 ```sql
 - id (PK): Auto-increment
 - session_id: Session ID
@@ -104,11 +110,13 @@ When a user wants to continue an existing session:
 ```
 
 **messages_fts** - FTS5 virtual table for full-text search:
+
 - Porter stemming tokenizer
 - Synced with message_index via triggers
 - Enables: `/api/search` endpoint
 
 **master_messages** - Cross-session coordination:
+
 ```sql
 - from_session_id: Originating session
 - type: 'issue_found', 'help_needed', 'task_completed', etc.
@@ -118,6 +126,7 @@ When a user wants to continue an existing session:
 ```
 
 **orchestration_tasks** - AI Master task tracking:
+
 ```sql
 - id: UUID
 - parent_id: For subtasks
@@ -154,6 +163,7 @@ sessionMetadataDb.deleteSessionMetadata(sessionId)
 ### 3.1 WebSocket Connection Flow
 
 **Frontend Connection (websocket.ts):**
+
 ```typescript
 // useWebSocket() hook
 wsUrl = `ws://localhost:5173/ws?token=${authToken}`
@@ -166,6 +176,7 @@ ws.onerror → Reject promise, trigger reconnect
 ```
 
 **Backend Connection (ws-connection-manager.ts):**
+
 ```typescript
 app.get('/ws', authenticateToken, (req, res) => {
   wss.handleUpgrade(req, socket, head, (ws) => {
@@ -173,13 +184,14 @@ app.get('/ws', authenticateToken, (req, res) => {
     // - 'claude-command' → handleChatConnection()
     // - 'shell-command' → handleShellConnection()
     // - etc.
-  })
-})
+  });
+});
 ```
 
 ### 3.2 WebSocket Message Types
 
 **From Frontend:**
+
 ```json
 {
   "type": "claude-command",
@@ -194,6 +206,7 @@ app.get('/ws', authenticateToken, (req, res) => {
 ```
 
 **To Frontend (streaming):**
+
 ```json
 {
   "type": "message",
@@ -224,6 +237,7 @@ app.get('/ws', authenticateToken, (req, res) => {
 ### 3.3 Message Flow via Writer Pattern
 
 **WebSocketWriter** (ws-connection-manager.ts):
+
 - Wraps raw WebSocket for consistent interface
 - Automatically chunks large messages
 - Implements backpressure handling
@@ -266,6 +280,7 @@ abortClaudeSDKSession(sessionId)
 From `server/claude-sdk/permission-approval.ts`:
 
 **Permission Policy Storage:**
+
 ```typescript
 // Saved in session_metadata.permission_policy
 {
@@ -276,6 +291,7 @@ From `server/claude-sdk/permission-approval.ts`:
 ```
 
 **Tool Approval Flow:**
+
 ```
 SDK encounters tool use
   ↓
@@ -302,6 +318,7 @@ resolveToolApproval(requestId, response)
 From `server/claude-sdk/message-loop.ts`:
 
 **Regular Message Loop:**
+
 ```
 for await (const chunk of queryGenerator):
   Process chunk:
@@ -335,12 +352,12 @@ for await (const chunk of queryGenerator):
 ```
 1. USER ACTION (Frontend)
    ChatInput receives text "Build a React component"
-   
+
 2. SUBMISSION (ChatInterface)
    useMessageSubmit.handleSubmit()
    - Creates ChatMessage { type: 'user', content: '...' }
    - Sends WebSocket message
-   
+
 3. WEBSOCKET TRANSMISSION
    ws.send(JSON.stringify({
      type: 'claude-command',
@@ -356,7 +373,7 @@ for await (const chunk of queryGenerator):
 4. BACKEND RECEPTION
    WebSocket message handler:
    handleChatCommand(data, writer)
-   
+
 5. CLAUDE SDK INVOCATION
    queryClaudeSDK('Build a React component', {
      projectPath: '/home/user/project',
@@ -410,7 +427,7 @@ for await (const chunk of queryGenerator):
     { type: 'session-created', sessionId: 'session-123' }
     { type: 'message', role: 'assistant', content: '...' }
     { type: 'completion', stopReason: 'end_turn' }
-    
+
     Update ChatMessages state → Render in UI
 ```
 
@@ -421,32 +438,39 @@ for await (const chunk of queryGenerator):
 ### Project & Session APIs
 
 **GET /api/projects**
+
 - Returns all projects with sessions metadata
 - Each project includes: sessions[], sessionMeta, cursorSessions[]
 
 **GET /api/projects/:projectName/messages**
+
 - Query: ?sessionId=&limit=&offset=
 - Returns messages for a session (pagination supported)
 
 **DELETE /api/projects/:projectName/sessions/:sessionId**
+
 - Deletes specific session
 
 **DELETE /api/projects/:projectName/sessions?force=true**
+
 - Deletes all sessions for project
 
 **POST /api/projects/:projectName/sessions/:sessionId/rename**
+
 - Body: { newName: string }
 - Renames session
 
 ### Search APIs
 
 **POST /api/search/messages**
+
 - Body: { query: string, projectPath?, sessionId?, limit?, offset? }
 - Returns full-text search results with snippets
 
 ### Internal APIs (localhost only, no auth)
 
 **GET /api/internal/sessions**
+
 - Returns active PTY/SDK sessions
 - Used by AI Master for orchestration
 
@@ -455,6 +479,7 @@ for await (const chunk of queryGenerator):
 ## 7. AI MASTER ORCHESTRATION
 
 ### AI Master Workspace
+
 ```
 ${USER_HOME}/.claude-code-ui/ai-master/
   ├── CLAUDE.md        (dynamically generated)
@@ -463,6 +488,7 @@ ${USER_HOME}/.claude-code-ui/ai-master/
 ```
 
 ### Orchestration Flow
+
 ```
 AI Master session (auto-permissions enabled)
   ↓
@@ -482,6 +508,7 @@ AI Master aggregates results
 ## 8. KEY FILES SUMMARY
 
 ### Backend Core
+
 - **server/index.ts** - Server entry point, imports modular components
 - **server/index/api-routes.ts** - Route mounting (29,915 bytes)
 - **server/index/websocket-handler.ts** - Creates WebSocket server
@@ -493,6 +520,7 @@ AI Master aggregates results
 - **server/claude-sdk/permission-approval.ts** - Permission request handling (9,227 bytes)
 
 ### Frontend Core
+
 - **src/contexts/WebSocketContext.tsx** - WebSocket context provider
 - **src/utils/websocket.ts** - WebSocket connection management (200+ lines)
 - **src/features/chat/components/ChatInterface.tsx** - Main chat component
@@ -501,6 +529,7 @@ AI Master aggregates results
 - **src/hooks/useCommandHandling.ts** - Slash command execution
 
 ### Database
+
 - **server/database/init.sql** - Schema (177 lines)
   - session_metadata
   - message_index + messages_fts (FTS5)
@@ -550,10 +579,12 @@ AI Master aggregates results
 ## 10. PERMISSION POLICY PERSISTENCE
 
 **Problem Solved:**
+
 - Permission decisions need to survive memory restarts
 - Child sessions need to inherit parent permission settings
 
 **Solution:**
+
 ```
 1. Permission policy saved in session_metadata.permission_policy:
    { "mode": "bypass_all|auto_safe|manual", ... }
@@ -574,16 +605,19 @@ AI Master aggregates results
 ## 11. MULTI-SESSION SUPPORT
 
 ### Simultaneous Sessions
+
 - Each session has unique sessionId
 - activeSessions map tracks multiple concurrent queries
 - Each has own queryInstance, writer, permissions
 
 ### Cross-Tab Communication
+
 - WebSocket broadcasts project updates to all connected clients
 - "projects_updated" message notifies split-view panels
 - External message detection prevents data loss when viewing inactive sessions
 
 ### Session Message Merging
+
 - Multiple chat panels can view same session
 - Messages loaded from JSONL for consistency
 - New messages streamed to all listeners
@@ -593,17 +627,20 @@ AI Master aggregates results
 ## 12. ERROR HANDLING & RECOVERY
 
 **WebSocket Reconnection:**
+
 - Automatic reconnect with exponential backoff
 - Re-authenticates with token
 - Replays pending messages
 
 **Session Abort:**
+
 - User clicks Stop/Abort button
 - abortClaudeSDKSession(sessionId) cancels generator
 - Sends abort-session message to frontend
 - Cleans up resources
 
 **Permission Request Timeout:**
+
 - Tool approval pending for >5 min
 - Auto-deny or timeout
 - Graceful degradation
@@ -613,6 +650,7 @@ AI Master aggregates results
 ## 13. PERFORMANCE OPTIMIZATIONS
 
 ### Message Memory Management
+
 ```typescript
 MAX_MESSAGES_PER_SESSION = 500
 MAX_TOTAL_MESSAGES = 2000
@@ -621,6 +659,7 @@ cullMessages(messages) - keeps most recent, per-session limits
 ```
 
 ### Database Indexing
+
 ```sql
 idx_session_metadata_project
 idx_message_index_session
@@ -630,6 +669,7 @@ idx_orchestration_tasks_phase
 ```
 
 ### Message Streaming
+
 - Chunked delivery to prevent large payloads
 - Backpressure handling via writer pattern
 - Temp files for images instead of memory storage
@@ -639,6 +679,7 @@ idx_orchestration_tasks_phase
 ## Summary
 
 The session system is a sophisticated pipeline:
+
 1. **Frontend** sends messages via authenticated WebSocket
 2. **Backend** receives, maps to SDK format, loads permissions from DB
 3. **SDK** streams responses, requesting tool permissions as needed
