@@ -544,8 +544,6 @@ export const useProjectManagement = ({
         // Refresh projects to get updated data
         if (window.refreshProjects) {
           window.refreshProjects();
-        } else {
-          window.location.reload();
         }
       } else {
         console.error('Failed to rename project');

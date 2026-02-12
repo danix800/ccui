@@ -218,11 +218,16 @@ export interface MessageHandlerDeps {
   authenticatedFetch: (url: string, options?: RequestInit) => Promise<Response>;
   decodeHtmlEntities: (text: string) => string;
   safeJsonParse: (text: string) => any;
-  loadSessionMessages: (sessionId: string, silent?: boolean) => Promise<void>;
+  loadSessionMessages: (
+    projectName: string,
+    sessionId: string,
+    loadMore?: boolean,
+    provider?: string
+  ) => Promise<any[]>;
   loadCursorSessionMessages: (
     params: { projectPath: string; sessionId: string },
     silent?: boolean
-  ) => Promise<void>;
+  ) => Promise<any[]>;
 
   // Scroll functions
   autoScrollToBottom: boolean;

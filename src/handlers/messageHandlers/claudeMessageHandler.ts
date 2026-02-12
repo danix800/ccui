@@ -40,6 +40,7 @@ interface ClaudeHandlerDeps {
   currentSessionId: string | null;
   isSystemSessionChangeRef: React.MutableRefObject<boolean>;
   onNavigateToSession?: (sessionId: string) => void;
+  onSessionNotProcessing?: (sessionId: string) => void;
   decodeHtmlEntities: (text: string) => string;
   streamBufferRef: React.MutableRefObject<string>;
   streamTimerRef: React.MutableRefObject<NodeJS.Timeout | null>;

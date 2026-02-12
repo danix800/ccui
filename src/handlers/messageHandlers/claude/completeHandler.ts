@@ -36,6 +36,7 @@ interface CompleteHandlerDeps {
   setChatMessages: React.Dispatch<React.SetStateAction<Message[]>>;
   setPendingPermissionRequests: React.Dispatch<React.SetStateAction<PermissionRequest[]>>;
   setClaudeStatus?: (status: any) => void;
+  onSessionNotProcessing?: (sessionId: string) => void;
 }
 
 export function handleClaudeComplete(
@@ -51,6 +52,7 @@ export function handleClaudeComplete(
     setChatMessages,
     setPendingPermissionRequests,
     setClaudeStatus,
+    onSessionNotProcessing,
   } = deps;
 
   const completedSessionId =
@@ -71,12 +73,8 @@ export function handleClaudeComplete(
     );
   }
 
-  // Clear Claude status
-  if (setClaudeStatus) {
-    setClaudeStatus(null);
-  }
-
-  // Flush any buffered stream data
+  // Flush any buffered stream data BEFORE clearing status and loading state
+  // This ensures the final chunk is processed and added to messages
   if (streamTimerRef.current) {
     clearTimeout(streamTimerRef.current);
     streamTimerRef.current = null;
@@ -89,8 +87,9 @@ export function handleClaudeComplete(
     setChatMessages((prev) => {
       const updated = [...prev];
       const last = updated[updated.length - 1];
-      if (last && last.type === 'assistant' && !last.isToolUse && last.isStreaming) {
-        last.content = last.content ? `${last.content}\n${remainingChunk}` : remainingChunk;
+      // Only append if it's an assistant message that is streaming or just finished streaming
+      if (last && last.type === 'assistant' && !last.isToolUse) {
+        last.content = last.content ? `${last.content}${remainingChunk}` : remainingChunk;
         last.isStreaming = false;
       } else {
         updated.push({
@@ -108,4 +107,14 @@ export function handleClaudeComplete(
   setChatMessages((prev) =>
     prev.map((msg) => (msg.isStreaming ? { ...msg, isStreaming: false } : msg))
   );
+
+  // Clear Claude status AFTER processing messages
+  if (setClaudeStatus) {
+    setClaudeStatus(null);
+  }
+
+  // Notify that session is no longer processing (removes "Working" status)
+  if (completedSessionId && onSessionNotProcessing) {
+    onSessionNotProcessing(completedSessionId);
+  }
 }

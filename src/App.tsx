@@ -163,6 +163,7 @@ function AppContent(): JSX.Element {
   // URL management
   useURLManagement({
     projects,
+    selectedProject,
     setSelectedProject,
     setSelectedSession,
     selectedSession,

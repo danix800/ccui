@@ -100,8 +100,19 @@ function handleSessionCreated(latestMessage: SystemMessage, deps: MessageHandler
       prev.map((req) => (req.sessionId ? req : { ...req, sessionId: latestMessage.sessionId }))
     );
 
+    // URL Redirect: Update the URL to include the new session ID
+    // This provides a deep link to the conversation without refreshing the page
+    if (deps.onNavigateToSession) {
+      // Use replace: true to replace the "new" URL with the actual session URL
+      // This prevents the back button from going back to the empty "new session" state
+      deps.onNavigateToSession(latestMessage.sessionId);
+    }
+
     // Trigger a project refresh to update the sidebar
+    // Delay slightly to ensure URL update happens first
     if (window.refreshProjects) {
+      // Refresh projects after a slight delay to allow the backend to persist the new session
+      // This ensures the sidebar reflects the new session state
       setTimeout(() => window.refreshProjects?.(), 500);
     }
   }
@@ -159,8 +170,10 @@ function handleProjectsUpdated(latestMessage: SystemMessage, deps: MessageHandle
         // We have new messages, reload from the provider
         const reloadMessages = async (): Promise<void> => {
           try {
-            if (provider === 'claude' && sessionId) {
-              await loadSessionMessages(sessionId, true);
+            if (provider === 'claude' && sessionId && selectedProject) {
+              // Pass false for loadMore to reload from the end (latest messages)
+              // Pass 'claude' as provider explicitly
+              await loadSessionMessages(selectedProject.name, sessionId, false, 'claude');
             } else if (provider === 'cursor' && selectedProject && sessionId) {
               await loadCursorSessionMessages(
                 {

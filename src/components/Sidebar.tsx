@@ -197,8 +197,6 @@ const Sidebar: React.FC<SidebarProps> = ({
           // Refresh projects list after creation
           if (window.refreshProjects) {
             window.refreshProjects();
-          } else {
-            window.location.reload();
           }
         }}
         // Delete Confirmation Modal

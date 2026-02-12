@@ -218,10 +218,23 @@ export function useMessageProcessor({
 
       const activeViewSessionId =
         selectedSession?.id || currentSessionId || pendingViewSessionRef.current?.sessionId || null;
+
+      // Allow messages for the active session, or if we're in a "pending" new session state
+      // and the message belongs to the newly created session
       const isSystemInitForView =
         systemInitSessionId &&
         (!activeViewSessionId || systemInitSessionId === activeViewSessionId);
-      const shouldBypassSessionFilter = isGlobalMessage || isSystemInitForView;
+
+      // CRITICAL FIX: Allow response messages for the active session even if selectedSession.id
+      // hasn't updated yet (e.g. during new session creation/navigation)
+      const isResponseForActiveSession =
+        (latestMessage.type === 'claude-response' || latestMessage.type === 'cursor-response') &&
+        latestMessage.sessionId &&
+        (latestMessage.sessionId === activeViewSessionId ||
+          latestMessage.sessionId === currentSessionId);
+
+      const shouldBypassSessionFilter =
+        isGlobalMessage || isSystemInitForView || isResponseForActiveSession;
 
       const isUnscopedError =
         !latestMessage.sessionId &&
@@ -279,8 +292,15 @@ export function useMessageProcessor({
           !activeViewSessionId && // No session currently selected in this view
           !currentSessionId; // No session currently being tracked
 
+        // Relaxed check: If we have a currentSessionId but it matches the message's sessionId,
+        // we should process it even if activeViewSessionId (selectedSession) is different/null.
+        // This happens during the transition from "New Session" (null selectedSession) to real session.
+        const isMatchingCurrentSession =
+          currentSessionId && latestMessage.sessionId === currentSessionId;
+
         if (
           latestMessage.sessionId !== activeViewSessionId &&
+          !isMatchingCurrentSession &&
           !isCrossSessionMessage &&
           !isUnscopedPermissionRequest &&
           !shouldAdoptNewSession

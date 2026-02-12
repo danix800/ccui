@@ -482,11 +482,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   }, [selectedSession?.id]);
 
   // Update chatMessages when convertedMessages changes
+  // Remove isLoading from dependencies to prevent chatMessages from being reset
+  // when Claude finishes thinking (isLoading changes from true to false)
   useEffect(() => {
-    if (sessionMessages.length > 0 && !isLoading) {
+    if (sessionMessages.length > 0) {
       setChatMessages(convertedMessages);
     }
-  }, [convertedMessages, sessionMessages, isLoading]);
+  }, [convertedMessages, sessionMessages]);
 
   // Notify parent when input focus changes
   useEffect(() => {

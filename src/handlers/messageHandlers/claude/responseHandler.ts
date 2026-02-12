@@ -98,8 +98,16 @@ export function handleClaudeResponse(
           setChatMessages((prev) => {
             const updated = [...prev];
             const last = updated[updated.length - 1];
-            if (last && last.type === 'assistant' && !last.isToolUse && last.isStreaming) {
+            // Check if last message is a streaming assistant message
+            // Also handle case where we might need to append to an empty message placeholder
+            if (
+              last &&
+              last.type === 'assistant' &&
+              !last.isToolUse &&
+              (last.isStreaming || last.content === '')
+            ) {
               last.content = (last.content || '') + chunk;
+              last.isStreaming = true; // Ensure it's marked as streaming
             } else {
               updated.push({
                 type: 'assistant',
