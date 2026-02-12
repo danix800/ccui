@@ -4,8 +4,10 @@
 
 import { promises as fs } from 'fs';
 import * as path from 'path';
+
 import { getProjectStoragePath } from './utilities.js';
-import { ImageContentBlock } from './stream-handler.js';
+
+import type { ImageContentBlock } from './stream-handler.js';
 
 // Type definitions
 export interface ImageData {

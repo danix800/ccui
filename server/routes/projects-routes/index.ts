@@ -1,6 +1,7 @@
 import * as express from 'express';
-import workspaceRouter from './workspace.js';
+
 import cloneRouter from './clone.js';
+import workspaceRouter from './workspace.js';
 
 // Re-export utilities for backward compatibility
 export { WORKSPACES_ROOT, validateWorkspacePath } from './utils.js';

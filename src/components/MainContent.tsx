@@ -12,14 +12,17 @@
  */
 
 import React, { useEffect } from 'react';
-import LoadingScreen from './LoadingScreen';
-import EmptyProjectScreen from './EmptyProjectScreen';
-import TabNavigation from './TabNavigation';
-import ContentPanels from './ContentPanels';
-import ModalsAndOverlays from './ModalsAndOverlays';
-import { useEditorState } from '../hooks/useEditorState';
+
 import { useTaskState } from '../features/taskmaster/hooks/useTaskOperations';
+import { useEditorState } from '../hooks/useEditorState';
 import { useTerminalState } from '../hooks/useTerminalState';
+
+import ContentPanels from './ContentPanels';
+import EmptyProjectScreen from './EmptyProjectScreen';
+import LoadingScreen from './LoadingScreen';
+import ModalsAndOverlays from './ModalsAndOverlays';
+import TabNavigation from './TabNavigation';
+
 import type { Project } from '../types/components';
 
 interface MainContentProps {

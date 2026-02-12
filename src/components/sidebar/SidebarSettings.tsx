@@ -1,7 +1,8 @@
-import React from 'react';
-import { Button } from '../ui/button';
 import { Settings } from 'lucide-react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
+
+import { Button } from '../ui/button';
 
 interface SidebarSettingsProps {
   onShowSettings?: () => void;

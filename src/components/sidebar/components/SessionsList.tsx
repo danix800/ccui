@@ -1,7 +1,10 @@
-import React from 'react';
-import { Button } from '../../ui/button';
 import { Plus, ChevronDown } from 'lucide-react';
+import React from 'react';
+
+import { Button } from '../../ui/button';
+
 import SessionItem from './SessionItem';
+
 import type { Project, Session } from '../../../types/components';
 
 interface ActiveSessionStatus {

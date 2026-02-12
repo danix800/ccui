@@ -1,7 +1,9 @@
 import React, { useState, useRef, useEffect, memo } from 'react';
 import { useTranslation } from 'react-i18next';
+
 import ClaudeLogo from '../ClaudeLogo';
 import CursorLogo from '../CursorLogo';
+
 import type { Session } from '../../types/components';
 
 interface SessionSelectorProps {

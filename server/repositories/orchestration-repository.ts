@@ -1,5 +1,8 @@
-import { BaseRepository, QueryOptions } from './base-repository.js';
 import { orchestrationTasksDb } from '../database/orchestration.js';
+
+import { BaseRepository } from './base-repository.js';
+
+import type { QueryOptions } from './base-repository.js';
 
 // Orchestration task-related types
 export type TaskStatus = 'pending' | 'in_progress' | 'completed' | 'failed' | 'cancelled';

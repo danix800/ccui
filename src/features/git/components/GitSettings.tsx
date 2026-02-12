@@ -1,10 +1,10 @@
-import { useState, useEffect } from 'react';
+import { GitBranch, Check } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
-import { GitBranch, Check } from 'lucide-react';
 import { authenticatedFetch } from '../../../utils/api';
-import { useTranslation } from 'react-i18next';
-import React from 'react';
 
 function GitSettings() {
   const { t } = useTranslation('settings');

@@ -1,4 +1,3 @@
-import React, { useState, useEffect } from 'react';
 import {
   Search,
   Filter,
@@ -13,28 +12,24 @@ import {
   HelpCircle,
   FileText,
 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+
 import { cn } from '../../../lib/utils';
-import TaskCard from './TaskCard';
-import CreateTaskModal from './CreateTaskModal';
-import { useTaskMaster } from '../contexts/TaskMasterContext';
 import { api } from '../../../utils/api';
+import { useTaskMaster } from '../contexts/TaskMasterContext';
 import { useTaskFiltering } from '../hooks/useTaskOperations';
-import type {
-  Task,
-  TaskMasterTaskStatus as _TaskMasterTaskStatus,
-  TaskMasterPriority,
-  SortField,
-  SortOrder,
-  ViewMode,
-  PRDFile,
-} from '../types';
-import type { Project } from '@/types/components';
+
+import CreateTaskModal from './CreateTaskModal';
+import TaskCard from './TaskCard';
 import {
   TaskMasterNotConfigured,
   TaskMasterGettingStarted,
   TaskMasterSetupModal,
   TaskMasterHelpGuide,
 } from './TaskList/index';
+
+import type { Task, TaskMasterPriority, SortField, SortOrder, ViewMode, PRDFile } from '../types';
+import type { Project } from '@/types/components';
 
 interface TaskListProps {
   className?: string;

@@ -1,10 +1,14 @@
-import * as express from 'express';
-import { Request, Response, RequestHandler } from 'express';
+import { spawn } from 'child_process';
 import { promises as fs } from 'fs';
 import * as path from 'path';
-import { spawn } from 'child_process';
+
+import * as express from 'express';
+
 import { addProjectManually } from '../../projects.js';
+
 import { validateWorkspacePath, getGithubTokenById, sanitizeGitError } from './utils.js';
+
+import type { Request, Response, RequestHandler } from 'express';
 
 const router: express.Router = express.Router();
 

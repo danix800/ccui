@@ -10,26 +10,25 @@
  */
 
 import i18n from 'i18next';
-import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
+import { initReactI18next } from 'react-i18next';
 
 // Import translation resources
-import enCommon from './locales/en/common.json';
-import enSettings from './locales/en/settings.json';
+import { languages } from './languages.js';
 import enAuth from './locales/en/auth.json';
-import enSidebar from './locales/en/sidebar.json';
 import enChat from './locales/en/chat.json';
 import enCodeEditor from './locales/en/codeEditor.json';
-
-import zhCommon from './locales/zh-CN/common.json';
-import zhSettings from './locales/zh-CN/settings.json';
+import enCommon from './locales/en/common.json';
+import enSettings from './locales/en/settings.json';
+import enSidebar from './locales/en/sidebar.json';
 import zhAuth from './locales/zh-CN/auth.json';
-import zhSidebar from './locales/zh-CN/sidebar.json';
 import zhChat from './locales/zh-CN/chat.json';
 import zhCodeEditor from './locales/zh-CN/codeEditor.json';
+import zhCommon from './locales/zh-CN/common.json';
+import zhSettings from './locales/zh-CN/settings.json';
+import zhSidebar from './locales/zh-CN/sidebar.json';
 
 // Import supported languages configuration
-import { languages } from './languages.js';
 
 // Get saved language preference from localStorage
 const getSavedLanguage = (): string => {

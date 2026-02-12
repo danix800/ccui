@@ -1,12 +1,13 @@
-import React, { useState, useEffect } from 'react';
 import { Settings2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import DraggableHandle from './DraggableHandle';
+
 import AppearanceSettings from './AppearanceSettings';
-import ToolDisplaySettings from './ToolDisplaySettings';
-import ViewSettings from './ViewSettings';
+import DraggableHandle from './DraggableHandle';
 import InputSettings from './InputSettings';
 import NotificationSettings from './NotificationSettings';
+import ToolDisplaySettings from './ToolDisplaySettings';
+import ViewSettings from './ViewSettings';
 import WhisperSettings from './WhisperSettings';
 
 interface QuickSettingsPanelProps {

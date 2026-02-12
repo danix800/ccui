@@ -12,7 +12,19 @@
  */
 
 import {
-  BaseProvider,
+  queryClaudeSDK,
+  abortClaudeSDKSession,
+  getSession as getActiveSession,
+  getAllSessions,
+  getActiveClaudeSDKSessions,
+  isClaudeSDKSessionActive,
+  setSessionSummary,
+  removeSession,
+  getSessionPermissionPolicy,
+} from '../../claude-sdk/index.js';
+import { BaseProvider } from '../base-provider.js';
+
+import type {
   Session,
   SessionStatus,
   ProviderCapabilities,
@@ -30,17 +42,6 @@ import {
 } from '../base-provider.js';
 
 // Import from existing claude-sdk modules
-import {
-  queryClaudeSDK,
-  abortClaudeSDKSession,
-  getSession as getActiveSession,
-  getAllSessions,
-  getActiveClaudeSDKSessions,
-  isClaudeSDKSessionActive,
-  setSessionSummary,
-  removeSession,
-  getSessionPermissionPolicy,
-} from '../../claude-sdk/index.js';
 
 /**
  * Claude SDK session interface (from existing codebase)

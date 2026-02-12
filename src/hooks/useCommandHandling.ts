@@ -1,21 +1,12 @@
-import {
-  useState,
-  useEffect,
-  useMemo,
-  useCallback,
-  useRef,
-  Dispatch,
-  SetStateAction,
-  MutableRefObject,
-  RefObject,
-} from 'react';
-import { authenticatedFetch } from '../utils/api';
-import {
-  handleBuiltInCommand,
-  CommandResult as BuiltInCommandResult,
-} from '../utils/builtInCommands';
-import { safeLocalStorage } from '../utils/storageManager';
 import Fuse from 'fuse.js';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+
+import { authenticatedFetch } from '../utils/api';
+import { handleBuiltInCommand } from '../utils/builtInCommands';
+import { safeLocalStorage } from '../utils/storageManager';
+
+import type { CommandResult as BuiltInCommandResult } from '../utils/builtInCommands';
+import type { Dispatch, SetStateAction, MutableRefObject, RefObject } from 'react';
 
 interface Command {
   name: string;

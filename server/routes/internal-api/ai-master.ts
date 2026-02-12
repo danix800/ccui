@@ -1,5 +1,8 @@
-import express, { Request, Response, Router } from 'express';
+import express from 'express';
+
 import { queryClaudeSDK } from '../../claude-sdk.js';
+
+import type { Request, Response, Router } from 'express';
 
 interface AiMasterDependencies {
   ptySessionsMap: Map<string, any>;

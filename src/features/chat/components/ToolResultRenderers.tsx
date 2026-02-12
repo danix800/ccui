@@ -1,11 +1,14 @@
 import React from 'react';
 import ReactMarkdown from 'react-markdown';
+import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
-import rehypeKatex from 'rehype-katex';
+
 import TodoList from '../../../components/TodoList';
 import { DetailsCollapsible } from '../../shared';
+
 import ToolResultCard, { SuccessIcon, FileIcon, QuestionIcon, FileButton } from './ToolResultCard';
+
 import type { Project } from 'types/domain';
 
 /** Tool message with result */

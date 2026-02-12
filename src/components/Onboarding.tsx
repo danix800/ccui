@@ -1,14 +1,17 @@
-import React, { useState } from 'react';
 import { GitBranch, LogIn } from 'lucide-react';
-import LoginModal from './LoginModal';
-import { authenticatedFetch } from '../utils/api';
+import React, { useState } from 'react';
+
 import { useAuth } from '../contexts/AuthContext';
-import useAuthStatus from '../hooks/useAuthStatus';
 import useGitConfig from '../features/git/hooks/useGitConfig';
-import ProgressSteps from './onboarding/ProgressSteps';
-import GitConfigStep from './onboarding/GitConfigStep';
+import useAuthStatus from '../hooks/useAuthStatus';
+import { authenticatedFetch } from '../utils/api';
+
+import LoginModal from './LoginModal';
 import ConnectAgentsStep from './onboarding/ConnectAgentsStep';
+import GitConfigStep from './onboarding/GitConfigStep';
 import NavigationButtons from './onboarding/NavigationButtons';
+import ProgressSteps from './onboarding/ProgressSteps';
+
 import type { Project } from '../types/domain';
 
 interface OnboardingProps {

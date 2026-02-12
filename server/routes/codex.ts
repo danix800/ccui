@@ -1,11 +1,15 @@
-import express, { Request, Response } from 'express';
 import { promises as fs } from 'fs';
-import path from 'path';
 import os from 'os';
+import path from 'path';
+
 import TOML from '@iarna/toml';
+import express from 'express';
+
 import { getCodexSessions, getCodexSessionMessages, deleteCodexSession } from '../projects.js';
-import { CodexCLIWrapper } from '../utils/codexCLIWrapper.js';
 import { CodexOutputParser } from '../services/codexOutputParser.js';
+import { CodexCLIWrapper } from '../utils/codexCLIWrapper.js';
+
+import type { Request, Response } from 'express';
 
 const router = express.Router();
 

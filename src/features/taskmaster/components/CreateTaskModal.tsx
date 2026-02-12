@@ -1,5 +1,5 @@
-import React from 'react';
 import { X, Sparkles } from 'lucide-react';
+import React from 'react';
 
 interface CreateTaskModalProps {
   currentProject?: any;

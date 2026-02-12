@@ -1,8 +1,12 @@
-import express, { Request, Response } from 'express';
-import { spawn, ChildProcess } from 'child_process';
+import { spawn } from 'child_process';
 import fs from 'fs/promises';
-import path from 'path';
 import os from 'os';
+import path from 'path';
+
+import express from 'express';
+
+import type { ChildProcess } from 'child_process';
+import type { Request, Response } from 'express';
 
 const router = express.Router();
 

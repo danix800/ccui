@@ -1,6 +1,7 @@
 import * as express from 'express';
-import { Request, Response } from 'express';
-import { ChildProcess, SpawnOptions } from 'child_process';
+
+import type { ChildProcess, SpawnOptions } from 'child_process';
+import type { Request, Response } from 'express';
 
 const router = express.Router();
 

@@ -1,6 +1,7 @@
+import { useTranslation } from 'react-i18next';
+
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
-import { useTranslation } from 'react-i18next';
 
 interface ApiKeyFormProps {
   newKeyName?: string;

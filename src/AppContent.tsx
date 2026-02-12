@@ -1,31 +1,32 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import Sidebar from './components/Sidebar';
+
+import CollapsedSidebar from './components/CollapsedSidebar';
+import GlobalSearch from './components/GlobalSearch';
 import MainContent from './components/MainContent';
 import MobileNav from './components/MobileNav';
 import MobileSidebarOverlay from './components/MobileSidebarOverlay';
-import Settings from './features/settings/components/Settings';
-import QuickSettingsPanel from './features/settings/components/QuickSettingsPanel';
-import GlobalSearch from './components/GlobalSearch';
-import CollapsedSidebar from './components/CollapsedSidebar';
+import Sidebar from './components/Sidebar';
 import { VersionUpgradeModal } from './components/VersionUpgradeModal';
-import type { Project } from './types/components';
-
 import { useWebSocketContext } from './contexts/WebSocketContext';
+import { useAppWebSocket } from './features/chat/hooks/useAppWebSocket';
+import { useSessionHandlers } from './features/chat/hooks/useSessionHandlers';
+import { useSessions, useSessionStatusPolling } from './features/chat/hooks/useSessions';
+import QuickSettingsPanel from './features/settings/components/QuickSettingsPanel';
+import Settings from './features/settings/components/Settings';
+import { useSettings } from './features/settings/hooks/useSettings';
+import { useAppUIState } from './hooks/useAppUIState';
 import useDocumentTitle, {
   useVersionCheck,
   useBrowserNotification,
   useDeviceDetection,
 } from './hooks/useAppUtilities';
-import { useProjects } from './hooks/useProjects';
-import { useSessions, useSessionStatusPolling } from './features/chat/hooks/useSessions';
-import { useSettings } from './features/settings/hooks/useSettings';
-import { useAppWebSocket } from './features/chat/hooks/useAppWebSocket';
-import { useURLManagement } from './hooks/useURLManagement';
 import { useGlobalKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
-import { useAppUIState } from './hooks/useAppUIState';
-import { useSessionHandlers } from './features/chat/hooks/useSessionHandlers';
 import { useMainContentProps } from './hooks/useMainContentProps';
+import { useProjects } from './hooks/useProjects';
+import { useURLManagement } from './hooks/useURLManagement';
+
+import type { Project } from './types/components';
 
 // Main App component with routing
 function AppContent(): JSX.Element {

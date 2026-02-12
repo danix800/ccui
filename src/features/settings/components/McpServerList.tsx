@@ -1,7 +1,10 @@
-import { Button } from '../../../components/ui/button';
 import { Plus, Server } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+
+import { Button } from '../../../components/ui/button';
+
 import McpServerCard from './McpServerCard';
+
 import type { McpServer } from '../../../types/domain';
 
 interface TestResult {

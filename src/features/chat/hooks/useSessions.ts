@@ -1,8 +1,9 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+
 import { api } from '../../../utils/api';
 
-import { Project, Session } from '../../../types/components';
+import type { Project, Session } from '../../../types/components';
 
 interface SessionStatus {
   status: string;

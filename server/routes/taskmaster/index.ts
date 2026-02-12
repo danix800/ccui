@@ -7,9 +7,10 @@
  */
 
 import express from 'express';
-import tasksRouter from './tasks.js';
-import stepsRouter from './steps.js';
+
 import analysisRouter from './analysis.js';
+import stepsRouter from './steps.js';
+import tasksRouter from './tasks.js';
 
 const router = express.Router();
 

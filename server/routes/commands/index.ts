@@ -1,6 +1,7 @@
 import express from 'express';
-import fileCommands from './file-commands.js';
+
 import claudeCommands from './claude-commands.js';
+import fileCommands from './file-commands.js';
 import systemCommands from './system-commands.js';
 
 // Re-export utilities and constants for backward compatibility

@@ -1,8 +1,10 @@
 import React from 'react';
-import { ScrollArea } from '../ui/scroll-area';
-import ProjectItem from '../sidebar/ProjectItem';
-import LoadingState from '../sidebar/LoadingState';
+
 import EmptyStates from '../sidebar/EmptyStates';
+import LoadingState from '../sidebar/LoadingState';
+import ProjectItem from '../sidebar/ProjectItem';
+import { ScrollArea } from '../ui/scroll-area';
+
 import type { Project, Session, LoadingProgress } from '../../types/components';
 
 interface ActiveSessionStatus {

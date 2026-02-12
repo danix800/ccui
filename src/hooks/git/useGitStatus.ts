@@ -1,4 +1,6 @@
-import { useState, useEffect, Dispatch, SetStateAction } from 'react';
+import { useState, useEffect } from 'react';
+
+import type { Dispatch, SetStateAction } from 'react';
 
 interface GitStatus {
   branch?: string;

@@ -3,8 +3,9 @@
  * Handles claude-response message type from WebSocket
  */
 
-import { MutableRefObject } from 'react';
 import { formatUsageLimitText } from '../../../utils/messageFormatting';
+
+import type { MutableRefObject } from 'react';
 
 interface WebSocketMessage {
   sessionId?: string;

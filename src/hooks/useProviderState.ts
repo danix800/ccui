@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
-import { authenticatedFetch } from '../utils/api';
+
 import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS } from '../../shared/modelConstants';
+import { authenticatedFetch } from '../utils/api';
 
 interface UseProviderStateReturn {
   provider: any;

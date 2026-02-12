@@ -8,6 +8,7 @@
  */
 
 import { safeJsonParse } from '../lib/utils';
+
 import { safeLocalStorage } from './storageManager';
 
 export const CLAUDE_SETTINGS_KEY = 'claude-settings';

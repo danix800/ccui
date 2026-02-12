@@ -1,6 +1,10 @@
 import React from 'react';
+
 import CopyButton from '../../../components/shared/CopyButton';
 import TodoList from '../../../components/TodoList';
+
+import { createEditFileHandler, createWriteFileHandler, parseToolInput } from './FileHandlerUtils';
+import { RawParameterDisplay, MarkdownDisplay } from './ParameterDisplay';
 import {
   ToolInputCard,
   FileDisplayCard,
@@ -8,8 +12,7 @@ import {
   ToolSummary,
   FileButton,
 } from './ToolInputCard';
-import { RawParameterDisplay, MarkdownDisplay } from './ParameterDisplay';
-import { createEditFileHandler, createWriteFileHandler, parseToolInput } from './FileHandlerUtils';
+
 import type { Project } from 'types/domain';
 
 /** Chat message with tool input */

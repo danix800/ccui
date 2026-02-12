@@ -1,8 +1,10 @@
-import * as express from 'express';
-import { Request, Response } from 'express';
 import { promises as fs } from 'fs';
-import * as path from 'path';
 import * as os from 'os';
+import * as path from 'path';
+
+import * as express from 'express';
+
+import type { Request, Response } from 'express';
 
 const router = express.Router();
 

@@ -1,5 +1,5 @@
-import React from 'react';
 import { User, Bot, Clock, ChevronRight } from 'lucide-react';
+import React from 'react';
 
 interface SearchResultItemProps {
   onClick?: () => void;

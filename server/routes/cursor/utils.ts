@@ -1,6 +1,6 @@
 import crypto from 'crypto';
-import path from 'path';
 import os from 'os';
+import path from 'path';
 
 /**
  * Calculate MD5 hash for project path (used by Cursor for session identification)

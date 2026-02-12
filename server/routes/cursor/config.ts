@@ -1,8 +1,10 @@
 import { promises as fs } from 'fs';
-import path from 'path';
 import os from 'os';
-import { Request, Response } from 'express';
+import path from 'path';
+
 import { CURSOR_MODELS } from '../../../shared/modelConstants.js';
+
+import type { Request, Response } from 'express';
 
 interface CursorModel {
   modelId: string;

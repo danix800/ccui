@@ -1,5 +1,6 @@
-import React from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
+import React from 'react';
+
 import DiffViewer from './DiffViewer';
 
 interface CommitHistoryItemProps {

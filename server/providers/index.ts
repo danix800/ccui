@@ -8,9 +8,10 @@
  */
 
 import ClaudeProvider from './claude/index.js';
-import CursorProvider from './cursor/index.js';
 import CodexProvider from './codex/index.js';
-import { BaseProvider, ProviderCapabilities } from './base-provider.js';
+import CursorProvider from './cursor/index.js';
+
+import type { BaseProvider, ProviderCapabilities } from './base-provider.js';
 
 /**
  * Provider constructor interface

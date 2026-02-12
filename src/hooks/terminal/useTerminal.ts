@@ -1,8 +1,10 @@
-import { useRef, useState, useEffect, useCallback, MutableRefObject, RefObject } from 'react';
-import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
-import { WebglAddon } from '@xterm/addon-webgl';
 import { WebLinksAddon } from '@xterm/addon-web-links';
+import { WebglAddon } from '@xterm/addon-webgl';
+import { Terminal } from '@xterm/xterm';
+import { useRef, useState, useEffect, useCallback } from 'react';
+
+import type { MutableRefObject, RefObject } from 'react';
 
 interface TerminalTheme {
   background: string;

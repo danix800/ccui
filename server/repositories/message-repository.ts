@@ -1,5 +1,8 @@
-import { BaseRepository, QueryOptions } from './base-repository.js';
 import { messageIndexDb } from '../database/sessions.js';
+
+import { BaseRepository } from './base-repository.js';
+
+import type { QueryOptions } from './base-repository.js';
 
 // Message-related types
 export interface MessageIndexEntry {

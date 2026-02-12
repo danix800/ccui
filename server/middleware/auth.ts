@@ -1,6 +1,9 @@
 import jwt from 'jsonwebtoken';
-import { Request, Response, NextFunction } from 'express';
-import { userDb, User } from '../database/db.js';
+
+import { userDb } from '../database/db.js';
+
+import type { User } from '../database/db.js';
+import type { Request, Response, NextFunction } from 'express';
 
 // Extend Express Request type to include user property
 declare module 'express-serve-static-core' {

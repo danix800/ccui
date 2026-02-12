@@ -2,6 +2,8 @@ import eslint from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
+import unusedImports from 'eslint-plugin-unused-imports';
+import importPlugin from 'eslint-plugin-import';
 import globals from 'globals';
 import eslintConfigPrettier from 'eslint-config-prettier';
 
@@ -74,6 +76,17 @@ export default tseslint.config(
   // Shared TypeScript rules for all files
   {
     files: ['**/*.{ts,tsx}'],
+    plugins: {
+      'unused-imports': unusedImports,
+      import: importPlugin,
+    },
+    settings: {
+      'import/resolver': {
+        typescript: {
+          alwaysTryTypes: true,
+        },
+      },
+    },
     rules: {
       // TypeScript specific rules - start lenient, tighten over time
       '@typescript-eslint/no-explicit-any': 'warn', // Warn for now, error later
@@ -86,6 +99,39 @@ export default tseslint.config(
         },
       ],
       '@typescript-eslint/no-require-imports': 'off', // Allow require for compatibility
+
+      // Consistent type imports (use `import type` for types)
+      '@typescript-eslint/consistent-type-imports': [
+        'warn',
+        {
+          prefer: 'type-imports',
+          fixStyle: 'separate-type-imports',
+        },
+      ],
+
+      // Unused imports - auto-remove
+      'unused-imports/no-unused-imports': 'error',
+
+      // Import ordering and grouping
+      'import/order': [
+        'warn',
+        {
+          groups: [
+            'builtin', // Node.js built-in modules
+            'external', // npm packages
+            'internal', // Project aliases (@/*)
+            'parent', // Parent directory imports (../)
+            'sibling', // Same directory imports (./)
+            'index', // Index file imports
+            'type', // Type imports
+          ],
+          'newlines-between': 'always',
+          alphabetize: { order: 'asc', caseInsensitive: true },
+        },
+      ],
+
+      // Prevent duplicate imports
+      'import/no-duplicates': 'warn',
 
       // Disable rules that conflict with TypeScript
       'no-undef': 'off', // TypeScript handles this

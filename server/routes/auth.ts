@@ -1,7 +1,10 @@
-import express, { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
+import express from 'express';
+
 import { userDb, db } from '../database/db.js';
 import { generateToken, authenticateToken } from '../middleware/auth.js';
+
+import type { Request, Response } from 'express';
 
 const router = express.Router();
 

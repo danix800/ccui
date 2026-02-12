@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect, memo } from 'react';
 import { useTranslation } from 'react-i18next';
+
 import { authenticatedFetch } from '../../utils/api';
+
 import type { Project } from '../../types/components';
 
 interface ProjectSelectorProps {

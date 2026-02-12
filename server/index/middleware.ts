@@ -4,13 +4,17 @@
  * Express app setup, CORS, body parsers, and middleware configuration.
  */
 
-import express, { Express, Request, Response } from 'express';
-import http, { Server as HttpServer } from 'http';
-import cors from 'cors';
-import path from 'path';
+import http from 'http';
+import path, { dirname } from 'path';
 import { fileURLToPath } from 'url';
-import { dirname } from 'path';
+
+import cors from 'cors';
+import express from 'express';
+
 import { setApp, setServer, getApp, getServer } from './shared-state.js';
+
+import type { Express, Request, Response } from 'express';
+import type { Server as HttpServer } from 'http';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);

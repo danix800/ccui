@@ -5,7 +5,7 @@
  * message types, and handler dependencies.
  */
 
-import { WebSocketMessage } from '../utils/websocket';
+import type { WebSocketMessage } from '../utils/websocket';
 
 // ============================================================================
 // WebSocket Message Types

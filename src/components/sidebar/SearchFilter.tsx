@@ -1,7 +1,8 @@
-import React from 'react';
 import { Search, X } from 'lucide-react';
-import { Input } from '../ui/input';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
+
+import { Input } from '../ui/input';
 
 interface SearchFilterProps {
   onSearchChange: (value: string) => void;

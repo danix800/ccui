@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Search, X, Loader2, FileText, MessageSquare, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+
 import SearchResultItem from './SearchResultItem';
 
 interface GlobalSearchProps {

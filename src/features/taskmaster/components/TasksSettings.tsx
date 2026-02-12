@@ -1,5 +1,6 @@
-import { useTasksSettings } from '../contexts/TasksSettingsContext';
 import { useTranslation } from 'react-i18next';
+
+import { useTasksSettings } from '../contexts/TasksSettingsContext';
 
 function TasksSettings() {
   const { t } = useTranslation('settings');

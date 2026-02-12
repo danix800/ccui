@@ -3,17 +3,20 @@
  * Contains: useCodeEditorSettings, useCodeEditorExtensions, useCodeEditorToolbar
  */
 
-import { useState, useEffect, useMemo, Dispatch, SetStateAction } from 'react';
-import { javascript } from '@codemirror/lang-javascript';
-import { python } from '@codemirror/lang-python';
-import { html } from '@codemirror/lang-html';
 import { css } from '@codemirror/lang-css';
+import { html } from '@codemirror/lang-html';
+import { javascript } from '@codemirror/lang-javascript';
 import { json } from '@codemirror/lang-json';
 import { markdown } from '@codemirror/lang-markdown';
-import { EditorView, ViewPlugin, showPanel, Panel } from '@codemirror/view';
-import { Extension } from '@codemirror/state';
+import { python } from '@codemirror/lang-python';
 import { unifiedMergeView, getChunks } from '@codemirror/merge';
+import { EditorView, ViewPlugin, showPanel } from '@codemirror/view';
 import { showMinimap } from '@replit/codemirror-minimap';
+import { useState, useEffect, useMemo } from 'react';
+
+import type { Extension } from '@codemirror/state';
+import type { Panel } from '@codemirror/view';
+import type { Dispatch, SetStateAction } from 'react';
 
 interface DiffInfo {
   old_string: string;

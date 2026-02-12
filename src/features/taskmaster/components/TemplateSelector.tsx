@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
 import { X, ArrowRight, CheckCircle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+
 import { api } from '../../../utils/api';
 
 interface Template {

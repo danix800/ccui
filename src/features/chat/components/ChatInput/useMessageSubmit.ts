@@ -1,5 +1,7 @@
 import { useCallback } from 'react';
+
 import { authenticatedFetch } from '../../../../utils/api';
+
 import type { AttachedImageItem } from '../../../../hooks/useImageOperations';
 
 interface Project {

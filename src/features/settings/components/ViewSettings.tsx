@@ -1,5 +1,5 @@
-import React from 'react';
 import { ArrowDown } from 'lucide-react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface ViewSettingsProps {

@@ -3,18 +3,12 @@
  * Contains: useContextMenu, useMenuPositioning, useCommandMenu
  */
 
-import {
-  useState,
-  useEffect,
-  useCallback,
-  useMemo,
-  RefObject,
-  Dispatch,
-  SetStateAction,
-  CSSProperties,
-} from 'react';
 import Fuse from 'fuse.js';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+
 import { safeLocalStorage } from '../utils/storageManager';
+
+import type { RefObject, Dispatch, SetStateAction, CSSProperties } from 'react';
 
 // Type definitions
 interface Project {

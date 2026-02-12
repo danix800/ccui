@@ -1,7 +1,8 @@
-import React, { useState, useRef } from 'react';
-import CodeMirror, { ReactCodeMirrorRef } from '@uiw/react-codemirror';
+import type { ReactCodeMirrorRef } from '@uiw/react-codemirror';
+
 import { oneDark } from '@codemirror/theme-one-dark';
-import { api } from '../utils/api';
+import CodeMirror from '@uiw/react-codemirror';
+import React, { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface FileItem {
@@ -33,11 +34,12 @@ import {
 } from '../hooks/useCodeEditor';
 import { useFileContent } from '../hooks/useFileOperations';
 import { useCodeEditorKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
+import { api } from '../utils/api';
 
 // Import extracted components
-import CodeEditorLoadingSpinner from './CodeEditor/CodeEditorLoadingSpinner';
-import CodeEditorHeader from './CodeEditor/CodeEditorHeader';
 import CodeEditorFooter from './CodeEditor/CodeEditorFooter';
+import CodeEditorHeader from './CodeEditor/CodeEditorHeader';
+import CodeEditorLoadingSpinner from './CodeEditor/CodeEditorLoadingSpinner';
 import CodeEditorStyles from './CodeEditor/CodeEditorStyles';
 
 const CodeEditor: React.FC<CodeEditorProps> = ({

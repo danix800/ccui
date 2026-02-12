@@ -1,15 +1,13 @@
-import React from 'react';
 import { AlertCircle } from 'lucide-react';
+import React from 'react';
+
+import ProgressBar from '../../../components/ProgressBar';
+import StepContent from '../../../components/StepContent';
+import WizardFooter from '../../../components/WizardFooter';
+import WizardHeader from '../../../components/WizardHeader';
 import { cn } from '../../../lib/utils';
 import { useTaskMasterSetup } from '../hooks/useTaskOperations';
-// @ts-expect-error - Wizard components to be created
-import WizardHeader from './WizardHeader';
-// @ts-expect-error - Wizard components to be created
-import ProgressBar from './ProgressBar';
-// @ts-expect-error - Wizard components to be created
-import StepContent from './StepContent';
-// @ts-expect-error - Wizard components to be created
-import WizardFooter from './WizardFooter';
+
 import type { Project } from '../../../../types/domain';
 
 interface TaskMasterSetupWizardProps {

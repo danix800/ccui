@@ -1,4 +1,6 @@
-import { useCallback, useRef, useLayoutEffect, useEffect, RefObject } from 'react';
+import { useCallback, useRef, useLayoutEffect, useEffect } from 'react';
+
+import type { RefObject } from 'react';
 
 interface Session {
   id: string;

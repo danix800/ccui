@@ -1,7 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import TokenUsagePie from '../../../components/TokenUsagePie';
+
 import ThinkingModeSelector from '../../../components/ThinkingModeSelector';
+import TokenUsagePie from '../../../components/TokenUsagePie';
 
 /** Provider type */
 type Provider = 'claude' | 'cursor' | 'codex';

@@ -1,5 +1,6 @@
-import React from 'react';
 import { ChevronRight, Trash2 } from 'lucide-react';
+import React from 'react';
+
 import DiffViewer from './DiffViewer';
 
 interface ConfirmActionPayload {

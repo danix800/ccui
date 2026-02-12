@@ -6,9 +6,13 @@
  * - Coordinating between message loading and conversion
  */
 
-import { useState, useRef, useMemo, MutableRefObject } from 'react';
+import { useState, useRef, useMemo } from 'react';
+
 import { convertSessionMessages } from '../../../utils/messageConverter';
+
 import { useMessageLoader } from './useMessageLoader';
+
+import type { MutableRefObject } from 'react';
 
 interface Message {
   id: string;

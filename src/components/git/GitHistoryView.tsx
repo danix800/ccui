@@ -1,5 +1,6 @@
-import React from 'react';
 import { History, RefreshCw } from 'lucide-react';
+import React from 'react';
+
 import CommitHistoryItem from '../../features/git/components/CommitHistoryItem';
 
 interface Commit {

@@ -4,12 +4,15 @@
  * Audio transcription, image upload, and token usage endpoints.
  */
 
-import path from 'path';
-import os from 'os';
 import { promises as fsPromises } from 'fs';
+import os from 'os';
+import path from 'path';
+
 import fetch from 'node-fetch';
-import { Request, Response, Express } from 'express';
+
 import { authenticateToken } from '../middleware/auth.js';
+
+import type { Request, Response, Express } from 'express';
 
 // Helper type to access user from request (set by auth middleware)
 type UserInfo = {

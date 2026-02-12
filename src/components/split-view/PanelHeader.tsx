@@ -1,6 +1,8 @@
 import React, { memo } from 'react';
+
 import ProjectSelector from './ProjectSelector';
 import SessionSelector from './SessionSelector';
+
 import type { Project, Session } from '../../types/components';
 
 interface PanelHeaderProps {

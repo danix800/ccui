@@ -1,6 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+
 import Sidebar from './Sidebar';
+
 import type { Project, Session, LoadingProgress } from '../types/components';
 
 interface MobileSidebarOverlayProps {

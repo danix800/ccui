@@ -3,7 +3,7 @@
  * Handles all cursor-* message types from WebSocket
  */
 
-import { CursorMessage, MessageHandlerDeps, ChatMessage } from '../../types/messageHandlers';
+import type { CursorMessage, MessageHandlerDeps, ChatMessage } from '../../types/messageHandlers';
 
 export function handleCursorMessages(latestMessage: CursorMessage, deps: MessageHandlerDeps): void {
   const {

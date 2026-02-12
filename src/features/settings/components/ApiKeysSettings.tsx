@@ -1,10 +1,12 @@
-import { useState, useEffect } from 'react';
-import { Button } from '../../../components/ui/button';
 import { Key, Copy, Check, Github } from 'lucide-react';
-import { authenticatedFetch } from '../../../utils/api';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+
+import { Button } from '../../../components/ui/button';
+import { authenticatedFetch } from '../../../utils/api';
+
 import { KeyManagementSection } from './KeyManagementSection';
-import React from 'react';
+
 import type { ApiKey } from '../../../types/domain';
 
 function ApiKeysSettings() {

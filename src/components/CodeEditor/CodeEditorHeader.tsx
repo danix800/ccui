@@ -1,5 +1,5 @@
-import React from 'react';
 import { Download, Save, Maximize2, Minimize2, X } from 'lucide-react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface FileInfo {

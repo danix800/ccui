@@ -1,9 +1,13 @@
-import * as express from 'express';
-import { Request, Response, RequestHandler } from 'express';
 import { promises as fs } from 'fs';
 import * as path from 'path';
+
+import * as express from 'express';
+
 import { addProjectManually } from '../../projects.js';
+
 import { validateWorkspacePath, cloneGitHubRepository, getGithubTokenById } from './utils.js';
+
+import type { Request, Response, RequestHandler } from 'express';
 
 const router: express.Router = express.Router();
 

@@ -1,10 +1,14 @@
-import { useState, useEffect, useCallback, useRef, Dispatch, SetStateAction } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+
 import { api, authenticatedFetch } from '../utils/api';
 import { createProjectFilter } from '../utils/projectFilter';
 import { isUpdateAdditive, hasActiveSession } from '../utils/projectUpdateStrategy';
+
 import { useLoadingProgress } from './useAppUtilities';
-import { useTranslation } from 'react-i18next';
+
 import type { Project, Session } from '../types/components';
+import type { Dispatch, SetStateAction } from 'react';
 
 interface UpdateResult {
   shouldUpdate: boolean;

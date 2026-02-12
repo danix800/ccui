@@ -3,11 +3,13 @@
  */
 
 import React from 'react';
-import CodeEditor from './CodeEditor';
-import ImageViewer from './ImageViewer';
-import TaskDetail from '../features/taskmaster/components/TaskDetail';
+
 import PRDEditor from '../features/taskmaster/components/PRDEditor';
+import TaskDetail from '../features/taskmaster/components/TaskDetail';
+
+import CodeEditor from './CodeEditor';
 import FloatingTerminal from './FloatingTerminal';
+import ImageViewer from './ImageViewer';
 
 interface ModalsAndOverlaysProps {
   // Editor state

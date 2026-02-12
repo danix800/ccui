@@ -1,7 +1,9 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { Button } from './ui/button';
 import { X, ChevronLeft, ChevronRight } from 'lucide-react';
+import React, { useEffect, useState, useCallback } from 'react';
+
 import { authenticatedFetch } from '../utils/api';
+
+import { Button } from './ui/button';
 
 interface FileItem {
   name: string;

@@ -5,11 +5,13 @@
  * Monitors changes and broadcasts updates to connected clients.
  */
 
-import path from 'path';
 import os from 'os';
+import path from 'path';
+
 import { WebSocket } from 'ws';
-import { FSWatcher } from 'chokidar';
+
 import { getProjects, clearProjectDirectoryCache } from '../projects.js';
+
 import {
   getProjectsWatcher,
   setProjectsWatcher,
@@ -20,6 +22,8 @@ import {
   setCurrentLoadId,
   generateLoadId,
 } from './shared-state.js';
+
+import type { FSWatcher } from 'chokidar';
 
 interface ProgressInfo {
   progress: number;

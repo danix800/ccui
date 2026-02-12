@@ -4,9 +4,10 @@
  */
 
 // Import individual handlers
-import { handleClaudeResponse } from './claude/responseHandler';
-import { handleClaudeOutput } from './claude/outputHandler';
+import { handleClaudeComplete } from './claude/completeHandler';
+import { handleClaudeError } from './claude/errorHandler';
 import { handleClaudeInteractivePrompt } from './claude/interactivePromptHandler';
+import { handleClaudeOutput } from './claude/outputHandler';
 import { handleClaudePermissionRequest } from './claude/permissionRequestHandler';
 import {
   handleClaudePermissionApproved,
@@ -14,8 +15,7 @@ import {
   handleClaudePermissionTimeoutFallback,
   handleClaudePermissionCancelled,
 } from './claude/permissionResponseHandlers';
-import { handleClaudeError } from './claude/errorHandler';
-import { handleClaudeComplete } from './claude/completeHandler';
+import { handleClaudeResponse } from './claude/responseHandler';
 import { handleClaudeStatus } from './claude/statusHandler';
 
 interface WebSocketMessage {

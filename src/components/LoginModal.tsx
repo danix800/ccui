@@ -1,5 +1,7 @@
 import { X } from 'lucide-react';
+
 import StandaloneShell from './StandaloneShell';
+
 import type { Project } from '../types/components';
 
 type Provider = 'claude' | 'cursor' | 'codex';

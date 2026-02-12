@@ -1,4 +1,5 @@
 import React from 'react';
+
 import { authenticatedFetch } from '../../utils/api';
 
 interface LazyImageProps {

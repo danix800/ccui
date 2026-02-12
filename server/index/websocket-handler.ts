@@ -8,8 +8,8 @@
  * - ws-shell-handler.js: Shell/terminal WebSocket handling
  */
 
-import { Server as HttpServer } from 'http';
-import { WebSocketServer } from 'ws';
+import type { Server as HttpServer } from 'http';
+import type { WebSocketServer } from 'ws';
 
 // Re-export connection management utilities
 export {
@@ -27,8 +27,8 @@ export { handleChatConnection } from './ws-chat-handler.js';
 export { handleShellConnection } from './ws-shell-handler.js';
 
 // Import handlers for the main createWebSocketServer function
-import { createWebSocketServer as createWebSocketServerBase } from './ws-connection-manager.js';
 import { handleChatConnection } from './ws-chat-handler.js';
+import { createWebSocketServer as createWebSocketServerBase } from './ws-connection-manager.js';
 import { handleShellConnection } from './ws-shell-handler.js';
 
 /**

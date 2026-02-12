@@ -1,9 +1,11 @@
-import React from 'react';
 import { FolderOpen, Loader2 } from 'lucide-react';
+import React from 'react';
+import { useTranslation } from 'react-i18next';
+
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
+
 import TokenSelectionTabs from './TokenSelectionTabs';
-import { useTranslation } from 'react-i18next';
 
 interface WorkspaceConfigurationProps {
   availableTokens?: any[];

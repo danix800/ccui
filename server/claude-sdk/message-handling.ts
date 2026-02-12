@@ -2,7 +2,7 @@
  * Message handling and transformation utilities
  */
 
-import { ImageContentBlock } from './stream-handler.js';
+import type { ImageContentBlock } from './stream-handler.js';
 
 // Type definitions
 export interface SDKUserMessage {

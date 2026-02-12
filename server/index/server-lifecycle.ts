@@ -5,17 +5,18 @@
  */
 
 import fs from 'fs';
-import path from 'path';
+import path, { dirname } from 'path';
 import { fileURLToPath } from 'url';
-import { dirname } from 'path';
-import { initializeDatabase } from '../database/db.js';
+
 import { closeAllPersistentQueries } from '../claude-sdk.js';
+import { initializeDatabase } from '../database/db.js';
 import indexer from '../services/indexer.js';
 import { c } from '../utils/logger.js';
-import { getServerDir } from './config.js';
-import { getServer } from './shared-state.js';
-import { setupProjectsWatcher } from './projects-watcher.js';
+
 import { ensureAIMasterWorkspace, loadAIMasterTemplate } from './ai-master.js';
+import { getServerDir } from './config.js';
+import { setupProjectsWatcher } from './projects-watcher.js';
+import { getServer } from './shared-state.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);

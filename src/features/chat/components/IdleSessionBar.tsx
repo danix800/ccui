@@ -1,7 +1,9 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import TokenUsagePie from '../../../components/TokenUsagePie';
+
 import ThinkingModeSelector from '../../../components/ThinkingModeSelector';
+import TokenUsagePie from '../../../components/TokenUsagePie';
+
 import type { Session } from '../../../types/domain';
 
 /** Provider type */

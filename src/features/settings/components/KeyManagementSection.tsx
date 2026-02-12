@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import React, { useState } from 'react';
+
 import { Button } from '../../../components/ui/button';
-import { Plus, Trash2, LucideIcon } from 'lucide-react';
-import { KeyCreationForm } from './KeyCreationForm';
 import { useKeyManagement } from '../hooks/useKeyManagement';
-import React from 'react';
+
+import { KeyCreationForm } from './KeyCreationForm';
+
+import type { LucideIcon } from 'lucide-react';
 
 interface KeyItem {
   id: string | number;

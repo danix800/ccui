@@ -2,7 +2,9 @@
  * useTerminalState.ts - Custom hook for floating terminal state management
  */
 
-import { useState, useEffect, Dispatch, SetStateAction } from 'react';
+import { useState, useEffect } from 'react';
+
+import type { Dispatch, SetStateAction } from 'react';
 
 type TerminalMode = 'shell' | 'cli';
 

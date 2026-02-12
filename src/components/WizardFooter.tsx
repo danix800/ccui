@@ -1,12 +1,12 @@
-import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import React from 'react';
 
 interface WizardFooterProps {
-  currentStep?: any;
+  currentStep?: number;
   handleNext?: () => void;
   handlePrevious?: () => void;
   loading?: boolean;
-  totalSteps?: any[];
+  totalSteps?: number;
 }
 
 const WizardFooter: React.FC<WizardFooterProps> = ({

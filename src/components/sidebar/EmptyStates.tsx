@@ -1,5 +1,5 @@
-import React from 'react';
 import { Folder, Search } from 'lucide-react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface EmptyStatesProps {

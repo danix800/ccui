@@ -9,8 +9,10 @@
  * - Handling special message types (AI Master, skill content, thinking)
  */
 
-import { decodeHtmlEntities } from './htmlUtils';
 import { unescapeWithMathProtection } from '../features/chat/components/Markdown';
+
+import { decodeHtmlEntities } from './htmlUtils';
+
 import type { MessageRole, ContentBlock } from 'types/domain';
 
 // Types for message conversion

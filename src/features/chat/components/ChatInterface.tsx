@@ -17,29 +17,12 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+
 import MessageComponent from './MessageComponent';
 import ChatInput from './ChatInput';
 import PermissionBanner from './PermissionBanner';
+
 import { useTranslation } from 'react-i18next';
-import { calculateDiff } from '../../../utils/diffUtils';
-import { useSessionMessages } from '../hooks/useSessionMessages';
-import { useChatScroll, useTextareaEffects } from '../hooks/useChatScroll';
-import { useFileMentions } from '../../../hooks/useFileMentions';
-import { useProviderState } from '../../../hooks/useProviderState';
-import { useCommandHandling } from '../../../hooks/useCommandHandling';
-import { useFileManagement } from '../../../hooks/useFileOperations';
-import { useSessionLoader, useExternalMessageUpdates } from '../hooks/useSessionLoader';
-import { useMessageProcessor } from '../hooks/useMessageProcessor';
-import { usePermissionHandling } from '../../../hooks/usePermissions';
-import { useSessionActions } from '../hooks/useSessionActions';
-import { useImageTracking } from '../../../hooks/useImageOperations';
-import EmptyStateView from './EmptyStateView';
-import ThinkingIndicator from './ThinkingIndicator';
-import IdleSessionBar from './IdleSessionBar';
-import ImagePreviewModal from './ImagePreviewModal';
-import PaginationIndicators from './PaginationIndicators';
-import ModeControlsRow from './ModeControlsRow';
-import StatusBarControls from './StatusBarControls';
 
 /** Local Session type compatible with hooks */
 interface SessionType {
@@ -116,12 +99,31 @@ interface ChatInterfaceProps {
 }
 
 import ClaudeStatus from '../../../components/ClaudeStatus';
-import { authenticatedFetch } from '../../../utils/api';
 import { thinkingModes } from '../../../components/ThinkingModeSelector';
-import { decodeHtmlEntities } from '../../../utils/htmlUtils';
-
+import { useCommandHandling } from '../../../hooks/useCommandHandling';
+import { useFileMentions } from '../../../hooks/useFileMentions';
+import { useFileManagement } from '../../../hooks/useFileOperations';
+import { useImageTracking } from '../../../hooks/useImageOperations';
+import { usePermissionHandling } from '../../../hooks/usePermissions';
+import { useProviderState } from '../../../hooks/useProviderState';
 import { safeJsonParse } from '../../../lib/utils.js';
+import { authenticatedFetch } from '../../../utils/api';
+import { calculateDiff } from '../../../utils/diffUtils';
+import { decodeHtmlEntities } from '../../../utils/htmlUtils';
 import { safeLocalStorage } from '../../../utils/storageManager';
+import { useChatScroll, useTextareaEffects } from '../hooks/useChatScroll';
+import { useMessageProcessor } from '../hooks/useMessageProcessor';
+import { useSessionActions } from '../hooks/useSessionActions';
+import { useSessionLoader, useExternalMessageUpdates } from '../hooks/useSessionLoader';
+import { useSessionMessages } from '../hooks/useSessionMessages';
+
+import EmptyStateView from './EmptyStateView';
+import IdleSessionBar from './IdleSessionBar';
+import ImagePreviewModal from './ImagePreviewModal';
+import ModeControlsRow from './ModeControlsRow';
+import PaginationIndicators from './PaginationIndicators';
+import StatusBarControls from './StatusBarControls';
+import ThinkingIndicator from './ThinkingIndicator';
 
 // Constants
 const MESSAGES_PER_PAGE = 100;

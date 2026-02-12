@@ -4,9 +4,10 @@
 
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import Tooltip from './Tooltip';
+
 import ClaudeLogo from './ClaudeLogo';
 import CursorLogo from './CursorLogo';
+import Tooltip from './Tooltip';
 
 interface TabNavigationProps {
   activeTab?: any;

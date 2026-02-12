@@ -1,17 +1,19 @@
-import React, { useState, useEffect, useRef } from 'react';
 import { GitBranch, RefreshCw, History, FileText } from 'lucide-react';
-import { useGitOperations } from '../hooks/useGitOperations.js';
-import { useGitStatus } from '../../../hooks/git/useGitStatus.js';
-import { useGitPanelOperations } from '../../../hooks/git/useGitPanelOperations.js';
-import BranchSelector from './BranchSelector';
-import NewBranchModal from './NewBranchModal';
+import React, { useState, useEffect, useRef } from 'react';
+
 import ConfirmationModal from '../../../components/ConfirmationModal';
-import CommitArea from './CommitArea';
-import GitStatusLegend from '../../../components/git/GitStatusLegend';
-import GitRemoteActions from '../../../components/git/GitRemoteActions';
 import GitFileList from '../../../components/git/GitFileList';
-import GitHistoryView from '../../../components/git/GitHistoryView';
 import GitFileSelectionControls from '../../../components/git/GitFileSelectionControls';
+import GitHistoryView from '../../../components/git/GitHistoryView';
+import GitRemoteActions from '../../../components/git/GitRemoteActions';
+import GitStatusLegend from '../../../components/git/GitStatusLegend';
+import { useGitPanelOperations } from '../../../hooks/git/useGitPanelOperations.js';
+import { useGitStatus } from '../../../hooks/git/useGitStatus.js';
+import { useGitOperations } from '../hooks/useGitOperations.js';
+
+import BranchSelector from './BranchSelector';
+import CommitArea from './CommitArea';
+import NewBranchModal from './NewBranchModal';
 
 interface DiffInfo {
   old_string: string;

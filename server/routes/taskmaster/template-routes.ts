@@ -5,11 +5,17 @@
  * Routes for managing PRD templates
  */
 
-import express, { Request, Response } from 'express';
-import path from 'path';
 import { promises as fsPromises } from 'fs';
+import path from 'path';
+
+import express from 'express';
+
 import { extractProjectDirectory } from '../../projects.js';
-import { getAvailableTemplates, PrdTemplate } from './templates.js';
+
+import { getAvailableTemplates } from './templates.js';
+
+import type { PrdTemplate } from './templates.js';
+import type { Request, Response } from 'express';
 
 const router = express.Router();
 

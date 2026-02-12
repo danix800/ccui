@@ -1,6 +1,5 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Project, Session, LoadingProgress } from '../types/components';
 
 interface SidebarProps {
   currentVersion?: string;
@@ -31,32 +30,35 @@ interface SidebarProps {
   loadMoreSessions: (project: Project) => Promise<void>;
 }
 
+import { useSessionManagement } from '../features/chat/hooks/useSessionManagement';
 import { useTaskMaster } from '../features/taskmaster/contexts/TaskMasterContext';
 import { useTasksSettings } from '../features/taskmaster/contexts/TasksSettingsContext';
 
 // Sidebar components
-import SearchFilter from './sidebar/SearchFilter';
-import VersionUpdateNotification from './sidebar/VersionUpdateNotification';
-import SidebarHeader from './sidebar/SidebarHeader';
-import SidebarSettings from './sidebar/SidebarSettings';
-import ActionButtons from './sidebar/ActionButtons';
-import ProjectsList from './sidebar/ProjectsList';
-import SidebarModals from './sidebar/SidebarModals';
-
-// Custom hooks
-import { useSidebarState } from '../hooks/useSidebar';
-import { useStarredProjects, useProjectManagement } from '../hooks/useProjects';
-import { useSessionManagement } from '../features/chat/hooks/useSessionManagement';
-import { useContextMenu } from '../hooks/useMenuOperations';
 import { useDeleteConfirmation } from '../hooks/useDeleteConfirmation';
-
-// Utility functions
+import { useContextMenu } from '../hooks/useMenuOperations';
+import { useStarredProjects, useProjectManagement } from '../hooks/useProjects';
+import { useSidebarState } from '../hooks/useSidebar';
 import {
   getAllSessions,
   sortProjects,
   filterProjects,
   createTouchHandler,
 } from '../utils/sidebarUtils';
+
+import ActionButtons from './sidebar/ActionButtons';
+import ProjectsList from './sidebar/ProjectsList';
+import SearchFilter from './sidebar/SearchFilter';
+import SidebarHeader from './sidebar/SidebarHeader';
+import SidebarModals from './sidebar/SidebarModals';
+import SidebarSettings from './sidebar/SidebarSettings';
+import VersionUpdateNotification from './sidebar/VersionUpdateNotification';
+
+// Custom hooks
+
+// Utility functions
+
+import type { Project, Session, LoadingProgress } from '../types/components';
 
 const Sidebar: React.FC<SidebarProps> = ({
   projects,

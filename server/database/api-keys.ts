@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+
 import { db } from './connection.js';
 
 // API Key record interface

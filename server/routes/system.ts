@@ -1,7 +1,12 @@
-import express, { Request, Response, RequestHandler } from 'express';
-import { spawn, ChildProcess } from 'child_process';
+import { spawn } from 'child_process';
 import path from 'path';
+
+import express from 'express';
+
 import { authenticateToken } from '../middleware/auth.js';
+
+import type { ChildProcess } from 'child_process';
+import type { Request, Response, RequestHandler } from 'express';
 
 const router = express.Router();
 

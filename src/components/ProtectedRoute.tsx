@@ -1,9 +1,11 @@
+import { MessageSquare } from 'lucide-react';
 import React from 'react';
+
 import { useAuth } from '../contexts/AuthContext';
-import SetupForm from './SetupForm';
+
 import LoginForm from './LoginForm';
 import Onboarding from './Onboarding';
-import { MessageSquare } from 'lucide-react';
+import SetupForm from './SetupForm';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;

@@ -5,14 +5,18 @@
  * Handles project addition, renaming, and deletion operations
  */
 
-import { promises as fs } from 'fs';
-import path from 'path';
 import crypto from 'crypto';
+import { promises as fs } from 'fs';
 import os from 'os';
+import path from 'path';
+
+import { getSessions } from './claude-sessions.js';
+import { getCodexSessions, deleteCodexSession } from './codex-sessions.js';
 import { loadProjectConfig, saveProjectConfig } from './config.js';
 import { extractProjectDirectory, generateDisplayName } from './discovery.js';
-import { getSessions, SessionResult } from './claude-sessions.js';
-import { getCodexSessions, deleteCodexSession, CodexSessionData } from './codex-sessions.js';
+
+import type { SessionResult } from './claude-sessions.js';
+import type { CodexSessionData } from './codex-sessions.js';
 
 // ======================= Interfaces ========================
 

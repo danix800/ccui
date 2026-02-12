@@ -1,6 +1,8 @@
-import React from 'react';
 import { CheckCircle } from 'lucide-react';
+import React from 'react';
+
 import { cn } from '../../../lib/utils';
+
 import type { Task } from '../types';
 
 interface TaskCompletionBannerProps {

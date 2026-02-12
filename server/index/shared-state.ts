@@ -5,11 +5,13 @@
  * This module holds shared state that needs to be accessed across multiple modules.
  */
 
-import { WebSocket, WebSocketServer } from 'ws';
-import { FSWatcher } from 'fs';
-import { Express } from 'express';
-import { Server as HttpServer } from 'http';
-import { IPty } from 'node-pty';
+import { WebSocket } from 'ws';
+
+import type { Express } from 'express';
+import type { FSWatcher } from 'fs';
+import type { Server as HttpServer } from 'http';
+import type { IPty } from 'node-pty';
+import type { WebSocketServer } from 'ws';
 
 // Types for PTY session management
 interface PtySessionInfo {

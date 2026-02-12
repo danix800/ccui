@@ -1,10 +1,13 @@
-import { promises as fs } from 'fs';
-import path from 'path';
-import os from 'os';
-import sqlite3 from 'sqlite3';
-import { open, Database } from 'sqlite';
 import crypto from 'crypto';
-import { Request, Response } from 'express';
+import { promises as fs } from 'fs';
+import os from 'os';
+import path from 'path';
+
+import { open } from 'sqlite';
+import sqlite3 from 'sqlite3';
+
+import type { Request, Response } from 'express';
+import type { Database } from 'sqlite';
 
 interface CursorSession {
   id: string;

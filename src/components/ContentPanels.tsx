@@ -3,12 +3,15 @@
  */
 
 import React from 'react';
-import ErrorBoundary from './ErrorBoundary';
-import SplitSessionView from './SplitSessionView';
-import FileTree from './FileTree';
-import StandaloneShell from './StandaloneShell';
+
 import GitPanel from '../features/git/components/GitPanel';
 import TaskList from '../features/taskmaster/components/TaskList';
+
+import ErrorBoundary from './ErrorBoundary';
+import FileTree from './FileTree';
+import SplitSessionView from './SplitSessionView';
+import StandaloneShell from './StandaloneShell';
+
 import type { Message, Project, Session } from '../types/components';
 
 interface ContentPanelsProps {

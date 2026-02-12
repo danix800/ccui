@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
+
 import type { Project } from '../../types/components';
 
 interface SidebarModalsProps {
@@ -32,11 +33,12 @@ interface SidebarModalsProps {
 }
 
 import ProjectCreationWizard from '../ProjectCreationWizard';
+
+import CopyToast from './CopyToast';
+import DeleteAllSessionsConfirmationModal from './DeleteAllSessionsConfirmationModal';
 import DeleteConfirmationModal from './DeleteConfirmationModal';
 import ProjectContextMenu from './ProjectContextMenu';
-import CopyToast from './CopyToast';
 import SessionDeleteConfirmationModal from './SessionDeleteConfirmationModal';
-import DeleteAllSessionsConfirmationModal from './DeleteAllSessionsConfirmationModal';
 
 /**
  * Component that groups all sidebar-related modals and overlays

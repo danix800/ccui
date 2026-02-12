@@ -1,7 +1,11 @@
-import { useState, useCallback, Dispatch, SetStateAction } from 'react';
+import { useState, useCallback } from 'react';
+
 import McpServerAPI from '../services/mcpServerAPI';
-import McpServerTester, { TestResult, ToolsResult } from '../utils/mcpServerTester';
 import { authenticatedFetch } from '../utils/api';
+import McpServerTester from '../utils/mcpServerTester';
+
+import type { TestResult, ToolsResult } from '../utils/mcpServerTester';
+import type { Dispatch, SetStateAction } from 'react';
 
 // Type definitions
 interface McpServerConfig {

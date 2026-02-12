@@ -1,5 +1,6 @@
-import React from 'react';
 import { X, Save, Download, Maximize2, Minimize2, Eye, FileText, Sparkles } from 'lucide-react';
+import React from 'react';
+
 import { cn } from '../../../lib/utils';
 
 interface PRDEditorHeaderProps {

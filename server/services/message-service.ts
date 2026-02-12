@@ -7,10 +7,10 @@
  * @module services/message-service
  */
 
-import { getProvider } from '../providers/index.js';
 import { messageIndexDb } from '../database/sessions.js';
 import { getSessionMessages as getClaudeMessages } from '../projects/claude-sessions.js';
 import { getCodexSessionMessages } from '../projects/codex-sessions.js';
+import { getProvider } from '../providers/index.js';
 
 interface MessageOptions {
   projectName: string;

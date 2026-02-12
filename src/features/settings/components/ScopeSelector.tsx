@@ -1,5 +1,6 @@
 import { Globe, FolderOpen } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+
 import type { McpServer, Project } from '../../../types/domain';
 
 interface ScopeSelectorProps {

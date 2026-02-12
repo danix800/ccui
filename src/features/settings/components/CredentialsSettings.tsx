@@ -1,15 +1,16 @@
-import { useState, useEffect } from 'react';
 import { Key, Github } from 'lucide-react';
-import { useVersionCheck } from '../../../hooks/useAppUtilities';
-import { version } from '../../../../package.json';
-import { authenticatedFetch } from '../../../utils/api';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import CredentialSection from './CredentialSection';
+
+import { version } from '../../../../package.json';
+import { useVersionCheck } from '../../../hooks/useAppUtilities';
+import { authenticatedFetch } from '../../../utils/api';
+
 import ApiKeyForm from './ApiKeyForm';
+import CredentialSection from './CredentialSection';
 import GitHubCredentialForm from './GitHubCredentialForm';
 import NewApiKeyAlert from './NewApiKeyAlert';
 import VersionInfo from './VersionInfo';
-import React from 'react';
 
 function CredentialsSettings() {
   const { t } = useTranslation('settings');

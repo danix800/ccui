@@ -1,6 +1,8 @@
-import express, { Request, Response, Router } from 'express';
-import path from 'path';
 import { promises as fsPromises } from 'fs';
+import path from 'path';
+
+import express from 'express';
+
 import {
   queryClaudeSDK,
   abortClaudeSDKSession,
@@ -9,6 +11,8 @@ import {
   getSessionPermissionPolicy,
 } from '../../claude-sdk.js';
 import { sessionMetadataDb } from '../../database/db.js';
+
+import type { Request, Response, Router } from 'express';
 
 interface SessionsDependencies {
   ptySessionsMap: Map<string, any>;

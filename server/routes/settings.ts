@@ -1,5 +1,8 @@
-import express, { Request, Response } from 'express';
+import express from 'express';
+
 import { apiKeysDb, credentialsDb } from '../database/db.js';
+
+import type { Request, Response } from 'express';
 
 const router = express.Router();
 

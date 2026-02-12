@@ -1,9 +1,8 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
+
 import CredentialsSettings from './CredentialsSettings';
-import GitSettings from '../../git/components/GitSettings';
+
 import LoginModal from '../../../components/LoginModal';
-import React from 'react';
-import type { McpServer as DomainMcpServer } from '../../../types/domain';
 
 // Use local interface definitions to avoid type conflicts
 interface LocalProject {
@@ -20,20 +19,24 @@ interface SettingsProps {
 }
 
 // Settings components
-import AppearanceTab from './AppearanceTab';
-import McpServerFormModal from './McpServerFormModal';
-import CodexMcpServerFormModal from './CodexMcpServerFormModal';
-import SettingsHeader from './SettingsHeader';
-import TabNavigation from './TabNavigation';
-import SettingsFooter from './SettingsFooter';
-import AgentsTab from './AgentsTab';
-import TasksSettings from '../../taskmaster/components/TasksSettings';
 
 // Custom hooks
-import { useMcpServers, useCodexMcp, useCursorMcp } from '../../../hooks/useMcpServers';
 import { useAuthStatus } from '../../../hooks/useAuthStatus';
-import { useSettingsPersistence } from '../hooks/useSettings';
 import { useCodeEditorSettings } from '../../../hooks/useCodeEditor';
+import { useMcpServers, useCodexMcp, useCursorMcp } from '../../../hooks/useMcpServers';
+import GitSettings from '../../git/components/GitSettings';
+import TasksSettings from '../../taskmaster/components/TasksSettings';
+import { useSettingsPersistence } from '../hooks/useSettings';
+
+import AgentsTab from './AgentsTab';
+import AppearanceTab from './AppearanceTab';
+import CodexMcpServerFormModal from './CodexMcpServerFormModal';
+import McpServerFormModal from './McpServerFormModal';
+import SettingsFooter from './SettingsFooter';
+import SettingsHeader from './SettingsHeader';
+import TabNavigation from './TabNavigation';
+
+import type { McpServer as DomainMcpServer } from '../../../types/domain';
 
 const Settings: React.FC<SettingsProps> = ({
   isOpen,

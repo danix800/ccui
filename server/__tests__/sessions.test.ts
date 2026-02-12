@@ -1,7 +1,8 @@
-import request from 'supertest';
-import path from 'path';
 import fs from 'fs';
+import path from 'path';
 import { fileURLToPath } from 'url';
+
+import request from 'supertest';
 
 const { promises: fsPromises } = fs;
 

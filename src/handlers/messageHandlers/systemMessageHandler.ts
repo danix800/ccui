@@ -3,7 +3,7 @@
  * Handles system message types (user-message, session-created, token-budget, projects_updated)
  */
 
-import {
+import type {
   SystemMessage,
   MessageHandlerDeps,
   ChatMessage,

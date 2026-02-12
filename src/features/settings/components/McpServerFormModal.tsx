@@ -1,12 +1,15 @@
+import { X } from 'lucide-react';
+import React from 'react';
+import { useTranslation } from 'react-i18next';
+
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
-import { X } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
-import ImportModeSelector from './ImportModeSelector';
-import TransportSpecificConfig from './TransportSpecificConfig';
-import ScopeSelector from './ScopeSelector';
 import useJsonConfigValidator from '../hooks/useJsonConfigValidator';
-import React from 'react';
+
+import ImportModeSelector from './ImportModeSelector';
+import ScopeSelector from './ScopeSelector';
+import TransportSpecificConfig from './TransportSpecificConfig';
+
 import type { McpServer, Project } from '../../../types/domain';
 
 interface McpServerFormModalProps {

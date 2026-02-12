@@ -1,8 +1,9 @@
+import { AlertTriangle, Trash2 } from 'lucide-react';
 import React from 'react';
 import ReactDOM from 'react-dom';
-import { AlertTriangle, Trash2 } from 'lucide-react';
-import { Button } from '../ui/button';
 import { useTranslation } from 'react-i18next';
+
+import { Button } from '../ui/button';
 
 interface DeleteAllSessionsConfirmationModalProps {
   deleteAllSessionsConfirmation?: any;

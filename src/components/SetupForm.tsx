@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+
 import { useAuth } from '../contexts/AuthContext';
+
 import ClaudeLogo from './ClaudeLogo';
 
 const SetupForm = () => {

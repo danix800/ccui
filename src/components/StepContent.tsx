@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   Settings,
   Server,
@@ -9,6 +8,8 @@ import {
   ExternalLink,
   Copy,
 } from 'lucide-react';
+import React from 'react';
+
 import { copyMCPConfig, getMCPConfigText } from '../utils/mcpConfigHelpers';
 
 interface SetupData {
@@ -16,6 +17,7 @@ interface SetupData {
   initGit: boolean;
   storeTasksInGit: boolean;
   addAliases: boolean;
+  skipInstall: boolean;
   rules: string[];
   mcpConfigured: boolean;
   prdContent: string;

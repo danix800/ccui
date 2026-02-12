@@ -1,6 +1,9 @@
-import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
+
 import { api } from '../utils/api';
-import { User } from '../../types';
+
+import type { User } from '../../types';
+import type { ReactNode } from 'react';
 
 // Auth context value type
 interface AuthContextType {

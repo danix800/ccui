@@ -7,8 +7,8 @@
  */
 
 import { promises as fsPromises } from 'fs';
-import path from 'path';
 import os from 'os';
+import path from 'path';
 
 // Type definitions
 interface MCPServerConfig {

@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+
 import { MicButton } from '../../../components/MicButton.jsx';
 
 interface InputControlsProps {

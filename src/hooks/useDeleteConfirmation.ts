@@ -1,5 +1,8 @@
-import { useCallback, Dispatch, SetStateAction } from 'react';
+import { useCallback } from 'react';
+
 import { api } from '../utils/api';
+
+import type { Dispatch, SetStateAction } from 'react';
 
 interface Project {
   name: string;

@@ -5,11 +5,10 @@
  * Handles Claude Code session discovery, parsing, and management
  */
 
-import { promises as fs } from 'fs';
-import fsSync from 'fs';
+import fsSync, { promises as fs } from 'fs';
+import os from 'os';
 import path from 'path';
 import readline from 'readline';
-import os from 'os';
 
 // ======================= Interfaces ========================
 

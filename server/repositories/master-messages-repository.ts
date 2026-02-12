@@ -1,6 +1,9 @@
-import { BaseRepository, QueryOptions } from './base-repository.js';
-import {
-  masterMessagesDb,
+import { masterMessagesDb } from '../database/master-messages.js';
+
+import { BaseRepository } from './base-repository.js';
+
+import type { QueryOptions } from './base-repository.js';
+import type {
   MasterMessageWithParsedDetails,
   MessageStats as DbMessageStats,
 } from '../database/master-messages.js';

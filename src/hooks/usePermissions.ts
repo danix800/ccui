@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { getClaudePermissionSuggestion as _getClaudePermissionSuggestion } from '../utils/claudePermissions';
+
 import { getClaudePermissionSuggestion as getMessagePermissionSuggestion } from '../utils/messageUtils';
 import { safeLocalStorage } from '../utils/storageManager';
 

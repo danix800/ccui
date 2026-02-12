@@ -1,7 +1,11 @@
-import React, { useState, useCallback, useRef, useEffect, CSSProperties } from 'react';
-import StandaloneShell from './StandaloneShell';
 import { X, Minimize2, Maximize2, Terminal } from 'lucide-react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
+
 import { useDraggable, useResizable } from '../hooks/useDraggable';
+
+import StandaloneShell from './StandaloneShell';
+
+import type { CSSProperties } from 'react';
 
 interface Project {
   name: string;

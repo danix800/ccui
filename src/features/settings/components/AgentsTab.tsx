@@ -1,8 +1,10 @@
 import { useTranslation } from 'react-i18next';
-import AgentListItem from './AgentListItem';
+
 import AccountContent from './AccountContent';
-import PermissionsContent from './PermissionsContent';
+import AgentListItem from './AgentListItem';
 import McpServersContent from './McpServersContent';
+import PermissionsContent from './PermissionsContent';
+
 import type { McpServer } from '../../../types/domain';
 
 interface AuthStatus {

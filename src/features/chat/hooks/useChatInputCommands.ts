@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+
 import { authenticatedFetch } from '../../../utils/api';
 
 interface SlashCommand {

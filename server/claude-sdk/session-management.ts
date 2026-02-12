@@ -2,7 +2,7 @@
  * Session management functions
  */
 
-import { PermissionPolicy } from './core.js';
+import type { PermissionPolicy } from './core.js';
 
 // Type definitions
 export interface SessionData {

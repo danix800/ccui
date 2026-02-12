@@ -1,11 +1,13 @@
-import React from 'react';
-import { Button } from '../../ui/button';
-import { Badge } from '../../ui/badge';
 import { Clock, Trash2, Edit2, Check, X } from 'lucide-react';
+import React from 'react';
+
 import { cn } from '../../../lib/utils';
 import ClaudeLogo from '../../ClaudeLogo';
-import CursorLogo from '../../CursorLogo';
 import CodexLogo from '../../CodexLogo';
+import CursorLogo from '../../CursorLogo';
+import { Badge } from '../../ui/badge';
+import { Button } from '../../ui/button';
+
 import type { Project, Session } from '../../../types/components';
 
 interface SessionItemProps {

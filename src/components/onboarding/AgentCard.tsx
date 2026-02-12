@@ -1,5 +1,7 @@
+import { Check } from 'lucide-react';
 import React from 'react';
-import { Check, LucideIcon } from 'lucide-react';
+
+import type { LucideIcon } from 'lucide-react';
 
 interface AuthStatus {
   authenticated?: boolean;

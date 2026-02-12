@@ -1,7 +1,8 @@
 import { Shield, AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { ToolInputSection } from './ToolInputSection';
+
 import { QuickAddButtons } from './QuickAddButtons';
+import { ToolInputSection } from './ToolInputSection';
 import { ToolList } from './ToolList';
 
 interface PermissionSectionProps {

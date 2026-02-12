@@ -1,4 +1,3 @@
-import React, { useEffect } from 'react';
 import {
   X,
   ChevronRight,
@@ -8,7 +7,7 @@ import {
   AlertCircle,
   FolderPlus,
 } from 'lucide-react';
-import { Button } from './ui/button';
+import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface ProjectCreationWizardProps {
@@ -17,18 +16,20 @@ interface ProjectCreationWizardProps {
 }
 
 // Extracted components
-import ProgressIndicator from './ProjectWizard/ProgressIndicator';
-import WorkspaceTypeSelection from './ProjectWizard/WorkspaceTypeSelection';
-import WorkspaceConfiguration from './ProjectWizard/WorkspaceConfiguration';
-import ConfirmationStep from './ProjectWizard/ConfirmationStep';
-import FolderBrowserModal from './ProjectWizard/FolderBrowserModal';
 
 // Extracted hooks
-import { useWizardState } from '../hooks/useWizardState';
 import { useGithubTokens } from '../features/git/hooks/useGithubTokens';
-import { usePathSuggestions } from '../hooks/usePathSuggestions';
 import { useFolderBrowser } from '../hooks/useFileOperations';
+import { usePathSuggestions } from '../hooks/usePathSuggestions';
 import { useProjectCreation } from '../hooks/useProjects';
+import { useWizardState } from '../hooks/useWizardState';
+
+import ConfirmationStep from './ProjectWizard/ConfirmationStep';
+import FolderBrowserModal from './ProjectWizard/FolderBrowserModal';
+import ProgressIndicator from './ProjectWizard/ProgressIndicator';
+import WorkspaceConfiguration from './ProjectWizard/WorkspaceConfiguration';
+import WorkspaceTypeSelection from './ProjectWizard/WorkspaceTypeSelection';
+import { Button } from './ui/button';
 
 const ProjectCreationWizard: React.FC<ProjectCreationWizardProps> = ({
   onClose,

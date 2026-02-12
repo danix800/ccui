@@ -1,5 +1,6 @@
-import React from 'react';
 import { GitCommit, GitBranch, RefreshCw } from 'lucide-react';
+import React from 'react';
+
 import FileChangeItem from '../../features/git/components/FileChangeItem';
 
 interface GitStatus {

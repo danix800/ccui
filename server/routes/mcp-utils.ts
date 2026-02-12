@@ -6,8 +6,11 @@
  * These endpoints expose centralized MCP detection functionality.
  */
 
-import express, { Request, Response } from 'express';
+import express from 'express';
+
 import { detectTaskMasterMCPServer, getAllMCPServers } from '../utils/mcp-detector.js';
+
+import type { Request, Response } from 'express';
 
 const router = express.Router();
 

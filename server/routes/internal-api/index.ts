@@ -1,9 +1,12 @@
-import express, { Request, Response, NextFunction, Router } from 'express';
+import express from 'express';
+
+import createAiMasterRouter from './ai-master.js';
+import createMessagesRouter from './messages.js';
+import createOrchestrationRouter from './orchestration.js';
 import createProjectsRouter from './projects.js';
 import createSessionsRouter from './sessions.js';
-import createMessagesRouter from './messages.js';
-import createAiMasterRouter from './ai-master.js';
-import createOrchestrationRouter from './orchestration.js';
+
+import type { Request, Response, NextFunction, Router } from 'express';
 
 interface InternalApiDependencies {
   [key: string]: any;

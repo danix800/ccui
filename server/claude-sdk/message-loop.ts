@@ -3,11 +3,12 @@
  * Handles both persistent and regular query iteration
  */
 
-import { WebSocket } from 'ws';
 import { transformMessage, extractTokenBudget } from './message-handling.js';
-import { addSession, updateSessionStatus, scheduleSessionRemoval } from './session-management.js';
 import { resetQueryTimeout } from './persistent-queries.js';
-import { ClaudeOptions, MessageWriter } from './core.js';
+import { addSession, updateSessionStatus, scheduleSessionRemoval } from './session-management.js';
+
+import type { ClaudeOptions, MessageWriter } from './core.js';
+import type { WebSocket } from 'ws';
 
 // Combined writer type that accepts both WebSocket and MessageWriter
 type WriterType = (WebSocket | MessageWriter) & {

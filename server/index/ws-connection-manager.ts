@@ -6,10 +6,13 @@
  */
 
 import { WebSocketServer, WebSocket } from 'ws';
-import { Server as HttpServer, IncomingMessage } from 'http';
+
 import { authenticateWebSocket } from '../middleware/auth.js';
+
 import { SESSION_STATUS } from './config.js';
 import { getConnectedClients, getPtySessionsMap, getWss, setWss } from './shared-state.js';
+
+import type { Server as HttpServer, IncomingMessage } from 'http';
 
 interface User {
   id: string | number;

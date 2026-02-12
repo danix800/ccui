@@ -3,8 +3,8 @@
  * Based on claude-code-acp-local-repo implementation
  */
 
-import { Pushable } from './utilities.js';
-import { SDKOptions } from './core.js';
+import type { SDKOptions } from './core.js';
+import type { Pushable } from './utilities.js';
 
 // Type definitions
 export interface PersistentQueryWrapper {

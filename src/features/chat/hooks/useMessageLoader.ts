@@ -7,9 +7,12 @@
  * - Managing loading states and pagination metadata
  */
 
-import { useCallback, MutableRefObject } from 'react';
+import { useCallback } from 'react';
+
 import { api, authenticatedFetch } from '../../../utils/api';
 import { convertCursorMessages } from '../../../utils/cursorMessageConverter';
+
+import type { MutableRefObject } from 'react';
 
 const MESSAGES_PER_PAGE = 100;
 

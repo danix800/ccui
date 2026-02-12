@@ -1,9 +1,13 @@
-import express, { Request, Response, RequestHandler } from 'express';
+import { exec } from 'child_process';
+import { promisify } from 'util';
+
+import express from 'express';
+
 import { userDb } from '../database/db.js';
 import { authenticateToken } from '../middleware/auth.js';
 import { getSystemGitConfig } from '../utils/gitConfig.js';
-import { exec } from 'child_process';
-import { promisify } from 'util';
+
+import type { Request, Response, RequestHandler } from 'express';
 
 const execAsync = promisify(exec);
 const router = express.Router();

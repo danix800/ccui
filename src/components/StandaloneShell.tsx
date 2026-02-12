@@ -1,5 +1,7 @@
 import React, { useState, useCallback } from 'react';
+
 import Shell from './Shell';
+
 import type { Project, Session } from '../types/components';
 
 interface StandaloneShellProps {

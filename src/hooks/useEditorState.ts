@@ -2,8 +2,10 @@
  * useEditorState.ts - Custom hook for file/image editor state management
  */
 
-import { useState, useRef, useEffect, MutableRefObject } from 'react';
+import { useState, useRef, useEffect } from 'react';
+
 import type { Project } from '../types/components';
+import type { MutableRefObject } from 'react';
 
 interface DiffInfo {
   [key: string]: unknown; // Define specific structure based on your diff requirements

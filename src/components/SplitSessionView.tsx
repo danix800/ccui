@@ -10,14 +10,17 @@
  */
 
 import React, { useRef, memo } from 'react';
+
 import ChatInterface from '../features/chat/components/ChatInterface';
+import { usePanelManagement } from '../hooks/usePanelManagement';
+import { useProjectSessionSync } from '../hooks/useProjects';
+import { useSplitViewState } from '../hooks/useSplitViewState';
+
 import ErrorBoundary from './ErrorBoundary';
 import SessionPanel from './split-view/SessionPanel';
-import SplitViewToolbar from './split-view/SplitViewToolbar';
 import SplitViewSidebar from './split-view/SplitViewSidebar';
-import { useSplitViewState } from '../hooks/useSplitViewState';
-import { useProjectSessionSync } from '../hooks/useProjects';
-import { usePanelManagement } from '../hooks/usePanelManagement';
+import SplitViewToolbar from './split-view/SplitViewToolbar';
+
 import type { Message, Project, Session } from '../types/components';
 
 interface SplitSessionViewProps {

@@ -4,12 +4,13 @@
  * AI Master workspace setup, permission hooks, and configuration.
  */
 
-import path from 'path';
 import { promises as fsPromises } from 'fs';
+import path, { dirname } from 'path';
 import { fileURLToPath } from 'url';
-import { dirname } from 'path';
-import { AI_MASTER_WORKSPACE } from './config.js';
+
 import { c } from '../utils/logger.js';
+
+import { AI_MASTER_WORKSPACE } from './config.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);

@@ -5,12 +5,15 @@
  * Handles Cursor editor session discovery and parsing
  */
 
-import { promises as fs } from 'fs';
-import path from 'path';
 import crypto from 'crypto';
-import sqlite3 from 'sqlite3';
-import { open, Database } from 'sqlite';
+import { promises as fs } from 'fs';
 import os from 'os';
+import path from 'path';
+
+import { open } from 'sqlite';
+import sqlite3 from 'sqlite3';
+
+import type { Database } from 'sqlite';
 
 // ======================= Interfaces ========================
 

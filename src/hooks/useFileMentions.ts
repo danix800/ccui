@@ -1,4 +1,6 @@
-import { useState, useEffect, useMemo, Dispatch, SetStateAction } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+
+import type { Dispatch, SetStateAction } from 'react';
 
 interface FileItem {
   name: string;

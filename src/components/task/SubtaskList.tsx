@@ -1,5 +1,6 @@
-import React from 'react';
 import { CheckCircle, Circle, AlertCircle, Pause, Clock, X } from 'lucide-react';
+import React from 'react';
+
 import { cn } from '../../lib/utils';
 
 interface SubtaskListProps {

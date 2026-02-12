@@ -1,6 +1,9 @@
-import express, { Request, Response } from 'express';
+import express from 'express';
+
 import { messageIndexDb } from '../database/db.js';
 import indexer from '../services/indexer.js';
+
+import type { Request, Response } from 'express';
 
 const router = express.Router();
 

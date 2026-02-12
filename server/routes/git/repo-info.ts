@@ -1,12 +1,16 @@
-import express, { Request, Response } from 'express';
-import path from 'path';
 import { promises as fs } from 'fs';
+import path from 'path';
+
+import express from 'express';
+
 import {
   getActualProjectPath,
   validateGitRepository,
   stripDiffHeaders,
   execAsync,
 } from './shared.js';
+
+import type { Request, Response } from 'express';
 
 const router = express.Router();
 

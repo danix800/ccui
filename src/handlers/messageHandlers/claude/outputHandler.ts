@@ -3,7 +3,7 @@
  * Handles claude-output message type from WebSocket
  */
 
-import { MutableRefObject } from 'react';
+import type { MutableRefObject } from 'react';
 
 interface WebSocketMessage {
   sessionId?: string;

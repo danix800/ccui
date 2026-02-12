@@ -6,8 +6,10 @@
  */
 
 import os from 'os';
-import pty, { IPty } from 'node-pty';
+
+import pty from 'node-pty';
 import { WebSocket } from 'ws';
+
 import { SESSION_STATUS } from './config.js';
 import { getPtySessionsMap, getPtySessionTimeout } from './shared-state.js';
 import {
@@ -16,6 +18,8 @@ import {
   handleShellInput,
   handleShellResize,
 } from './ws-shell-utils.js';
+
+import type { IPty } from 'node-pty';
 
 interface InitData {
   projectPath?: string;

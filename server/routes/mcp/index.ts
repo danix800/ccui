@@ -1,6 +1,7 @@
 import * as express from 'express';
-import serversRouter from './servers.js';
+
 import configRouter from './config.js';
+import serversRouter from './servers.js';
 
 const router = express.Router();
 

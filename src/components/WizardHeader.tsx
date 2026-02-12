@@ -1,11 +1,17 @@
-import React from 'react';
 import { X, Sparkles } from 'lucide-react';
+import React from 'react';
+
+interface WizardStep {
+  id: number;
+  title: string;
+  description: string;
+}
 
 interface WizardHeaderProps {
-  currentStep?: any;
+  currentStep?: number;
   onClose?: () => void;
-  steps?: any[];
-  totalSteps?: any[];
+  steps?: WizardStep[];
+  totalSteps?: number;
 }
 
 const WizardHeader: React.FC<WizardHeaderProps> = ({ currentStep, totalSteps, steps, onClose }) => {
@@ -18,7 +24,8 @@ const WizardHeader: React.FC<WizardHeaderProps> = ({ currentStep, totalSteps, st
             TaskMaster Setup Wizard
           </h1>
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            Step {currentStep} of {totalSteps}: {steps?.[currentStep - 1]?.description}
+            Step {currentStep} of {totalSteps}:{' '}
+            {currentStep ? steps?.[currentStep - 1]?.description : ''}
           </p>
         </div>
       </div>

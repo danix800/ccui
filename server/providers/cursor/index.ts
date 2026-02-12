@@ -8,8 +8,24 @@
  * @module providers/cursor
  */
 
+import { promises as fs } from 'fs';
+import path from 'path';
+
+import { open } from 'sqlite';
+import sqlite3 from 'sqlite3';
+
 import {
-  BaseProvider,
+  calculateCwdId,
+  getCursorChatsPath,
+  getCursorConfigDir,
+  getCursorConfigPath,
+  getCursorMcpPath,
+  parseHexJson,
+  normalizeTimestamp,
+} from '../../routes/cursor/utils.js';
+import { BaseProvider } from '../base-provider.js';
+
+import type {
   Session,
   SessionStatus,
   ProviderCapabilities,
@@ -23,19 +39,6 @@ import {
   MessagesResponse,
   ResumeSessionOptions,
 } from '../base-provider.js';
-import { promises as fs } from 'fs';
-import path from 'path';
-import sqlite3 from 'sqlite3';
-import { open } from 'sqlite';
-import {
-  calculateCwdId,
-  getCursorChatsPath,
-  getCursorConfigDir,
-  getCursorConfigPath,
-  getCursorMcpPath,
-  parseHexJson,
-  normalizeTimestamp,
-} from '../../routes/cursor/utils.js';
 
 /**
  * SQLite database interface

@@ -4,9 +4,11 @@
  */
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
+
+import { api } from '../../../utils/api';
 import { useTaskMaster } from '../contexts/TaskMasterContext';
 import { useTasksSettings } from '../contexts/TasksSettingsContext';
-import { api } from '../../../utils/api';
+
 import type { Project } from '../../../../types';
 
 // ============================================================================

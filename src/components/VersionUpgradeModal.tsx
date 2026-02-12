@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+
 import { authenticatedFetch } from '../utils/api';
 
 interface VersionUpgradeModalProps {

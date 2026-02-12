@@ -1,9 +1,11 @@
 import React from 'react';
 import ReactMarkdown from 'react-markdown';
+import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
-import rehypeKatex from 'rehype-katex';
+
 import { markdownComponents } from '../../../utils/markdownComponents.jsx';
+
 import type { Message } from '../../../types/domain';
 
 interface ThinkingMessageProps {

@@ -1,5 +1,5 @@
-import React from 'react';
 import { Settings as SettingsIcon, Sparkles } from 'lucide-react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface CollapsedSidebarProps {

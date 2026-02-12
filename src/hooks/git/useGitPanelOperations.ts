@@ -1,4 +1,6 @@
-import { useState, useEffect, useRef, Dispatch, SetStateAction, RefObject } from 'react';
+import { useState, useEffect, useRef } from 'react';
+
+import type { Dispatch, SetStateAction, RefObject } from 'react';
 
 interface Commit {
   hash: string;

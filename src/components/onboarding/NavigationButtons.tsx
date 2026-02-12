@@ -1,5 +1,5 @@
-import React from 'react';
 import { ChevronLeft, ChevronRight, Check, Loader2 } from 'lucide-react';
+import React from 'react';
 
 interface NavigationButtonsProps {
   currentStep?: any;

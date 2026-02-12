@@ -6,8 +6,7 @@
  */
 
 import { spawn } from 'child_process';
-import { promises as fsPromises } from 'fs';
-import fs from 'fs';
+import fs, { promises as fsPromises } from 'fs';
 import path from 'path';
 
 export interface TaskMasterInstallation {

@@ -3,16 +3,19 @@
  * Handles query creation and input stream management
  */
 
-import { query, Options } from '@anthropic-ai/claude-agent-sdk';
-import { WebSocket } from 'ws';
-import { Pushable } from './utilities.js';
+import { query } from '@anthropic-ai/claude-agent-sdk';
+
 import { textToSDKUserMessage } from './message-handling.js';
 import {
   getPersistentQuery,
   createPersistentQuery,
   resetQueryTimeout,
 } from './persistent-queries.js';
-import { ClaudeOptions, SDKOptions, MessageWriter } from './core.js';
+import { Pushable } from './utilities.js';
+
+import type { ClaudeOptions, SDKOptions, MessageWriter } from './core.js';
+import type { Options } from '@anthropic-ai/claude-agent-sdk';
+import type { WebSocket } from 'ws';
 
 // Type definitions
 export interface ImageContentBlock {

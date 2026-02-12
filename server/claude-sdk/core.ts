@@ -4,31 +4,33 @@
  */
 
 import { CLAUDE_MODELS } from '../../shared/modelConstants.js';
-import { WebSocket } from 'ws';
 
 // Import from our modular components
-import { addSession, getSession, scheduleSessionRemoval } from './session-management.js';
+import { handleImages, cleanupTempFiles } from './image-handling.js';
 import { loadMcpConfig, hasBrowserMCP } from './mcp-config.js';
-import { handleImages, cleanupTempFiles, ImageData } from './image-handling.js';
 
 // Import from the new split modules
-import {
-  isAIMasterSession,
-  getAIMasterOrchestrationTools,
-  createCanUseToolCallback,
-} from './tool-executor.js';
 import {
   runPersistentMessageLoop,
   runRegularMessageLoop,
   handleQueryCompletion,
   handleQueryError,
 } from './message-loop.js';
+import { addSession, getSession, scheduleSessionRemoval } from './session-management.js';
 import {
   createRegularQuery,
   createPersistentQuerySession,
   sendCompletionEvent,
   sendErrorEvent,
 } from './stream-handler.js';
+import {
+  isAIMasterSession,
+  getAIMasterOrchestrationTools,
+  createCanUseToolCallback,
+} from './tool-executor.js';
+
+import type { ImageData } from './image-handling.js';
+import type { WebSocket } from 'ws';
 
 // Type definitions
 export interface ToolSettings {

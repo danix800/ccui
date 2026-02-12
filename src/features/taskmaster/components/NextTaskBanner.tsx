@@ -1,13 +1,15 @@
 import React from 'react';
-import { useTaskMaster } from '../contexts/TaskMasterContext';
-import TaskDetail from './TaskDetail';
-import CreateTaskModal from './CreateTaskModal';
-import TemplateSelector from './TemplateSelector';
-import { TaskMasterSetupBanner } from './TaskMasterSetupBanner';
+
 import { NextTaskBannerContent } from '../../../components/NextTaskBannerContent';
-import { TaskCompletionBanner } from './TaskCompletionBanner';
-import { TaskMasterCLIModal } from './TaskMasterCLIModal';
+import { useTaskMaster } from '../contexts/TaskMasterContext';
 import { useNextTaskBanner } from '../hooks/useNextTaskBanner';
+
+import CreateTaskModal from './CreateTaskModal';
+import { TaskCompletionBanner } from './TaskCompletionBanner';
+import TaskDetail from './TaskDetail';
+import { TaskMasterCLIModal } from './TaskMasterCLIModal';
+import { TaskMasterSetupBanner } from './TaskMasterSetupBanner';
+import TemplateSelector from './TemplateSelector';
 
 interface NextTaskBannerProps {
   className?: string;

@@ -1,7 +1,7 @@
-import { promises as fs } from 'fs';
-import * as path from 'path';
-import * as os from 'os';
 import { spawn } from 'child_process';
+import { promises as fs } from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 
 // Configure allowed workspace root (defaults to user's home directory)
 export const WORKSPACES_ROOT: string = process.env.WORKSPACES_ROOT || os.homedir();

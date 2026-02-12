@@ -8,8 +8,19 @@
  * @module providers/codex
  */
 
+import { promises as fs } from 'fs';
+import os from 'os';
+import path from 'path';
+
 import {
-  BaseProvider,
+  getCodexSessions,
+  getCodexSessionMessages,
+  deleteCodexSession,
+  parseCodexSessionFile,
+} from '../../projects/codex-sessions.js';
+import { BaseProvider } from '../base-provider.js';
+
+import type {
   Session,
   SessionStatus,
   ProviderCapabilities,
@@ -23,15 +34,6 @@ import {
   MessagesResponse,
   ResumeSessionOptions,
 } from '../base-provider.js';
-import {
-  getCodexSessions,
-  getCodexSessionMessages,
-  deleteCodexSession,
-  parseCodexSessionFile,
-} from '../../projects/codex-sessions.js';
-import { promises as fs } from 'fs';
-import path from 'path';
-import os from 'os';
 
 /**
  * Codex session data from JSONL parser

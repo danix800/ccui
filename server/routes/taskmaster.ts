@@ -8,15 +8,19 @@
  * - TaskMaster state and metadata management
  */
 
-import express, { Request, Response, NextFunction } from 'express';
+import express from 'express';
+
 import { extractProjectDirectory, getProjects } from '../projects.js';
 import { detectTaskMasterMCPServer } from '../utils/mcp-detector.js';
+
 import { checkTaskMasterInstallation, detectTaskMasterFolder } from './taskmaster/detection.js';
 
 // Import sub-routers
-import prdRoutes from './taskmaster/prd-routes.js';
 import taskRoutes from './taskmaster/index.js';
+import prdRoutes from './taskmaster/prd-routes.js';
 import templateRoutes from './taskmaster/template-routes.js';
+
+import type { Request, Response, NextFunction } from 'express';
 
 const router = express.Router();
 

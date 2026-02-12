@@ -5,15 +5,19 @@
  * Handles project discovery and directory analysis
  */
 
-import { promises as fs } from 'fs';
-import fsSync from 'fs';
+import fsSync, { promises as fs } from 'fs';
+import os from 'os';
 import path from 'path';
 import readline from 'readline';
-import os from 'os';
+
+import { getSessions } from './claude-sessions.js';
+import { getCodexSessions } from './codex-sessions.js';
 import { loadProjectConfig, projectDirectoryCache } from './config.js';
-import { getSessions, SessionData } from './claude-sessions.js';
-import { getCursorSessions, CursorSessionData } from './cursor-sessions.js';
-import { getCodexSessions, CodexSessionData } from './codex-sessions.js';
+import { getCursorSessions } from './cursor-sessions.js';
+
+import type { SessionData } from './claude-sessions.js';
+import type { CodexSessionData } from './codex-sessions.js';
+import type { CursorSessionData } from './cursor-sessions.js';
 
 // ======================= Interfaces ========================
 

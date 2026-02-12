@@ -1,4 +1,6 @@
-import { useEffect, useRef, RefObject } from 'react';
+import { useEffect, useRef } from 'react';
+
+import type { RefObject } from 'react';
 
 /**
  * Custom hook for handling keyboard navigation and selected item scrolling

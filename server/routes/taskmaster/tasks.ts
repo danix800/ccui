@@ -5,13 +5,17 @@
  * Routes for task CRUD operations within TaskMaster
  */
 
-import express, { Request, Response } from 'express';
-import fs from 'fs';
+import fs, { promises as fsPromises } from 'fs';
 import path from 'path';
-import { promises as fsPromises } from 'fs';
+
+import express from 'express';
+
 import { extractProjectDirectory } from '../../projects.js';
-import { executeTaskMasterCommand, executeTaskMasterDirect } from './cli-utils.js';
 import { broadcastTaskMasterTasksUpdate } from '../../utils/taskmaster-websocket.js';
+
+import { executeTaskMasterCommand, executeTaskMasterDirect } from './cli-utils.js';
+
+import type { Request, Response } from 'express';
 
 const router = express.Router();
 

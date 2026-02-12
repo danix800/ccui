@@ -1,5 +1,6 @@
-import React from 'react';
 import { GitCommit, ChevronDown, Check, RefreshCw, Sparkles } from 'lucide-react';
+import React from 'react';
+
 import { MicButton } from '../../../components/MicButton.jsx';
 
 interface CommitAreaProps {

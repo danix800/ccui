@@ -1,5 +1,8 @@
-import { useEffect, MutableRefObject } from 'react';
+import { useEffect } from 'react';
+
 import { SessionStatusChecker } from '../../../utils/SessionStatusChecker';
+
+import type { MutableRefObject } from 'react';
 
 const MESSAGES_PER_PAGE = 100;
 

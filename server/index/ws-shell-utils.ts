@@ -5,10 +5,13 @@
  */
 
 import os from 'os';
+
 import { WebSocket } from 'ws';
+
 import { SESSION_STATUS } from './config.js';
 import { detectSessionStatus, broadcastSessionStatus } from './ws-connection-manager.js';
-import { IPty } from 'node-pty';
+
+import type { IPty } from 'node-pty';
 
 interface ShellSession {
   status: string;

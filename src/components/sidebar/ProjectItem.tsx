@@ -1,11 +1,14 @@
 import React from 'react';
-import { cn } from '../../lib/utils';
 import { useTranslation } from 'react-i18next';
-import { useSessionData } from './hooks/useSessionData';
-import { useProjectDisplay, formatTimeAgo } from './hooks/useProjectDisplay';
-import MobileProjectHeader from './components/MobileProjectHeader';
+
+import { cn } from '../../lib/utils';
+
 import DesktopProjectHeader from './components/DesktopProjectHeader';
+import MobileProjectHeader from './components/MobileProjectHeader';
 import SessionsList from './components/SessionsList';
+import { useProjectDisplay, formatTimeAgo } from './hooks/useProjectDisplay';
+import { useSessionData } from './hooks/useSessionData';
+
 import type { Project, Session } from '../../types/components';
 
 interface ActiveSessionStatus {

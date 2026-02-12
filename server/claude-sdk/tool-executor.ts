@@ -3,17 +3,19 @@
  * Handles canUseTool callbacks and permission evaluation
  */
 
-import { WebSocket } from 'ws';
 import { evaluator as permissionEvaluator } from '../permission-evaluator.js';
-import { createRequestId } from './utilities.js';
-import { updateSessionStatus } from './session-management.js';
+
 import {
   waitForToolApproval,
   generateFileRequestId,
   waitForFileBasedApproval,
   matchesToolPermission,
 } from './permission-approval.js';
-import { ClaudeOptions, SDKOptions, MessageWriter } from './core.js';
+import { updateSessionStatus } from './session-management.js';
+import { createRequestId } from './utilities.js';
+
+import type { ClaudeOptions, SDKOptions, MessageWriter } from './core.js';
+import type { WebSocket } from 'ws';
 
 // Combined writer type that accepts both WebSocket and MessageWriter
 type WriterType = (WebSocket | MessageWriter) & {

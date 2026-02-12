@@ -4,36 +4,16 @@
  * Route mounting and API endpoint configuration.
  */
 
-import path from 'path';
-import fs from 'fs';
-import { promises as fsPromises } from 'fs';
+import fs, { promises as fsPromises } from 'fs';
 import os from 'os';
-import mime from 'mime-types';
+import path, { dirname } from 'path';
 import { fileURLToPath } from 'url';
-import { dirname } from 'path';
-import { Application, Request, Response } from 'express';
-import { Server as WebSocketServer } from 'ws';
-import { Readable } from 'stream';
+
+import mime from 'mime-types';
 
 // Route imports
-import gitRoutes from '../routes/git.js';
-import authRoutes from '../routes/auth.js';
-import mcpRoutes from '../routes/mcp.js';
-import cursorRoutes from '../routes/cursor.js';
-import taskmasterRoutes from '../routes/taskmaster.js';
-import mcpUtilsRoutes from '../routes/mcp-utils.js';
-import commandsRoutes from '../routes/commands.js';
-import settingsRoutes from '../routes/settings.js';
-import agentRoutes from '../routes/agent.js';
-import projectsRoutes, { WORKSPACES_ROOT, validateWorkspacePath } from '../routes/projects.js';
-import cliAuthRoutes from '../routes/cli-auth.js';
-import userRoutes from '../routes/user.js';
-import codexRoutes from '../routes/codex.js';
-import searchRoutes from '../routes/search.js';
-import systemRoutes from '../routes/system.js';
-import internalApiRoutes from '../routes/internal-api.js';
-
-// Project imports
+import { getActiveClaudeSDKSessions, acknowledgeSessionCompletion } from '../claude-sdk.js';
+import { validateApiKey, authenticateToken } from '../middleware/auth.js';
 import {
   getProjects,
   getSessions,
@@ -45,14 +25,34 @@ import {
   addProjectManually,
   extractProjectDirectory,
 } from '../projects.js';
-import { getActiveClaudeSDKSessions, acknowledgeSessionCompletion } from '../claude-sdk.js';
-import { validateApiKey, authenticateToken } from '../middleware/auth.js';
+import agentRoutes from '../routes/agent.js';
+import authRoutes from '../routes/auth.js';
+import cliAuthRoutes from '../routes/cli-auth.js';
+import codexRoutes from '../routes/codex.js';
+import commandsRoutes from '../routes/commands.js';
+import cursorRoutes from '../routes/cursor.js';
+import gitRoutes from '../routes/git.js';
+import internalApiRoutes from '../routes/internal-api.js';
+import mcpUtilsRoutes from '../routes/mcp-utils.js';
+import mcpRoutes from '../routes/mcp.js';
+import projectsRoutes, { WORKSPACES_ROOT, validateWorkspacePath } from '../routes/projects.js';
+import searchRoutes from '../routes/search.js';
+import settingsRoutes from '../routes/settings.js';
+import systemRoutes from '../routes/system.js';
+import taskmasterRoutes from '../routes/taskmaster.js';
+import userRoutes from '../routes/user.js';
+
+// Project imports
 
 // Local imports
 import { SESSION_STATUS, AI_MASTER_WORKSPACE } from './config.js';
-import { getPtySessionsMap, getWss, generateLoadId, setCurrentLoadId } from './shared-state.js';
-import { broadcastProgress } from './projects-watcher.js';
 import { getFileTree } from './file-tree.js';
+import { broadcastProgress } from './projects-watcher.js';
+import { getPtySessionsMap, getWss, generateLoadId, setCurrentLoadId } from './shared-state.js';
+
+import type { Application, Request, Response } from 'express';
+import type { Readable } from 'stream';
+import type { Server as WebSocketServer } from 'ws';
 
 // Types and Interfaces
 interface PtySession {

@@ -1,7 +1,10 @@
-import React, { useRef, CSSProperties } from 'react';
-import useMenuPositioning from '../hooks/useMenuOperations';
+import React, { useRef } from 'react';
+
 import useKeyboardNavigation from '../hooks/useKeyboardNavigation';
+import useMenuPositioning from '../hooks/useMenuOperations';
 import { processCommands, namespaceLabels, namespaceIcons } from '../utils/commandGrouper';
+
+import type { CSSProperties } from 'react';
 
 interface Command {
   name: string;

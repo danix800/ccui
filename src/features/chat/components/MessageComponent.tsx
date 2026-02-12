@@ -1,18 +1,20 @@
 import React, { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import CopyButton from '../../../components/shared/CopyButton';
+
 import ClaudeLogo from '../../../components/ClaudeLogo';
-import CursorLogo from '../../../components/CursorLogo';
 import CodexLogo from '../../../components/CodexLogo';
-import UserMessage from './UserMessage';
-import MessageTimestamp from './MessageTimestamp';
-import InteractivePrompt from './InteractivePrompt';
-import ThinkingMessage from './ThinkingMessage';
-import SearchTool from './SearchTool';
+import CursorLogo from '../../../components/CursorLogo';
+import CopyButton from '../../../components/shared/CopyButton';
 import { useMessagePermissions } from '../../../hooks/usePermissions';
 import { useToolAutoExpansion } from '../../../hooks/useToolAutoExpansion';
-import { useMessageContentRenderer } from '../hooks/useMessageContentRenderer.jsx';
 import { shouldGroupMessages } from '../../../utils/messageGrouping';
+import { useMessageContentRenderer } from '../hooks/useMessageContentRenderer.jsx';
+
+import InteractivePrompt from './InteractivePrompt';
+import MessageTimestamp from './MessageTimestamp';
+import SearchTool from './SearchTool';
+import { renderReadTool, renderTodoWriteTool, renderTodoReadTool } from './SimpleToolRenderers';
+import ThinkingMessage from './ThinkingMessage';
 import {
   renderEditToolInput,
   renderWriteToolInput,
@@ -21,7 +23,7 @@ import {
   renderExitPlanModeInput,
   renderGenericToolInput,
 } from './ToolInputRenderers';
-import { renderReadTool, renderTodoWriteTool, renderTodoReadTool } from './SimpleToolRenderers';
+import UserMessage from './UserMessage';
 
 /** Extended message type with UI-specific properties */
 interface MessageType {

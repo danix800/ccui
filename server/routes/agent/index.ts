@@ -1,6 +1,9 @@
-import express, { RequestHandler } from 'express';
-import { validateExternalApiKey } from './shared.js';
+import express from 'express';
+
 import { handleAgentRequest } from './agent-endpoint.js';
+import { validateExternalApiKey } from './shared.js';
+
+import type { RequestHandler } from 'express';
 
 const router = express.Router();
 

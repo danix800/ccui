@@ -1,5 +1,8 @@
-import { useEffect, MutableRefObject, RefObject } from 'react';
+import { useEffect } from 'react';
+
 import { createMessageHandler } from '../../../handlers/messageHandlers';
+
+import type { MutableRefObject, RefObject } from 'react';
 
 interface Message {
   id?: string;

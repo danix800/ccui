@@ -1,12 +1,6 @@
-import {
-  useState,
-  useCallback,
-  useRef,
-  useEffect,
-  RefObject,
-  Dispatch,
-  SetStateAction,
-} from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
+
+import type { RefObject, Dispatch, SetStateAction } from 'react';
 
 interface Position {
   x: number;

@@ -1,4 +1,6 @@
-import { spawn, ChildProcess } from 'child_process';
+import { spawn } from 'child_process';
+
+import type { ChildProcess } from 'child_process';
 
 // Type definitions for Codex CLI operations
 interface CodexResponse {

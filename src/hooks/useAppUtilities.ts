@@ -4,7 +4,9 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+
 import { version } from '../../package.json';
+
 import type { Session } from '../types/components';
 
 // Session status constants (matching backend)

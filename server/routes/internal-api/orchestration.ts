@@ -1,5 +1,8 @@
-import express, { Request, Response, Router } from 'express';
+import express from 'express';
+
 import { orchestrationTasksDb } from '../../database/db.js';
+
+import type { Request, Response, Router } from 'express';
 
 interface OrchestrationDependencies {
   localhostOnly: (req: Request, res: Response, next: express.NextFunction) => void;

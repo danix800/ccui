@@ -1,8 +1,8 @@
-import { spawn, ChildProcess } from 'child_process';
+import { spawn } from 'child_process';
+
 import crossSpawn from 'cross-spawn';
-import { promises as _fs } from 'fs';
-import _path from 'path';
-import _os from 'os';
+
+import type { ChildProcess } from 'child_process';
 
 // Use cross-spawn on Windows for better command execution
 const spawnFunction = process.platform === 'win32' ? crossSpawn : spawn;

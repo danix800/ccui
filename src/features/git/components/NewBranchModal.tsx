@@ -1,5 +1,5 @@
-import React from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
+import React from 'react';
 
 interface NewBranchModalProps {
   branchName?: string;

@@ -1,5 +1,3 @@
-import React from 'react';
-import { Button } from '../../ui/button';
 import {
   Brain,
   FolderOpen,
@@ -11,8 +9,12 @@ import {
   ChevronRight,
   Sparkles,
 } from 'lucide-react';
+import React from 'react';
+
 import { cn } from '../../../lib/utils';
 import SessionStatusIndicator from '../../SessionStatusIndicator';
+import { Button } from '../../ui/button';
+
 import type { Project, Session } from '../../../types/components';
 
 interface DesktopProjectHeaderProps {

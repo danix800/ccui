@@ -1,17 +1,14 @@
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  useCallback,
-  ReactNode,
-} from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+
 import { useAuth } from '../../../contexts/AuthContext';
 import { useWebSocketContext } from '../../../contexts/WebSocketContext';
-import { TaskMasterProjectService } from '../services/taskMasterProjectService';
-import { TaskMasterTaskService, TaskMasterTask } from '../services/taskMasterTaskService';
 import { useTaskMasterWebSocket } from '../hooks/useTaskMasterWebSocket';
+import { TaskMasterProjectService } from '../services/taskMasterProjectService';
+import { TaskMasterTaskService } from '../services/taskMasterTaskService';
+
 import type { Project } from '../../../types/components';
+import type { TaskMasterTask } from '../services/taskMasterTaskService';
+import type { ReactNode } from 'react';
 
 interface TaskMasterContextType {
   // TaskMaster project state

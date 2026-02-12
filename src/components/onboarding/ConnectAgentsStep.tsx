@@ -1,7 +1,9 @@
 import React from 'react';
+
 import ClaudeLogo from '../ClaudeLogo';
-import CursorLogo from '../CursorLogo';
 import CodexLogo from '../CodexLogo';
+import CursorLogo from '../CursorLogo';
+
 import AgentCard from './AgentCard';
 
 interface ConnectAgentsStepProps {

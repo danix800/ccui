@@ -1,9 +1,12 @@
-import matter from 'gray-matter';
+import { execFile } from 'child_process';
 import { promises as fs } from 'fs';
 import path from 'path';
-import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { parse as parseShellCommand, ParseEntry } from 'shell-quote';
+
+import matter from 'gray-matter';
+import { parse as parseShellCommand } from 'shell-quote';
+
+import type { ParseEntry } from 'shell-quote';
 
 const execFileAsync = promisify(execFile);
 

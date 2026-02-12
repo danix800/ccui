@@ -1,5 +1,5 @@
-import React, { forwardRef } from 'react';
 import { GitBranch, ChevronDown, Check, Plus } from 'lucide-react';
+import React, { forwardRef } from 'react';
 
 interface RemoteStatus {
   hasRemote?: boolean;

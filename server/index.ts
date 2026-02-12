@@ -19,11 +19,6 @@
  */
 
 // Import type definitions
-import type { Express } from 'express';
-import type { Server } from 'http';
-import type { WebSocketServer } from 'ws';
-
-// Load environment variables first
 import {
   loadEnv,
   findAvailablePort,
@@ -31,6 +26,12 @@ import {
   SESSION_STATUS,
   AI_MASTER_WORKSPACE,
 } from './index/config.js';
+
+import type { Express } from 'express';
+import type { Server } from 'http';
+import type { WebSocketServer } from 'ws';
+
+// Load environment variables first
 loadEnv();
 
 // Import shared state

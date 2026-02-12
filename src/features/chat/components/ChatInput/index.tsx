@@ -1,16 +1,19 @@
 import React, { useCallback, useRef, useState, useEffect } from 'react';
-import { authenticatedFetch } from '../../../../utils/api';
-import { useImageAttachments } from '../../../../hooks/useImageOperations';
-import { useChatInputCommands } from '../../hooks/useChatInputCommands';
-import { useFileMentions } from '../../../../hooks/useFileMentions';
-import { useMessageSubmit } from './useMessageSubmit';
-import { useKeyboardHandlers } from './useKeyboardHandlers';
-import { useSelectionHandlers } from './useSelectionHandlers';
+
 import CommandMenu from '../../../../components/CommandMenu';
-import FileDropdown from '../FileDropdown';
+import { useFileMentions } from '../../../../hooks/useFileMentions';
+import { useImageAttachments } from '../../../../hooks/useImageOperations';
+import { authenticatedFetch } from '../../../../utils/api';
+import { useChatInputCommands } from '../../hooks/useChatInputCommands';
 import AttachedImagesBar from '../AttachedImagesBar';
+import FileDropdown from '../FileDropdown';
 import InputControls from '../InputControls';
+
 import TextareaWithHighlight from './TextareaWithHighlight';
+import { useKeyboardHandlers } from './useKeyboardHandlers';
+import { useMessageSubmit } from './useMessageSubmit';
+import { useSelectionHandlers } from './useSelectionHandlers';
+
 import type { Project, Session, Message } from 'types/domain';
 
 /** Provider type for chat sessions */

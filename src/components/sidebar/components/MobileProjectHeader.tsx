@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   Brain,
   FolderOpen,
@@ -12,9 +11,12 @@ import {
   ChevronRight,
   Sparkles,
 } from 'lucide-react';
+import React from 'react';
+
+import TaskIndicator from '../../../features/taskmaster/components/TaskIndicator';
 import { cn } from '../../../lib/utils';
 import SessionStatusIndicator from '../../SessionStatusIndicator';
-import TaskIndicator from '../../../features/taskmaster/components/TaskIndicator';
+
 import type { Project, Session } from '../../../types/components';
 
 interface MobileProjectHeaderProps {

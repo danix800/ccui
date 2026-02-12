@@ -4,10 +4,11 @@
  */
 
 import { handleClaudeMessages } from './claudeMessageHandler';
-import { handleCursorMessages } from './cursorMessageHandler';
 import { handleCodexMessages } from './codexMessageHandler';
+import { handleCursorMessages } from './cursorMessageHandler';
 import { handleSystemMessages } from './systemMessageHandler';
-import {
+
+import type {
   WebSocketMessageType,
   MessageHandlerDeps,
   MessageRouter,

@@ -1,6 +1,8 @@
-import React from 'react';
 import { Terminal, X } from 'lucide-react';
+import React from 'react';
+
 import Shell from '../../../components/Shell';
+
 import type { Project } from '@/types/components';
 
 interface TaskMasterCLIModalProps {

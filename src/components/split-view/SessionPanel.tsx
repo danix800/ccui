@@ -1,7 +1,10 @@
 import React from 'react';
+
 import ChatInterface from '../../features/chat/components/ChatInterface';
 import ErrorBoundary from '../ErrorBoundary';
+
 import PanelHeader from './PanelHeader';
+
 import type { Message, Project, Session } from '../../types/components';
 
 interface SessionPanelProps {

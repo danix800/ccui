@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   Clock,
   CheckCircle,
@@ -10,8 +9,11 @@ import {
   ChevronUp,
   Minus,
 } from 'lucide-react';
-import { cn } from '../../../lib/utils';
+import React from 'react';
+
 import Tooltip from '../../../components/Tooltip';
+import { cn } from '../../../lib/utils';
+
 import type { Task, TaskMasterTaskStatus, TaskMasterPriority } from '../types';
 
 interface TaskCardProps {

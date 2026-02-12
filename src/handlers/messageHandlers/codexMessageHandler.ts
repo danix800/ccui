@@ -3,7 +3,7 @@
  * Handles all codex-* message types from WebSocket
  */
 
-import { CodexMessage, MessageHandlerDeps, ChatMessage } from '../../types/messageHandlers';
+import type { CodexMessage, MessageHandlerDeps, ChatMessage } from '../../types/messageHandlers';
 
 export function handleCodexMessages(latestMessage: CodexMessage, deps: MessageHandlerDeps): void {
   switch (latestMessage.type) {

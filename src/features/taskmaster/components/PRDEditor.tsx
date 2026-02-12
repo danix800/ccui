@@ -1,16 +1,19 @@
-import React, { useState, useRef } from 'react';
-import CodeMirror from '@uiw/react-codemirror';
 import { markdown } from '@codemirror/lang-markdown';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorView } from '@codemirror/view';
-import { cn } from '../../../lib/utils';
-import { usePRDEditor, usePRDFileOperations } from '../hooks/usePRDOperations';
+import CodeMirror from '@uiw/react-codemirror';
+import React, { useState, useRef } from 'react';
+
+import OverwriteConfirmModal from '../../../components/OverwriteConfirmModal';
 import { useKeyboardShortcuts } from '../../../hooks/useKeyboardShortcuts';
 import { useMarkdownRenderer } from '../../../hooks/useMarkdownRenderer';
-import PRDEditorHeader from './PRDEditorHeader';
-import PRDEditorFooter from './PRDEditorFooter';
+import { cn } from '../../../lib/utils';
+import { usePRDEditor, usePRDFileOperations } from '../hooks/usePRDOperations';
+
 import GenerateTasksModal from './GenerateTasksModal';
-import OverwriteConfirmModal from '../../../components/OverwriteConfirmModal';
+import PRDEditorFooter from './PRDEditorFooter';
+import PRDEditorHeader from './PRDEditorHeader';
+
 import type { FileItem } from '../types';
 import type { Project } from '@/types/components';
 

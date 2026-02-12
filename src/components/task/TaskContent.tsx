@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
+import React, { useState } from 'react';
+
 import type { Task } from '../../types/components';
 
 interface TaskContentProps {

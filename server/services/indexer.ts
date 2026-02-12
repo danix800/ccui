@@ -1,9 +1,9 @@
-import { promises as fs } from 'fs';
-import path from 'path';
-import { messageIndexDb, db } from '../database/db.js';
-import { createReadStream } from 'fs';
-import { createInterface } from 'readline';
+import { promises as fs, createReadStream } from 'fs';
 import { homedir } from 'os';
+import path from 'path';
+import { createInterface } from 'readline';
+
+import { messageIndexDb, db } from '../database/db.js';
 import { logger, c } from '../utils/logger.js';
 
 interface MessageData {

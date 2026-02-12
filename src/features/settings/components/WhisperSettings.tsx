@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
 import { Mic, Sparkles, FileText } from 'lucide-react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const WhisperSettings = () => {

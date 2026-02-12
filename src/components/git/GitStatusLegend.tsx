@@ -1,5 +1,5 @@
-import React from 'react';
 import { Info, ChevronDown, ChevronRight } from 'lucide-react';
+import React from 'react';
 
 interface GitStatusLegendProps {
   isMobile?: boolean;

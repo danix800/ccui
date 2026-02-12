@@ -14,6 +14,7 @@ import {
   deleteProject as deleteProjectData,
   isProjectEmpty,
 } from '../projects/index.js';
+
 import sessionService from './session-service.js';
 
 interface ProjectData {

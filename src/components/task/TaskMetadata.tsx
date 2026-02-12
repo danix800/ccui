@@ -1,6 +1,8 @@
-import React from 'react';
 import { Flag, ArrowRight, CheckCircle, Circle, AlertCircle, Pause, Clock, X } from 'lucide-react';
+import React from 'react';
+
 import { cn } from '../../lib/utils';
+
 import type { Task } from '../../types/components';
 
 interface TaskMetadataProps {

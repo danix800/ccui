@@ -7,15 +7,16 @@
  * @module services/session-service
  */
 
-import { getProvider, listProviders } from '../providers/index.js';
 import { sessionMetadataDb } from '../database/sessions.js';
 import {
   getSessions as getClaudeSessions,
   deleteSession as deleteClaudeSession,
   deleteAllSessions as deleteAllClaudeSessions,
 } from '../projects/claude-sessions.js';
-import { getCursorSessions } from '../projects/cursor-sessions.js';
 import { getCodexSessions, deleteCodexSession } from '../projects/codex-sessions.js';
+import { getCursorSessions } from '../projects/cursor-sessions.js';
+import { getProvider, listProviders } from '../providers/index.js';
+
 import type {
   PermissionPolicy,
   CreateSessionOptions,
