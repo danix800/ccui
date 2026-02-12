@@ -88,24 +88,26 @@ export function useURLManagement({
 
         // Find the session across all projects
         for (const project of projects) {
-          // Combine all potential session sources
-          const allProjectSessions = [
-            ...(project.sessions || []),
-            ...(additionalSessions[project.name] || []),
+          const candidates = [
+            ...(project.sessions || []).map((s: any) => ({ ...s, __provider: 'claude' as const })),
+            ...((additionalSessions[project.name] || []) as any[]).map((s: any) => ({
+              ...s,
+              __provider: 'claude' as const,
+            })),
+            ...(project.cursorSessions || []).map((s: any) => ({
+              ...s,
+              __provider: 'cursor' as const,
+            })),
+            ...(project.codexSessions || []).map((s: any) => ({
+              ...s,
+              __provider: 'codex' as const,
+            })),
           ];
 
-          const session = allProjectSessions.find((s: any) => s.id === sessionId);
+          const session = candidates.find((s: any) => s.id === sessionId);
           if (session) {
             setSelectedProject(project);
-            setSelectedSession({ ...session, __provider: 'claude', __projectName: project.name });
-            setActiveTab('chat');
-            return;
-          }
-          // Also check Cursor sessions
-          const cSession = project.cursorSessions?.find((s: any) => s.id === sessionId);
-          if (cSession) {
-            setSelectedProject(project);
-            setSelectedSession({ ...cSession, __provider: 'cursor', __projectName: project.name });
+            setSelectedSession({ ...session, __projectName: project.name });
             setActiveTab('chat');
             return;
           }
