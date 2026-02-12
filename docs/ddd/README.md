@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document outlines recommendations for applying DDD principles to improve type safety and code organization in Claude Code UI.
+This document outlines recommendations (DDD-inspired, TypeScript-first) to improve type safety and code organization in Claude Code UI.
 
 **Created**: 2026-02-11
 **Status**: Proposal
@@ -13,11 +13,12 @@ This document outlines recommendations for applying DDD principles to improve ty
 
 ### The `any` Problem
 
-The codebase has **1284 `no-explicit-any`** ESLint warnings, indicating:
+As of **2026-02-12**, the codebase has **1286 `@typescript-eslint/no-explicit-any`** warnings (see `docs/ddd/PLAN.md` for the measured baseline). This indicates:
 
-1. **Missing domain model definitions** - Core concepts like `Session`, `Project`, `Message`, `Tool` lack strict type boundaries
+1. **No single authoritative model/contract** - `Session`, `Project`, `Message`, `Tool*` exist in multiple places with different shapes
 2. **Type information lost between layers** - Data flowing from API to components loses type safety through `any`
 3. **No DTO/VO distinction** - Raw API responses and UI view models share the same loose `any` types
+4. **Boundary leaks** - provider-specific formats leak across layers, forcing downstream `any` as “glue”
 
 ### Where `any` Appears Most
 
@@ -27,6 +28,18 @@ The codebase has **1284 `no-explicit-any`** ESLint warnings, indicating:
 | Component props       | `latestVersion?: any`, `mcpFormData?: any`   | No prop interfaces     |
 | Callback parameters   | `(data: any) => void`                        | Untyped event handlers |
 | External data         | `[key: string]: any`                         | No API response types  |
+
+---
+
+## What We Observed In This Repo (Important)
+
+The issue is not only “missing types”, but also **type duplication and inconsistency**:
+
+- **Multiple overlapping type sources** exist (e.g. `types/domain.d.ts`, `src/types/domain.d.ts`, `src/types/components.d.ts`, `src/types/messageHandlers.ts`)
+- **Provider-aware WebSocket message routing** still exists (`claude-*` / `cursor-*` / `codex-*`), which means the contract is not yet provider-agnostic
+- Some current types are “open” (`[key: string]: any` / `Record<string, any>`) which negates the benefit of having types at all
+
+The net effect: adding a new “DDD domain model folder” without consolidating boundaries will create _another_ type universe.
 
 ---
 
@@ -146,31 +159,24 @@ interface ProjectWorkspace {
 
 ## Implementation Strategy
 
-### Phase 1: Foundation Types (1-2 days)
+### Phase 0: Choose A Single Source Of Truth (0.5-1 day)
 
-Create `types/domain/` directory structure:
+- Pick one authoritative contract for cross-layer communication (especially WebSocket events).
+- Stop the bleeding at boundaries: treat all external inputs as `unknown` until validated.
+- Document the decision and migration plan (see `docs/ddd/WS-CONTRACT.md`).
+- Maintain an executable, checkable rollout plan (see `docs/ddd/PLAN.md`).
+
+### Phase 1: Contract-First Boundaries (1-2 days)
+
+Define a provider-agnostic WebSocket contract (typed union) and validators. Then adapt each provider (Claude/Cursor/Codex) into that contract on the server side.
+
+### Phase 2: Reduce High-Impact `any` (1 week)
 
 ```
-types/domain/
-├── index.ts           # Re-exports all domain types
-├── session.ts         # Session, SessionStatus, ChatSession
-├── message.ts         # Message union type, MessageContent
-├── project.ts         # Project, ProjectWorkspace
-├── tool.ts            # ToolCall, ToolResult, ToolInput
-├── mcp.ts             # McpServer, McpConfig, McpTransport
-├── git.ts             # GitStatus, GitFile, GitBranch
-├── settings.ts        # Credential, ApiKey, UserSettings
-└── common.ts          # Shared value objects (ISOTimestamp, etc.)
+1) WebSocket message types + handlers (`src/types/messageHandlers.ts`, `src/handlers/messageHandlers/*`)
+2) UI-facing types (`src/types/components.d.ts`) by extracting *real* models from actual runtime data
+3) Server services with `any[]` payloads (message/session/project services) by aligning them to the contract
 ```
-
-### Phase 2: Replace High-Impact `any` (1 week)
-
-Priority order:
-
-1. `types/messageHandlers.ts` - Most widely imported
-2. `types/components.d.ts` - Used by all components
-3. `contexts/*.tsx` - Affects entire app state
-4. `hooks/*.ts` - Data layer boundary
 
 ### Phase 3: API Layer Types (1 week)
 
@@ -235,19 +241,18 @@ Each feature module is a bounded context:
 
 ### Anti-Corruption Layer
 
-For external APIs (Claude SDK, MCP servers), define adapters:
+For external APIs (Claude/Cursor/Codex providers, MCP servers), define adapters that translate external formats into internal contracts.
 
 ```typescript
-// adapters/claudeSdk.ts
-import type { SDKMessage } from '@anthropic-ai/sdk';
-import type { Message } from '@/types/domain';
+// adapters/provider.ts (conceptual)
+import type { Message } from '@/types';
 
-export function toMessage(sdkMessage: SDKMessage): Message {
-  // Transform external type to domain type
+export function toMessage(external: unknown): Message {
+  // Validate + transform external type to internal contract
 }
 
-export function fromMessage(message: Message): SDKMessage {
-  // Transform domain type to external type
+export function fromMessage(message: Message): unknown {
+  // Transform internal contract to provider-specific output
 }
 ```
 
@@ -279,21 +284,22 @@ interface SessionRepository {
 
 ## Success Metrics
 
-| Metric                     | Current        | Target                   |
-| -------------------------- | -------------- | ------------------------ |
-| `no-explicit-any` warnings | 1284           | <100                     |
-| Type definition files      | ~3 loose files | Organized domain modules |
-| Type coverage              | Unknown        | >90%                     |
+| Metric                     | Current                | Target                           |
+| -------------------------- | ---------------------- | -------------------------------- |
+| `no-explicit-any` warnings | 1284                   | <100                             |
+| Type sources               | Multiple, inconsistent | Single contract + bounded models |
+| Type coverage              | Unknown                | >90%                             |
 
 ---
 
 ## Next Steps
 
-1. [ ] Create `types/domain/` directory structure
-2. [ ] Define core entities (Session, Message, Project)
-3. [ ] Replace `any` in `messageHandlers.ts`
-4. [ ] Add type guards for external data
-5. [ ] Migrate components to use domain types
+1. [ ] Agree on the provider-agnostic WebSocket contract and migration plan (`docs/ddd/WS-CONTRACT.md`)
+1. [ ] Write/maintain the implementation plan with concrete checkpoints (`docs/ddd/PLAN.md`)
+1. [ ] Consolidate the WebSocket types into a single source of truth (prefer `.ts` modules over “ambient” `.d.ts`)
+1. [ ] Replace `any` at boundaries with `unknown` + validators/type guards
+1. [ ] Gradually migrate UI and server code to consume the contract
+1. [ ] Introduce DTO ↔ domain ↔ view-model mappings where needed
 
 ---
 
