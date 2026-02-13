@@ -5,11 +5,12 @@ import { useTranslation } from 'react-i18next';
 
 import { cn } from '../../utils/twUtils';
 
-import type { Project } from '../../types/components';
+import type { Project, Session } from '../../types/components';
+import type { ContextMenuState } from '../../types/hooks';
 
 interface ProjectContextMenuProps {
-  contextMenu?: any;
-  getAllSessions?: (project: Project) => any[];
+  contextMenu?: ContextMenuState | null;
+  getAllSessions?: (project: Project) => Session[];
   onCopyName?: (project: Project) => void;
   onCopyPath?: (project: Project) => void;
   onDelete?: (project: Project) => void;

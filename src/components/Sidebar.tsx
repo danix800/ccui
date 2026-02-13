@@ -1,40 +1,9 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-interface SidebarProps {
-  currentVersion?: string;
-  isLoading?: boolean;
-  isMobile?: boolean;
-  isPWA?: boolean;
-  latestVersion?: string;
-  loadingProgress?: LoadingProgress;
-  onNewSession?: (projectName: string) => void;
-  onProjectDelete?: (project: Project) => void;
-  onProjectSelect?: (project: Project) => void;
-  onRefresh?: () => void;
-  onSessionDelete?: (sessionId: string) => void;
-  onSessionSelect?: (session: Session) => void;
-  onShowSettings?: () => void;
-  onShowVersionModal?: () => void;
-  onToggleSidebar?: () => void;
-  projects?: Project[];
-  releaseInfo?: any;
-  selectedProject?: Project | null;
-  selectedSession?: Session | null;
-  updateAvailable?: boolean;
-  activeSessions?: Record<string, any>;
-  additionalSessions: Record<string, Session[]>;
-  loadingSessions: Record<string, boolean>;
-  initialSessionsLoaded: Record<string, boolean>;
-  currentTime: Date;
-  loadMoreSessions: (project: Project) => Promise<void>;
-}
-
 import { useSessionManagement } from '../features/chat/hooks/useSessionManagement';
 import { useTaskMaster } from '../features/taskmaster/contexts/TaskMasterContext';
 import { useTasksSettings } from '../features/taskmaster/contexts/TasksSettingsContext';
-
-// Sidebar components
 import { useDeleteConfirmation } from '../hooks/useDeleteConfirmation';
 import { useContextMenu } from '../hooks/useMenuOperations';
 import { useStarredProjects, useProjectManagement } from '../hooks/useProjects';
@@ -54,12 +23,38 @@ import SidebarModals from './sidebar/SidebarModals';
 import SidebarSettings from './sidebar/SidebarSettings';
 import VersionUpdateNotification from './sidebar/VersionUpdateNotification';
 
-// Custom hooks
-
-// Utility functions
-
-import type { Project, Session, LoadingProgress } from '../types/components';
+import type { Session, LoadingProgress, Project } from '../types/components';
+import type { ReleaseInfo } from '@/types/hooks';
 import type { ProjectViewModel, Session as DomainSession } from '@shared/models';
+
+interface SidebarProps {
+  currentVersion?: string;
+  isLoading?: boolean;
+  isMobile?: boolean;
+  isPWA?: boolean;
+  latestVersion?: string;
+  loadingProgress?: LoadingProgress;
+  onNewSession?: (projectName: string) => void;
+  onProjectDelete?: (project: Project) => void;
+  onProjectSelect?: (project: Project) => void;
+  onRefresh?: () => void;
+  onSessionDelete?: (sessionId: string) => void;
+  onSessionSelect?: (session: Session) => void;
+  onShowSettings?: () => void;
+  onShowVersionModal?: () => void;
+  onToggleSidebar?: () => void;
+  projects?: Project[];
+  releaseInfo?: ReleaseInfo | null;
+  selectedProject?: Project | null;
+  selectedSession?: Session | null;
+  updateAvailable?: boolean;
+  activeSessions?: Record<string, any>;
+  additionalSessions: Record<string, Session[]>;
+  loadingSessions: Record<string, boolean>;
+  initialSessionsLoaded: Record<string, boolean>;
+  currentTime: Date;
+  loadMoreSessions: (project: Project) => Promise<void>;
+}
 
 const Sidebar: React.FC<SidebarProps> = ({
   projects,
@@ -165,9 +160,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   const { tasksEnabled } = useTasksSettings();
 
   // Helper function wrapper - standardized to accept project name for child components
-  const getAllSessionsForProject = (projectName: string) => {
-    const project = projects?.find((p) => p.name === projectName);
-    if (!project) return [];
+  const getAllSessionsForProject = (project: Project): Session[] => {
     return getAllSessions(project, additionalSessions);
   };
 
@@ -281,8 +274,8 @@ const Sidebar: React.FC<SidebarProps> = ({
           selectedSession={selectedSession}
           tasksEnabled={tasksEnabled}
           mcpServerStatus={(mcpServerStatus || {}) as Record<string, boolean>}
-          currentTime={currentTime || Date.now()}
-          getAllSessions={getAllSessionsForProject as (projectName: string) => Session[]}
+          currentTime={currentTime}
+          getAllSessions={getAllSessionsForProject}
           onToggleProject={projectManagement.toggleProject}
           onProjectSelect={handleProjectSelect}
           onSessionClick={(session: Session, projectName: string) =>
@@ -327,7 +320,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           }}
           isMobile={isMobile}
           isProjectStarred={isProjectStarred}
-          t={t}
+          // t={t}
         />
 
         {/* Version Update Notification */}

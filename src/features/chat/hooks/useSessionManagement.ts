@@ -1,16 +1,6 @@
 import { api } from '../../../utils/api';
 
-interface Session {
-  session_id: string;
-  project_path: string;
-  created_at: string;
-  updated_at: string;
-  id?: string;
-  name?: string;
-  projectPath?: string;
-  __projectName?: string;
-  [key: string]: any;
-}
+import type { Session } from '../../../types/components';
 
 interface Project {
   name: string;

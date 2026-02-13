@@ -8,38 +8,13 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 
 import { safeLocalStorage } from '../utils/storageManager';
 
+import type {
+  ContextMenuState,
+  CopyToastState,
+  DeleteMultiSessionsConfirmation,
+} from '../types/hooks';
+import type { Project, Session } from '@/types/components';
 import type { RefObject, Dispatch, SetStateAction, CSSProperties } from 'react';
-
-// Type definitions
-interface Project {
-  name: string;
-  displayName?: string;
-  path?: string;
-  fullPath?: string;
-  projectPath?: string;
-  isVirtual?: boolean;
-  [key: string]: unknown;
-}
-
-interface Session {
-  id: string;
-  [key: string]: unknown;
-}
-
-interface ContextMenuState {
-  project: Project;
-  x: number;
-  y: number;
-}
-
-interface CopyToastState {
-  message: string;
-}
-
-interface DeleteConfirmation {
-  project: Project;
-  sessionCount: number;
-}
 
 interface MenuPosition {
   top?: number;
@@ -99,7 +74,7 @@ export const useContextMenu = (
     // Don't show context menu for AI Master projects
     const isAIMasterProject = (proj: Project) => {
       const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
-      const path = proj.path || proj.projectPath || proj.fullPath || '';
+      const path = proj.path || proj.fullPath || '';
       if (path.includes(AI_MASTER_PATH_MARKER)) return true;
       if (proj.isVirtual && proj.displayName === 'AI Master') return true;
       return false;
@@ -157,7 +132,9 @@ export const useContextMenu = (
   const handleContextMenuDeleteAllSessions = (
     project: Project,
     getAllSessions: (proj: Project) => Session[],
-    setDeleteAllSessionsConfirmation: Dispatch<SetStateAction<DeleteConfirmation | null>>
+    setDeleteAllSessionsConfirmation: Dispatch<
+      SetStateAction<DeleteMultiSessionsConfirmation | null>
+    >
   ) => {
     closeContextMenu();
     const sessionCount = getAllSessions(project).length;

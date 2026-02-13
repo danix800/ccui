@@ -364,7 +364,7 @@ export interface SessionItemProps {
     provider: string
   ) => void;
   handleTouchClick: (callback: () => void) => (e: React.TouchEvent) => void;
-  formatTimeAgo: (timestamp: string, currentTime: Date | number, t: unknown) => string;
+  formatTimeAgo: (timestamp: string, currentTime: Date, t: TranslationFunction) => string;
   onProjectSelect: (project: Project) => void;
   t: unknown;
   editingSession: string | null;
@@ -527,3 +527,5 @@ export type ButtonVariant = 'default' | 'destructive' | 'outline' | 'secondary' 
  * Button sizes
  */
 export type ButtonSize = 'default' | 'sm' | 'lg' | 'icon';
+
+export type TranslationFunction = (key: string, params?: Record<string, number>) => string;

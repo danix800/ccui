@@ -3,7 +3,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface EmptyStatesProps {
-  type?: any;
+  type?: string;
 }
 
 const EmptyStates: React.FC<EmptyStatesProps> = ({ type }) => {

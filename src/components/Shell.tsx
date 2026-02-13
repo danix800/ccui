@@ -4,14 +4,16 @@ import { useTranslation } from 'react-i18next';
 
 import { useTerminal } from '../hooks/terminal/useTerminal';
 
+import type { Project, Session } from '../types/components';
+
 interface ShellProps {
   autoConnect?: any;
   initialCommand?: any;
   isPlainShell?: boolean;
   minimal?: any;
   onProcessComplete?: (exitCode: number) => void;
-  selectedProject?: any;
-  selectedSession?: any;
+  selectedProject: Project | null;
+  selectedSession: Session | null;
 }
 
 const xtermStyles = `

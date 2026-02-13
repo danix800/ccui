@@ -1,15 +1,7 @@
 import { useCallback, useRef, useLayoutEffect, useEffect } from 'react';
 
+import type { Project, Session } from '../../../types/components';
 import type { RefObject } from 'react';
-
-interface Session {
-  id: string;
-  __provider?: string;
-}
-
-interface Project {
-  name: string;
-}
 
 interface Message {
   id?: string;
@@ -18,7 +10,12 @@ interface Message {
 }
 
 interface LoadSessionMessagesFunction {
-  (projectName: string, sessionId: string, loadMore: boolean, provider: string): Promise<Message[]>;
+  (
+    projectName: string,
+    sessionId: string | null | undefined,
+    loadMore: boolean,
+    provider: string
+  ): Promise<Message[]>;
 }
 
 interface SetSessionMessagesFunction {

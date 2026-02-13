@@ -13,7 +13,7 @@ interface TaskMasterNotConfiguredProps {
 }
 
 interface TaskMasterGettingStartedProps {
-  currentProject?: Project;
+  currentProject: Project | null;
   existingPRDs?: PRDFile[];
   onShowPRDEditor?: (prd?: { name: string; content: string; isExisting?: boolean }) => void;
 }
@@ -21,7 +21,7 @@ interface TaskMasterGettingStartedProps {
 interface TaskMasterSetupModalProps {
   isOpen?: boolean;
   onClose: () => void;
-  currentProject?: Project;
+  currentProject: Project | null;
   isComplete?: boolean;
   onProcessComplete: (exitCode: number) => void;
   refreshProjects: () => void;

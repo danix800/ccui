@@ -1,5 +1,7 @@
 // Utility functions for Sidebar component
 
+import type { Project, Session } from '../types/components';
+
 // AI Master project path marker
 export const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
 
@@ -82,9 +84,9 @@ export const formatTimeAgo = (
 
 // Helper function to get all sessions for a project (initial + additional)
 export const getAllSessions = (
-  project: SidebarProject,
-  additionalSessions: Record<string, SidebarSession[]>
-): SidebarSession[] => {
+  project: Project,
+  additionalSessions: Record<string, Session[]>
+): Session[] => {
   // Combine Claude, Cursor, and Codex sessions; Sidebar will display icon per row
   // Deduplicate Claude sessions by id (additionalSessions may overlap with project.sessions)
   const initialSessions = project.sessions || [];
@@ -117,8 +119,8 @@ export const getAllSessions = (
 
 // Helper function to get the last activity date for a project
 export const getProjectLastActivity = (
-  project: SidebarProject,
-  additionalSessions: Record<string, SidebarSession[]>
+  project: Project,
+  additionalSessions: Record<string, Session[]>
 ): Date => {
   const allSessions = getAllSessions(project, additionalSessions);
   if (allSessions.length === 0) {
@@ -136,11 +138,11 @@ export const getProjectLastActivity = (
 
 // Combined sorting: AI Master first, then starred projects, then by selected order
 export const sortProjects = (
-  projects: SidebarProject[],
+  projects: Project[],
   projectSortOrder: 'name' | 'date',
   isProjectStarred: (name: string) => boolean,
-  additionalSessions: Record<string, SidebarSession[]>
-): SidebarProject[] => {
+  additionalSessions: Record<string, Session[]>
+): Project[] => {
   return [...projects].sort((a, b) => {
     const aIsAIMaster = isAIMasterProject(a);
     const bIsAIMaster = isAIMasterProject(b);
@@ -173,10 +175,7 @@ export const sortProjects = (
 };
 
 // Filter projects based on search input
-export const filterProjects = (
-  projects: SidebarProject[],
-  searchFilter: string
-): SidebarProject[] => {
+export const filterProjects = (projects: Project[], searchFilter: string): Project[] => {
   if (!searchFilter.trim()) return projects;
 
   const searchLower = searchFilter.toLowerCase();

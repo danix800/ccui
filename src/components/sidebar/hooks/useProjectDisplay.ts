@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 
+import type { TranslationFunction } from '../../../types/components';
+
 // AI Master project path marker
 const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
 
@@ -17,8 +19,6 @@ interface ProjectDisplay {
   displayName: string;
 }
 
-type TranslationFunction = (key: string, params?: Record<string, any>) => string;
-
 /**
  * Check if project is AI Master
  */
@@ -34,7 +34,7 @@ export const isAIMasterProject = (project: Project): boolean => {
  */
 export const formatTimeAgo = (
   dateString: string,
-  currentTime: number,
+  currentTime: Date,
   t?: TranslationFunction
 ): string => {
   const date = new Date(dateString);
@@ -44,7 +44,7 @@ export const formatTimeAgo = (
     return t ? t('status.unknown') : 'Unknown';
   }
 
-  const diffInMs = now - date.getTime();
+  const diffInMs = now.getTime() - date.getTime();
   const diffInSeconds = Math.floor(diffInMs / 1000);
   const diffInMinutes = Math.floor(diffInMs / (1000 * 60));
   const diffInHours = Math.floor(diffInMs / (1000 * 60 * 60));

@@ -45,23 +45,6 @@ export function parsePatch(patch: string): PatchParseResult {
 }
 
 /**
- * Validate if a string is a valid patch format
- * @param patch - The patch string to validate
- * @returns True if valid patch format
- */
-export function isValidPatch(patch: any): boolean {
-  if (!patch || typeof patch !== 'string') {
-    return false;
-  }
-
-  // Check for unified diff markers
-  const lines = patch.split('\n');
-  return lines.some(
-    (line) => line.startsWith('@@') || line.startsWith('---') || line.startsWith('+++')
-  );
-}
-
-/**
  * Extract file path from patch header
  * @param patch - The patch string
  * @returns Extracted file path or null if not found

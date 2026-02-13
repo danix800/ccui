@@ -4,6 +4,7 @@ import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal } from '@xterm/xterm';
 import { useRef, useState, useEffect, useCallback } from 'react';
 
+import type { Project, Session } from '../../types/components';
 import type { MutableRefObject, RefObject } from 'react';
 
 interface TerminalTheme {
@@ -32,20 +33,10 @@ interface TerminalTheme {
   extendedAnsi: string[];
 }
 
-interface Project {
-  path?: string;
-  fullPath?: string;
-}
-
-interface Session {
-  id: string;
-  __provider?: string;
-}
-
 interface UseTerminalProps {
   terminalRef: RefObject<HTMLDivElement>;
   selectedProject: Project | null;
-  selectedSession?: Session | null;
+  selectedSession: Session | null;
   initialCommand?: string;
   isPlainShell?: boolean;
   isRestarting?: boolean;

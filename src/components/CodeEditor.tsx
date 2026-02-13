@@ -1,5 +1,3 @@
-import type { ReactCodeMirrorRef } from '@uiw/react-codemirror';
-
 import { oneDark } from '@codemirror/theme-one-dark';
 import CodeMirror from '@uiw/react-codemirror';
 import React, { useState, useRef } from 'react';
@@ -41,6 +39,8 @@ import CodeEditorFooter from './CodeEditor/CodeEditorFooter';
 import CodeEditorHeader from './CodeEditor/CodeEditorHeader';
 import CodeEditorLoadingSpinner from './CodeEditor/CodeEditorLoadingSpinner';
 import CodeEditorStyles from './CodeEditor/CodeEditorStyles';
+
+import type { ReactCodeMirrorRef } from '@uiw/react-codemirror';
 
 const CodeEditor: React.FC<CodeEditorProps> = ({
   file,

@@ -1,8 +1,8 @@
 import React from 'react';
 
 interface TokenUsagePieProps {
-  total?: any;
-  used?: any;
+  total?: number;
+  used?: number;
 }
 
 const TokenUsagePie: React.FC<TokenUsagePieProps> = ({ used, total }) => {

@@ -6,7 +6,7 @@ import Shell from '../../../components/Shell';
 import type { Project } from '@/types/components';
 
 interface TaskMasterCLIModalProps {
-  currentProject?: Project;
+  currentProject: Project | null;
   setShowCLI?: (show: boolean) => void;
   showCLI?: boolean;
 }

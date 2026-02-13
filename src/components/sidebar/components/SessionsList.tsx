@@ -5,7 +5,9 @@ import { Button } from '../../ui/button';
 
 import SessionItem from './SessionItem';
 
-import type { Project, Session } from '../../../types/components';
+import type { Project, Session, TranslationFunction } from '../../../types/components';
+import type { SessionData } from '../../../types/hooks';
+import type { TFunction } from '../../../utils/sidebarUtils';
 
 interface ActiveSessionStatus {
   status: string;
@@ -16,12 +18,12 @@ interface ActiveSessionStatus {
 
 interface SessionsListProps {
   activeSessions?: Record<string, ActiveSessionStatus> | string[];
-  currentTime?: Date | number;
+  currentTime: Date;
   editingSession?: string | null;
   editingSessionName?: string;
-  formatTimeAgo?: (timestamp: string, currentTime: Date | number, t: any) => string;
-  getAllSessions: (projectName: string) => Session[];
-  handleTouchClick?: (handler: () => void) => (e: any) => void;
+  formatTimeAgo?: (timestamp: string, currentTime: Date, t: TranslationFunction) => string;
+  getAllSessions: (project: Project) => Session[];
+  handleTouchClick?: (handler: () => void) => (e: React.TouchEvent) => void;
   initialSessionsLoaded: Record<string, boolean>;
   loadMoreSessions: (projectName: string) => void;
   loadingSessions: Record<string, boolean>;
@@ -38,10 +40,10 @@ interface SessionsListProps {
   onSessionClick: (session: Session, projectName: string) => void;
   onStartEditingSession: (session: Session) => void;
   onUpdateSessionSummary: (projectName: string, sessionId: string, newSummary: string) => void;
-  processSessionData: (session: Session) => any;
+  processSessionData: (session: Session) => SessionData;
   project: Project;
   selectedSession?: Session | null;
-  t: any;
+  t: TFunction;
 }
 
 const SessionsList: React.FC<SessionsListProps> = ({
@@ -68,7 +70,7 @@ const SessionsList: React.FC<SessionsListProps> = ({
   formatTimeAgo,
   t,
 }) => {
-  const sessions = getAllSessions(project.name);
+  const sessions = getAllSessions(project);
 
   return (
     <div data-testid="sessions-list" className="ml-3 space-y-1 border-l border-border pl-3">
@@ -103,7 +105,7 @@ const SessionsList: React.FC<SessionsListProps> = ({
               project={project}
               sessionData={sessionData}
               selectedSession={selectedSession}
-              currentTime={currentTime || Date.now()}
+              currentTime={currentTime}
               onSessionClick={onSessionClick}
               onDeleteSession={onDeleteSession}
               handleTouchClick={handleTouchClick || ((h) => () => h())}

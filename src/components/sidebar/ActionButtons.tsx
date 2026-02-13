@@ -4,13 +4,15 @@ import { useTranslation } from 'react-i18next';
 
 import { Button } from '../ui/button';
 
+import type { Dispatch, SetStateAction } from 'react';
+
 interface ActionButtonsProps {
   isLoading?: boolean;
   isMobile?: boolean;
   isRefreshing?: boolean;
   onRefresh?: () => void;
-  setIsRefreshing?: any;
-  setShowNewProject?: any;
+  setIsRefreshing: Dispatch<SetStateAction<boolean>>;
+  setShowNewProject: Dispatch<SetStateAction<boolean>>;
 }
 
 const ActionButtons: React.FC<ActionButtonsProps> = ({

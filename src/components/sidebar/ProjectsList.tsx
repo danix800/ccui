@@ -16,7 +16,7 @@ interface ActiveSessionStatus {
 
 interface ProjectsListProps {
   activeSessions?: Record<string, ActiveSessionStatus> | string[];
-  currentTime?: Date | number;
+  currentTime: Date;
   deletingProjects?: string[];
   editingName?: string | null;
   editingProject?: string | null;
@@ -24,8 +24,8 @@ interface ProjectsListProps {
   editingSessionName?: string;
   expandedProjects?: string[];
   filteredProjects?: Project[];
-  getAllSessions: (projectName: string) => Session[];
-  handleTouchClick?: (handler: () => void) => (e: any) => void;
+  getAllSessions: (project: Project) => Session[];
+  handleTouchClick?: (handler: () => void) => (e: React.TouchEvent) => void;
   initialSessionsLoaded?: Record<string, boolean>;
   isLoading?: boolean;
   isMobile?: boolean;
@@ -59,7 +59,7 @@ interface ProjectsListProps {
     provider: string
   ) => void;
   starredProjects?: string[];
-  t: any;
+  // t: any;
   tasksEnabled: boolean;
 }
 
@@ -104,7 +104,7 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
   onCancelEditingSession,
   isMobile,
   isProjectStarred,
-  t: _t,
+  // t: _t,
 }) => {
   return (
     <ScrollArea

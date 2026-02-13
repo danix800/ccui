@@ -1,22 +1,30 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 
-import type { Project } from '../../types/components';
+import ProjectCreationWizard from '../ProjectCreationWizard';
+
+import CopyToast from './CopyToast';
+import DeleteAllSessionsConfirmationModal from './DeleteAllSessionsConfirmationModal';
+import DeleteConfirmationModal from './DeleteConfirmationModal';
+import ProjectContextMenu from './ProjectContextMenu';
+import SessionDeleteConfirmationModal from './SessionDeleteConfirmationModal';
+
+import type { Project, Session } from '../../types/components';
+import type {
+  ContextMenuState,
+  CopyToastState,
+  DeleteMultiSessionsConfirmation,
+  SessionDeleteConfirmation,
+} from '@/types/hooks';
 
 interface SidebarModalsProps {
-  // Context Menu
-  contextMenu?: any;
-  // Copy Toast
-  copyToast?: any;
-  // Delete All Sessions Modal
-  deleteAllSessionsConfirmation?: any;
-  // Delete Confirmation Modal
-  deleteConfirmation?: any;
-  // Project Creation Wizard
-  showNewProject?: any;
-  // Session Delete Modal
-  sessionDeleteConfirmation?: any;
-  getAllSessions?: any;
+  contextMenu?: ContextMenuState | null;
+  copyToast?: CopyToastState | null;
+  deleteAllSessionsConfirmation?: DeleteMultiSessionsConfirmation | null;
+  deleteConfirmation?: DeleteMultiSessionsConfirmation | null;
+  showNewProject?: boolean;
+  sessionDeleteConfirmation?: SessionDeleteConfirmation | null;
+  getAllSessions?: (project: Project) => Session[];
   onCancelDeleteAllSessions?: () => void;
   onCancelDeleteProject?: () => void;
   onCancelDeleteSession?: () => void;
@@ -31,14 +39,6 @@ interface SidebarModalsProps {
   onContextMenuRename?: (project: Project) => void;
   onProjectCreated?: (project?: Project) => void;
 }
-
-import ProjectCreationWizard from '../ProjectCreationWizard';
-
-import CopyToast from './CopyToast';
-import DeleteAllSessionsConfirmationModal from './DeleteAllSessionsConfirmationModal';
-import DeleteConfirmationModal from './DeleteConfirmationModal';
-import ProjectContextMenu from './ProjectContextMenu';
-import SessionDeleteConfirmationModal from './SessionDeleteConfirmationModal';
 
 /**
  * Component that groups all sidebar-related modals and overlays

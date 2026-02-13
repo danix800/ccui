@@ -5,8 +5,10 @@ import { useTranslation } from 'react-i18next';
 
 import { Button } from '../ui/button';
 
+import type { DeleteMultiSessionsConfirmation } from '../../types/hooks';
+
 interface DeleteAllSessionsConfirmationModalProps {
-  deleteAllSessionsConfirmation?: any;
+  deleteAllSessionsConfirmation?: DeleteMultiSessionsConfirmation | null;
   onCancel?: () => void;
   onConfirm?: () => void;
 }

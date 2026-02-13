@@ -8,14 +8,16 @@ import CursorLogo from '../../CursorLogo';
 import { Badge } from '../../ui/badge';
 import { Button } from '../../ui/button';
 
-import type { Project, Session } from '../../../types/components';
+import type { Project, Session, TranslationFunction } from '../../../types/components';
+import type { SessionData } from '../../../types/hooks';
+import type { TFunction } from '../../../utils/sidebarUtils';
 
 interface SessionItemProps {
-  currentTime?: Date | number;
+  currentTime: Date;
   editingSession?: string | null;
   editingSessionName?: string;
-  formatTimeAgo: (timestamp: string, currentTime: Date | number, t: any) => string;
-  handleTouchClick: (handler: () => void) => (e: any) => void;
+  formatTimeAgo: (timestamp: string, currentTime: Date, t: TranslationFunction) => string;
+  handleTouchClick: (handler: () => void) => (e: React.TouchEvent) => void;
   onCancelEditingSession: () => void;
   onDeleteSession: (
     projectName: string,
@@ -31,8 +33,8 @@ interface SessionItemProps {
   project: Project;
   selectedSession?: Session | null;
   session: Session;
-  sessionData: any;
-  t: any;
+  sessionData: SessionData;
+  t: TFunction;
 }
 
 const SessionItem: React.FC<SessionItemProps> = ({
@@ -139,7 +141,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
               <div className="flex items-center gap-1 mt-0.5">
                 <Clock className="w-2.5 h-2.5 text-muted-foreground" />
                 <span className="text-xs text-muted-foreground">
-                  {formatTimeAgo(sessionTime, currentTime || Date.now(), t)}
+                  {formatTimeAgo(sessionTime, currentTime, t)}
                 </span>
                 {messageCount > 0 && (
                   <Badge variant="secondary" className="text-xs px-1 py-0 ml-auto">
@@ -210,7 +212,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
               <div className="flex items-center gap-1 mt-0.5">
                 <Clock className="w-2.5 h-2.5 text-muted-foreground" />
                 <span className="text-xs text-muted-foreground">
-                  {formatTimeAgo(sessionTime, currentTime || Date.now(), t)}
+                  {formatTimeAgo(sessionTime, currentTime, t)}
                 </span>
                 {messageCount > 0 && (
                   <Badge

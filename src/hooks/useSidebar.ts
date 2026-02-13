@@ -5,27 +5,26 @@
 
 import { useState, useEffect } from 'react';
 
-interface _UseSidebarReturn {
+import type {
+  ContextMenuState,
+  CopyToastState,
+  DeleteMultiSessionsConfirmation,
+} from '../types/hooks';
+import type { Dispatch, SetStateAction } from 'react';
+
+export interface UseSidebarReturn {
   expandedProjects: any;
   setExpandedProjects: any;
   editingProject: any;
   setEditingProject: any;
-  showNewProject: any;
-  setShowNewProject: any;
+  showNewProject: boolean;
+  setShowNewProject: Dispatch<SetStateAction<boolean>>;
   editingName: any;
   setEditingName: any;
-  loadingSessions: any;
-  setLoadingSessions: any;
-  additionalSessions: any;
-  setAdditionalSessions: any;
-  initialSessionsLoaded: any;
-  setInitialSessionsLoaded: any;
-  currentTime: any;
-  setCurrentTime: any;
   projectSortOrder: any;
   setProjectSortOrder: any;
   isRefreshing: any;
-  setIsRefreshing: any;
+  setIsRefreshing: Dispatch<SetStateAction<boolean>>;
   editingSession: any;
   setEditingSession: any;
   editingSessionName: any;
@@ -40,8 +39,10 @@ interface _UseSidebarReturn {
   setDeleteConfirmation: any;
   sessionDeleteConfirmation: any;
   setSessionDeleteConfirmation: any;
-  deleteAllSessionsConfirmation: any;
-  setDeleteAllSessionsConfirmation: any;
+  deleteAllSessionsConfirmation: DeleteMultiSessionsConfirmation | null;
+  setDeleteAllSessionsConfirmation: Dispatch<
+    SetStateAction<DeleteMultiSessionsConfirmation | null>
+  >;
   contextMenu: any;
   setContextMenu: any;
   copyToast: any;
@@ -52,13 +53,13 @@ interface _UseSidebarReturn {
 // useSidebarState
 // ============================================================
 
-export const useSidebarState = () => {
+export const useSidebarState = (): UseSidebarReturn => {
   const [expandedProjects, setExpandedProjects] = useState<any>(new Set());
   const [editingProject, setEditingProject] = useState<any>(null);
-  const [showNewProject, setShowNewProject] = useState<any>(false);
+  const [showNewProject, setShowNewProject] = useState<boolean>(false);
   const [editingName, setEditingName] = useState<any>('');
   const [projectSortOrder, setProjectSortOrder] = useState<any>('name');
-  const [isRefreshing, setIsRefreshing] = useState<any>(false);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [editingSession, setEditingSession] = useState<any>(null);
   const [editingSessionName, setEditingSessionName] = useState<any>('');
   const [generatingSummary, setGeneratingSummary] = useState<any>({});
@@ -66,9 +67,10 @@ export const useSidebarState = () => {
   const [deletingProjects, setDeletingProjects] = useState<any>(new Set());
   const [deleteConfirmation, setDeleteConfirmation] = useState<any>(null);
   const [sessionDeleteConfirmation, setSessionDeleteConfirmation] = useState<any>(null);
-  const [deleteAllSessionsConfirmation, setDeleteAllSessionsConfirmation] = useState<any>(null);
-  const [contextMenu, setContextMenu] = useState<any>(null);
-  const [copyToast, setCopyToast] = useState<any>(null);
+  const [deleteAllSessionsConfirmation, setDeleteAllSessionsConfirmation] =
+    useState<DeleteMultiSessionsConfirmation | null>(null);
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const [copyToast, setCopyToast] = useState<CopyToastState | null>(null);
 
   // Load project sort order from settings
   useEffect(() => {

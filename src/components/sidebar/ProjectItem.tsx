@@ -20,13 +20,13 @@ interface ActiveSessionStatus {
 
 interface ProjectItemProps {
   activeSessions?: Record<string, ActiveSessionStatus> | string[];
-  currentTime?: Date | number;
+  currentTime: Date;
   editingName?: string | null;
   editingProject?: string | null;
   editingSession?: string | null;
   editingSessionName?: string;
-  getAllSessions: (projectName: string) => Session[];
-  handleTouchClick?: (handler: () => void) => (e: any) => void;
+  getAllSessions: (project: Project) => Session[];
+  handleTouchClick?: (handler: () => void) => (e: React.TouchEvent) => void;
   initialSessionsLoaded?: Record<string, boolean>;
   isDeleting?: boolean;
   isExpanded?: boolean;
@@ -108,7 +108,7 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
     project,
     getAllSessions,
     activeSessions,
-    currentTime || Date.now()
+    currentTime
   );
 
   return (
@@ -129,7 +129,7 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
           displayName={displayName}
           editingProject={editingProject}
           editingName={editingName || ''}
-          projectStatus={projectStatus as any}
+          projectStatus={projectStatus}
           tasksEnabled={tasksEnabled}
           mcpServerStatus={mcpServerStatus}
           getAllSessions={getAllSessions}
@@ -154,7 +154,7 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
           displayName={displayName}
           editingProject={editingProject}
           editingName={editingName || ''}
-          projectStatus={projectStatus as any}
+          projectStatus={projectStatus}
           selectedProject={selectedProject}
           getAllSessions={getAllSessions}
           onProjectSelect={onProjectSelect || (() => {})}
@@ -178,7 +178,7 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
           getAllSessions={getAllSessions}
           selectedSession={selectedSession}
           activeSessions={activeSessions || {}}
-          currentTime={currentTime || Date.now()}
+          currentTime={currentTime}
           editingSession={editingSession}
           editingSessionName={editingSessionName}
           onSessionClick={onSessionClick || (() => {})}
@@ -192,7 +192,7 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
           loadMoreSessions={loadMoreSessions || (() => {})}
           onNewSession={onNewSession || (() => {})}
           processSessionData={processSessionData}
-          formatTimeAgo={formatTimeAgo as any}
+          formatTimeAgo={formatTimeAgo}
           t={t}
         />
       )}

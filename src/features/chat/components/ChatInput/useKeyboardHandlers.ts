@@ -1,15 +1,13 @@
 import { useCallback } from 'react';
 
+import type { Session } from '../../../../types/components';
+
 interface Command {
   name: string;
 }
 
 interface FileItem {
   path: string;
-}
-
-interface Session {
-  id: string;
 }
 
 interface UseKeyboardHandlersParams {

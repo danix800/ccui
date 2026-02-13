@@ -5,10 +5,12 @@ import { useTranslation } from 'react-i18next';
 
 import { Button } from '../ui/button';
 
+import type { SessionDeleteConfirmation } from '../../types/hooks';
+
 interface SessionDeleteConfirmationModalProps {
   onCancel?: () => void;
   onConfirm?: () => void;
-  sessionDeleteConfirmation?: any;
+  sessionDeleteConfirmation?: SessionDeleteConfirmation | null;
 }
 
 const SessionDeleteConfirmationModal: React.FC<SessionDeleteConfirmationModalProps> = ({

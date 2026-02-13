@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 
 import { SessionStatusChecker } from '../../../utils/SessionStatusChecker';
 
+import type { Project, Session } from '../../../types/components';
 import type { MutableRefObject } from 'react';
 
 const MESSAGES_PER_PAGE = 100;
@@ -10,21 +11,6 @@ interface Message {
   id: string;
   role: string;
   content: any;
-  [key: string]: any;
-}
-
-interface Session {
-  id: string;
-  name?: string;
-  projectPath?: string;
-  __provider?: string;
-  [key: string]: any;
-}
-
-interface Project {
-  name: string;
-  path: string;
-  fullPath?: string;
   [key: string]: any;
 }
 
@@ -175,17 +161,20 @@ interface UseSessionLoaderProps {
   currentSessionId: string | null;
   ws: WebSocket | null;
   sendMessage: (message: any) => void;
-  loadCursorSessionMessages: (projectPath: string, sessionId: string) => Promise<Message[]>;
+  loadCursorSessionMessages: (
+    projectPath: string,
+    sessionId: string | null | undefined
+  ) => Promise<Message[]>;
   loadSessionMessages: (
     projectName: string,
-    sessionId: string,
+    sessionId: string | null | undefined,
     loadMore?: boolean,
     provider?: string
   ) => Promise<Message[]>;
   convertSessionMessages: (messages: Message[]) => any[];
   resetStreamingState: () => void;
   hasInitialLoadRef: MutableRefObject<boolean>;
-  loadingTargetSessionIdRef: MutableRefObject<string | null>;
+  loadingTargetSessionIdRef: MutableRefObject<string | null | undefined>;
   isLoadingSessionRef: MutableRefObject<boolean>;
   isSystemSessionChangeRef: MutableRefObject<boolean>;
   messagesOffsetRef: MutableRefObject<number>;
@@ -199,7 +188,7 @@ interface UseSessionLoaderProps {
   setHasMoreMessages: (hasMore: boolean) => void;
   setTotalMessages: (total: number) => void;
   setTokenBudget: (budget: TokenBudget | null) => void;
-  setCurrentSessionId: (sessionId: string | null) => void;
+  setCurrentSessionId: (sessionId?: string | null) => void;
   setIsSystemSessionChange: (isSystem: boolean) => void;
 }
 
@@ -369,12 +358,12 @@ export function useSessionLoader({
       provider: string,
       selectedSession: Session,
       selectedProject: Project,
-      targetSessionId: string
+      targetSessionId: string | null | undefined
     ) => {
       if (provider === 'cursor') {
         // For Cursor, set the session ID for resuming
         setCurrentSessionId(selectedSession.id);
-        SessionStatusChecker.setCursorSessionId(selectedSession.id);
+        SessionStatusChecker.setCursorSessionId(selectedSession.id || '');
 
         // Only load messages from SQLite if this is NOT a system-initiated session change
         // For system-initiated changes, preserve existing messages
@@ -493,10 +482,13 @@ interface UseExternalMessageUpdatesProps {
   externalMessageUpdate: number;
   selectedSession: Session | null;
   selectedProject: Project | null;
-  loadCursorSessionMessages: (projectPath: string, sessionId: string) => Promise<Message[]>;
+  loadCursorSessionMessages: (
+    projectPath: string,
+    sessionId: string | null | undefined
+  ) => Promise<Message[]>;
   loadSessionMessages: (
     projectName: string,
-    sessionId: string,
+    sessionId: string | null | undefined,
     loadMore?: boolean,
     provider?: string
   ) => Promise<Message[]>;

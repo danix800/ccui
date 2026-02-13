@@ -8,6 +8,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { version } from '../../package.json';
 
 import type { Session } from '../types/components';
+import type { ReleaseInfo } from '../types/hooks';
 
 // Session status constants (matching backend)
 const SESSION_STATUS = {
@@ -28,13 +29,6 @@ interface SessionStatusInfo {
   status?: string;
   lastUserInput?: string;
   [key: string]: unknown;
-}
-
-interface ReleaseInfo {
-  title: string;
-  body: string;
-  htmlUrl: string;
-  publishedAt: string;
 }
 
 interface TaskInfo {

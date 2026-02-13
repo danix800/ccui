@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 // Type definitions
 import type { Project, Session } from '../../../types/components';
+import type { SessionData } from '../../../types/hooks';
 
 interface ActiveSession {
   status: 'idle' | 'running' | 'waiting_input' | string;
@@ -12,19 +13,7 @@ interface ActiveSessions {
   [sessionId: string]: ActiveSession;
 }
 
-type GetAllSessionsFunction = (projectName: string) => Session[];
-
-interface SessionData {
-  isCursorSession: boolean;
-  isCodexSession: boolean;
-  sessionDate: Date;
-  sessionName: string;
-  sessionTime: string;
-  messageCount: number;
-  sessionStatus?: 'running' | 'waiting_input' | 'idle' | 'completed' | 'error' | string;
-  hasActiveStatus: boolean;
-  diffInMinutes: number;
-}
+type GetAllSessionsFunction = (project: Project) => Session[];
 
 interface UseSessionDataReturn {
   projectActiveSessions: ActiveSession[];
@@ -41,13 +30,13 @@ export const useSessionData = (
   project: Project,
   getAllSessions: GetAllSessionsFunction,
   activeSessions: ActiveSessions | string[] | undefined,
-  currentTime: Date | number
+  currentTime: Date
 ): UseSessionDataReturn => {
   const { t } = useTranslation('sidebar');
 
   // Get active sessions for the project
   const projectActiveSessions = useMemo(() => {
-    const sessions = getAllSessions(project.name);
+    const sessions = getAllSessions(project);
     return sessions
       .map((s) => {
         const sessionId = s.session_id ?? s.id ?? '';
@@ -63,7 +52,7 @@ export const useSessionData = (
   const hasActiveSessions = projectActiveSessions.length > 0;
 
   // Get the primary project status
-  const projectStatus = useMemo(() => {
+  const projectStatus = useMemo((): string | null => {
     if (!hasActiveSessions) return null;
 
     return (
@@ -111,7 +100,7 @@ export const useSessionData = (
     const sessionStatus = activeSessionInfo?.status;
     const hasActiveStatus = Boolean(sessionStatus && sessionStatus !== 'idle');
 
-    const now = typeof currentTime === 'number' ? currentTime : (currentTime as Date).getTime();
+    const now = currentTime.getTime();
 
     return {
       isCursorSession,
@@ -128,7 +117,7 @@ export const useSessionData = (
 
   // Get session count display
   const getSessionCountDisplay = (): string => {
-    const sessionCount = getAllSessions(project.name).length;
+    const sessionCount = getAllSessions(project).length;
     const hasMore = project.sessionMeta?.hasMore !== false;
     const count = hasMore && sessionCount >= 5 ? `${sessionCount}+` : sessionCount.toString();
     return `${count} session${count === '1' ? '' : 's'}`;
@@ -137,7 +126,7 @@ export const useSessionData = (
   return {
     projectActiveSessions,
     hasActiveSessions,
-    projectStatus: projectStatus as any,
+    projectStatus: projectStatus,
     processSessionData,
     getSessionCountDisplay,
   };

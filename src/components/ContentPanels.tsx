@@ -66,7 +66,7 @@ interface ContentPanelsProps {
   setActiveTab: (tab: string) => void;
   tasks?: any[];
   handleTaskClick?: (task: any) => void;
-  currentProject?: Project;
+  currentProject: Project | null;
   refreshTasks?: () => void;
   handleShowPRDEditor?: () => void;
   existingPRDs?: any[];

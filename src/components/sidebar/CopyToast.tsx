@@ -1,8 +1,10 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 
+import type { CopyToastState } from '../../types/hooks';
+
 interface CopyToastProps {
-  copyToast?: any;
+  copyToast?: CopyToastState | null;
 }
 
 const CopyToast: React.FC<CopyToastProps> = ({ copyToast }) => {

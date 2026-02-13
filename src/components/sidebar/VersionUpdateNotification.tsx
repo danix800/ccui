@@ -3,11 +3,13 @@ import { useTranslation } from 'react-i18next';
 
 import { Button } from '../ui/button';
 
+import type { ReleaseInfo } from '../../types/hooks';
+
 interface VersionUpdateNotificationProps {
-  latestVersion?: any;
+  latestVersion?: string;
   onShowVersionModal?: () => void;
-  releaseInfo?: any;
-  updateAvailable?: any;
+  releaseInfo?: ReleaseInfo | null;
+  updateAvailable?: boolean | null;
 }
 
 const VersionUpdateNotification: React.FC<VersionUpdateNotificationProps> = ({

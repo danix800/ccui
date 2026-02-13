@@ -3,13 +3,13 @@ import { resolve } from 'path';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 
-export default defineConfig(({ command, mode }) => {
+export default defineConfig(({ command: _command, mode }) => {
   // Load env file based on `mode` in the current working directory.
   const env = loadEnv(mode, process.cwd(), '');
 
   // Use process.env.PORT if available (set by dev-manager.js), otherwise fall back to env file
   const serverPort = process.env.PORT || env.PORT || 3001;
-  const clientPort = process.env.VITE_PORT || env.VITE_PORT || 5173;
+  const clientPort = process.env.VITE_PORT || env.VITE_PORT || '5173';
 
   return {
     plugins: [react()],

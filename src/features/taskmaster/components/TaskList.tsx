@@ -33,7 +33,7 @@ import type { Project } from '@/types/components';
 
 interface TaskListProps {
   className?: string;
-  currentProject?: Project;
+  currentProject: Project | null;
   defaultView?: ViewMode;
   existingPRDs?: PRDFile[];
   onRefreshPRDs?: () => void;

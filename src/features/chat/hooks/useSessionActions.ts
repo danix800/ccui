@@ -1,10 +1,6 @@
 import { useCallback, useEffect } from 'react';
 
-interface Session {
-  id: string;
-  name?: string;
-  [key: string]: any;
-}
+import type { Session } from '../../../types/components';
 
 interface Message {
   type: string;

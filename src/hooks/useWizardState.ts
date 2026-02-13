@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-interface _UseWizardStateReturn {
+interface UseWizardStateReturn {
   step: any;
   setStep: any;
   workspaceType: any;
@@ -19,7 +19,7 @@ interface _UseWizardStateReturn {
   setError: any;
 }
 
-export const useWizardState = () => {
+export const useWizardState = (): UseWizardStateReturn => {
   // Wizard state
   const [step, setStep] = useState<any>(1); // 1: Choose type, 2: Configure, 3: Confirm
   const [workspaceType, setWorkspaceType] = useState<any>('existing'); // 'existing' or 'new' - default to 'existing'

@@ -16,13 +16,14 @@ import SessionStatusIndicator from '../../SessionStatusIndicator';
 import { Button } from '../../ui/button';
 
 import type { Project, Session } from '../../../types/components';
+import type { TFunction } from '../../../utils/sidebarUtils';
 
 interface DesktopProjectHeaderProps {
   displayName?: string;
   editingName?: string;
   editingProject?: string | null;
-  getAllSessions: (projectName: string) => Session[];
-  handleTouchClick: (handler: () => void) => (e: any) => void;
+  getAllSessions: (project: Project) => Session[];
+  handleTouchClick: (handler: () => void) => (e: React.TouchEvent) => void;
   isAIMaster?: boolean;
   isExpanded?: boolean;
   isSelected?: boolean;
@@ -35,9 +36,10 @@ interface DesktopProjectHeaderProps {
   onToggleProject: (projectName: string) => void;
   onToggleStarProject: (projectName: string) => void;
   project: Project;
-  projectStatus?: 'running' | 'waiting_input' | 'idle' | 'completed' | 'error';
+  // projectStatus?: 'running' | 'waiting_input' | 'idle' | 'completed' | 'error';
+  projectStatus?: string | null;
   selectedProject?: Project | null;
-  t: any;
+  t: TFunction;
 }
 
 const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
@@ -128,7 +130,7 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
               </div>
               <div className="text-xs text-muted-foreground">
                 {(() => {
-                  const sessionCount = getAllSessions(project.name).length;
+                  const sessionCount = getAllSessions(project).length;
                   const hasMore = project.sessionMeta?.hasMore !== false;
                   return hasMore && sessionCount >= 5 ? `${sessionCount}+` : sessionCount;
                 })()}

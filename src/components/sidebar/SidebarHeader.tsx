@@ -4,14 +4,16 @@ import { useTranslation } from 'react-i18next';
 
 import { Button } from '../ui/button';
 
+import type { SetStateAction } from 'react';
+
 interface SidebarHeaderProps {
   isMobile?: boolean;
   isPWA?: boolean;
   isRefreshing?: boolean;
   onRefresh?: () => void;
   onToggleSidebar?: () => void;
-  setIsRefreshing?: any;
-  setShowNewProject?: any;
+  setIsRefreshing: React.Dispatch<SetStateAction<boolean>>;
+  setShowNewProject: React.Dispatch<SetStateAction<boolean>>;
 }
 
 const SidebarHeader: React.FC<SidebarHeaderProps> = ({

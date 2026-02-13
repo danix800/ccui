@@ -3,16 +3,7 @@ import { useCallback } from 'react';
 import { authenticatedFetch } from '../../../../utils/api';
 
 import type { AttachedImageItem } from '../../../../hooks/useImageOperations';
-
-interface Project {
-  name: string;
-  fullPath?: string;
-  path: string;
-}
-
-interface Session {
-  id: string;
-}
+import type { Project, Session } from '../../../../types/components';
 
 interface ThinkingMode {
   id: string;

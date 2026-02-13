@@ -7,6 +7,7 @@ import type {
   CursorSettings,
   CodexSettings,
 } from '../../../../shared/models/core/settings.js';
+import type { Dispatch, SetStateAction } from 'react';
 
 // Extend Window interface for global openSettings function
 declare global {
@@ -53,7 +54,7 @@ interface UseSettingsReturn {
 
   // UI state
   showVersionModal: boolean;
-  setShowVersionModal: (show: boolean) => void;
+  setShowVersionModal: Dispatch<SetStateAction<boolean>>;
   showGlobalSearch: boolean;
   setShowGlobalSearch: (show: boolean) => void;
   isResizing: boolean;

@@ -2,18 +2,7 @@ import { useEffect, useRef } from 'react';
 
 import { useWebSocketContext } from '../../../contexts/WebSocketContext';
 
-interface Session {
-  session_id: string;
-  project_path: string;
-  created_at: string;
-  updated_at: string;
-  id?: string;
-  [key: string]: unknown;
-}
-
-interface Project {
-  id: string;
-}
+import type { Project, Session } from '../../../types/components';
 
 /**
  * Custom hook for handling App-specific WebSocket messages

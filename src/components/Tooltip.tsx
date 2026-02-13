@@ -5,9 +5,9 @@ import { cn } from '../utils/twUtils';
 interface TooltipProps {
   children: React.ReactNode;
   className?: string;
-  content?: any;
-  delay?: any;
-  position?: any;
+  content?: string;
+  delay?: number;
+  position?: 'top' | 'bottom' | 'left' | 'right';
 }
 
 const Tooltip: React.FC<TooltipProps> = ({

@@ -3,11 +3,14 @@ import { useTranslation } from 'react-i18next';
 
 import { authenticatedFetch } from '../utils/api';
 
+import type { ReleaseInfo } from '../types/hooks';
+import type { SetStateAction } from 'react';
+
 interface VersionUpgradeModalProps {
-  currentVersion?: any;
-  latestVersion?: any;
-  releaseInfo?: any;
-  setShowVersionModal?: any;
+  currentVersion: string | null;
+  latestVersion: string | null;
+  releaseInfo?: ReleaseInfo | null;
+  setShowVersionModal: React.Dispatch<SetStateAction<boolean>>;
   showVersionModal?: boolean;
 }
 
