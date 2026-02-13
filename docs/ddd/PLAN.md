@@ -108,6 +108,26 @@ rg "Record<string, any>" src server types | wc -l
 
 ---
 
+#### Updated Baseline (2026-02-13)
+
+After completing Milestones 4-6 tasks:
+
+| Metric                                        | Before | After | Change | Notes                                        |
+| --------------------------------------------- | -----: | ----: | -----: | -------------------------------------------- |
+| `@typescript-eslint/no-explicit-any` warnings |   1286 |  1185 |   -101 | Reduced by removing `any` from WS boundaries |
+| Total ESLint problems                         |      - |  1261 |      - | 0 errors, 1261 warnings                      |
+
+Key improvements:
+
+- Removed `[key: string]: any` from `WebSocketData` interface
+- Replaced `any` with `unknown` in `MessageHandlerDeps`
+- Replaced `any` with `unknown` in message handler types
+- Added proper types to WS event schemas (projects, changedFile)
+- Created View Model layer for UI-specific types
+- Created tool typing registry with Zod schemas
+
+---
+
 ### Milestone 1 — WebSocket Contract Draft (Phase 0/1) (0.5–1 day)
 
 **Goal**: define the provider-agnostic WS contract (and rules) before touching implementation.

@@ -2,49 +2,21 @@ import { useEffect } from 'react';
 
 import { createMessageHandler } from '../../../handlers/messageHandlers';
 
+import type { RawMessage } from '../../../utils/messageConverter';
+import type {
+  WsMessage,
+  Session,
+  Project,
+  PermissionRequest,
+  PendingViewSession,
+  TokenBudget,
+  ChatMessage,
+  SafeJsonResult,
+} from '../types';
 import type { MutableRefObject, RefObject } from 'react';
 
-interface Message {
-  id?: string;
-  type: string;
-  sessionId?: string;
-  data?: any;
-  [key: string]: any;
-}
-
-interface Session {
-  id: string;
-  name?: string;
-  projectPath?: string;
-  [key: string]: any;
-}
-
-interface Project {
-  name?: string;
-  path?: string;
-  [key: string]: any;
-}
-
-interface PermissionRequest {
-  id: string;
-  tool: string;
-  status: string;
-  [key: string]: any;
-}
-
-interface PendingViewSession {
-  sessionId?: string;
-  [key: string]: any;
-}
-
-interface TokenBudget {
-  inputTokens?: number;
-  outputTokens?: number;
-  [key: string]: any;
-}
-
 interface UseMessageProcessorProps {
-  messages: Message[];
+  messages: WsMessage[];
   currentSessionId: string | null;
   selectedSession: Session | null;
   processingSessions: Set<string> | null;
@@ -57,30 +29,31 @@ interface UseMessageProcessorProps {
   scrollContainerRef: RefObject<HTMLElement>;
   isNearBottom: boolean;
   scrollToBottom: () => void;
-  chatMessages: Message[];
+  chatMessages: ChatMessage[];
   loadSessionMessages: (
     projectName: string,
     sessionId: string,
     loadMore?: boolean,
     provider?: string
-  ) => Promise<Message[]>;
-  loadCursorSessionMessages: (projectPath: string, sessionId: string) => Promise<Message[]>;
+  ) => Promise<RawMessage[]>;
+  loadCursorSessionMessages: (projectPath: string, sessionId: string) => Promise<RawMessage[]>;
   authenticatedFetch: typeof fetch;
   decodeHtmlEntities: (text: string) => string;
-  safeJsonParse: (text: string) => any;
+  safeJsonParse: <T = unknown>(text: string) => SafeJsonResult<T>;
   streamBufferRef: MutableRefObject<string>;
   streamTimerRef: MutableRefObject<NodeJS.Timeout | null>;
   processedMessagesCountRef: MutableRefObject<number>;
   // Setters
   setIsLoading: (loading: boolean) => void;
   setCanAbortSession: (canAbort: boolean) => void;
-  setChatMessages: React.Dispatch<React.SetStateAction<Message[]>>;
+  setChatMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
   setPendingPermissionRequests: React.Dispatch<React.SetStateAction<PermissionRequest[]>>;
   setCurrentSessionId: (sessionId: string | null) => void;
   setIsSystemSessionChange: (isSystem: boolean) => void;
   setTokenBudget: (budget: TokenBudget | null) => void;
-  setStreamingMessage: (message: any) => void;
-  setStreamingThinking: (thinking: any) => void;
+  // Streaming setters use simplified string state for UI rendering
+  setStreamingMessage: (message: string) => void;
+  setStreamingThinking: (thinking: string) => void;
   setClaudeStatus: (status: string | null) => void;
   setShowPermissionBanner: (show: boolean) => void;
   // Callbacks
@@ -172,11 +145,20 @@ export function useMessageProcessor({
 
     // Process each new message
     for (const latestMessage of newMessages) {
-      const messageData = latestMessage.data?.message || latestMessage.data;
+      const messageData = (latestMessage.data?.message || latestMessage.data) as
+        | {
+            type?: string;
+            subtype?: string;
+            session_id?: string;
+            [key: string]: unknown;
+          }
+        | undefined;
 
       // Filter messages by session ID to prevent cross-session interference
       // Skip filtering for global messages that apply to all sessions
       // session-status is included because it's a response to check-session-status request
+      // NOTE: These are legacy message types. Contract events (WsEvent) are handled
+      // separately by contractEventHandler and don't go through this filtering logic.
       const globalMessageTypes = [
         'projects_updated',
         'taskmaster-project-updated',
@@ -184,16 +166,21 @@ export function useMessageProcessor({
         'session-status',
       ];
       const isGlobalMessage = globalMessageTypes.includes(latestMessage.type);
+
+      // Legacy lifecycle message types - these have contract equivalents
+      // but may still arrive in legacy format during transition period
       const lifecycleMessageTypes = new Set([
-        'claude-complete',
-        'codex-complete',
-        'cursor-result',
-        'session-aborted',
-        'claude-error',
-        'cursor-error',
-        'codex-error',
+        'claude-complete', // -> session.status (isProcessing: false)
+        'codex-complete', // -> session.status (isProcessing: false)
+        'cursor-result', // -> session.status (isProcessing: false)
+        'session-aborted', // -> session.status (isProcessing: false)
+        'claude-error', // -> error
+        'cursor-error', // -> error
+        'codex-error', // -> error
       ]);
+
       // Permission messages should be stored for all sessions so users can see them when switching
+      // These are still using legacy format and don't have contract equivalents yet
       const crossSessionMessageTypes = new Set([
         'claude-permission-request',
         'claude-permission-cancelled',
@@ -325,10 +312,10 @@ export function useMessageProcessor({
 
       // Create message handler with all required dependencies
       const messageHandler = createMessageHandler({
-        setChatMessages: setChatMessages as any,
+        setChatMessages,
         setIsLoading,
         setCanAbortSession,
-        setPendingPermissionRequests: setPendingPermissionRequests as any,
+        setPendingPermissionRequests,
         setCurrentSessionId,
         setIsSystemSessionChange,
         setTokenBudget,
@@ -338,14 +325,14 @@ export function useMessageProcessor({
         setShowPermissionBanner,
         currentSessionId,
         activeViewSessionId,
-        pendingViewSessionRef: pendingViewSessionRef as any,
+        pendingViewSessionRef,
         isSystemSessionChangeRef,
-        onReplaceTemporarySession: onReplaceTemporarySession as any,
+        onReplaceTemporarySession,
         onProjectsUpdated: undefined, // Not passed from parent, optional in handlers
         onNavigateToSession,
         onSessionInactive,
         onSessionNotProcessing,
-        provider: provider as any,
+        provider,
         authenticatedFetch,
         decodeHtmlEntities,
         safeJsonParse,
@@ -353,18 +340,18 @@ export function useMessageProcessor({
         streamTimerRef,
         isLoading,
         autoReloadOnExternal: false, // Default to false, not passed from parent
-        chatMessages: chatMessages as any,
-        loadSessionMessages: loadSessionMessages as any,
-        loadCursorSessionMessages: loadCursorSessionMessages as any,
+        chatMessages,
+        loadSessionMessages,
+        loadCursorSessionMessages,
         selectedProject,
         autoScrollToBottom,
         scrollContainerRef,
-        isNearBottom: isNearBottom as any,
+        isNearBottom,
         scrollToBottom,
-      });
+      } as unknown as import('../../../types/messageHandlers').MessageHandlerDeps);
 
       // Handle the message
-      messageHandler(latestMessage as any);
+      messageHandler(latestMessage);
     }
   }, [
     messages,

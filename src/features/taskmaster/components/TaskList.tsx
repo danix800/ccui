@@ -14,8 +14,8 @@ import {
 } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 
-import { cn } from '../../../lib/utils';
 import { api } from '../../../utils/api';
+import { cn } from '../../../utils/twUtils';
 import { useTaskMaster } from '../contexts/TaskMasterContext';
 import { useTaskFiltering } from '../hooks/useTaskOperations';
 

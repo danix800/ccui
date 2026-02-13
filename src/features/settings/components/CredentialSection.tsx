@@ -4,10 +4,10 @@ import { useTranslation } from 'react-i18next';
 
 import { Button } from '../../../components/ui/button';
 
-import type { Credential } from '../../../types/domain';
+import type { UserCredential } from '../../../../shared/models';
 
 interface CredentialSectionProps {
-  credentials?: Credential[];
+  credentials?: UserCredential[];
   description?: string;
   emptyMessage?: string;
   externalLink?: { url: string; text: string };

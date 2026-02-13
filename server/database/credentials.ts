@@ -1,16 +1,14 @@
+import {
+  toUserCredentialFromDB,
+  toUserCredentialViewModel,
+} from '../../shared/models/core/settings.js';
+
 import { db } from './connection.js';
 
-// Credential record interface
-interface Credential {
-  id: number;
-  user_id: number;
-  credential_name: string;
-  credential_type: string;
-  credential_value?: string;
-  description?: string;
-  created_at: string;
-  is_active: number;
-}
+import type {
+  UserCredentialDatabaseRow,
+  UserCredentialViewModel,
+} from '../../shared/models/core/settings.js';
 
 // Run result from better-sqlite3
 interface RunResult {
@@ -57,9 +55,9 @@ const credentialsDb = {
   getCredentials: (
     userId: number,
     credentialType: string | null = null
-  ): Omit<Credential, 'credential_value'>[] => {
+  ): UserCredentialViewModel[] => {
     let query =
-      'SELECT id, credential_name, credential_type, description, created_at, is_active FROM user_credentials WHERE user_id = ?';
+      'SELECT id, user_id, credential_name, credential_type, description, created_at, is_active FROM user_credentials WHERE user_id = ?';
     const params: (number | string)[] = [userId];
 
     if (credentialType) {
@@ -69,8 +67,10 @@ const credentialsDb = {
 
     query += ' ORDER BY created_at DESC';
 
-    const rows = db.prepare(query).all(...params) as Omit<Credential, 'credential_value'>[];
-    return rows;
+    const rows = db.prepare(query).all(...params) as UserCredentialDatabaseRow[];
+    return rows.map((row) =>
+      toUserCredentialViewModel(toUserCredentialFromDB({ ...row, credential_value: '' }))
+    ); // Don't return value in listings
   },
 
   // Get active credential value for a user by type (returns most recent active)
@@ -117,7 +117,7 @@ const githubTokensDb = {
     );
   },
 
-  getGithubTokens: (userId: number): Omit<Credential, 'credential_value'>[] => {
+  getGithubTokens: (userId: number): UserCredentialViewModel[] => {
     return credentialsDb.getCredentials(userId, 'github_token');
   },
 
@@ -135,4 +135,4 @@ const githubTokensDb = {
 };
 
 export { credentialsDb, githubTokensDb };
-export type { Credential, CreateCredentialResult };
+export type { CreateCredentialResult };

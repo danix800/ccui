@@ -3,11 +3,22 @@
  *
  * Handles WebSocket server creation, connection lifecycle management,
  * session status tracking, and broadcasting utilities.
+ *
+ * Feature Flags:
+ * - CCUI_WS_LEGACY_EMIT: Control legacy event emission (default: true)
+ *   Set to 'false' to disable legacy event emission and only send contract events.
+ *   This is useful for testing the new contract-based communication without legacy events.
  */
 
 import { WebSocketServer, WebSocket } from 'ws';
 
 import { authenticateWebSocket } from '../middleware/auth.js';
+import {
+  toWsEventFromClaude,
+  toWsEventFromCursor,
+  toWsEventFromCodex,
+  toWsEventFromGeneric,
+} from '../ws/adapters/index.js';
 
 import { SESSION_STATUS } from './config.js';
 import { getConnectedClients, getPtySessionsMap, getWss, setWss } from './shared-state.js';
@@ -48,7 +59,16 @@ interface VerifyClientInfo {
 
 interface WebSocketData {
   type: string;
-  [key: string]: any;
+  sessionId?: string;
+  session_id?: string;
+  provider?: string;
+  requestId?: string;
+  data?: unknown;
+  error?: string;
+  success?: boolean;
+  isProcessing?: boolean;
+  sessions?: unknown;
+  extra?: Record<string, unknown>;
 }
 
 type WsDebugDirection = 'in' | 'out';
@@ -247,14 +267,35 @@ export function broadcastSessionStatus(): void {
   if (!wss) return;
 
   const sessions = getActiveSessions();
-  const message = JSON.stringify({
+  const legacyData = {
     type: 'session_status',
     sessions,
-  });
+  };
+
+  // Check feature flag for legacy event emission
+  const enableLegacyEmit = process.env.CCUI_WS_LEGACY_EMIT !== 'false';
+
+  // Dual-emit: legacy + contract events
+  const legacyMessage = JSON.stringify(legacyData);
+
+  // Transform to contract events
+  const contractEvents = toWsEventFromGeneric(legacyData);
 
   wss.clients.forEach((client) => {
     if (client.readyState === WebSocket.OPEN) {
-      client.send(message);
+      // Send legacy format if enabled
+      if (enableLegacyEmit) {
+        client.send(legacyMessage);
+      }
+
+      // Send contract events with marker
+      contractEvents.forEach((contractEvent) => {
+        const contractMessage = JSON.stringify({
+          ...contractEvent,
+          _contract: true,
+        });
+        client.send(contractMessage);
+      });
     }
   });
 }
@@ -305,19 +346,66 @@ export class WebSocketWriter {
 
     logWsDebug('out', this.connectionId, data);
 
-    if (broadcastTypes.includes(data.type)) {
-      // Broadcast to all connected clients
-      connectedClients.forEach((client) => {
-        if (client.readyState === WebSocket.OPEN) {
-          client.send(message);
+    // Check feature flag for legacy event emission
+    const enableLegacyEmit = process.env.CCUI_WS_LEGACY_EMIT !== 'false';
+
+    // DUAL-EMIT STRATEGY: Emit both legacy and contract events
+    // Step 1: Emit legacy event (backward compatibility)
+    if (enableLegacyEmit) {
+      if (broadcastTypes.includes(data.type)) {
+        // Broadcast to all connected clients
+        connectedClients.forEach((client) => {
+          if (client.readyState === WebSocket.OPEN) {
+            client.send(message);
+          }
+        });
+      } else {
+        // Send only to the originating client
+        if (this.ws.readyState === WebSocket.OPEN) {
+          this.ws.send(message);
         }
-      });
-    } else {
-      // Send only to the originating client
-      if (this.ws.readyState === WebSocket.OPEN) {
-        this.ws.send(message);
       }
     }
+
+    // Step 2: Transform to contract events and emit with 'ws:' prefix
+    let contractEvents;
+    if (
+      data.type.startsWith('claude-') ||
+      data.type === 'token-budget' ||
+      data.type === 'user-message'
+    ) {
+      contractEvents = toWsEventFromClaude(data);
+    } else if (data.type.startsWith('cursor-')) {
+      contractEvents = toWsEventFromCursor(data);
+    } else if (data.type.startsWith('codex-')) {
+      contractEvents = toWsEventFromCodex(data);
+    } else {
+      contractEvents = toWsEventFromGeneric(data);
+    }
+
+    // Emit contract events with 'ws:' prefix to distinguish from legacy
+    contractEvents.forEach((contractEvent) => {
+      const contractMessage = JSON.stringify({
+        ...contractEvent,
+        _contract: true, // Marker to distinguish contract events
+      });
+
+      logWsDebug('out', this.connectionId, contractEvent);
+
+      if (broadcastTypes.includes(data.type)) {
+        // Broadcast contract events to all clients
+        connectedClients.forEach((client) => {
+          if (client.readyState === WebSocket.OPEN) {
+            client.send(contractMessage);
+          }
+        });
+      } else {
+        // Send contract events only to the originating client
+        if (this.ws.readyState === WebSocket.OPEN) {
+          this.ws.send(contractMessage);
+        }
+      }
+    });
   }
 
   /**

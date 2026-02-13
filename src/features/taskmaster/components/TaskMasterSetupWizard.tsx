@@ -5,10 +5,10 @@ import ProgressBar from '../../../components/ProgressBar';
 import StepContent from '../../../components/StepContent';
 import WizardFooter from '../../../components/WizardFooter';
 import WizardHeader from '../../../components/WizardHeader';
-import { cn } from '../../../lib/utils';
+import { cn } from '../../../utils/twUtils';
 import { useTaskMasterSetup } from '../hooks/useTaskOperations';
 
-import type { Project } from '../../../../types/domain';
+import type { Project } from '../../../../shared/models';
 
 interface TaskMasterSetupWizardProps {
   className?: string;

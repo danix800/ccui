@@ -10,10 +10,10 @@ import ImportModeSelector from './ImportModeSelector';
 import ScopeSelector from './ScopeSelector';
 import TransportSpecificConfig from './TransportSpecificConfig';
 
-import type { McpServer, Project } from '../../../types/domain';
+import type { MCPServerSettings, Project } from '../../../../shared/models';
 
 interface McpServerFormModalProps {
-  editingMcpServer?: McpServer | null;
+  editingMcpServer?: MCPServerSettings | null;
   handleMcpSubmit?: (e: React.FormEvent) => void;
   mcpFormData?: any;
   mcpLoading?: boolean;

@@ -14,7 +14,7 @@ import { useKeyboardHandlers } from './useKeyboardHandlers';
 import { useMessageSubmit } from './useMessageSubmit';
 import { useSelectionHandlers } from './useSelectionHandlers';
 
-import type { Project, Session, Message } from 'types/domain';
+import type { Project, Session, Message } from '../../../../../shared/models';
 
 /** Provider type for chat sessions */
 type Provider = 'claude' | 'cursor' | 'codex';

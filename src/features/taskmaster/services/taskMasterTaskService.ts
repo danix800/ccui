@@ -1,6 +1,6 @@
 import { api } from '../../../utils/api';
 
-import type { Project, User } from '../../../types/domain';
+import type { Project, User } from '../../../../shared/models';
 import type { TaskMasterTask as Task } from '../types';
 
 /**

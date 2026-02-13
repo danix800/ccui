@@ -1,6 +1,10 @@
 /**
  * System message handlers
- * Handles system message types (user-message, session-created, token-budget, projects_updated)
+ * Handles system message types not covered by the WsEvent contract:
+ * - user-message: User message broadcast from other panels
+ * - session-created: New session creation notifications
+ *
+ * NOTE: token-budget and projects_updated are now handled by contractEventHandler
  */
 
 import type {
@@ -8,7 +12,6 @@ import type {
   MessageHandlerDeps,
   ChatMessage,
   PermissionRequest,
-  TokenBudget,
 } from '../../types/messageHandlers';
 
 export function handleSystemMessages(latestMessage: SystemMessage, deps: MessageHandlerDeps): void {
@@ -21,13 +24,8 @@ export function handleSystemMessages(latestMessage: SystemMessage, deps: Message
       handleSessionCreated(latestMessage, deps);
       break;
 
-    case 'token-budget':
-      handleTokenBudget(latestMessage, deps);
-      break;
-
-    case 'projects_updated':
-      handleProjectsUpdated(latestMessage, deps);
-      break;
+    default:
+      console.warn('[SYSTEM] Unknown system message type:', latestMessage.type);
   }
 }
 
@@ -122,89 +120,6 @@ function handleSessionCreated(latestMessage: SystemMessage, deps: MessageHandler
       scheduleRefresh(300);
       scheduleRefresh(1200);
       scheduleRefresh(2500);
-    }
-  }
-}
-
-function handleTokenBudget(latestMessage: SystemMessage, deps: MessageHandlerDeps): void {
-  const { setTokenBudget } = deps;
-
-  // Use token budget from WebSocket for active sessions
-  if (latestMessage.data) {
-    setTokenBudget(latestMessage.data as TokenBudget);
-  }
-}
-
-function handleProjectsUpdated(latestMessage: SystemMessage, deps: MessageHandlerDeps): void {
-  const {
-    onProjectsUpdated,
-    currentSessionId,
-    isLoading,
-    autoReloadOnExternal,
-    chatMessages,
-    loadSessionMessages,
-    loadCursorSessionMessages,
-    selectedProject,
-    provider,
-    autoScrollToBottom,
-    scrollContainerRef,
-    isNearBottom,
-    scrollToBottom,
-  } = deps;
-
-  // Handle external message updates for split view panels
-  // Each ChatInterface independently detects changes to its own session
-  if (latestMessage.data?.sessionId === currentSessionId) {
-    // Mark that this session has changes
-    if (onProjectsUpdated) {
-      onProjectsUpdated(latestMessage.data);
-    }
-
-    // Only reload messages if:
-    // 1. We are not loading (to avoid race conditions with ongoing messages)
-    // 2. Auto-reload is enabled in user settings
-    // 3. This is the current session being viewed
-    const sessionId = latestMessage.data?.sessionId;
-    if (!isLoading && autoReloadOnExternal && sessionId && currentSessionId === sessionId) {
-      // Check if we have new messages by comparing counts
-      const currentMessageCount = chatMessages.filter(
-        (msg) => msg.type === 'user' || msg.type === 'assistant'
-      ).length;
-
-      if (
-        latestMessage.data?.messageCount &&
-        latestMessage.data.messageCount > currentMessageCount
-      ) {
-        // We have new messages, reload from the provider
-        const reloadMessages = async (): Promise<void> => {
-          try {
-            if (provider === 'claude' && sessionId && selectedProject) {
-              // Pass false for loadMore to reload from the end (latest messages)
-              // Pass 'claude' as provider explicitly
-              await loadSessionMessages(selectedProject.name, sessionId, false, 'claude');
-            } else if (provider === 'cursor' && selectedProject && sessionId) {
-              await loadCursorSessionMessages(
-                {
-                  projectPath: selectedProject.path as string,
-                  sessionId,
-                },
-                true
-              );
-            }
-
-            // Auto-scroll if enabled and user is near bottom
-            if (autoScrollToBottom && scrollContainerRef.current) {
-              const shouldAutoScroll = autoScrollToBottom && isNearBottom();
-              if (shouldAutoScroll) {
-                setTimeout(() => scrollToBottom(), 200);
-              }
-            }
-          } catch (error) {
-            console.error('[ChatInterface] Error reloading messages from projects_updated:', error);
-          }
-        };
-        reloadMessages();
-      }
     }
   }
 }

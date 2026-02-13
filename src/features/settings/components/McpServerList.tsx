@@ -5,7 +5,20 @@ import { Button } from '../../../components/ui/button';
 
 import McpServerCard from './McpServerCard';
 
-import type { McpServer } from '../../../types/domain';
+import type { MCPServerSettings } from '../../../../shared/models';
+
+// Convert MCPServerSettings to the legacy format expected by McpServerCard
+function toMcpServerFormat(server: MCPServerSettings): any {
+  return {
+    ...server,
+    config: {
+      command: server.command,
+      url: server.url,
+      args: server.args,
+      env: server.env,
+    },
+  };
+}
 
 interface TestResult {
   success?: boolean;
@@ -27,9 +40,9 @@ interface McpServerListProps {
   agent?: string;
   onAdd?: () => void;
   onDelete?: (serverId: string | number | undefined, scope?: string) => void;
-  onEdit?: (server: McpServer) => void;
+  onEdit?: (server: MCPServerSettings) => void;
   serverTools?: Record<string | number, ServerTool>;
-  servers?: McpServer[];
+  servers?: MCPServerSettings[];
   showHelpSection?: boolean;
   testResults?: Record<string | number, TestResult>;
 }
@@ -104,8 +117,8 @@ const McpServerList: React.FC<McpServerListProps> = ({
           return (
             <McpServerCard
               key={serverKey}
-              server={server}
-              onEdit={onEdit}
+              server={toMcpServerFormat(server)}
+              onEdit={onEdit ? () => onEdit(server) : undefined}
               onDelete={onDelete}
               testResults={
                 testResults as unknown as Record<

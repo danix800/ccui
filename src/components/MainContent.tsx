@@ -46,7 +46,8 @@ interface MainContentProps {
   onSessionProcessing: (sessionId: string) => void; // Mark session as processing (thinking/working)
   onSessionNotProcessing: (sessionId: string) => void; // Mark session as not processing (finished thinking)
   processingSessions: Set<string>; // Set of session IDs currently processing
-  onReplaceTemporarySession: (tempId: string, realId: string) => void; // Replace temporary session ID with real session ID from WebSocket
+  // The actual function from useSessions takes just the real session ID
+  onReplaceTemporarySession: (realSessionId: string) => void; // Replace temporary session ID with real session ID from WebSocket
   onNavigateToSession: (projectId: string, sessionId: string) => void; // Navigate to a specific session (for Claude CLI session duplication workaround)
   onShowSettings: () => void; // Show tools settings panel
   autoExpandTools: boolean; // Auto-expand tool accordions

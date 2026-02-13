@@ -4,18 +4,11 @@ import CredentialsSettings from './CredentialsSettings';
 
 import LoginModal from '../../../components/LoginModal';
 
-// Use local interface definitions to avoid type conflicts
-interface LocalProject {
-  name: string;
-  path: string;
-  [key: string]: unknown;
-}
-
 interface SettingsProps {
   initialTab?: string;
   isOpen?: boolean;
   onClose?: () => void;
-  projects?: LocalProject[];
+  projects?: Project[];
 }
 
 // Settings components
@@ -36,7 +29,8 @@ import SettingsFooter from './SettingsFooter';
 import SettingsHeader from './SettingsHeader';
 import TabNavigation from './TabNavigation';
 
-import type { McpServer as DomainMcpServer } from '../../../types/domain';
+import type { MCPServerSettings as DomainMcpServer } from '../../../../shared/models';
+import type { Project } from '../../../types/components';
 
 const Settings: React.FC<SettingsProps> = ({
   isOpen,
@@ -87,7 +81,9 @@ const Settings: React.FC<SettingsProps> = ({
   const [newCursorDisallowedCommand, setNewCursorDisallowedCommand] = useState<string>('');
 
   // Codex permission mode
-  const [codexPermissionMode, setCodexPermissionMode] = useState<string>('default');
+  const [codexPermissionMode, setCodexPermissionMode] = useState<
+    'strict' | 'normal' | 'bypass_all'
+  >('normal');
 
   // Use custom hooks
   const {
@@ -201,9 +197,9 @@ const Settings: React.FC<SettingsProps> = ({
 
       if (savedCodexSettings) {
         const codexSettings = JSON.parse(savedCodexSettings);
-        setCodexPermissionMode(codexSettings.permissionMode || 'default');
+        setCodexPermissionMode(codexSettings.permissionMode || 'normal');
       } else {
-        setCodexPermissionMode('default');
+        setCodexPermissionMode('normal');
       }
 
       // Load MCP servers from API
@@ -229,7 +225,6 @@ const Settings: React.FC<SettingsProps> = ({
         allowedTools,
         disallowedTools,
         skipPermissions,
-        projectSortOrder,
       };
 
       const cursorData = {
@@ -330,7 +325,7 @@ const Settings: React.FC<SettingsProps> = ({
                 newCursorDisallowedCommand={newCursorDisallowedCommand}
                 setNewCursorDisallowedCommand={setNewCursorDisallowedCommand}
                 codexPermissionMode={codexPermissionMode}
-                setCodexPermissionMode={setCodexPermissionMode}
+                setCodexPermissionMode={setCodexPermissionMode as (mode: string) => void}
                 mcpServers={mcpServers as unknown as DomainMcpServer[]}
                 openMcpForm={openMcpForm as (server?: DomainMcpServer) => void}
                 handleMcpDelete={handleMcpDelete}
@@ -359,7 +354,7 @@ const Settings: React.FC<SettingsProps> = ({
               resetMcpForm={resetMcpForm}
               jsonValidationError={jsonValidationError}
               setJsonValidationError={setJsonValidationError}
-              projects={projects as LocalProject[]}
+              projects={projects}
             />
 
             {/* Codex MCP Server Form Modal */}
@@ -403,7 +398,7 @@ const Settings: React.FC<SettingsProps> = ({
         isOpen={showLoginModal}
         onClose={closeLoginModal}
         provider={loginProvider as 'claude' | 'cursor' | 'codex'}
-        project={selectedProject as unknown as LocalProject | undefined}
+        project={selectedProject as Project | undefined}
         onComplete={handleLoginComplete}
         isAuthenticated={
           loginProvider === 'claude'

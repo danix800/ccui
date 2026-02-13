@@ -12,7 +12,7 @@ import GitConfigStep from './onboarding/GitConfigStep';
 import NavigationButtons from './onboarding/NavigationButtons';
 import ProgressSteps from './onboarding/ProgressSteps';
 
-import type { Project } from '../types/domain';
+import type { Project } from '../../shared/models';
 
 interface OnboardingProps {
   onComplete?: () => void;
@@ -26,8 +26,11 @@ const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
 
   const isPlatform = import.meta.env.VITE_IS_PLATFORM === 'true';
   const [selectedProject] = useState<Project>({
+    id: 'onboarding-default',
     name: 'default',
     path: isPlatform ? '/workspace' : '',
+    type: 'local',
+    created_at: new Date().toISOString(),
   });
 
   const { user: _user } = useAuth();

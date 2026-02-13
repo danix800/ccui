@@ -1,7 +1,7 @@
 import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { Session } from '../../../types/domain';
+import type { Session } from '../../../../shared/models';
 
 /** Provider type */
 type Provider = 'claude' | 'cursor' | 'codex';

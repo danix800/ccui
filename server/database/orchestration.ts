@@ -1,7 +1,11 @@
+import { TaskDatabaseRowSchema, toOrchestrationTaskFromDB } from '../../shared/models/core/task.js';
+
 import { db } from './connection.js';
 
-// Orchestration task record interface
-interface OrchestrationTask {
+import type { OrchestrationTask, TaskMetadata } from '../../shared/models/core/task.js';
+
+// Orchestration task record interface (legacy compatibility)
+interface LegacyOrchestrationTask {
   id: string;
   parent_id?: string | null;
   title: string;
@@ -19,10 +23,13 @@ interface OrchestrationTask {
   completed_at?: string | null;
 }
 
-// Orchestration task with parsed arrays
-interface OrchestrationTaskWithParsedData extends Omit<OrchestrationTask, 'depends_on' | 'result'> {
+// Orchestration task with parsed arrays (legacy compatibility)
+interface LegacyOrchestrationTaskWithParsedData extends Omit<
+  LegacyOrchestrationTask,
+  'depends_on' | 'result'
+> {
   depends_on: string[];
-  result: any | null;
+  result: TaskMetadata | null;
 }
 
 // Run result from better-sqlite3
@@ -64,7 +71,7 @@ interface ListTasksOptions {
 // Update task status options interface
 interface UpdateTaskStatusOptions {
   sessionId?: string | null;
-  result?: any | null;
+  result?: TaskMetadata | null;
   error?: string | null;
 }
 
@@ -105,22 +112,20 @@ const orchestrationTasksDb = {
   },
 
   // Get a task by ID
-  getTask: (taskId: string): OrchestrationTaskWithParsedData | undefined => {
+  getTask: (taskId: string): OrchestrationTask | undefined => {
     const row = db.prepare('SELECT * FROM orchestration_tasks WHERE id = ?').get(taskId) as
-      | OrchestrationTask
+      | LegacyOrchestrationTask
       | undefined;
     if (row) {
-      return {
-        ...row,
-        depends_on: row.depends_on ? JSON.parse(row.depends_on) : [],
-        result: row.result ? JSON.parse(row.result) : null,
-      };
+      // Validate and transform database row to domain model
+      const validatedRow = TaskDatabaseRowSchema.parse(row);
+      return toOrchestrationTaskFromDB(validatedRow);
     }
-    return row;
+    return undefined;
   },
 
   // List tasks with optional filters
-  listTasks: (options: ListTasksOptions = {}): OrchestrationTaskWithParsedData[] => {
+  listTasks: (options: ListTasksOptions = {}): OrchestrationTask[] => {
     const { parentId = null, status = null, phase = null, limit = 100 } = options;
     let query = 'SELECT * FROM orchestration_tasks WHERE 1=1';
     const params: (string | number)[] = [];
@@ -145,12 +150,11 @@ const orchestrationTasksDb = {
     query += ' ORDER BY phase ASC, created_at ASC LIMIT ?';
     params.push(limit);
 
-    const rows = db.prepare(query).all(...params) as OrchestrationTask[];
-    return rows.map((row) => ({
-      ...row,
-      depends_on: row.depends_on ? JSON.parse(row.depends_on) : [],
-      result: row.result ? JSON.parse(row.result) : null,
-    }));
+    const rows = db.prepare(query).all(...params) as LegacyOrchestrationTask[];
+    return rows.map((row) => {
+      const validatedRow = TaskDatabaseRowSchema.parse(row);
+      return toOrchestrationTaskFromDB(validatedRow);
+    });
   },
 
   // Update task status
@@ -187,7 +191,7 @@ const orchestrationTasksDb = {
   },
 
   // Get subtasks of a parent task
-  getSubtasks: (_parentId: string): OrchestrationTaskWithParsedData[] => {
+  getSubtasks: (_parentId: string): OrchestrationTask[] => {
     const parentId = _parentId;
     const rows = db
       .prepare(
@@ -197,19 +201,18 @@ const orchestrationTasksDb = {
       ORDER BY phase ASC, created_at ASC
     `
       )
-      .all(parentId) as OrchestrationTask[];
-    return rows.map((row) => ({
-      ...row,
-      depends_on: row.depends_on ? JSON.parse(row.depends_on) : [],
-      result: row.result ? JSON.parse(row.result) : null,
-    }));
+      .all(parentId) as LegacyOrchestrationTask[];
+    return rows.map((row) => {
+      const validatedRow = TaskDatabaseRowSchema.parse(row);
+      return toOrchestrationTaskFromDB(validatedRow);
+    });
   },
 
   // Check if all dependencies are completed
   areDependenciesMet: (taskId: string): boolean => {
     const task = db
       .prepare('SELECT depends_on FROM orchestration_tasks WHERE id = ?')
-      .get(taskId) as Pick<OrchestrationTask, 'depends_on'> | undefined;
+      .get(taskId) as Pick<LegacyOrchestrationTask, 'depends_on'> | undefined;
     if (!task || !task.depends_on) return true;
 
     const deps = JSON.parse(task.depends_on) as string[];
@@ -229,7 +232,7 @@ const orchestrationTasksDb = {
   },
 
   // Get tasks ready to execute (pending with all deps met)
-  getReadyTasks: (phase: number | null = null): OrchestrationTaskWithParsedData[] => {
+  getReadyTasks: (phase: number | null = null): OrchestrationTask[] => {
     let query = `
       SELECT * FROM orchestration_tasks
       WHERE status = 'pending'
@@ -243,7 +246,7 @@ const orchestrationTasksDb = {
 
     query += ' ORDER BY phase ASC, priority DESC, created_at ASC';
 
-    const rows = db.prepare(query).all(...params) as OrchestrationTask[];
+    const rows = db.prepare(query).all(...params) as LegacyOrchestrationTask[];
 
     // Filter to only tasks with met dependencies
     return rows
@@ -263,11 +266,10 @@ const orchestrationTasksDb = {
 
         return incompleteDeps.count === 0;
       })
-      .map((row) => ({
-        ...row,
-        depends_on: row.depends_on ? JSON.parse(row.depends_on) : [],
-        result: row.result ? JSON.parse(row.result) : null,
-      }));
+      .map((row) => {
+        const validatedRow = TaskDatabaseRowSchema.parse(row);
+        return toOrchestrationTaskFromDB(validatedRow);
+      });
   },
 
   // Delete a task and its subtasks
@@ -307,8 +309,8 @@ const orchestrationTasksDb = {
 
 export { orchestrationTasksDb };
 export type {
-  OrchestrationTask,
-  OrchestrationTaskWithParsedData,
+  LegacyOrchestrationTask,
+  LegacyOrchestrationTaskWithParsedData,
   CreateTaskOptions,
   CreateTaskResult,
   ListTasksOptions,

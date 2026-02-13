@@ -8,37 +8,33 @@
 
 import { useState, useRef, useMemo } from 'react';
 
-import { convertSessionMessages } from '../../../utils/messageConverter';
+import {
+  convertSessionMessages,
+  type ConvertedMessage,
+  type RawMessage,
+} from '../../../utils/messageConverter';
 
 import { useMessageLoader } from './useMessageLoader';
 
 import type { MutableRefObject } from 'react';
 
-interface Message {
-  id: string;
-  role: string;
-  content: any;
-  [key: string]: any;
-}
-
 interface TokenBudget {
   inputTokens?: number;
   outputTokens?: number;
   totalTokens?: number;
-  [key: string]: any;
 }
 
 interface UseSessionMessagesReturn {
   // State
-  sessionMessages: Message[];
-  setSessionMessages: React.Dispatch<React.SetStateAction<Message[]>>;
+  sessionMessages: RawMessage[];
+  setSessionMessages: React.Dispatch<React.SetStateAction<RawMessage[]>>;
   isLoadingSessionMessages: boolean;
   isLoadingMoreMessages: boolean;
   messagesOffset: number;
   messagesOffsetRef: MutableRefObject<number>;
   hasMoreMessages: boolean;
   totalMessages: number;
-  convertedMessages: any[];
+  convertedMessages: ConvertedMessage[];
 
   // Methods
   loadSessionMessages: (
@@ -46,8 +42,8 @@ interface UseSessionMessagesReturn {
     sessionId: string,
     loadMore?: boolean,
     provider?: string
-  ) => Promise<Message[]>;
-  loadCursorSessionMessages: (projectPath: string, sessionId: string) => Promise<Message[]>;
+  ) => Promise<RawMessage[]>;
+  loadCursorSessionMessages: (projectPath: string, sessionId: string) => Promise<RawMessage[]>;
   convertSessionMessages: typeof convertSessionMessages;
 
   // Setters for external use
@@ -66,7 +62,7 @@ interface UseSessionMessagesReturn {
 export function useSessionMessages(
   setTokenBudget: ((tokenBudget: TokenBudget) => void) | null
 ): UseSessionMessagesReturn {
-  const [sessionMessages, setSessionMessages] = useState<Message[]>([]);
+  const [sessionMessages, setSessionMessages] = useState<RawMessage[]>([]);
   const [isLoadingSessionMessages, setIsLoadingSessionMessages] = useState<boolean>(false);
   const [isLoadingMoreMessages, setIsLoadingMoreMessages] = useState<boolean>(false);
   const [messagesOffset, setMessagesOffset] = useState<number>(0);
@@ -96,7 +92,7 @@ export function useSessionMessages(
 
   // Memoize expensive convertSessionMessages operation
   const convertedMessages = useMemo(() => {
-    return convertSessionMessages(sessionMessages as any);
+    return convertSessionMessages(sessionMessages);
   }, [sessionMessages]);
 
   return {

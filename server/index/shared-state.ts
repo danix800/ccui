@@ -7,6 +7,8 @@
 
 import { WebSocket } from 'ws';
 
+import { toWsEventFromGeneric } from '../ws/adapters/index.js';
+
 import type { Express } from 'express';
 import type { FSWatcher } from 'fs';
 import type { Server as HttpServer } from 'http';
@@ -116,10 +118,29 @@ export function generateLoadId(): string {
 
 // Broadcast message to all connected clients
 export function broadcastToClients(message: any): void {
-  const messageStr = typeof message === 'string' ? message : JSON.stringify(message);
+  // Handle both string and object messages
+  const legacyData = typeof message === 'string' ? JSON.parse(message) : message;
+  const legacyMessage = typeof message === 'string' ? message : JSON.stringify(message);
+
+  // Transform to contract events if it's an object with type
+  let contractEvents: any[] = [];
+  if (typeof legacyData === 'object' && legacyData.type) {
+    contractEvents = toWsEventFromGeneric(legacyData);
+  }
+
   connectedClients.forEach((client) => {
     if (client.readyState === WebSocket.OPEN) {
-      client.send(messageStr);
+      // Send legacy format
+      client.send(legacyMessage);
+
+      // Send contract events with marker
+      contractEvents.forEach((contractEvent) => {
+        const contractMessage = JSON.stringify({
+          ...contractEvent,
+          _contract: true,
+        });
+        client.send(contractMessage);
+      });
     }
   });
 }

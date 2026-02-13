@@ -9,7 +9,7 @@ import { DetailsCollapsible } from '../../shared';
 
 import ToolResultCard, { SuccessIcon, FileIcon, QuestionIcon, FileButton } from './ToolResultCard';
 
-import type { Project } from 'types/domain';
+import type { Project } from '../../../../shared/models';
 
 /** Tool message with result */
 interface ToolResultMessage {

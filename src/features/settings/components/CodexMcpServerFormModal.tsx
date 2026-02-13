@@ -4,12 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 
-import type { McpServer } from '../../../types/domain';
+import type { MCPServerSettings } from '../../../../shared/models';
 
 interface CodexMcpServerFormModalProps {
   codexMcpFormData?: any;
   codexMcpLoading?: boolean;
-  editingCodexMcpServer?: McpServer | null;
+  editingCodexMcpServer?: MCPServerSettings | null;
   handleCodexMcpSubmit?: (e: React.FormEvent) => void;
   resetCodexMcpForm?: () => void;
   setCodexMcpFormData?: React.Dispatch<React.SetStateAction<any>>;

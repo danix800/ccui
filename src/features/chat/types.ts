@@ -1,0 +1,114 @@
+/**
+ * Chat feature type definitions
+ * Provides typed interfaces for chat components and hooks
+ */
+
+import type {
+  Message,
+  Session,
+  Project,
+  ChatMessage,
+  ChatState,
+  PermissionRequest,
+  ToolInput,
+  ToolResult,
+  StreamingMessage,
+  StreamingThinking,
+} from '@shared/models';
+
+// Re-export domain types for convenience
+export type {
+  Message,
+  Session,
+  Project,
+  ChatMessage,
+  ChatState,
+  PermissionRequest,
+  ToolInput,
+  ToolResult,
+  StreamingMessage,
+  StreamingThinking,
+};
+
+// Token budget for AI sessions
+export interface TokenBudget {
+  inputTokens?: number;
+  outputTokens?: number;
+  totalTokens?: number;
+}
+
+// WebSocket message from server
+export interface WsMessage {
+  id?: string;
+  type: string;
+  sessionId?: string;
+  data?: {
+    message?: unknown;
+    type?: string;
+    subtype?: string;
+    session_id?: string;
+  } & Record<string, unknown>;
+  // Index signature for additional properties
+  [key: string]: unknown;
+}
+
+// Pending session waiting to be activated
+export interface PendingViewSession {
+  sessionId: string;
+  projectPath: string;
+}
+
+// File open handler parameters
+export interface FileOpenParams {
+  filePath: string;
+  diffInfo?: {
+    oldContent: string;
+    newContent: string;
+  };
+  imageList?: string[];
+}
+
+// Chat interface props types
+export interface ChatInterfaceProps {
+  messages: ChatMessage[];
+  selectedSession: Session | null;
+  selectedProject: Project | null;
+  onFileOpen: (params: FileOpenParams) => void;
+  onTaskClick?: (taskId: string) => void;
+  onPreviewImage?: (image: { data: string; mediaType: string }) => void;
+  externalMessageUpdate?: ChatMessage | null;
+  scrollContainerRef: React.RefObject<HTMLDivElement>;
+  isAtBottom: boolean;
+  streamingMessage: StreamingMessage | null;
+  streamingThinking: StreamingThinking | null;
+  pendingPermissionRequests: PermissionRequest[];
+  onGrantToolPermission: (requestId: string, grant: boolean) => void;
+}
+
+// Message handler dependencies
+export interface MessageHandlerDeps {
+  chatMessages: ChatMessage[];
+  setChatMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
+  setStreamingMessage: React.Dispatch<React.SetStateAction<StreamingMessage | null>>;
+  setStreamingThinking: React.Dispatch<React.SetStateAction<StreamingThinking | null>>;
+  setPendingPermissionRequests: React.Dispatch<React.SetStateAction<PermissionRequest[]>>;
+  setTokenBudget: ((budget: TokenBudget) => void) | null;
+  currentSessionId: string | null;
+  selectedSession: Session | null;
+  selectedProject: Project | null;
+  processingSessions: Set<string> | null;
+  setProcessingSessions: React.Dispatch<React.SetStateAction<Set<string>>> | null;
+  pendingViewSessionRef: React.MutableRefObject<PendingViewSession | null>;
+  setActiveView: React.Dispatch<React.SetStateAction<string | null>> | null;
+  onReplaceTemporarySession?: (oldId: string, newId: string) => void;
+  loadSessionMessages: (projectName: string, sessionId: string) => Promise<Message[]>;
+  loadCursorSessionMessages: (projectPath: string, sessionId: string) => Promise<Message[]>;
+  provider?: string;
+  updateSessions?: () => void;
+  isNearBottom: () => boolean;
+}
+
+// Safe JSON parse result
+export type SafeJsonResult<T = unknown> =
+  | { success: true; data: T }
+  | { success: false; error: Error };

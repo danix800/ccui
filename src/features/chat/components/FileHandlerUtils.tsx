@@ -1,6 +1,6 @@
 import { authenticatedFetch } from '../../../utils/api';
 
-import type { Project } from 'types/domain';
+import type { Project } from '../../../../shared/models';
 
 /**
  * Common file handling utilities for tool inputs

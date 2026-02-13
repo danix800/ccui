@@ -2,7 +2,8 @@
  * Message Handler Type Definitions
  *
  * This file defines TypeScript interfaces for WebSocket message handlers,
- * message types, and handler dependencies.
+ * message types, and handler dependencies. After Milestone 5 refactoring,
+ * most messages use the WsEvent contract, with only system messages handled separately.
  */
 
 import type { WebSocketMessage } from '../utils/websocket';
@@ -17,115 +18,32 @@ import type { WebSocketMessage } from '../utils/websocket';
 export interface BaseMessage extends WebSocketMessage {
   type: string;
   sessionId?: string;
-  data?: any;
+  data?: unknown;
   error?: string;
   timestamp?: number;
   _receivedAt?: number;
 }
 
 /**
- * Claude message types
- */
-export interface ClaudeMessage extends BaseMessage {
-  type:
-    | 'claude-response'
-    | 'claude-complete'
-    | 'claude-error'
-    | 'claude-permission-request'
-    | 'claude-permission-response';
-  data?: {
-    type?: string;
-    content?: string;
-    toolUse?: {
-      name: string;
-      id: string;
-      input: any;
-    };
-    toolResult?: {
-      toolUseId: string;
-      content: string;
-      isError?: boolean;
-    };
-    thinking?: {
-      content: string;
-    };
-    sessionId?: string;
-    aborted?: boolean;
-  };
-}
-
-/**
- * Cursor message types
- */
-export interface CursorMessage extends BaseMessage {
-  type:
-    | 'cursor-system'
-    | 'cursor-user'
-    | 'cursor-tool-use'
-    | 'cursor-error'
-    | 'cursor-result'
-    | 'cursor-output';
-  data?: {
-    type?: string;
-    subtype?: string;
-    session_id?: string;
-    result?: string | any;
-    is_error?: boolean;
-  };
-  tool?: string;
-  input?: string;
-  viewSessionId?: string;
-  isSystemInit?: boolean;
-}
-
-/**
- * Codex message types
- */
-export interface CodexMessage extends BaseMessage {
-  type: 'codex-response' | 'codex-complete' | 'codex-error';
-  actualSessionId?: string;
-  data?: {
-    type?: string;
-    itemType?: string;
-    status?: string;
-    message?: {
-      content: string;
-    };
-    command?: string;
-    output?: string;
-    exitCode?: number;
-    changes?: Array<{
-      kind: string;
-      path: string;
-    }>;
-    server?: string;
-    tool?: string;
-    arguments?: any;
-    result?: any;
-    error?: {
-      message: string;
-    };
-  };
-}
-
-/**
- * System message types
+ * System message types (not covered by WsEvent contract yet)
  */
 export interface SystemMessage extends BaseMessage {
-  type: 'user-message' | 'session-created' | 'token-budget' | 'projects_updated';
+  type: 'user-message' | 'session-created';
   content?: string;
   timestamp?: number;
   data?: {
     sessionId?: string;
     messageCount?: number;
-    [key: string]: any;
+    extra?: Record<string, unknown>;
   };
 }
 
 /**
- * Union type for all message types
+ * Union type for all message types handled by legacy routers
+ * Most messages now use WsEvent contract via contractEventHandler
+ * BaseMessage is included to handle general WsMessages from useMessageProcessor
  */
-export type WebSocketMessageType = ClaudeMessage | CursorMessage | CodexMessage | SystemMessage;
+export type WebSocketMessageType = SystemMessage | BaseMessage;
 
 // ============================================================================
 // Chat Message Types
@@ -144,6 +62,7 @@ export interface ChatMessage {
   toolName?: string;
   toolInput?: string;
   toolResult?: string | null;
+  toolId?: string;
   exitCode?: number;
 }
 
@@ -163,7 +82,7 @@ export interface PermissionRequest {
   id: string;
   sessionId?: string;
   toolName: string;
-  toolInput: any;
+  toolInput: unknown;
   timestamp: Date;
   status: 'pending' | 'approved' | 'denied';
 }
@@ -197,8 +116,10 @@ export interface MessageHandlerDeps {
   isLoading: boolean;
   autoReloadOnExternal: boolean;
   chatMessages: ChatMessage[];
-  selectedProject: any | null;
+  selectedProject: unknown | null;
   provider: 'claude' | 'cursor' | 'codex';
+  activeSessions?: Set<string>;
+  selectedSession?: unknown | null;
 
   // Refs
   pendingViewSessionRef: { current: { sessionId?: string } };
@@ -212,22 +133,30 @@ export interface MessageHandlerDeps {
   onSessionNotProcessing?: (sessionId: string) => void;
   onNavigateToSession?: (sessionId: string) => void;
   onReplaceTemporarySession?: (sessionId: string) => void;
-  onProjectsUpdated?: (data: any) => void;
+  onProjectsUpdated?: (data: unknown) => void;
+  setLoadingProgress?: (progress: unknown | null) => void;
+  setExternalMessageUpdate?: (updater: (prev: number) => number) => void;
+  updateProjectsFromWebSocket?: (
+    projects: unknown[],
+    selectedProject: unknown | null,
+    selectedSession: unknown | null,
+    activeSessions: Set<string>
+  ) => void;
 
   // Utility functions
   authenticatedFetch: (url: string, options?: RequestInit) => Promise<Response>;
   decodeHtmlEntities: (text: string) => string;
-  safeJsonParse: (text: string) => any;
+  safeJsonParse: (text: string) => unknown;
   loadSessionMessages: (
     projectName: string,
     sessionId: string,
     loadMore?: boolean,
     provider?: string
-  ) => Promise<any[]>;
+  ) => Promise<unknown[]>;
   loadCursorSessionMessages: (
     params: { projectPath: string; sessionId: string },
     silent?: boolean
-  ) => Promise<any[]>;
+  ) => Promise<unknown[]>;
 
   // Scroll functions
   autoScrollToBottom: boolean;

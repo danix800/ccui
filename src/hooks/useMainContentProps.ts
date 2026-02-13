@@ -22,7 +22,8 @@ interface MainContentPropsData {
   onSessionProcessing: (sessionId: string) => void;
   onSessionNotProcessing: (sessionId: string) => void;
   processingSessions: Set<string>;
-  onReplaceTemporarySession: (tempId: string, realId: string) => void;
+  // The actual function from useSessions takes just the real session ID
+  onReplaceTemporarySession: (realSessionId: string) => void;
   onNavigateToSession: (sessionId: string) => void;
   onShowSettings: () => void;
   autoExpandTools: boolean;
@@ -57,7 +58,8 @@ interface UseMainContentPropsParams {
   markSessionAsProcessing: (sessionId: string) => void;
   markSessionAsNotProcessing: (sessionId: string) => void;
   processingSessions: Set<string>;
-  replaceTemporarySession: (tempId: string, realId: string) => void;
+  // The actual function from useSessions takes just the real session ID
+  replaceTemporarySession: (realSessionId: string) => void;
   setShowSettings: (show: boolean) => void;
   autoExpandTools: boolean;
   showRawParameters: boolean;

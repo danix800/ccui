@@ -1,10 +1,10 @@
 import { Globe, FolderOpen } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import type { McpServer, Project } from '../../../types/domain';
+import type { MCPServerSettings, Project } from '../../../../shared/models';
 
 interface ScopeSelectorProps {
-  editingMcpServer?: McpServer | null;
+  editingMcpServer?: MCPServerSettings | null;
   onScopeChange?: (scope: string, projectPath: string) => void;
   projectPath?: string;
   projects?: Project[];
@@ -101,7 +101,7 @@ const ScopeSelector: React.FC<ScopeSelectorProps> = ({
               >
                 <option value="">{t('mcpForm.fields.selectProject')}...</option>
                 {(projects || []).map((project) => (
-                  <option key={project.name} value={(project.path ?? project.fullPath) as string}>
+                  <option key={project.name} value={project.path}>
                     {project.displayName || project.name}
                   </option>
                 ))}

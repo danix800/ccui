@@ -7,7 +7,7 @@ import React, { useState, useRef } from 'react';
 import OverwriteConfirmModal from '../../../components/OverwriteConfirmModal';
 import { useKeyboardShortcuts } from '../../../hooks/useKeyboardShortcuts';
 import { useMarkdownRenderer } from '../../../hooks/useMarkdownRenderer';
-import { cn } from '../../../lib/utils';
+import { cn } from '../../../utils/twUtils';
 import { usePRDEditor, usePRDFileOperations } from '../hooks/usePRDOperations';
 
 import GenerateTasksModal from './GenerateTasksModal';

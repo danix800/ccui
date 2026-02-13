@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { api } from '../../../utils/api';
 
-import type { Project, Session } from '../../../types/components';
+import type { ProjectViewModel as Project, Session } from '@shared/models';
 
 interface SessionStatus {
   status: string;
@@ -161,13 +161,16 @@ export const useSessions = (
       const provider = localStorage.getItem('selected-provider') || 'claude';
       if (provider === 'cursor') {
         // Cursor sessions have persistent IDs
-        sessionStorage.setItem('cursorSessionId', session.id);
+        const sessionId = session.id || session.session_id;
+        sessionStorage.setItem('cursorSessionId', sessionId);
       }
 
       // Only close sidebar on mobile if switching to a different project
       if (isMobile) {
-        const sessionProjectName = session.__projectName;
-        const currentProjectName = session.__currentProjectName;
+        // Use type assertion for internal properties that may be added by components
+        const sessionProjectName = (session as Session & { __projectName?: string }).__projectName;
+        const currentProjectName = (session as Session & { __currentProjectName?: string })
+          .__currentProjectName;
 
         // Close sidebar if clicking a session from a different project
         // Keep it open if clicking a session from the same project
@@ -176,7 +179,8 @@ export const useSessions = (
         }
       }
 
-      navigate(`/session/${session.id}`);
+      const sessionId = session.id || session.session_id;
+      navigate(`/session/${sessionId}`);
       return { isExternal: false, activeTab: newActiveTab };
     },
     [navigate]
@@ -202,7 +206,8 @@ export const useSessions = (
   const handleSessionDelete = useCallback(
     (sessionId: string, setProjects: React.Dispatch<React.SetStateAction<Project[]>>): void => {
       // If the deleted session was currently selected, clear it
-      if (selectedSession?.id === sessionId) {
+      const selectedId = selectedSession?.id || selectedSession?.session_id;
+      if (selectedId === sessionId) {
         setSelectedSession(null);
         navigate('/');
       }
@@ -211,7 +216,10 @@ export const useSessions = (
       setProjects((prevProjects) =>
         prevProjects.map((project) => ({
           ...project,
-          sessions: project.sessions?.filter((session) => session.id !== sessionId) || [],
+          sessions:
+            project.sessions?.filter(
+              (session) => (session.id || session.session_id) !== sessionId
+            ) || [],
           sessionMeta: project.sessionMeta
             ? {
                 ...project.sessionMeta,
@@ -386,16 +394,25 @@ export function useSessionStatusPolling({
           const data = await response.json();
           // Convert array to map by sessionId
           const statusMap: Record<string, SessionStatus> = {};
-          data.sessions.forEach((session: Session) => {
-            if (session.sessionId) {
-              statusMap[session.sessionId] = {
-                status: (session.status as string) || 'idle',
-                projectPath: session.projectPath || undefined,
-                lastActivity: (session.lastActivity as string) || undefined,
-                lastUserInput: (session.lastUserInput as string | null) || null,
-              };
+          data.sessions.forEach(
+            (
+              session: Session & {
+                sessionId?: string;
+                status?: unknown;
+                lastActivity?: unknown;
+                lastUserInput?: unknown;
+              }
+            ) => {
+              if (session.sessionId) {
+                statusMap[session.sessionId] = {
+                  status: (session.status as string) || 'idle',
+                  projectPath: session.projectPath || undefined,
+                  lastActivity: (session.lastActivity as string) || undefined,
+                  lastUserInput: (session.lastUserInput as string | null) || null,
+                };
+              }
             }
-          });
+          );
           // Only update state if the data has actually changed
           setSessionStatuses((prev) => {
             // Quick check: if session count differs, definitely changed

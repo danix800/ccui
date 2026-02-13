@@ -1,5 +1,6 @@
 import express from 'express';
 
+import { toAPIKeyViewModel } from '../../shared/models/core/settings.js';
 import { apiKeysDb, credentialsDb } from '../database/db.js';
 
 import type { Request, Response } from 'express';
@@ -21,11 +22,8 @@ router.get('/api-keys', async (req: Request, res: Response): Promise<void> => {
   try {
     const user = (req as Request & { user: UserInfo }).user;
     const apiKeys = apiKeysDb.getApiKeys(user.id);
-    // Don't send the full API key in the list for security
-    const sanitizedKeys = apiKeys.map((key) => ({
-      ...key,
-      api_key: key.api_key.substring(0, 10) + '...',
-    }));
+    // Use view model for sanitized response
+    const sanitizedKeys = apiKeys.map(toAPIKeyViewModel);
     res.json({ apiKeys: sanitizedKeys });
   } catch (error) {
     console.error('Error fetching API keys:', error);
@@ -108,7 +106,7 @@ router.get('/credentials', async (req: Request, res: Response): Promise<void> =>
     const user = (req as Request & { user: UserInfo }).user;
     const { type } = req.query as { type?: string };
     const credentials = credentialsDb.getCredentials(user.id, type || null);
-    // Don't send the actual credential values for security
+    // Credentials are already sanitized by the view model
     res.json({ credentials });
   } catch (error) {
     console.error('Error fetching credentials:', error);

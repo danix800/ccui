@@ -1,10 +1,11 @@
 /**
  * Component Prop Type Definitions
  *
- * This file contains TypeScript interfaces for all React components in the application.
+ * This file contains TypeScript interfaces for React components in the application.
  * Use these types to ensure consistency and type safety across components.
  *
  * Organization:
+ * - Re-exports from shared/models for convenience
  * - Modal Components
  * - UI Components
  * - Layout Components
@@ -13,6 +14,97 @@
  * - Task Components
  * - Utility Components
  */
+
+// ============================================================================
+// RE-EXPORTS FROM SHARED MODELS
+// ============================================================================
+// These types are shared between frontend and backend.
+// Import them from shared/models and re-export for convenience.
+
+import type {
+  Project as SharedProject,
+  Session as SharedSession,
+  User as SharedUser,
+} from '../../shared/models';
+
+// Re-export with UI-specific extensions
+export interface Project extends SharedProject {
+  // UI-specific fields
+  isFavorite?: boolean;
+  isStarred?: boolean;
+  isVirtual?: boolean;
+  sessions?: Session[];
+  cursorSessions?: Session[];
+  codexSessions?: Session[];
+  tasksEnabled?: boolean;
+  sessionMeta?: {
+    hasMore: boolean;
+    totalCount: number;
+    lastFetched?: string;
+  };
+  taskmaster?: {
+    hasTaskmaster: boolean;
+    isConfigured: boolean;
+  };
+  // Legacy fields
+  fullPath?: string;
+  source?: string;
+  // Index signature for compatibility
+  [key: string]: unknown;
+}
+
+export interface Session extends SharedSession {
+  // UI-specific fields
+  __provider?: 'claude' | 'cursor' | 'codex';
+  __projectName?: string;
+  __currentProjectName?: string;
+  messageCount?: number;
+  // Aliases for backward compatibility
+  createdAt?: string;
+  lastActivity?: string;
+  summary?: string;
+  name?: string;
+  title?: string;
+  // Index signature for compatibility
+  [key: string]: unknown;
+}
+
+// Re-export User directly (no additional fields needed for now)
+export type User = SharedUser;
+
+// UI-specific Message type (different from domain Message)
+export interface Message {
+  id?: string;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  timestamp?: string;
+  sessionId?: string;
+  toolCalls?: unknown[];
+  // UI-specific fields
+  type?: string;
+  isToolUse?: boolean;
+  [key: string]: unknown;
+}
+
+/**
+ * Task data type with status and metadata
+ * This is a UI-specific type for TaskMaster tasks
+ */
+export interface Task {
+  id: number;
+  title: string;
+  description?: string;
+  status: 'todo' | 'in-progress' | 'review' | 'done' | 'deferred' | 'cancelled';
+  priority: 'high' | 'medium' | 'low';
+  parentId?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  // Additional task fields
+  details?: string;
+  testStrategy?: string;
+  subtasks?: Task[];
+  dependencies?: number[];
+}
 
 /**
  * ============================================================================
@@ -42,7 +134,7 @@ export interface LoginModalProps {
   project: {
     name: string;
     path: string;
-    [key: string]: any;
+    [key: string]: unknown;
   };
   onComplete?: (exitCode: number) => void;
   customCommand?: string;
@@ -272,9 +364,9 @@ export interface SessionItemProps {
     provider: string
   ) => void;
   handleTouchClick: (callback: () => void) => (e: React.TouchEvent) => void;
-  formatTimeAgo: (timestamp: string, currentTime: Date | number, t: any) => string;
+  formatTimeAgo: (timestamp: string, currentTime: Date | number, t: unknown) => string;
   onProjectSelect: (project: Project) => void;
-  t: any;
+  t: unknown;
   editingSession: string | null;
   editingSessionName: string;
   onEditingSessionNameChange: (name: string) => void;
@@ -387,76 +479,24 @@ export type LoginFormProps = Record<string, never>;
 
 /**
  * ============================================================================
- * DATA TYPES
- * ============================================================================
- */
-
-/**
- * Project data type
- */
-export interface Project {
-  name: string;
-  displayName?: string;
-  path: string;
-  isFavorite?: boolean;
-  isStarred?: boolean;
-  sessions?: Session[];
-  cursorSessions?: Session[];
-  codexSessions?: Session[];
-  tasksEnabled?: boolean;
-  sessionMeta?: {
-    hasMore: boolean;
-    totalCount: number;
-    lastFetched?: string;
-  };
-  taskmaster?: {
-    hasTaskmaster: boolean;
-    isConfigured: boolean;
-  };
-}
-
-/**
- * Session data type
- */
-export interface Session {
-  id: string;
-  name?: string;
-  title?: string;
-  summary?: string;
-  __provider?: 'claude' | 'cursor' | 'codex';
-  __projectName?: string;
-  createdAt?: string;
-  lastActivity?: string;
-  messageCount?: number;
-  status?: 'running' | 'waiting_input' | 'idle';
-  [key: string]: any;
-}
-
-/**
- * Task data type with status and metadata
- */
-export interface Task {
-  id: number;
-  title: string;
-  description?: string;
-  status: 'todo' | 'in-progress' | 'review' | 'done' | 'deferred' | 'cancelled';
-  priority: 'high' | 'medium' | 'low';
-  parentId?: number;
-  createdAt?: string;
-  updatedAt?: string;
-  [key: string]: any;
-}
-
-/**
- * ============================================================================
  * STATUS & CONFIGURATION TYPES
  * ============================================================================
  */
 
 /**
- * Session status types
+ * Session status types (combined from domain and UI contexts)
  */
-export type SessionStatus = 'running' | 'waiting_input' | 'idle' | 'completed' | 'error';
+export type SessionStatus =
+  | 'running'
+  | 'waiting_input'
+  | 'idle'
+  | 'pending'
+  | 'active'
+  | 'paused'
+  | 'completed'
+  | 'failed'
+  | 'cancelled'
+  | 'error';
 
 /**
  * Task status types
@@ -487,29 +527,3 @@ export type ButtonVariant = 'default' | 'destructive' | 'outline' | 'secondary' 
  * Button sizes
  */
 export type ButtonSize = 'default' | 'sm' | 'lg' | 'icon';
-
-/**
- * Message data type for chat messages
- */
-export interface Message {
-  id?: string;
-  role: 'user' | 'assistant' | 'system';
-  content: string;
-  timestamp?: string;
-  sessionId?: string;
-  toolCalls?: any[];
-  [key: string]: any;
-}
-
-/**
- * User data type for authentication
- */
-export interface User {
-  id?: string;
-  username?: string;
-  email?: string;
-  name?: string;
-  role?: string;
-  createdAt?: string;
-  [key: string]: any;
-}

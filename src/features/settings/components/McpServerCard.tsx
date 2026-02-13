@@ -5,20 +5,26 @@ import { useTranslation } from 'react-i18next';
 import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 
-interface ServerConfig {
-  command?: string;
-  url?: string;
-  args?: string[];
-  env?: Record<string, string>;
-}
-
+// McpServer interface for this component
 interface McpServer {
   id?: string | number;
   name: string;
   type?: string;
   scope?: string;
-  config?: ServerConfig;
+  config?: {
+    command?: string;
+    url?: string;
+    args?: string[];
+    env?: Record<string, string>;
+  };
   [key: string]: unknown;
+}
+
+interface ServerConfig {
+  command?: string;
+  url?: string;
+  args?: string[];
+  env?: Record<string, string>;
 }
 
 interface Tool {

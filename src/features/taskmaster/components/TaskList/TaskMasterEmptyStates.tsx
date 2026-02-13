@@ -2,8 +2,8 @@ import { Settings, Terminal, FileText, Plus } from 'lucide-react';
 import React from 'react';
 
 import Shell from '../../../../components/Shell';
-import { cn } from '../../../../lib/utils';
 import { api } from '../../../../utils/api';
+import { cn } from '../../../../utils/twUtils';
 
 import type { PRDFile } from '../../types';
 import type { Project } from '@/types/components';

@@ -4,8 +4,8 @@ import SubtaskList from '../../../components/task/SubtaskList';
 import TaskContent from '../../../components/task/TaskContent';
 import TaskHeader from '../../../components/task/TaskHeader';
 import TaskMetadata from '../../../components/task/TaskMetadata';
-import { cn } from '../../../lib/utils';
 import { api } from '../../../utils/api';
+import { cn } from '../../../utils/twUtils';
 import { useTaskMaster } from '../contexts/TaskMasterContext';
 
 import type { TaskMasterTaskStatus } from '../types';

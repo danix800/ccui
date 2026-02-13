@@ -5,18 +5,8 @@ import { useDraggable, useResizable } from '../hooks/useDraggable';
 
 import StandaloneShell from './StandaloneShell';
 
+import type { Project, Session } from '../types/components';
 import type { CSSProperties } from 'react';
-
-interface Project {
-  name: string;
-  displayName?: string;
-  path: string;
-}
-
-interface Session {
-  id: string;
-  name?: string;
-}
 
 interface Position {
   x: number;

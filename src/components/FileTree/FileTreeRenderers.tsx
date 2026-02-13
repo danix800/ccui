@@ -1,8 +1,8 @@
 import { Folder, FolderOpen, File, FileText, FileCode } from 'lucide-react';
 import React from 'react';
 
-import { cn } from '../../lib/utils';
 import { isImageFile, formatFileSize, formatRelativeTime } from '../../utils/fileUtils';
+import { cn } from '../../utils/twUtils';
 import { Button } from '../ui/button';
 
 import type { Project } from '../../types/components';

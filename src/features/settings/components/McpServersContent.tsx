@@ -1,6 +1,6 @@
 import McpServerList from './McpServerList';
 
-import type { McpServer } from '../../../types/domain';
+import type { MCPServerSettings } from '../../../../shared/models';
 
 interface TestResult {
   success?: boolean;
@@ -20,9 +20,9 @@ interface ServerTool {
 
 export interface McpServersContentProps {
   agent?: string;
-  servers?: McpServer[];
+  servers?: MCPServerSettings[];
   onAdd?: () => void;
-  onEdit?: (server: McpServer) => void;
+  onEdit?: (server: MCPServerSettings) => void;
   onDelete?: (serverId: string | number | undefined, scope?: string) => void;
   onTest?: (serverId: string | number, scope: string) => void;
   onDiscoverTools?: (serverId: string | number, scope: string) => void;

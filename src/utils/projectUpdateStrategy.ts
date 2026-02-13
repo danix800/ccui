@@ -3,25 +3,7 @@
  * Helps protect active chat sessions from interference during WebSocket updates
  */
 
-/**
- * Project interface for update strategy
- */
-export interface Project {
-  name: string;
-  sessions?: Session[];
-  [key: string]: any;
-}
-
-/**
- * Session interface for update strategy
- */
-export interface Session {
-  id: string;
-  title?: string;
-  created_at?: string;
-  updated_at?: string;
-  [key: string]: any;
-}
+import type { ProjectViewModel, Session as DomainSession } from '../../shared/models';
 
 /**
  * Update decision interface
@@ -35,8 +17,8 @@ export interface UpdateDecision {
  * Update strategy configuration
  */
 export interface UpdateStrategyOptions {
-  selectedProject: Project | null;
-  selectedSession: Session | null;
+  selectedProject: ProjectViewModel | null;
+  selectedSession: DomainSession | null;
   activeSessions: Set<string>;
 }
 
@@ -44,9 +26,12 @@ export interface UpdateStrategyOptions {
  * Update strategy methods
  */
 export interface UpdateStrategyMethods {
-  shouldAllowUpdate: (currentProjects: Project[], updatedProjects: Project[]) => UpdateDecision;
+  shouldAllowUpdate: (
+    currentProjects: ProjectViewModel[],
+    updatedProjects: ProjectViewModel[]
+  ) => UpdateDecision;
   hasActiveSession: () => boolean;
-  isAdditive: (currentProjects: Project[], updatedProjects: Project[]) => boolean;
+  isAdditive: (currentProjects: ProjectViewModel[], updatedProjects: ProjectViewModel[]) => boolean;
 }
 
 /**
@@ -60,10 +45,10 @@ export interface UpdateStrategyMethods {
  * @returns True if update is purely additive, false if it modifies existing items
  */
 export const isUpdateAdditive = (
-  currentProjects: Project[] | undefined | null,
-  updatedProjects: Project[] | undefined | null,
-  selectedProject: Project | null,
-  selectedSession: Session | null
+  currentProjects: ProjectViewModel[] | undefined | null,
+  updatedProjects: ProjectViewModel[] | undefined | null,
+  selectedProject: ProjectViewModel | null,
+  selectedSession: DomainSession | null
 ): boolean => {
   if (!selectedProject || !selectedSession) {
     // No active session to protect, allow all updates
@@ -81,10 +66,10 @@ export const isUpdateAdditive = (
 
   // Find the selected session in both current and updated project data
   const currentSelectedSession = currentSelectedProject.sessions?.find(
-    (s) => s.id === selectedSession.id
+    (s) => s.session_id === selectedSession.session_id
   );
   const updatedSelectedSession = updatedSelectedProject.sessions?.find(
-    (s) => s.id === selectedSession.id
+    (s) => s.session_id === selectedSession.session_id
   );
 
   if (!currentSelectedSession || !updatedSelectedSession) {
@@ -95,8 +80,7 @@ export const isUpdateAdditive = (
   // Check if the selected session's content has changed (modification vs addition)
   // Compare key fields that would affect the loaded chat interface
   const sessionUnchanged =
-    currentSelectedSession.id === updatedSelectedSession.id &&
-    currentSelectedSession.title === updatedSelectedSession.title &&
+    currentSelectedSession.session_id === updatedSelectedSession.session_id &&
     currentSelectedSession.created_at === updatedSelectedSession.created_at &&
     currentSelectedSession.updated_at === updatedSelectedSession.updated_at;
 
@@ -112,14 +96,14 @@ export const isUpdateAdditive = (
  * @returns True if there's an active session
  */
 export const hasActiveSession = (
-  selectedSession: Session | null,
+  selectedSession: DomainSession | null,
   activeSessions: Set<string>
 ): boolean => {
   // Check for two types of active sessions:
-  // 1. Existing sessions: selectedSession.id exists in activeSessions
+  // 1. Existing sessions: selectedSession.session_id exists in activeSessions
   // 2. New sessions: temporary "new-session-*" identifiers in activeSessions (before real session ID is received)
   return (
-    (selectedSession && activeSessions.has(selectedSession.id)) ||
+    (selectedSession && activeSessions.has(selectedSession.session_id)) ||
     (activeSessions.size > 0 &&
       Array.from(activeSessions).some((id) => id.startsWith('new-session-')))
   );
@@ -142,7 +126,10 @@ export const createUpdateStrategy = ({
      * @param updatedProjects - Updated projects from WebSocket
      * @returns Update decision
      */
-    shouldAllowUpdate: (currentProjects: Project[], updatedProjects: Project[]): UpdateDecision => {
+    shouldAllowUpdate: (
+      currentProjects: ProjectViewModel[],
+      updatedProjects: ProjectViewModel[]
+    ): UpdateDecision => {
       const hasActive = hasActiveSession(selectedSession, activeSessions);
 
       if (!hasActive) {
@@ -178,7 +165,10 @@ export const createUpdateStrategy = ({
      * @param updatedProjects - Updated projects from WebSocket
      * @returns True if update is additive
      */
-    isAdditive: (currentProjects: Project[], updatedProjects: Project[]): boolean =>
+    isAdditive: (
+      currentProjects: ProjectViewModel[],
+      updatedProjects: ProjectViewModel[]
+    ): boolean =>
       isUpdateAdditive(currentProjects, updatedProjects, selectedProject, selectedSession),
   };
 };

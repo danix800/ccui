@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 
-import type { Project, Session } from '../types/domain';
+import type { Project, Session } from '../../shared/models';
 
 /**
  * Panel data structure

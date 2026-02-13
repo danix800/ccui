@@ -1,18 +1,10 @@
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-interface Project {
-  name: string;
-  path: string;
-  [key: string]: any;
-}
+import type { ProjectViewModel, Session } from '@shared/models';
 
-interface Session {
-  id: string;
-  name?: string;
-  projectPath?: string;
-  [key: string]: any;
-}
+// Alias for backward compatibility - components expect 'id' field
+type Project = ProjectViewModel;
 
 interface SessionSelectResult {
   isExternal?: boolean;
@@ -42,7 +34,7 @@ interface UseSessionHandlersProps {
     isMobile: boolean,
     setSidebarOpen: (open: boolean) => void
   ) => void;
-  handleSessionDelete: (sessionId: string, callback: (setter: any) => void) => void;
+  handleSessionDelete: (sessionId: string, callback: (setter: unknown) => void) => void;
 }
 
 interface UseSessionHandlersReturn {
@@ -142,7 +134,7 @@ export function useSessionHandlers({
 
   const handleSessionDeleteWrapper = useCallback(
     (sessionId: string) => {
-      handleSessionDelete(sessionId, (_setter: any) => {
+      handleSessionDelete(sessionId, (_setter: unknown) => {
         // The hook doesn't need the setter - it uses the projects from the hook
       });
     },

@@ -8,7 +8,7 @@ import CursorLogo from '../../../components/CursorLogo';
 import NextTaskBanner from '../../taskmaster/components/NextTaskBanner';
 import { useTasksSettings } from '../../taskmaster/contexts/TasksSettingsContext';
 
-import type { Session } from '../../../../types';
+import type { Session } from '../../../../shared/models';
 
 interface EmptyStateViewProps {
   selectedSession: Session | null;

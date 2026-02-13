@@ -5,7 +5,7 @@ import AgentListItem from './AgentListItem';
 import McpServersContent from './McpServersContent';
 import PermissionsContent from './PermissionsContent';
 
-import type { McpServer } from '../../../types/domain';
+import type { MCPServerSettings } from '../../../../shared/models';
 
 interface AuthStatus {
   authenticated: boolean;
@@ -16,7 +16,7 @@ interface AuthStatus {
 
 interface AgentsTabProps {
   // MCP Server props
-  mcpServers?: McpServer[];
+  mcpServers?: MCPServerSettings[];
   // Permissions props for Claude
   skipPermissions?: boolean;
   // Permissions props for Codex
@@ -26,11 +26,11 @@ interface AgentsTabProps {
   allowedTools?: string[];
   claudeAuthStatus?: AuthStatus;
   codexAuthStatus?: AuthStatus;
-  codexMcpServers?: McpServer[];
+  codexMcpServers?: MCPServerSettings[];
   cursorAllowedCommands?: string[];
   cursorAuthStatus?: AuthStatus;
   cursorDisallowedCommands?: string[];
-  cursorMcpServers?: McpServer[];
+  cursorMcpServers?: MCPServerSettings[];
   disallowedTools?: string[];
   handleClaudeLogin?: () => void;
   handleCodexLogin?: () => void;
@@ -46,8 +46,8 @@ interface AgentsTabProps {
   newCursorCommand?: string;
   newCursorDisallowedCommand?: string;
   newDisallowedTool?: string;
-  openCodexMcpForm?: (server?: McpServer) => void;
-  openMcpForm?: (server?: McpServer) => void;
+  openCodexMcpForm?: (server?: MCPServerSettings) => void;
+  openMcpForm?: (server?: MCPServerSettings) => void;
   selectedAgent?: string;
   selectedCategory?: string;
   setAllowedTools?: (tools: string[]) => void;
@@ -278,7 +278,7 @@ const AgentsTab: React.FC<AgentsTabProps> = ({
               agent="claude"
               servers={mcpServers}
               onAdd={() => openMcpForm?.()}
-              onEdit={(server: McpServer) => openMcpForm?.(server)}
+              onEdit={(server: MCPServerSettings) => openMcpForm?.(server)}
               onDelete={(serverId: string | number | undefined, scope?: string) =>
                 serverId !== undefined && handleMcpDelete?.(serverId, scope ?? '')
               }
@@ -325,7 +325,7 @@ const AgentsTab: React.FC<AgentsTabProps> = ({
               agent="codex"
               servers={codexMcpServers}
               onAdd={() => openCodexMcpForm?.()}
-              onEdit={(server: McpServer) => openCodexMcpForm?.(server)}
+              onEdit={(server: MCPServerSettings) => openCodexMcpForm?.(server)}
               onDelete={(serverId: string | number | undefined) =>
                 serverId !== undefined && handleCodexMcpDelete?.(String(serverId))
               }

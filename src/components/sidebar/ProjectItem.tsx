@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { cn } from '../../lib/utils';
+import { cn } from '../../utils/twUtils';
 
 import DesktopProjectHeader from './components/DesktopProjectHeader';
 import MobileProjectHeader from './components/MobileProjectHeader';

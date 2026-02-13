@@ -168,7 +168,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
           <ErrorBoundary showDetails={true}>
             <ChatInterface
               selectedProject={selectedProject as any}
-              selectedSession={selectedSession}
+              selectedSession={selectedSession as any}
               ws={ws}
               sendMessage={sendMessage}
               messages={messages}

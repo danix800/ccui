@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import ThinkingModeSelector from '../../../components/ThinkingModeSelector';
 import TokenUsagePie from '../../../components/TokenUsagePie';
 
-import type { Session } from '../../../types/domain';
+import type { Session } from '../../../../shared/models';
 
 /** Provider type */
 type Provider = 'claude' | 'cursor' | 'codex';

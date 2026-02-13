@@ -1,17 +1,10 @@
 import crypto from 'crypto';
 
+import { toAPIKeyFromDB } from '../../shared/models/core/settings.js';
+
 import { db } from './connection.js';
 
-// API Key record interface
-interface ApiKey {
-  id: number;
-  user_id: number;
-  key_name: string;
-  api_key: string;
-  created_at: string;
-  last_used?: string;
-  is_active: number;
-}
+import type { APIKeyDatabaseRow, APIKey } from '../../shared/models/core/settings.js';
 
 // Run result from better-sqlite3
 interface RunResult {
@@ -49,13 +42,13 @@ const apiKeysDb = {
   },
 
   // Get all API keys for a user
-  getApiKeys: (userId: number): Omit<ApiKey, 'user_id'>[] => {
+  getApiKeys: (userId: number): APIKey[] => {
     const rows = db
       .prepare(
-        'SELECT id, key_name, api_key, created_at, last_used, is_active FROM api_keys WHERE user_id = ? ORDER BY created_at DESC'
+        'SELECT id, user_id, key_name, api_key, created_at, last_used, is_active FROM api_keys WHERE user_id = ? ORDER BY created_at DESC'
       )
-      .all(userId) as Omit<ApiKey, 'user_id'>[];
-    return rows;
+      .all(userId) as APIKeyDatabaseRow[];
+    return rows.map(toAPIKeyFromDB);
   },
 
   // Validate API key and get user
@@ -97,4 +90,4 @@ const apiKeysDb = {
 };
 
 export { apiKeysDb };
-export type { ApiKey, ApiKeyValidationResult, CreateApiKeyResult };
+export type { ApiKeyValidationResult, CreateApiKeyResult };

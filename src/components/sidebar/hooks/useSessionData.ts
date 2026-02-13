@@ -50,10 +50,11 @@ export const useSessionData = (
     const sessions = getAllSessions(project.name);
     return sessions
       .map((s) => {
+        const sessionId = s.session_id ?? s.id ?? '';
         if (Array.isArray(activeSessions)) {
-          return activeSessions.includes(s.id) ? { status: 'running' } : null;
+          return activeSessions.includes(sessionId) ? { status: 'running' } : null;
         }
-        return activeSessions ? activeSessions[s.id] : null;
+        return activeSessions && sessionId ? activeSessions[sessionId] : null;
       })
       .filter((s): s is ActiveSession => s != null && s.status != null && s.status !== 'idle');
   }, [project.name, getAllSessions, activeSessions]);
@@ -99,12 +100,13 @@ export const useSessionData = (
     const sessionTime = getSessionTime();
     const messageCount = session.messageCount || 0;
 
+    const sessionId = session.session_id ?? session.id ?? '';
     const activeSessionInfo = Array.isArray(activeSessions)
-      ? activeSessions.includes(session.id)
+      ? activeSessions.includes(sessionId)
         ? { status: 'running' }
         : null
-      : activeSessions
-        ? activeSessions[session.id]
+      : activeSessions && sessionId
+        ? activeSessions[sessionId]
         : null;
     const sessionStatus = activeSessionInfo?.status;
     const hasActiveStatus = Boolean(sessionStatus && sessionStatus !== 'idle');

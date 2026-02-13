@@ -3,30 +3,18 @@
  * Filters out AI Master projects from other worktrees, keeping only the current server's AI Master
  */
 
-const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
+import type { ProjectViewModel } from '../../shared/models';
 
-/**
- * Project interface
- */
-export interface Project {
-  name: string;
-  displayName?: string;
-  fullPath?: string;
-  path?: string;
-  sessions?: any[];
-  sessionMeta?: { hasMore: boolean };
-  isVirtual?: boolean;
-  [key: string]: any;
-}
+const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
 
 /**
  * Project filter methods
  */
 export interface ProjectFilterMethods {
-  filterAIMasterProjects: (projectsList: Project[]) => Project[];
-  isAIMasterProject: (project: Project) => boolean;
-  hasCurrentAIMaster: (projectsList: Project[]) => boolean;
-  createVirtualAIMaster: () => Project | null;
+  filterAIMasterProjects: (projectsList: ProjectViewModel[]) => ProjectViewModel[];
+  isAIMasterProject: (project: ProjectViewModel) => boolean;
+  hasCurrentAIMaster: (projectsList: ProjectViewModel[]) => boolean;
+  createVirtualAIMaster: () => ProjectViewModel | null;
 }
 
 /**
@@ -41,7 +29,7 @@ export const createProjectFilter = (currentAIMasterPath: string | null): Project
    * @param projectsList - List of projects to filter
    * @returns Filtered projects list
    */
-  const filterAIMasterProjects = (projectsList: Project[]): Project[] => {
+  const filterAIMasterProjects = (projectsList: ProjectViewModel[]): ProjectViewModel[] => {
     return projectsList.filter((p) => {
       const projectPath = p.path || p.fullPath || '';
       if (projectPath.includes(AI_MASTER_PATH_MARKER)) {
@@ -57,7 +45,7 @@ export const createProjectFilter = (currentAIMasterPath: string | null): Project
    * @param project - Project to check
    * @returns True if project is AI Master
    */
-  const isAIMasterProject = (project: Project): boolean => {
+  const isAIMasterProject = (project: ProjectViewModel): boolean => {
     const projectPath = project.path || project.fullPath || '';
     return projectPath.includes(AI_MASTER_PATH_MARKER);
   };
@@ -67,7 +55,7 @@ export const createProjectFilter = (currentAIMasterPath: string | null): Project
    * @param projectsList - List of projects to check
    * @returns True if current AI Master exists
    */
-  const hasCurrentAIMaster = (projectsList: Project[]): boolean => {
+  const hasCurrentAIMaster = (projectsList: ProjectViewModel[]): boolean => {
     if (!currentAIMasterPath) return false;
 
     return projectsList.some((p) => {
@@ -80,16 +68,19 @@ export const createProjectFilter = (currentAIMasterPath: string | null): Project
    * Create a virtual AI Master project entry
    * @returns Virtual AI Master project
    */
-  const createVirtualAIMaster = (): Project | null => {
+  const createVirtualAIMaster = (): ProjectViewModel | null => {
     if (!currentAIMasterPath) return null;
 
     return {
+      id: currentAIMasterPath.replace(/\//g, '-').replace(/^-/, ''),
       name: currentAIMasterPath.replace(/\//g, '-').replace(/^-/, ''),
       displayName: 'AI Master',
       fullPath: currentAIMasterPath,
       path: currentAIMasterPath,
+      type: 'local',
+      created_at: new Date().toISOString(),
       sessions: [],
-      sessionMeta: { hasMore: false },
+      sessionMeta: { hasMore: false, totalCount: 0 },
       isVirtual: true, // Mark as virtual until first real session
     };
   };
@@ -109,9 +100,9 @@ export const createProjectFilter = (currentAIMasterPath: string | null): Project
  * @returns Filtered projects list
  */
 export const filterAIMasterProjects = (
-  projectsList: Project[],
+  projectsList: ProjectViewModel[],
   currentAIMasterPath: string | null
-): Project[] => {
+): ProjectViewModel[] => {
   const filter = createProjectFilter(currentAIMasterPath);
   return filter.filterAIMasterProjects(projectsList);
 };

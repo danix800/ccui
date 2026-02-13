@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import React from 'react';
 
-import { cn } from '../../../lib/utils';
+import { cn } from '../../../utils/twUtils';
 import SessionStatusIndicator from '../../SessionStatusIndicator';
 import { Button } from '../../ui/button';
 

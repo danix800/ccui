@@ -59,6 +59,7 @@ import VersionUpdateNotification from './sidebar/VersionUpdateNotification';
 // Utility functions
 
 import type { Project, Session, LoadingProgress } from '../types/components';
+import type { ProjectViewModel, Session as DomainSession } from '@shared/models';
 
 const Sidebar: React.FC<SidebarProps> = ({
   projects,
@@ -94,10 +95,11 @@ const Sidebar: React.FC<SidebarProps> = ({
   const sidebarState = useSidebarState();
   const { starredProjects, isProjectStarred, toggleStarProject } = useStarredProjects();
 
-  // Project management
+  // Project management - cast types to shared models for compatibility
   const projectManagement = useProjectManagement({
-    selectedProject: selectedProject ?? null,
-    selectedSession: selectedSession ?? null,
+    projects: (projects || []) as ProjectViewModel[],
+    selectedProject: selectedProject as ProjectViewModel | null,
+    selectedSession: selectedSession as DomainSession | null,
     expandedProjects: sidebarState.expandedProjects,
     setExpandedProjects: sidebarState.setExpandedProjects,
     editingProject: sidebarState.editingProject,
@@ -123,7 +125,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     setEditingSessionName: sidebarState.setEditingSessionName,
     loadingSessions: loadingSessions,
     setLoadingSessions: () => {}, // No-op since it's controlled externally
-    additionalSessions: additionalSessions,
+    additionalSessions: additionalSessions as Record<string, DomainSession[]>,
     setAdditionalSessions: () => {}, // No-op since it's controlled externally
     activeSessions: activeSessions || {},
     setActiveSessions: () => {}, // No-op since it's controlled externally
@@ -149,7 +151,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     setDeleteAllSessionsConfirmation: sidebarState.setDeleteAllSessionsConfirmation,
     deletingProjects: sidebarState.deletingProjects,
     setDeletingProjects: sidebarState.setDeletingProjects,
-    onProjectDelete,
+    onProjectDelete: onProjectDelete as any, // Cast to avoid contravariance issues
     onSessionDelete: async (sessionId: string) => {
       if (onSessionDelete) {
         onSessionDelete(sessionId);
@@ -285,7 +287,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           onProjectSelect={handleProjectSelect}
           onSessionClick={(session: Session, projectName: string) =>
             sessionManagement.handleSessionClick(
-              session,
+              session as DomainSession,
               projectName,
               onSessionSelect || (() => {})
             )
@@ -296,7 +298,11 @@ const Sidebar: React.FC<SidebarProps> = ({
           onToggleStarProject={toggleStarProject}
           onDeleteProject={(_projectName: string) => {
             const project = projects?.find((p) => p.name === _projectName);
-            if (project) projectManagement.deleteProject(project, getAllSessionsForProject as any);
+            if (project)
+              projectManagement.deleteProject(
+                project as ProjectViewModel,
+                getAllSessionsForProject as any
+              );
           }}
           onStartEditing={projectManagement.startEditing as any}
           onContextMenu={contextMenuHandlers.handleContextMenu as any}

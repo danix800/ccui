@@ -6,7 +6,7 @@ import remarkMath from 'remark-math';
 
 import { markdownComponents } from '../../../utils/markdownComponents.jsx';
 
-import type { Message } from '../../../types/domain';
+import type { Message } from '../../../types/components';
 
 interface ThinkingMessageProps {
   message?: Message;

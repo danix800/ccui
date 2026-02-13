@@ -1,7 +1,7 @@
 import { X, Edit, Save, Copy, CheckCircle, Circle, AlertCircle, Pause, Clock } from 'lucide-react';
 import React from 'react';
 
-import { cn } from '../../lib/utils';
+import { cn } from '../../utils/twUtils';
 
 import type { Task } from '../../types/components';
 

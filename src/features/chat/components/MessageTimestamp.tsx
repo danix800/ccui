@@ -1,6 +1,6 @@
 import React from 'react';
 
-import type { Message } from '../../../types/domain';
+import type { Message } from '../../../types/components';
 
 interface MessageTimestampProps {
   CopyButton?: any;

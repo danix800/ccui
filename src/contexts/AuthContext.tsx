@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 
 import { api } from '../utils/api';
 
-import type { User } from '../../types';
+import type { User } from '../../shared/models';
 import type { ReactNode } from 'react';
 
 // Auth context value type

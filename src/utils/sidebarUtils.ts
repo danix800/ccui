@@ -21,9 +21,11 @@ export interface SidebarProject {
 
 /**
  * Session interface for sidebar utilities
+ * id is optional - use session_id as the primary identifier
  */
 export interface SidebarSession {
-  id: string;
+  id?: string;
+  session_id?: string;
   lastActivity?: string;
   createdAt?: string;
   __provider?: 'claude' | 'cursor' | 'codex';

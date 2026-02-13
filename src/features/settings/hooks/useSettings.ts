@@ -2,24 +2,17 @@ import { useState, useCallback, useEffect } from 'react';
 
 import useLocalStorage from '../../../hooks/useLocalStorage';
 
-interface ClaudeSettings {
-  allowedTools: string[];
-  disallowedTools: string[];
-  skipPermissions: boolean;
-  projectSortOrder: string;
-  lastUpdated?: string;
-}
+import type {
+  ClaudeSettings,
+  CursorSettings,
+  CodexSettings,
+} from '../../../../shared/models/core/settings.js';
 
-interface CursorSettings {
-  allowedCommands: string[];
-  disallowedCommands: string[];
-  skipPermissions: boolean;
-  lastUpdated?: string;
-}
-
-interface CodexSettings {
-  permissionMode: string;
-  lastUpdated?: string;
+// Extend Window interface for global openSettings function
+declare global {
+  interface Window {
+    openSettings?: (tab?: string) => void;
+  }
 }
 
 interface AllSettings {
@@ -119,7 +112,7 @@ export const useSettings = (): UseSettingsReturn => {
 
   // Expose globally
   useEffect(() => {
-    (window as any).openSettings = openSettings;
+    window.openSettings = openSettings;
   }, [openSettings]);
 
   // Sidebar resize handlers
@@ -279,7 +272,6 @@ export function useSettingsPersistence(): UseSettingsPersistenceReturn {
           allowedTools: [],
           disallowedTools: [],
           skipPermissions: false,
-          projectSortOrder: 'name',
         },
         cursor: {
           allowedCommands: [],
@@ -287,7 +279,7 @@ export function useSettingsPersistence(): UseSettingsPersistenceReturn {
           skipPermissions: false,
         },
         codex: {
-          permissionMode: 'default',
+          permissionMode: 'normal',
         },
       };
     }

@@ -13,7 +13,7 @@ import {
   FileButton,
 } from './ToolInputCard';
 
-import type { Project } from 'types/domain';
+import type { Project } from '../../../../shared/models';
 
 /** Chat message with tool input */
 interface ToolMessage {

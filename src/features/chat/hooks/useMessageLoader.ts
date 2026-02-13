@@ -12,16 +12,10 @@ import { useCallback } from 'react';
 import { api, authenticatedFetch } from '../../../utils/api';
 import { convertCursorMessages } from '../../../utils/cursorMessageConverter';
 
+import type { RawMessage } from '../../../utils/messageConverter';
 import type { MutableRefObject } from 'react';
 
 const MESSAGES_PER_PAGE = 100;
-
-interface Message {
-  id: string;
-  role: string;
-  content: any;
-  [key: string]: any;
-}
 
 interface TokenUsage {
   inputTokens?: number;
@@ -42,8 +36,16 @@ interface LoadingState {
   setIsLoadingMoreMessages: (loading: boolean) => void;
 }
 
+interface ApiMessage {
+  id: string;
+  role: string;
+  content: any;
+  created_at?: string;
+  [key: string]: any;
+}
+
 interface SessionMessagesResponse {
-  messages?: Message[];
+  messages?: ApiMessage[];
   hasMore?: boolean;
   total?: number;
   tokenUsage?: TokenUsage;
@@ -88,7 +90,7 @@ export function useMessageLoader(
       sessionId: string,
       loadMore: boolean = false,
       provider: string = 'claude'
-    ): Promise<Message[]> => {
+    ): Promise<RawMessage[]> => {
       if (!projectName || !sessionId) return [];
 
       const isInitialLoad = !loadMore;
@@ -127,14 +129,28 @@ export function useMessageLoader(
             : data.messages?.length || 0;
           messagesOffsetRef.current = newOffset;
           setMessagesOffset(newOffset);
-          return data.messages || [];
+          // Transform messages to include required domain fields
+          const transformedMessages = (data.messages || []).map((msg) => ({
+            ...msg,
+            session_id: sessionId,
+            project_path: projectName,
+            created_at: msg.created_at || new Date().toISOString(),
+          }));
+          return transformedMessages as RawMessage[];
         } else {
           // Backward compatibility for non-paginated response
           const messages = data.messages || [];
           setHasMoreMessages(false);
           setTotalMessages(messages.length);
           messagesOffsetRef.current = 0;
-          return messages;
+          // Transform messages to include required domain fields
+          const transformedMessages = messages.map((msg) => ({
+            ...msg,
+            session_id: sessionId,
+            project_path: projectName,
+            created_at: msg.created_at || new Date().toISOString(),
+          }));
+          return transformedMessages as RawMessage[];
         }
       } catch (error) {
         console.error('Error loading session messages:', error);
@@ -165,7 +181,7 @@ export function useMessageLoader(
    * @returns Array of converted Cursor messages
    */
   const loadCursorSessionMessages = useCallback(
-    async (projectPath: string, sessionId: string): Promise<Message[]> => {
+    async (projectPath: string, sessionId: string): Promise<RawMessage[]> => {
       if (!projectPath || !sessionId) return [];
       setIsLoadingSessionMessages(true);
       try {
@@ -177,7 +193,14 @@ export function useMessageLoader(
 
         // Use the extracted converter
         const converted = convertCursorMessages(projectPath, blobs);
-        return converted as unknown as Message[];
+        // Transform to include required domain fields
+        const transformedMessages = (converted as unknown as RawMessage[]).map((msg) => ({
+          ...msg,
+          session_id: sessionId,
+          project_path: projectPath,
+          created_at: msg.timestamp || new Date().toISOString(),
+        }));
+        return transformedMessages as RawMessage[];
       } catch (e) {
         console.error('Error loading Cursor session messages:', e);
         return [];

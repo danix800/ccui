@@ -26,7 +26,7 @@ import { useMainContentProps } from './hooks/useMainContentProps';
 import { useProjects } from './hooks/useProjects';
 import { useURLManagement } from './hooks/useURLManagement';
 
-import type { Project } from './types/components';
+import type { ProjectViewModel as Project, Session } from '../shared/models';
 
 // Main App component with routing
 function AppContent(): JSX.Element {
@@ -162,9 +162,9 @@ function AppContent(): JSX.Element {
 
   // MainContent props organization
   const { mainContentProps } = useMainContentProps({
-    projects,
-    selectedProject,
-    selectedSession,
+    projects: projects as unknown as Project[],
+    selectedProject: selectedProject as unknown as Project | null,
+    selectedSession: selectedSession as unknown as Session | null,
     activeTab,
     setActiveTab,
     ws,
@@ -198,7 +198,7 @@ function AppContent(): JSX.Element {
   // Use the WebSocket hook for handling messages
   const { loadingProgress: wsLoadingProgress } = useAppWebSocket(
     updateProjectsFromWebSocket as any,
-    selectedSession,
+    selectedSession as Session | null,
     selectedProject as any,
     activeSessions,
     setExternalMessageUpdate
@@ -234,11 +234,11 @@ function AppContent(): JSX.Element {
             <div className="h-full overflow-hidden">
               {sidebarVisible ? (
                 <Sidebar
-                  projects={projects}
-                  selectedProject={selectedProject}
-                  selectedSession={selectedSession}
-                  onProjectSelect={handleProjectSelect}
-                  onSessionSelect={handleSessionSelect}
+                  projects={projects as unknown as Project[]}
+                  selectedProject={selectedProject as unknown as Project | null}
+                  selectedSession={selectedSession as unknown as Session | null}
+                  onProjectSelect={handleProjectSelect as (project: Project) => void}
+                  onSessionSelect={handleSessionSelect as (session: Session) => void}
                   onNewSession={(projectName: string) => {
                     const project = projects.find((p: Project) => p.name === projectName);
                     if (project) {
@@ -260,11 +260,11 @@ function AppContent(): JSX.Element {
                   isMobile={isMobile}
                   onToggleSidebar={() => setSidebarVisible(false)}
                   activeSessions={sessionStatuses}
-                  additionalSessions={additionalSessions}
+                  additionalSessions={additionalSessions as unknown as Record<string, Session[]>}
                   loadingSessions={loadingSessions}
                   initialSessionsLoaded={initialSessionsLoaded}
                   currentTime={currentTime}
-                  loadMoreSessions={loadMoreSessions}
+                  loadMoreSessions={loadMoreSessions as (project: Project) => Promise<void>}
                 />
               ) : (
                 <CollapsedSidebar

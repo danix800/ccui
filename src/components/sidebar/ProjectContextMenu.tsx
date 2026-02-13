@@ -3,7 +3,7 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
-import { cn } from '../../lib/utils';
+import { cn } from '../../utils/twUtils';
 
 import type { Project } from '../../types/components';
 

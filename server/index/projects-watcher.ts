@@ -11,6 +11,7 @@ import path from 'path';
 import { WebSocket } from 'ws';
 
 import { getProjects, clearProjectDirectoryCache } from '../projects.js';
+import { toWsEventFromGeneric } from '../ws/adapters/index.js';
 
 import {
   getProjectsWatcher,
@@ -42,14 +43,31 @@ interface Project {
 export function broadcastProgress(progress: ProgressInfo): void {
   const connectedClients = getConnectedClients();
   const currentLoadId = getCurrentLoadId();
-  const message = JSON.stringify({
+  const legacyData = {
     type: 'loading_progress',
     loadId: currentLoadId,
     ...progress,
-  });
+  };
+
+  // Dual-emit: legacy + contract events
+  const legacyMessage = JSON.stringify(legacyData);
+
+  // Transform to contract events
+  const contractEvents = toWsEventFromGeneric(legacyData);
+
   connectedClients.forEach((client) => {
     if (client.readyState === WebSocket.OPEN) {
-      client.send(message);
+      // Send legacy format
+      client.send(legacyMessage);
+
+      // Send contract events with marker
+      contractEvents.forEach((contractEvent) => {
+        const contractMessage = JSON.stringify({
+          ...contractEvent,
+          _contract: true,
+        });
+        client.send(contractMessage);
+      });
     }
   });
 }
@@ -115,17 +133,33 @@ export async function setupProjectsWatcher(): Promise<void> {
 
           // Notify all connected clients about the project changes
           const connectedClients = getConnectedClients();
-          const updateMessage = JSON.stringify({
+          const legacyData = {
             type: 'projects_updated',
             projects: updatedProjects,
             timestamp: new Date().toISOString(),
             changeType: eventType,
             changedFile: path.relative(claudeProjectsPath, filePath),
-          });
+          };
+
+          // Dual-emit: legacy + contract events
+          const legacyMessage = JSON.stringify(legacyData);
+
+          // Transform to contract events
+          const contractEvents = toWsEventFromGeneric(legacyData);
 
           connectedClients.forEach((client) => {
             if (client.readyState === WebSocket.OPEN) {
-              client.send(updateMessage);
+              // Send legacy format
+              client.send(legacyMessage);
+
+              // Send contract events with marker
+              contractEvents.forEach((contractEvent) => {
+                const contractMessage = JSON.stringify({
+                  ...contractEvent,
+                  _contract: true,
+                });
+                client.send(contractMessage);
+              });
             }
           });
         } catch (error) {

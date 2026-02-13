@@ -1,7 +1,11 @@
 import { api } from '../../../utils/api';
 
 interface Session {
-  id: string;
+  session_id: string;
+  project_path: string;
+  created_at: string;
+  updated_at: string;
+  id?: string;
   name?: string;
   projectPath?: string;
   __projectName?: string;
@@ -88,20 +92,28 @@ export const useSessionManagement = ({
     projectName: string,
     onSessionSelect: (session: Session) => void
   ): void => {
+    // Use session_id as the primary identifier, fallback to id
+    const sessionId = session.session_id || session.id;
+    if (!sessionId) {
+      console.warn('Session has no id or session_id:', session);
+      onSessionSelect({ ...session, __projectName: projectName });
+      return;
+    }
+
     // If the session has a completed/failed status, acknowledge it to clear the indicator
-    const sessionStatus = activeSessions[session.id];
+    const sessionStatus = activeSessions[sessionId];
     if (
       sessionStatus &&
       (sessionStatus.status === 'completed' || sessionStatus.status === 'failed')
     ) {
       // Call API to acknowledge and remove from active sessions
-      api.acknowledgeSession(session.id).catch((_err: Error) => {
+      api.acknowledgeSession(sessionId).catch((_err: Error) => {
         console.error('Error acknowledging session:', _err);
       });
       // Optimistically remove from local state
       setActiveSessions((prev) => {
         const updated = { ...prev };
-        delete updated[session.id];
+        delete updated[sessionId];
         return updated;
       });
     }

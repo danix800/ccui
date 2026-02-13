@@ -10,50 +10,41 @@ import path from 'path';
 
 import express from 'express';
 
+import {
+  TaskMasterTaskSchema,
+  toViewModelFromTaskMaster,
+} from '../../../shared/models/core/task.js';
 import { extractProjectDirectory } from '../../projects.js';
 import { broadcastTaskMasterTasksUpdate } from '../../utils/taskmaster-websocket.js';
 
 import { executeTaskMasterCommand, executeTaskMasterDirect } from './cli-utils.js';
 
+import type { TaskViewModel, TaskMetadata } from '../../../shared/models/core/task.js';
 import type { Request, Response } from 'express';
 
 const router = express.Router();
 
-// interface Task {
-//   id: string;
-//   title: string;
-//   description: string;
-//   status: string;
-//   priority: string;
-//   dependencies: string[];
-//   createdAt: string;
-//   updatedAt: string;
-//   details?: string;
-//   testStrategy?: string;
-//   subtasks?: any[];
-// }
+interface TasksByStatus {
+  pending: number;
+  'in-progress': number;
+  done: number;
+  review: number;
+  deferred: number;
+  cancelled: number;
+}
 
-// interface TasksByStatus {
-//   pending: number;
-//   'in-progress': number;
-//   done: number;
-//   review: number;
-//   deferred: number;
-//   cancelled: number;
-// }
-
-// interface TasksResponse {
-//   projectName: string;
-//   projectPath?: string;
-//   tasks: Task[];
-//   currentTag?: string;
-//   totalTasks: number;
-//   tasksByStatus: TasksByStatus;
-//   timestamp: string;
-//   message?: string;
-//   nextTask?: any;
-//   fallback?: boolean;
-// }
+interface TasksResponse {
+  projectName: string;
+  projectPath?: string;
+  tasks: TaskViewModel[];
+  currentTag?: string;
+  totalTasks: number;
+  tasksByStatus: TasksByStatus;
+  timestamp: string;
+  message?: string;
+  nextTask?: TaskMetadata | null;
+  fallback?: boolean;
+}
 
 /**
  * GET /api/taskmaster/next/:projectName
@@ -81,10 +72,10 @@ router.get('/next/:projectName', async (req: Request, res: Response): Promise<vo
 
       if (result.code === 0) {
         // Parse the output - task-master next usually returns JSON
-        let nextTaskData = null;
+        let nextTaskData: TaskMetadata | null = null;
         if (result.stdout.trim()) {
           try {
-            nextTaskData = JSON.parse(result.stdout);
+            nextTaskData = JSON.parse(result.stdout) as TaskMetadata;
           } catch (_parseError) {
             // If not JSON, treat as plain text
             nextTaskData = { message: result.stdout.trim() };
@@ -120,7 +111,7 @@ router.get('/next/:projectName', async (req: Request, res: Response): Promise<vo
         const tasksData = await tasksResponse.json();
         const nextTask =
           tasksData.tasks?.find(
-            (task: any) => task.status === 'pending' || task.status === 'in-progress'
+            (task: TaskViewModel) => task.status === 'pending' || task.status === 'in_progress'
           ) || null;
 
         res.json({
@@ -212,20 +203,45 @@ router.get('/:projectName', async (req: Request, res: Response): Promise<void> =
         }
       }
 
-      // Transform tasks to ensure all have required fields
-      const transformedTasks = tasks.map((task: any) => ({
-        id: task.id,
-        title: task.title || 'Untitled Task',
-        description: task.description || '',
-        status: task.status || 'pending',
-        priority: task.priority || 'medium',
-        dependencies: task.dependencies || [],
-        createdAt: task.createdAt || task.created || new Date().toISOString(),
-        updatedAt: task.updatedAt || task.updated || new Date().toISOString(),
-        details: task.details || '',
-        testStrategy: task.testStrategy || task.test_strategy || '',
-        subtasks: task.subtasks || [],
-      }));
+      // Transform tasks to ensure all have required fields and proper types
+      const transformedTasks: TaskViewModel[] = tasks.map((task: unknown) => {
+        // First try to validate with TaskMasterTask schema
+        try {
+          const validatedTask = TaskMasterTaskSchema.parse({
+            id: (task as TaskMetadata).id,
+            title: (task as TaskMetadata).title || 'Untitled Task',
+            description: (task as TaskMetadata).description || '',
+            status: (task as TaskMetadata).status || 'pending',
+            priority: (task as TaskMetadata).priority || 'medium',
+            dependencies: (task as TaskMetadata).dependencies || [],
+            createdAt:
+              (task as TaskMetadata).createdAt ||
+              (task as TaskMetadata).created ||
+              new Date().toISOString(),
+            updatedAt:
+              (task as TaskMetadata).updatedAt ||
+              (task as TaskMetadata).updated ||
+              new Date().toISOString(),
+            details: (task as TaskMetadata).details || '',
+            metadata: {
+              testStrategy:
+                (task as TaskMetadata).testStrategy || (task as TaskMetadata).test_strategy || '',
+              subtasks: (task as TaskMetadata).subtasks || [],
+            },
+          });
+          return toViewModelFromTaskMaster(validatedTask);
+        } catch {
+          // Fallback for malformed data
+          return {
+            id: String((task as TaskMetadata).id || Math.random().toString(36).substr(2, 9)),
+            title: String((task as TaskMetadata).title || 'Untitled Task'),
+            description: String((task as TaskMetadata).description || ''),
+            status: 'pending' as const,
+            priority: 'medium' as const,
+            createdAt: new Date().toISOString(),
+          };
+        }
+      });
 
       res.json({
         projectName,
@@ -234,12 +250,13 @@ router.get('/:projectName', async (req: Request, res: Response): Promise<void> =
         currentTag,
         totalTasks: transformedTasks.length,
         tasksByStatus: {
-          pending: transformedTasks.filter((t: any) => t.status === 'pending').length,
-          'in-progress': transformedTasks.filter((t: any) => t.status === 'in-progress').length,
-          done: transformedTasks.filter((t: any) => t.status === 'done').length,
-          review: transformedTasks.filter((t: any) => t.status === 'review').length,
-          deferred: transformedTasks.filter((t: any) => t.status === 'deferred').length,
-          cancelled: transformedTasks.filter((t: any) => t.status === 'cancelled').length,
+          pending: transformedTasks.filter((t: TaskViewModel) => t.status === 'pending').length,
+          'in-progress': transformedTasks.filter((t: TaskViewModel) => t.status === 'in_progress')
+            .length,
+          done: transformedTasks.filter((t: TaskViewModel) => t.status === 'done').length,
+          review: transformedTasks.filter((t: TaskViewModel) => t.status === 'review').length,
+          deferred: transformedTasks.filter((t: TaskViewModel) => t.status === 'deferred').length,
+          cancelled: transformedTasks.filter((t: TaskViewModel) => t.status === 'cancelled').length,
         },
         timestamp: new Date().toISOString(),
       });

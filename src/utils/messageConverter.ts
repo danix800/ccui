@@ -13,7 +13,7 @@ import { unescapeWithMathProtection } from '../features/chat/components/Markdown
 
 import { decodeHtmlEntities } from './htmlUtils';
 
-import type { MessageRole, ContentBlock } from 'types/domain';
+import type { MessageRole, ContentBlock } from '../../shared/models';
 
 // Types for message conversion
 export interface RawMessage {

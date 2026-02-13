@@ -1,18 +1,28 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import {
+  type ProjectViewModel,
+  type Session as DomainSession,
+  toProjectViewModel,
+  type ProjectDBRow,
+  toProjectFromDB,
+} from '../../shared/models';
 import { api, authenticatedFetch } from '../utils/api';
 import { createProjectFilter } from '../utils/projectFilter';
 import { isUpdateAdditive, hasActiveSession } from '../utils/projectUpdateStrategy';
 
 import { useLoadingProgress } from './useAppUtilities';
 
-import type { Project, Session } from '../types/components';
 import type { Dispatch, SetStateAction } from 'react';
+
+// Legacy type aliases for components that haven't been migrated yet
+type Project = ProjectViewModel;
+type Session = DomainSession;
 
 interface UpdateResult {
   shouldUpdate: boolean;
-  projects?: Project[];
+  projects?: ProjectViewModel[];
 }
 
 interface DeleteConfirmation {
@@ -54,7 +64,13 @@ export const useProjects = () => {
     try {
       setIsLoadingProjects(true);
       const response = await api.projects();
-      let data = await response.json();
+      const rawData: ProjectDBRow[] = await response.json();
+
+      // Transform DB rows to domain models, then to view models
+      let data = rawData.map((row: ProjectDBRow) => {
+        const project = toProjectFromDB(row);
+        return toProjectViewModel(project);
+      });
 
       // Get current server's AI Master workspace path
       try {
@@ -82,7 +98,7 @@ export const useProjects = () => {
       // Always fetch Cursor sessions for each project so we can combine views
       for (const project of data) {
         // Skip cursor session fetch for virtual AI Master
-        if ((project as Project & { isVirtual?: boolean }).isVirtual) continue;
+        if (project.isVirtual) continue;
 
         try {
           const url = `/api/cursor/sessions?projectPath=${encodeURIComponent(project.path || '')}`;
@@ -104,7 +120,7 @@ export const useProjects = () => {
       }
 
       // Optimize to preserve object references when data hasn't changed
-      setProjects((prevProjects: Project[]) => {
+      setProjects((prevProjects: ProjectViewModel[]) => {
         // If no previous projects, just set the new data
         if (prevProjects.length === 0) {
           return data;
@@ -112,7 +128,7 @@ export const useProjects = () => {
 
         // Check if the projects data has actually changed
         const hasChanges =
-          data.some((newProject: Project, index: number) => {
+          data.some((newProject: ProjectViewModel, index: number) => {
             const prevProject = prevProjects[index];
             if (!prevProject) return true;
 
@@ -143,7 +159,13 @@ export const useProjects = () => {
   const refreshProjects = useCallback(async () => {
     try {
       const response = await api.projects();
-      let freshProjects = await response.json();
+      const rawProjects: ProjectDBRow[] = await response.json();
+
+      // Transform DB rows to domain models, then to view models
+      let freshProjects = rawProjects.map((row: ProjectDBRow) => {
+        const project = toProjectFromDB(row);
+        return toProjectViewModel(project);
+      });
 
       // Apply AI Master filtering (same as fetchProjects)
       const currentAIMasterPath = currentAIMasterPathRef.current;
@@ -158,9 +180,9 @@ export const useProjects = () => {
         }
       }
 
-      setProjects((prevProjects: Project[]) => {
+      setProjects((prevProjects: ProjectViewModel[]) => {
         const hasChanges =
-          freshProjects.some((newProject: Project, index: number) => {
+          freshProjects.some((newProject: ProjectViewModel, index: number) => {
             const prevProject = prevProjects[index];
             if (!prevProject) return true;
 
@@ -191,28 +213,25 @@ export const useProjects = () => {
 
   const updateProjectsFromWebSocket = useCallback(
     (
-      updatedProjects: Project[],
-      selectedProject: Project | null,
-      selectedSession: Session | null,
+      updatedProjects: ProjectViewModel[],
+      selectedProject: ProjectViewModel | null,
+      selectedSession: DomainSession | null,
       activeSessions: Set<string>
     ): UpdateResult => {
       // Session Protection: Allow additions but prevent changes during active conversations
-      const hasActive = hasActiveSession(selectedSession as never, activeSessions);
+      const hasActive = hasActiveSession(selectedSession, activeSessions);
 
       if (hasActive) {
         const currentAIMasterPath = currentAIMasterPathRef.current;
         const projectFilter = createProjectFilter(currentAIMasterPath);
-        // Cast updatedProjects to any[] for the projectFilter which has its own Project type
-        const filteredProjects = projectFilter.filterAIMasterProjects(
-          updatedProjects as never[]
-        ) as Project[];
+        const filteredProjects = projectFilter.filterAIMasterProjects(updatedProjects);
         const currentProjects = projectsRef.current;
 
         const isAdditiveUpdate = isUpdateAdditive(
-          currentProjects as never[],
-          filteredProjects as never[],
-          selectedProject as never,
-          selectedSession as never
+          currentProjects,
+          filteredProjects,
+          selectedProject,
+          selectedSession
         );
 
         if (!isAdditiveUpdate) {
@@ -223,9 +242,7 @@ export const useProjects = () => {
       // Update projects state with filtered data from WebSocket
       const currentAIMasterPath = currentAIMasterPathRef.current;
       const projectFilter = createProjectFilter(currentAIMasterPath);
-      const filteredUpdatedProjects = projectFilter.filterAIMasterProjects(
-        updatedProjects as never[]
-      ) as Project[];
+      const filteredUpdatedProjects = projectFilter.filterAIMasterProjects(updatedProjects);
       setProjects(filteredUpdatedProjects);
 
       return { shouldUpdate: true, projects: filteredUpdatedProjects };
@@ -458,6 +475,7 @@ export const useProjectCreation = () => {
  * useProjectManagement - Handle project editing, deletion, and organization
  */
 export const useProjectManagement = ({
+  projects,
   selectedProject: _selectedProject,
   selectedSession,
   expandedProjects: _expandedProjects,
@@ -474,6 +492,7 @@ export const useProjectManagement = ({
   setDeleteAllSessionsConfirmation,
   t,
 }: {
+  projects: Project[];
   selectedProject: Project | null;
   selectedSession: Session | null;
   expandedProjects: Set<string>;
@@ -497,8 +516,14 @@ export const useProjectManagement = ({
   // Only expand the project that contains the selected session
   // But respect user's manual collapse preference
   useEffect(() => {
-    const projectName = selectedSession?.__projectName;
-    if (selectedSession && projectName) {
+    const projectPath = selectedSession?.project_path;
+    if (selectedSession && projectPath) {
+      // Find project name from path (since session has project_path, not name)
+      const matchingProject = projects.find((p) => p.path === projectPath);
+      const projectName = matchingProject?.name;
+
+      if (!projectName) return;
+
       // Don't auto-expand if user manually collapsed this project
       if (manuallyCollapsedRef.current.has(projectName)) {
         return;
@@ -511,7 +536,7 @@ export const useProjectManagement = ({
         return new Set([...prev, projectName]);
       });
     }
-  }, [selectedSession?.id, selectedSession?.__projectName, setExpandedProjects]);
+  }, [selectedSession?.session_id, selectedSession?.project_path, setExpandedProjects, projects]);
 
   // Toggle project expand/collapse - supports multiple projects expanded
   const toggleProject = (projectName: string) => {
@@ -676,10 +701,10 @@ export function useProjectSessionSync(
 
     if (externalSessionSelect) {
       // Apply session selection to the focused panel
-      // Also update the project based on the session's __projectName
-      const sessionProjectName = externalSessionSelect.__projectName;
-      const sessionProject = sessionProjectName
-        ? projects.find((p) => p.name === sessionProjectName)
+      // Also update the project based on the session's project_path
+      const sessionProjectPath = externalSessionSelect.project_path;
+      const sessionProject = sessionProjectPath
+        ? projects.find((p) => p.path === sessionProjectPath)
         : null;
 
       setPanels((prev: PanelData[][]) =>

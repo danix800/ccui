@@ -12,7 +12,7 @@ import {
 import React from 'react';
 
 import Tooltip from '../../../components/Tooltip';
-import { cn } from '../../../lib/utils';
+import { cn } from '../../../utils/twUtils';
 
 import type { Task, TaskMasterTaskStatus, TaskMasterPriority } from '../types';
 

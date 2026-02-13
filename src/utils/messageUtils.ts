@@ -1,4 +1,4 @@
-import { safeJsonParse } from '../lib/utils';
+import { safeJsonParse } from '../utils/jsonUtils';
 
 import { safeLocalStorage } from './storageManager';
 
