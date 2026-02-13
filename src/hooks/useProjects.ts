@@ -5,7 +5,7 @@ import {
   type ProjectViewModel,
   type Session as DomainSession,
   toProjectViewModel,
-  type ProjectDBRow,
+  type ProjectAPIResponse,
   toProjectFromDB,
 } from '../../shared/models';
 import { api, authenticatedFetch } from '../utils/api';
@@ -64,12 +64,13 @@ export const useProjects = () => {
     try {
       setIsLoadingProjects(true);
       const response = await api.projects();
-      const rawData: ProjectDBRow[] = await response.json();
+      const rawData: ProjectAPIResponse[] = await response.json();
 
-      // Transform DB rows to domain models, then to view models
-      let data = rawData.map((row: ProjectDBRow) => {
+      // Transform API response to view models, preserving sessions
+      let data = rawData.map((row: ProjectAPIResponse) => {
         const project = toProjectFromDB(row);
-        return toProjectViewModel(project);
+        // Pass the original API response to preserve sessions
+        return toProjectViewModel(project, row);
       });
 
       // Get current server's AI Master workspace path
@@ -159,12 +160,13 @@ export const useProjects = () => {
   const refreshProjects = useCallback(async () => {
     try {
       const response = await api.projects();
-      const rawProjects: ProjectDBRow[] = await response.json();
+      const rawProjects: ProjectAPIResponse[] = await response.json();
 
-      // Transform DB rows to domain models, then to view models
-      let freshProjects = rawProjects.map((row: ProjectDBRow) => {
+      // Transform API response to view models, preserving sessions
+      let freshProjects = rawProjects.map((row: ProjectAPIResponse) => {
         const project = toProjectFromDB(row);
-        return toProjectViewModel(project);
+        // Pass the original API response to preserve sessions
+        return toProjectViewModel(project, row);
       });
 
       // Apply AI Master filtering (same as fetchProjects)

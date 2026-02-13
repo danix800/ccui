@@ -112,6 +112,19 @@ export interface ProjectDBRow {
   last_accessed?: string;
 }
 
+/**
+ * Project data as returned from API (includes sessions)
+ */
+export interface ProjectAPIResponse extends ProjectDBRow {
+  sessions?: Session[];
+  cursorSessions?: Session[];
+  codexSessions?: Session[];
+  sessionMeta?: {
+    hasMore: boolean;
+    total: number;
+  };
+}
+
 // ============================================================================
 // MAPPING FUNCTIONS
 // ============================================================================
@@ -137,18 +150,27 @@ export function toProjectFromDB(row: ProjectDBRow): Project {
 
 /**
  * Convert domain Project to ViewModel for UI
+ * Optionally accepts API response data to preserve sessions
  */
-export function toProjectViewModel(project: Project): ProjectViewModel {
+export function toProjectViewModel(
+  project: Project,
+  apiData?: ProjectAPIResponse
+): ProjectViewModel {
   return {
     ...project,
-    // Initialize UI-specific fields
-    sessions: [],
-    cursorSessions: [],
-    codexSessions: [],
-    sessionMeta: {
-      hasMore: false,
-      totalCount: 0,
-    },
+    // Preserve sessions from API if available, otherwise initialize empty
+    sessions: apiData?.sessions || [],
+    cursorSessions: apiData?.cursorSessions || [],
+    codexSessions: apiData?.codexSessions || [],
+    sessionMeta: apiData?.sessionMeta
+      ? {
+          hasMore: apiData.sessionMeta.hasMore,
+          totalCount: apiData.sessionMeta.total,
+        }
+      : {
+          hasMore: false,
+          totalCount: 0,
+        },
     // Legacy field mapping
     fullPath: project.path,
   };
