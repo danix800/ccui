@@ -76,14 +76,72 @@ function toWsDebugMeta(data: unknown, include: WsDebugIncludeMode): unknown {
   if (!data || typeof data !== 'object') return data;
   const obj = data as Record<string, unknown>;
 
+  const type = typeof obj.type === 'string' ? obj.type : undefined;
+
   const meta: Record<string, unknown> = {
-    type: obj.type,
+    type,
     sessionId: obj.sessionId ?? obj.session_id,
     provider: obj.provider,
     requestId: obj.requestId,
     allow: obj.allow,
     status: obj.status,
   };
+
+  // Add lightweight, non-content metadata for common high-volume message types.
+  // This is crucial for diagnosing timing/filtering issues without logging sensitive content.
+  if (type === 'claude-response' || type === 'cursor-response') {
+    const payload =
+      (obj.data && typeof obj.data === 'object'
+        ? (obj.data as Record<string, unknown>)
+        : undefined) ?? undefined;
+
+    const messageLike =
+      payload && typeof payload.message === 'object' && payload.message !== null
+        ? (payload.message as Record<string, unknown>)
+        : payload;
+
+    const payloadType = typeof messageLike?.type === 'string' ? messageLike.type : undefined;
+    const payloadSubtype =
+      typeof messageLike?.subtype === 'string' ? messageLike.subtype : undefined;
+    const role = typeof messageLike?.role === 'string' ? messageLike.role : undefined;
+    const session_id =
+      typeof messageLike?.session_id === 'string' ? messageLike.session_id : undefined;
+
+    meta.payload = {
+      type: payloadType,
+      subtype: payloadSubtype,
+      role,
+      session_id,
+      hasDeltaText:
+        Boolean(
+          messageLike &&
+          typeof messageLike === 'object' &&
+          (messageLike as Record<string, unknown>).delta &&
+          typeof (messageLike as Record<string, unknown>).delta === 'object' &&
+          (messageLike as Record<string, unknown>).delta !== null &&
+          typeof ((messageLike as Record<string, unknown>).delta as Record<string, unknown>)
+            .text === 'string'
+        ) || false,
+      contentArrayLen: Array.isArray(messageLike?.content) ? messageLike.content.length : undefined,
+      contentTypes: Array.isArray(messageLike?.content)
+        ? (messageLike.content as unknown[])
+            .map((p) =>
+              p && typeof p === 'object' ? (p as Record<string, unknown>).type : undefined
+            )
+            .filter((v): v is string => typeof v === 'string')
+            .slice(0, 10)
+        : undefined,
+    };
+  }
+
+  if (type?.startsWith('claude-permission-')) {
+    const payload =
+      obj.data && typeof obj.data === 'object' ? (obj.data as Record<string, unknown>) : undefined;
+    meta.payload = {
+      toolName: typeof payload?.toolName === 'string' ? payload.toolName : payload?.toolName,
+      hasInput: payload ? 'input' in payload : false,
+    };
+  }
 
   // Keep a stable list of other keys for debugging without dumping payloads.
   const keys = Object.keys(obj).sort();
