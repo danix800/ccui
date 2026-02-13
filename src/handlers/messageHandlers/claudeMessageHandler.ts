@@ -59,7 +59,18 @@ export function handleClaudeMessages(
   latestMessage: WebSocketMessage,
   deps: ClaudeHandlerDeps
 ): void {
-  const messageData = latestMessage.data;
+  // Server/SDK messages may be shaped as:
+  // - { type: 'system', subtype: 'init', session_id: ... }   (no `message`)
+  // - { type: 'message', message: { role, content: [...] } } (nested `message`)
+  // Normalize so downstream handlers can rely on `messageData.content` / `messageData.role`.
+  const messageData =
+    latestMessage.data &&
+    typeof latestMessage.data === 'object' &&
+    'message' in (latestMessage.data as Record<string, unknown>) &&
+    (latestMessage.data as Record<string, unknown>).message &&
+    typeof (latestMessage.data as Record<string, unknown>).message === 'object'
+      ? ((latestMessage.data as Record<string, unknown>).message as any)
+      : latestMessage.data;
   const isSystemInitForView =
     (latestMessage.isSystemInit ?? false) &&
     latestMessage.viewSessionId === deps.activeViewSessionId;
