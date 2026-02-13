@@ -56,8 +56,11 @@ function App(): JSX.Element {
                     }}
                   >
                     <Routes>
-                      <Route path="/" element={<AppContent />} />
-                      <Route path="/session/:sessionId" element={<AppContent />} />
+                      {/* Use a layout route so AppContent does not unmount between "/" and "/session/:sessionId". */}
+                      <Route path="/" element={<AppContent />}>
+                        <Route index element={<></>} />
+                        <Route path="session/:sessionId" element={<></>} />
+                      </Route>
                     </Routes>
                   </Router>
                 </ProtectedRoute>

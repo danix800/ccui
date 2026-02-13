@@ -1,5 +1,5 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Outlet, useNavigate } from 'react-router-dom';
 
 import CollapsedSidebar from './components/CollapsedSidebar';
 import GlobalSearch from './components/GlobalSearch';
@@ -221,6 +221,7 @@ function AppContent(): JSX.Element {
 
   return (
     <div className="fixed inset-0 flex bg-background">
+      <Outlet />
       {/* Fixed Desktop Sidebar */}
       {!isMobile && (
         <>
