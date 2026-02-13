@@ -74,8 +74,12 @@ function handleSessionCreated(latestMessage: SystemMessage, deps: MessageHandler
     onReplaceTemporarySession,
   } = deps;
 
+  const isTemporarySessionId =
+    typeof currentSessionId === 'string' && currentSessionId.startsWith('new-session-');
+
   // New session created by Claude CLI - we receive the real session ID here
-  if (latestMessage.sessionId && !currentSessionId) {
+  // Also handle the case where the UI is using a temporary "new-session-*" ID.
+  if (latestMessage.sessionId && (!currentSessionId || isTemporarySessionId)) {
     sessionStorage.setItem('pendingSessionId', latestMessage.sessionId);
 
     if (pendingViewSessionRef.current && !pendingViewSessionRef.current.sessionId) {
@@ -111,9 +115,13 @@ function handleSessionCreated(latestMessage: SystemMessage, deps: MessageHandler
     // Trigger a project refresh to update the sidebar
     // Delay slightly to ensure URL update happens first
     if (window.refreshProjects) {
-      // Refresh projects after a slight delay to allow the backend to persist the new session
-      // This ensures the sidebar reflects the new session state
-      setTimeout(() => window.refreshProjects?.(), 500);
+      // The backend may not have persisted the new session to disk yet; retry a few times.
+      const scheduleRefresh = (delayMs: number) => {
+        setTimeout(() => window.refreshProjects?.(), delayMs);
+      };
+      scheduleRefresh(300);
+      scheduleRefresh(1200);
+      scheduleRefresh(2500);
     }
   }
 }

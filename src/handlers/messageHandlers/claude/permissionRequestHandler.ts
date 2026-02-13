@@ -112,18 +112,27 @@ export function handleClaudePermissionRequest(
     setCanAbortSession(true);
 
     const tool = latestMessage.toolName || 'Unknown tool';
-    setChatMessages((prev) => [
-      ...prev,
-      {
-        type: 'tool-permission',
-        content: `Requesting permission to use: ${tool}`,
-        timestamp: new Date(),
-        requestId: latestMessage.requestId,
-        toolName: tool,
-        input: latestMessage.input,
-        context: latestMessage.context,
-      },
-    ]);
+    setChatMessages((prev) => {
+      if (
+        prev.some(
+          (msg) => msg.type === 'tool-permission' && msg.requestId === latestMessage.requestId
+        )
+      ) {
+        return prev;
+      }
+      return [
+        ...prev,
+        {
+          type: 'tool-permission' as const,
+          content: `Requesting permission to use: ${tool}`,
+          timestamp: new Date(),
+          requestId: latestMessage.requestId,
+          toolName: tool,
+          input: latestMessage.input,
+          context: latestMessage.context,
+        },
+      ];
+    });
   }
 
   setShowPermissionBanner(true);
