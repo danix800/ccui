@@ -44,32 +44,32 @@ export function parsePatch(patch: string): PatchParseResult {
   };
 }
 
-/**
- * Extract file path from patch header
- * @param patch - The patch string
- * @returns Extracted file path or null if not found
- */
-export function extractFilePathFromPatch(patch: any): string | null {
-  if (!patch || typeof patch !== 'string') {
-    return null;
-  }
+// /**
+//  * Extract file path from patch header
+//  * @param patch - The patch string
+//  * @returns Extracted file path or null if not found
+//  */
+// export function extractFilePathFromPatch(patch: any): string | null {
+//   if (!patch || typeof patch !== 'string') {
+//     return null;
+//   }
 
-  const lines = patch.split('\n');
-  for (const line of lines) {
-    if (line.startsWith('---')) {
-      // Extract path from "--- a/path/to/file" or "--- path/to/file"
-      const match = line.match(/^---\s+(?:a\/)?(.+?)(?:\s+|$)/);
-      if (match && match[1] !== '/dev/null') {
-        return match[1];
-      }
-    } else if (line.startsWith('+++')) {
-      // Extract path from "+++ b/path/to/file" or "+++ path/to/file"
-      const match = line.match(/^\+\+\+\s+(?:b\/)?(.+?)(?:\s+|$)/);
-      if (match && match[1] !== '/dev/null') {
-        return match[1];
-      }
-    }
-  }
+//   const lines = patch.split('\n');
+//   for (const line of lines) {
+//     if (line.startsWith('---')) {
+//       // Extract path from "--- a/path/to/file" or "--- path/to/file"
+//       const match = line.match(/^---\s+(?:a\/)?(.+?)(?:\s+|$)/);
+//       if (match && match[1] !== '/dev/null') {
+//         return match[1];
+//       }
+//     } else if (line.startsWith('+++')) {
+//       // Extract path from "+++ b/path/to/file" or "+++ path/to/file"
+//       const match = line.match(/^\+\+\+\s+(?:b\/)?(.+?)(?:\s+|$)/);
+//       if (match && match[1] !== '/dev/null') {
+//         return match[1];
+//       }
+//     }
+//   }
 
-  return null;
-}
+//   return null;
+// }

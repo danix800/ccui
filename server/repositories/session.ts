@@ -1,8 +1,8 @@
 import { sessionMetadataDb } from '../database/sessions.js';
 
-import { BaseRepository } from './base-repository.js';
+import { BaseRepository } from './base.js';
 
-import type { QueryOptions } from './base-repository.js';
+import type { QueryOptions } from './base.js';
 
 // Session-related types
 export interface SessionMetadata {
