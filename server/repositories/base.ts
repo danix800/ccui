@@ -8,7 +8,7 @@
 export interface QueryOptions {
   limit?: number;
   offset?: number;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 export interface Repository<T, ID = string | number> {
@@ -21,7 +21,10 @@ export interface Repository<T, ID = string | number> {
   exists(id: ID): Promise<boolean>;
 }
 
-export abstract class BaseRepository<T = any, ID = string | number> implements Repository<T, ID> {
+export abstract class BaseRepository<
+  T = Record<string, unknown>,
+  ID = string | number,
+> implements Repository<T, ID> {
   protected tableName: string;
 
   constructor(tableName: string) {

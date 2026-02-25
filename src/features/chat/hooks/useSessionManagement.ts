@@ -1,16 +1,8 @@
+import { SessionListResultDtoSchema } from '@shared/models';
+
 import { api } from '../../../utils/api';
 
-import type { Session } from '../../../types/components';
-
-interface Project {
-  name: string;
-  sessions?: Session[];
-  sessionMeta?: {
-    hasMore?: boolean;
-    [key: string]: any;
-  };
-  [key: string]: any;
-}
+import type { ProjectViewModel as Project, SessionListItem as Session } from '@shared/models';
 
 interface SessionStatus {
   status: 'completed' | 'failed' | string;
@@ -86,7 +78,7 @@ export const useSessionManagement = ({
     const sessionId = session.session_id || session.id;
     if (!sessionId) {
       console.warn('Session has no id or session_id:', session);
-      onSessionSelect({ ...session, __projectName: projectName });
+      onSessionSelect({ ...session, projectName });
       return;
     }
 
@@ -107,7 +99,7 @@ export const useSessionManagement = ({
         return updated;
       });
     }
-    onSessionSelect({ ...session, __projectName: projectName });
+    onSessionSelect({ ...session, projectName });
   };
 
   const updateSessionSummary = async (
@@ -190,7 +182,13 @@ export const useSessionManagement = ({
       const response = await api.sessions(project.name, 5, currentSessionCount);
 
       if (response.ok) {
-        const result = await response.json();
+        const raw = await response.json();
+        const parsed = SessionListResultDtoSchema.safeParse(raw);
+        if (!parsed.success) {
+          console.error('Invalid sessions response:', parsed.error);
+          return;
+        }
+        const result = parsed.data;
 
         // Store additional sessions locally
         setAdditionalSessions((prev) => ({
@@ -201,7 +199,9 @@ export const useSessionManagement = ({
         // Update project metadata if needed
         if (result.hasMore === false) {
           // Mark that there are no more sessions to load
-          project.sessionMeta = { ...project.sessionMeta, hasMore: false };
+          project.sessionMeta = project.sessionMeta
+            ? { ...project.sessionMeta, hasMore: false }
+            : { hasMore: false, totalCount: currentSessionCount + (result.sessions?.length ?? 0) };
         }
       }
     } catch (_error) {

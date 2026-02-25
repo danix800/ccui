@@ -5,16 +5,17 @@
 
 import type { SDKOptions } from './core.js';
 import type { Pushable } from './utilities.js';
+import type { Query, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 
 // Type definitions
 export interface PersistentQueryWrapper {
-  query: any;
-  input: Pushable;
+  query: Query;
+  input: Pushable<SDKUserMessage>;
   options: SDKOptions;
   createdAt: number;
   lastUsed: number;
   isActive: boolean;
-  messageHandler: any;
+  messageHandler: unknown | null;
 }
 
 export interface PersistentQueryStats {
@@ -47,8 +48,8 @@ function getPersistentQuery(sessionKey: string): PersistentQueryWrapper | null {
  */
 function createPersistentQuery(
   sessionKey: string,
-  queryInstance: any,
-  input: Pushable,
+  queryInstance: Query,
+  input: Pushable<SDKUserMessage>,
   sdkOptions: SDKOptions
 ): PersistentQueryWrapper {
   const wrapper: PersistentQueryWrapper = {

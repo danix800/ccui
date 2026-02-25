@@ -2,7 +2,7 @@
  * WebSocket interface for session status checking
  */
 export interface StatusWebSocket {
-  sendMessage?: (message: any) => void;
+  sendMessage?: (message: unknown) => void;
 }
 
 /**
@@ -33,7 +33,7 @@ export class SessionStatusChecker {
    */
   static checkSessionStatus(
     ws: StatusWebSocket | null,
-    sendMessage: ((message: any) => void) | undefined,
+    sendMessage: ((message: unknown) => void) | undefined,
     sessionId: string | null | undefined,
     provider?: Provider
   ): void {

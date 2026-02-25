@@ -3,6 +3,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { authenticatedFetch, api } from '../../../utils/api';
 import { PRDFileLoader, type PRDFile } from '../../../utils/PRDFileLoader';
 
+import type { Project } from '../../../types/components';
+
 // Default PRD template
 export const PRD_TEMPLATE = `# Product Requirements Document - Example Project
 
@@ -275,14 +277,6 @@ export interface PRDItem {
   modified?: string;
   created?: string;
   isExisting?: boolean;
-}
-
-/** Project structure for PRD operations */
-export interface Project {
-  name: string;
-  path?: string;
-  displayName?: string;
-  [key: string]: any;
 }
 
 /** Template types enum */

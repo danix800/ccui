@@ -2,11 +2,7 @@ import { useState, useCallback } from 'react';
 
 import { authenticatedFetch } from '../../../utils/api';
 
-interface Project {
-  name: string;
-  path?: string;
-  [key: string]: any;
-}
+import type { ProjectViewModel as Project } from '@shared/models';
 
 interface GitStatus {
   error?: string;

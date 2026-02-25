@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 
-import type { Project, Session } from '../../shared/models';
+import type { ProjectViewModel as Project, SessionListItem as Session } from '@shared/models';
 
 /**
  * Panel data structure

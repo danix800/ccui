@@ -16,7 +16,7 @@ export interface NormalizedTask {
   updatedAt: string;
   details: string;
   testStrategy: string;
-  subtasks: any[];
+  subtasks: unknown[];
 }
 
 export interface RawTask {
@@ -33,7 +33,7 @@ export interface RawTask {
   details?: string;
   testStrategy?: string;
   test_strategy?: string;
-  subtasks?: any[];
+  subtasks?: unknown[];
 }
 
 export interface ErrorResponse {
@@ -43,7 +43,7 @@ export interface ErrorResponse {
 }
 
 export interface SuccessResponse {
-  [key: string]: any;
+  [key: string]: unknown;
   timestamp: string;
   message?: string;
 }
@@ -98,7 +98,7 @@ export function formatErrorResponse(error: string, message: string, code?: numbe
  * @returns Formatted success response
  */
 export function formatSuccessResponse(
-  data: Record<string, any>,
+  data: Record<string, unknown>,
   message?: string
 ): SuccessResponse {
   const response: SuccessResponse = {

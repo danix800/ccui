@@ -45,12 +45,12 @@ console.log('');
 
 interface ColumnInfo {
   name: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 interface TableInfo {
   name: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 const runMigrations = (): void => {
@@ -152,6 +152,31 @@ const runMigrations = (): void => {
           updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );
         CREATE INDEX IF NOT EXISTS idx_session_metadata_project ON session_metadata(project_path);
+      `);
+    }
+
+    // Check if app_sessions table exists, create if not
+    const appSessionTables = db
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='app_sessions'")
+      .all() as TableInfo[];
+    if (appSessionTables.length === 0) {
+      console.log('Running migration: Creating app_sessions table');
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS app_sessions (
+          app_session_id TEXT PRIMARY KEY,
+          project_path TEXT NOT NULL,
+          provider TEXT NOT NULL DEFAULT 'claude',
+          provider_session_id TEXT,
+          title TEXT,
+          summary TEXT,
+          status TEXT,
+          message_count INTEGER DEFAULT 0,
+          last_activity DATETIME DEFAULT CURRENT_TIMESTAMP,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_app_sessions_project ON app_sessions(project_path);
+        CREATE INDEX IF NOT EXISTS idx_app_sessions_provider_session ON app_sessions(provider_session_id);
       `);
     }
 

@@ -34,6 +34,26 @@ export const FORBIDDEN_PATHS: string[] = [
   'C:\\$Recycle.Bin',
 ];
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  try {
+    return JSON.stringify(error);
+  } catch {
+    return String(error);
+  }
+}
+
+function getErrorCode(error: unknown): string | undefined {
+  if (!isRecord(error)) return undefined;
+  const code = error.code;
+  return typeof code === 'string' ? code : undefined;
+}
+
 // Define interfaces for return types
 interface ValidationResult {
   valid: boolean;
@@ -110,8 +130,8 @@ export async function validateWorkspacePath(requestedPath: string): Promise<Vali
       // Check if path exists to resolve real path
       await fs.access(absolutePath);
       realPath = await fs.realpath(absolutePath);
-    } catch (error: any) {
-      if (error.code === 'ENOENT') {
+    } catch (error: unknown) {
+      if (getErrorCode(error) === 'ENOENT') {
         // Path doesn't exist yet - check parent directory
         const parentPath = path.dirname(absolutePath);
         try {
@@ -119,8 +139,8 @@ export async function validateWorkspacePath(requestedPath: string): Promise<Vali
 
           // Reconstruct the full path with real parent
           realPath = path.join(parentRealPath, path.basename(absolutePath));
-        } catch (parentError: any) {
-          if (parentError.code === 'ENOENT') {
+        } catch (parentError: unknown) {
+          if (getErrorCode(parentError) === 'ENOENT') {
             // Parent doesn't exist either - use the absolute path as-is
             // We'll validate it's within allowed root
             realPath = absolutePath;
@@ -168,8 +188,8 @@ export async function validateWorkspacePath(requestedPath: string): Promise<Vali
           };
         }
       }
-    } catch (error: any) {
-      if (error.code !== 'ENOENT') {
+    } catch (error: unknown) {
+      if (getErrorCode(error) !== 'ENOENT') {
         throw error;
       }
       // Path doesn't exist - that's fine for new workspace creation
@@ -179,10 +199,10 @@ export async function validateWorkspacePath(requestedPath: string): Promise<Vali
       valid: true,
       resolvedPath: realPath,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     return {
       valid: false,
-      error: `Path validation failed: ${error.message}`,
+      error: `Path validation failed: ${getErrorMessage(error)}`,
     };
   }
 }
@@ -285,11 +305,11 @@ export function cloneGitHubRepository(
       }
     });
 
-    gitProcess.on('error', (error: any) => {
-      if (error.code === 'ENOENT') {
+    gitProcess.on('error', (error: unknown) => {
+      if (getErrorCode(error) === 'ENOENT') {
         reject(new Error('Git is not installed or not in PATH'));
       } else {
-        reject(error);
+        reject(error instanceof Error ? error : new Error(getErrorMessage(error)));
       }
     });
   });

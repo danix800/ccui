@@ -15,9 +15,9 @@ import { getCodexSessions } from './codex-sessions.js';
 import { loadProjectConfig, projectDirectoryCache } from './config.js';
 import { getCursorSessions } from './cursor-sessions.js';
 
-import type { SessionData } from './claude-sessions.js';
-import type { CodexSessionData } from './codex-sessions.js';
-import type { CursorSessionData } from './cursor-sessions.js';
+import type { ClaudeProviderSessionMeta } from './claude-sessions.js';
+import type { CodexProviderSessionMeta } from './codex-sessions.js';
+import type { CursorProviderSessionMeta } from './cursor-sessions.js';
 
 // ======================= Interfaces ========================
 
@@ -72,17 +72,17 @@ interface TaskMasterInfo {
   error?: string;
 }
 
-interface ProjectData {
+interface DiscoveredProject {
   name: string;
   path: string;
   displayName: string;
   fullPath: string;
   isCustomName: boolean;
   isManuallyAdded?: boolean;
-  sessions: SessionData[];
+  sessions: ClaudeProviderSessionMeta[];
   sessionMeta?: SessionMeta;
-  cursorSessions: CursorSessionData[];
-  codexSessions: CodexSessionData[];
+  cursorSessions: CursorProviderSessionMeta[];
+  codexSessions: CodexProviderSessionMeta[];
   taskmaster: TaskMasterInfo;
 }
 
@@ -156,20 +156,28 @@ async function detectTaskMasterFolder(projectPath: string): Promise<TaskMasterDe
       try {
         const tasksPath = path.join(taskMasterPath, 'tasks/tasks.json');
         const tasksContent = await fs.readFile(tasksPath, 'utf8');
-        const tasksData = JSON.parse(tasksContent);
+        const tasksData: unknown = JSON.parse(tasksContent);
 
         // Handle both tagged and legacy formats
         let tasks: TaskData[] = [];
-        if (tasksData.tasks) {
-          // Legacy format
-          tasks = tasksData.tasks;
-        } else {
-          // Tagged format - get tasks from all tags
-          Object.values(tasksData).forEach((tagData: any) => {
-            if (tagData.tasks) {
-              tasks = tasks.concat(tagData.tasks);
+        if (typeof tasksData === 'object' && tasksData !== null) {
+          const record = tasksData as Record<string, unknown>;
+          const legacyTasks = record.tasks;
+          if (Array.isArray(legacyTasks)) {
+            // Legacy format
+            tasks = legacyTasks as TaskData[];
+          } else {
+            // Tagged format - get tasks from all tags
+            for (const tagData of Object.values(record)) {
+              if (typeof tagData === 'object' && tagData !== null) {
+                const tagRecord = tagData as Record<string, unknown>;
+                const tagTasks = tagRecord.tasks;
+                if (Array.isArray(tagTasks)) {
+                  tasks = tasks.concat(tagTasks as TaskData[]);
+                }
+              }
             }
-          });
+          }
         }
 
         // Calculate task statistics
@@ -393,10 +401,10 @@ async function extractProjectDirectory(projectName: string): Promise<string> {
 
 async function getProjects(
   progressCallback: ProgressCallback | null = null
-): Promise<ProjectData[]> {
+): Promise<DiscoveredProject[]> {
   const claudeDir = path.join(os.homedir(), '.claude', 'projects');
   const config = await loadProjectConfig();
-  const projects: ProjectData[] = [];
+  const projects: DiscoveredProject[] = [];
   const existingProjects = new Set<string>();
   let totalProjects = 0;
   let processedProjects = 0;
@@ -441,7 +449,7 @@ async function getProjects(
       const autoDisplayName = await generateDisplayName(entry.name, actualProjectDir);
       const fullPath = actualProjectDir;
 
-      const project: ProjectData = {
+      const project: DiscoveredProject = {
         name: entry.name,
         path: actualProjectDir,
         displayName: customName || autoDisplayName,
@@ -565,7 +573,7 @@ async function getProjects(
         continue; // Skip because this path's project already exists
       }
 
-      const project: ProjectData = {
+      const project: DiscoveredProject = {
         name: projectName,
         path: actualProjectDir,
         displayName:
@@ -650,7 +658,7 @@ async function getProjects(
   }
 
   // Deduplicate projects by actual path to prevent duplicates
-  const uniqueProjects = new Map<string, ProjectData>();
+  const uniqueProjects = new Map<string, DiscoveredProject>();
 
   for (const project of projects) {
     const projectPath = project.path || project.fullPath;
@@ -685,7 +693,7 @@ export { detectTaskMasterFolder, generateDisplayName, extractProjectDirectory, g
 export type {
   TaskMasterDetectionResult,
   TaskMetadata,
-  ProjectData,
+  DiscoveredProject,
   ProgressInfo,
   ProgressCallback,
   TaskMasterInfo,

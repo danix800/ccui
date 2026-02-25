@@ -45,6 +45,20 @@ interface ParsedArgs {
   };
 }
 
+function hasMessage(error: unknown): error is { message: string } {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'message' in error &&
+    typeof (error as { message?: unknown }).message === 'string'
+  );
+}
+
+function getErrorMessage(error: unknown): string {
+  if (hasMessage(error)) return error.message;
+  return String(error);
+}
+
 // Load package.json for version info
 const packageJsonPath = path.join(__dirname, '../package.json');
 const packageJson: PackageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
@@ -232,11 +246,11 @@ async function checkForUpdates(silent = false): Promise<UpdateInfo> {
       console.log(`${c.ok('[OK]')} You are on the latest version (${currentVersion})`);
     }
     return { hasUpdate: false, latestVersion, currentVersion };
-  } catch (e: any) {
+  } catch (e: unknown) {
     if (!silent) {
       console.log(`${c.warn('[WARN]')} Could not check for updates`);
     }
-    return { hasUpdate: false, error: e.message };
+    return { hasUpdate: false, error: getErrorMessage(e) };
   }
 }
 
@@ -256,8 +270,8 @@ async function updatePackage(): Promise<void> {
     console.log(`${c.info('[INFO]')} Updating from ${currentVersion} to ${latestVersion}...`);
     execSync('npm update -g @siteboon/claude-code-ui', { stdio: 'inherit' });
     console.log(`${c.ok('[OK]')} Update complete! Restart cloudcli to use the new version.`);
-  } catch (e: any) {
-    console.error(`${c.error('[ERROR]')} Update failed: ${e.message}`);
+  } catch (e: unknown) {
+    console.error(`${c.error('[ERROR]')} Update failed: ${getErrorMessage(e)}`);
     console.log(`${c.tip('[TIP]')} Try running manually: npm update -g @siteboon/claude-code-ui`);
   }
 }

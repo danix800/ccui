@@ -15,6 +15,7 @@ import { updateSessionStatus } from './session-management.js';
 import { createRequestId } from './utilities.js';
 
 import type { ClaudeOptions, SDKOptions, MessageWriter } from './core.js';
+import type { ToolInput } from '../permission-evaluator.js';
 import type { WebSocket } from 'ws';
 
 // Combined writer type that accepts both WebSocket and MessageWriter
@@ -34,7 +35,7 @@ export interface CanUseToolCallbackParams {
 
 export interface CanUseToolResult {
   behavior: 'allow' | 'deny';
-  updatedInput?: any;
+  updatedInput?: unknown;
   message?: string;
 }
 
@@ -42,7 +43,7 @@ export interface PermissionDecision {
   allow?: boolean;
   cancelled?: boolean;
   message?: string;
-  updatedInput?: any;
+  updatedInput?: unknown;
   rememberEntry?: string;
 }
 
@@ -58,6 +59,25 @@ export interface HandlePermissionParams {
 
 export interface HandleUIPermissionParams extends HandlePermissionParams {
   sdkOptions: SDKOptions;
+}
+
+type CanUseToolContext = { signal?: AbortSignal } | undefined;
+
+function sendEvent(ws: WriterType, payload: unknown): void {
+  const maybeSender = ws as unknown as { send?: (data: unknown) => void };
+  if (typeof maybeSender.send === 'function') {
+    maybeSender.send(payload);
+  }
+}
+
+function toPermissionToolInput(input: unknown): ToolInput | string {
+  if (typeof input === 'string') {
+    return input;
+  }
+  if (input && typeof input === 'object') {
+    return input as ToolInput;
+  }
+  return {};
 }
 
 /**
@@ -121,10 +141,14 @@ export function createCanUseToolCallback({
   getSessionId,
 }: CanUseToolCallbackParams): (
   toolName: string,
-  input: any,
-  context?: any
+  input: unknown,
+  context?: CanUseToolContext
 ) => Promise<CanUseToolResult> {
-  return async (toolName: string, input: any, context?: any): Promise<CanUseToolResult> => {
+  return async (
+    toolName: string,
+    input: unknown,
+    context?: CanUseToolContext
+  ): Promise<CanUseToolResult> => {
     // Debug log to track permission mode
     console.log(`[canUseTool] Tool: ${toolName}, permissionMode: ${sdkOptions.permissionMode}`);
 
@@ -154,7 +178,11 @@ export function createCanUseToolCallback({
     // This allows safe read-only operations without user intervention
     const permissionPolicy = options.permissionPolicy || { mode: 'manual' };
     if (permissionPolicy.mode && permissionPolicy.mode !== 'manual') {
-      const evalResult = permissionEvaluator.evaluate(toolName, input, permissionPolicy);
+      const evalResult = permissionEvaluator.evaluate(
+        toolName,
+        toPermissionToolInput(input),
+        permissionPolicy
+      );
 
       // Use ws.getSessionId() if available for dynamic session ID lookup
       const evalSessionId =
@@ -164,7 +192,7 @@ export function createCanUseToolCallback({
 
       if (evalResult.decision === 'allow') {
         console.log(`[PermissionEval] ALLOW: ${toolName} - ${evalResult.reason}`);
-        (ws as any).send({
+        sendEvent(ws, {
           type: 'claude-permission-auto-allowed',
           toolName,
           reason: evalResult.reason,
@@ -175,7 +203,7 @@ export function createCanUseToolCallback({
 
       if (evalResult.decision === 'deny') {
         console.log(`[PermissionEval] DENY: ${toolName} - ${evalResult.reason}`);
-        (ws as any).send({
+        sendEvent(ws, {
           type: 'claude-permission-auto-denied',
           toolName,
           reason: evalResult.reason,
@@ -213,7 +241,10 @@ export function createCanUseToolCallback({
     );
 
     // Check if file-based permission hook is enabled (for AI Master managed sessions)
-    if ((options as any)?.enablePermissionHook) {
+    if (
+      (options as unknown as { enablePermissionHook?: boolean } | null | undefined)
+        ?.enablePermissionHook
+    ) {
       const result = await handleFileBasedPermission({
         safeToolName,
         input,
@@ -260,7 +291,7 @@ async function handleFileBasedPermission({
   const fileRequestId = generateFileRequestId(currentSessionId!, requestId);
 
   // Notify UI that a permission is pending (for monitoring)
-  (ws as any).send({
+  sendEvent(ws, {
     type: 'claude-permission-request',
     requestId: fileRequestId,
     toolName: safeToolName,
@@ -279,7 +310,7 @@ async function handleFileBasedPermission({
     {
       signal: context?.signal,
       onCancel: (reason: string) => {
-        (ws as any).send({
+        sendEvent(ws, {
           type: 'claude-permission-cancelled',
           requestId: fileRequestId,
           reason,
@@ -299,7 +330,7 @@ async function handleFileBasedPermission({
     console.log(`[PERMISSION] File-based hook timeout, falling back to UI flow`);
 
     // Cancel the file-based request so UI can remove it from pending list
-    (ws as any).send({
+    sendEvent(ws, {
       type: 'claude-permission-cancelled',
       requestId: fileRequestId,
       reason: 'timeout_fallback_to_ui',
@@ -307,7 +338,7 @@ async function handleFileBasedPermission({
     });
 
     // Send a notification to help users understand what happened
-    (ws as any).send({
+    sendEvent(ws, {
       type: 'claude-permission-timeout-fallback',
       originalRequestId: fileRequestId,
       toolName: safeToolName,
@@ -341,7 +372,7 @@ async function handleUIPermission({
   ws,
   context,
 }: HandleUIPermissionParams): Promise<CanUseToolResult> {
-  (ws as any).send({
+  sendEvent(ws, {
     type: 'claude-permission-request',
     requestId,
     toolName: safeToolName,
@@ -354,7 +385,7 @@ async function handleUIPermission({
   const decision = await waitForToolApproval(requestId, {
     signal: context?.signal,
     onCancel: (reason: string) => {
-      (ws as any).send({
+      sendEvent(ws, {
         type: 'claude-permission-cancelled',
         requestId,
         reason,

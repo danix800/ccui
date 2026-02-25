@@ -44,9 +44,9 @@ export function useProviderState(
 
   // When selecting a session from Sidebar, auto-switch provider to match session's origin
   useEffect(() => {
-    if (selectedSession && selectedSession.__provider && selectedSession.__provider !== provider) {
-      setProvider(selectedSession.__provider);
-      localStorage.setItem('selected-provider', selectedSession.__provider);
+    if (selectedSession && selectedSession.provider && selectedSession.provider !== provider) {
+      setProvider(selectedSession.provider);
+      localStorage.setItem('selected-provider', selectedSession.provider);
     }
   }, [selectedSession, provider]);
 

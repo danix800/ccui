@@ -2,11 +2,12 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
-  type ProjectViewModel,
-  type Session as DomainSession,
-  toProjectViewModel,
-  type ProjectAPIResponse,
-  toProjectFromDB,
+  AiMasterWorkspaceInfoSchema,
+  CloneProgressEventSchema,
+  CreateWorkspaceResponseSchema,
+  ProjectListItemSchema,
+  type ProjectListItem,
+  type SessionListItem,
 } from '../../shared/models';
 import { api, authenticatedFetch } from '../utils/api';
 import { createProjectFilter } from '../utils/projectFilter';
@@ -17,12 +18,12 @@ import { useLoadingProgress } from './useAppUtilities';
 import type { Dispatch, SetStateAction } from 'react';
 
 // Legacy type aliases for components that haven't been migrated yet
-type Project = ProjectViewModel;
-type Session = DomainSession;
+type Project = ProjectListItem;
+type Session = SessionListItem;
 
 interface UpdateResult {
   shouldUpdate: boolean;
-  projects?: ProjectViewModel[];
+  projects?: ProjectListItem[];
 }
 
 interface DeleteConfirmation {
@@ -64,21 +65,26 @@ export const useProjects = () => {
     try {
       setIsLoadingProjects(true);
       const response = await api.projects();
-      const rawData: ProjectAPIResponse[] = await response.json();
+      const raw = await response.json();
+      const parsed = ProjectListItemSchema.array().safeParse(raw);
+      if (!parsed.success) {
+        console.error('Invalid projects response:', parsed.error);
+        return;
+      }
 
-      // Transform API response to view models, preserving sessions
-      let data = rawData.map((row: ProjectAPIResponse) => {
-        const project = toProjectFromDB(row);
-        // Pass the original API response to preserve sessions
-        return toProjectViewModel(project, row);
-      });
+      let data: ProjectListItem[] = parsed.data;
 
       // Get current server's AI Master workspace path
       try {
         const aiMasterResponse = await authenticatedFetch('/api/ai-master/workspace');
         if (aiMasterResponse.ok) {
-          const aiMasterInfo = await aiMasterResponse.json();
-          currentAIMasterPathRef.current = aiMasterInfo.workspacePath;
+          const aiMasterRaw = await aiMasterResponse.json();
+          const aiMasterParsed = AiMasterWorkspaceInfoSchema.safeParse(aiMasterRaw);
+          if (aiMasterParsed.success) {
+            currentAIMasterPathRef.current = aiMasterParsed.data.workspacePath;
+          } else {
+            console.error('Invalid AI Master workspace response:', aiMasterParsed.error);
+          }
         }
       } catch (_error) {
         // AI Master workspace not ready yet - this is expected on first load
@@ -96,32 +102,8 @@ export const useProjects = () => {
         }
       }
 
-      // Always fetch Cursor sessions for each project so we can combine views
-      for (const project of data) {
-        // Skip cursor session fetch for virtual AI Master
-        if (project.isVirtual) continue;
-
-        try {
-          const url = `/api/cursor/sessions?projectPath=${encodeURIComponent(project.path || '')}`;
-          const cursorResponse = await authenticatedFetch(url);
-          if (cursorResponse.ok) {
-            const cursorData = await cursorResponse.json();
-            if (cursorData.success && cursorData.sessions) {
-              project.cursorSessions = cursorData.sessions;
-            } else {
-              project.cursorSessions = [];
-            }
-          } else {
-            project.cursorSessions = [];
-          }
-        } catch (_error) {
-          console.error(`Error fetching Cursor sessions for project ${project.name}:`, _error);
-          project.cursorSessions = [];
-        }
-      }
-
       // Optimize to preserve object references when data hasn't changed
-      setProjects((prevProjects: ProjectViewModel[]) => {
+      setProjects((prevProjects: ProjectListItem[]) => {
         // If no previous projects, just set the new data
         if (prevProjects.length === 0) {
           return data;
@@ -129,7 +111,7 @@ export const useProjects = () => {
 
         // Check if the projects data has actually changed
         const hasChanges =
-          data.some((newProject: ProjectViewModel, index: number) => {
+          data.some((newProject: ProjectListItem, index: number) => {
             const prevProject = prevProjects[index];
             if (!prevProject) return true;
 
@@ -139,9 +121,7 @@ export const useProjects = () => {
               newProject.displayName !== prevProject.displayName ||
               newProject.path !== prevProject.path ||
               JSON.stringify(newProject.sessionMeta) !== JSON.stringify(prevProject.sessionMeta) ||
-              JSON.stringify(newProject.sessions) !== JSON.stringify(prevProject.sessions) ||
-              JSON.stringify(newProject.cursorSessions) !==
-                JSON.stringify(prevProject.cursorSessions)
+              JSON.stringify(newProject.sessions) !== JSON.stringify(prevProject.sessions)
             );
           }) || data.length !== prevProjects.length;
 
@@ -160,14 +140,14 @@ export const useProjects = () => {
   const refreshProjects = useCallback(async () => {
     try {
       const response = await api.projects();
-      const rawProjects: ProjectAPIResponse[] = await response.json();
+      const raw = await response.json();
+      const parsed = ProjectListItemSchema.array().safeParse(raw);
+      if (!parsed.success) {
+        console.error('Invalid projects response:', parsed.error);
+        return [];
+      }
 
-      // Transform API response to view models, preserving sessions
-      let freshProjects = rawProjects.map((row: ProjectAPIResponse) => {
-        const project = toProjectFromDB(row);
-        // Pass the original API response to preserve sessions
-        return toProjectViewModel(project, row);
-      });
+      let freshProjects: ProjectListItem[] = parsed.data;
 
       // Apply AI Master filtering (same as fetchProjects)
       const currentAIMasterPath = currentAIMasterPathRef.current;
@@ -182,9 +162,9 @@ export const useProjects = () => {
         }
       }
 
-      setProjects((prevProjects: ProjectViewModel[]) => {
+      setProjects((prevProjects: ProjectListItem[]) => {
         const hasChanges =
-          freshProjects.some((newProject: ProjectViewModel, index: number) => {
+          freshProjects.some((newProject: ProjectListItem, index: number) => {
             const prevProject = prevProjects[index];
             if (!prevProject) return true;
 
@@ -215,9 +195,9 @@ export const useProjects = () => {
 
   const updateProjectsFromWebSocket = useCallback(
     (
-      updatedProjects: ProjectViewModel[],
-      selectedProject: ProjectViewModel | null,
-      selectedSession: DomainSession | null,
+      updatedProjects: ProjectListItem[],
+      selectedProject: ProjectListItem | null,
+      selectedSession: Session | null,
       activeSessions: Set<string>
     ): UpdateResult => {
       // Session Protection: Allow additions but prevent changes during active conversations
@@ -259,7 +239,9 @@ export const useProjects = () => {
   }, []);
 
   useEffect(() => {
-    (window as Window & { refreshProjects?: () => void }).refreshProjects = fetchProjects;
+    // Expose the "real" refresh (uses the API + transforms) so callers also get
+    // loading/progress UI instead of bypassing it via the raw fetch.
+    (window as Window & { refreshProjects?: () => void }).refreshProjects = refreshProjects;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -411,10 +393,16 @@ export const useProjectCreation = () => {
 
           eventSource.onmessage = (event) => {
             try {
-              const data = JSON.parse(event.data);
+              const raw = JSON.parse(event.data) as unknown;
+              const parsed = CloneProgressEventSchema.safeParse(raw);
+              if (!parsed.success) {
+                console.error('Invalid clone-progress SSE event:', parsed.error);
+                return;
+              }
 
+              const data = parsed.data;
               if (data.type === 'progress') {
-                setCloneProgress(data.message);
+                setCloneProgress(data.message ?? '');
               } else if (data.type === 'complete') {
                 eventSource.close();
                 if (onProjectCreated) {
@@ -424,7 +412,7 @@ export const useProjectCreation = () => {
                 resolve();
               } else if (data.type === 'error') {
                 eventSource.close();
-                reject(new Error(data.message));
+                reject(new Error(data.message ?? 'Clone failed'));
               }
             } catch (_e) {
               console.error('Error parsing SSE event:', _e);
@@ -445,14 +433,25 @@ export const useProjectCreation = () => {
       };
 
       const response = await api.createWorkspace(payload);
-      const data = await response.json();
+      const raw = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.details || data.error || t('projectWizard.errors.failedToCreate'));
+        const maybe = raw as Record<string, unknown>;
+        throw new Error(
+          (typeof maybe.details === 'string' ? maybe.details : undefined) ||
+            (typeof maybe.error === 'string' ? maybe.error : undefined) ||
+            t('projectWizard.errors.failedToCreate')
+        );
+      }
+
+      const parsed = CreateWorkspaceResponseSchema.safeParse(raw);
+      if (!parsed.success) {
+        console.error('Invalid create-workspace response:', parsed.error);
+        throw new Error(t('projectWizard.errors.failedToCreate'));
       }
 
       if (onProjectCreated) {
-        onProjectCreated(data.project);
+        onProjectCreated(parsed.data.project);
       }
 
       onClose();
@@ -518,9 +517,8 @@ export const useProjectManagement = ({
   // Only expand the project that contains the selected session
   // But respect user's manual collapse preference
   useEffect(() => {
-    const projectPath = selectedSession?.project_path;
+    const projectPath = selectedSession?.projectPath;
     if (selectedSession && projectPath) {
-      // Find project name from path (since session has project_path, not name)
       const matchingProject = projects.find((p) => p.path === projectPath);
       const projectName = matchingProject?.name;
 
@@ -538,7 +536,7 @@ export const useProjectManagement = ({
         return new Set([...prev, projectName]);
       });
     }
-  }, [selectedSession?.session_id, selectedSession?.project_path, setExpandedProjects, projects]);
+  }, [selectedSession?.id, selectedSession?.projectPath, setExpandedProjects, projects]);
 
   // Toggle project expand/collapse - supports multiple projects expanded
   const toggleProject = (projectName: string) => {
@@ -704,7 +702,7 @@ export function useProjectSessionSync(
     if (externalSessionSelect) {
       // Apply session selection to the focused panel
       // Also update the project based on the session's project_path
-      const sessionProjectPath = externalSessionSelect.project_path;
+      const sessionProjectPath = externalSessionSelect.projectPath;
       const sessionProject = sessionProjectPath
         ? projects.find((p) => p.path === sessionProjectPath)
         : null;

@@ -9,7 +9,7 @@ import { api } from '../../../utils/api';
 import { useTaskMaster } from '../contexts/TaskMasterContext';
 import { useTasksSettings } from '../contexts/TasksSettingsContext';
 
-import type { Project } from '../../../../shared/models';
+import type { ProjectViewModel as Project } from '../../../../shared/models';
 
 // ============================================================================
 // TYPE DEFINITIONS

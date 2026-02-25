@@ -115,6 +115,24 @@ CREATE TABLE IF NOT EXISTS session_metadata (
 
 CREATE INDEX IF NOT EXISTS idx_session_metadata_project ON session_metadata(project_path);
 
+-- App session table for CCUI-managed sessions (appSessionId) with provider binding
+CREATE TABLE IF NOT EXISTS app_sessions (
+    app_session_id TEXT PRIMARY KEY,
+    project_path TEXT NOT NULL,
+    provider TEXT NOT NULL DEFAULT 'claude',
+    provider_session_id TEXT,
+    title TEXT,
+    summary TEXT,
+    status TEXT,
+    message_count INTEGER DEFAULT 0,
+    last_activity DATETIME DEFAULT CURRENT_TIMESTAMP,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_app_sessions_project ON app_sessions(project_path);
+CREATE INDEX IF NOT EXISTS idx_app_sessions_provider_session ON app_sessions(provider_session_id);
+
 -- Message indexing tables for full-text search
 -- Stores parsed message data from JSONL files
 CREATE TABLE IF NOT EXISTS message_index (

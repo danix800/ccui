@@ -18,14 +18,35 @@
  * - server-lifecycle.js: Server startup/shutdown
  */
 
-// Import type definitions
 import {
-  loadEnv,
+  ensureAIMasterWorkspace,
+  removePermissionHook,
+  setupPermissionHook,
+} from './index/ai-master.js';
+import { mountCatchAllRoute, mountRoutes } from './index/api-routes.js';
+import {
+  AI_MASTER_WORKSPACE,
+  SESSION_STATUS,
   findAvailablePort,
   getInitialPort,
-  SESSION_STATUS,
-  AI_MASTER_WORKSPACE,
+  loadEnv,
 } from './index/config.js';
+import { mountFileOperationRoutes } from './index/file-operations.js';
+import { getFileTree, permToRwx } from './index/file-tree.js';
+import { createExpressApp, setupStaticFiles } from './index/middleware.js';
+import {
+  broadcastProgress,
+  generateLoadId,
+  setupProjectsWatcher,
+} from './index/projects-watcher.js';
+import { setupShutdownHandlers, startServer } from './index/server-lifecycle.js';
+import { getApp, getPtySessionsMap, getServer, getWss } from './index/shared-state.js';
+import {
+  WebSocketWriter,
+  broadcastSessionStatus,
+  createWebSocketServer,
+  detectSessionStatus,
+} from './index/websocket-handler.js';
 
 import type { Express } from 'express';
 import type { Server } from 'http';
@@ -33,46 +54,6 @@ import type { WebSocketServer } from 'ws';
 
 // Load environment variables first
 loadEnv();
-
-// Import shared state
-import { getWss, getApp, getServer, getPtySessionsMap } from './index/shared-state.js';
-
-// Import middleware
-import { createExpressApp, setupStaticFiles } from './index/middleware.js';
-
-// Import WebSocket handler
-import {
-  createWebSocketServer,
-  WebSocketWriter,
-  detectSessionStatus,
-  broadcastSessionStatus,
-} from './index/websocket-handler.js';
-
-// Import routes
-import { mountRoutes, mountCatchAllRoute } from './index/api-routes.js';
-
-// Import file operations
-import { mountFileOperationRoutes } from './index/file-operations.js';
-
-// Import server lifecycle
-import { startServer, setupShutdownHandlers } from './index/server-lifecycle.js';
-
-// Import AI Master utilities
-import {
-  ensureAIMasterWorkspace,
-  setupPermissionHook,
-  removePermissionHook,
-} from './index/ai-master.js';
-
-// Import file tree utilities
-import { getFileTree, permToRwx } from './index/file-tree.js';
-
-// Import projects watcher utilities
-import {
-  setupProjectsWatcher,
-  broadcastProgress,
-  generateLoadId,
-} from './index/projects-watcher.js';
 
 // Find available port (top-level await)
 const initialPort: number = getInitialPort();

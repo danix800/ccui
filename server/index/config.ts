@@ -28,8 +28,11 @@ export function loadEnv(): void {
         }
       }
     });
-  } catch (_e: any) {
-    console.log('No .env file found or error reading it:', _e.message);
+  } catch (e: unknown) {
+    console.log(
+      'No .env file found or error reading it:',
+      e instanceof Error ? e.message : String(e)
+    );
   }
   console.log('PORT from env:', process.env.PORT);
 }

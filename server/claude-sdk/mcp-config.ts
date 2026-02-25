@@ -23,7 +23,7 @@ export interface ClaudeConfig {
     string,
     {
       mcpServers?: MCPServers;
-      [key: string]: any;
+      [key: string]: unknown;
     }
   >;
 }
@@ -92,8 +92,9 @@ async function getClaudeCodeUIMcpConfig(): Promise<MCPServerConfig | null> {
         CLAUDE_CODE_UI_URL: backendUrl || '',
       },
     };
-  } catch (error: any) {
-    console.error('[MCP Auto-inject] Error getting claude-code-ui MCP config:', error.message);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error('[MCP Auto-inject] Error getting claude-code-ui MCP config:', message);
     return null;
   }
 }
@@ -146,9 +147,11 @@ async function loadMcpConfig(cwd?: string): Promise<MCPServers | null> {
           );
         }
       }
-    } catch (_error: any) {
-      if (_error.code !== 'ENOENT') {
-        console.error('Failed to parse ~/.claude.json:', _error.message);
+    } catch (_error: unknown) {
+      const code = (_error as NodeJS.ErrnoException).code;
+      const message = _error instanceof Error ? _error.message : String(_error);
+      if (code !== 'ENOENT') {
+        console.error('Failed to parse ~/.claude.json:', message);
       }
     }
 
@@ -166,9 +169,11 @@ async function loadMcpConfig(cwd?: string): Promise<MCPServers | null> {
             `Loaded ${Object.keys(projectMcpConfig.mcpServers).length} MCP servers from ${projectMcpPath}`
           );
         }
-      } catch (_parseError: any) {
-        if (_parseError.code !== 'ENOENT') {
-          console.error(`Failed to parse ${projectMcpPath}:`, _parseError.message);
+      } catch (_parseError: unknown) {
+        const code = (_parseError as NodeJS.ErrnoException).code;
+        const message = _parseError instanceof Error ? _parseError.message : String(_parseError);
+        if (code !== 'ENOENT') {
+          console.error(`Failed to parse ${projectMcpPath}:`, message);
         }
       }
     }
@@ -183,8 +188,9 @@ async function loadMcpConfig(cwd?: string): Promise<MCPServers | null> {
       `Total MCP servers loaded: ${Object.keys(mcpServers).length} - ${Object.keys(mcpServers).join(', ')}`
     );
     return mcpServers;
-  } catch (error: any) {
-    console.error('Error loading MCP config:', error.message);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error('Error loading MCP config:', message);
     return null;
   }
 }

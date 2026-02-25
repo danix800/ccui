@@ -8,9 +8,11 @@ import CursorLogo from '../../CursorLogo';
 import { Badge } from '../../ui/badge';
 import { Button } from '../../ui/button';
 
-import type { Project, Session, TranslationFunction } from '../../../types/components';
 import type { SessionData } from '../../../types/hooks';
 import type { TFunction } from '../../../utils/sidebarUtils';
+import type { ProjectViewModel as Project, SessionListItem as Session } from '@shared/models';
+
+type TranslationFunction = (key: string, params?: Record<string, number>) => string;
 
 interface SessionItemProps {
   currentTime: Date;
@@ -66,9 +68,8 @@ const SessionItem: React.FC<SessionItemProps> = ({
     messageCount,
   } = sessionData;
 
-  // Use session_id as primary identifier (required), fallback to id for display purposes
-  const sessionId = session.session_id ?? session.id ?? '';
-  const selectedSessionId = selectedSession?.session_id ?? selectedSession?.id;
+  const sessionId = session.id;
+  const selectedSessionId = selectedSession?.id;
 
   return (
     <div data-testid="session-item" className="group relative">
@@ -164,20 +165,10 @@ const SessionItem: React.FC<SessionItemProps> = ({
                 className="w-5 h-5 rounded-md bg-red-50 dark:bg-red-900/20 flex items-center justify-center active:scale-95 transition-transform opacity-70 ml-1"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onDeleteSession(
-                    project.name,
-                    sessionId,
-                    sessionName,
-                    session.__provider || 'claude'
-                  );
+                  onDeleteSession(project.name, sessionId, sessionName, session.provider);
                 }}
                 onTouchEnd={handleTouchClick(() =>
-                  onDeleteSession(
-                    project.name,
-                    sessionId,
-                    sessionName,
-                    session.__provider || 'claude'
-                  )
+                  onDeleteSession(project.name, sessionId, sessionName, session.provider)
                 )}
               >
                 <Trash2 className="w-2.5 h-2.5 text-red-600 dark:text-red-400" />
@@ -296,12 +287,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
                   className="w-6 h-6 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 rounded flex items-center justify-center"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onDeleteSession(
-                      project.name,
-                      sessionId,
-                      sessionName,
-                      session.__provider || 'claude'
-                    );
+                    onDeleteSession(project.name, sessionId, sessionName, session.provider);
                   }}
                   title={t('tooltips.deleteSession')}
                 >

@@ -40,11 +40,11 @@ interface McpServerData {
 /**
  * API response wrapper
  */
-interface ApiResponse<T = any> {
+interface ApiResponse<T = unknown> {
   success: boolean;
   error?: string;
   servers?: T;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 /**

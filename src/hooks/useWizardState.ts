@@ -1,38 +1,38 @@
 import { useState } from 'react';
 
 interface UseWizardStateReturn {
-  step: any;
-  setStep: any;
-  workspaceType: any;
-  setWorkspaceType: any;
-  workspacePath: any;
-  setWorkspacePath: any;
-  githubUrl: any;
-  setGithubUrl: any;
-  selectedGithubToken: any;
-  setSelectedGithubToken: any;
-  tokenMode: any;
-  setTokenMode: any;
-  newGithubToken: any;
-  setNewGithubToken: any;
-  error: any;
-  setError: any;
+  step: number;
+  setStep: React.Dispatch<React.SetStateAction<number>>;
+  workspaceType: 'existing' | 'new';
+  setWorkspaceType: React.Dispatch<React.SetStateAction<'existing' | 'new'>>;
+  workspacePath: string;
+  setWorkspacePath: React.Dispatch<React.SetStateAction<string>>;
+  githubUrl: string;
+  setGithubUrl: React.Dispatch<React.SetStateAction<string>>;
+  selectedGithubToken: string;
+  setSelectedGithubToken: React.Dispatch<React.SetStateAction<string>>;
+  tokenMode: 'stored' | 'new' | 'none';
+  setTokenMode: React.Dispatch<React.SetStateAction<'stored' | 'new' | 'none'>>;
+  newGithubToken: string;
+  setNewGithubToken: React.Dispatch<React.SetStateAction<string>>;
+  error: string | null;
+  setError: React.Dispatch<React.SetStateAction<string | null>>;
 }
 
 export const useWizardState = (): UseWizardStateReturn => {
   // Wizard state
-  const [step, setStep] = useState<any>(1); // 1: Choose type, 2: Configure, 3: Confirm
-  const [workspaceType, setWorkspaceType] = useState<any>('existing'); // 'existing' or 'new' - default to 'existing'
+  const [step, setStep] = useState<number>(1); // 1: Choose type, 2: Configure, 3: Confirm
+  const [workspaceType, setWorkspaceType] = useState<'existing' | 'new'>('existing'); // 'existing' or 'new' - default to 'existing'
 
   // Form state
-  const [workspacePath, setWorkspacePath] = useState<any>('');
-  const [githubUrl, setGithubUrl] = useState<any>('');
-  const [selectedGithubToken, setSelectedGithubToken] = useState<any>('');
-  const [tokenMode, setTokenMode] = useState<any>('stored'); // 'stored' | 'new' | 'none'
-  const [newGithubToken, setNewGithubToken] = useState<any>('');
+  const [workspacePath, setWorkspacePath] = useState<string>('');
+  const [githubUrl, setGithubUrl] = useState<string>('');
+  const [selectedGithubToken, setSelectedGithubToken] = useState<string>('');
+  const [tokenMode, setTokenMode] = useState<'stored' | 'new' | 'none'>('stored'); // 'stored' | 'new' | 'none'
+  const [newGithubToken, setNewGithubToken] = useState<string>('');
 
   // UI state
-  const [error, setError] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
 
   return {
     // Wizard state

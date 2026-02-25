@@ -2,6 +2,8 @@ import { useState, useCallback } from 'react';
 
 import { authenticatedFetch } from '../utils/api';
 
+import type { ProjectViewModel } from '@shared/models';
+
 interface AuthStatus {
   authenticated: boolean;
   email: string | null;
@@ -9,10 +11,7 @@ interface AuthStatus {
   error: string | null;
 }
 
-interface Project {
-  name: string;
-  fullPath: string;
-}
+type Project = Pick<ProjectViewModel, 'name' | 'path'>;
 
 interface AuthStatusHookReturn {
   // Auth status
@@ -164,19 +163,19 @@ export const useAuthStatus = (projects: Project[] = []): AuthStatusHookReturn =>
 
   const handleClaudeLogin = useCallback((): void => {
     setLoginProvider('claude');
-    setSelectedProject(projects?.[0] || { name: 'default', fullPath: process.cwd() });
+    setSelectedProject(projects?.[0] || { name: 'default', path: process.cwd() });
     setShowLoginModal(true);
   }, [projects]);
 
   const handleCursorLogin = useCallback((): void => {
     setLoginProvider('cursor');
-    setSelectedProject(projects?.[0] || { name: 'default', fullPath: process.cwd() });
+    setSelectedProject(projects?.[0] || { name: 'default', path: process.cwd() });
     setShowLoginModal(true);
   }, [projects]);
 
   const handleCodexLogin = useCallback((): void => {
     setLoginProvider('codex');
-    setSelectedProject(projects?.[0] || { name: 'default', fullPath: process.cwd() });
+    setSelectedProject(projects?.[0] || { name: 'default', path: process.cwd() });
     setShowLoginModal(true);
   }, [projects]);
 

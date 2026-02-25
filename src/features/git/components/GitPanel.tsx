@@ -15,6 +15,8 @@ import BranchSelector from './BranchSelector';
 import CommitArea from './CommitArea';
 import NewBranchModal from './NewBranchModal';
 
+import type { ProjectViewModel as Project } from '@shared/models';
+
 interface DiffInfo {
   old_string: string;
   new_string: string;
@@ -24,11 +26,6 @@ interface ConfirmActionPayload {
   type: string;
   file?: string;
   message: string;
-}
-
-interface Project {
-  name: string;
-  path?: string;
 }
 
 interface GitPanelProps {

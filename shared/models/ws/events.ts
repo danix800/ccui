@@ -23,6 +23,7 @@ export const WsChatMessageEventSchema = WsBaseEventSchema.extend({
   type: z.literal('chat.message'),
   role: z.enum(['user', 'assistant', 'system']),
   content: z.string(),
+  clientMessageId: z.string().optional(),
 });
 
 export const WsChatToolCallEventSchema = WsBaseEventSchema.extend({
@@ -49,6 +50,15 @@ export const WsSessionStatusEventSchema = WsBaseEventSchema.extend({
   isProcessing: z.boolean(),
 });
 
+export const WsSessionCreatedEventSchema = WsBaseEventSchema.extend({
+  type: z.literal('session.created'),
+  sessionId: z.string(),
+  provider: z.enum(['claude', 'cursor', 'codex']).optional(),
+  model: z.string().optional(),
+  cwd: z.string().optional(),
+  providerSessionId: z.string().optional(),
+});
+
 // ============================================================================
 // PROJECT EVENTS
 // ============================================================================
@@ -57,6 +67,56 @@ export const WsProjectsUpdatedEventSchema = WsBaseEventSchema.extend({
   type: z.literal('projects.updated'),
   changedFile: z.string().optional(),
   projects: z.array(z.unknown()).optional(),
+});
+
+// ============================================================================
+// TASKMASTER EVENTS
+// ============================================================================
+
+export const WsTaskMasterProjectUpdatedEventSchema = WsBaseEventSchema.extend({
+  type: z.literal('taskmaster-project-updated'),
+  projectName: z.string(),
+  taskMasterData: z.unknown(),
+  timestamp: z.string(),
+});
+
+export const WsTaskMasterTasksUpdatedEventSchema = WsBaseEventSchema.extend({
+  type: z.literal('taskmaster-tasks-updated'),
+  projectName: z.string(),
+  tasksData: z.unknown(),
+  timestamp: z.string(),
+});
+
+export const WsTaskMasterMcpStatusChangedEventSchema = WsBaseEventSchema.extend({
+  type: z.literal('taskmaster-mcp-status-changed'),
+  mcpStatus: z.unknown(),
+  timestamp: z.string(),
+});
+
+export const WsTaskMasterUpdateEventSchema = WsBaseEventSchema.extend({
+  type: z.literal('taskmaster-update'),
+  updateType: z.string(),
+  data: z.unknown(),
+  timestamp: z.string(),
+});
+
+// ============================================================================
+// SESSIONS EVENTS
+// ============================================================================
+
+export const WsSessionsActiveEventSchema = WsBaseEventSchema.extend({
+  type: z.literal('sessions.active'),
+  sessions: z.array(
+    z.object({
+      provider: z.enum(['claude', 'cursor', 'codex']),
+      sessionId: z.string(),
+      status: z.string().optional(),
+      startedAt: z.string().optional(),
+      startTime: z.number().optional(),
+      projectPath: z.string().nullable().optional(),
+      lastUserInput: z.string().nullable().optional(),
+    })
+  ),
 });
 
 // ============================================================================
@@ -95,6 +155,48 @@ export const WsSystemProgressEventSchema = WsBaseEventSchema.extend({
 });
 
 // ============================================================================
+// PERMISSION EVENTS
+// ============================================================================
+
+export const WsPermissionRequestEventSchema = WsBaseEventSchema.extend({
+  type: z.literal('permission.request'),
+  provider: z.enum(['claude', 'cursor', 'codex']).optional(),
+  requestId: z.string(),
+  toolName: z.string(),
+  input: z.unknown(),
+  fileBasedHook: z.boolean().optional(),
+});
+
+export const WsPermissionCancelledEventSchema = WsBaseEventSchema.extend({
+  type: z.literal('permission.cancelled'),
+  provider: z.enum(['claude', 'cursor', 'codex']).optional(),
+  requestId: z.string(),
+  reason: z.string().optional(),
+});
+
+export const WsPermissionAutoAllowedEventSchema = WsBaseEventSchema.extend({
+  type: z.literal('permission.auto_allowed'),
+  provider: z.enum(['claude', 'cursor', 'codex']).optional(),
+  toolName: z.string(),
+  reason: z.string().optional(),
+});
+
+export const WsPermissionAutoDeniedEventSchema = WsBaseEventSchema.extend({
+  type: z.literal('permission.auto_denied'),
+  provider: z.enum(['claude', 'cursor', 'codex']).optional(),
+  toolName: z.string(),
+  reason: z.string().optional(),
+});
+
+export const WsPermissionTimeoutFallbackEventSchema = WsBaseEventSchema.extend({
+  type: z.literal('permission.timeout_fallback'),
+  provider: z.enum(['claude', 'cursor', 'codex']).optional(),
+  originalRequestId: z.string(),
+  toolName: z.string().optional(),
+  message: z.string().optional(),
+});
+
+// ============================================================================
 // UNION TYPE
 // ============================================================================
 
@@ -104,10 +206,21 @@ export const WsEventSchema = z.discriminatedUnion('type', [
   WsChatToolCallEventSchema,
   WsChatToolResultEventSchema,
   WsSessionStatusEventSchema,
+  WsSessionCreatedEventSchema,
   WsProjectsUpdatedEventSchema,
+  WsTaskMasterProjectUpdatedEventSchema,
+  WsTaskMasterTasksUpdatedEventSchema,
+  WsTaskMasterMcpStatusChangedEventSchema,
+  WsTaskMasterUpdateEventSchema,
+  WsSessionsActiveEventSchema,
   WsTokenBudgetEventSchema,
   WsErrorEventSchema,
   WsSystemProgressEventSchema,
+  WsPermissionRequestEventSchema,
+  WsPermissionCancelledEventSchema,
+  WsPermissionAutoAllowedEventSchema,
+  WsPermissionAutoDeniedEventSchema,
+  WsPermissionTimeoutFallbackEventSchema,
 ]);
 
 // ============================================================================
@@ -120,8 +233,23 @@ export type WsChatMessageEvent = z.infer<typeof WsChatMessageEventSchema>;
 export type WsChatToolCallEvent = z.infer<typeof WsChatToolCallEventSchema>;
 export type WsChatToolResultEvent = z.infer<typeof WsChatToolResultEventSchema>;
 export type WsSessionStatusEvent = z.infer<typeof WsSessionStatusEventSchema>;
+export type WsSessionCreatedEvent = z.infer<typeof WsSessionCreatedEventSchema>;
 export type WsProjectsUpdatedEvent = z.infer<typeof WsProjectsUpdatedEventSchema>;
+export type WsTaskMasterProjectUpdatedEvent = z.infer<typeof WsTaskMasterProjectUpdatedEventSchema>;
+export type WsTaskMasterTasksUpdatedEvent = z.infer<typeof WsTaskMasterTasksUpdatedEventSchema>;
+export type WsTaskMasterMcpStatusChangedEvent = z.infer<
+  typeof WsTaskMasterMcpStatusChangedEventSchema
+>;
+export type WsTaskMasterUpdateEvent = z.infer<typeof WsTaskMasterUpdateEventSchema>;
+export type WsSessionsActiveEvent = z.infer<typeof WsSessionsActiveEventSchema>;
 export type WsTokenBudgetEvent = z.infer<typeof WsTokenBudgetEventSchema>;
 export type WsErrorEvent = z.infer<typeof WsErrorEventSchema>;
 export type WsSystemProgressEvent = z.infer<typeof WsSystemProgressEventSchema>;
+export type WsPermissionRequestEvent = z.infer<typeof WsPermissionRequestEventSchema>;
+export type WsPermissionCancelledEvent = z.infer<typeof WsPermissionCancelledEventSchema>;
+export type WsPermissionAutoAllowedEvent = z.infer<typeof WsPermissionAutoAllowedEventSchema>;
+export type WsPermissionAutoDeniedEvent = z.infer<typeof WsPermissionAutoDeniedEventSchema>;
+export type WsPermissionTimeoutFallbackEvent = z.infer<
+  typeof WsPermissionTimeoutFallbackEventSchema
+>;
 export type WsEvent = z.infer<typeof WsEventSchema>;

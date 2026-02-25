@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
-import type { Session } from './session';
+import { SessionListItemSchema } from './session';
 
 // ============================================================================
-// PROJECT - Core Domain Model
+// PROJECT - Core Domain Model (legacy, not the API boundary)
 // ============================================================================
 
 /**
@@ -43,159 +43,78 @@ export const ProjectInfoSchema = z.object({
 export type ProjectInfo = z.infer<typeof ProjectInfoSchema>;
 
 // ============================================================================
-// PROJECT VIEW MODEL - For UI Components
+// PROJECT LIST ITEM (UI VIEW MODEL - authoritative API boundary)
 // ============================================================================
 
 /**
- * Project metadata for UI state
+ * Session loading metadata for UI.
  */
-export interface ProjectSessionMeta {
-  hasMore: boolean;
-  totalCount: number;
-  lastFetched?: string;
-}
+export const ProjectSessionMetaSchema = z
+  .object({
+    hasMore: z.boolean(),
+    totalCount: z.number(),
+    lastFetched: z.string().optional(),
+  })
+  .strict();
+
+export type ProjectSessionMeta = z.infer<typeof ProjectSessionMetaSchema>;
 
 /**
- * TaskMaster configuration status
+ * TaskMaster metadata snapshot as used in the UI.
  */
-export interface ProjectTaskMasterStatus {
-  hasTaskmaster: boolean;
-  isConfigured: boolean;
-}
+export const ProjectTaskMasterMetadataSchema = z
+  .object({
+    taskCount: z.number(),
+    subtaskCount: z.number(),
+    completed: z.number(),
+    pending: z.number(),
+    inProgress: z.number(),
+    review: z.number(),
+    completionPercentage: z.number(),
+    lastModified: z.string(),
+    error: z.string().optional(),
+  })
+  .strict();
+
+export type ProjectTaskMasterMetadata = z.infer<typeof ProjectTaskMasterMetadataSchema>;
+
+export const ProjectTaskMasterInfoSchema = z
+  .object({
+    hasTaskmaster: z.boolean(),
+    hasEssentialFiles: z.boolean(),
+    metadata: ProjectTaskMasterMetadataSchema.nullable(),
+    status: z.enum(['configured', 'not-configured', 'taskmaster-only', 'error']),
+    error: z.string().optional(),
+  })
+  .strict();
+
+export type ProjectTaskMasterInfo = z.infer<typeof ProjectTaskMasterInfoSchema>;
 
 /**
- * Extended Project type for UI components
- * Includes runtime state and UI-specific fields
+ * Canonical UI shape for project list rows.
+ *
+ * Boundary rules:
+ * - This is a UI ViewModel, not a discovery DTO and not a DB row.
+ * - Server must return exactly this shape (no open objects / spreads at the boundary).
  */
-export interface ProjectViewModel extends Project {
-  // UI state
-  isFavorite?: boolean;
-  isStarred?: boolean;
-  isVirtual?: boolean; // For virtual AI Master entries
+export const ProjectListItemSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    displayName: z.string().optional(),
+    path: z.string(),
+    type: z.string(),
+    created_at: z.string(),
+    last_accessed: z.string().optional(),
+    sessions: z.array(SessionListItemSchema),
+    sessionMeta: ProjectSessionMetaSchema.optional(),
+    sessionCount: z.number().optional(),
+    taskmaster: ProjectTaskMasterInfoSchema.optional(),
+    isVirtual: z.boolean().optional(),
+  })
+  .strict();
 
-  // Session collections - populated at runtime
-  sessions?: Session[];
-  cursorSessions?: Session[];
-  codexSessions?: Session[];
+export type ProjectListItem = z.infer<typeof ProjectListItemSchema>;
 
-  // Session loading metadata
-  sessionMeta?: ProjectSessionMeta;
-
-  // Feature flags
-  tasksEnabled?: boolean;
-  taskmaster?: ProjectTaskMasterStatus;
-
-  // Legacy fields for backwards compatibility
-  fullPath?: string; // Alias for path
-  source?: string; // Where project was discovered from
-
-  // Allow additional properties for extensibility
-  [key: string]: unknown;
-}
-
-// ============================================================================
-// DATABASE MODELS
-// ============================================================================
-
-/**
- * Project data as stored in database/backend
- */
-export interface ProjectDBRow {
-  name: string;
-  displayName?: string;
-  fullPath?: string;
-  path?: string;
-  source?: string;
-  sessionCount?: number;
-  type?: string;
-  created_at?: string;
-  last_accessed?: string;
-}
-
-/**
- * Project data as returned from API (includes sessions)
- */
-export interface ProjectAPIResponse extends ProjectDBRow {
-  sessions?: Session[];
-  cursorSessions?: Session[];
-  codexSessions?: Session[];
-  sessionMeta?: {
-    hasMore: boolean;
-    total: number;
-  };
-}
-
-// ============================================================================
-// MAPPING FUNCTIONS
-// ============================================================================
-
-/**
- * Convert database row to domain Project
- */
-export function toProjectFromDB(row: ProjectDBRow): Project {
-  const path = row.path || row.fullPath || '';
-  const id = row.name; // Using name as ID for now
-
-  return {
-    id,
-    name: row.name,
-    displayName: row.displayName,
-    path,
-    type: row.type || 'local',
-    created_at: row.created_at || new Date().toISOString(),
-    last_accessed: row.last_accessed,
-    session_count: row.sessionCount,
-  };
-}
-
-/**
- * Convert domain Project to ViewModel for UI
- * Optionally accepts API response data to preserve sessions
- */
-export function toProjectViewModel(
-  project: Project,
-  apiData?: ProjectAPIResponse
-): ProjectViewModel {
-  return {
-    ...project,
-    // Preserve sessions from API if available, otherwise initialize empty
-    sessions: apiData?.sessions || [],
-    cursorSessions: apiData?.cursorSessions || [],
-    codexSessions: apiData?.codexSessions || [],
-    sessionMeta: apiData?.sessionMeta
-      ? {
-          hasMore: apiData.sessionMeta.hasMore,
-          totalCount: apiData.sessionMeta.total,
-        }
-      : {
-          hasMore: false,
-          totalCount: 0,
-        },
-    // Legacy field mapping
-    fullPath: project.path,
-  };
-}
-
-/**
- * Convert ViewModel to API response DTO
- * Strips out UI-only fields
- */
-export function toProjectDTO(project: ProjectViewModel): Project {
-  const {
-    // Remove UI-only fields
-    isFavorite,
-    isStarred,
-    isVirtual,
-    sessions,
-    cursorSessions,
-    codexSessions,
-    sessionMeta,
-    tasksEnabled,
-    taskmaster,
-    fullPath,
-    source,
-    ...coreProject
-  } = project;
-
-  return coreProject;
-}
+// Back-compat alias for existing UI code; new code should prefer ProjectListItem.
+export type ProjectViewModel = ProjectListItem;

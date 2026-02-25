@@ -21,7 +21,8 @@ import SessionPanel from './split-view/SessionPanel';
 import SplitViewSidebar from './split-view/SplitViewSidebar';
 import SplitViewToolbar from './split-view/SplitViewToolbar';
 
-import type { Message, Project, Session } from '../types/components';
+import type { Project, Session } from '../types/components';
+import type { WebSocketMessage } from '../utils/websocket';
 
 interface SplitSessionViewProps {
   // All available projects
@@ -32,7 +33,7 @@ interface SplitSessionViewProps {
   // WebSocket and messaging
   ws: WebSocket | null;
   sendMessage: (message: any) => void;
-  messages: Message[];
+  messages: WebSocketMessage[];
 
   // File handling
   onFileOpen: (filePath: string, diffInfo?: any, imageList?: any) => void;
@@ -41,7 +42,7 @@ interface SplitSessionViewProps {
   onInputFocusChange: (focused: boolean) => void;
 
   // Session Protection Props - properly typed
-  onSessionActive: (sessionId: string) => void;
+  onSessionActive: (sessionId: string, context?: { projectName?: string; session?: any }) => void;
   onSessionInactive: (sessionId: string) => void;
   onSessionProcessing: (sessionId: string) => void;
   onSessionNotProcessing: (sessionId: string) => void;

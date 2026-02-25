@@ -13,10 +13,9 @@ import mime from 'mime-types';
 
 // Route imports
 import { getActiveClaudeSDKSessions, acknowledgeSessionCompletion } from '../claude-sdk.js';
+import { messageIndexDb } from '../database/sessions.js';
 import { validateApiKey, authenticateToken } from '../middleware/auth.js';
 import {
-  getProjects,
-  getSessions,
   getSessionMessages,
   renameProject,
   deleteSession,
@@ -25,6 +24,7 @@ import {
   addProjectManually,
   extractProjectDirectory,
 } from '../projects.js';
+import appSessionRepository from '../repositories/app-session.js';
 import agentRoutes from '../routes/agent.js';
 import authRoutes from '../routes/auth.js';
 import cliAuthRoutes from '../routes/cli-auth.js';
@@ -41,6 +41,10 @@ import settingsRoutes from '../routes/settings.js';
 import systemRoutes from '../routes/system.js';
 import taskmasterRoutes from '../routes/taskmaster.js';
 import userRoutes from '../routes/user.js';
+import appSessionService from '../services/app-session-service.js';
+import messageService from '../services/message-service.js';
+import projectService from '../services/project-service.js';
+import sessionService from '../services/session-service.js';
 
 // Project imports
 
@@ -55,14 +59,6 @@ import type { Readable } from 'stream';
 import type { Server as WebSocketServer } from 'ws';
 
 // Types and Interfaces
-interface PtySession {
-  projectPath: string;
-  sessionId: string;
-  status: string;
-  lastActivity: Date | string;
-  exitCode?: number | null;
-}
-
 interface ActiveSessionInfo {
   key: string;
   projectPath: string;
@@ -122,11 +118,176 @@ interface BrowseFilesystemResponse {
   suggestions: DirectorySuggestion[];
 }
 
+type UnknownRecord = Record<string, unknown>;
+
+function isRecord(value: unknown): value is UnknownRecord {
+  return typeof value === 'object' && value !== null;
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  if (isRecord(error) && typeof error.message === 'string') return error.message;
+  try {
+    return JSON.stringify(error);
+  } catch {
+    return 'Unknown error';
+  }
+}
+
+function getErrorCode(error: unknown): string | undefined {
+  if (!isRecord(error)) return undefined;
+  const code = error.code;
+  return typeof code === 'string' ? code : undefined;
+}
+
+function getMessageTimestampMs(msg: unknown): number {
+  if (!isRecord(msg)) return 0;
+  const tsRaw = msg['timestamp'] ?? msg['created_at'] ?? msg['createdAt'];
+  if (typeof tsRaw === 'string' || typeof tsRaw === 'number') {
+    return new Date(tsRaw).getTime();
+  }
+  if (tsRaw instanceof Date) {
+    return tsRaw.getTime();
+  }
+  return 0;
+}
+
+function normalizeMessageForDedup(
+  msg: unknown
+): { role: string; content: string; ts: number } | null {
+  if (!isRecord(msg)) return null;
+
+  const message = isRecord(msg.message) ? msg.message : undefined;
+  const role =
+    typeof message?.role === 'string'
+      ? message.role
+      : typeof msg.role === 'string'
+        ? msg.role
+        : null;
+  if (!role) return null;
+
+  let content = '';
+  const rawContent = message?.content ?? msg.content;
+  if (typeof rawContent === 'string') {
+    content = rawContent;
+  } else if (Array.isArray(rawContent)) {
+    content = rawContent
+      .filter((item): item is { type: 'text'; text?: string } => {
+        return isRecord(item) && item.type === 'text';
+      })
+      .map((item) => (typeof item.text === 'string' ? item.text : ''))
+      .join('\n');
+  } else if (rawContent) {
+    content = String(rawContent);
+  }
+
+  const ts = getMessageTimestampMs(msg);
+  return { role, content, ts };
+}
+
+function mergeAppAndProviderMessages(
+  appMessages: unknown[],
+  providerMessages: unknown[]
+): unknown[] {
+  if (appMessages.length === 0) return providerMessages;
+  if (providerMessages.length === 0) return appMessages;
+
+  const providerIndex = providerMessages
+    .map(normalizeMessageForDedup)
+    .filter((entry): entry is { role: string; content: string; ts: number } => Boolean(entry));
+
+  const dedupedAppMessages = appMessages.filter((msg) => {
+    const entry = normalizeMessageForDedup(msg);
+    if (!entry) return true;
+    return !providerIndex.some(
+      (provider) =>
+        provider.role === entry.role &&
+        provider.content === entry.content &&
+        Math.abs(provider.ts - entry.ts) < 5000
+    );
+  });
+
+  const combined = [...providerMessages, ...dedupedAppMessages];
+  return combined.sort((a, b) => {
+    return getMessageTimestampMs(a) - getMessageTimestampMs(b);
+  });
+}
+
 interface SessionMessagesResponse {
-  messages: any[];
+  messages: unknown[];
   total?: number;
   limit?: number;
   offset?: number;
+}
+
+function toIsoStringOrUndefined(value: unknown): string | undefined {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' && Number.isFinite(value)) return new Date(value).toISOString();
+  if (value instanceof Date) {
+    const ms = value.getTime();
+    return Number.isFinite(ms) ? new Date(ms).toISOString() : undefined;
+  }
+  return undefined;
+}
+
+function toSessionMessageDto(raw: unknown): {
+  id?: string;
+  timestamp?: string;
+  type?: string;
+  message?: { role: string; content: string | unknown[] };
+  toolName?: string;
+  toolInput?: unknown;
+  toolCallId?: string;
+  output?: string;
+  toolUseResult?: unknown;
+} {
+  const obj: UnknownRecord = isRecord(raw) ? raw : {};
+
+  const timestamp =
+    toIsoStringOrUndefined(obj.timestamp) ??
+    toIsoStringOrUndefined(obj['created_at']) ??
+    toIsoStringOrUndefined(obj.createdAt);
+
+  const type = typeof obj.type === 'string' ? obj.type : undefined;
+  const id =
+    typeof obj.id === 'string'
+      ? obj.id
+      : typeof obj['message_id'] === 'string'
+        ? (obj['message_id'] as string)
+        : undefined;
+
+  const messageRaw = isRecord(obj.message) ? obj.message : undefined;
+  const role =
+    typeof messageRaw?.role === 'string'
+      ? messageRaw.role
+      : typeof obj.role === 'string'
+        ? obj.role
+        : undefined;
+
+  const contentRaw = messageRaw?.content ?? obj.content;
+  const content =
+    typeof contentRaw === 'string' || Array.isArray(contentRaw) ? contentRaw : undefined;
+
+  const message =
+    role && content !== undefined
+      ? {
+          role,
+          content,
+        }
+      : undefined;
+
+  return {
+    id,
+    timestamp,
+    type,
+    message,
+    toolName: typeof obj.toolName === 'string' ? obj.toolName : undefined,
+    toolInput: obj.toolInput,
+    toolCallId: typeof obj.toolCallId === 'string' ? obj.toolCallId : undefined,
+    output: typeof obj.output === 'string' ? obj.output : undefined,
+    toolUseResult: obj.toolUseResult,
+  };
 }
 
 // InternalApiRouterOptions - kept for documentation/reference but unused
@@ -154,15 +315,27 @@ function getActiveSessions(): ActiveSessionInfo[] {
   const ptySessionsMap = getPtySessionsMap();
   const sessions: ActiveSessionInfo[] = [];
   for (const [key, sessionInfo] of ptySessionsMap) {
-    // Cast PtySessionInfo to PtySession for compatibility
-    const session = sessionInfo as any as PtySession;
+    const sessionMeta = isRecord(sessionInfo as unknown)
+      ? (sessionInfo as unknown as UnknownRecord)
+      : {};
+    const status =
+      typeof sessionMeta.status === 'string' ? sessionMeta.status : SESSION_STATUS.IDLE;
+    const projectPath = typeof sessionMeta.projectPath === 'string' ? sessionMeta.projectPath : '';
+    const sessionId = typeof sessionMeta.sessionId === 'string' ? sessionMeta.sessionId : '';
+    const exitCode = typeof sessionMeta.exitCode === 'number' ? sessionMeta.exitCode : null;
+
+    const lastActivityRaw = sessionMeta.lastActivity;
+    const lastActivity =
+      lastActivityRaw instanceof Date || typeof lastActivityRaw === 'string'
+        ? lastActivityRaw
+        : new Date(sessionInfo.lastActivity);
     sessions.push({
       key,
-      projectPath: session.projectPath || '',
-      sessionId: session.sessionId || '',
-      status: session.status || SESSION_STATUS.IDLE,
-      lastActivity: session.lastActivity || new Date(),
-      exitCode: session.exitCode,
+      projectPath,
+      sessionId,
+      status,
+      lastActivity,
+      exitCode,
     });
   }
   return sessions;
@@ -190,7 +363,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
   const ptySessionsMap = getPtySessionsMap();
 
   // Make WebSocket server available to routes
-  app.locals.wss = wss as any;
+  app.locals.wss = wss ?? undefined;
 
   // Mount Internal MCP API Routes (localhost only, no auth required)
   // These endpoints are for local MCP servers like AI Master
@@ -199,8 +372,8 @@ export function mountRoutes(app: Application, _PORT: number): void {
     ptySessionsMap,
     AI_MASTER_WORKSPACE,
     SESSION_STATUS,
-    wss,
-  } as any);
+    wss: wss ?? undefined,
+  });
   app.use('/api/internal', internalApiRouter);
 
   // Optional API key validation (if configured)
@@ -266,13 +439,13 @@ export function mountRoutes(app: Application, _PORT: number): void {
     const ptySessions = getActiveSessions();
 
     // Get SDK sessions (Claude chat sessions)
-    const sdkSessions: any[] = getActiveClaudeSDKSessions();
-    const formattedSdkSessions: ActiveSessionInfo[] = sdkSessions.map((session: any) => ({
+    const sdkSessions = getActiveClaudeSDKSessions();
+    const formattedSdkSessions: ActiveSessionInfo[] = sdkSessions.map((session) => ({
       key: `sdk_${session.sessionId}`,
-      projectPath: session.projectPath,
+      projectPath: session.projectPath ?? '',
       sessionId: session.sessionId,
       status: session.status,
-      lastActivity: session.startTime,
+      lastActivity: toIsoStringOrUndefined(session.startTime) ?? new Date().toISOString(),
       lastUserInput: session.lastUserInput || null,
       source: 'sdk',
     }));
@@ -305,10 +478,28 @@ export function mountRoutes(app: Application, _PORT: number): void {
       const newLoadId = generateLoadId();
       setCurrentLoadId(newLoadId);
 
-      const projects = await getProjects(broadcastProgress as any);
+      const projects = await projectService.listProjects({
+        refresh: true,
+        progressCallback: (progress: unknown) => {
+          if (!isRecord(progress)) return;
+          const maybeProgress = {
+            progress: typeof progress.progress === 'number' ? progress.progress : undefined,
+            step: typeof progress.step === 'string' ? progress.step : undefined,
+            total: typeof progress.total === 'number' ? progress.total : undefined,
+            current: typeof progress.current === 'number' ? progress.current : undefined,
+          };
+          if (maybeProgress.progress === undefined || !maybeProgress.step) return;
+          broadcastProgress({
+            progress: maybeProgress.progress,
+            step: maybeProgress.step,
+            total: maybeProgress.total,
+            current: maybeProgress.current,
+          });
+        },
+      });
       res.json(projects);
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
+    } catch (error: unknown) {
+      res.status(500).json({ error: getErrorMessage(error) });
     }
   });
 
@@ -318,10 +509,14 @@ export function mountRoutes(app: Application, _PORT: number): void {
     async (req: ProjectRequest, res: Response) => {
       try {
         const { limit = '5', offset = '0' } = req.query;
-        const result = await getSessions(req.params.projectName, parseInt(limit), parseInt(offset));
+        const result = await sessionService.listSessions(req.params.projectName, {
+          limit: parseInt(limit, 10),
+          offset: parseInt(offset, 10),
+          provider: 'claude',
+        });
         res.json(result);
-      } catch (error: any) {
-        res.status(500).json({ error: error.message });
+      } catch (error: unknown) {
+        res.status(500).json({ error: getErrorMessage(error) });
       }
     }
   );
@@ -339,18 +534,87 @@ export function mountRoutes(app: Application, _PORT: number): void {
         const parsedLimit = limit ? parseInt(limit, 10) : null;
         const parsedOffset = offset ? parseInt(offset, 10) : 0;
 
-        const result = await getSessionMessages(projectName, sessionId!, parsedLimit, parsedOffset);
+        const appSession = await appSessionService.getAppSessionById(sessionId!);
+        if (appSession) {
+          const providerSessionId = appSession.provider_session_id || null;
+          const appMessageResult = messageIndexDb.getMessagesBySession(sessionId!, {
+            limit: parsedLimit,
+            offset: parsedOffset,
+          });
+
+          const appMessages = appMessageResult.messages.map((msg) => ({
+            id: msg.message_id,
+            message: {
+              role: msg.role,
+              content: msg.content,
+            },
+            timestamp: msg.created_at,
+            session_id: sessionId,
+          }));
+          const appDtoMessages = appMessages.map(toSessionMessageDto);
+
+          if (!providerSessionId) {
+            res.json({
+              messages: appDtoMessages,
+              total: appMessageResult.total,
+              hasMore: appMessageResult.hasMore,
+              offset: appMessageResult.offset,
+              limit: appMessageResult.limit,
+            } as SessionMessagesResponse);
+            return;
+          }
+
+          const providerResult = await messageService.getMessages(providerSessionId, {
+            projectName,
+            projectPath: appSession.project_path,
+            limit: parsedLimit ?? undefined,
+            offset: parsedOffset,
+            provider: appSession.provider || 'claude',
+          });
+
+          const providerMessages = Array.isArray(providerResult.messages)
+            ? providerResult.messages.map((msg) => {
+                const base = isRecord(msg) ? msg : {};
+                return { ...base, session_id: sessionId };
+              })
+            : [];
+
+          const mergedMessages = mergeAppAndProviderMessages(appMessages, providerMessages);
+          const dtoMessages = mergedMessages.map(toSessionMessageDto);
+
+          res.json({
+            messages: dtoMessages,
+            total: Math.max(providerResult.total || 0, mergedMessages.length),
+            hasMore: providerResult.hasMore || false,
+            offset: providerResult.offset,
+            limit: providerResult.limit,
+          } as SessionMessagesResponse);
+          return;
+        }
+
+        const result: unknown = await getSessionMessages(
+          projectName,
+          sessionId!,
+          parsedLimit,
+          parsedOffset
+        );
 
         // Handle both old and new response formats
         if (Array.isArray(result)) {
           // Backward compatibility: no pagination parameters were provided
-          res.json({ messages: result } as SessionMessagesResponse);
-        } else {
+          res.json({ messages: result.map(toSessionMessageDto) } as SessionMessagesResponse);
+        } else if (isRecord(result)) {
           // New format with pagination info
-          res.json(result as SessionMessagesResponse);
+          const messages = Array.isArray(result.messages) ? result.messages : [];
+          res.json({
+            ...(result as Record<string, unknown>),
+            messages: messages.map(toSessionMessageDto),
+          } as SessionMessagesResponse);
+        } else {
+          res.json({ messages: [] } as SessionMessagesResponse);
         }
-      } catch (error: any) {
-        res.status(500).json({ error: error.message });
+      } catch (error: unknown) {
+        res.status(500).json({ error: getErrorMessage(error) });
       }
     }
   );
@@ -367,8 +631,8 @@ export function mountRoutes(app: Application, _PORT: number): void {
         }
         await renameProject(req.params.projectName, displayName);
         res.json({ success: true });
-      } catch (error: any) {
-        res.status(500).json({ error: error.message });
+      } catch (error: unknown) {
+        res.status(500).json({ error: getErrorMessage(error) });
       }
     }
   );
@@ -381,12 +645,47 @@ export function mountRoutes(app: Application, _PORT: number): void {
       try {
         const { projectName, sessionId } = req.params;
         console.log(`[API] Deleting session: ${sessionId} from project: ${projectName}`);
+
+        // App-session aware deletion:
+        // The UI uses `appSessionId` (`app-*`) as the canonical session identifier.
+        // Providers (e.g. Claude) still store sessions by provider session id.
+        const appSession = await appSessionService.getAppSessionById(sessionId!);
+        if (appSession) {
+          const provider = appSession.provider || 'claude';
+          const providerSessionId = appSession.provider_session_id || null;
+
+          if (providerSessionId) {
+            try {
+              await sessionService.deleteSession(providerSessionId, { projectName, provider });
+            } catch (err) {
+              // Treat missing provider session as a non-fatal cleanup case.
+              console.warn(
+                `[API] Provider session delete failed (continuing cleanup). appSessionId=${sessionId} providerSessionId=${providerSessionId}:`,
+                err
+              );
+            }
+          }
+
+          // Remove indexed messages for the app session (UI message store).
+          messageIndexDb.deleteSessionIndex(sessionId!);
+
+          // Remove the app session record so it no longer appears in session lists.
+          await appSessionRepository.delete(sessionId!);
+
+          console.log(
+            `[API] App session ${sessionId} deleted successfully (providerSessionId=${providerSessionId ?? 'none'})`
+          );
+          res.json({ success: true });
+          return;
+        }
+
+        // Legacy provider-session delete path (backward compatibility)
         await deleteSession(projectName, sessionId!);
         console.log(`[API] Session ${sessionId} deleted successfully`);
         res.json({ success: true });
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error(`[API] Error deleting session ${req.params.sessionId}:`, error);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: getErrorMessage(error) });
       }
     }
   );
@@ -402,12 +701,12 @@ export function mountRoutes(app: Application, _PORT: number): void {
         await deleteAllSessions(projectName);
         console.log(`[API] All sessions deleted from project ${projectName}`);
         res.json({ success: true });
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error(
           `[API] Error deleting all sessions from project ${req.params.projectName}:`,
           error
         );
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: getErrorMessage(error) });
       }
     }
   );
@@ -422,8 +721,8 @@ export function mountRoutes(app: Application, _PORT: number): void {
         const force = req.query.force === 'true';
         await deleteProject(projectName, force);
         res.json({ success: true });
-      } catch (error: any) {
-        res.status(500).json({ error: error.message });
+      } catch (error: unknown) {
+        res.status(500).json({ error: getErrorMessage(error) });
       }
     }
   );
@@ -442,9 +741,9 @@ export function mountRoutes(app: Application, _PORT: number): void {
 
         const project = await addProjectManually(projectPath.trim());
         res.json({ success: true, project });
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error('Error creating project:', error);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: getErrorMessage(error) });
       }
     }
   );
@@ -574,8 +873,8 @@ export function mountRoutes(app: Application, _PORT: number): void {
       try {
         await fs.promises.mkdir(targetPath, { recursive: false });
         res.json({ success: true, path: targetPath });
-      } catch (mkdirError: any) {
-        if (mkdirError.code === 'EEXIST') {
+      } catch (mkdirError: unknown) {
+        if (getErrorCode(mkdirError) === 'EEXIST') {
           return res.status(409).json({ error: 'Folder already exists' });
         }
         throw mkdirError;
@@ -636,14 +935,14 @@ export function mountRoutes(app: Application, _PORT: number): void {
 
         const content = await fsPromises.readFile(resolved, 'utf8');
         res.json({ content, path: resolved });
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error('Error reading file:', error);
-        if (error.code === 'ENOENT') {
+        if (getErrorCode(error) === 'ENOENT') {
           res.status(404).json({ error: 'File not found' });
-        } else if (error.code === 'EACCES') {
+        } else if (getErrorCode(error) === 'EACCES') {
           res.status(403).json({ error: 'Permission denied' });
         } else {
-          res.status(500).json({ error: error.message });
+          res.status(500).json({ error: getErrorMessage(error) });
         }
       }
     }
@@ -715,10 +1014,10 @@ export function mountRoutes(app: Application, _PORT: number): void {
             res.status(500).json({ error: 'Error reading file' });
           }
         });
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error('Error serving binary file:', error);
         if (!res.headersSent) {
-          res.status(500).json({ error: error.message });
+          res.status(500).json({ error: getErrorMessage(error) });
         }
       }
     }
@@ -766,14 +1065,14 @@ export function mountRoutes(app: Application, _PORT: number): void {
           path: resolved,
           message: 'File saved successfully',
         });
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error('Error saving file:', error);
-        if (error.code === 'ENOENT') {
+        if (getErrorCode(error) === 'ENOENT') {
           res.status(404).json({ error: 'File or directory not found' });
-        } else if (error.code === 'EACCES') {
+        } else if (getErrorCode(error) === 'EACCES') {
           res.status(403).json({ error: 'Permission denied' });
         } else {
-          res.status(500).json({ error: error.message });
+          res.status(500).json({ error: getErrorMessage(error) });
         }
       }
     }
@@ -807,9 +1106,9 @@ export function mountRoutes(app: Application, _PORT: number): void {
 
         const files = await getFileTree(actualPath, 10, 0, true);
         res.json(files);
-      } catch (error: any) {
-        console.error('[ERROR] File tree error:', error.message);
-        res.status(500).json({ error: error.message });
+      } catch (error: unknown) {
+        console.error('[ERROR] File tree error:', getErrorMessage(error));
+        res.status(500).json({ error: getErrorMessage(error) });
       }
     }
   );

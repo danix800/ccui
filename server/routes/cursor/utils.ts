@@ -44,16 +44,33 @@ export function getCursorMcpPath(): string {
 /**
  * Parse hex-encoded JSON from Cursor SQLite values
  */
-export function parseHexJson(value: any): any {
+function safeToString(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (value instanceof Buffer) return value.toString();
   try {
-    const hexMatch = value.toString().match(/^[0-9a-fA-F]+$/);
-    if (hexMatch) {
-      const jsonStr = Buffer.from(value, 'hex').toString('utf8');
-      return JSON.parse(jsonStr);
+    if (typeof value === 'object' && value !== null) {
+      const maybeToString = (value as { toString?: unknown }).toString;
+      if (typeof maybeToString === 'function') {
+        return (value as { toString: () => string }).toString();
+      }
     }
-    return value.toString();
+  } catch {
+    // ignore
+  }
+  return String(value);
+}
+
+export function parseHexJson(value: unknown): unknown {
+  try {
+    const s = safeToString(value);
+    const hexMatch = s.match(/^[0-9a-fA-F]+$/);
+    if (hexMatch) {
+      const jsonStr = Buffer.from(s, 'hex').toString('utf8');
+      return JSON.parse(jsonStr) as unknown;
+    }
+    return s;
   } catch (_e) {
-    return value.toString();
+    return safeToString(value);
   }
 }
 

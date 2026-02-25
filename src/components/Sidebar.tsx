@@ -25,7 +25,7 @@ import VersionUpdateNotification from './sidebar/VersionUpdateNotification';
 
 import type { Session, LoadingProgress, Project } from '../types/components';
 import type { ReleaseInfo } from '@/types/hooks';
-import type { ProjectViewModel, Session as DomainSession } from '@shared/models';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface SidebarProps {
   currentVersion?: string;
@@ -94,7 +94,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   const projectManagement = useProjectManagement({
     projects: (projects || []) as ProjectViewModel[],
     selectedProject: selectedProject as ProjectViewModel | null,
-    selectedSession: selectedSession as DomainSession | null,
+    selectedSession: selectedSession as SessionListItem | null,
     expandedProjects: sidebarState.expandedProjects,
     setExpandedProjects: sidebarState.setExpandedProjects,
     editingProject: sidebarState.editingProject,
@@ -120,7 +120,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     setEditingSessionName: sidebarState.setEditingSessionName,
     loadingSessions: loadingSessions,
     setLoadingSessions: () => {}, // No-op since it's controlled externally
-    additionalSessions: additionalSessions as Record<string, DomainSession[]>,
+    additionalSessions: additionalSessions as Record<string, SessionListItem[]>,
     setAdditionalSessions: () => {}, // No-op since it's controlled externally
     activeSessions: activeSessions || {},
     setActiveSessions: () => {}, // No-op since it's controlled externally
@@ -280,7 +280,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           onProjectSelect={handleProjectSelect}
           onSessionClick={(session: Session, projectName: string) =>
             sessionManagement.handleSessionClick(
-              session as DomainSession,
+              session as SessionListItem,
               projectName,
               onSessionSelect || (() => {})
             )

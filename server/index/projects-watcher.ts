@@ -11,7 +11,6 @@ import path from 'path';
 import { WebSocket } from 'ws';
 
 import { getProjects, clearProjectDirectoryCache } from '../projects.js';
-import { toWsEventFromGeneric } from '../ws/adapters/index.js';
 
 import {
   getProjectsWatcher,
@@ -24,6 +23,7 @@ import {
   generateLoadId,
 } from './shared-state.js';
 
+import type { DiscoveredProject } from '../projects/index.js';
 import type { FSWatcher } from 'chokidar';
 
 interface ProgressInfo {
@@ -33,8 +33,11 @@ interface ProgressInfo {
   current?: number;
 }
 
-interface Project {
-  [key: string]: any;
+interface DiscoveryProgressInfo {
+  phase: 'loading' | 'complete';
+  current: number;
+  total: number;
+  currentProject?: string;
 }
 
 /**
@@ -43,31 +46,21 @@ interface Project {
 export function broadcastProgress(progress: ProgressInfo): void {
   const connectedClients = getConnectedClients();
   const currentLoadId = getCurrentLoadId();
-  const legacyData = {
-    type: 'loading_progress',
+  const contractEvent = {
+    type: 'system.progress' as const,
     loadId: currentLoadId,
+    timestamp: Date.now(),
     ...progress,
   };
 
-  // Dual-emit: legacy + contract events
-  const legacyMessage = JSON.stringify(legacyData);
-
-  // Transform to contract events
-  const contractEvents = toWsEventFromGeneric(legacyData);
-
   connectedClients.forEach((client) => {
     if (client.readyState === WebSocket.OPEN) {
-      // Send legacy format
-      client.send(legacyMessage);
-
-      // Send contract events with marker
-      contractEvents.forEach((contractEvent) => {
-        const contractMessage = JSON.stringify({
+      client.send(
+        JSON.stringify({
           ...contractEvent,
           _contract: true,
-        });
-        client.send(contractMessage);
-      });
+        })
+      );
     }
   });
 }
@@ -106,7 +99,7 @@ export async function setupProjectsWatcher(): Promise<void> {
       },
     });
 
-    setProjectsWatcher(projectsWatcher as any);
+    setProjectsWatcher(projectsWatcher);
 
     // Debounce function to prevent excessive notifications
     let debounceTimer: NodeJS.Timeout;
@@ -129,37 +122,40 @@ export async function setupProjectsWatcher(): Promise<void> {
           setCurrentLoadId(newLoadId);
 
           // Get updated projects list
-          const updatedProjects: Project[] = await getProjects(broadcastProgress as any);
+          const progressCallback = (progress: DiscoveryProgressInfo): void => {
+            const percent =
+              progress.total > 0 ? Math.round((progress.current / progress.total) * 100) : 0;
+            const step =
+              progress.phase === 'loading'
+                ? `Loading projects${progress.currentProject ? `: ${progress.currentProject}` : ''}`
+                : 'Project loading complete';
+            broadcastProgress({
+              progress: percent,
+              step,
+              total: progress.total,
+              current: progress.current,
+            });
+          };
+
+          const updatedProjects: DiscoveredProject[] = await getProjects(progressCallback);
 
           // Notify all connected clients about the project changes
           const connectedClients = getConnectedClients();
-          const legacyData = {
-            type: 'projects_updated',
+          const contractEvent = {
+            type: 'projects.updated' as const,
             projects: updatedProjects,
-            timestamp: new Date().toISOString(),
-            changeType: eventType,
+            timestamp: Date.now(),
             changedFile: path.relative(claudeProjectsPath, filePath),
           };
 
-          // Dual-emit: legacy + contract events
-          const legacyMessage = JSON.stringify(legacyData);
-
-          // Transform to contract events
-          const contractEvents = toWsEventFromGeneric(legacyData);
-
           connectedClients.forEach((client) => {
             if (client.readyState === WebSocket.OPEN) {
-              // Send legacy format
-              client.send(legacyMessage);
-
-              // Send contract events with marker
-              contractEvents.forEach((contractEvent) => {
-                const contractMessage = JSON.stringify({
+              client.send(
+                JSON.stringify({
                   ...contractEvent,
                   _contract: true,
-                });
-                client.send(contractMessage);
-              });
+                })
+              );
             }
           });
         } catch (error) {
@@ -177,7 +173,7 @@ export async function setupProjectsWatcher(): Promise<void> {
       .on('unlink', (filePath: string) => debouncedUpdate('unlink', filePath))
       .on('addDir', (dirPath: string) => debouncedUpdate('addDir', dirPath))
       .on('unlinkDir', (dirPath: string) => debouncedUpdate('unlinkDir', dirPath))
-      .on('error', (error: any) => {
+      .on('error', (error: unknown) => {
         console.error('[ERROR] Chokidar watcher error:', error);
       })
       .on('ready', () => {

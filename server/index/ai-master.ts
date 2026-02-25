@@ -21,6 +21,16 @@ const AI_MASTER_CLAUDE_MD_PATH = path.join(__dirname, '..', 'templates', 'ai-mas
 // Load AI Master CLAUDE.md content
 let AI_MASTER_CLAUDE_MD = '';
 
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  try {
+    return JSON.stringify(error);
+  } catch {
+    return String(error);
+  }
+}
+
 interface MCPConfig {
   mcpServers: {
     [key: string]: {
@@ -44,7 +54,7 @@ interface HookSettings {
       }>;
     }>;
   };
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 /**
@@ -138,8 +148,11 @@ When AI Master creates test sessions, it should use this directory as the projec
 
     console.log(`${c.ok('[OK]')} AI Master workspace ready: ${c.dim(AI_MASTER_WORKSPACE)}`);
     return AI_MASTER_WORKSPACE;
-  } catch (error: any) {
-    console.error(`${c.warn('[WARN]')} Failed to create AI Master workspace:`, error.message);
+  } catch (error: unknown) {
+    console.error(
+      `${c.warn('[WARN]')} Failed to create AI Master workspace:`,
+      getErrorMessage(error)
+    );
     return null;
   }
 }
@@ -191,8 +204,8 @@ export async function setupPermissionHook(_projectPath: string): Promise<boolean
 
     console.log(`${c.ok('[OK]')} Permission hook configured for: ${c.dim(projectPath)}`);
     return true;
-  } catch (error: any) {
-    console.error(`${c.warn('[WARN]')} Failed to setup permission hook:`, error.message);
+  } catch (error: unknown) {
+    console.error(`${c.warn('[WARN]')} Failed to setup permission hook:`, getErrorMessage(error));
     return false;
   }
 }
@@ -234,8 +247,8 @@ export async function removePermissionHook(_projectPath: string): Promise<boolea
 
     console.log(`${c.ok('[OK]')} Permission hook removed from: ${c.dim(projectPath)}`);
     return true;
-  } catch (error: any) {
-    console.error(`${c.warn('[WARN]')} Failed to remove permission hook:`, error.message);
+  } catch (error: unknown) {
+    console.error(`${c.warn('[WARN]')} Failed to remove permission hook:`, getErrorMessage(error));
     return false;
   }
 }

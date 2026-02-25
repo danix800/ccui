@@ -2,15 +2,16 @@ import React, { useState, useRef, useEffect, memo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import ClaudeLogo from '../ClaudeLogo';
+import CodexLogo from '../CodexLogo';
 import CursorLogo from '../CursorLogo';
 
-import type { Session } from '../../types/components';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface SessionSelectorProps {
   onNewSession?: () => void;
-  onSessionSelect?: (session: Session) => void;
-  selectedProject?: any;
-  selectedSession?: any;
+  onSessionSelect?: (session: SessionListItem) => void;
+  selectedProject?: ProjectViewModel;
+  selectedSession?: SessionListItem | null;
 }
 
 /**
@@ -41,23 +42,7 @@ const SessionSelector: React.FC<SessionSelectorProps> = memo(
       );
     }
 
-    const allSessions = [
-      ...(selectedProject.sessions || []).map((s: Session) => ({
-        ...s,
-        __provider: 'claude' as const,
-        __projectName: selectedProject.name,
-      })),
-      ...(selectedProject.cursorSessions || []).map((s: Session) => ({
-        ...s,
-        __provider: 'cursor' as const,
-        __projectName: selectedProject.name,
-      })),
-      ...(selectedProject.codexSessions || []).map((s: Session) => ({
-        ...s,
-        __provider: 'codex' as const,
-        __projectName: selectedProject.name,
-      })),
-    ];
+    const allSessions = selectedProject.sessions || [];
 
     return (
       <div className="relative" ref={dropdownRef}>
@@ -68,17 +53,15 @@ const SessionSelector: React.FC<SessionSelectorProps> = memo(
           {selectedSession ? (
             <>
               <div className="w-3.5 h-3.5 flex-shrink-0">
-                {selectedSession.__provider === 'cursor' ? (
+                {selectedSession.provider === 'cursor' ? (
                   <CursorLogo className="w-3.5 h-3.5" />
+                ) : selectedSession.provider === 'codex' ? (
+                  <CodexLogo className="w-3.5 h-3.5" />
                 ) : (
                   <ClaudeLogo className="w-3.5 h-3.5" />
                 )}
               </div>
-              <span className="truncate">
-                {selectedSession.__provider === 'cursor'
-                  ? selectedSession.name || 'Untitled'
-                  : selectedSession.summary || 'New Session'}
-              </span>
+              <span className="truncate">{selectedSession.summary || 'New Session'}</span>
             </>
           ) : (
             <>
@@ -149,16 +132,16 @@ const SessionSelector: React.FC<SessionSelectorProps> = memo(
                   }`}
                 >
                   <div className="w-4 h-4 flex-shrink-0">
-                    {session.__provider === 'cursor' ? (
+                    {session.provider === 'cursor' ? (
                       <CursorLogo className="w-4 h-4" />
+                    ) : session.provider === 'codex' ? (
+                      <CodexLogo className="w-4 h-4" />
                     ) : (
                       <ClaudeLogo className="w-4 h-4" />
                     )}
                   </div>
                   <span className="truncate flex-1 text-left">
-                    {session.__provider === 'cursor'
-                      ? session.name || 'Untitled'
-                      : session.summary || 'New Session'}
+                    {session.summary || 'New Session'}
                   </span>
                 </button>
               ))

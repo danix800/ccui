@@ -3,15 +3,11 @@
  *
  * Handles WebSocket server creation, connection lifecycle management,
  * session status tracking, and broadcasting utilities.
- *
- * Feature Flags:
- * - CCUI_WS_LEGACY_EMIT: Control legacy event emission (default: true)
- *   Set to 'false' to disable legacy event emission and only send contract events.
- *   This is useful for testing the new contract-based communication without legacy events.
  */
 
 import { WebSocketServer, WebSocket } from 'ws';
 
+import { safeParseWsEvent } from '../../shared/models/ws/validators.js';
 import { authenticateWebSocket } from '../middleware/auth.js';
 import {
   toWsEventFromClaude,
@@ -23,7 +19,12 @@ import {
 import { SESSION_STATUS } from './config.js';
 import { getConnectedClients, getPtySessionsMap, getWss, setWss } from './shared-state.js';
 
+import type { WsEvent } from '../../shared/models/ws/events.js';
 import type { Server as HttpServer, IncomingMessage } from 'http';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 interface User {
   id: string | number;
@@ -43,13 +44,13 @@ interface SessionInfo {
   exitCode?: number;
 }
 
-interface PtySession {
-  projectPath: string;
-  sessionId: string;
-  status: string;
-  lastActivity: number;
-  exitCode?: number;
-}
+// interface PtySession {
+//   projectPath: string;
+//   sessionId: string;
+//   status: string;
+//   lastActivity: number;
+//   exitCode?: number;
+// }
 
 interface VerifyClientInfo {
   req: AuthenticatedRequest;
@@ -57,19 +58,24 @@ interface VerifyClientInfo {
   secure?: boolean;
 }
 
-interface WebSocketData {
-  type: string;
-  sessionId?: string;
-  session_id?: string;
-  provider?: string;
-  requestId?: string;
-  data?: unknown;
-  error?: string;
-  success?: boolean;
-  isProcessing?: boolean;
-  sessions?: unknown;
-  extra?: Record<string, unknown>;
-}
+// interface WebSocketData {
+//   type: string;
+//   sessionId?: string;
+//   session_id?: string;
+//   appSessionId?: string;
+//   providerSessionId?: string;
+//   clientMessageId?: string;
+//   provider?: string;
+//   requestId?: string;
+//   content?: string;
+//   timestamp?: number;
+//   data?: unknown;
+//   error?: string;
+//   success?: boolean;
+//   isProcessing?: boolean;
+//   sessions?: unknown;
+//   extra?: Record<string, unknown>;
+// }
 
 type WsDebugDirection = 'in' | 'out';
 type WsDebugIncludeMode = 'none' | 'metadata' | 'full';
@@ -245,15 +251,21 @@ export function getActiveSessions(): SessionInfo[] {
   const ptySessionsMap = getPtySessionsMap();
   const sessions: SessionInfo[] = [];
   for (const [key, sessionInfo] of ptySessionsMap) {
-    // Cast PtySessionInfo to PtySession for compatibility
-    const session = sessionInfo as any as PtySession;
+    const session: Record<string, unknown> = isRecord(sessionInfo) ? sessionInfo : {};
+    const projectPath = typeof session.projectPath === 'string' ? session.projectPath : '';
+    const sessionId = typeof session.sessionId === 'string' ? session.sessionId : '';
+    const status = typeof session.status === 'string' ? session.status : 'idle';
+    const lastActivity =
+      typeof session.lastActivity === 'number' ? session.lastActivity : Date.now();
+    const exitCode = typeof session.exitCode === 'number' ? session.exitCode : undefined;
+
     sessions.push({
       key,
-      projectPath: session.projectPath || '',
-      sessionId: session.sessionId || '',
-      status: session.status || 'idle',
-      lastActivity: session.lastActivity || Date.now(),
-      exitCode: session.exitCode,
+      projectPath,
+      sessionId,
+      status,
+      lastActivity,
+      exitCode,
     });
   }
   return sessions;
@@ -267,35 +279,28 @@ export function broadcastSessionStatus(): void {
   if (!wss) return;
 
   const sessions = getActiveSessions();
-  const legacyData = {
-    type: 'session_status',
-    sessions,
+  const contractEvent: WsEvent = {
+    type: 'sessions.active',
+    sessions: sessions
+      .filter((session) => Boolean(session.sessionId))
+      .map((session) => ({
+        provider: 'claude',
+        sessionId: session.sessionId,
+        status: session.status,
+        projectPath: session.projectPath || null,
+        startTime: session.lastActivity,
+      })),
+    timestamp: Date.now(),
   };
-
-  // Check feature flag for legacy event emission
-  const enableLegacyEmit = process.env.CCUI_WS_LEGACY_EMIT !== 'false';
-
-  // Dual-emit: legacy + contract events
-  const legacyMessage = JSON.stringify(legacyData);
-
-  // Transform to contract events
-  const contractEvents = toWsEventFromGeneric(legacyData);
 
   wss.clients.forEach((client) => {
     if (client.readyState === WebSocket.OPEN) {
-      // Send legacy format if enabled
-      if (enableLegacyEmit) {
-        client.send(legacyMessage);
-      }
-
-      // Send contract events with marker
-      contractEvents.forEach((contractEvent) => {
-        const contractMessage = JSON.stringify({
+      client.send(
+        JSON.stringify({
           ...contractEvent,
           _contract: true,
-        });
-        client.send(contractMessage);
-      });
+        })
+      );
     }
   });
 }
@@ -324,66 +329,55 @@ export class WebSocketWriter {
    * Send data to connected clients
    * @param data - The data to send
    */
-  send(data: WebSocketData): void {
+  send(data: unknown): void {
     const connectedClients = getConnectedClients();
-    // Messages that should be broadcast to all clients for multi-window synchronization
-    const broadcastTypes = [
-      'session-created',
-      'claude-response',
-      'claude-complete',
-      'claude-error',
-      'token-budget',
-      'claude-permission-request',
-      'claude-permission-cancelled',
-      'claude-permission-auto-allowed',
-      'claude-permission-auto-denied',
-      'claude-permission-timeout-fallback',
-      'session-aborted',
-      'session-status',
-    ];
 
-    const message = JSON.stringify(data);
+    // Messages that should be broadcast to all clients for multi-window synchronization.
+    // In contract-first mode this is based on the emitted contract event types.
+    const broadcastEventTypes = new Set([
+      'chat.delta',
+      'chat.message',
+      'chat.tool_call',
+      'chat.tool_result',
+      'session.status',
+      'session.created',
+      'token.budget',
+      'projects.updated',
+      'sessions.active',
+      'permission.request',
+      'permission.cancelled',
+      'permission.auto_allowed',
+      'permission.auto_denied',
+      'permission.timeout_fallback',
+      'system.progress',
+      'error',
+    ]);
 
     logWsDebug('out', this.connectionId, data);
 
-    // Check feature flag for legacy event emission
-    const enableLegacyEmit = process.env.CCUI_WS_LEGACY_EMIT !== 'false';
+    // Transform to contract events and emit.
+    let contractEvents: WsEvent[] = [];
 
-    // DUAL-EMIT STRATEGY: Emit both legacy and contract events
-    // Step 1: Emit legacy event (backward compatibility)
-    if (enableLegacyEmit) {
-      if (broadcastTypes.includes(data.type)) {
-        // Broadcast to all connected clients
-        connectedClients.forEach((client) => {
-          if (client.readyState === WebSocket.OPEN) {
-            client.send(message);
-          }
-        });
+    const alreadyContract = safeParseWsEvent(data);
+    if (alreadyContract.success) {
+      contractEvents = [alreadyContract.data];
+    } else {
+      const type = isRecord(data) && typeof data.type === 'string' ? data.type : undefined;
+      if (typeof type !== 'string') {
+        return;
+      }
+
+      if (type.startsWith('claude-')) {
+        contractEvents = toWsEventFromClaude(data);
+      } else if (type.startsWith('cursor-')) {
+        contractEvents = toWsEventFromCursor(data);
+      } else if (type.startsWith('codex-')) {
+        contractEvents = toWsEventFromCodex(data);
       } else {
-        // Send only to the originating client
-        if (this.ws.readyState === WebSocket.OPEN) {
-          this.ws.send(message);
-        }
+        contractEvents = toWsEventFromGeneric(data);
       }
     }
 
-    // Step 2: Transform to contract events and emit with 'ws:' prefix
-    let contractEvents;
-    if (
-      data.type.startsWith('claude-') ||
-      data.type === 'token-budget' ||
-      data.type === 'user-message'
-    ) {
-      contractEvents = toWsEventFromClaude(data);
-    } else if (data.type.startsWith('cursor-')) {
-      contractEvents = toWsEventFromCursor(data);
-    } else if (data.type.startsWith('codex-')) {
-      contractEvents = toWsEventFromCodex(data);
-    } else {
-      contractEvents = toWsEventFromGeneric(data);
-    }
-
-    // Emit contract events with 'ws:' prefix to distinguish from legacy
     contractEvents.forEach((contractEvent) => {
       const contractMessage = JSON.stringify({
         ...contractEvent,
@@ -392,15 +386,15 @@ export class WebSocketWriter {
 
       logWsDebug('out', this.connectionId, contractEvent);
 
-      if (broadcastTypes.includes(data.type)) {
-        // Broadcast contract events to all clients
+      if (broadcastEventTypes.has(contractEvent.type)) {
+        // Broadcast to all clients
         connectedClients.forEach((client) => {
           if (client.readyState === WebSocket.OPEN) {
             client.send(contractMessage);
           }
         });
       } else {
-        // Send contract events only to the originating client
+        // Send only to the originating client
         if (this.ws.readyState === WebSocket.OPEN) {
           this.ws.send(contractMessage);
         }
@@ -451,8 +445,8 @@ export function createWebSocketServer(
         }
         // Map JwtPayload to User interface
         info.req.user = {
-          id: (user as any).userId || (user as any).id || '',
-          username: (user as any).username || '',
+          id: user.userId,
+          username: user.username,
         } as User;
         console.log('[OK] Platform mode WebSocket authenticated for user:', user.username);
         return true;
@@ -473,8 +467,8 @@ export function createWebSocketServer(
       // Store user info in the request for later use
       // Map JwtPayload to User interface
       info.req.user = {
-        id: (user as any).userId || (user as any).id || '',
-        username: (user as any).username || '',
+        id: user.userId,
+        username: user.username,
       } as User;
       console.log('[OK] WebSocket authenticated for user:', user.username);
       return true;

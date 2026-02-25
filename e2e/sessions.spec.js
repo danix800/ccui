@@ -8,6 +8,14 @@ test.describe('Session Management', () => {
   let mainPage;
 
   test.beforeEach(async ({ page }) => {
+    // Detect hard reloads (beforeunload fires on full page reload/navigation, not SPA route changes)
+    await page.addInitScript(() => {
+      window.__beforeUnloadCount = 0;
+      window.addEventListener('beforeunload', () => {
+        window.__beforeUnloadCount += 1;
+      });
+    });
+
     loginPage = new LoginPage(page);
     mainPage = new MainPage(page);
 
@@ -41,6 +49,7 @@ test.describe('Session Management', () => {
     const initialSessionItems = await mainPage.getSessionItems();
     const initialCount = await initialSessionItems.count();
 
+    const initialUrl = page.url();
     await mainPage.createNewSession();
 
     // Wait for new session to appear
@@ -50,6 +59,15 @@ test.describe('Session Management', () => {
     const updatedCount = await updatedSessionItems.count();
 
     expect(updatedCount).toBe(initialCount + 1);
+
+    // Should not hard-reload the page while creating a session
+    const beforeUnloadCount = await page.evaluate(() => window.__beforeUnloadCount);
+    expect(beforeUnloadCount).toBe(0);
+
+    // URL should adopt a real session id (and avoid temporary "new-session-*" identifiers)
+    await expect(page).not.toHaveURL(initialUrl);
+    await expect(page).toHaveURL(/\\/session\\//);
+    expect(page.url()).not.toContain('new-session-');
   });
 
   test('should select session when clicked', async ({ page }) => {

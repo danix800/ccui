@@ -97,9 +97,13 @@ router.post(
         db.prepare('ROLLBACK').run();
         throw error;
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Registration error:', error);
-      if (error.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? (error as { code?: unknown }).code
+          : undefined;
+      if (code === 'SQLITE_CONSTRAINT_UNIQUE') {
         res.status(409).json({ error: 'Username already exists' });
       } else {
         res.status(500).json({ error: 'Internal server error' });

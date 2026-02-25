@@ -191,6 +191,7 @@ describe('WebSocket API', () => {
         try {
           const response = JSON.parse(data.toString());
 
+          // Accept either legacy (`active-sessions`) or contract (`sessions.active`) response.
           if (response.type === 'active-sessions') {
             expect(response).toHaveProperty('sessions');
             // Updated to match the new API format: {sessions: [], statuses: {}}
@@ -208,7 +209,13 @@ describe('WebSocket API', () => {
                 Array.isArray(response.sessions) || typeof response.sessions === 'object'
               ).toBe(true);
             }
-            finish();
+            return finish();
+          }
+
+          if (response.type === 'sessions.active') {
+            expect(response).toHaveProperty('sessions');
+            expect(Array.isArray(response.sessions)).toBe(true);
+            return finish();
           }
         } catch (error) {
           finish(error as Error);
@@ -248,14 +255,11 @@ describe('WebSocket API', () => {
         try {
           const response = JSON.parse(data.toString());
 
-          if (response.type === 'session-status') {
+          if (response.type === 'session.status') {
             expect(response).toHaveProperty('sessionId', 'test-session-123');
             expect(response).toHaveProperty('provider', 'claude');
-            // isProcessing might not be returned if API doesn't implement it yet
-            if (Object.prototype.hasOwnProperty.call(response, 'isProcessing')) {
-              expect(typeof response.isProcessing).toBe('boolean');
-            }
-            finish();
+            expect(typeof response.isProcessing).toBe('boolean');
+            return finish();
           }
         } catch (error) {
           finish(error as Error);
@@ -295,12 +299,11 @@ describe('WebSocket API', () => {
         try {
           const response = JSON.parse(data.toString());
 
-          if (response.type === 'session-aborted') {
+          if (response.type === 'session.status') {
             expect(response).toHaveProperty('sessionId', 'test-session-456');
             expect(response).toHaveProperty('provider', 'claude');
-            expect(response).toHaveProperty('success');
-            expect(typeof response.success).toBe('boolean');
-            finish();
+            expect(response).toHaveProperty('isProcessing', false);
+            return finish();
           }
         } catch (error) {
           finish(error as Error);

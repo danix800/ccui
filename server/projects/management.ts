@@ -15,8 +15,9 @@ import { getCodexSessions, deleteCodexSession } from './codex-sessions.js';
 import { loadProjectConfig, saveProjectConfig } from './config.js';
 import { extractProjectDirectory, generateDisplayName } from './discovery.js';
 
-import type { SessionResult } from './claude-sessions.js';
-import type { CodexSessionData } from './codex-sessions.js';
+import type { ClaudeProviderSessionMeta, ClaudeProviderSessionsResult } from './claude-sessions.js';
+import type { CodexProviderSessionMeta } from './codex-sessions.js';
+import type { CursorProviderSessionMeta } from './cursor-sessions.js';
 
 // ======================= Interfaces ========================
 
@@ -26,8 +27,8 @@ interface AddProjectResult {
   fullPath: string;
   displayName: string;
   isManuallyAdded: boolean;
-  sessions: any[];
-  cursorSessions: any[];
+  sessions: ClaudeProviderSessionMeta[];
+  cursorSessions: CursorProviderSessionMeta[];
   sessionMeta: { hasMore: boolean; total: number };
 }
 
@@ -104,7 +105,7 @@ async function renameProject(projectName: string, newDisplayName: string): Promi
 // Check if a project is empty (has no sessions)
 async function isProjectEmpty(projectName: string): Promise<boolean> {
   try {
-    const sessionsResult: SessionResult = await getSessions(projectName, 1, 0);
+    const sessionsResult: ClaudeProviderSessionsResult = await getSessions(projectName, 1, 0);
     return sessionsResult.total === 0;
   } catch (error) {
     console.error(`Error checking if project ${projectName} is empty:`, error);
@@ -136,7 +137,9 @@ async function deleteProject(projectName: string, force: boolean = false): Promi
     // Delete all Codex sessions associated with this project
     if (projectPath) {
       try {
-        const codexSessions: CodexSessionData[] = await getCodexSessions(projectPath, { limit: 0 });
+        const codexSessions: CodexProviderSessionMeta[] = await getCodexSessions(projectPath, {
+          limit: 0,
+        });
         for (const session of codexSessions) {
           try {
             await deleteCodexSession(session.id);

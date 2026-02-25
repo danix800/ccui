@@ -5,7 +5,7 @@ import ClaudeStatus from '../../../components/ClaudeStatus';
 import ThinkingModeSelector from '../../../components/ThinkingModeSelector';
 import TokenUsagePie from '../../../components/TokenUsagePie';
 
-import type { Session } from '../../../../shared/models';
+import type { SessionListItem } from '../../../../shared/models';
 
 /** Provider type */
 type Provider = 'claude' | 'cursor' | 'codex';
@@ -46,7 +46,7 @@ interface StatusBarProps {
   onAbort?: () => void;
   permissionMode: string;
   provider: Provider;
-  selectedSession: Session | null;
+  selectedSession: SessionListItem | null;
   sendMessage: (msg: WebSocketMessage) => void;
   setCanAbortSession: (value: boolean) => void;
   setClaudeStatus: (status: ClaudeStatusType | null) => void;

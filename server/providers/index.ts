@@ -17,7 +17,7 @@ import type { BaseProvider, ProviderCapabilities } from './base-provider.js';
  * Provider constructor interface
  */
 interface ProviderConstructor {
-  new (config?: Record<string, any>): BaseProvider;
+  new (config?: Record<string, unknown>): BaseProvider;
 }
 
 /**
@@ -57,7 +57,7 @@ interface ProviderInfo {
  */
 function getProvider(
   name: string,
-  config: Record<string, any> = {},
+  config: Record<string, unknown> = {},
   fresh: boolean = false
 ): BaseProvider {
   const normalizedName = name.toLowerCase();

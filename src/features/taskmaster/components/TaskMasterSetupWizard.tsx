@@ -8,7 +8,7 @@ import WizardHeader from '../../../components/WizardHeader';
 import { cn } from '../../../utils/twUtils';
 import { useTaskMasterSetup } from '../hooks/useTaskOperations';
 
-import type { Project } from '../../../../shared/models';
+import type { ProjectViewModel as Project } from '../../../../shared/models';
 
 interface TaskMasterSetupWizardProps {
   className?: string;

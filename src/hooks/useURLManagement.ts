@@ -1,9 +1,11 @@
 import { useEffect } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
+
 interface UseURLManagementReturn {
-  sessionId: any;
-  searchParams: any;
+  sessionId: string | undefined;
+  searchParams: URLSearchParams;
 }
 
 /**
@@ -11,13 +13,13 @@ interface UseURLManagementReturn {
  * Handles project and session selection from URL parameters
  */
 interface UseURLManagementProps {
-  projects: any[];
-  selectedProject: any;
-  setSelectedProject: (project: any) => void;
-  setSelectedSession: (session: any) => void;
-  selectedSession: any;
+  projects: ProjectViewModel[];
+  selectedProject: ProjectViewModel | null;
+  setSelectedProject: (project: ProjectViewModel) => void;
+  setSelectedSession: (session: SessionListItem | null) => void;
+  selectedSession: SessionListItem | null;
   setActiveTab: (tab: string) => void;
-  additionalSessions: Record<string, any[]>;
+  additionalSessions: Record<string, SessionListItem[]>;
 }
 
 /**
@@ -36,6 +38,26 @@ export function useURLManagement({
   const { sessionId } = useParams();
   const [searchParams] = useSearchParams();
 
+  const createPlaceholderSession = (input: {
+    project: ProjectViewModel;
+    sessionId: string;
+    summary: string;
+    provider?: SessionListItem['provider'];
+  }): SessionListItem => {
+    const { project, sessionId, summary, provider = 'claude' } = input;
+    return {
+      id: sessionId,
+      session_id: sessionId,
+      provider_session_id: null,
+      provider,
+      summary,
+      lastActivity: new Date(0).toISOString(),
+      messageCount: 0,
+      projectPath: project.path,
+      projectName: project.name,
+    };
+  };
+
   // Handle URL parameters for project/session selection
   useEffect(() => {
     const projectParam = searchParams.get('project');
@@ -43,7 +65,7 @@ export function useURLManagement({
 
     if (projectParam && projects.length > 0) {
       // Find the project by path
-      const project = projects.find((p) => p.name === projectParam || p.fullPath === projectParam);
+      const project = projects.find((p) => p.name === projectParam || p.path === projectParam);
 
       if (project) {
         setSelectedProject(project);
@@ -52,25 +74,20 @@ export function useURLManagement({
           // Search in all session types
           const allSessions = [
             ...(project.sessions || []),
-            ...(project.cursorSessions || []),
-            ...(project.codexSessions || []),
             ...(additionalSessions[project.name] || []),
           ];
 
           // Find the session
-          const session = allSessions.find((s: any) => s.id === sessionParam);
+          const session = allSessions.find((s) => s.id === sessionParam);
 
           if (session) {
-            setSelectedSession({ ...session, __projectName: project.name });
+            setSelectedSession(session);
           } else {
             // Session not in loaded list - create minimal session object
-            // The ChatInterface will load the full session when rendered
-            setSelectedSession({
-              id: sessionParam,
-              title: 'Loading...',
-              __fromSearch: true, // Mark as coming from search
-              __projectName: project.name,
-            });
+            // The ChatInterface will load the full session when rendered.
+            setSelectedSession(
+              createPlaceholderSession({ project, sessionId: sessionParam, summary: 'Loading...' })
+            );
           }
         }
       }
@@ -89,25 +106,14 @@ export function useURLManagement({
         // Find the session across all projects
         for (const project of projects) {
           const candidates = [
-            ...(project.sessions || []).map((s: any) => ({ ...s, __provider: 'claude' as const })),
-            ...((additionalSessions[project.name] || []) as any[]).map((s: any) => ({
-              ...s,
-              __provider: 'claude' as const,
-            })),
-            ...(project.cursorSessions || []).map((s: any) => ({
-              ...s,
-              __provider: 'cursor' as const,
-            })),
-            ...(project.codexSessions || []).map((s: any) => ({
-              ...s,
-              __provider: 'codex' as const,
-            })),
+            ...(project.sessions || []),
+            ...(additionalSessions[project.name] || []),
           ];
 
-          const session = candidates.find((s: any) => s.id === sessionId);
+          const session = candidates.find((s) => s.id === sessionId);
           if (session) {
             setSelectedProject(project);
-            setSelectedSession({ ...session, __projectName: project.name });
+            setSelectedSession(session);
             setActiveTab('chat');
             return;
           }
@@ -128,18 +134,19 @@ export function useURLManagement({
             const currentProject =
               selectedProject ||
               (projectParam
-                ? projects.find((p) => p.name === projectParam || p.fullPath === projectParam)
+                ? projects.find((p) => p.name === projectParam || p.path === projectParam)
                 : null);
 
             if (currentProject) {
               setSelectedProject(currentProject);
-              setSelectedSession({
-                id: sessionId,
-                title: 'New Session',
-                __provider: 'claude',
-                __projectName: currentProject.name,
-                status: 'active', // Assume active as we just created/navigated to it
-              });
+              setSelectedSession(
+                createPlaceholderSession({
+                  project: currentProject,
+                  sessionId,
+                  summary: 'New Session',
+                  provider: 'claude',
+                })
+              );
               setActiveTab('chat');
               return;
             }

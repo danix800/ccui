@@ -17,7 +17,7 @@ import type { Database } from 'sqlite';
 
 // ======================= Interfaces ========================
 
-interface CursorSessionData {
+interface CursorProviderSessionMeta {
   id: string;
   name: string;
   createdAt: string;
@@ -32,7 +32,7 @@ interface CursorMetadataEntry {
 }
 
 interface CursorMetadata {
-  [key: string]: any;
+  [key: string]: unknown;
   title?: string;
   sessionTitle?: string;
   createdAt?: string | number;
@@ -45,7 +45,7 @@ interface MessageCountResult {
 // ======================= Functions ========================
 
 // Fetch Cursor sessions for a given project path
-async function getCursorSessions(projectPath: string): Promise<CursorSessionData[]> {
+async function getCursorSessions(projectPath: string): Promise<CursorProviderSessionMeta[]> {
   try {
     // Calculate cwdID hash for the project path (Cursor uses MD5 hash)
     const cwdId = crypto.createHash('md5').update(projectPath).digest('hex');
@@ -61,7 +61,7 @@ async function getCursorSessions(projectPath: string): Promise<CursorSessionData
 
     // List all session directories
     const sessionDirs = await fs.readdir(cursorChatsPath);
-    const sessions: CursorSessionData[] = [];
+    const sessions: CursorProviderSessionMeta[] = [];
 
     for (const sessionId of sessionDirs) {
       const sessionPath = path.join(cursorChatsPath, sessionId);
@@ -159,4 +159,4 @@ async function getCursorSessions(projectPath: string): Promise<CursorSessionData
 
 export { getCursorSessions };
 
-export type { CursorSessionData };
+export type { CursorProviderSessionMeta };

@@ -1,29 +1,16 @@
 import { api } from '../../../utils/api';
 
-import type { Project, User } from '../../../../shared/models';
-
-/**
- * TaskMaster project metadata
- */
-export interface TaskMasterMetadata {
-  hasTaskmaster?: boolean;
-  status?: string;
-  metadata?: {
-    taskCount?: number;
-    completed?: number;
-  };
-}
+import type { ProjectViewModel as Project, User } from '../../../../shared/models';
 
 /**
  * Enhanced project with TaskMaster data
  */
-export interface EnrichedProject extends Project {
-  taskmaster?: TaskMasterMetadata;
+export type EnrichedProject = Project & {
   taskMasterConfigured: boolean;
   taskMasterStatus: string;
   taskCount: number;
   completedCount: number;
-}
+};
 
 /**
  * Options for fetchProjects method
@@ -71,10 +58,10 @@ export class TaskMasterProjectService {
     // Filter and enrich projects with TaskMaster data
     const enrichedProjects: EnrichedProject[] = projectsData.map((project) => ({
       ...project,
-      taskMasterConfigured: project.taskmaster?.hasTaskmaster || false,
-      taskMasterStatus: project.taskmaster?.status || 'not-configured',
-      taskCount: project.taskmaster?.metadata?.taskCount || 0,
-      completedCount: project.taskmaster?.metadata?.completed || 0,
+      taskMasterConfigured: project.taskmaster?.hasTaskmaster ?? false,
+      taskMasterStatus: project.taskmaster?.status ?? 'not-configured',
+      taskCount: project.taskmaster?.metadata?.taskCount ?? 0,
+      completedCount: project.taskmaster?.metadata?.completed ?? 0,
     }));
 
     return enrichedProjects;

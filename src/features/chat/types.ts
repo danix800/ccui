@@ -5,8 +5,8 @@
 
 import type {
   Message,
-  Session,
-  Project,
+  SessionListItem,
+  ProjectViewModel as Project,
   ChatMessage,
   ChatState,
   PermissionRequest,
@@ -14,12 +14,13 @@ import type {
   ToolResult,
   StreamingMessage,
   StreamingThinking,
+  WsEvent,
 } from '@shared/models';
 
 // Re-export domain types for convenience
 export type {
   Message,
-  Session,
+  SessionListItem,
   Project,
   ChatMessage,
   ChatState,
@@ -28,6 +29,7 @@ export type {
   ToolResult,
   StreamingMessage,
   StreamingThinking,
+  WsEvent,
 };
 
 // Token budget for AI sessions
@@ -38,24 +40,15 @@ export interface TokenBudget {
 }
 
 // WebSocket message from server
-export interface WsMessage {
-  id?: string;
-  type: string;
-  sessionId?: string;
-  data?: {
-    message?: unknown;
-    type?: string;
-    subtype?: string;
-    session_id?: string;
-  } & Record<string, unknown>;
-  // Index signature for additional properties
-  [key: string]: unknown;
-}
+export type WsMessage = WsEvent;
 
-// Pending session waiting to be activated
+// Pending session waiting to be activated.
+// Matches v1-baseline behavior: we start a "pending view" when the user sends the first
+// message in a brand-new chat (no session selected yet), then later attach the real
+// sessionId once we receive `session.created` / system init traffic.
 export interface PendingViewSession {
-  sessionId: string;
-  projectPath: string;
+  sessionId: string | null;
+  startedAt: number;
 }
 
 // File open handler parameters
@@ -71,7 +64,7 @@ export interface FileOpenParams {
 // Chat interface props types
 export interface ChatInterfaceProps {
   messages: ChatMessage[];
-  selectedSession: Session | null;
+  selectedSession: SessionListItem | null;
   selectedProject: Project | null;
   onFileOpen: (params: FileOpenParams) => void;
   onTaskClick?: (taskId: string) => void;
@@ -94,7 +87,7 @@ export interface MessageHandlerDeps {
   setPendingPermissionRequests: React.Dispatch<React.SetStateAction<PermissionRequest[]>>;
   setTokenBudget: ((budget: TokenBudget) => void) | null;
   currentSessionId: string | null;
-  selectedSession: Session | null;
+  selectedSession: SessionListItem | null;
   selectedProject: Project | null;
   processingSessions: Set<string> | null;
   setProcessingSessions: React.Dispatch<React.SetStateAction<Set<string>>> | null;

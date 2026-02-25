@@ -3,6 +3,8 @@ import React from 'react';
 import CopyButton from '../../../components/shared/CopyButton';
 import LazyImage from '../../../components/shared/LazyImage';
 
+import type { ProjectViewModel } from '@shared/models';
+
 /** Image data for display */
 interface ImageData {
   data: string;
@@ -36,10 +38,7 @@ interface UserMessageType {
 }
 
 /** Project type */
-interface ProjectType {
-  name: string;
-  [key: string]: unknown;
-}
+type ProjectType = Pick<ProjectViewModel, 'name'>;
 
 /** Preview image callback argument */
 interface PreviewImageArg {

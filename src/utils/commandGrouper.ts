@@ -10,7 +10,6 @@ export interface Command {
   namespace?: string;
   type?: string;
   globalIndex?: number;
-  [key: string]: any;
 }
 
 /**

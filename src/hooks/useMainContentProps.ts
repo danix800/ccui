@@ -1,7 +1,8 @@
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import type { Project, Session, Message } from '../types/components';
+import type { Project, Session } from '../types/components';
+import type { WebSocketMessage } from '../utils/websocket';
 
 interface MainContentPropsData {
   projects: Project[];
@@ -11,13 +12,13 @@ interface MainContentPropsData {
   setActiveTab: (tab: string) => void;
   ws: WebSocket | null;
   sendMessage: (message: unknown) => void;
-  messages: Message[];
+  messages: WebSocketMessage[];
   isMobile: boolean;
   isPWA: boolean;
   onMenuClick: () => void;
   isLoading: boolean;
   onInputFocusChange: (focused: boolean) => void;
-  onSessionActive: (sessionId: string) => void;
+  onSessionActive: (sessionId: string, context?: { projectName?: string; session?: any }) => void;
   onSessionInactive: (sessionId: string) => void;
   onSessionProcessing: (sessionId: string) => void;
   onSessionNotProcessing: (sessionId: string) => void;
@@ -47,13 +48,16 @@ interface UseMainContentPropsParams {
   setActiveTab: (tab: string) => void;
   ws: WebSocket | null;
   sendMessage: (message: unknown) => void;
-  messages: Message[];
+  messages: WebSocketMessage[];
   isMobile: boolean;
   isPWA: boolean;
   setSidebarOpen: (open: boolean) => void;
   isLoadingProjects: boolean;
   setIsInputFocused: (focused: boolean) => void;
-  markSessionAsActive: (sessionId: string) => void;
+  markSessionAsActive: (
+    sessionId: string,
+    context?: { projectName?: string; session?: any }
+  ) => void;
   markSessionAsInactive: (sessionId: string) => void;
   markSessionAsProcessing: (sessionId: string) => void;
   markSessionAsNotProcessing: (sessionId: string) => void;

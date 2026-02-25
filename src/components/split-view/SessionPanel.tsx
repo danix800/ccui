@@ -5,7 +5,8 @@ import ErrorBoundary from '../ErrorBoundary';
 
 import PanelHeader from './PanelHeader';
 
-import type { Message, Project, Session } from '../../types/components';
+import type { Project, Session } from '../../types/components';
+import type { WebSocketMessage } from '../../utils/websocket';
 
 interface SessionPanelProps {
   panel: any; // Panel state object
@@ -13,15 +14,15 @@ interface SessionPanelProps {
   projects: Project[];
   ws: WebSocket | null;
   sendMessage: (message: any) => void;
-  messages: Message[];
+  messages: WebSocketMessage[];
 
   // Panel management callbacks
   onProjectSelect: (panelId: string, project: Project) => void;
-  onSessionSelect: (panelId: string, session: Session) => void;
+  onSessionSelect: (panelId: string, session: Session | null) => void;
   onNewSession: (panelId: string) => void;
 
   // Session Protection Props - properly typed
-  onSessionActive: (sessionId: string) => void;
+  onSessionActive: (sessionId: string, context?: { projectName?: string; session?: any }) => void;
   onSessionInactive: (sessionId: string) => void;
   onSessionProcessing: (sessionId: string) => void;
   onSessionNotProcessing: (sessionId: string) => void;

@@ -6,6 +6,27 @@ import { Octokit } from '@octokit/rest';
 
 import { normalizeGitHubUrl, parseGitHubUrl } from './shared.js';
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  if (isRecord(error) && typeof error.message === 'string') return error.message;
+  try {
+    return JSON.stringify(error);
+  } catch {
+    return String(error);
+  }
+}
+
+function getErrorStatus(error: unknown): number | undefined {
+  if (!isRecord(error)) return undefined;
+  const status = error.status;
+  return typeof status === 'number' ? status : undefined;
+}
+
 // Types for GitHub workflow
 interface GitHubWorkflowOptions {
   githubUrl?: string;
@@ -16,7 +37,7 @@ interface GitHubWorkflowOptions {
   createBranch: boolean;
   createPR: boolean;
   writer?: {
-    send: (data: any) => void;
+    send: (data: unknown) => void;
   } | null;
 }
 
@@ -150,8 +171,9 @@ export async function createGitHubBranch(
     });
 
     console.log(`✅ Created branch '${branchName}' on GitHub`);
-  } catch (error: any) {
-    if (error.status === 422 && error.message.includes('Reference already exists')) {
+  } catch (error: unknown) {
+    const errorMessage = getErrorMessage(error);
+    if (getErrorStatus(error) === 422 && errorMessage.includes('Reference already exists')) {
       console.log(`ℹ️ Branch '${branchName}' already exists on GitHub`);
     } else {
       throw error;
@@ -424,8 +446,8 @@ export async function handleGitHubWorkflow(
           throw new Error('Project does not have a GitHub remote configured');
         }
         console.log(`✅ Found GitHub remote: ${repoUrl}`);
-      } catch (error: any) {
-        throw new Error(`Failed to get GitHub remote URL: ${error.message}`);
+      } catch (error: unknown) {
+        throw new Error(`Failed to get GitHub remote URL: ${getErrorMessage(error)}`);
       }
     }
 
@@ -489,21 +511,22 @@ export async function handleGitHubWorkflow(
     }
 
     return { branchInfo, prInfo };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('❌ GitHub branch/PR creation error:', error);
+    const errorMessage = getErrorMessage(error);
 
     // Send error but don't fail the entire request
     if (writer && writer.send) {
       writer.send({
         type: 'github-error',
-        error: error.message,
+        error: errorMessage,
       });
     }
 
     // Return error info for non-streaming response
     return {
-      branchInfo: { name: branchName, url: '', error: error.message },
-      prInfo: { number: 0, url: '', error: error.message },
+      branchInfo: { name: branchName, url: '', error: errorMessage },
+      prInfo: { number: 0, url: '', error: errorMessage },
     };
   }
 }

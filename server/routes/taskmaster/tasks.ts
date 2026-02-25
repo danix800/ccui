@@ -24,27 +24,27 @@ import type { Request, Response } from 'express';
 
 const router = express.Router();
 
-interface TasksByStatus {
-  pending: number;
-  'in-progress': number;
-  done: number;
-  review: number;
-  deferred: number;
-  cancelled: number;
-}
+// interface TasksByStatus {
+//   pending: number;
+//   'in-progress': number;
+//   done: number;
+//   review: number;
+//   deferred: number;
+//   cancelled: number;
+// }
 
-interface TasksResponse {
-  projectName: string;
-  projectPath?: string;
-  tasks: TaskViewModel[];
-  currentTag?: string;
-  totalTasks: number;
-  tasksByStatus: TasksByStatus;
-  timestamp: string;
-  message?: string;
-  nextTask?: TaskMetadata | null;
-  fallback?: boolean;
-}
+// interface TasksResponse {
+//   projectName: string;
+//   projectPath?: string;
+//   tasks: TaskViewModel[];
+//   currentTag?: string;
+//   totalTasks: number;
+//   tasksByStatus: TasksByStatus;
+//   timestamp: string;
+//   message?: string;
+//   nextTask?: TaskMetadata | null;
+//   fallback?: boolean;
+// }
 
 /**
  * GET /api/taskmaster/next/:projectName

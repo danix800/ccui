@@ -20,6 +20,10 @@ export interface ProviderCapabilities {
   readOnly: boolean; // Sessions are read-only (no message sending)
 }
 
+export type { PermissionPolicy } from '../domain/session/permission-policy.js';
+
+import type { PermissionPolicy } from '../domain/session/permission-policy.js';
+
 /**
  * Session status enumeration
  */
@@ -28,7 +32,7 @@ export type SessionStatus = 'idle' | 'running' | 'waiting_input' | 'completed' |
 /**
  * Session data structure
  */
-export interface Session {
+export interface ProviderSession {
   id: string; // Unique session identifier
   projectPath: string; // Project path associated with the session
   status: SessionStatus; // Current session status
@@ -37,7 +41,7 @@ export interface Session {
   summary?: string; // Session summary or title
   messageCount?: number; // Number of messages in session
   model?: string; // AI model used
-  metadata?: Record<string, any>; // Provider-specific metadata
+  metadata?: Record<string, unknown>; // Provider-specific metadata
 }
 
 /**
@@ -46,7 +50,7 @@ export interface Session {
 export interface Message {
   type: 'user' | 'assistant' | 'tool_use' | 'tool_result' | 'thinking'; // Message type
   timestamp: Date; // Message timestamp
-  message: any; // Message content
+  message: unknown; // Message content
   toolName?: string; // Tool name for tool_use messages
   toolInput?: string; // Tool input for tool_use messages
   toolCallId?: string; // Tool call ID for tool messages
@@ -65,18 +69,10 @@ export interface CreateSessionOptions {
 }
 
 /**
- * Permission policy interface
- */
-export interface PermissionPolicy {
-  mode: 'auto_safe' | 'manual' | 'bypass_all';
-  [key: string]: any;
-}
-
-/**
  * WebSocket writer interface
  */
 export interface WebSocketWriter {
-  send: (data: any) => void;
+  send: (data: unknown) => void;
   setSessionId: (id: string) => void;
   getSessionId: () => string | null;
 }
@@ -100,7 +96,7 @@ export interface SessionOperationOptions {
  * Message sending options
  */
 export interface MessageOptions {
-  images?: Record<string, any>; // Image attachments
+  images?: Record<string, unknown>; // Image attachments
   permissionPolicy?: PermissionPolicy; // Permission handling for this message
   projectPath?: string; // Project path
   wsWriter?: WebSocketWriter; // WebSocket writer
@@ -122,7 +118,7 @@ export interface MessagesResponse {
   messages: Message[];
   total: number;
   hasMore: boolean;
-  tokenUsage?: any; // Optional token usage information
+  tokenUsage?: unknown; // Optional token usage information
 }
 
 /**
@@ -133,7 +129,7 @@ export interface CreateSessionResponse {
   sessionId?: string | null; // Session ID (may be null during async creation)
   projectPath: string; // Project path
   status: string; // Current status
-  queryPromise?: Promise<any>; // Promise for async operations
+  queryPromise?: Promise<unknown>; // Promise for async operations
 }
 
 /**
@@ -142,7 +138,7 @@ export interface CreateSessionResponse {
 export interface SendMessageResponse {
   sessionId: string;
   status: string;
-  queryPromise?: Promise<any>; // Promise for async operations
+  queryPromise?: Promise<unknown>; // Promise for async operations
 }
 
 /**
@@ -150,7 +146,7 @@ export interface SendMessageResponse {
  */
 export interface ResumeSessionOptions {
   message?: string; // Message to send when resuming
-  [key: string]: any; // Additional provider-specific options
+  [key: string]: unknown; // Additional provider-specific options
 }
 
 /**
@@ -159,13 +155,13 @@ export interface ResumeSessionOptions {
  */
 export abstract class BaseProvider {
   public name: string;
-  protected config: Record<string, any>;
+  protected config: unknown;
 
   /**
    * Creates a new provider instance
    * @param config - Provider configuration options
    */
-  constructor(config: Record<string, any> = {}) {
+  constructor(config: unknown = {}) {
     if (this.constructor === BaseProvider) {
       throw new Error('BaseProvider is abstract and cannot be instantiated directly');
     }
@@ -198,7 +194,7 @@ export abstract class BaseProvider {
   abstract getSession(
     sessionId: string,
     options?: SessionOperationOptions
-  ): Promise<Session | null>;
+  ): Promise<ProviderSession | null>;
 
   /**
    * Lists all sessions for a project
@@ -206,7 +202,10 @@ export abstract class BaseProvider {
    * @param options - Query options
    * @returns Array of sessions
    */
-  abstract listSessions(projectPath: string, options?: SessionQueryOptions): Promise<Session[]>;
+  abstract listSessions(
+    projectPath: string,
+    options?: SessionQueryOptions
+  ): Promise<ProviderSession[]>;
 
   /**
    * Deletes a session
@@ -291,8 +290,10 @@ export abstract class BaseProvider {
    * Gets provider-specific configuration
    * @returns Provider configuration
    */
-  getConfig(): Record<string, any> {
-    return { ...this.config };
+  getConfig(): Record<string, unknown> {
+    if (!this.config || typeof this.config !== 'object') return {};
+    if (Array.isArray(this.config)) return {};
+    return this.config as Record<string, unknown>;
   }
 
   // ========================================
@@ -316,7 +317,10 @@ export abstract class BaseProvider {
    * @returns Resumed session data
    * @throws If resume fails or not supported
    */
-  async resumeSession(_sessionId: string, _options?: ResumeSessionOptions): Promise<Session> {
+  async resumeSession(
+    _sessionId: string,
+    _options?: ResumeSessionOptions
+  ): Promise<ProviderSession> {
     throw new Error(`${this.name}: resumeSession not supported`);
   }
 }

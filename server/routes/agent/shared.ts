@@ -232,11 +232,14 @@ export async function cleanupProject(
         console.log('🧹 Cleaning up session directory:', sessionPath);
         await fs.rm(sessionPath, { recursive: true, force: true });
         console.log('✅ Session directory cleaned up');
-      } catch (error: any) {
-        console.error('⚠️ Failed to clean up session directory:', error.message);
+      } catch (error: unknown) {
+        console.error(
+          '⚠️ Failed to clean up session directory:',
+          error instanceof Error ? error.message : String(error)
+        );
       }
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('❌ Failed to clean up project:', error);
   }
 }

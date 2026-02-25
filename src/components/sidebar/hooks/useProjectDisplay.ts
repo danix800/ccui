@@ -1,18 +1,10 @@
 import { useMemo } from 'react';
 
 import type { TranslationFunction } from '../../../types/components';
+import type { ProjectViewModel } from '@shared/models';
 
 // AI Master project path marker
 const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
-
-// Type definitions
-interface Project {
-  path?: string;
-  projectPath?: string;
-  fullPath?: string;
-  displayName?: string;
-  isVirtual?: boolean;
-}
 
 interface ProjectDisplay {
   isAIMaster: boolean;
@@ -22,8 +14,8 @@ interface ProjectDisplay {
 /**
  * Check if project is AI Master
  */
-export const isAIMasterProject = (project: Project): boolean => {
-  const path = project.path || project.projectPath || project.fullPath || '';
+export const isAIMasterProject = (project: ProjectViewModel): boolean => {
+  const path = project.path || '';
   if (path.includes(AI_MASTER_PATH_MARKER)) return true;
   if (project.isVirtual && project.displayName === 'AI Master') return true;
   return false;
@@ -66,7 +58,7 @@ export const formatTimeAgo = (
 /**
  * Custom hook for project display utilities
  */
-export const useProjectDisplay = (project: Project): ProjectDisplay => {
+export const useProjectDisplay = (project: ProjectViewModel): ProjectDisplay => {
   const isAIMaster = useMemo(() => isAIMasterProject(project), [project]);
   const displayName = useMemo(
     () => (isAIMaster ? 'AI Master' : project.displayName || ''),

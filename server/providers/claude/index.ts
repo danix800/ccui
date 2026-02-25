@@ -24,8 +24,9 @@ import {
 } from '../../claude-sdk/index.js';
 import { BaseProvider } from '../base-provider.js';
 
+import type { ClaudeOptions } from '../../claude-sdk/index.js';
 import type {
-  Session,
+  ProviderSession,
   SessionStatus,
   ProviderCapabilities,
   CreateSessionOptions,
@@ -40,6 +41,17 @@ import type {
   WebSocketWriter,
   PermissionPolicy,
 } from '../base-provider.js';
+import type { WebSocketServer } from 'ws';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  return 'Unknown error';
+}
 
 // Import from existing claude-sdk modules
 
@@ -63,7 +75,7 @@ interface DatabaseInterface {
   getSessionMetadata?: (sessionId: string) => {
     projectPath: string;
     createdAt?: string;
-    [key: string]: any;
+    [key: string]: unknown;
   } | null;
 }
 
@@ -72,7 +84,7 @@ interface DatabaseInterface {
  */
 interface ClaudeProviderConfig {
   database?: DatabaseInterface | null;
-  wsServer?: any | null; // WebSocket server type would need to be imported
+  wsServer?: WebSocketServer | null;
 }
 
 /**
@@ -81,7 +93,7 @@ interface ClaudeProviderConfig {
  */
 class ClaudeProvider extends BaseProvider {
   private database: DatabaseInterface | null;
-  private wsServer: any | null;
+  private wsServer: WebSocketServer | null;
 
   /**
    * Creates a new ClaudeProvider instance
@@ -142,10 +154,14 @@ class ClaudeProvider extends BaseProvider {
 
     // Create a writer that captures session events
     const writer: WebSocketWriter = wsWriter || {
-      send: (data: any) => {
+      send: (data: unknown) => {
+        const type = isRecord(data) && typeof data.type === 'string' ? data.type : undefined;
+        const sessionIdValue =
+          isRecord(data) && typeof data.sessionId === 'string' ? data.sessionId : undefined;
+
         // Capture session ID from session-created event
-        if (data.type === 'session-created' && data.sessionId) {
-          capturedSessionId = data.sessionId;
+        if ((type === 'session-created' || type === 'session.created') && sessionIdValue) {
+          capturedSessionId = sessionIdValue;
         }
       },
       setSessionId: (id: string) => {
@@ -155,13 +171,11 @@ class ClaudeProvider extends BaseProvider {
     };
 
     // Build options for the SDK
-    const sdkOptions = {
+    const sdkOptions: ClaudeOptions = {
       cwd: projectPath,
-      projectPath: projectPath,
-      sessionId: sessionId,
-      resume: !!sessionId,
-      model: model,
-      permissionPolicy: permissionPolicy,
+      sessionId,
+      model,
+      permissionPolicy,
       toolsSettings: {
         allowedTools: [],
         disallowedTools: [],
@@ -192,7 +206,7 @@ class ClaudeProvider extends BaseProvider {
   async getSession(
     sessionId: string,
     _options: SessionOperationOptions = {}
-  ): Promise<Session | null> {
+  ): Promise<ProviderSession | null> {
     // Get from active sessions (in-memory)
     const activeSession = (getActiveSession(sessionId) as ClaudeSDKSession | undefined) ?? null;
 
@@ -224,8 +238,10 @@ class ClaudeProvider extends BaseProvider {
             metadata: metadata,
           };
         }
-      } catch (err: any) {
-        console.error(`[ClaudeProvider] Error getting session from database: ${err.message}`);
+      } catch (err: unknown) {
+        console.error(
+          `[ClaudeProvider] Error getting session from database: ${getErrorMessage(err)}`
+        );
       }
     }
 
@@ -238,8 +254,11 @@ class ClaudeProvider extends BaseProvider {
    * @param options - Query options
    * @returns Array of sessions
    */
-  async listSessions(projectPath: string, _options: SessionQueryOptions = {}): Promise<Session[]> {
-    const sessions: Session[] = [];
+  async listSessions(
+    projectPath: string,
+    _options: SessionQueryOptions = {}
+  ): Promise<ProviderSession[]> {
+    const sessions: ProviderSession[] = [];
 
     // Get active in-memory sessions
     const activeSessions = getActiveClaudeSDKSessions() as ClaudeSDKSession[];
@@ -306,7 +325,7 @@ class ClaudeProvider extends BaseProvider {
     // Get existing permission policy if not provided
     let policy = permissionPolicy;
     if (!policy) {
-      policy = (getSessionPermissionPolicy(sessionId) as PermissionPolicy | undefined) ?? undefined;
+      policy = getSessionPermissionPolicy(sessionId) ?? undefined;
     }
 
     // Create a writer for updates
@@ -317,15 +336,15 @@ class ClaudeProvider extends BaseProvider {
     };
 
     // Build options for resuming the session
-    const sdkOptions: any = {
+    const sdkOptions: ClaudeOptions = {
       cwd: projectPath,
-      sessionId: sessionId,
+      sessionId,
       permissionPolicy: policy,
-      images: images,
+      images: Array.isArray(images) ? images : undefined,
     };
 
     // Start the query (runs asynchronously)
-    const queryPromise = queryClaudeSDK(message, sdkOptions, writer as any);
+    const queryPromise = queryClaudeSDK(message, sdkOptions, writer);
 
     return {
       sessionId,
@@ -360,7 +379,7 @@ class ClaudeProvider extends BaseProvider {
     }
 
     // Return minimal info about the current session state
-    const messages: any[] = [];
+    const messages: MessagesResponse['messages'] = [];
     if (session.lastUserInput) {
       messages.push({
         type: 'user',
@@ -387,8 +406,8 @@ class ClaudeProvider extends BaseProvider {
       // Try to import the SDK to verify it's available
       await import('@anthropic-ai/claude-agent-sdk');
       return true;
-    } catch (err: any) {
-      console.error('[ClaudeProvider] SDK not available:', err.message);
+    } catch (err: unknown) {
+      console.error('[ClaudeProvider] SDK not available:', getErrorMessage(err));
       return false;
     }
   }
@@ -422,7 +441,10 @@ class ClaudeProvider extends BaseProvider {
    * @param options - Resume options
    * @returns Resumed session data
    */
-  async resumeSession(sessionId: string, options: ResumeSessionOptions = {}): Promise<Session> {
+  async resumeSession(
+    sessionId: string,
+    options: ResumeSessionOptions = {}
+  ): Promise<ProviderSession> {
     if (!options.message) {
       throw new Error('message is required to resume a Claude session');
     }

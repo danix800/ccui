@@ -1,7 +1,9 @@
 import { db } from './connection.js';
 
-// Session metadata record interface
-interface SessionMetadata {
+import type { PermissionPolicy } from '../domain/session/permission-policy.js';
+
+// Session metadata record interface (DB row)
+export interface DbSessionMetadataRow {
   session_id: string;
   project_path: string;
   permission_policy?: string | null;
@@ -10,13 +12,11 @@ interface SessionMetadata {
   updated_at: string;
 }
 
-// Permission policy interface
-interface PermissionPolicy {
-  [key: string]: any;
-}
-
 // Session metadata with parsed permission policy
-interface SessionMetadataWithParsedPolicy extends Omit<SessionMetadata, 'permission_policy'> {
+export interface DbSessionMetadataWithPolicy extends Omit<
+  DbSessionMetadataRow,
+  'permission_policy'
+> {
   permission_policy?: PermissionPolicy | null;
 }
 
@@ -32,19 +32,19 @@ interface RunResult {
 }
 
 // Message interface for indexing
-interface Message {
+export interface Message {
   id: string;
   role: string;
   content: string | MessageContent[];
-  tool_calls?: any;
+  tool_calls?: unknown;
   created_at?: string;
 }
 
 // Message content item interface
-interface MessageContent {
+export interface MessageContent {
   type: string;
   text?: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 // Message index record interface
@@ -70,7 +70,7 @@ interface SearchOptions {
 }
 
 // Search result interface
-interface SearchResult {
+export interface SearchResult {
   id: number;
   session_id: string;
   project_path: string;
@@ -89,6 +89,13 @@ interface SearchResponse {
   limit: number;
   offset: number;
   message?: string;
+}
+
+interface SessionMessageRow {
+  message_id: string;
+  role: string;
+  content: string;
+  created_at: string;
 }
 
 // Count row interface
@@ -152,12 +159,12 @@ const sessionMetadataDb = {
   },
 
   // Get session metadata
-  getSessionMetadata: (sessionId: string): SessionMetadataWithParsedPolicy | undefined => {
+  getSessionMetadata: (sessionId: string): DbSessionMetadataWithPolicy | undefined => {
     const row = db.prepare('SELECT * FROM session_metadata WHERE session_id = ?').get(sessionId) as
-      | SessionMetadata
+      | DbSessionMetadataRow
       | undefined;
     if (row) {
-      const parsed: SessionMetadataWithParsedPolicy = {
+      const parsed: DbSessionMetadataWithPolicy = {
         ...row,
         permission_policy: row.permission_policy ? JSON.parse(row.permission_policy) : null,
       };
@@ -170,7 +177,7 @@ const sessionMetadataDb = {
   getPermissionPolicy: (sessionId: string): PermissionPolicy | null => {
     const row = db
       .prepare('SELECT permission_policy FROM session_metadata WHERE session_id = ?')
-      .get(sessionId) as Pick<SessionMetadata, 'permission_policy'> | undefined;
+      .get(sessionId) as Pick<DbSessionMetadataRow, 'permission_policy'> | undefined;
     if (row && row.permission_policy) {
       return JSON.parse(row.permission_policy);
     }
@@ -185,11 +192,11 @@ const sessionMetadataDb = {
   },
 
   // Get all sessions for a project
-  getSessionsByProject: (_projectPath: string): SessionMetadataWithParsedPolicy[] => {
+  getSessionsByProject: (_projectPath: string): DbSessionMetadataWithPolicy[] => {
     const projectPath = _projectPath;
     const rows = db
       .prepare('SELECT * FROM session_metadata WHERE project_path = ?')
-      .all(projectPath) as SessionMetadata[];
+      .all(projectPath) as DbSessionMetadataRow[];
     return rows.map((row) => ({
       ...row,
       permission_policy: row.permission_policy ? JSON.parse(row.permission_policy) : null,
@@ -385,6 +392,44 @@ const messageIndexDb = {
     }
   },
 
+  // Get messages for a session from the index (used for app sessions)
+  getMessagesBySession: (
+    sessionId: string,
+    options: { limit?: number | null; offset?: number } = {}
+  ): {
+    messages: SessionMessageRow[];
+    total: number;
+    hasMore: boolean;
+    offset: number;
+    limit: number | null;
+  } => {
+    const { limit = null, offset = 0 } = options;
+    const totalRow = db
+      .prepare('SELECT COUNT(*) as count FROM message_index WHERE session_id = ?')
+      .get(sessionId) as CountRow;
+    const total = totalRow?.count ?? 0;
+
+    let messages: SessionMessageRow[] = [];
+    if (limit === null) {
+      messages = db
+        .prepare(
+          'SELECT message_id, role, content, created_at FROM message_index WHERE session_id = ? ORDER BY created_at ASC'
+        )
+        .all(sessionId) as SessionMessageRow[];
+      return { messages, total, hasMore: false, offset, limit };
+    }
+
+    const rows = db
+      .prepare(
+        'SELECT message_id, role, content, created_at FROM message_index WHERE session_id = ? ORDER BY created_at ASC LIMIT ? OFFSET ?'
+      )
+      .all(sessionId, limit, offset) as SessionMessageRow[];
+
+    messages = rows;
+    const hasMore = offset + limit < total;
+    return { messages, total, hasMore, offset, limit };
+  },
+
   // Get indexing statistics
   getIndexStats: (): IndexStats => {
     try {
@@ -482,16 +527,4 @@ const messageIndexDb = {
 };
 
 export { sessionMetadataDb, messageIndexDb };
-export type {
-  SessionMetadata,
-  SessionMetadataWithParsedPolicy,
-  PermissionPolicy,
-  Message,
-  MessageContent,
-  MessageIndex,
-  SearchOptions,
-  SearchResult,
-  SearchResponse,
-  IndexStatus,
-  IndexStats,
-};
+export type { MessageIndex, SearchOptions, SearchResponse, IndexStatus, IndexStats };

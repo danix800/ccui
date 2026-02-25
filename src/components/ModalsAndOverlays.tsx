@@ -154,7 +154,7 @@ const ModalsAndOverlays: React.FC<ModalsAndOverlaysProps> = ({
       {showPRDEditor && currentProject && (
         <PRDEditor
           project={currentProject}
-          projectPath={currentProject?.fullPath || currentProject?.path}
+          projectPath={currentProject?.path}
           onClose={handleClosePRDEditor}
           isNewFile={!selectedPRD?.isExisting}
           file={{

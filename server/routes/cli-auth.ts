@@ -37,7 +37,13 @@ interface CodexAuth {
 interface JWTPayload {
   email?: string;
   user?: string;
-  [key: string]: any;
+  [key: string]: unknown;
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  return 'Unknown error';
 }
 
 router.get('/claude/status', async (req: Request, res: Response): Promise<void> => {
@@ -58,12 +64,12 @@ router.get('/claude/status', async (req: Request, res: Response): Promise<void> 
       email: null,
       error: credentialsResult.error || 'Not authenticated',
     });
-  } catch (error: any) {
-    console.error('Error checking Claude auth status:', error);
+  } catch (error: unknown) {
+    console.error('Error checking Claude auth status:', getErrorMessage(error));
     res.status(500).json({
       authenticated: false,
       email: null,
-      error: error.message,
+      error: getErrorMessage(error),
     });
   }
 });
@@ -77,12 +83,12 @@ router.get('/cursor/status', async (req: Request, res: Response): Promise<void> 
       email: result.email,
       error: result.error,
     });
-  } catch (error: any) {
-    console.error('Error checking Cursor auth status:', error);
+  } catch (error: unknown) {
+    console.error('Error checking Cursor auth status:', getErrorMessage(error));
     res.status(500).json({
       authenticated: false,
       email: null,
-      error: error.message,
+      error: getErrorMessage(error),
     });
   }
 });
@@ -96,12 +102,12 @@ router.get('/codex/status', async (req: Request, res: Response): Promise<void> =
       email: result.email,
       error: result.error,
     });
-  } catch (error: any) {
-    console.error('Error checking Codex auth status:', error);
+  } catch (error: unknown) {
+    console.error('Error checking Codex auth status:', getErrorMessage(error));
     res.status(500).json({
       authenticated: false,
       email: null,
-      error: error.message,
+      error: getErrorMessage(error),
     });
   }
 });
@@ -280,8 +286,9 @@ async function checkCodexCredentials(): Promise<AuthStatusResponse> {
       email: null,
       error: 'No valid tokens found',
     };
-  } catch (_error: any) {
-    if (_error.code === 'ENOENT') {
+  } catch (_error: unknown) {
+    const code = (_error as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT') {
       return {
         authenticated: false,
         email: null,
@@ -291,7 +298,7 @@ async function checkCodexCredentials(): Promise<AuthStatusResponse> {
     return {
       authenticated: false,
       email: null,
-      error: _error.message,
+      error: getErrorMessage(_error),
     };
   }
 }

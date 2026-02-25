@@ -39,7 +39,7 @@ export interface MasterMessageCreateData {
   summary: string;
   options?: {
     priority?: MessagePriority;
-    details?: any;
+    details?: unknown;
     suggestedTarget?: string;
     progress?: number;
     currentStep?: string;

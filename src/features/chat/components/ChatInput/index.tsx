@@ -14,10 +14,19 @@ import { useKeyboardHandlers } from './useKeyboardHandlers';
 import { useMessageSubmit } from './useMessageSubmit';
 import { useSelectionHandlers } from './useSelectionHandlers';
 
-import type { Project, Session, Message } from '../../../../../shared/models';
+import type {
+  ProjectViewModel as Project,
+  SessionListItem as Session,
+  Message,
+} from '../../../../../shared/models';
 
 /** Provider type for chat sessions */
 type Provider = 'claude' | 'cursor' | 'codex';
+
+interface PendingViewSession {
+  sessionId: string | null;
+  startedAt: number;
+}
 
 /** Thinking mode configuration */
 interface ThinkingMode {
@@ -47,7 +56,8 @@ interface ChatInputProps {
   setIsLoading: React.Dispatch<React.SetStateAction<boolean>>;
   provider: Provider;
   sendMessage: (message: unknown) => void;
-  onSessionActive: (sessionId: string) => void;
+  onSessionActive: (sessionId: string, context?: { projectName?: string; session?: any }) => void;
+  onNavigateToSession?: (sessionId: string) => void;
   chatMessages?: Message[];
   setChatMessages: React.Dispatch<React.SetStateAction<Message[]>>;
   scrollToBottom: () => void;
@@ -61,7 +71,7 @@ interface ChatInputProps {
   thinkingMode: string;
   setThinkingMode: React.Dispatch<React.SetStateAction<string>>;
   thinkingModes: ThinkingMode[];
-  pendingViewSessionRef: React.MutableRefObject<string | null>;
+  pendingViewSessionRef: React.MutableRefObject<PendingViewSession | null>;
   onInputFocusChange?: (focused: boolean) => void;
   safeLocalStorage: SafeLocalStorage;
   isTextareaExpanded: boolean;
@@ -79,6 +89,7 @@ function ChatInput({
   provider,
   sendMessage,
   onSessionActive,
+  onNavigateToSession,
   setChatMessages,
   scrollToBottom,
   cursorModel,
@@ -150,6 +161,7 @@ function ChatInput({
     setChatMessages: setChatMessages as any,
     scrollToBottom,
     onSessionActive,
+    onNavigateToSession,
     sendMessage: sendMessage as any,
     cursorModel,
     codexModel,
@@ -159,7 +171,7 @@ function ChatInput({
     setIsLoading,
     setIsTextareaExpanded,
     setThinkingMode,
-    pendingViewSessionRef: pendingViewSessionRef as any,
+    pendingViewSessionRef,
     safeLocalStorage,
     clearImages,
     setFileMentions,

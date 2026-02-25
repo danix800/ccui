@@ -3,15 +3,37 @@ import { sessionMetadataDb } from '../database/sessions.js';
 import { BaseRepository } from './base.js';
 
 import type { QueryOptions } from './base.js';
+import type { DbSessionMetadataWithPolicy } from '../database/sessions.js';
+import type { PermissionPolicy } from '../domain/session/permission-policy.js';
 
-// Session-related types
-export interface SessionMetadata {
-  session_id: string;
-  project_path: string;
-  permission_policy?: any;
-  model?: string;
-  created_at?: string;
-  updated_at?: string;
+type SessionMetadata = DbSessionMetadataWithPolicy;
+
+function normalizePermissionPolicy(policy: unknown): PermissionPolicy | null | undefined {
+  if (policy === null || policy === undefined) {
+    return policy;
+  }
+
+  if (typeof policy !== 'object' || Array.isArray(policy)) {
+    return null;
+  }
+
+  const record = policy as Record<string, unknown>;
+  const mode = record.mode;
+
+  return {
+    mode: typeof mode === 'string' ? (mode as PermissionPolicy['mode']) : 'manual',
+    ...record,
+  } as PermissionPolicy;
+}
+
+function toSaveOptions(data: Partial<SessionMetadata>): {
+  permissionPolicy?: PermissionPolicy | null;
+  model?: string | null;
+} {
+  return {
+    permissionPolicy: normalizePermissionPolicy(data.permission_policy) ?? null,
+    model: data.model ?? null,
+  };
 }
 
 export interface SessionQueryOptions extends QueryOptions {
@@ -21,7 +43,7 @@ export interface SessionQueryOptions extends QueryOptions {
 export interface SessionCreateData {
   sessionId: string;
   projectPath: string;
-  permissionPolicy?: any;
+  permissionPolicy?: PermissionPolicy | null;
   model?: string;
 }
 
@@ -50,7 +72,7 @@ class SessionRepository extends BaseRepository<SessionMetadata, string> {
       return {
         session_id: result.session_id,
         project_path: result.project_path,
-        permission_policy: result.permission_policy,
+        permission_policy: normalizePermissionPolicy(result.permission_policy),
         model: result.model ?? undefined,
         created_at: result.created_at,
         updated_at: result.updated_at,
@@ -83,10 +105,10 @@ class SessionRepository extends BaseRepository<SessionMetadata, string> {
         sessions = sessions.slice(0, limit);
       }
 
-      return sessions.map((s: any) => ({
+      return sessions.map((s) => ({
         session_id: s.session_id,
         project_path: s.project_path,
-        permission_policy: s.permission_policy,
+        permission_policy: normalizePermissionPolicy(s.permission_policy),
         model: s.model,
         created_at: s.created_at,
         updated_at: s.updated_at,
@@ -123,15 +145,23 @@ class SessionRepository extends BaseRepository<SessionMetadata, string> {
       }
 
       sessionMetadataDb.saveSessionMetadata(sessionId, projectPath, {
-        permissionPolicy,
+        permissionPolicy: normalizePermissionPolicy(permissionPolicy) ?? null,
         model,
       });
 
+      const saved = await this.findById(sessionId);
+      if (saved) {
+        return saved;
+      }
+
+      const now = new Date().toISOString();
       return {
         session_id: sessionId,
         project_path: projectPath,
-        permission_policy: permissionPolicy,
-        model: model,
+        permission_policy: normalizePermissionPolicy(permissionPolicy) ?? null,
+        model: model ?? null,
+        created_at: now,
+        updated_at: now,
       };
     } catch (error) {
       throw new Error(`Failed to create session: ${(error as Error).message}`);
@@ -153,7 +183,11 @@ class SessionRepository extends BaseRepository<SessionMetadata, string> {
       }
 
       // Update by creating/saving with new data
-      sessionMetadataDb.saveSessionMetadata(sessionId, existingSession.project_path, data);
+      sessionMetadataDb.saveSessionMetadata(
+        sessionId,
+        existingSession.project_path,
+        toSaveOptions(data)
+      );
       return true;
     } catch (error) {
       throw new Error(`Failed to update session ${sessionId}: ${(error as Error).message}`);
@@ -197,9 +231,10 @@ class SessionRepository extends BaseRepository<SessionMetadata, string> {
    * @param sessionId - The session ID
    * @returns The permission policy or null
    */
-  async getPermissionPolicy(sessionId: string): Promise<any | null> {
+  async getPermissionPolicy(sessionId: string): Promise<PermissionPolicy | null> {
     try {
-      return sessionMetadataDb.getPermissionPolicy(sessionId);
+      return (normalizePermissionPolicy(sessionMetadataDb.getPermissionPolicy(sessionId)) ??
+        null) as PermissionPolicy | null;
     } catch (error) {
       throw new Error(
         `Failed to get permission policy for ${sessionId}: ${(error as Error).message}`

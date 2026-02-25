@@ -128,7 +128,7 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
             // 1. The current session belongs to it, OR
             // 2. No session is selected but this project is selected (new session mode)
             const isSelected =
-              selectedSession?.__projectName === project.name ||
+              selectedSession?.projectName === project.name ||
               (!selectedSession && selectedProject?.name === project.name);
             const isStarred = isProjectStarred ? isProjectStarred(project.name) : false;
             const isDeleting =

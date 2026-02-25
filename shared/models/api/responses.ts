@@ -4,6 +4,32 @@ import { z } from 'zod';
 // STANDARD API RESPONSE
 // ============================================================================
 
+/**
+ * Strict, non-open-shape base responses.
+ *
+ * Prefer extending these (or composing endpoint-specific schemas) over `APIResponse`,
+ * which is intentionally kept for backward compatibility.
+ */
+export const ApiOkBaseSchema = z
+  .object({
+    success: z.literal(true),
+  })
+  .strict();
+
+export type ApiOk<T extends object = Record<string, never>> = { success: true } & T;
+
+export const ApiErrBaseSchema = z
+  .object({
+    success: z.literal(false),
+    error: z.string(),
+  })
+  .strict();
+
+export type ApiErr<T extends object = Record<string, never>> = {
+  success: false;
+  error: string;
+} & T;
+
 export const APIResponseSchema = z
   .object({
     success: z.boolean(),
@@ -13,12 +39,12 @@ export const APIResponseSchema = z
   })
   .catchall(z.unknown());
 
-export type APIResponse<T = any> = {
+export type APIResponse<T = unknown> = {
   success: boolean;
   data?: T;
   error?: string;
   message?: string;
-  [key: string]: any;
+  [key: string]: unknown;
 };
 
 // ============================================================================

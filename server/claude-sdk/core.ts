@@ -5,18 +5,20 @@
 
 import { CLAUDE_MODELS } from '../../shared/modelConstants.js';
 
-// Import from our modular components
 import { handleImages, cleanupTempFiles } from './image-handling.js';
 import { loadMcpConfig, hasBrowserMCP } from './mcp-config.js';
-
-// Import from the new split modules
 import {
   runPersistentMessageLoop,
   runRegularMessageLoop,
   handleQueryCompletion,
   handleQueryError,
 } from './message-loop.js';
-import { addSession, getSession, scheduleSessionRemoval } from './session-management.js';
+import {
+  addSession,
+  getSession,
+  scheduleSessionRemoval,
+  type QueryInstance,
+} from './session-management.js';
 import {
   createRegularQuery,
   createPersistentQuerySession,
@@ -30,7 +32,16 @@ import {
 } from './tool-executor.js';
 
 import type { ImageData } from './image-handling.js';
+import type { PersistentQueryWrapper } from './index.js';
+import type { MessageLoopResult } from './message-loop.js';
+import type { PermissionPolicy } from '../domain/session/permission-policy.js';
 import type { WebSocket } from 'ws';
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  return 'Unknown error';
+}
 
 // Type definitions
 export interface ToolSettings {
@@ -39,12 +50,7 @@ export interface ToolSettings {
   skipPermissions?: boolean;
 }
 
-export interface PermissionPolicy {
-  mode?: 'manual' | 'auto_safe' | 'bypass_all';
-  allowList?: string[];
-  denyList?: string[];
-  [key: string]: unknown;
-}
+export type { PermissionPolicy } from '../domain/session/permission-policy.js';
 
 export interface ClaudeOptions {
   sessionId?: string;
@@ -196,12 +202,12 @@ async function queryClaudeSDK(
   ws: WebSocket | MessageWriter
 ): Promise<void> {
   const { sessionId } = options;
-  let capturedSessionId: string | undefined = sessionId;
+  let capturedSessionId: string | null | undefined = sessionId;
   let sessionCreatedSent = false;
   let tempImagePaths: string[] = [];
   let tempDir: string | null = null;
   let browserMCP = false;
-  let persistentWrapper: any = null;
+  let persistentWrapper: PersistentQueryWrapper | null = null;
 
   try {
     // Map CLI options to SDK format
@@ -253,8 +259,8 @@ async function queryClaudeSDK(
 
     // Check if we should use persistent Query for browser MCPs
     browserMCP = hasBrowserMCP(mcpServers);
-    let queryInstance: any;
-    let _input: any = null;
+    let queryInstance: unknown;
+    let _input: unknown = null;
     let tempSessionKey: string | null = null;
 
     if (browserMCP) {
@@ -284,7 +290,7 @@ async function queryClaudeSDK(
     if (capturedSessionId) {
       addSession(
         capturedSessionId,
-        queryInstance,
+        queryInstance as QueryInstance,
         tempImagePaths,
         tempDir,
         options.cwd,
@@ -298,7 +304,7 @@ async function queryClaudeSDK(
     console.log(`📌 Is browser MCP: ${browserMCP}, Is persistent: ${!!persistentWrapper}`);
 
     // Run the appropriate message loop
-    let loopResult: any;
+    let loopResult: MessageLoopResult;
     if (persistentWrapper) {
       loopResult = await runPersistentMessageLoop({
         queryInstance,
@@ -351,12 +357,13 @@ async function queryClaudeSDK(
     // Send completion event
     sendCompletionEvent({
       ws,
-      capturedSessionId,
+      capturedSessionId: capturedSessionId || undefined,
       sessionId,
       command,
     });
-  } catch (error: any) {
-    console.error('SDK query error:', error);
+  } catch (error: unknown) {
+    const errorObj = error instanceof Error ? error : new Error(getErrorMessage(error));
+    console.error('SDK query error:', getErrorMessage(error));
 
     // Handle error completion
     handleQueryError({
@@ -370,7 +377,7 @@ async function queryClaudeSDK(
     await cleanupTempFiles(tempImagePaths, tempDir);
 
     // Improve error message for common SDK errors
-    let errorMessage = error.message;
+    let errorMessage = getErrorMessage(error);
     if (errorMessage && errorMessage.includes('Stream closed')) {
       errorMessage = 'Tool permission request failed: The request timed out. Please try again.';
     }
@@ -378,12 +385,12 @@ async function queryClaudeSDK(
     // Send error to WebSocket
     sendErrorEvent({
       ws,
-      error,
-      capturedSessionId,
+      error: errorObj,
+      capturedSessionId: capturedSessionId || undefined,
       sessionId,
     });
 
-    throw error;
+    throw errorObj;
   }
 }
 
@@ -426,13 +433,14 @@ async function abortClaudeSDKSession(sessionId: string): Promise<boolean> {
       // Call interrupt() on the query instance
       try {
         await query.interrupt();
-      } catch (interruptError: any) {
+      } catch (interruptError: unknown) {
         // Handle specific transport errors gracefully
         // These occur when the process exits between our check and the interrupt call
+        const interruptMessage = getErrorMessage(interruptError);
         if (
-          interruptError.message?.includes('ProcessTransport is not ready') ||
-          interruptError.message?.includes('Cannot write to terminated process') ||
-          interruptError.message?.includes('Operation aborted')
+          interruptMessage.includes('ProcessTransport is not ready') ||
+          interruptMessage.includes('Cannot write to terminated process') ||
+          interruptMessage.includes('Operation aborted')
         ) {
           console.log(
             `Session ${sessionId} transport closed during abort, continuing with cleanup`
@@ -452,14 +460,14 @@ async function abortClaudeSDKSession(sessionId: string): Promise<boolean> {
     scheduleSessionRemoval(sessionId, 'failed');
 
     return true;
-  } catch (error: any) {
-    console.error(`Error aborting session ${sessionId}:`, error);
+  } catch (error: unknown) {
+    console.error(`Error aborting session ${sessionId}:`, getErrorMessage(error));
     // Even on error, try to clean up the session state
     try {
       await cleanupTempFiles(session.tempImagePaths, session.tempDir);
       scheduleSessionRemoval(sessionId, 'failed');
-    } catch (cleanupError: any) {
-      console.error(`Error during cleanup of session ${sessionId}:`, cleanupError);
+    } catch (cleanupError: unknown) {
+      console.error(`Error during cleanup of session ${sessionId}:`, getErrorMessage(cleanupError));
     }
     return false;
   }

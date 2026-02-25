@@ -7,7 +7,7 @@
  */
 export interface Message {
   type: 'assistant' | 'user' | 'tool' | 'error' | string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 /**

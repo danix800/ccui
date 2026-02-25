@@ -1,6 +1,8 @@
 import { authenticatedFetch } from '../../../utils/api';
 
-import type { Project } from '../../../../shared/models';
+import type { ProjectViewModel } from '../../../../shared/models';
+
+type Project = Pick<ProjectViewModel, 'name'>;
 
 /**
  * Common file handling utilities for tool inputs

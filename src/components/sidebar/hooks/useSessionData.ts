@@ -2,8 +2,8 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // Type definitions
-import type { Project, Session } from '../../../types/components';
 import type { SessionData } from '../../../types/hooks';
+import type { ProjectViewModel as Project, SessionListItem as Session } from '@shared/models';
 
 interface ActiveSession {
   status: 'idle' | 'running' | 'waiting_input' | string;
@@ -65,31 +65,29 @@ export const useSessionData = (
 
   // Process individual session data
   const processSessionData = (session: Session): SessionData => {
-    const isCursorSession = session.__provider === 'cursor';
-    const isCodexSession = session.__provider === 'codex';
+    const isCursorSession = session.provider === 'cursor';
+    const isCodexSession = session.provider === 'codex';
 
     const getSessionDate = (): Date => {
-      const ts = isCursorSession ? session.createdAt || session.lastActivity : session.lastActivity;
-      return new Date(ts || 0);
+      return new Date(session.lastActivity);
     };
 
     const getSessionName = (): string => {
-      if (isCursorSession) return session.name || t('projects.untitledSession');
-      if (isCodexSession) return session.summary || session.name || t('projects.codexSession');
+      if (isCursorSession) return session.summary || t('projects.untitledSession');
+      if (isCodexSession) return session.summary || t('projects.codexSession');
       return session.summary || t('projects.newSession');
     };
 
     const getSessionTime = (): string => {
-      const ts = isCursorSession ? session.createdAt || session.lastActivity : session.lastActivity;
-      return ts || '';
+      return session.lastActivity;
     };
 
     const sessionDate = getSessionDate();
     const sessionName = getSessionName();
     const sessionTime = getSessionTime();
-    const messageCount = session.messageCount || 0;
+    const messageCount = session.messageCount;
 
-    const sessionId = session.session_id ?? session.id ?? '';
+    const sessionId = session.id;
     const activeSessionInfo = Array.isArray(activeSessions)
       ? activeSessions.includes(sessionId)
         ? { status: 'running' }

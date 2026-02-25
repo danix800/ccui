@@ -13,13 +13,16 @@ import { detectSessionStatus, broadcastSessionStatus } from './ws-connection-man
 
 import type { IPty } from 'node-pty';
 
-interface ShellSession {
+export interface ShellSession {
+  pty?: IPty;
   status: string;
   lastActivity: number;
   buffer: string[];
-  ws?: WebSocket;
+  ws?: WebSocket | null;
   exitCode?: number;
-  timeoutId?: NodeJS.Timeout;
+  timeoutId?: NodeJS.Timeout | null;
+  projectPath?: string;
+  sessionId?: string;
 }
 
 interface ShellCommandConfig {
@@ -226,8 +229,13 @@ export function setupShellProcessHandlers(
     }
   });
 
+  interface PtyExitEvent {
+    exitCode: number;
+    signal?: number;
+  }
+
   // Handle process exit
-  shellProcess.onExit((exitCode: any) => {
+  shellProcess.onExit((exitCode: PtyExitEvent) => {
     console.log('Shell process exited with code:', exitCode.exitCode, 'signal:', exitCode.signal);
     const session = ptySessionsMap.get(ptySessionKey);
     if (session) {
@@ -236,10 +244,11 @@ export function setupShellProcessHandlers(
       session.exitCode = exitCode.exitCode;
 
       if (session.ws && session.ws.readyState === WebSocket.OPEN) {
+        const signalText = exitCode.signal ? ` (${String(exitCode.signal)})` : '';
         session.ws.send(
           JSON.stringify({
             type: 'output',
-            data: `\r\n\x1b[33mProcess exited with code ${exitCode.exitCode}${exitCode.signal ? ` (${exitCode.signal})` : ''}\x1b[0m\r\n`,
+            data: `\r\n\x1b[33mProcess exited with code ${exitCode.exitCode}${signalText}\x1b[0m\r\n`,
           })
         );
       }

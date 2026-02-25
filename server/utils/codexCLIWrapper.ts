@@ -5,15 +5,15 @@ import type { ChildProcess } from 'child_process';
 // Type definitions for Codex CLI operations
 interface CodexResponse {
   status: number;
-  payload: any;
+  payload: CodexSuccessResponse | CodexErrorResponse;
 }
 
 interface CodexSuccessResponse {
   success: boolean;
   output: string;
-  servers?: string | any[];
+  servers?: string | unknown[];
   message?: string;
-  server?: string | any;
+  server?: string | unknown;
 }
 
 interface CodexErrorResponse {
@@ -97,7 +97,7 @@ export class CodexCLIWrapper {
    */
   static listMcpServers(
     respondFn: RespondFunction,
-    outputParser?: (output: string) => string | any[]
+    outputParser?: (output: string) => string | unknown[]
   ): ChildProcess {
     return this.execute(['mcp', 'list'], respondFn, {
       onSuccess: (code: number, stdout: string): CodexResponse => ({
@@ -199,7 +199,7 @@ export class CodexCLIWrapper {
   static getMcpServer(
     name: string,
     respondFn: RespondFunction,
-    outputParser?: (output: string) => string | any
+    outputParser?: (output: string) => string | unknown
   ): ChildProcess {
     return this.execute(['mcp', 'get', name], respondFn, {
       onSuccess: (code: number, stdout: string): CodexResponse => ({

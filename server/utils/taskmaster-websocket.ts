@@ -16,27 +16,27 @@ interface WebSocketServer {
 interface TaskMasterProjectUpdateMessage {
   type: 'taskmaster-project-updated';
   projectName: string;
-  taskMasterData: any;
+  taskMasterData: unknown;
   timestamp: string;
 }
 
 interface TaskMasterTasksUpdateMessage {
   type: 'taskmaster-tasks-updated';
   projectName: string;
-  tasksData: any;
+  tasksData: unknown;
   timestamp: string;
 }
 
 interface MCPStatusChangeMessage {
   type: 'taskmaster-mcp-status-changed';
-  mcpStatus: any;
+  mcpStatus: unknown;
   timestamp: string;
 }
 
 interface TaskMasterUpdateMessage {
   type: 'taskmaster-update';
   updateType: string;
-  data: any;
+  data: Record<string, unknown>;
   timestamp: string;
 }
 
@@ -49,7 +49,7 @@ interface TaskMasterUpdateMessage {
 export function broadcastTaskMasterProjectUpdate(
   wss: WebSocketServer,
   projectName: string,
-  taskMasterData: any
+  taskMasterData: unknown
 ): void {
   if (!wss || !projectName) {
     console.warn('TaskMaster WebSocket broadcast: Missing wss or projectName');
@@ -83,7 +83,7 @@ export function broadcastTaskMasterProjectUpdate(
 export function broadcastTaskMasterTasksUpdate(
   wss: WebSocketServer,
   projectName: string,
-  tasksData: any
+  tasksData: unknown
 ): void {
   if (!wss || !projectName) {
     console.warn('TaskMaster WebSocket broadcast: Missing wss or projectName');
@@ -113,7 +113,7 @@ export function broadcastTaskMasterTasksUpdate(
  * @param wss - WebSocket server instance
  * @param mcpStatus - Updated MCP server status
  */
-export function broadcastMCPStatusChange(wss: WebSocketServer, mcpStatus: any): void {
+export function broadcastMCPStatusChange(wss: WebSocketServer, mcpStatus: unknown): void {
   if (!wss) {
     console.warn('TaskMaster WebSocket broadcast: Missing wss');
     return;
@@ -145,7 +145,7 @@ export function broadcastMCPStatusChange(wss: WebSocketServer, mcpStatus: any): 
 export function broadcastTaskMasterUpdate(
   wss: WebSocketServer,
   updateType: string,
-  data: any = {}
+  data: Record<string, unknown> = {}
 ): void {
   if (!wss || !updateType) {
     console.warn('TaskMaster WebSocket broadcast: Missing wss or updateType');

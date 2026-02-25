@@ -14,6 +14,7 @@ import { cloneGitHubRepo, handleGitHubWorkflow } from './github-ops.js';
 import { validateBranchName, autogenerateBranchName, cleanupProject } from './shared.js';
 import { SSEStreamWriter, ResponseCollector } from './stream-handlers.js';
 
+import type { MessageWriter } from '../../claude-sdk.js';
 import type { Request, Response } from 'express';
 
 // Types for request body
@@ -56,7 +57,7 @@ interface PullRequestInfo {
 interface AgentResponse {
   success: boolean;
   sessionId?: string;
-  messages?: any[];
+  messages?: unknown[];
   tokens?: {
     inputTokens: number;
     outputTokens: number;
@@ -68,6 +69,54 @@ interface AgentResponse {
   branch?: BranchInfo;
   pullRequest?: PullRequestInfo;
   error?: string;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  if (isRecord(error) && typeof error.message === 'string') return error.message;
+  try {
+    return JSON.stringify(error);
+  } catch {
+    return String(error);
+  }
+}
+
+type AgentWriter = MessageWriter & {
+  isSSEStreamWriter?: boolean;
+  end?: () => void;
+};
+
+function isSSEWriter(
+  writer: SSEStreamWriter | ResponseCollector | null
+): writer is SSEStreamWriter {
+  return isRecord(writer) && writer.isSSEStreamWriter === true;
+}
+
+function createCollectorWriter(collector: ResponseCollector): AgentWriter {
+  type CollectorMessage = Parameters<ResponseCollector['send']>[0];
+
+  return {
+    send: (data: unknown): void => {
+      if (typeof data === 'string') {
+        collector.send(data);
+        return;
+      }
+
+      if (isRecord(data)) {
+        collector.send(data as CollectorMessage);
+        return;
+      }
+
+      collector.send(String(data));
+    },
+    setSessionId: (sessionId: string): void => collector.setSessionId(sessionId),
+    getSessionId: (): string | null => collector.getSessionId(),
+  };
 }
 
 /**
@@ -172,9 +221,10 @@ export async function handleAgentRequest(
     try {
       project = await addProjectManually(finalProjectPath);
       console.log('📦 Project registered:', project);
-    } catch (error: any) {
+    } catch (error: unknown) {
       // If project already exists, that's fine - continue with the existing registration
-      if (error.message && error.message.includes('Project already configured')) {
+      const errorMessage = getErrorMessage(error);
+      if (errorMessage.includes('Project already configured')) {
         console.log('📦 Using existing project registration for:', finalProjectPath);
         project = { path: finalProjectPath };
       } else {
@@ -210,9 +260,11 @@ export async function handleAgentRequest(
       });
     }
 
+    const providerWriter: AgentWriter = stream
+      ? (writer as SSEStreamWriter)
+      : createCollectorWriter(writer as ResponseCollector);
+
     // Start the appropriate session
-    // Use 'as any' cast to handle compatibility between different writer types
-    const sdkWriter = writer as any;
     if (provider === 'claude') {
       console.log('🤖 Starting Claude SDK session');
 
@@ -224,7 +276,7 @@ export async function handleAgentRequest(
           model: model,
           permissionMode: 'bypassPermissions', // Bypass all permissions for API calls
         },
-        sdkWriter
+        providerWriter
       );
     } else if (provider === 'cursor') {
       console.log('🖱️ Starting Cursor CLI session');
@@ -238,7 +290,7 @@ export async function handleAgentRequest(
           model: model || undefined,
           skipPermissions: true, // Bypass permissions for Cursor
         },
-        sdkWriter
+        providerWriter
       );
     } else if (provider === 'codex') {
       console.log('🤖 Starting Codex SDK session');
@@ -252,7 +304,7 @@ export async function handleAgentRequest(
           model: model || CODEX_MODELS.DEFAULT,
           permissionMode: 'bypassPermissions',
         },
-        sdkWriter
+        providerWriter
       );
     }
 
@@ -286,7 +338,7 @@ export async function handleAgentRequest(
         message,
         createBranch,
         createPR,
-        writer: stream ? writer : null,
+        writer: isSSEWriter(writer) ? writer : null,
       });
 
       branchInfo = result.branchInfo ?? null;
@@ -330,8 +382,9 @@ export async function handleAgentRequest(
         cleanupProject(finalProjectPath!, sessionIdForCleanup);
       }, 5000);
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('❌ External session error:', error);
+    const errorMessage = getErrorMessage(error);
 
     // Clean up on error
     if (finalProjectPath && cleanup && githubUrl) {
@@ -353,15 +406,15 @@ export async function handleAgentRequest(
       if (!res.writableEnded) {
         writer.send({
           type: 'error',
-          error: error.message,
-          message: `Failed: ${error.message}`,
+          error: errorMessage,
+          message: `Failed: ${errorMessage}`,
         });
         writer.end();
       }
     } else if (!res.headersSent) {
       res.status(500).json({
         success: false,
-        error: error.message,
+        error: errorMessage,
       });
     }
   }

@@ -2,10 +2,7 @@ import { useState } from 'react';
 
 import { api } from '../../../utils/api';
 
-interface Project {
-  name: string;
-  [key: string]: any;
-}
+import type { Project } from '../../../types/components';
 
 interface UseNextTaskBannerReturn {
   showDetails: boolean;

@@ -12,7 +12,8 @@ import FileTree from './FileTree';
 import SplitSessionView from './SplitSessionView';
 import StandaloneShell from './StandaloneShell';
 
-import type { Message, Project, Session } from '../types/components';
+import type { Project, Session } from '../types/components';
+import type { WebSocketMessage } from '../utils/websocket';
 
 interface ContentPanelsProps {
   // Core props
@@ -23,7 +24,7 @@ interface ContentPanelsProps {
   selectedSession: Session | null;
   ws: WebSocket | null;
   sendMessage: (message: any) => void;
-  messages: Message[];
+  messages: WebSocketMessage[];
   isMobile: boolean;
   isSplitEnabled: boolean;
 
@@ -34,7 +35,7 @@ interface ContentPanelsProps {
   onInputFocusChange: (focused: boolean) => void;
 
   // Session Protection Props - properly typed to match MainContent
-  onSessionActive: (sessionId: string) => void;
+  onSessionActive: (sessionId: string, context?: { projectName?: string; session?: any }) => void;
   onSessionInactive: (sessionId: string) => void;
   onSessionProcessing: (sessionId: string) => void;
   onSessionNotProcessing: (sessionId: string) => void;

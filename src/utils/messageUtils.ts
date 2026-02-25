@@ -1,4 +1,4 @@
-import { safeJsonParse } from '../utils/jsonUtils';
+import { parseJsonOrNull } from '../utils/jsonUtils';
 
 import { safeLocalStorage } from './storageManager';
 
@@ -24,8 +24,8 @@ export interface MessageWithToolResult {
     content?: string;
   };
   toolName?: string;
-  toolInput?: string | any;
-  [key: string]: any;
+  toolInput?: string | unknown;
+  [key: string]: unknown;
 }
 
 /**
@@ -42,7 +42,7 @@ export interface PermissionSuggestion {
  * @param text - Text containing usage limit timestamp
  * @returns Formatted text with local time
  */
-export function formatUsageLimitText(text: any): string {
+export function formatUsageLimitText(text: unknown): string {
   try {
     if (typeof text !== 'string') {
       // Convert non-string inputs to strings to prevent crashes
@@ -80,7 +80,7 @@ export function formatUsageLimitText(text: any): string {
       }
     );
   } catch {
-    return text;
+    return typeof text === 'string' ? text : '';
   }
 }
 
@@ -126,13 +126,19 @@ export function getClaudeSettings(): ClaudeSettings {
  */
 export function buildClaudeToolPermissionEntry(
   toolName: string | undefined,
-  toolInput?: string | any
+  toolInput?: string | unknown
 ): string | null {
   if (!toolName) return null;
   if (toolName !== 'Bash') return toolName;
 
-  const parsed = typeof toolInput === 'string' ? safeJsonParse(toolInput) : toolInput;
-  const command = typeof parsed?.command === 'string' ? parsed.command.trim() : '';
+  const parsed = typeof toolInput === 'string' ? parseJsonOrNull(toolInput) : toolInput;
+  const command =
+    typeof parsed === 'object' &&
+    parsed !== null &&
+    'command' in parsed &&
+    typeof (parsed as { command?: unknown }).command === 'string'
+      ? (parsed as { command: string }).command.trim()
+      : '';
   if (!command) return toolName;
 
   const tokens = command.split(/\s+/);

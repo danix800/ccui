@@ -12,15 +12,25 @@ import { getSessionMessages as getClaudeMessages } from '../projects/claude-sess
 import { getCodexSessionMessages } from '../projects/codex-sessions.js';
 import { getProvider } from '../providers/index.js';
 
+import type {
+  Message as IndexedMessage,
+  SearchResult as IndexedSearchResult,
+} from '../database/sessions.js';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 interface MessageOptions {
   projectName: string;
+  projectPath?: string;
   limit?: number | null;
   offset?: number;
   provider?: string;
 }
 
 interface MessageResult {
-  messages: any[];
+  messages: unknown[];
   total: number;
   hasMore: boolean;
   offset?: number;
@@ -36,7 +46,7 @@ interface SearchOptions {
 }
 
 interface SearchResult {
-  messages: any[];
+  messages: IndexedSearchResult[];
   total: number;
   hasMore: boolean;
   offset: number;
@@ -71,9 +81,9 @@ interface Message {
   };
   timestamp?: string;
   toolName?: string;
-  toolInput?: any;
+  toolInput?: unknown;
   toolCallId?: string;
-  output?: any;
+  output?: unknown;
   content?: string | Array<{ type: string; text: string }>;
 }
 
@@ -85,9 +95,9 @@ interface FormattedMessage {
   timestamp?: string;
   content: string;
   toolName?: string;
-  toolInput?: any;
+  toolInput?: unknown;
   toolCallId?: string;
-  output?: any;
+  output?: unknown;
 }
 
 /**
@@ -112,7 +122,7 @@ class MessageService {
    * @returns Messages with pagination info
    */
   async getMessages(sessionId: string, options: MessageOptions): Promise<MessageResult> {
-    const { projectName, limit = null, offset = 0, provider = 'claude' } = options;
+    const { projectName, projectPath, limit = null, offset = 0, provider = 'claude' } = options;
 
     if (!projectName) {
       throw new Error('projectName is required for message retrieval');
@@ -129,7 +139,7 @@ class MessageService {
       }
     }
 
-    let result: any;
+    let result: unknown;
 
     if (provider === 'claude') {
       result = await getClaudeMessages(projectName, sessionId, limit, offset);
@@ -140,7 +150,7 @@ class MessageService {
       // Try using the provider interface
       const providerInstance = getProvider(provider);
       result = await providerInstance.getMessages(sessionId, {
-        projectPath: projectName,
+        projectPath: projectPath ?? projectName,
         limit: limit ?? undefined,
         offset,
       });
@@ -165,7 +175,7 @@ class MessageService {
    * @param limit - Requested limit
    * @returns Normalized result with messages, total, hasMore
    */
-  normalizeMessageResult(result: any, _limit: number | null): MessageResult {
+  normalizeMessageResult(result: unknown, _limit: number | null): MessageResult {
     // Handle array result (backward compatibility)
     if (Array.isArray(result)) {
       return {
@@ -175,13 +185,26 @@ class MessageService {
       };
     }
 
-    // Already in correct format
+    if (!isRecord(result)) {
+      return {
+        messages: [],
+        total: 0,
+        hasMore: false,
+      };
+    }
+
+    const messages = Array.isArray(result.messages) ? result.messages : [];
+    const total = typeof result.total === 'number' ? result.total : messages.length;
+    const hasMore = typeof result.hasMore === 'boolean' ? result.hasMore : false;
+    const offset = typeof result.offset === 'number' ? result.offset : undefined;
+    const limit = typeof result.limit === 'number' ? result.limit : undefined;
+
     return {
-      messages: result.messages || [],
-      total: result.total || 0,
-      hasMore: result.hasMore || false,
-      offset: result.offset,
-      limit: result.limit,
+      messages,
+      total,
+      hasMore,
+      offset,
+      limit,
     };
   }
 
@@ -195,7 +218,7 @@ class MessageService {
   async getRecentMessages(
     sessionId: string,
     options: { projectName: string; count?: number; provider?: string }
-  ): Promise<any[]> {
+  ): Promise<unknown[]> {
     const { projectName, count = 10, provider = 'claude' } = options;
 
     const result = await this.getMessages(sessionId, {
@@ -244,7 +267,7 @@ class MessageService {
    * @param messages - Messages to index
    * @returns Number of messages indexed
    */
-  indexMessages(sessionId: string, projectPath: string, messages: any[]): number {
+  indexMessages(sessionId: string, projectPath: string, messages: IndexedMessage[]): number {
     return messageIndexDb.indexMessages(sessionId, projectPath, messages);
   }
 
@@ -256,7 +279,7 @@ class MessageService {
    * @param message - Message to index
    * @returns True if indexed successfully
    */
-  indexMessage(sessionId: string, projectPath: string, message: any): boolean {
+  indexMessage(sessionId: string, projectPath: string, message: IndexedMessage): boolean {
     return messageIndexDb.indexMessage(sessionId, projectPath, message);
   }
 
@@ -265,7 +288,7 @@ class MessageService {
    *
    * @returns Index statistics
    */
-  getIndexStats(): any {
+  getIndexStats(): unknown {
     return messageIndexDb.getIndexStats();
   }
 

@@ -7,19 +7,31 @@
 
 import { WebSocket } from 'ws';
 
-import { toWsEventFromGeneric } from '../ws/adapters/index.js';
+import { safeParseWsEvent } from '../../shared/models/ws/validators.js';
+import {
+  toWsEventFromClaude,
+  toWsEventFromCodex,
+  toWsEventFromCursor,
+} from '../ws/adapters/index.js';
 
+import type { WsEvent } from '../../shared/models/ws/events.js';
+import type { FSWatcher } from 'chokidar';
 import type { Express } from 'express';
-import type { FSWatcher } from 'fs';
 import type { Server as HttpServer } from 'http';
 import type { IPty } from 'node-pty';
 import type { WebSocketServer } from 'ws';
 
 // Types for PTY session management
-interface PtySessionInfo {
+export interface PtySessionInfo {
   pty: IPty;
   lastActivity: number;
-  timeout?: NodeJS.Timeout;
+  status?: string;
+  buffer?: string[];
+  ws?: WebSocket | null;
+  exitCode?: number;
+  timeoutId?: NodeJS.Timeout | null;
+  projectPath?: string;
+  sessionId?: string;
 }
 
 // File system watcher for projects folder
@@ -116,23 +128,40 @@ export function generateLoadId(): string {
   return Date.now().toString(36) + Math.random().toString(36).substr(2);
 }
 
-// Broadcast message to all connected clients
-export function broadcastToClients(message: any): void {
-  // Handle both string and object messages
-  const legacyData = typeof message === 'string' ? JSON.parse(message) : message;
-  const legacyMessage = typeof message === 'string' ? message : JSON.stringify(message);
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
-  // Transform to contract events if it's an object with type
-  let contractEvents: any[] = [];
-  if (typeof legacyData === 'object' && legacyData.type) {
-    contractEvents = toWsEventFromGeneric(legacyData);
+// Broadcast message to all connected clients
+export function broadcastToClients(message: unknown): void {
+  // Handle both string and object messages
+  let data: unknown = message;
+  if (typeof message === 'string') {
+    try {
+      data = JSON.parse(message) as unknown;
+    } catch {
+      return;
+    }
+  }
+
+  // Emit contract events only (drop anything that isn't provider/raw or already-contract).
+  let contractEvents: WsEvent[] = [];
+  const maybeContract = safeParseWsEvent(data);
+  if (maybeContract.success) {
+    contractEvents = [maybeContract.data];
+  } else if (isRecord(data) && typeof data.type === 'string') {
+    const type = data.type;
+    if (type.startsWith('claude-')) {
+      contractEvents = toWsEventFromClaude(data);
+    } else if (type.startsWith('cursor-')) {
+      contractEvents = toWsEventFromCursor(data);
+    } else if (type.startsWith('codex-')) {
+      contractEvents = toWsEventFromCodex(data);
+    }
   }
 
   connectedClients.forEach((client) => {
     if (client.readyState === WebSocket.OPEN) {
-      // Send legacy format
-      client.send(legacyMessage);
-
       // Send contract events with marker
       contractEvents.forEach((contractEvent) => {
         const contractMessage = JSON.stringify({

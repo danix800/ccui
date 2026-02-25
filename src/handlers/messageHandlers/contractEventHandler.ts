@@ -35,12 +35,44 @@ export function handleWsEvent(event: WsEvent, deps: MessageHandlerDeps): void {
       handleSessionStatus(event, deps);
       break;
 
+    case 'session.created':
+      handleSessionCreated(event, deps);
+      break;
+
+    case 'permission.request':
+      handlePermissionRequest(event, deps);
+      break;
+
+    case 'permission.cancelled':
+      handlePermissionCancelled(event, deps);
+      break;
+
+    case 'permission.timeout_fallback':
+      handlePermissionTimeoutFallback(event, deps);
+      break;
+
     case 'token.budget':
       handleTokenBudget(event, deps);
       break;
 
     case 'projects.updated':
       handleProjectsUpdated(event, deps);
+      break;
+
+    case 'taskmaster-project-updated':
+    case 'taskmaster-tasks-updated':
+    case 'taskmaster-mcp-status-changed':
+    case 'taskmaster-update':
+      // Global-only; handled by dedicated TaskMaster hook.
+      break;
+
+    case 'sessions.active':
+      // Currently not consumed by the UI; keep for completeness.
+      break;
+
+    case 'permission.auto_allowed':
+    case 'permission.auto_denied':
+      // Informational-only; UI does not currently render these.
       break;
 
     case 'error':
@@ -106,11 +138,33 @@ function handleChatMessage(
   event: WsEvent & { type: 'chat.message' },
   deps: MessageHandlerDeps
 ): void {
-  const { setChatMessages, setStreamingMessage } = deps;
+  const { setChatMessages, setStreamingMessage, setIsLoading, setCanAbortSession } = deps;
 
   // Add complete message to chat
   setChatMessages((prev) => {
     const updated = [...prev];
+
+    // De-dupe user echoes using clientMessageId when available.
+    if (event.role === 'user' && typeof (event as any).clientMessageId === 'string') {
+      const clientMessageId = (event as any).clientMessageId as string;
+      if (updated.some((msg) => msg.type === 'user' && msg.clientMessageId === clientMessageId)) {
+        return updated;
+      }
+    }
+
+    // De-dupe broadcast user messages (multi-panel sync can echo to sender)
+    if (event.role === 'user') {
+      const lastMessage = updated[updated.length - 1];
+      const eventTime = typeof event.timestamp === 'number' ? event.timestamp : Date.now();
+      if (
+        lastMessage &&
+        lastMessage.type === 'user' &&
+        lastMessage.content === event.content &&
+        Math.abs(lastMessage.timestamp.getTime() - eventTime) < 5000
+      ) {
+        return updated;
+      }
+    }
 
     // If last message is streaming and same role, mark it complete instead of adding new
     const lastMessage = updated[updated.length - 1];
@@ -131,10 +185,20 @@ function handleChatMessage(
       content: event.content,
       timestamp: new Date(),
       isStreaming: false,
+      clientMessageId:
+        event.role === 'user' && typeof (event as any).clientMessageId === 'string'
+          ? ((event as any).clientMessageId as string)
+          : undefined,
     });
 
     return updated;
   });
+
+  // For observer panels, a user message implies the session is about to process.
+  if (event.role === 'user') {
+    setIsLoading(true);
+    setCanAbortSession(true);
+  }
 
   // Clear streaming state
   setStreamingMessage('');
@@ -206,7 +270,18 @@ function handleSessionStatus(
   event: WsEvent & { type: 'session.status' },
   deps: MessageHandlerDeps
 ): void {
-  const { setIsLoading, setCanAbortSession, setClaudeStatus } = deps;
+  const {
+    setIsLoading,
+    setCanAbortSession,
+    setClaudeStatus,
+    setStreamingMessage,
+    setStreamingThinking,
+    setShowPermissionBanner,
+    setPendingPermissionRequests,
+    activeViewSessionId,
+    onSessionInactive,
+    onSessionNotProcessing,
+  } = deps;
 
   // Update loading state based on processing status
   setIsLoading(event.isProcessing);
@@ -214,6 +289,167 @@ function handleSessionStatus(
 
   // Update provider-specific status
   setClaudeStatus(event.isProcessing ? 'processing' : null);
+
+  if (!event.isProcessing) {
+    if (event.sessionId) {
+      onSessionNotProcessing?.(event.sessionId);
+      onSessionInactive?.(event.sessionId);
+      setPendingPermissionRequests((prev) =>
+        prev.filter((req) => req.sessionId !== event.sessionId)
+      );
+    }
+
+    // Clear any lingering streaming UI for the active view (or when sessionId is missing).
+    if (!event.sessionId || !activeViewSessionId || activeViewSessionId === event.sessionId) {
+      setStreamingMessage('');
+      setStreamingThinking('');
+      setShowPermissionBanner(false);
+    }
+  }
+}
+
+function handleSessionCreated(
+  event: WsEvent & { type: 'session.created' },
+  deps: MessageHandlerDeps
+): void {
+  const {
+    setCurrentSessionId,
+    setIsSystemSessionChange,
+    setPendingPermissionRequests,
+    currentSessionId,
+    pendingViewSessionRef,
+    isSystemSessionChangeRef,
+    onReplaceTemporarySession,
+  } = deps;
+
+  // Persist provider->app mapping so follow-up messages can resume correctly without
+  // waiting for a full projects refresh / sidebar re-hydration.
+  if (event.sessionId && event.providerSessionId) {
+    try {
+      sessionStorage.setItem(`providerSessionId:${event.sessionId}`, event.providerSessionId);
+    } catch (error) {
+      console.warn('[WARN] Failed to persist providerSessionId mapping:', error);
+    }
+  }
+
+  const pendingAppSessionId = (() => {
+    try {
+      return sessionStorage.getItem('pendingAppSessionId');
+    } catch {
+      return null;
+    }
+  })();
+
+  const tempSessionId =
+    typeof currentSessionId === 'string' && currentSessionId.startsWith('new-session-')
+      ? currentSessionId
+      : null;
+
+  // New app-session flow: the UI navigates optimistically using a client-generated `app-*` id.
+  // When we get the server ack (with providerSessionId), refresh projects to replace any
+  // optimistic sidebar entry and clear the pending marker.
+  if (event.sessionId && pendingAppSessionId && event.sessionId === pendingAppSessionId) {
+    try {
+      sessionStorage.removeItem('pendingAppSessionId');
+    } catch (error) {
+      console.warn('[WARN] Failed to clear pendingAppSessionId:', error);
+    }
+  }
+
+  // New session created by backend - we receive the real session ID here.
+  // Also handle the case where the UI is using a temporary "new-session-*" ID.
+  if (event.sessionId && (!currentSessionId || tempSessionId)) {
+    sessionStorage.setItem('pendingSessionId', event.sessionId);
+
+    try {
+      if (pendingViewSessionRef.current && !pendingViewSessionRef.current.sessionId) {
+        pendingViewSessionRef.current.sessionId = event.sessionId;
+      }
+    } catch (error) {
+      console.warn('[WARN] Failed to attach sessionId to pendingViewSessionRef:', error);
+    }
+
+    // Mark as system change to prevent clearing messages when session ID updates
+    isSystemSessionChangeRef.current = true;
+    setIsSystemSessionChange(true);
+
+    // Immediately update currentSessionId so permission requests can match
+    setCurrentSessionId(event.sessionId);
+
+    // Session Protection: Replace temporary "new-session-*" identifier with real session ID
+    if (onReplaceTemporarySession) {
+      // Prefer an explicit temp id if we have one; otherwise treat this as a no-op replacement.
+      if (tempSessionId) {
+        onReplaceTemporarySession(tempSessionId, event.sessionId);
+      }
+    }
+
+    // Attach the real session ID to any pending permission requests so they
+    // do not disappear during the "new-session -> real-session" transition.
+    setPendingPermissionRequests((prev: any[]) =>
+      prev.map((req) => (req.sessionId ? req : { ...req, sessionId: event.sessionId }))
+    );
+
+    // URL Redirect: Update the URL to include the new session ID
+    if (deps.onNavigateToSession) {
+      deps.onNavigateToSession(event.sessionId);
+    }
+  }
+}
+
+function handlePermissionRequest(
+  event: WsEvent & { type: 'permission.request' },
+  deps: MessageHandlerDeps
+): void {
+  const { setPendingPermissionRequests } = deps;
+
+  setPendingPermissionRequests((prev: any[]) => {
+    const existing = prev.some((req) => req.requestId === event.requestId);
+    if (existing) {
+      return prev.map((req) =>
+        req.requestId === event.requestId
+          ? {
+              ...req,
+              sessionId: event.sessionId ?? req.sessionId,
+              toolName: event.toolName,
+              input: event.input,
+              updatedAt: new Date().toISOString(),
+            }
+          : req
+      );
+    }
+
+    return [
+      ...prev,
+      {
+        requestId: event.requestId,
+        sessionId: event.sessionId,
+        toolName: event.toolName,
+        input: event.input,
+        createdAt: new Date().toISOString(),
+      },
+    ];
+  });
+}
+
+function handlePermissionCancelled(
+  event: WsEvent & { type: 'permission.cancelled' },
+  deps: MessageHandlerDeps
+): void {
+  const { setPendingPermissionRequests } = deps;
+  setPendingPermissionRequests((prev: any[]) =>
+    prev.filter((req) => req.requestId !== event.requestId)
+  );
+}
+
+function handlePermissionTimeoutFallback(
+  event: WsEvent & { type: 'permission.timeout_fallback' },
+  deps: MessageHandlerDeps
+): void {
+  const { setPendingPermissionRequests } = deps;
+  setPendingPermissionRequests((prev: any[]) =>
+    prev.filter((req) => req.requestId !== event.originalRequestId)
+  );
 }
 
 /**
@@ -343,16 +579,9 @@ function handleSystemProgress(
     current: event.current || 0,
     total: event.total || 100,
     phase: event.phase || 'loading',
+    currentProject: event.step || undefined,
     message: event.message,
   };
 
-  // Handle completion phase
-  if (event.phase === 'complete') {
-    setLoadingProgress(loadingProgress);
-    // Clear after a short delay
-    setTimeout(() => setLoadingProgress(null), 500);
-  } else {
-    // Update progress
-    setLoadingProgress(loadingProgress);
-  }
+  setLoadingProgress(loadingProgress);
 }

@@ -245,7 +245,7 @@ export function useTerminal({
       fitAddon.current = null;
       setIsInitialized(false);
     };
-  }, [selectedProject?.path || selectedProject?.fullPath, isRestarting]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selectedProject?.path, isRestarting]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // === Connection Management ===
   const sendMessage = useCallback((message: WebSocketMessage) => {
@@ -308,12 +308,12 @@ export function useTerminal({
 
             const initMessage: WebSocketMessage = {
               type: 'init',
-              projectPath: selectedProjectRef.current?.fullPath || selectedProjectRef.current?.path,
+              projectPath: selectedProjectRef.current?.path,
               sessionId: isPlainShellRef.current ? null : selectedSessionRef.current?.id,
               hasSession: isPlainShellRef.current ? false : !!selectedSessionRef.current,
               provider: isPlainShellRef.current
                 ? 'plain-shell'
-                : selectedSessionRef.current?.__provider || 'claude',
+                : selectedSessionRef.current?.provider || 'claude',
               cols: terminal.current.cols,
               rows: terminal.current.rows,
               initialCommand: initialCommandRef.current,

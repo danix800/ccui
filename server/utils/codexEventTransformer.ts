@@ -6,12 +6,14 @@
  * Extracted from openai-codex.js to separate concerns.
  */
 
+type UnknownRecord = Record<string, unknown>;
+
 // SDK Event Types
 interface SDKEvent {
   type: string;
   item?: SDKItem;
-  usage?: any;
-  error?: any;
+  usage?: unknown;
+  error?: unknown;
   id?: string;
   message?: string;
 }
@@ -23,14 +25,14 @@ interface SDKItem {
   aggregated_output?: string;
   exit_code?: number;
   status?: string;
-  changes?: any[];
+  changes?: unknown[];
   server?: string;
   tool?: string;
-  arguments?: any;
-  result?: any;
-  error?: any;
+  arguments?: unknown;
+  result?: unknown;
+  error?: unknown;
   query?: string;
-  items?: any[];
+  items?: unknown[];
   message?: string;
 }
 
@@ -51,15 +53,15 @@ interface ItemMessage extends BaseWebSocketMessage {
   output?: string;
   exitCode?: number;
   status?: string;
-  changes?: any[];
+  changes?: unknown[];
   server?: string;
   tool?: string;
-  arguments?: any;
-  result?: any;
-  error?: any;
+  arguments?: unknown;
+  result?: unknown;
+  error?: unknown;
   query?: string;
-  items?: any[];
-  item?: any;
+  items?: unknown[];
+  item?: unknown;
 }
 
 interface TurnStartedMessage extends BaseWebSocketMessage {
@@ -68,12 +70,12 @@ interface TurnStartedMessage extends BaseWebSocketMessage {
 
 interface TurnCompleteMessage extends BaseWebSocketMessage {
   type: 'turn_complete';
-  usage?: any;
+  usage?: unknown;
 }
 
 interface TurnFailedMessage extends BaseWebSocketMessage {
   type: 'turn_failed';
-  error?: any;
+  error?: unknown;
 }
 
 interface ThreadStartedMessage extends BaseWebSocketMessage {
@@ -87,7 +89,7 @@ interface ErrorMessage extends BaseWebSocketMessage {
 }
 
 interface GenericMessage extends BaseWebSocketMessage {
-  data: any;
+  data: unknown;
 }
 
 type WebSocketMessage =
@@ -196,7 +198,7 @@ export function transformCodexEvent(event: SDKEvent): WebSocketMessage {
           return {
             type: 'item',
             itemType: item.type,
-            item: item,
+            item: item as unknown as UnknownRecord,
           };
       }
     }

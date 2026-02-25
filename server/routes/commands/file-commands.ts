@@ -9,10 +9,29 @@ import type { Request, Response } from 'express';
 
 const router = express.Router();
 
-// Type definitions
-interface CommandMetadata {
-  [key: string]: any;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  if (isRecord(error) && typeof error.message === 'string') return error.message;
+  try {
+    return JSON.stringify(error);
+  } catch {
+    return String(error);
+  }
+}
+
+function getErrorCode(error: unknown): string | undefined {
+  if (!isRecord(error)) return undefined;
+  const code = error.code;
+  return typeof code === 'string' ? code : undefined;
+}
+
+// Type definitions
+type CommandMetadata = Record<string, unknown>;
 
 interface Command {
   name: string;
@@ -54,7 +73,8 @@ export async function scanCommandsDirectory(
         // Parse markdown file for metadata
         try {
           const content = await fs.readFile(fullPath, 'utf8');
-          const { data: frontmatter, content: commandContent } = matter(content);
+          const { data: rawFrontmatter, content: commandContent } = matter(content);
+          const frontmatter: CommandMetadata = isRecord(rawFrontmatter) ? rawFrontmatter : {};
 
           // Calculate relative path from baseDir for command name
           const relativePath = path.relative(baseDir, fullPath);
@@ -62,7 +82,8 @@ export async function scanCommandsDirectory(
           const commandName = '/' + relativePath.replace(/\.md$/, '').replace(/\\/g, '/');
 
           // Extract description from frontmatter or first line of content
-          let description = frontmatter.description || '';
+          let description =
+            typeof frontmatter.description === 'string' ? frontmatter.description : '';
           if (!description) {
             const firstLine = commandContent.trim().split('\n')[0];
             description = firstLine.replace(/^#+\s*/, '').trim();
@@ -76,15 +97,16 @@ export async function scanCommandsDirectory(
             namespace,
             metadata: frontmatter,
           });
-        } catch (err: any) {
-          console.error(`Error parsing command file ${fullPath}:`, err.message);
+        } catch (err: unknown) {
+          console.error(`Error parsing command file ${fullPath}:`, getErrorMessage(err));
         }
       }
     }
-  } catch (err: any) {
+  } catch (err: unknown) {
     // Directory doesn't exist or can't be accessed - this is okay
-    if (err.code !== 'ENOENT' && err.code !== 'EACCES') {
-      console.error(`Error scanning directory ${dir}:`, err.message);
+    const code = getErrorCode(err);
+    if (code !== 'ENOENT' && code !== 'EACCES') {
+      console.error(`Error scanning directory ${dir}:`, getErrorMessage(err));
     }
   }
 
@@ -128,8 +150,8 @@ router.post('/load', async (req: Request, res: Response): Promise<void> => {
       metadata,
       content: commandContent,
     });
-  } catch (error: any) {
-    if (error.code === 'ENOENT') {
+  } catch (error: unknown) {
+    if (getErrorCode(error) === 'ENOENT') {
       res.status(404).json({
         error: 'Command not found',
         message: `Command file not found: ${req.body.commandPath}`,
@@ -140,7 +162,7 @@ router.post('/load', async (req: Request, res: Response): Promise<void> => {
     console.error('Error loading command:', error);
     res.status(500).json({
       error: 'Failed to load command',
-      message: error.message,
+      message: getErrorMessage(error),
     });
   }
 });

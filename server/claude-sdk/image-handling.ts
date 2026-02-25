@@ -84,7 +84,7 @@ async function handleImages(
       `Processed ${imagePaths.length} images: stored to ${imageDir}, passing ${imageContentBlocks.length} base64 blocks to SDK`
     );
     return { modifiedCommand: command, imagePaths, imageDir, imageContentBlocks };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error processing images for SDK:', error);
     return { modifiedCommand: command, imagePaths, imageDir, imageContentBlocks };
   }

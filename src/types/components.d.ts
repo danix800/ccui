@@ -22,52 +22,13 @@
 // Import them from shared/models and re-export for convenience.
 
 import type {
-  Project as SharedProject,
-  Session as SharedSession,
+  ProjectViewModel as SharedProject,
+  SessionListItem as SharedSession,
   User as SharedUser,
 } from '../../shared/models';
 
-// Re-export with UI-specific extensions
-export interface Project extends SharedProject {
-  // UI-specific fields
-  isFavorite?: boolean;
-  isStarred?: boolean;
-  isVirtual?: boolean;
-  sessions?: Session[];
-  cursorSessions?: Session[];
-  codexSessions?: Session[];
-  tasksEnabled?: boolean;
-  sessionMeta?: {
-    hasMore: boolean;
-    totalCount: number;
-    lastFetched?: string;
-  };
-  taskmaster?: {
-    hasTaskmaster: boolean;
-    isConfigured: boolean;
-  };
-  // Legacy fields
-  fullPath?: string;
-  source?: string;
-  // Index signature for compatibility
-  [key: string]: unknown;
-}
-
-export interface Session extends SharedSession {
-  // UI-specific fields
-  __provider?: 'claude' | 'cursor' | 'codex';
-  __projectName?: string;
-  __currentProjectName?: string;
-  messageCount?: number;
-  // Aliases for backward compatibility
-  createdAt?: string;
-  lastActivity?: string;
-  summary?: string;
-  name?: string;
-  title?: string;
-  // Index signature for compatibility
-  [key: string]: unknown;
-}
+export type Project = SharedProject;
+export type Session = SharedSession;
 
 // Re-export User directly (no additional fields needed for now)
 export type User = SharedUser;

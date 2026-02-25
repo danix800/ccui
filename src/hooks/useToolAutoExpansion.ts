@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 
 interface UseToolAutoExpansionReturn {
-  messageRef: any;
-  isExpanded: any;
+  messageRef: React.MutableRefObject<HTMLDivElement | null>;
+  isExpanded: boolean;
 }
 
 /**
@@ -15,11 +15,13 @@ export function useToolAutoExpansion(
   autoExpandTools: boolean,
   isToolUse: boolean
 ): UseToolAutoExpansionReturn {
-  const messageRef = useRef<any>(null);
-  const [isExpanded, setIsExpanded] = useState<any>(false);
+  const messageRef = useRef<HTMLDivElement | null>(null);
+  const [isExpanded, setIsExpanded] = useState<boolean>(false);
 
   useEffect(() => {
-    if (!autoExpandTools || !messageRef.current || !isToolUse) return;
+    if (!autoExpandTools || !isToolUse) return;
+    const element = messageRef.current;
+    if (!element) return;
 
     const observer = new IntersectionObserver(
       (entries: IntersectionObserverEntry[]): void => {
@@ -27,7 +29,7 @@ export function useToolAutoExpansion(
           if (entry.isIntersecting && !isExpanded) {
             setIsExpanded(true);
             // Find all details elements and open them
-            const details = messageRef.current.querySelectorAll('details');
+            const details = element.querySelectorAll('details');
             details.forEach((detail: HTMLDetailsElement) => {
               detail.open = true;
             });
@@ -37,12 +39,10 @@ export function useToolAutoExpansion(
       { threshold: 0.1 }
     );
 
-    observer.observe(messageRef.current);
+    observer.observe(element);
 
     return () => {
-      if (messageRef.current) {
-        observer.unobserve(messageRef.current);
-      }
+      observer.unobserve(element);
     };
   }, [autoExpandTools, isExpanded, isToolUse]);
 

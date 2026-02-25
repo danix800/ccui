@@ -2,20 +2,16 @@ import React, { createContext, useContext } from 'react';
 
 import { useWebSocket } from '../utils/websocket';
 
+import type { WsEvent } from '@shared/models';
 import type { ReactNode } from 'react';
 
 // WebSocket message interface
-interface WebSocketMessage {
-  [key: string]: any;
-  _receivedAt?: number;
-  timestamp?: number;
-  sessionId?: string;
-}
+type WebSocketMessage = WsEvent & { _receivedAt: number };
 
 // WebSocket context value type
 interface WebSocketContextType {
   ws: WebSocket | null;
-  sendMessage: (message: any) => void;
+  sendMessage: (message: unknown) => void;
   messages: WebSocketMessage[];
   isConnected: boolean;
 }

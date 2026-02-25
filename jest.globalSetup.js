@@ -12,7 +12,8 @@ import fs from 'fs';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const TEST_PORT = process.env.TEST_PORT || 3001;
+const DEFAULT_TEST_PORT = 3001;
+const TEST_PORT = Number(process.env.TEST_PORT || DEFAULT_TEST_PORT);
 const SERVER_STATE_FILE = path.join(__dirname, '.test-server-state.json');
 
 // Check if port is available
@@ -49,21 +50,40 @@ async function waitForServer(startPort, timeout = 30000) {
 
 // Start test server
 export async function setup() {
-  console.log(`Starting test server on port ${TEST_PORT}...`);
+  let desiredPort = Number.isFinite(TEST_PORT) ? TEST_PORT : DEFAULT_TEST_PORT;
+  if (desiredPort <= 0) desiredPort = DEFAULT_TEST_PORT;
 
-  // Check if port is already in use
-  const portAvailable = await isPortAvailable(TEST_PORT);
-  if (!portAvailable) {
-    console.log(`Port ${TEST_PORT} is already in use, assuming server is running`);
-    process.env.TEST_PORT = TEST_PORT.toString();
-    return;
+  // Always pick a free port; don't assume an existing server is the test server.
+  const findFreePortInRange = async (startPort, range) => {
+    for (let port = startPort; port < startPort + range; port++) {
+      // eslint-disable-next-line no-await-in-loop
+      if (await isPortAvailable(port)) {
+        return port;
+      }
+    }
+    return null;
+  };
+
+  let selectedPort = await findFreePortInRange(desiredPort, 100);
+  if (!selectedPort) {
+    // Avoid hot ranges (3000-3100 is often used by dev servers in this workspace).
+    // Pick a random high port and scan a larger range.
+    const randomStart = 10000 + Math.floor(Math.random() * 50000);
+    selectedPort = await findFreePortInRange(randomStart, 1000);
   }
 
+  if (!selectedPort) {
+    throw new Error('No available port found for Jest test server');
+  }
+
+  console.log(`Starting test server on port ${selectedPort}...`);
+
   // Start the server (use tsx to run TypeScript files)
-  const serverProcess = spawn('npx', ['tsx', 'server/index.ts'], {
+  // Avoid `tsx` CLI IPC server (can fail in sandboxed environments); use Node's import hook instead.
+  const serverProcess = spawn('node', ['--import', 'tsx', 'server/index.ts'], {
     env: {
       ...process.env,
-      PORT: TEST_PORT,
+      PORT: selectedPort,
       NODE_ENV: 'test',
       DATABASE_PATH: path.join(__dirname, 'test.db'),
       JWT_SECRET: 'test-secret-key',
@@ -74,11 +94,15 @@ export async function setup() {
   });
 
   // Save the PID for teardown (will update with port later)
-  fs.writeFileSync(SERVER_STATE_FILE, JSON.stringify({ pid: serverProcess.pid, port: TEST_PORT }));
+  process.env.TEST_PORT = selectedPort.toString();
+  fs.writeFileSync(
+    SERVER_STATE_FILE,
+    JSON.stringify({ pid: serverProcess.pid, port: selectedPort })
+  );
 
   // Parse server output to find actual port
   let serverReady = false;
-  let actualPort = TEST_PORT;
+  let actualPort = selectedPort;
 
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {

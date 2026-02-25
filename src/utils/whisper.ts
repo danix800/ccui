@@ -41,10 +41,22 @@ export async function transcribeWithWhisper(
 
     const data = await response.json();
     return data.text || '';
-  } catch (error: any) {
-    if (error.name === 'TypeError' && error.message.includes('fetch')) {
+  } catch (error) {
+    const isRecord = (value: unknown): value is Record<string, unknown> =>
+      typeof value === 'object' && value !== null;
+
+    const name = isRecord(error) && typeof error.name === 'string' ? error.name : null;
+    const message =
+      error instanceof Error
+        ? error.message
+        : isRecord(error) && typeof error.message === 'string'
+          ? error.message
+          : '';
+
+    if (name === 'TypeError' && message.includes('fetch')) {
       throw new Error('Cannot connect to server. Please ensure the backend is running.');
     }
-    throw error;
+
+    throw error instanceof Error ? error : new Error(String(error));
   }
 }

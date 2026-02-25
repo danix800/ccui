@@ -41,7 +41,7 @@ interface MainContentProps {
   onInputFocusChange: (focused: boolean) => void;
   // Session Protection Props: Functions passed down from App.tsx to manage active session state
   // These functions control when project updates are paused during active conversations
-  onSessionActive: (sessionId: string) => void; // Mark session as active when user sends message
+  onSessionActive: (sessionId: string, context?: { projectName?: string; session?: any }) => void; // Mark session as active when user sends message
   onSessionInactive: (sessionId: string) => void; // Mark session as inactive when conversation completes/aborts
   onSessionProcessing: (sessionId: string) => void; // Mark session as processing (thinking/working)
   onSessionNotProcessing: (sessionId: string) => void; // Mark session as not processing (finished thinking)

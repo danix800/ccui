@@ -9,6 +9,11 @@
 
 import { useCallback } from 'react';
 
+import {
+  CursorSessionDetailResponseSchema,
+  SessionMessagesResponseDtoSchema,
+} from '@shared/models';
+
 import { api, authenticatedFetch } from '../../../utils/api';
 import { convertCursorMessages } from '../../../utils/cursorMessageConverter';
 
@@ -34,29 +39,6 @@ interface PaginationState {
 interface LoadingState {
   setIsLoadingSessionMessages: (loading: boolean) => void;
   setIsLoadingMoreMessages: (loading: boolean) => void;
-}
-
-interface ApiMessage {
-  id: string;
-  role: string;
-  content: any;
-  created_at?: string;
-  [key: string]: any;
-}
-
-interface SessionMessagesResponse {
-  messages?: ApiMessage[];
-  hasMore?: boolean;
-  total?: number;
-  tokenUsage?: TokenUsage;
-}
-
-interface CursorSession {
-  messages?: any[];
-}
-
-interface CursorSessionResponse {
-  session?: CursorSession;
 }
 
 /**
@@ -113,44 +95,34 @@ export function useMessageLoader(
         if (!response.ok) {
           throw new Error('Failed to load session messages');
         }
-        const data: SessionMessagesResponse = await response.json();
+        const raw = await response.json();
+        const parsed = SessionMessagesResponseDtoSchema.safeParse(raw);
+        if (!parsed.success) {
+          console.error('Invalid session messages response:', parsed.error);
+          return [];
+        }
+        const data = parsed.data;
 
         // Extract token usage if present (Codex includes it in messages response)
         if (isInitialLoad && data.tokenUsage && setTokenBudget) {
-          setTokenBudget(data.tokenUsage);
+          setTokenBudget(data.tokenUsage as TokenUsage);
         }
 
         // Handle paginated response
         if (data.hasMore !== undefined) {
           setHasMoreMessages(data.hasMore);
           setTotalMessages(data.total || 0);
-          const newOffset = loadMore
-            ? currentOffset + (data.messages?.length || 0)
-            : data.messages?.length || 0;
+          const newOffset = loadMore ? currentOffset + data.messages.length : data.messages.length;
           messagesOffsetRef.current = newOffset;
           setMessagesOffset(newOffset);
-          // Transform messages to include required domain fields
-          const transformedMessages = (data.messages || []).map((msg) => ({
-            ...msg,
-            session_id: sessionId,
-            project_path: projectName,
-            created_at: msg.created_at || new Date().toISOString(),
-          }));
-          return transformedMessages as RawMessage[];
+          return data.messages as unknown as RawMessage[];
         } else {
           // Backward compatibility for non-paginated response
-          const messages = data.messages || [];
+          const messages = data.messages;
           setHasMoreMessages(false);
           setTotalMessages(messages.length);
           messagesOffsetRef.current = 0;
-          // Transform messages to include required domain fields
-          const transformedMessages = messages.map((msg) => ({
-            ...msg,
-            session_id: sessionId,
-            project_path: projectName,
-            created_at: msg.created_at || new Date().toISOString(),
-          }));
-          return transformedMessages as RawMessage[];
+          return messages as unknown as RawMessage[];
         }
       } catch (error) {
         console.error('Error loading session messages:', error);
@@ -188,19 +160,17 @@ export function useMessageLoader(
         const url = `/api/cursor/sessions/${encodeURIComponent(sessionId)}?projectPath=${encodeURIComponent(projectPath)}`;
         const res = await authenticatedFetch(url);
         if (!res.ok) return [];
-        const data: CursorSessionResponse = await res.json();
-        const blobs = data?.session?.messages || [];
+        const raw = await res.json();
+        const parsed = CursorSessionDetailResponseSchema.safeParse(raw);
+        if (!parsed.success) {
+          console.error('Invalid cursor session response:', parsed.error);
+          return [];
+        }
+        const blobs = parsed.data.session.messages || [];
 
         // Use the extracted converter
         const converted = convertCursorMessages(projectPath, blobs);
-        // Transform to include required domain fields
-        const transformedMessages = (converted as unknown as RawMessage[]).map((msg) => ({
-          ...msg,
-          session_id: sessionId,
-          project_path: projectPath,
-          created_at: msg.timestamp || new Date().toISOString(),
-        }));
-        return transformedMessages as RawMessage[];
+        return converted as unknown as RawMessage[];
       } catch (e) {
         console.error('Error loading Cursor session messages:', e);
         return [];

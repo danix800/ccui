@@ -2,6 +2,7 @@ import { promises as fsPromises } from 'fs';
 import path from 'path';
 
 import express from 'express';
+import { WebSocket } from 'ws';
 
 import {
   queryClaudeSDK,
@@ -13,16 +14,21 @@ import {
 import { sessionMetadataDb } from '../../database/db.js';
 
 import type { Request, Response, Router } from 'express';
+import type { WebSocketServer } from 'ws';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 interface SessionsDependencies {
-  ptySessionsMap: Map<string, any>;
+  ptySessionsMap: Map<string, unknown>;
   AI_MASTER_WORKSPACE: string;
   SESSION_STATUS: {
     RUNNING: string;
     WAITING_INPUT: string;
     [key: string]: string;
   };
-  wss: any; // WebSocket server
+  wss?: WebSocketServer; // WebSocket server (optional; app.locals.wss is used at runtime)
   localhostOnly: (req: Request, res: Response, next: express.NextFunction) => void;
 }
 
@@ -60,21 +66,22 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
   // Helper function to get active sessions info
   function getActiveSessions(): Array<{
     key: string;
-    projectPath: any;
-    sessionId: any;
-    status: any;
-    lastActivity: any;
-    exitCode: any;
+    projectPath?: unknown;
+    sessionId?: unknown;
+    status?: unknown;
+    lastActivity?: unknown;
+    exitCode?: unknown;
   }> {
     const sessions = [];
     for (const [key, session] of ptySessionsMap) {
+      const sessionRecord = isRecord(session) ? session : {};
       sessions.push({
         key,
-        projectPath: session.projectPath,
-        sessionId: session.sessionId,
-        status: session.status,
-        lastActivity: session.lastActivity,
-        exitCode: session.exitCode,
+        projectPath: sessionRecord.projectPath,
+        sessionId: sessionRecord.sessionId,
+        status: sessionRecord.status,
+        lastActivity: sessionRecord.lastActivity,
+        exitCode: sessionRecord.exitCode,
       });
     }
     return sessions;
@@ -196,25 +203,29 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         let capturedSessionId = sessionId || null;
 
         // Get WebSocket server from app.locals
-        const wsServer = req.app.locals.wss;
+        const wsServer = req.app.locals.wss as WebSocketServer | undefined;
 
         // Broadcast a message to all connected WebSocket clients
-        const broadcastToClients = (data: any): void => {
+        const broadcastToClients = (data: unknown): void => {
+          if (!wsServer) return;
           const message = JSON.stringify(data);
-          if (wsServer && wsServer.clients) {
-            wsServer.clients.forEach((client: any) => {
-              if (client.readyState === 1) {
-                // WebSocket.OPEN
-                client.send(message);
-              }
-            });
+          for (const client of wsServer.clients) {
+            if (client.readyState === WebSocket.OPEN) {
+              client.send(message);
+            }
           }
         };
 
         const minimalWriter = {
-          send: (data: any): void => {
+          send: (data: unknown): void => {
+            const type = isRecord(data) ? data.type : undefined;
+
             // Capture session ID from session-created event
-            if (data.type === 'session-created' && data.sessionId) {
+            if (
+              (type === 'session-created' || type === 'session.created') &&
+              isRecord(data) &&
+              typeof data.sessionId === 'string'
+            ) {
               console.log('[MCP Internal] Session created:', data.sessionId);
               capturedSessionId = data.sessionId;
               // Update pending request with real sessionId
@@ -225,7 +236,11 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
               }
             }
             // Log errors
-            if (data.type === 'claude-error' || data.type === 'error') {
+            if (
+              (type === 'claude-error' || type === 'error') &&
+              isRecord(data) &&
+              typeof data.error === 'string'
+            ) {
               console.error('[MCP Internal] Error from query:', data.error);
               const pending = pendingSessionRequests.get(requestId);
               if (pending) {
@@ -234,9 +249,9 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
               }
             }
             // Track when we get responses
-            if (data.type === 'claude-response') {
+            if (type === 'claude-response' && isRecord(data)) {
               // Also try to get sessionId from response
-              if (data.sessionId && !capturedSessionId) {
+              if (typeof data.sessionId === 'string' && !capturedSessionId) {
                 capturedSessionId = data.sessionId;
                 const pending = pendingSessionRequests.get(requestId);
                 if (pending) {
@@ -246,7 +261,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
               }
             }
             // Track completion
-            if (data.type === 'claude-complete') {
+            if (type === 'claude-complete') {
               const pending = pendingSessionRequests.get(requestId);
               if (pending) {
                 pending.status = 'completed';
@@ -261,11 +276,12 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
               'claude-permission-auto-denied',
               'claude-permission-timeout-fallback',
               'session-created',
+              'session.created',
               'claude-response',
               'claude-complete',
               'claude-error',
             ];
-            if (broadcastTypes.includes(data.type)) {
+            if (typeof type === 'string' && broadcastTypes.includes(type)) {
               broadcastToClients(data);
             }
           },

@@ -10,7 +10,7 @@ import * as path from 'path';
  * Based on claude-code-acp-local-repo implementation.
  * Useful for bridging push-based and async-iterator-based code.
  */
-export class Pushable<T = any> implements AsyncIterable<T> {
+export class Pushable<T = unknown> implements AsyncIterable<T> {
   private queue: T[] = [];
   private resolvers: ((value: IteratorResult<T>) => void)[] = [];
   private done = false;
@@ -28,7 +28,7 @@ export class Pushable<T = any> implements AsyncIterable<T> {
     this.done = true;
     while (this.resolvers.length > 0) {
       const resolve = this.resolvers.shift()!;
-      resolve({ value: undefined as any, done: true });
+      resolve({ value: undefined as T, done: true });
     }
   }
 
@@ -40,7 +40,7 @@ export class Pushable<T = any> implements AsyncIterable<T> {
           return Promise.resolve({ value, done: false });
         }
         if (this.done) {
-          return Promise.resolve({ value: undefined as any, done: true });
+          return Promise.resolve({ value: undefined as T, done: true });
         }
         return new Promise((resolve) => {
           this.resolvers.push(resolve);

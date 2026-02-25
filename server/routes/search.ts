@@ -7,6 +7,12 @@ import type { Request, Response } from 'express';
 
 const router = express.Router();
 
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  return 'Unknown error';
+}
+
 interface SearchQueryParams {
   q: string;
   project?: string;
@@ -16,9 +22,7 @@ interface SearchQueryParams {
   offset?: string;
 }
 
-interface StatsQueryParams {
-  [key: string]: any;
-}
+type StatsQueryParams = Record<string, unknown>;
 
 interface SuggestionsQueryParams {
   q?: string;
@@ -70,9 +74,9 @@ router.get(
           role: role || null,
         },
       });
-    } catch (error: any) {
-      console.error('[ERROR] Search failed:', error);
-      res.status(500).json({ error: 'Search failed', message: error.message });
+    } catch (error: unknown) {
+      console.error('[ERROR] Search failed:', getErrorMessage(error));
+      res.status(500).json({ error: 'Search failed', message: getErrorMessage(error) });
     }
   }
 );
@@ -92,9 +96,9 @@ router.get(
     try {
       const stats = indexer.getStats();
       res.json(stats);
-    } catch (error: any) {
-      console.error('[ERROR] Failed to get stats:', error);
-      res.status(500).json({ error: 'Failed to get statistics', message: error.message });
+    } catch (error: unknown) {
+      console.error('[ERROR] Failed to get stats:', getErrorMessage(error));
+      res.status(500).json({ error: 'Failed to get statistics', message: getErrorMessage(error) });
     }
   }
 );
@@ -111,9 +115,9 @@ router.post('/search/reindex', async (req: Request, res: Response): Promise<void
       message: 'Reindexing started in background',
       status: 'processing',
     });
-  } catch (error: any) {
-    console.error('[ERROR] Failed to start reindex:', error);
-    res.status(500).json({ error: 'Failed to start reindex', message: error.message });
+  } catch (error: unknown) {
+    console.error('[ERROR] Failed to start reindex:', getErrorMessage(error));
+    res.status(500).json({ error: 'Failed to start reindex', message: getErrorMessage(error) });
   }
 });
 
@@ -140,9 +144,9 @@ router.get(
       // For now, return empty suggestions
       // This can be enhanced later with actual suggestions based on indexed content
       res.json({ suggestions: [] });
-    } catch (error: any) {
-      console.error('[ERROR] Failed to get suggestions:', error);
-      res.status(500).json({ error: 'Failed to get suggestions', message: error.message });
+    } catch (error: unknown) {
+      console.error('[ERROR] Failed to get suggestions:', getErrorMessage(error));
+      res.status(500).json({ error: 'Failed to get suggestions', message: getErrorMessage(error) });
     }
   }
 );

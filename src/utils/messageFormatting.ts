@@ -8,12 +8,13 @@
  * @param text - The text to format
  * @returns Formatted text with local time
  */
-export function formatUsageLimitText(text: any): any {
+export function formatUsageLimitText(text: unknown): unknown {
   try {
     if (typeof text !== 'string') return text;
+    let nextText = text;
 
     // First handle epoch timestamp format: "Claude AI usage limit reached|<epoch>"
-    text = text.replace(
+    nextText = nextText.replace(
       /Claude AI usage limit reached\|(\d{10,13})/g,
       (_match: string, ts: string) => {
         let timestampMs = parseInt(ts, 10);
@@ -66,7 +67,7 @@ export function formatUsageLimitText(text: any): any {
 
     // Then handle UTC time format: "You'll be able to continue your conversation at 5:39 AM UTC."
     const utcTimeRegex = /(\d{1,2}):(\d{2})\s*(AM|PM)\s*UTC/g;
-    text = text.replace(
+    nextText = nextText.replace(
       utcTimeRegex,
       (_match: string, hours: string, minutes: string, ampm: string) => {
         try {
@@ -106,7 +107,7 @@ export function formatUsageLimitText(text: any): any {
       }
     );
 
-    return text;
+    return nextText;
   } catch {
     return text;
   }

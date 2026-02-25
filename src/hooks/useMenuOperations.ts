@@ -13,7 +13,7 @@ import type {
   CopyToastState,
   DeleteMultiSessionsConfirmation,
 } from '../types/hooks';
-import type { Project, Session } from '@/types/components';
+import type { ProjectViewModel as Project, SessionListItem as Session } from '@shared/models';
 import type { RefObject, Dispatch, SetStateAction, CSSProperties } from 'react';
 
 interface MenuPosition {
@@ -74,7 +74,7 @@ export const useContextMenu = (
     // Don't show context menu for AI Master projects
     const isAIMasterProject = (proj: Project) => {
       const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
-      const path = proj.path || proj.fullPath || '';
+      const path = proj.path || '';
       if (path.includes(AI_MASTER_PATH_MARKER)) return true;
       if (proj.isVirtual && proj.displayName === 'AI Master') return true;
       return false;
@@ -117,7 +117,7 @@ export const useContextMenu = (
 
   const handleContextMenuCopyPath = (project: Project) => {
     closeContextMenu();
-    copyToClipboard(project.fullPath || '', t('messages.copiedPath'));
+    copyToClipboard(project.path || '', t('messages.copiedPath'));
   };
 
   const handleContextMenuDelete = (

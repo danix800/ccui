@@ -1,13 +1,14 @@
 import { useEffect, useRef } from 'react';
 
 import { useWebSocketContext } from '../../../contexts/WebSocketContext';
+import { createMessageHandler } from '../../../handlers/messageHandlers';
 
 import type { Project, Session } from '../../../types/components';
 
 /**
  * Custom hook for handling App-specific WebSocket messages
- * After Milestone 4 refactoring, this hook now only tracks loadId for
- * filtering progress events. The actual handling is done by contractEventHandler.
+ * Handles global WsEvent messages even when ChatInterface isn't mounted
+ * (e.g. initial project discovery progress / projects.updated broadcasts).
  */
 export const useAppWebSocket = (
   updateProjectsFromWebSocket: (
@@ -19,23 +20,80 @@ export const useAppWebSocket = (
   selectedSession: Session | null,
   selectedProject: Project | null,
   activeSessions: Set<string>,
-  setExternalMessageUpdate: (updater: (prev: number) => number) => void
+  setExternalMessageUpdate: (updater: (prev: number) => number) => void,
+  setLoadingProgress?: (progress: any) => void
 ): { loadingProgress: null } => {
   const { messages } = useWebSocketContext();
 
-  // Track the loadId we're following to filter out progress from other loading operations
-  // This is kept for legacy compatibility but actual progress handling is in contractEventHandler
-  const trackedLoadIdRef = useRef<string | null>(null);
+  const processedCountRef = useRef<number>(0);
 
   useEffect(() => {
-    // Legacy event tracking logic kept for reference but not actively used
-    // All WebSocket event handling is now done through contractEventHandler
-    // This hook remains for compatibility during the refactoring transition
-  }, [messages]);
+    const startIndex = processedCountRef.current;
+    const newMessages = messages.slice(startIndex);
+    if (newMessages.length === 0) return;
+
+    processedCountRef.current = messages.length;
+
+    const handler = createMessageHandler({
+      // No-op setters for chat-specific UI (this hook is global)
+      setChatMessages: () => {},
+      setIsLoading: () => {},
+      setCanAbortSession: () => {},
+      setClaudeStatus: () => {},
+      setCurrentSessionId: () => {},
+      setIsSystemSessionChange: () => {},
+      setTokenBudget: () => {},
+      setStreamingMessage: () => {},
+      setStreamingThinking: () => {},
+      setPendingPermissionRequests: () => {},
+      setShowPermissionBanner: () => {},
+
+      currentSessionId: (selectedSession as any)?.id ?? null,
+      activeViewSessionId: (selectedSession as any)?.id ?? null,
+      isLoading: false,
+      autoReloadOnExternal: false,
+      chatMessages: [],
+      selectedProject,
+      provider: 'claude',
+      activeSessions,
+      selectedSession,
+
+      pendingViewSessionRef: { current: {} },
+      isSystemSessionChangeRef: { current: false },
+      streamBufferRef: { current: '' },
+      streamTimerRef: { current: null },
+      scrollContainerRef: { current: null },
+
+      authenticatedFetch: async () => new Response(),
+      decodeHtmlEntities: (t: string) => t,
+      safeJsonParse: (t: string) => t,
+      loadSessionMessages: async () => [],
+      loadCursorSessionMessages: async () => [],
+
+      autoScrollToBottom: false,
+      isNearBottom: () => true,
+      scrollToBottom: () => {},
+
+      setExternalMessageUpdate,
+      updateProjectsFromWebSocket: updateProjectsFromWebSocket as any,
+      setLoadingProgress,
+    } as any);
+
+    for (const msg of newMessages) {
+      handler(msg as any);
+    }
+  }, [
+    messages,
+    activeSessions,
+    selectedProject,
+    selectedSession,
+    setExternalMessageUpdate,
+    setLoadingProgress,
+    updateProjectsFromWebSocket,
+  ]);
 
   return {
-    // Return null as loading progress is now handled by contractEventHandler
-    // and passed through MessageHandlerDeps
+    // Loading progress is stored in useProjects via setLoadingProgress callback
     loadingProgress: null,
   };
 };

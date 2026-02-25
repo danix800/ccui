@@ -1,10 +1,14 @@
 import type { Response } from 'express';
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 // Types for message data
 interface MessageData {
   type?: string;
   sessionId?: string;
-  data?: any;
+  data?: unknown;
   message?:
     | string
     | {
@@ -42,7 +46,7 @@ export class SSEStreamWriter {
     this.isSSEStreamWriter = true; // Marker for transport detection
   }
 
-  send(data: any): void {
+  send(data: unknown): void {
     if (this.res.writableEnded) {
       return;
     }
@@ -79,22 +83,25 @@ export class ResponseCollector {
     this.sessionId = null;
   }
 
-  send(data: string | MessageData): void {
+  send(data: unknown): void {
+    const message: string | MessageData =
+      typeof data === 'string' ? data : isRecord(data) ? (data as MessageData) : String(data);
+
     // Store ALL messages for now - we'll filter when returning
-    this.messages.push(data);
+    this.messages.push(message);
 
     // Extract sessionId if present
-    if (typeof data === 'string') {
+    if (typeof message === 'string') {
       try {
-        const parsed = JSON.parse(data) as MessageData;
+        const parsed = JSON.parse(message) as MessageData;
         if (parsed.sessionId) {
           this.sessionId = parsed.sessionId;
         }
       } catch (_e) {
         // Not JSON, ignore
       }
-    } else if (data && data.sessionId) {
-      this.sessionId = data.sessionId;
+    } else if (message && message.sessionId) {
+      this.sessionId = message.sessionId;
     }
   }
 
@@ -117,8 +124,8 @@ export class ResponseCollector {
   /**
    * Get filtered assistant messages only
    */
-  getAssistantMessages(): any[] {
-    const assistantMessages: any[] = [];
+  getAssistantMessages(): unknown[] {
+    const assistantMessages: unknown[] = [];
 
     for (const msg of this.messages) {
       // Skip initial status message
@@ -133,7 +140,7 @@ export class ResponseCollector {
           // Only include claude-response messages with assistant type
           if (
             parsed.type === 'claude-response' &&
-            parsed.data &&
+            isRecord(parsed.data) &&
             parsed.data.type === 'assistant'
           ) {
             assistantMessages.push(parsed.data);
@@ -157,7 +164,7 @@ export class ResponseCollector {
     let totalCacheCreation = 0;
 
     for (const msg of this.messages) {
-      let data: MessageData = msg as MessageData;
+      let data: MessageData = typeof msg === 'string' ? {} : msg;
 
       // Parse if string
       if (typeof msg === 'string') {
@@ -169,14 +176,19 @@ export class ResponseCollector {
       }
 
       // Extract usage from claude-response messages
-      if (data && data.type === 'claude-response' && data.data) {
+      if (data && data.type === 'claude-response' && isRecord(data.data)) {
         const msgData = data.data;
-        if (msgData.message && msgData.message.usage) {
-          const usage = msgData.message.usage;
-          totalInput += usage.input_tokens || 0;
-          totalOutput += usage.output_tokens || 0;
-          totalCacheRead += usage.cache_read_input_tokens || 0;
-          totalCacheCreation += usage.cache_creation_input_tokens || 0;
+        const message = msgData.message;
+        if (isRecord(message) && isRecord(message.usage)) {
+          const usage = message.usage;
+          totalInput += typeof usage.input_tokens === 'number' ? usage.input_tokens : 0;
+          totalOutput += typeof usage.output_tokens === 'number' ? usage.output_tokens : 0;
+          totalCacheRead +=
+            typeof usage.cache_read_input_tokens === 'number' ? usage.cache_read_input_tokens : 0;
+          totalCacheCreation +=
+            typeof usage.cache_creation_input_tokens === 'number'
+              ? usage.cache_creation_input_tokens
+              : 0;
         }
       }
     }

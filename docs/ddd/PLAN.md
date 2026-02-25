@@ -238,6 +238,8 @@ Key improvements:
 
 **Goal**: remove `claude-*`/`cursor-*`/`codex-*` WS event dependence from the frontend.
 
+**Status**: Completed (2026-02-24)
+
 **Tasks**
 
 - Remove legacy router branches and redundant per-provider message types where superseded.
@@ -248,6 +250,12 @@ Key improvements:
 
 - No UI code depends on provider-prefixed WS event types for routing.
 - `any` reductions are observable in WS-related code.
+
+#### Status update (2026-02-24)
+
+- Server: WebSocket outbounds are contract-only (`WsEvent`); internal code no longer constructs legacy `type` payloads (e.g. `session-status`, `active-sessions`, `projects_updated`, `loading_progress`, `token-budget`).
+- Server: WS adapters are limited to provider/raw (`claude-*`/`cursor-*`/`codex-*`) → `WsEvent` mapping.
+- Client: WebSocket boundary validates `unknown` → `WsEvent` and drops non-contract messages.
 
 ---
 

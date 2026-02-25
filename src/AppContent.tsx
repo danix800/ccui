@@ -26,7 +26,7 @@ import { useMainContentProps } from './hooks/useMainContentProps';
 import { useProjects } from './hooks/useProjects';
 import { useURLManagement } from './hooks/useURLManagement';
 
-import type { ProjectViewModel as Project, Session } from '../shared/models';
+import type { ProjectViewModel as Project, SessionListItem as Session } from '../shared/models';
 
 // Main App component with routing
 function AppContent(): JSX.Element {
@@ -65,6 +65,7 @@ function AppContent(): JSX.Element {
     setSelectedProject,
     isLoadingProjects,
     loadingProgress,
+    setLoadingProgressWithTimeout,
     updateProjectsFromWebSocket,
     deleteProject: handleProjectDelete,
     refreshProjects: handleSidebarRefresh,
@@ -201,7 +202,8 @@ function AppContent(): JSX.Element {
     selectedSession as Session | null,
     selectedProject as any,
     activeSessions,
-    setExternalMessageUpdate
+    setExternalMessageUpdate,
+    setLoadingProgressWithTimeout
   );
 
   // Update browser title based on session state

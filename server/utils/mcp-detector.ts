@@ -59,7 +59,12 @@ interface AllMCPServersResult {
   configPath?: string;
   error?: string;
   servers: Record<string, MCPServerConfig>;
-  projectServers: Record<string, any>;
+  projectServers: Record<
+    string,
+    {
+      mcpServers?: Record<string, MCPServerConfig>;
+    }
+  >;
 }
 
 /**
@@ -246,11 +251,11 @@ export async function getAllMCPServers(): Promise<AllMCPServersResult> {
       servers: configData.mcpServers || {},
       projectServers: configData.projects || {},
     };
-  } catch (error) {
+  } catch (error: unknown) {
     console.error('Error getting all MCP servers:', error);
     return {
       hasConfig: false,
-      error: (error as Error).message,
+      error: error instanceof Error ? error.message : String(error),
       servers: {},
       projectServers: {},
     };

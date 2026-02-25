@@ -104,11 +104,7 @@ export function useSplitViewState(
             : null;
           const session =
             project && p.sessionId
-              ? [
-                  ...(project.sessions || []),
-                  ...(project.cursorSessions || []),
-                  ...(project.codexSessions || []),
-                ].find((s) => s.id === p.sessionId)
+              ? (project.sessions || []).find((s) => s.id === p.sessionId)
               : null;
           return {
             id: p.id || `panel-${r}-${c}`,
@@ -145,11 +141,7 @@ export function useSplitViewState(
               : null;
             const session =
               project && p.sessionId
-                ? [
-                    ...(project.sessions || []),
-                    ...(project.cursorSessions || []),
-                    ...(project.codexSessions || []),
-                  ].find((s) => s.id === p.sessionId)
+                ? (project.sessions || []).find((s) => s.id === p.sessionId)
                 : null;
             return {
               id: p.id || `panel-${r}-${c}`,
@@ -194,11 +186,7 @@ export function useSplitViewState(
                   : null;
                 const session =
                   project && p.sessionId
-                    ? [
-                        ...(project.sessions || []),
-                        ...(project.cursorSessions || []),
-                        ...(project.codexSessions || []),
-                      ].find((s) => s.id === p.sessionId)
+                    ? (project.sessions || []).find((s) => s.id === p.sessionId)
                     : null;
                 return {
                   id: p.id || `panel-${r}-${c}`,

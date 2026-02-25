@@ -16,7 +16,7 @@ interface CodexSessionOptions {
   limit?: number;
 }
 
-interface CodexSessionData {
+interface CodexProviderSessionMeta {
   id: string;
   summary: string;
   messageCount: number;
@@ -32,7 +32,7 @@ interface CodexSessionMeta {
   cwd?: string;
   model?: string;
   timestamp?: string;
-  git?: any;
+  git?: unknown;
   summary?: string;
   messageCount?: number;
 }
@@ -42,7 +42,7 @@ interface CodexSessionPayload {
   cwd?: string;
   model?: string;
   model_provider?: string;
-  git?: any;
+  git?: unknown;
   type?: string;
   message?: string;
   role?: string;
@@ -51,6 +51,9 @@ interface CodexSessionPayload {
   call_id?: string;
   output?: string;
   input?: string;
+  info?: unknown;
+  content?: unknown;
+  summary?: unknown;
 }
 
 interface CodexSessionEntry {
@@ -59,10 +62,10 @@ interface CodexSessionEntry {
   payload?: CodexSessionPayload;
 }
 
-interface CodexMessageContent {
-  type: string;
-  text?: string;
-}
+// interface CodexMessageContent {
+//   type: string;
+//   text?: string;
+// }
 
 interface CodexTokenUsage {
   used: number;
@@ -102,11 +105,11 @@ interface CodexMessagesUnpaginated {
 async function getCodexSessions(
   projectPath: string,
   options: CodexSessionOptions = {}
-): Promise<CodexSessionData[]> {
+): Promise<CodexProviderSessionMeta[]> {
   const { limit = 5 } = options;
   try {
     const codexSessionsDir = path.join(os.homedir(), '.codex', 'sessions');
-    const sessions: CodexSessionData[] = [];
+    const sessions: CodexProviderSessionMeta[] = [];
 
     // Check if the directory exists
     try {
@@ -304,17 +307,20 @@ async function getCodexSessionMessages(
       crlfDelay: Infinity,
     });
 
+    const isRecord = (value: unknown): value is Record<string, unknown> =>
+      typeof value === 'object' && value !== null && !Array.isArray(value);
+
     // Helper to extract text from Codex content array
-    const extractText = (content: CodexMessageContent[] | string): string => {
-      if (!Array.isArray(content)) return content as string;
+    const extractText = (content: unknown): string => {
+      if (typeof content === 'string') return content;
+      if (!Array.isArray(content)) return '';
+
       return content
         .map((item) => {
-          if (item.type === 'input_text' || item.type === 'output_text') {
-            return item.text || '';
-          }
-          if (item.type === 'text') {
-            return item.text || '';
-          }
+          if (!isRecord(item)) return '';
+          const type = typeof item.type === 'string' ? item.type : '';
+          const text = typeof item.text === 'string' ? item.text : '';
+          if (type === 'input_text' || type === 'output_text' || type === 'text') return text;
           return '';
         })
         .filter(Boolean)
@@ -330,22 +336,32 @@ async function getCodexSessionMessages(
           if (
             entry.type === 'event_msg' &&
             entry.payload?.type === 'token_count' &&
-            (entry.payload as any).info
+            isRecord(entry.payload) &&
+            isRecord(entry.payload.info)
           ) {
-            const info = (entry.payload as any).info;
-            if (info.total_token_usage) {
+            const info = entry.payload.info;
+            const totalTokenUsage = isRecord(info.total_token_usage)
+              ? info.total_token_usage
+              : null;
+            const totalTokens =
+              totalTokenUsage && typeof totalTokenUsage.total_tokens === 'number'
+                ? totalTokenUsage.total_tokens
+                : 0;
+            const modelContextWindow =
+              typeof info.model_context_window === 'number' ? info.model_context_window : 200000;
+
+            if (totalTokenUsage) {
               tokenUsage = {
-                used: info.total_token_usage.total_tokens || 0,
-                total: info.model_context_window || 200000,
+                used: totalTokens,
+                total: modelContextWindow,
               };
             }
           }
 
           // Extract messages from response_item
           if (entry.type === 'response_item' && entry.payload?.type === 'message') {
-            const content = (entry.payload as any).content;
             const role = entry.payload.role || 'assistant';
-            const textContent = extractText(content);
+            const textContent = extractText(entry.payload.content);
 
             // Skip system context messages (environment_context)
             if (textContent?.includes('<environment_context>')) {
@@ -366,10 +382,13 @@ async function getCodexSessionMessages(
           }
 
           if (entry.type === 'response_item' && entry.payload?.type === 'reasoning') {
-            const summaryText = (entry.payload as any).summary
-              ?.map((s: any) => s.text)
-              .filter(Boolean)
-              .join('\n');
+            const summary = entry.payload.summary;
+            const summaryText = Array.isArray(summary)
+              ? summary
+                  .map((s) => (isRecord(s) && typeof s.text === 'string' ? s.text : ''))
+                  .filter(Boolean)
+                  .join('\n')
+              : '';
             if (summaryText?.trim()) {
               messages.push({
                 type: 'thinking',
@@ -546,7 +565,7 @@ async function deleteCodexSession(sessionId: string): Promise<boolean> {
 export { getCodexSessions, parseCodexSessionFile, getCodexSessionMessages, deleteCodexSession };
 
 export type {
-  CodexSessionData,
+  CodexProviderSessionMeta,
   CodexSessionMeta,
   CodexMessage,
   CodexMessagesResult,

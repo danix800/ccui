@@ -4,9 +4,11 @@ import * as path from 'path';
 import * as express from 'express';
 
 import { addProjectManually } from '../../projects.js';
+import projectService from '../../services/project-service.js';
 
 import { validateWorkspacePath, cloneGitHubRepository, getGithubTokenById } from './utils.js';
 
+import type { ProjectListItem } from '../../../shared/models/index.js';
 import type { Request, Response, RequestHandler } from 'express';
 
 const router: express.Router = express.Router();
@@ -23,6 +25,17 @@ interface CreateWorkspaceRequest {
 interface UserInfo {
   id: number;
   username?: string;
+}
+
+async function resolveCreatedProject(
+  projectName: string | undefined,
+  projectPath: string | undefined
+): Promise<ProjectListItem | null> {
+  const projects = await projectService.listProjects({ refresh: true });
+  const byName = projectName ? projects.find((p) => p.name === projectName) : undefined;
+  if (byName) return byName;
+  const byPath = projectPath ? projects.find((p) => p.path === projectPath) : undefined;
+  return byPath ?? null;
 }
 
 /**
@@ -95,10 +108,22 @@ router.post('/create-workspace', (async (req: Request, res: Response): Promise<v
 
       // Add the existing workspace to the project list
       const project = await addProjectManually(absolutePath);
+      const strictProject =
+        (await resolveCreatedProject(project.name, project.path)) ??
+        ({
+          id: project.name,
+          name: project.name,
+          displayName: project.displayName,
+          path: project.path,
+          type: 'workspace',
+          created_at: new Date().toISOString(),
+          sessions: [],
+          sessionMeta: { hasMore: false, totalCount: 0 },
+        } satisfies ProjectListItem);
 
       res.json({
         success: true,
-        project,
+        project: strictProject,
         message: 'Existing workspace added successfully',
       });
       return;
@@ -163,10 +188,22 @@ router.post('/create-workspace', (async (req: Request, res: Response): Promise<v
 
         // Add the cloned repo path to the project list
         const project = await addProjectManually(clonePath);
+        const strictProject =
+          (await resolveCreatedProject(project.name, project.path)) ??
+          ({
+            id: project.name,
+            name: project.name,
+            displayName: project.displayName,
+            path: project.path,
+            type: 'workspace',
+            created_at: new Date().toISOString(),
+            sessions: [],
+            sessionMeta: { hasMore: false, totalCount: 0 },
+          } satisfies ProjectListItem);
 
         res.json({
           success: true,
-          project,
+          project: strictProject,
           message: 'New workspace created and repository cloned successfully',
         });
         return;
@@ -174,10 +211,22 @@ router.post('/create-workspace', (async (req: Request, res: Response): Promise<v
 
       // Add the new workspace to the project list (no clone)
       const project = await addProjectManually(absolutePath);
+      const strictProject =
+        (await resolveCreatedProject(project.name, project.path)) ??
+        ({
+          id: project.name,
+          name: project.name,
+          displayName: project.displayName,
+          path: project.path,
+          type: 'workspace',
+          created_at: new Date().toISOString(),
+          sessions: [],
+          sessionMeta: { hasMore: false, totalCount: 0 },
+        } satisfies ProjectListItem);
 
       res.json({
         success: true,
-        project,
+        project: strictProject,
         message: 'New workspace created successfully',
       });
       return;

@@ -28,13 +28,29 @@ interface CodexOptions {
 }
 
 interface WebSocketLike {
-  send: (data: any) => void;
+  send: (data: unknown) => void;
   isSSEStreamWriter?: boolean;
   isWebSocketWriter?: boolean;
 }
 
+type PermissionMode = Parameters<typeof mapPermissionModeToCodexOptions>[0];
+
+interface CodexThread {
+  id?: string | null;
+  runStreamed: (command: string) => Promise<{ events: AsyncIterable<CodexEvent> }>;
+}
+
+interface CodexEvent {
+  type: string;
+  usage?: {
+    input_tokens?: number;
+    output_tokens?: number;
+  };
+  [key: string]: unknown;
+}
+
 interface CodexSessionInfo {
-  thread: any;
+  thread: CodexThread;
   codex: Codex;
   status: 'running' | 'completed' | 'aborted';
   startedAt: string;
@@ -57,10 +73,14 @@ export async function queryCodex(
   const { sessionId, cwd, projectPath, model, permissionMode = 'default' } = options;
 
   const workingDirectory = cwd || projectPath || process.cwd();
-  const { sandboxMode, approvalPolicy } = mapPermissionModeToCodexOptions(permissionMode as any);
+  const normalizedPermissionMode: PermissionMode =
+    permissionMode === 'acceptEdits' || permissionMode === 'bypassPermissions'
+      ? permissionMode
+      : 'default';
+  const { sandboxMode, approvalPolicy } = mapPermissionModeToCodexOptions(normalizedPermissionMode);
 
   let codex: Codex;
-  let thread: any;
+  let thread: CodexThread;
   let currentSessionId = sessionId;
 
   try {
@@ -96,9 +116,10 @@ export async function queryCodex(
 
     // Send session created event
     sendMessage(ws, {
-      type: 'session-created',
+      type: 'session.created',
       sessionId: currentSessionId,
       provider: 'codex',
+      timestamp: Date.now(),
     });
 
     // Execute with streaming
@@ -127,12 +148,12 @@ export async function queryCodex(
       if (event.type === 'turn.completed' && event.usage) {
         const totalTokens = (event.usage.input_tokens || 0) + (event.usage.output_tokens || 0);
         sendMessage(ws, {
-          type: 'token-budget',
-          data: {
-            used: totalTokens,
-            total: 200000, // Default context window for Codex models
-          },
+          type: 'token.budget',
+          used: totalTokens,
+          limit: 200000, // Default context window for Codex models
+          remaining: Math.max(0, 200000 - totalTokens),
           sessionId: currentSessionId,
+          timestamp: Date.now(),
         });
       }
     }
@@ -143,12 +164,13 @@ export async function queryCodex(
       sessionId: currentSessionId,
       actualSessionId: thread.id,
     });
-  } catch (error: any) {
-    console.error('[Codex] Error:', error);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error('[Codex] Error:', message);
 
     sendMessage(ws, {
       type: 'codex-error',
-      error: error.message,
+      error: message,
       sessionId: currentSessionId,
     });
   } finally {
@@ -225,7 +247,7 @@ export function getActiveCodexSessions(): Array<{
  * @param ws - WebSocket or response writer
  * @param data - Data to send
  */
-function sendMessage(ws: WebSocketLike, data: any): void {
+function sendMessage(ws: WebSocketLike, data: unknown): void {
   try {
     if (ws.isSSEStreamWriter || ws.isWebSocketWriter) {
       // Writer handles stringification (SSEStreamWriter or WebSocketWriter)

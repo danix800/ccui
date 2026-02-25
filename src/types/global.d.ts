@@ -6,7 +6,7 @@
 declare global {
   interface Window {
     refreshProjects?: () => void;
-    [key: string]: any;
+    [key: string]: unknown;
   }
 }
 

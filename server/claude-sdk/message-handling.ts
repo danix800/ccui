@@ -72,7 +72,7 @@ function textToSDKUserMessage(
 /**
  * Transforms SDK messages to WebSocket format expected by frontend
  */
-function transformMessage(sdkMessage: any): any {
+function transformMessage(sdkMessage: unknown): unknown {
   // SDK messages are already in a format compatible with the frontend
   // The CLI sends them wrapped in {type: 'claude-response', data: message}
   // We'll do the same here to maintain compatibility

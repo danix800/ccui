@@ -1,7 +1,7 @@
 // File utility functions
 
 export interface TranslationFunction {
-  (key: string, options?: Record<string, any>): string;
+  (key: string, options?: Record<string, number>): string;
 }
 
 export const isImageFile = (filename: string): boolean => {

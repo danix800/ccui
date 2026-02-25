@@ -5,8 +5,19 @@
 import type { PermissionPolicy } from './core.js';
 
 // Type definitions
+export interface QueryInstance {
+  interrupt: () => Promise<void>;
+  transport?: {
+    ready?: boolean;
+    child?: {
+      killed?: boolean;
+      exitCode?: number | null;
+    };
+  };
+}
+
 export interface SessionData {
-  instance: any;
+  instance: QueryInstance;
   startTime: number;
   status: 'running' | 'waiting_input' | 'completed' | 'failed';
   tempImagePaths: string[];
@@ -34,7 +45,7 @@ const activeSessions = new Map<string, SessionData>();
  */
 function addSession(
   sessionId: string,
-  queryInstance: any,
+  queryInstance: QueryInstance,
   tempImagePaths: string[] = [],
   tempDir: string | null = null,
   projectPath: string | null = null,

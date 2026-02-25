@@ -1,9 +1,11 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { SessionListResultDtoSchema, ActiveSessionsResponseSchema } from '@shared/models';
+
 import { api } from '../../../utils/api';
 
-import type { ProjectViewModel as Project, Session } from '@shared/models';
+import type { ProjectViewModel as Project, SessionListItem as Session } from '@shared/models';
 
 interface SessionStatus {
   status: string;
@@ -41,7 +43,10 @@ interface UseSessionsReturn {
     sessionId: string,
     setProjects: React.Dispatch<React.SetStateAction<Project[]>>
   ) => void;
-  markSessionAsActive: (sessionId: string) => void;
+  markSessionAsActive: (
+    sessionId: string,
+    context?: { projectName?: string; session?: Session }
+  ) => void;
   markSessionAsInactive: (sessionId: string) => void;
   markSessionAsProcessing: (sessionId: string) => void;
   markSessionAsNotProcessing: (sessionId: string) => void;
@@ -161,25 +166,20 @@ export const useSessions = (
       const provider = localStorage.getItem('selected-provider') || 'claude';
       if (provider === 'cursor') {
         // Cursor sessions have persistent IDs
-        const sessionId = session.id || session.session_id;
+        const sessionId = session.id;
         sessionStorage.setItem('cursorSessionId', sessionId);
       }
 
       // Only close sidebar on mobile if switching to a different project
       if (isMobile) {
-        // Use type assertion for internal properties that may be added by components
-        const sessionProjectName = (session as Session & { __projectName?: string }).__projectName;
-        const currentProjectName = (session as Session & { __currentProjectName?: string })
-          .__currentProjectName;
-
         // Close sidebar if clicking a session from a different project
         // Keep it open if clicking a session from the same project
-        if (sessionProjectName !== currentProjectName) {
+        if (session.projectName !== selectedProject?.name) {
           setSidebarOpen(false);
         }
       }
 
-      const sessionId = session.id || session.session_id;
+      const sessionId = session.id;
       navigate(`/session/${sessionId}`);
       return { isExternal: false, activeTab: newActiveTab };
     },
@@ -206,7 +206,7 @@ export const useSessions = (
   const handleSessionDelete = useCallback(
     (sessionId: string, setProjects: React.Dispatch<React.SetStateAction<Project[]>>): void => {
       // If the deleted session was currently selected, clear it
-      const selectedId = selectedSession?.id || selectedSession?.session_id;
+      const selectedId = selectedSession?.id;
       if (selectedId === sessionId) {
         setSelectedSession(null);
         navigate('/');
@@ -216,10 +216,7 @@ export const useSessions = (
       setProjects((prevProjects) =>
         prevProjects.map((project) => ({
           ...project,
-          sessions:
-            project.sessions?.filter(
-              (session) => (session.id || session.session_id) !== sessionId
-            ) || [],
+          sessions: project.sessions?.filter((session) => session.id !== sessionId) || [],
           sessionMeta: project.sessionMeta
             ? {
                 ...project.sessionMeta,
@@ -236,11 +233,27 @@ export const useSessions = (
 
   // markSessionAsActive: Called when user sends a message to mark session as protected
   // This includes both real session IDs and temporary "new-session-*" identifiers
-  const markSessionAsActive = useCallback((sessionId: string): void => {
-    if (sessionId) {
-      setActiveSessions((prev) => new Set([...prev, sessionId]));
-    }
-  }, []);
+  const markSessionAsActive = useCallback(
+    (sessionId: string, context?: { projectName?: string; session?: Session }): void => {
+      if (sessionId) {
+        setActiveSessions((prev) => new Set([...prev, sessionId]));
+      }
+
+      // Optimistically upsert the session into the sidebar list so we don't need a full refresh
+      // just to show a new chat entry.
+      const projectName = context?.projectName;
+      const session = context?.session;
+      if (projectName && session) {
+        setAdditionalSessions((prev) => {
+          const existing = prev[projectName] || [];
+          const next = [session, ...existing.filter((s) => s.id !== session.id)];
+          return { ...prev, [projectName]: next };
+        });
+        setSelectedSession(session);
+      }
+    },
+    []
+  );
 
   // markSessionAsInactive: Called when conversation completes/aborts to re-enable project updates
   const markSessionAsInactive = useCallback((sessionId: string): void => {
@@ -321,7 +334,13 @@ export const useSessions = (
       const response = await api.sessions(project.name, 5, currentSessionCount);
 
       if (response.ok) {
-        const result = await response.json();
+        const raw = await response.json();
+        const parsed = SessionListResultDtoSchema.safeParse(raw);
+        if (!parsed.success) {
+          console.error('Invalid sessions response:', parsed.error);
+          return;
+        }
+        const result = parsed.data;
 
         // Store additional sessions locally
         setAdditionalSessions((prev) => ({
@@ -386,33 +405,35 @@ interface UseSessionStatusPollingProps {
 export function useSessionStatusPolling({
   setSessionStatuses,
 }: UseSessionStatusPollingProps): void {
+  const toOptionalIso = (value: unknown): string | undefined => {
+    if (typeof value === 'string') return value;
+    if (typeof value === 'number' && Number.isFinite(value)) return new Date(value).toISOString();
+    return undefined;
+  };
+
   useEffect(() => {
     const fetchSessionStatuses = async () => {
       try {
         const response = await api.activeSessions();
         if (response.ok) {
-          const data = await response.json();
+          const raw = await response.json();
+          const parsed = ActiveSessionsResponseSchema.safeParse(raw);
+          if (!parsed.success) {
+            console.error('Invalid active sessions response:', parsed.error);
+            return;
+          }
+          const data = parsed.data;
+
           // Convert array to map by sessionId
           const statusMap: Record<string, SessionStatus> = {};
-          data.sessions.forEach(
-            (
-              session: Session & {
-                sessionId?: string;
-                status?: unknown;
-                lastActivity?: unknown;
-                lastUserInput?: unknown;
-              }
-            ) => {
-              if (session.sessionId) {
-                statusMap[session.sessionId] = {
-                  status: (session.status as string) || 'idle',
-                  projectPath: session.projectPath || undefined,
-                  lastActivity: (session.lastActivity as string) || undefined,
-                  lastUserInput: (session.lastUserInput as string | null) || null,
-                };
-              }
-            }
-          );
+          data.sessions.forEach((session) => {
+            statusMap[session.sessionId] = {
+              status: session.status || 'idle',
+              projectPath: session.projectPath || undefined,
+              lastActivity: toOptionalIso(session.lastActivity),
+              lastUserInput: session.lastUserInput ?? null,
+            };
+          });
           // Only update state if the data has actually changed
           setSessionStatuses((prev) => {
             // Quick check: if session count differs, definitely changed

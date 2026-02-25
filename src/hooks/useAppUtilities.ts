@@ -229,11 +229,7 @@ function useDocumentTitle({ selectedSession, sessionStatuses }: UseDocumentTitle
   useEffect(() => {
     const baseTitle = 'Claude Code UI';
 
-    const sessionName = selectedSession
-      ? selectedSession.__provider === 'cursor'
-        ? selectedSession.name || 'Untitled Session'
-        : selectedSession.summary || 'New Session'
-      : null;
+    const sessionName = selectedSession ? selectedSession.summary || 'New Session' : null;
 
     const activeStatuses: Record<string, number> = {};
     const statusWithInputs: Record<string, TaskInfo[]> = {};
@@ -477,9 +473,7 @@ export function useBrowserNotification({
         (selectedSession as Session & { sessionId?: string })?.sessionId === sessionId;
       const sessionName =
         isCurrentSession && selectedSession
-          ? selectedSession.__provider === 'cursor'
-            ? selectedSession.name || 'Untitled Session'
-            : selectedSession.summary || 'New Session'
+          ? selectedSession.summary || 'New Session'
           : `Session ${sessionId.slice(0, 8)}`;
 
       const lastUserInput = sessionInfo?.lastUserInput;

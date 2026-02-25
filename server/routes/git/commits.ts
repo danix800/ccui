@@ -12,6 +12,56 @@ import type { Request, Response } from 'express';
 
 const router = express.Router();
 
+type UnknownRecord = Record<string, unknown>;
+
+function isRecord(value: unknown): value is UnknownRecord {
+  return typeof value === 'object' && value !== null;
+}
+
+function safeJsonParse(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+function getMessageType(payload: unknown): string | undefined {
+  if (!isRecord(payload)) return undefined;
+  return typeof payload.type === 'string' ? payload.type : undefined;
+}
+
+function appendClaudeResponseText(payload: unknown, append: (text: string) => void): void {
+  if (!isRecord(payload)) return;
+  if (payload.type !== 'claude-response') return;
+  if (!isRecord(payload.data)) return;
+
+  const message = isRecord(payload.data.message) ? payload.data.message : payload.data;
+  if (!isRecord(message)) return;
+  if (!Array.isArray(message.content)) return;
+
+  for (const item of message.content) {
+    if (!isRecord(item)) continue;
+    if (item.type !== 'text') continue;
+    if (typeof item.text !== 'string') continue;
+    append(item.text);
+  }
+}
+
+function appendCursorOutputText(payload: unknown, append: (text: string) => void): void {
+  if (!isRecord(payload)) return;
+  if (payload.type !== 'cursor-output') return;
+  if (typeof payload.output !== 'string') return;
+  append(payload.output);
+}
+
+function appendDirectText(payload: unknown, append: (text: string) => void): void {
+  if (!isRecord(payload)) return;
+  if (payload.type !== 'text') return;
+  if (typeof payload.text !== 'string') return;
+  append(payload.text);
+}
+
 // Create initial commit
 router.post('/initial-commit', async (req: Request, res: Response) => {
   const { project } = req.body as { project?: string };
@@ -240,7 +290,7 @@ router.post('/generate-commit-message', async (req: Request, res: Response) => {
 
 interface Writer {
   send: (data: unknown) => void;
-  setSessionId: () => void;
+  setSessionId?: (sessionId: string) => void;
 }
 
 /**
@@ -278,37 +328,24 @@ Generate the commit message:`;
     const writer: Writer = {
       send: (data: unknown) => {
         try {
-          const parsed = typeof data === 'string' ? JSON.parse(data) : data;
-          console.log('🔍 Writer received message type:', (parsed as any).type);
+          const parsed = typeof data === 'string' ? safeJsonParse(data) : data;
+          const type = getMessageType(parsed);
+          console.log('🔍 Writer received message type:', type);
 
           // Handle different message formats from Claude SDK and Cursor CLI
           // Claude SDK sends: {type: 'claude-response', data: {message: {content: [...]}}}
-          if ((parsed as any).type === 'claude-response' && (parsed as any).data) {
-            const message = (parsed as any).data.message || (parsed as any).data;
-            console.log(
-              '📦 Claude response message:',
-              JSON.stringify(message, null, 2).substring(0, 500)
-            );
-            if (message.content && Array.isArray(message.content)) {
-              // Extract text from content array
-              for (const item of message.content) {
-                if (item.type === 'text' && item.text) {
-                  console.log('✅ Extracted text chunk:', item.text.substring(0, 100));
-                  responseText += item.text;
-                }
-              }
-            }
-          }
-          // Cursor CLI sends: {type: 'cursor-output', output: '...'}
-          else if ((parsed as any).type === 'cursor-output' && (parsed as any).output) {
-            console.log('✅ Cursor output:', (parsed as any).output.substring(0, 100));
-            responseText += (parsed as any).output;
-          }
-          // Also handle direct text messages
-          else if ((parsed as any).type === 'text' && (parsed as any).text) {
-            console.log('✅ Direct text:', (parsed as any).text.substring(0, 100));
-            responseText += (parsed as any).text;
-          }
+          appendClaudeResponseText(parsed, (text) => {
+            console.log('✅ Extracted text chunk:', text.substring(0, 100));
+            responseText += text;
+          });
+          appendCursorOutputText(parsed, (text) => {
+            console.log('✅ Cursor output:', text.substring(0, 100));
+            responseText += text;
+          });
+          appendDirectText(parsed, (text) => {
+            console.log('✅ Direct text:', text.substring(0, 100));
+            responseText += text;
+          });
         } catch (e) {
           // Ignore parse errors
           console.error('Error parsing writer data:', e);

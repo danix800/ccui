@@ -30,7 +30,7 @@ const BASH_COMMAND_ALLOWLIST = [
 
 // Type definitions
 interface ParsedCommand {
-  data: Record<string, any>;
+  data: Record<string, unknown>;
   content: string;
   raw: string;
 }

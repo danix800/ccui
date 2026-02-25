@@ -1,9 +1,8 @@
 /**
  * Message Handler Type Definitions
  *
- * This file defines TypeScript interfaces for WebSocket message handlers,
- * message types, and handler dependencies. After Milestone 5 refactoring,
- * most messages use the WsEvent contract, with only system messages handled separately.
+ * This file defines TypeScript interfaces for WebSocket message handlers and dependencies.
+ * The runtime WebSocket boundary is validated into the WsEvent contract in `src/utils/websocket.ts`.
  */
 
 import type { WebSocketMessage } from '../utils/websocket';
@@ -12,38 +11,7 @@ import type { WebSocketMessage } from '../utils/websocket';
 // WebSocket Message Types
 // ============================================================================
 
-/**
- * Base WebSocket message structure
- */
-export interface BaseMessage extends WebSocketMessage {
-  type: string;
-  sessionId?: string;
-  data?: unknown;
-  error?: string;
-  timestamp?: number;
-  _receivedAt?: number;
-}
-
-/**
- * System message types (not covered by WsEvent contract yet)
- */
-export interface SystemMessage extends BaseMessage {
-  type: 'user-message' | 'session-created';
-  content?: string;
-  timestamp?: number;
-  data?: {
-    sessionId?: string;
-    messageCount?: number;
-    extra?: Record<string, unknown>;
-  };
-}
-
-/**
- * Union type for all message types handled by legacy routers
- * Most messages now use WsEvent contract via contractEventHandler
- * BaseMessage is included to handle general WsMessages from useMessageProcessor
- */
-export type WebSocketMessageType = SystemMessage | BaseMessage;
+export type WebSocketMessageType = WebSocketMessage;
 
 // ============================================================================
 // Chat Message Types
@@ -56,6 +24,7 @@ export interface ChatMessage {
   type: 'user' | 'assistant' | 'error' | 'system';
   content: string;
   timestamp: Date;
+  clientMessageId?: string;
   isToolUse?: boolean;
   isThinking?: boolean;
   isStreaming?: boolean;
@@ -132,7 +101,7 @@ export interface MessageHandlerDeps {
   onSessionInactive?: (sessionId: string) => void;
   onSessionNotProcessing?: (sessionId: string) => void;
   onNavigateToSession?: (sessionId: string) => void;
-  onReplaceTemporarySession?: (sessionId: string) => void;
+  onReplaceTemporarySession?: (tempSessionId: string, realSessionId: string) => void;
   onProjectsUpdated?: (data: unknown) => void;
   setLoadingProgress?: (progress: unknown | null) => void;
   setExternalMessageUpdate?: (updater: (prev: number) => number) => void;

@@ -22,7 +22,7 @@ interface SpawnOptions {
 }
 
 interface WebSocketLike {
-  send: (data: any) => void;
+  send: (data: unknown) => void;
   setSessionId?: (sessionId: string) => void;
 }
 
@@ -35,7 +35,7 @@ interface CursorMessage {
   message?: {
     content: Array<{ text: string }>;
   };
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 const activeCursorProcesses = new Map<string, ChildProcess>(); // Track active processes by session ID
@@ -149,10 +149,12 @@ async function spawnCursor(
                       if (!sessionId && !sessionCreatedSent) {
                         sessionCreatedSent = true;
                         ws.send({
-                          type: 'session-created',
+                          type: 'session.created',
                           sessionId: capturedSessionId,
+                          provider: 'cursor',
                           model: response.model,
                           cwd: response.cwd,
+                          timestamp: Date.now(),
                         });
                       }
                     }

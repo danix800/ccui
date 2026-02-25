@@ -13,7 +13,9 @@ import {
   FileButton,
 } from './ToolInputCard';
 
-import type { Project } from '../../../../shared/models';
+import type { ProjectViewModel } from '../../../../shared/models';
+
+type Project = Pick<ProjectViewModel, 'name' | 'path' | 'displayName'>;
 
 /** Chat message with tool input */
 interface ToolMessage {

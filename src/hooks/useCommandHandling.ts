@@ -5,6 +5,7 @@ import { authenticatedFetch } from '../utils/api';
 import { handleBuiltInCommand } from '../utils/builtInCommands';
 import { safeLocalStorage } from '../utils/storageManager';
 
+import type { Message as UiMessage, Project } from '../types/components';
 import type { CommandResult as BuiltInCommandResult } from '../utils/builtInCommands';
 import type { Dispatch, SetStateAction, MutableRefObject, RefObject } from 'react';
 
@@ -15,18 +16,7 @@ interface Command {
   [key: string]: any;
 }
 
-interface Message {
-  role: string;
-  content: string;
-  timestamp: number;
-  [key: string]: any;
-}
-
-interface Project {
-  path: string;
-  name: string;
-  [key: string]: any;
-}
+type Message = Pick<UiMessage, 'role' | 'content'> & { timestamp: number };
 
 interface CommandResult {
   type: 'builtin' | 'custom';

@@ -35,15 +35,13 @@ interface CommandContext {
   projectPath?: string;
   provider?: string;
   model?: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 interface CommandResult {
   type: string;
   action: string;
-  data: {
-    [key: string]: any;
-  };
+  data: Record<string, unknown>;
 }
 
 interface CommandHandler {
@@ -110,7 +108,7 @@ export const builtInCommands: Command[] = [
 
 /**
  * Built-in command handlers
- * Each handler returns { type: 'builtin', action: string, data: any }
+ * Each handler returns { type: 'builtin', action: string, data: Record<string, unknown> }
  */
 export const builtInHandlers: BuiltInHandlers = {
   '/help': async (_args: string[], _context: CommandContext): Promise<CommandResult> => {
@@ -338,11 +336,12 @@ router.post('/list', async (req: Request, res: Response): Promise<void> => {
       custom: customCommands,
       count: allCommands.length,
     });
-  } catch (error: any) {
-    console.error('Error listing commands:', error);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error('Error listing commands:', message);
     res.status(500).json({
       error: 'Failed to list commands',
-      message: error.message,
+      message,
     });
   }
 });

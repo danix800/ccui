@@ -22,7 +22,7 @@ export {
 export type {
   TaskMasterDetectionResult,
   TaskMetadata,
-  ProjectData,
+  DiscoveredProject,
   ProgressInfo,
   ProgressCallback,
   TaskMasterInfo,
@@ -43,17 +43,17 @@ export {
 } from './claude-sessions.js';
 
 export type {
-  SessionData,
-  SessionResult,
-  SessionEntry,
-  MessageResult,
-  ParseJsonlResult,
+  ClaudeProviderSessionMeta,
+  ClaudeProviderSessionsResult,
+  ClaudeProviderSessionEntry,
+  ClaudeProviderSessionMessagesResult,
+  ClaudeParseJsonlSessionsResult,
 } from './claude-sessions.js';
 
 // Cursor sessions functions
 export { getCursorSessions } from './cursor-sessions.js';
 
-export type { CursorSessionData } from './cursor-sessions.js';
+export type { CursorProviderSessionMeta } from './cursor-sessions.js';
 
 // Codex sessions functions
 export {
@@ -64,7 +64,7 @@ export {
 } from './codex-sessions.js';
 
 export type {
-  CodexSessionData,
+  CodexProviderSessionMeta,
   CodexSessionMeta,
   CodexMessage,
   CodexMessagesResult,

@@ -161,11 +161,12 @@ router.get('/config/read', async (req: Request, res: Response) => {
       configPath: configPath,
       servers: servers,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
     console.error('Error reading Claude config:', error);
     res.status(500).json({
       error: 'Failed to read Claude configuration',
-      details: error.message,
+      details: message,
     });
   }
 });

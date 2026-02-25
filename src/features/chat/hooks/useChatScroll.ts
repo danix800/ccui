@@ -110,7 +110,7 @@ export function useChatScroll({
       if (!container || isLoadingMoreRef.current || isLoadingMoreMessages) return false;
       if (!hasMoreMessages || !selectedSession || !selectedProject) return false;
 
-      const sessionProvider = selectedSession.__provider || 'claude';
+      const sessionProvider = selectedSession.provider || 'claude';
       if (sessionProvider === 'cursor') return false;
 
       // Capture target session ID to prevent stale updates

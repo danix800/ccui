@@ -8,7 +8,6 @@ export interface PRDFile {
   path?: string;
   content?: string;
   projectName?: string;
-  [key: string]: any;
 }
 
 /**
@@ -48,8 +47,15 @@ export class PRDFileLoader {
           throw new Error(`Failed to load file: ${response.status} ${response.statusText}`);
         }
 
-        const data = await response.json();
-        return { content: data.content || defaultTemplate };
+        const data: unknown = await response.json();
+        const content =
+          typeof data === 'object' &&
+          data !== null &&
+          'content' in data &&
+          typeof data.content === 'string'
+            ? data.content
+            : defaultTemplate;
+        return { content };
       }
 
       // No valid source found, return default template

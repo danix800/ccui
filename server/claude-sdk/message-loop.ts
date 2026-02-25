@@ -8,6 +8,9 @@ import { resetQueryTimeout } from './persistent-queries.js';
 import { addSession, updateSessionStatus, scheduleSessionRemoval } from './session-management.js';
 
 import type { ClaudeOptions, MessageWriter } from './core.js';
+import type { ResultMessage } from './message-handling.js';
+import type { PersistentQueryWrapper } from './persistent-queries.js';
+import type { QueryInstance } from './session-management.js';
 import type { WebSocket } from 'ws';
 
 // Combined writer type that accepts both WebSocket and MessageWriter
@@ -81,9 +84,13 @@ interface SDKMessage {
   [key: string]: unknown;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 export interface QueryCompletionParams {
   isPersistent: boolean;
-  persistentWrapper?: any;
+  persistentWrapper: PersistentQueryWrapper | null;
   capturedSessionId?: string | null;
   sessionId?: string | null;
   options: ClaudeOptions;
@@ -120,13 +127,17 @@ function handleTokenBudget(
   message: unknown,
   sessionId: string | null
 ): void {
-  const tokenBudget = extractTokenBudget(message as any);
+  if (!isRecord(message)) return;
+  const tokenBudget = extractTokenBudget(message as unknown as ResultMessage);
   if (tokenBudget) {
     console.log('Token budget from modelUsage:', tokenBudget);
     ws.send?.({
-      type: 'token-budget',
-      data: tokenBudget,
-      sessionId: sessionId || null,
+      type: 'token.budget',
+      used: tokenBudget.used,
+      limit: tokenBudget.total,
+      remaining: Math.max(0, tokenBudget.total - tokenBudget.used),
+      sessionId: sessionId || undefined,
+      timestamp: Date.now(),
     });
   }
 }
@@ -154,7 +165,7 @@ function handleSessionCapture({
   const newCapturedSessionId = msg.session_id;
   addSession(
     newCapturedSessionId,
-    queryInstance,
+    queryInstance as QueryInstance,
     tempImagePaths,
     tempDir,
     options.cwd || null,
@@ -170,8 +181,10 @@ function handleSessionCapture({
   if (!sessionId && !sessionCreatedSent) {
     newSessionCreatedSent = true;
     (ws as { send?: (data: unknown) => void }).send?.({
-      type: 'session-created',
+      type: 'session.created',
       sessionId: newCapturedSessionId,
+      provider: 'claude',
+      timestamp: Date.now(),
     });
   }
 

@@ -3,7 +3,7 @@
  * Helps protect active chat sessions from interference during WebSocket updates
  */
 
-import type { ProjectViewModel, Session as DomainSession } from '../../shared/models';
+import type { ProjectViewModel, SessionListItem } from '../../shared/models';
 
 /**
  * Update decision interface
@@ -18,7 +18,7 @@ export interface UpdateDecision {
  */
 export interface UpdateStrategyOptions {
   selectedProject: ProjectViewModel | null;
-  selectedSession: DomainSession | null;
+  selectedSession: SessionListItem | null;
   activeSessions: Set<string>;
 }
 
@@ -48,12 +48,34 @@ export const isUpdateAdditive = (
   currentProjects: ProjectViewModel[] | undefined | null,
   updatedProjects: ProjectViewModel[] | undefined | null,
   selectedProject: ProjectViewModel | null,
-  selectedSession: DomainSession | null
+  selectedSession: SessionListItem | null
 ): boolean => {
   if (!selectedProject || !selectedSession) {
     // No active session to protect, allow all updates
     return true;
   }
+
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null;
+
+  const getSessionId = (session: unknown): string | null => {
+    if (!isRecord(session)) return null;
+    const raw =
+      session.session_id ??
+      session.id ??
+      session.sessionId ??
+      (session as Record<string, unknown>).sessionID ??
+      null;
+    if (typeof raw === 'string' && raw) return raw;
+    if (typeof raw === 'number' && Number.isFinite(raw)) return String(raw);
+    return null;
+  };
+
+  const getAllProjectSessions = (project: ProjectViewModel | undefined | null): unknown[] => {
+    if (!project) return [];
+    const sessions = (project as unknown as { sessions?: unknown }).sessions;
+    return Array.isArray(sessions) ? [...sessions] : [];
+  };
 
   // Find the selected project in both current and updated data
   const currentSelectedProject = currentProjects?.find((p) => p.name === selectedProject.name);
@@ -65,11 +87,12 @@ export const isUpdateAdditive = (
   }
 
   // Find the selected session in both current and updated project data
-  const currentSelectedSession = currentSelectedProject.sessions?.find(
-    (s) => s.session_id === selectedSession.session_id
+  const selectedSessionId = getSessionId(selectedSession);
+  const currentSelectedSession = getAllProjectSessions(currentSelectedProject).find(
+    (s) => getSessionId(s) === selectedSessionId
   );
-  const updatedSelectedSession = updatedSelectedProject.sessions?.find(
-    (s) => s.session_id === selectedSession.session_id
+  const updatedSelectedSession = getAllProjectSessions(updatedSelectedProject).find(
+    (s) => getSessionId(s) === selectedSessionId
   );
 
   if (!currentSelectedSession || !updatedSelectedSession) {
@@ -77,12 +100,31 @@ export const isUpdateAdditive = (
     return false;
   }
 
+  const getTimestamp = (session: unknown, key: 'created' | 'updated'): unknown => {
+    if (!isRecord(session)) return null;
+    const snake = `${key}_at`;
+    const camel = `${key}At`;
+    return session[snake] ?? session[camel] ?? (key === 'updated' ? session.lastActivity : null);
+  };
+
+  const getTitleOrName = (session: unknown): string | null => {
+    if (!isRecord(session)) return null;
+    const title = session.title;
+    if (typeof title === 'string') return title;
+    const name = session.name;
+    if (typeof name === 'string') return name;
+    return null;
+  };
+
   // Check if the selected session's content has changed (modification vs addition)
   // Compare key fields that would affect the loaded chat interface
   const sessionUnchanged =
-    currentSelectedSession.session_id === updatedSelectedSession.session_id &&
-    currentSelectedSession.created_at === updatedSelectedSession.created_at &&
-    currentSelectedSession.updated_at === updatedSelectedSession.updated_at;
+    getSessionId(currentSelectedSession) === getSessionId(updatedSelectedSession) &&
+    getTitleOrName(currentSelectedSession) === getTitleOrName(updatedSelectedSession) &&
+    getTimestamp(currentSelectedSession, 'created') ===
+      getTimestamp(updatedSelectedSession, 'created') &&
+    getTimestamp(currentSelectedSession, 'updated') ===
+      getTimestamp(updatedSelectedSession, 'updated');
 
   // This is considered additive if the selected session is unchanged
   // (new sessions may have been added elsewhere, but active session is protected)
@@ -96,14 +138,30 @@ export const isUpdateAdditive = (
  * @returns True if there's an active session
  */
 export const hasActiveSession = (
-  selectedSession: DomainSession | null,
+  selectedSession: SessionListItem | null,
   activeSessions: Set<string>
 ): boolean => {
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null;
+  const getSessionId = (session: unknown): string | null => {
+    if (!isRecord(session)) return null;
+    const raw =
+      session.session_id ??
+      session.id ??
+      session.sessionId ??
+      (session as Record<string, unknown>).sessionID ??
+      null;
+    if (typeof raw === 'string' && raw) return raw;
+    if (typeof raw === 'number' && Number.isFinite(raw)) return String(raw);
+    return null;
+  };
+  const selectedSessionId = getSessionId(selectedSession as unknown);
+
   // Check for two types of active sessions:
   // 1. Existing sessions: selectedSession.session_id exists in activeSessions
   // 2. New sessions: temporary "new-session-*" identifiers in activeSessions (before real session ID is received)
   return (
-    (selectedSession && activeSessions.has(selectedSession.session_id)) ||
+    (selectedSessionId && activeSessions.has(selectedSessionId)) ||
     (activeSessions.size > 0 &&
       Array.from(activeSessions).some((id) => id.startsWith('new-session-')))
   );

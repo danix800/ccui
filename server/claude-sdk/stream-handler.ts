@@ -14,7 +14,8 @@ import {
 import { Pushable } from './utilities.js';
 
 import type { ClaudeOptions, SDKOptions, MessageWriter } from './core.js';
-import type { Options } from '@anthropic-ai/claude-agent-sdk';
+import type { PersistentQueryWrapper } from './persistent-queries.js';
+import type { Options, Query, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { WebSocket } from 'ws';
 
 // Type definitions
@@ -43,9 +44,9 @@ export interface CreatePersistentQuerySessionParams {
 }
 
 export interface PersistentQueryResult {
-  queryInstance: any;
-  input: any;
-  persistentWrapper: any;
+  queryInstance: Query;
+  input: Pushable<SDKUserMessage>;
+  persistentWrapper: PersistentQueryWrapper | null;
   tempSessionKey: string | null;
 }
 
@@ -70,7 +71,7 @@ export function createRegularQuery({
   finalCommand,
   imageContentBlocks,
   sdkOptions,
-}: CreateRegularQueryParams): any {
+}: CreateRegularQueryParams): Query {
   console.log('🔍 Creating regular query instance (non-browser MCP)');
 
   // If we have images, we need to use a message format instead of simple string
@@ -85,18 +86,20 @@ export function createRegularQuery({
     }
 
     // Create an async generator that yields the message with images
-    async function* messageGenerator() {
+    async function* messageGenerator(): AsyncGenerator<SDKUserMessage> {
       yield {
         type: 'user',
         message: {
           role: 'user',
           content: content,
         },
+        session_id: 'pending',
+        parent_tool_use_id: null,
       };
     }
 
     return query({
-      prompt: messageGenerator() as any,
+      prompt: messageGenerator(),
       options: sdkOptions as unknown as Options,
     });
   }
@@ -129,15 +132,17 @@ export function createPersistentQuerySession({
     console.log(`🆕 Creating persistent Query for NEW browser MCP session: ${sessionKey}`);
   }
 
-  let persistentWrapper = sessionId ? getPersistentQuery(sessionKey) : null;
-  let queryInstance: any;
-  let input: any = null;
+  let persistentWrapper: PersistentQueryWrapper | null = sessionId
+    ? getPersistentQuery(sessionKey)
+    : null;
+  let queryInstance: Query;
+  let input: Pushable<SDKUserMessage>;
 
   if (persistentWrapper && persistentWrapper.isActive) {
     // Reuse existing Query instance - push new message to input stream
     console.log(`♻️ Reusing persistent Query for browser MCP session: ${sessionKey}`);
     queryInstance = persistentWrapper.query;
-    input = persistentWrapper.input;
+    input = persistentWrapper.input as Pushable<SDKUserMessage>;
     persistentWrapper.lastUsed = Date.now();
     resetQueryTimeout(sessionKey);
 
@@ -148,13 +153,17 @@ export function createPersistentQuerySession({
 
     // Push the new message to the existing input stream (must be SDKUserMessage format)
     // Note: For subsequent messages, imageContentBlocks will be empty since images are only in first message
-    const sdkMessage = textToSDKUserMessage(finalCommand, sessionId!, imageContentBlocks);
+    const sdkMessage = textToSDKUserMessage(
+      finalCommand,
+      sessionId!,
+      imageContentBlocks
+    ) as unknown as SDKUserMessage;
     input.push(sdkMessage);
     console.log(`📤 Pushed new SDKUserMessage to persistent Query input stream`);
   } else {
     // Create new persistent Query with Pushable input
     console.log(`🆕 Creating new persistent Query for browser MCP session: ${sessionKey}`);
-    input = new Pushable();
+    input = new Pushable<SDKUserMessage>();
 
     // Push the first message in SDKUserMessage format
     // Note: For new sessions, sessionId might be null - it will be updated when we get the real session_id
@@ -162,11 +171,11 @@ export function createPersistentQuerySession({
       finalCommand,
       sessionId || 'pending',
       imageContentBlocks
-    );
+    ) as unknown as SDKUserMessage;
     input.push(sdkMessage);
 
     queryInstance = query({
-      prompt: input as any, // Use Pushable as input stream (AsyncIterable<SDKUserMessage>)
+      prompt: input, // Use Pushable as input stream (AsyncIterable<SDKUserMessage>)
       options: sdkOptions as unknown as Options,
     });
 
@@ -192,7 +201,8 @@ export function sendCompletionEvent({
   command,
 }: CompletionEventParams): void {
   console.log('Streaming complete, sending claude-complete event');
-  (ws as any).send({
+  const maybeSender = ws as unknown as { send?: (data: unknown) => void };
+  maybeSender.send?.({
     type: 'claude-complete',
     sessionId: capturedSessionId,
     exitCode: 0,
@@ -210,7 +220,8 @@ export function sendErrorEvent({
   capturedSessionId,
   sessionId,
 }: ErrorEventParams): void {
-  (ws as any).send({
+  const maybeSender = ws as unknown as { send?: (data: unknown) => void };
+  maybeSender.send?.({
     type: 'claude-error',
     error: error.message,
     sessionId: capturedSessionId || sessionId || null,

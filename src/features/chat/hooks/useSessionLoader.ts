@@ -369,7 +369,7 @@ export function useSessionLoader({
         // For system-initiated changes, preserve existing messages
         if (!isSystemSessionChangeRef.current) {
           // Load historical messages for Cursor session from SQLite
-          const projectPath = selectedProject.fullPath || selectedProject.path;
+          const projectPath = selectedProject.path;
           const converted = await loadCursorSessionMessages(projectPath, selectedSession.id);
 
           // Verify we're still loading the same session - prevents stale updates
@@ -398,7 +398,7 @@ export function useSessionLoader({
             selectedProject.name,
             selectedSession.id,
             false,
-            selectedSession.__provider || 'claude'
+            selectedSession.provider || 'claude'
           );
 
           // Verify we're still loading the same session - prevents stale updates
@@ -540,7 +540,7 @@ export function useExternalMessageUpdates({
 
           if (provider === 'cursor') {
             // Reload Cursor messages from SQLite
-            const projectPath = selectedProject.fullPath || selectedProject.path;
+            const projectPath = selectedProject.path;
             const converted = await loadCursorSessionMessages(projectPath, selectedSession.id);
 
             // Verify session hasn't changed during async load
@@ -569,7 +569,7 @@ export function useExternalMessageUpdates({
                 selectedProject.name,
                 selectedSession.id,
                 false,
-                selectedSession.__provider || 'claude'
+                selectedSession.provider || 'claude'
               );
 
               // Verify session hasn't changed during async load

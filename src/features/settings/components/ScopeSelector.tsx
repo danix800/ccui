@@ -1,7 +1,7 @@
 import { Globe, FolderOpen } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import type { MCPServerSettings, Project } from '../../../../shared/models';
+import type { MCPServerSettings, ProjectViewModel as Project } from '../../../../shared/models';
 
 interface ScopeSelectorProps {
   editingMcpServer?: MCPServerSettings | null;

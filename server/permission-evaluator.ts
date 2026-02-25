@@ -12,11 +12,7 @@
  */
 
 // Types for permission evaluation
-export interface PermissionPolicy {
-  mode?: 'manual' | 'auto_safe' | 'bypass_all';
-  allowList?: string[];
-  denyList?: string[];
-}
+import type { PermissionPolicy } from './domain/session/permission-policy.js';
 
 export interface ToolInput {
   command?: string;

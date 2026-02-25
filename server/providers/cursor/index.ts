@@ -26,13 +26,14 @@ import {
 import { BaseProvider } from '../base-provider.js';
 
 import type {
-  Session,
+  ProviderSession,
   SessionStatus,
   ProviderCapabilities,
   CreateSessionOptions,
   CreateSessionResponse,
   SessionOperationOptions,
   SessionQueryOptions,
+  Message,
   MessageOptions,
   SendMessageResponse,
   MessageQueryOptions,
@@ -40,12 +41,37 @@ import type {
   ResumeSessionOptions,
 } from '../base-provider.js';
 
+type UnknownRecord = Record<string, unknown>;
+
+function isRecord(value: unknown): value is UnknownRecord {
+  return typeof value === 'object' && value !== null;
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  if (isRecord(error) && typeof error.message === 'string') return error.message;
+  try {
+    return JSON.stringify(error);
+  } catch {
+    return 'Unknown error';
+  }
+}
+
+function safeJsonParse(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * SQLite database interface
  */
 interface SQLiteDatabase {
-  all: (sql: string, params?: any[]) => Promise<any[]>;
-  get: (sql: string, params?: any[]) => Promise<any>;
+  all: (sql: string, params?: unknown[]) => Promise<unknown[]>;
+  get: (sql: string, params?: unknown[]) => Promise<unknown>;
   close: () => Promise<void>;
 }
 
@@ -55,6 +81,16 @@ interface SQLiteDatabase {
 interface CursorSessionMeta {
   key: string;
   value: Buffer | string;
+}
+
+function toCursorSessionMeta(value: unknown): CursorSessionMeta | null {
+  if (!isRecord(value)) return null;
+  const key = value.key;
+  const metaValue = value.value;
+  if (typeof key !== 'string') return null;
+  if (typeof metaValue === 'string') return { key, value: metaValue };
+  if (Buffer.isBuffer(metaValue)) return { key, value: metaValue };
+  return null;
 }
 
 /**
@@ -70,9 +106,33 @@ interface CursorAgentMeta {
 /**
  * Cursor provider configuration interface
  */
-interface CursorProviderConfig {
-  [key: string]: any;
+type CursorProviderConfig = Record<string, unknown>;
+
+type CursorBlobRow = {
+  rowid: number;
+  id: string;
+  data: Buffer | null;
+};
+
+function toCursorBlobRow(value: unknown): CursorBlobRow | null {
+  if (!isRecord(value)) return null;
+  const rowid = value.rowid;
+  const id = value.id;
+  const data = value.data;
+  if (typeof rowid !== 'number') return null;
+  if (typeof id !== 'string') return null;
+  if (data !== null && !Buffer.isBuffer(data)) return null;
+  return { rowid, id, data };
 }
+
+type CursorMcpServer = {
+  id: string;
+  name: string;
+  type: 'stdio' | 'http' | 'sse' | 'ws' | string;
+  scope: 'cursor';
+  config: UnknownRecord;
+  raw: unknown;
+};
 
 /**
  * Cursor provider implementation
@@ -119,7 +179,7 @@ class CursorProvider extends BaseProvider {
   async getSession(
     sessionId: string,
     options: SessionOperationOptions = {}
-  ): Promise<Session | null> {
+  ): Promise<ProviderSession | null> {
     try {
       const { projectPath } = options;
       if (!projectPath) {
@@ -144,9 +204,12 @@ class CursorProvider extends BaseProvider {
       });
 
       // Get session metadata
-      const metaRows: CursorSessionMeta[] = await db.all(`SELECT key, value FROM meta`);
+      const metaRowsRaw = await db.all(`SELECT key, value FROM meta`);
+      const metaRows: CursorSessionMeta[] = metaRowsRaw
+        .map(toCursorSessionMeta)
+        .filter((row): row is CursorSessionMeta => Boolean(row));
 
-      const sessionData: Session = {
+      const sessionData: ProviderSession = {
         id: sessionId,
         projectPath: projectPath,
         status: 'completed', // Cursor sessions are static
@@ -163,7 +226,7 @@ class CursorProvider extends BaseProvider {
             const parsed = parseHexJson(row.value);
             sessionData.metadata![row.key] = parsed;
 
-            if (row.key === 'agent' && typeof parsed === 'object') {
+            if (row.key === 'agent' && isRecord(parsed)) {
               const agentMeta = parsed as CursorAgentMeta;
               sessionData.summary = agentMeta.name || sessionData.summary;
               const normalizedTs = normalizeTimestamp(agentMeta.createdAt);
@@ -179,11 +242,13 @@ class CursorProvider extends BaseProvider {
 
       // Get message count
       const blobCount = await db.get(`
-        SELECT COUNT(*) as count
-        FROM blobs
-        WHERE substr(data, 1, 1) = X'7B'
-      `);
-      sessionData.messageCount = blobCount.count;
+	        SELECT COUNT(*) as count
+	        FROM blobs
+	        WHERE substr(data, 1, 1) = X'7B'
+	      `);
+      const count =
+        isRecord(blobCount) && typeof blobCount.count === 'number' ? blobCount.count : 0;
+      sessionData.messageCount = count;
 
       // Fallback timestamp from DB file
       if (!sessionData.createdAt || sessionData.createdAt.getTime() === 0) {
@@ -200,9 +265,9 @@ class CursorProvider extends BaseProvider {
       await db.close();
 
       return sessionData;
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(`CursorProvider.getSession error for ${sessionId}:`, error);
-      throw new Error(`Failed to get Cursor session: ${error.message}`);
+      throw new Error(`Failed to get Cursor session: ${getErrorMessage(error)}`);
     }
   }
 
@@ -212,7 +277,10 @@ class CursorProvider extends BaseProvider {
    * @param options - Query options
    * @returns Array of sessions
    */
-  async listSessions(projectPath: string, options: SessionQueryOptions = {}): Promise<Session[]> {
+  async listSessions(
+    projectPath: string,
+    options: SessionQueryOptions = {}
+  ): Promise<ProviderSession[]> {
     try {
       const _cwdId = calculateCwdId(projectPath);
       const cursorChatsPath = getCursorChatsPath(projectPath);
@@ -226,7 +294,7 @@ class CursorProvider extends BaseProvider {
 
       // List all session directories
       const sessionDirs = await fs.readdir(cursorChatsPath);
-      const sessions: Session[] = [];
+      const sessions: ProviderSession[] = [];
 
       for (const sessionId of sessionDirs) {
         try {
@@ -234,8 +302,8 @@ class CursorProvider extends BaseProvider {
           if (session) {
             sessions.push(session);
           }
-        } catch (error: any) {
-          console.log(`Could not read session ${sessionId}:`, error.message);
+        } catch (error: unknown) {
+          console.log(`Could not read session ${sessionId}:`, getErrorMessage(error));
           // Continue processing other sessions
         }
       }
@@ -254,9 +322,9 @@ class CursorProvider extends BaseProvider {
       }
 
       return sessions.slice(offset);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('CursorProvider.listSessions error:', error);
-      throw new Error(`Failed to list Cursor sessions: ${error.message}`);
+      throw new Error(`Failed to list Cursor sessions: ${getErrorMessage(error)}`);
     }
   }
 
@@ -285,9 +353,9 @@ class CursorProvider extends BaseProvider {
       // Remove the entire session directory
       await fs.rm(sessionPath, { recursive: true, force: true });
       return true;
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('CursorProvider.deleteSession error:', error);
-      throw new Error(`Failed to delete Cursor session: ${error.message}`);
+      throw new Error(`Failed to delete Cursor session: ${getErrorMessage(error)}`);
     }
   }
 
@@ -328,13 +396,16 @@ class CursorProvider extends BaseProvider {
       });
 
       // Get all blobs to build the DAG structure (reusing existing logic)
-      const allBlobs = await db.all(`SELECT rowid, id, data FROM blobs`);
+      const allBlobsRaw = await db.all(`SELECT rowid, id, data FROM blobs`);
+      const allBlobs: CursorBlobRow[] = allBlobsRaw
+        .map(toCursorBlobRow)
+        .filter((row): row is CursorBlobRow => Boolean(row));
 
       // Build the DAG structure from parent-child relationships
-      const blobMap = new Map();
-      const parentRefs = new Map();
-      const childRefs = new Map();
-      const jsonBlobs: any[] = [];
+      const blobMap = new Map<string, CursorBlobRow>();
+      const parentRefs = new Map<string, string[]>();
+      const childRefs = new Map<string, string[]>();
+      const jsonBlobs: Array<CursorBlobRow & { parsed: unknown }> = [];
 
       for (const blob of allBlobs) {
         blobMap.set(blob.id, blob);
@@ -342,10 +413,10 @@ class CursorProvider extends BaseProvider {
         // Check if this is a JSON blob (actual message) or protobuf (DAG structure)
         if (blob.data && blob.data[0] === 0x7b) {
           // Starts with '{' - JSON blob
-          try {
-            const parsed = JSON.parse(blob.data.toString('utf8'));
+          const parsed = safeJsonParse(blob.data.toString('utf8'));
+          if (parsed !== null) {
             jsonBlobs.push({ ...blob, parsed });
-          } catch (_e) {
+          } else {
             console.log('Failed to parse JSON blob:', blob.rowid);
           }
         } else if (blob.data) {
@@ -372,17 +443,17 @@ class CursorProvider extends BaseProvider {
               if (!childRefs.has(parentId)) {
                 childRefs.set(parentId, []);
               }
-              childRefs.get(parentId).push(blob.id);
+              childRefs.get(parentId)!.push(blob.id);
             }
           }
         }
       }
 
       // Perform topological sort to get chronological order
-      const visited = new Set();
-      const sorted: any[] = [];
+      const visited = new Set<string>();
+      const sorted: CursorBlobRow[] = [];
 
-      function visit(nodeId: string) {
+      function visit(nodeId: string): void {
         if (visited.has(nodeId)) return;
         visited.add(nodeId);
 
@@ -410,7 +481,7 @@ class CursorProvider extends BaseProvider {
       }
 
       // Extract JSON messages in the order they appear in the sorted DAG
-      const messageOrder = new Map();
+      const messageOrder = new Map<string, number>();
       let orderIndex = 0;
 
       for (const blob of sorted) {
@@ -440,27 +511,32 @@ class CursorProvider extends BaseProvider {
       });
 
       // Extract messages from sorted JSON blobs
-      const allMessages: any[] = [];
+      const allMessages: Message[] = [];
       for (const blob of sortedJsonBlobs) {
         try {
           const parsed = blob.parsed;
 
           if (parsed) {
             // Filter out system messages
-            const role = parsed?.role || parsed?.message?.role;
+            const role = (() => {
+              if (!isRecord(parsed)) return undefined;
+              const topRole = parsed.role;
+              if (typeof topRole === 'string') return topRole;
+              const message = isRecord(parsed.message) ? parsed.message : undefined;
+              return typeof message?.role === 'string' ? message.role : undefined;
+            })();
             if (role === 'system') {
               continue;
             }
 
             allMessages.push({
-              type: role || 'unknown',
+              type: role === 'user' || role === 'assistant' ? role : 'thinking',
               timestamp: new Date(), // Cursor doesn't store timestamps per message
               message: parsed,
-              sequence: allMessages.length + 1,
             });
           }
-        } catch (e: any) {
-          console.log(`Skipping blob ${blob.id}: ${e.message}`);
+        } catch (e: unknown) {
+          console.log(`Skipping blob ${blob.id}: ${getErrorMessage(e)}`);
         }
       }
 
@@ -478,9 +554,9 @@ class CursorProvider extends BaseProvider {
         total,
         hasMore,
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('CursorProvider.getMessages error:', error);
-      throw new Error(`Failed to get Cursor messages: ${error.message}`);
+      throw new Error(`Failed to get Cursor messages: ${getErrorMessage(error)}`);
     }
   }
 
@@ -514,7 +590,7 @@ class CursorProvider extends BaseProvider {
    */
   async getCursorConfig(): Promise<{
     success: boolean;
-    config?: any;
+    config?: unknown;
     path?: string;
     isDefault?: boolean;
     message?: string;
@@ -524,7 +600,7 @@ class CursorProvider extends BaseProvider {
 
       try {
         const configContent = await fs.readFile(configPath, 'utf8');
-        const config = JSON.parse(configContent);
+        const config = safeJsonParse(configContent);
         return {
           success: true,
           config: config,
@@ -548,8 +624,8 @@ class CursorProvider extends BaseProvider {
           isDefault: true,
         };
       }
-    } catch (error: any) {
-      throw new Error(`Failed to get Cursor config: ${error.message}`);
+    } catch (error: unknown) {
+      throw new Error(`Failed to get Cursor config: ${getErrorMessage(error)}`);
     }
   }
 
@@ -558,16 +634,16 @@ class CursorProvider extends BaseProvider {
    * @param configUpdates - Configuration updates
    * @returns Updated config
    */
-  async updateCursorConfig(configUpdates: Record<string, any>): Promise<{
+  async updateCursorConfig(configUpdates: Record<string, unknown>): Promise<{
     success: boolean;
-    config: any;
+    config: unknown;
     message: string;
   }> {
     try {
       const configPath = getCursorConfigPath();
 
       // Read existing config or create default
-      let config = {
+      let config: UnknownRecord = {
         version: 1,
         editor: { vimMode: false },
         hasChangedDefaultModel: false,
@@ -580,7 +656,10 @@ class CursorProvider extends BaseProvider {
 
       try {
         const existing = await fs.readFile(configPath, 'utf8');
-        config = JSON.parse(existing);
+        const parsed = safeJsonParse(existing);
+        if (isRecord(parsed)) {
+          config = parsed;
+        }
       } catch (_error) {
         // Config doesn't exist, use defaults
       }
@@ -600,8 +679,8 @@ class CursorProvider extends BaseProvider {
         config: config,
         message: 'Cursor configuration updated successfully',
       };
-    } catch (error: any) {
-      throw new Error(`Failed to update Cursor config: ${error.message}`);
+    } catch (error: unknown) {
+      throw new Error(`Failed to update Cursor config: ${getErrorMessage(error)}`);
     }
   }
 
@@ -611,7 +690,7 @@ class CursorProvider extends BaseProvider {
    */
   async getMcpConfig(): Promise<{
     success: boolean;
-    servers: any[];
+    servers: CursorMcpServer[];
     path?: string;
     isDefault?: boolean;
   }> {
@@ -620,13 +699,13 @@ class CursorProvider extends BaseProvider {
 
       try {
         const mcpContent = await fs.readFile(mcpPath, 'utf8');
-        const mcpConfig = JSON.parse(mcpContent);
+        const mcpConfig = safeJsonParse(mcpContent);
 
         // Convert to UI-friendly format
-        const servers: any[] = [];
-        if (mcpConfig.mcpServers && typeof mcpConfig.mcpServers === 'object') {
+        const servers: CursorMcpServer[] = [];
+        if (isRecord(mcpConfig) && isRecord(mcpConfig.mcpServers)) {
           for (const [name, config] of Object.entries(mcpConfig.mcpServers)) {
-            const server: any = {
+            const server: CursorMcpServer = {
               id: name,
               name: name,
               type: 'stdio',
@@ -635,17 +714,17 @@ class CursorProvider extends BaseProvider {
               raw: config,
             };
 
-            const configObj = config as any;
+            const configObj = isRecord(config) ? config : {};
             // Determine transport type and extract config
-            if (configObj.command) {
+            if (typeof configObj.command === 'string') {
               server.type = 'stdio';
               server.config.command = configObj.command;
-              server.config.args = configObj.args || [];
-              server.config.env = configObj.env || {};
-            } else if (configObj.url) {
-              server.type = configObj.transport || 'http';
+              server.config.args = Array.isArray(configObj.args) ? configObj.args : [];
+              server.config.env = isRecord(configObj.env) ? configObj.env : {};
+            } else if (typeof configObj.url === 'string') {
+              server.type = typeof configObj.transport === 'string' ? configObj.transport : 'http';
               server.config.url = configObj.url;
-              server.config.headers = configObj.headers || {};
+              server.config.headers = isRecord(configObj.headers) ? configObj.headers : {};
             }
 
             servers.push(server);
@@ -664,8 +743,8 @@ class CursorProvider extends BaseProvider {
           isDefault: true,
         };
       }
-    } catch (error: any) {
-      throw new Error(`Failed to get Cursor MCP config: ${error.message}`);
+    } catch (error: unknown) {
+      throw new Error(`Failed to get Cursor MCP config: ${getErrorMessage(error)}`);
     }
   }
 
@@ -684,7 +763,10 @@ class CursorProvider extends BaseProvider {
    * @param options - Resume options
    * @throws Always throws - sessions cannot be resumed
    */
-  async resumeSession(_sessionId: string, _options: ResumeSessionOptions = {}): Promise<Session> {
+  async resumeSession(
+    _sessionId: string,
+    _options: ResumeSessionOptions = {}
+  ): Promise<ProviderSession> {
     throw new Error('Cursor sessions cannot be resumed - they are static SQLite databases');
   }
 }

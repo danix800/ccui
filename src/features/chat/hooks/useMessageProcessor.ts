@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
 
-import { createMessageHandler } from '../../../handlers/messageHandlers';
+import { handleWsEvent } from '../../../handlers/messageHandlers/contractEventHandler';
 
+import type { MessageHandlerDeps } from '../../../types/messageHandlers';
 import type { RawMessage } from '../../../utils/messageConverter';
 import type {
   WsMessage,
-  Session,
+  SessionListItem,
   Project,
   PermissionRequest,
   PendingViewSession,
@@ -18,7 +19,7 @@ import type { MutableRefObject, RefObject } from 'react';
 interface UseMessageProcessorProps {
   messages: WsMessage[];
   currentSessionId: string | null;
-  selectedSession: Session | null;
+  selectedSession: SessionListItem | null;
   processingSessions: Set<string> | null;
   isLoading: boolean;
   pendingViewSessionRef: MutableRefObject<PendingViewSession | null>;
@@ -143,215 +144,91 @@ export function useMessageProcessor({
     // Update the processed count
     processedMessagesCountRef.current = messages.length;
 
+    const handleBackgroundLifecycle = (sessionId: string) => {
+      if (!sessionId) return;
+      onSessionInactive?.(sessionId);
+      onSessionNotProcessing?.(sessionId);
+    };
+
+    const deps = {
+      setChatMessages,
+      setIsLoading,
+      setCanAbortSession,
+      setPendingPermissionRequests,
+      setCurrentSessionId,
+      setIsSystemSessionChange,
+      setTokenBudget,
+      setStreamingMessage,
+      setStreamingThinking,
+      setClaudeStatus,
+      setShowPermissionBanner,
+      currentSessionId,
+      activeViewSessionId:
+        selectedSession?.id || currentSessionId || pendingViewSessionRef.current?.sessionId || null,
+      pendingViewSessionRef,
+      isSystemSessionChangeRef,
+      onReplaceTemporarySession,
+      onProjectsUpdated: undefined,
+      onNavigateToSession,
+      onSessionInactive,
+      onSessionNotProcessing,
+      provider,
+      authenticatedFetch,
+      decodeHtmlEntities,
+      safeJsonParse,
+      streamBufferRef,
+      streamTimerRef,
+      isLoading,
+      autoReloadOnExternal: false,
+      chatMessages,
+      loadSessionMessages,
+      loadCursorSessionMessages,
+      selectedProject,
+      autoScrollToBottom,
+      scrollContainerRef,
+      isNearBottom,
+      scrollToBottom,
+    } as unknown as MessageHandlerDeps;
+
     // Process each new message
-    for (const latestMessage of newMessages) {
-      const messageData = (latestMessage.data?.message || latestMessage.data) as
-        | {
-            type?: string;
-            subtype?: string;
-            session_id?: string;
-            [key: string]: unknown;
-          }
-        | undefined;
-
-      // Filter messages by session ID to prevent cross-session interference
-      // Skip filtering for global messages that apply to all sessions
-      // session-status is included because it's a response to check-session-status request
-      // NOTE: These are legacy message types. Contract events (WsEvent) are handled
-      // separately by contractEventHandler and don't go through this filtering logic.
-      const globalMessageTypes = [
-        'projects_updated',
-        'taskmaster-project-updated',
-        'session-created',
-        'session-status',
-      ];
-      const isGlobalMessage = globalMessageTypes.includes(latestMessage.type);
-
-      // Legacy lifecycle message types - these have contract equivalents
-      // but may still arrive in legacy format during transition period
-      const lifecycleMessageTypes = new Set([
-        'claude-complete', // -> session.status (isProcessing: false)
-        'codex-complete', // -> session.status (isProcessing: false)
-        'cursor-result', // -> session.status (isProcessing: false)
-        'session-aborted', // -> session.status (isProcessing: false)
-        'claude-error', // -> error
-        'cursor-error', // -> error
-        'codex-error', // -> error
-      ]);
-
-      // Permission messages should be stored for all sessions so users can see them when switching
-      // These are still using legacy format and don't have contract equivalents yet
-      const crossSessionMessageTypes = new Set([
-        'claude-permission-request',
-        'claude-permission-cancelled',
-        'claude-permission-auto-allowed',
-        'claude-permission-auto-denied',
-        'claude-permission-timeout-fallback',
-      ]);
-
-      const isClaudeSystemInit =
-        latestMessage.type === 'claude-response' &&
-        messageData &&
-        messageData.type === 'system' &&
-        messageData.subtype === 'init';
-      const isCursorSystemInit =
-        latestMessage.type === 'cursor-system' &&
-        latestMessage.data &&
-        latestMessage.data.type === 'system' &&
-        latestMessage.data.subtype === 'init';
-
-      const systemInitSessionId = isClaudeSystemInit
-        ? messageData?.session_id
-        : isCursorSystemInit
-          ? latestMessage.data?.session_id
-          : null;
-
-      const activeViewSessionId =
-        selectedSession?.id || currentSessionId || pendingViewSessionRef.current?.sessionId || null;
+    for (const event of newMessages) {
+      const activeViewSessionId = deps.activeViewSessionId;
 
       // Allow messages for the active session, or if we're in a "pending" new session state
       // and the message belongs to the newly created session
-      const isSystemInitForView =
-        systemInitSessionId &&
-        (!activeViewSessionId || systemInitSessionId === activeViewSessionId);
+      const isGlobalEvent =
+        event.type === 'projects.updated' ||
+        event.type === 'token.budget' ||
+        event.type === 'system.progress' ||
+        event.type === 'sessions.active' ||
+        event.type === 'session.created';
 
-      // CRITICAL FIX: Allow response messages for the active session even if selectedSession.id
-      // hasn't updated yet (e.g. during new session creation/navigation)
-      const isResponseForActiveSession =
-        (latestMessage.type === 'claude-response' || latestMessage.type === 'cursor-response') &&
-        latestMessage.sessionId &&
-        (latestMessage.sessionId === activeViewSessionId ||
-          latestMessage.sessionId === currentSessionId);
+      const isCrossSessionEvent = event.type.startsWith('permission.');
 
-      const shouldBypassSessionFilter =
-        isGlobalMessage || isSystemInitForView || isResponseForActiveSession;
-
-      const isUnscopedError =
-        !latestMessage.sessionId &&
-        pendingViewSessionRef.current &&
-        !pendingViewSessionRef.current.sessionId &&
-        (latestMessage.type === 'claude-error' ||
-          latestMessage.type === 'cursor-error' ||
-          latestMessage.type === 'codex-error');
-
-      const handleBackgroundLifecycle = (sessionId: string) => {
-        if (!sessionId) return;
-        if (onSessionInactive) {
-          onSessionInactive(sessionId);
-        }
-        if (onSessionNotProcessing) {
-          onSessionNotProcessing(sessionId);
-        }
-      };
-
-      if (!shouldBypassSessionFilter) {
-        // Allow cross-session messages (like permission requests) to be processed regardless of current view
-        const isCrossSessionMessage =
-          crossSessionMessageTypes.has(latestMessage.type) && latestMessage.sessionId;
-
-        // Permission requests without sessionId can arrive in new sessions before the session ID is captured.
-        // Allow them through when:
-        // 1. We have a pending view (user started a new conversation), OR
-        // 2. We're actively loading (user sent a message to an existing session but session ID hasn't been
-        //    captured yet in the permission request - race condition in canUseTool)
-        const isUnscopedPermissionRequest =
-          !latestMessage.sessionId &&
-          (pendingViewSessionRef.current || isLoading) &&
-          crossSessionMessageTypes.has(latestMessage.type);
+      if (!isGlobalEvent && !isCrossSessionEvent) {
+        const messageSessionId = event.sessionId ?? null;
+        const isMatchingCurrentSession =
+          Boolean(currentSessionId) && messageSessionId === currentSessionId;
 
         if (!activeViewSessionId) {
-          // No session in view; ignore session-scoped traffic (except cross-session messages).
-          if (latestMessage.sessionId && lifecycleMessageTypes.has(latestMessage.type)) {
-            handleBackgroundLifecycle(latestMessage.sessionId);
+          if (event.type === 'session.status' && messageSessionId && !event.isProcessing) {
+            handleBackgroundLifecycle(messageSessionId);
           }
-          if (!isUnscopedError && !isCrossSessionMessage && !isUnscopedPermissionRequest) {
-            return;
-          }
+          continue;
         }
-        if (!latestMessage.sessionId && !isUnscopedError && !isUnscopedPermissionRequest) {
-          // Drop unscoped messages to prevent cross-session bleed.
-          return;
-        }
-        // Check if this message is for a new session that we should adopt
-        // This handles the case where AI Master creates a session and we need to receive its messages
-        // even if the UI hasn't explicitly selected that session yet.
-        // When no session is currently active in this view, we accept messages from any session
-        // and adopt that session as our current session.
-        const shouldAdoptNewSession =
-          latestMessage.sessionId &&
-          !activeViewSessionId && // No session currently selected in this view
-          !currentSessionId; // No session currently being tracked
-
-        // Relaxed check: If we have a currentSessionId but it matches the message's sessionId,
-        // we should process it even if activeViewSessionId (selectedSession) is different/null.
-        // This happens during the transition from "New Session" (null selectedSession) to real session.
-        const isMatchingCurrentSession =
-          currentSessionId && latestMessage.sessionId === currentSessionId;
 
         if (
-          latestMessage.sessionId !== activeViewSessionId &&
-          !isMatchingCurrentSession &&
-          !isCrossSessionMessage &&
-          !isUnscopedPermissionRequest &&
-          !shouldAdoptNewSession
+          !messageSessionId ||
+          (messageSessionId !== activeViewSessionId && !isMatchingCurrentSession)
         ) {
-          if (latestMessage.sessionId && lifecycleMessageTypes.has(latestMessage.type)) {
-            handleBackgroundLifecycle(latestMessage.sessionId);
+          if (event.type === 'session.status' && messageSessionId && !event.isProcessing) {
+            handleBackgroundLifecycle(messageSessionId);
           }
-          // Message is for a different session, ignore it
-          return;
-        }
-
-        // If we're adopting a new session, set it as our current session
-        // so subsequent messages are accepted
-        if (shouldAdoptNewSession) {
-          console.log('[INFO] Adopting new session:', latestMessage.sessionId);
-          setCurrentSessionId(latestMessage.sessionId ?? null);
+          continue;
         }
       }
 
-      // Create message handler with all required dependencies
-      const messageHandler = createMessageHandler({
-        setChatMessages,
-        setIsLoading,
-        setCanAbortSession,
-        setPendingPermissionRequests,
-        setCurrentSessionId,
-        setIsSystemSessionChange,
-        setTokenBudget,
-        setStreamingMessage,
-        setStreamingThinking,
-        setClaudeStatus,
-        setShowPermissionBanner,
-        currentSessionId,
-        activeViewSessionId,
-        pendingViewSessionRef,
-        isSystemSessionChangeRef,
-        onReplaceTemporarySession,
-        onProjectsUpdated: undefined, // Not passed from parent, optional in handlers
-        onNavigateToSession,
-        onSessionInactive,
-        onSessionNotProcessing,
-        provider,
-        authenticatedFetch,
-        decodeHtmlEntities,
-        safeJsonParse,
-        streamBufferRef,
-        streamTimerRef,
-        isLoading,
-        autoReloadOnExternal: false, // Default to false, not passed from parent
-        chatMessages,
-        loadSessionMessages,
-        loadCursorSessionMessages,
-        selectedProject,
-        autoScrollToBottom,
-        scrollContainerRef,
-        isNearBottom,
-        scrollToBottom,
-      } as unknown as import('../../../types/messageHandlers').MessageHandlerDeps);
-
-      // Handle the message
-      messageHandler(latestMessage);
+      handleWsEvent(event, deps);
     }
   }, [
     messages,

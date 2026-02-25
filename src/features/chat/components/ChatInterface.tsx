@@ -9,9 +9,9 @@
  *
  * Key Integration Points:
  * 1. handleSubmit() - Marks session as active when user sends message (including temp ID for new sessions)
- * 2. session-created handler - Replaces temporary session ID with real WebSocket session ID
- * 3. claude-complete handler - Marks session as inactive when conversation finishes
- * 4. session-aborted handler - Marks session as inactive when conversation is aborted
+ * 2. session.created handler - Replaces temporary session ID with real WebSocket session ID
+ * 3. session.status handler - Marks session as inactive when conversation finishes
+ * 4. session.status handler - Marks session as inactive when conversation is aborted
  *
  * This ensures uninterrupted chat experience by coordinating with App.jsx to pause sidebar updates.
  */
@@ -20,48 +20,20 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 
 import MessageComponent from './MessageComponent';
 import ChatInput from './ChatInput';
-import PermissionBanner from './PermissionBanner';
 
 import { useTranslation } from 'react-i18next';
 
-/** Local Session type compatible with hooks */
-interface SessionType {
-  id: string | number;
-  session_id?: string;
-  name?: string;
-  projectId?: string | number;
-  projectPath?: string;
-  status?: string;
-  __provider?: string;
-  [key: string]: unknown;
-}
-
-/** Local Project type compatible with hooks */
-interface ProjectType {
-  id?: string | number;
-  name: string;
-  path: string;
-  fullPath?: string;
-  displayName?: string;
-  [key: string]: unknown;
-}
-
-/** Local Message type compatible with hooks */
-interface MessageType {
-  id?: string | number;
-  role: string;
-  content: string | unknown[];
-  timestamp?: string;
-  type?: string;
-  [key: string]: unknown;
+interface PendingViewSession {
+  sessionId: string | null;
+  startedAt: number;
 }
 
 interface ChatInterfaceProps {
-  selectedProject: ProjectType | null;
-  selectedSession: SessionType | null;
+  selectedProject: ProjectViewModel | null;
+  selectedSession: SessionListItem | null;
   ws: WebSocket | null;
   sendMessage: (message: unknown) => void;
-  messages: MessageType[];
+  messages: WebSocketMessage[];
 
   // File handling
   onFileOpen: (filePath: string, diffInfo?: any, imageList?: any) => void;
@@ -70,7 +42,7 @@ interface ChatInterfaceProps {
   onInputFocusChange?: (focused: boolean) => void;
 
   // Session Protection Props - properly typed
-  onSessionActive: (sessionId: string) => void;
+  onSessionActive: (sessionId: string, context?: { projectName?: string; session?: any }) => void;
   onSessionInactive: (sessionId: string) => void;
   onSessionProcessing: (sessionId: string) => void;
   onSessionNotProcessing: (sessionId: string) => void;
@@ -122,8 +94,12 @@ import IdleSessionBar from './IdleSessionBar';
 import ImagePreviewModal from './ImagePreviewModal';
 import ModeControlsRow from './ModeControlsRow';
 import PaginationIndicators from './PaginationIndicators';
+import PermissionBanner from './PermissionBanner';
 import StatusBarControls from './StatusBarControls';
 import ThinkingIndicator from './ThinkingIndicator';
+
+import type { WebSocketMessage } from '../../../utils/websocket';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 // Constants
 const MESSAGES_PER_PAGE = 100;
@@ -243,7 +219,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const streamBufferRef = useRef<string>('');
   const streamTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Track the session that this view expects when starting a brand-new chat
-  const pendingViewSessionRef = useRef<string | null>(null);
+  const pendingViewSessionRef = useRef<PendingViewSession | null>(null);
   const cursorPosition: number = 0;
   const _setCursorPosition: (_value: number) => void = () => {};
 
@@ -430,7 +406,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   // Message processor hook
   useMessageProcessor({
-    messages: messages as any,
+    messages,
     currentSessionId,
     selectedSession: selectedSession as any,
     processingSessions,
@@ -530,7 +506,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       return;
     }
 
-    const sessionProvider = selectedSession.__provider || 'claude';
+    const sessionProvider = selectedSession.provider || 'claude';
 
     // Skip for Codex (included in messages) and Cursor (not supported)
     if (sessionProvider !== 'claude') {
@@ -556,7 +532,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     };
 
     fetchInitialTokenUsage();
-  }, [selectedSession?.id, selectedSession?.__provider, selectedProject?.path]);
+  }, [selectedSession?.id, selectedSession?.provider, selectedProject?.path]);
 
   // Memoized diff calculation to prevent recalculating on every render
   const createDiff = useMemo(() => {
@@ -760,7 +736,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               currentSessionId={currentSessionId}
               selectedSession={selectedSession as any}
               isLoading={isLoading}
-              pendingViewSessionRef={pendingViewSessionRef as any}
+              pendingViewSessionRef={pendingViewSessionRef}
               handlePermissionDecision={handlePermissionDecision}
               provider={provider}
             />
@@ -821,6 +797,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             provider={provider}
             sendMessage={sendMessage}
             onSessionActive={onSessionActive}
+            onNavigateToSession={onNavigateToSession}
             chatMessages={chatMessages as any}
             setChatMessages={setChatMessages as any}
             scrollToBottom={scrollToBottom}
@@ -834,7 +811,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             thinkingMode={thinkingMode}
             setThinkingMode={setThinkingMode}
             thinkingModes={thinkingModes}
-            pendingViewSessionRef={pendingViewSessionRef as any}
+            pendingViewSessionRef={pendingViewSessionRef}
             onInputFocusChange={onInputFocusChange}
             safeLocalStorage={safeLocalStorage}
             isTextareaExpanded={isTextareaExpanded}

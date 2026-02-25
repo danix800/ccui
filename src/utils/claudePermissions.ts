@@ -7,7 +7,7 @@
  * - Checking and granting tool permissions
  */
 
-import { safeJsonParse } from '../utils/jsonUtils';
+import { parseJsonOrNull } from '../utils/jsonUtils';
 
 import { safeLocalStorage } from './storageManager';
 
@@ -29,7 +29,7 @@ export interface ClaudeSettings {
  */
 export interface ToolInput {
   command?: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 /**
@@ -42,7 +42,7 @@ export interface MessageWithToolResult {
   };
   toolName?: string;
   toolInput?: string | ToolInput;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 /**
@@ -112,7 +112,7 @@ export function buildClaudeToolPermissionEntry(
   if (toolName !== 'Bash') return toolName;
 
   const parsed =
-    typeof toolInput === 'string' ? (safeJsonParse(toolInput) as ToolInput | null) : toolInput;
+    typeof toolInput === 'string' ? (parseJsonOrNull(toolInput) as ToolInput | null) : toolInput;
 
   const command = typeof parsed?.command === 'string' ? parsed.command.trim() : '';
   if (!command) return toolName;
@@ -133,7 +133,7 @@ export function buildClaudeToolPermissionEntry(
  * @param input - The tool input to format
  * @returns Formatted input string
  */
-export function formatToolInputForDisplay(input: any): string {
+export function formatToolInputForDisplay(input: unknown): string {
   if (input === undefined || input === null) return '';
   if (typeof input === 'string') return input;
   try {

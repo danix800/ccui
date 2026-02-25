@@ -9,7 +9,9 @@ import { DetailsCollapsible } from '../../shared';
 
 import ToolResultCard, { SuccessIcon, FileIcon, QuestionIcon, FileButton } from './ToolResultCard';
 
-import type { Project } from '../../../../shared/models';
+import type { ProjectViewModel } from '../../../../shared/models';
+
+type Project = Pick<ProjectViewModel, 'name' | 'path' | 'displayName'>;
 
 /** Tool message with result */
 interface ToolResultMessage {

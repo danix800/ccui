@@ -210,19 +210,20 @@ export const storageManager = {
   /**
    * Get an item from localStorage
    */
-  getItem<T = any>(key: string): T | null {
+  getItem<T = unknown>(key: string): T | null {
     try {
       const value = localStorage.getItem(key);
       if (!value) return null;
 
       try {
-        const parsed = JSON.parse(value);
+        const parsed: unknown = JSON.parse(value);
         // Remove storage metadata before returning
-        if (parsed && typeof parsed === 'object' && parsed._storageTimestamp) {
-          const { _storageTimestamp, ...data } = parsed;
-          return parsed._isWrapped ? data.value : parsed;
+        if (parsed && typeof parsed === 'object' && '_storageTimestamp' in parsed) {
+          const record = parsed as Record<string, unknown>;
+          const { _storageTimestamp: _ignored, ...data } = record;
+          return record._isWrapped ? ((data as Record<string, unknown>).value as T) : (record as T);
         }
-        return parsed;
+        return parsed as T;
       } catch {
         return value as T; // Return as string if not JSON
       }
@@ -247,7 +248,7 @@ export const storageManager = {
   /**
    * Set an item in localStorage with quota management
    */
-  setItem(key: string, value: any, options: SetItemOptions = {}): boolean {
+  setItem(key: string, value: unknown, options: SetItemOptions = {}): boolean {
     try {
       // Skip storage timestamp for certain keys
       const skipTimestamp = STORAGE_CONFIG.PROTECTED_KEYS.includes(key) || options.skipTimestamp;
@@ -257,12 +258,13 @@ export const storageManager = {
         serialized = value;
       } else {
         // Add storage timestamp for cleanup tracking
+        const recordValue =
+          typeof value === 'object' && value !== null
+            ? (value as Record<string, unknown>)
+            : { value };
         const toStore = skipTimestamp
-          ? value
-          : {
-              ...value,
-              _storageTimestamp: Date.now(),
-            };
+          ? recordValue
+          : { ...recordValue, _storageTimestamp: Date.now() };
         serialized = JSON.stringify(toStore);
       }
 
@@ -289,8 +291,12 @@ export const storageManager = {
       // Try to write
       localStorage.setItem(key, serialized);
       return true;
-    } catch (error: any) {
-      if (error.name === 'QuotaExceededError') {
+    } catch (error) {
+      const isRecord = (value: unknown): value is Record<string, unknown> =>
+        typeof value === 'object' && value !== null;
+      const name = isRecord(error) && typeof error.name === 'string' ? error.name : null;
+
+      if (name === 'QuotaExceededError') {
         console.warn(`[StorageManager] Quota exceeded for ${key}, attempting cleanup`);
 
         // Aggressive cleanup
@@ -319,8 +325,11 @@ export const storageManager = {
     try {
       localStorage.setItem(key, value);
       return true;
-    } catch (error: any) {
-      if (error.name === 'QuotaExceededError') {
+    } catch (error) {
+      const isRecord = (value: unknown): value is Record<string, unknown> =>
+        typeof value === 'object' && value !== null;
+      const name = isRecord(error) && typeof error.name === 'string' ? error.name : null;
+      if (name === 'QuotaExceededError') {
         performCleanup(500000);
         try {
           localStorage.setItem(key, value);

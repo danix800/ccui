@@ -1,0 +1,195 @@
+/**
+ * App Session Service
+ *
+ * Manages CCUI app sessions (appSessionId) and binds them to provider sessions.
+ */
+
+import crypto from 'crypto';
+
+import { messageIndexDb } from '../database/sessions.js';
+import appSessionRepository from '../repositories/app-session.js';
+
+import type { DbAppSessionRow } from '../database/app-sessions.js';
+
+interface AppSessionCreateInput {
+  appSessionId?: string;
+  projectPath: string;
+  provider?: string;
+  title?: string | null;
+  summary?: string | null;
+}
+
+interface BindProviderInput {
+  appSessionId: string;
+  providerSessionId: string;
+  provider?: string;
+}
+
+interface RecordMessageInput {
+  appSessionId: string;
+  projectPath: string;
+  messageId?: string;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  createdAt?: string;
+}
+
+interface EnsureForProviderInput {
+  providerSessionId: string;
+  projectPath: string;
+  provider: 'claude' | 'cursor' | 'codex';
+  title?: string | null;
+  summary?: string | null;
+  messageCount?: number | null;
+  lastActivity?: string | null;
+}
+
+class AppSessionService {
+  private providerToApp: Map<string, string>;
+  private appToProvider: Map<string, string>;
+
+  constructor() {
+    this.providerToApp = new Map();
+    this.appToProvider = new Map();
+  }
+
+  generateAppSessionId(): string {
+    if (typeof crypto.randomUUID === 'function') {
+      return `app-${crypto.randomUUID()}`;
+    }
+    return `app-${crypto.randomBytes(16).toString('hex')}`;
+  }
+
+  async createAppSession(input: AppSessionCreateInput): Promise<DbAppSessionRow> {
+    const appSessionId = input.appSessionId ?? this.generateAppSessionId();
+    const created = await appSessionRepository.create({
+      appSessionId,
+      projectPath: input.projectPath,
+      provider: input.provider ?? 'claude',
+      title: input.title ?? null,
+      summary: input.summary ?? null,
+    });
+
+    return created;
+  }
+
+  async ensureAppSession(input: AppSessionCreateInput): Promise<DbAppSessionRow> {
+    const appSessionId = input.appSessionId;
+    if (appSessionId) {
+      const existing = await appSessionRepository.findById(appSessionId);
+      if (existing) {
+        return existing;
+      }
+    }
+    return this.createAppSession(input);
+  }
+
+  /**
+   * Ensure an app-session exists for an existing provider session.
+   * This is used to backfill historical provider sessions so the UI can
+   * consistently navigate/render using `appSessionId` only.
+   */
+  async ensureAppSessionForProviderSession(
+    input: EnsureForProviderInput
+  ): Promise<DbAppSessionRow> {
+    const existing = await appSessionRepository.findByProviderSessionId(input.providerSessionId);
+    if (existing?.app_session_id) {
+      this.providerToApp.set(input.providerSessionId, existing.app_session_id);
+      this.appToProvider.set(existing.app_session_id, input.providerSessionId);
+      return existing;
+    }
+
+    const created = await appSessionRepository.create({
+      appSessionId: this.generateAppSessionId(),
+      projectPath: input.projectPath,
+      provider: input.provider,
+      providerSessionId: input.providerSessionId,
+      title: input.title ?? null,
+      summary: input.summary ?? null,
+      messageCount: input.messageCount ?? 0,
+      lastActivity: input.lastActivity ?? null,
+    });
+
+    this.providerToApp.set(input.providerSessionId, created.app_session_id);
+    this.appToProvider.set(created.app_session_id, input.providerSessionId);
+
+    return created;
+  }
+
+  async bindProviderSession(input: BindProviderInput): Promise<DbAppSessionRow | null> {
+    const { appSessionId, providerSessionId, provider } = input;
+    if (!appSessionId || !providerSessionId) return null;
+
+    await appSessionRepository.update(appSessionId, {
+      provider_session_id: providerSessionId,
+      provider: provider ?? 'claude',
+    });
+
+    this.providerToApp.set(providerSessionId, appSessionId);
+    this.appToProvider.set(appSessionId, providerSessionId);
+
+    return appSessionRepository.findById(appSessionId);
+  }
+
+  async getAppSessionById(appSessionId: string): Promise<DbAppSessionRow | null> {
+    return appSessionRepository.findById(appSessionId);
+  }
+
+  async getAppSessionsByProject(projectPath: string): Promise<DbAppSessionRow[]> {
+    return appSessionRepository.findByProject(projectPath);
+  }
+
+  async getAppSessionIdByProviderSession(providerSessionId: string): Promise<string | null> {
+    if (this.providerToApp.has(providerSessionId)) {
+      return this.providerToApp.get(providerSessionId) ?? null;
+    }
+    const row = await appSessionRepository.findByProviderSessionId(providerSessionId);
+    if (row?.app_session_id) {
+      this.providerToApp.set(providerSessionId, row.app_session_id);
+      this.appToProvider.set(row.app_session_id, providerSessionId);
+      return row.app_session_id;
+    }
+    return null;
+  }
+
+  peekAppSessionIdByProviderSession(providerSessionId: string): string | null {
+    return this.providerToApp.get(providerSessionId) ?? null;
+  }
+
+  getProviderSessionIdByAppSession(appSessionId: string): string | null {
+    return this.appToProvider.get(appSessionId) ?? null;
+  }
+
+  recordUserMessage(input: RecordMessageInput): boolean {
+    const messageId = input.messageId || this.generateAppSessionId();
+    const createdAt = input.createdAt || new Date().toISOString();
+
+    const success = messageIndexDb.indexMessage(input.appSessionId, input.projectPath, {
+      id: messageId,
+      role: input.role,
+      content: input.content,
+      created_at: createdAt,
+    });
+
+    if (success) {
+      void (async () => {
+        const existing = await appSessionRepository.findById(input.appSessionId);
+        const nextCount = (existing?.message_count ?? 0) + 1;
+        const nextSummary =
+          input.role === 'user' && (!existing?.summary || existing.summary.trim().length === 0)
+            ? input.content.slice(0, 120)
+            : undefined;
+
+        await appSessionRepository.update(input.appSessionId, {
+          message_count: nextCount,
+          last_activity: createdAt,
+          summary: nextSummary,
+        } as Partial<DbAppSessionRow>);
+      })();
+    }
+
+    return success;
+  }
+}
+
+export default new AppSessionService();

@@ -1,14 +1,20 @@
 import React, { useState, useRef, useEffect, memo } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { AiMasterWorkspaceInfoSchema } from '@shared/models';
+
 import { authenticatedFetch } from '../../utils/api';
 
-import type { Project } from '../../types/components';
+import type { ProjectViewModel as Project } from '@shared/models';
 
 interface ProjectSelectorProps {
   onProjectSelect?: (project: Project) => void;
   projects?: Project[];
   selectedProject?: any;
+}
+
+function isAIMasterProject(project: Project): boolean {
+  return project.path.includes('.claude-code-ui/ai-master');
 }
 
 /**
@@ -18,7 +24,7 @@ const ProjectSelector: React.FC<ProjectSelectorProps> = memo(
   ({ projects, selectedProject, onProjectSelect }) => {
     const { t } = useTranslation();
     const [isOpen, setIsOpen] = useState<boolean>(false);
-    const [aiMasterProject, setAiMasterProject] = useState<any | null>(null);
+    const [aiMasterProject, setAiMasterProject] = useState<Project | null>(null);
     const dropdownRef = useRef<HTMLDivElement>(null);
 
     // Fetch AI Master workspace info on mount
@@ -27,17 +33,24 @@ const ProjectSelector: React.FC<ProjectSelectorProps> = memo(
         try {
           const response = await authenticatedFetch('/api/ai-master/workspace');
           if (response.ok) {
-            const data = await response.json();
-            if (data.workspacePath) {
-              // Create AI Master project entry
-              setAiMasterProject({
-                name: data.workspacePath.replace(/\//g, '-').replace(/^-/, ''),
-                displayName: 'AI Master',
-                path: data.workspacePath,
-                isAIMaster: true,
-                sessionMeta: { total: 0 },
-              });
+            const raw = await response.json();
+            const parsed = AiMasterWorkspaceInfoSchema.safeParse(raw);
+            if (!parsed.success) {
+              console.error('Invalid AI Master workspace response:', parsed.error);
+              return;
             }
+
+            // Create AI Master project entry (minimal fields used by selector)
+            setAiMasterProject({
+              id: parsed.data.projectName,
+              name: parsed.data.projectName,
+              displayName: 'AI Master',
+              path: parsed.data.workspacePath,
+              type: 'workspace',
+              created_at: new Date(0).toISOString(),
+              sessions: [],
+              isVirtual: true,
+            });
           }
         } catch (_error) {
           // AI Master not available, ignore
@@ -121,9 +134,9 @@ const ProjectSelector: React.FC<ProjectSelectorProps> = memo(
                   }}
                   className={`w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 text-left ${
                     selectedProject?.name === project.name ? 'bg-blue-50 dark:bg-blue-900/20' : ''
-                  } ${project.isAIMaster ? 'border-b border-gray-200 dark:border-gray-700' : ''}`}
+                  } ${isAIMasterProject(project) ? 'border-b border-gray-200 dark:border-gray-700' : ''}`}
                 >
-                  {project.isAIMaster ? (
+                  {isAIMasterProject(project) ? (
                     <svg
                       className="w-4 h-4 flex-shrink-0 text-purple-500"
                       fill="none"
@@ -154,14 +167,14 @@ const ProjectSelector: React.FC<ProjectSelectorProps> = memo(
                   )}
                   <div className="flex-1 min-w-0">
                     <div
-                      className={`truncate font-medium ${project.isAIMaster ? 'text-purple-600 dark:text-purple-400' : ''}`}
+                      className={`truncate font-medium ${isAIMasterProject(project) ? 'text-purple-600 dark:text-purple-400' : ''}`}
                     >
                       {project.displayName || project.name}
                     </div>
                     <div className="truncate text-xs text-gray-500 dark:text-gray-400">
-                      {project.isAIMaster
+                      {isAIMasterProject(project)
                         ? 'Orchestration'
-                        : `${project.sessionMeta?.total || 0} sessions`}
+                        : `${project.sessionCount ?? project.sessionMeta?.totalCount ?? project.sessions.length} sessions`}
                     </div>
                   </div>
                 </button>

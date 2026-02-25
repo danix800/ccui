@@ -2,13 +2,11 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 
 import { authenticatedFetch } from '../../../utils/api';
 
+import type { Project } from '../../../types/components';
+
 interface SlashCommand {
   name: string;
   description?: string;
-}
-
-interface Project {
-  name: string;
 }
 
 interface SafeLocalStorage {

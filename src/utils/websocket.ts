@@ -1,12 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 
+import { safeParseWsEvent } from '@shared/models';
+
 // Types
-export interface WebSocketMessage {
-  sessionId?: string;
-  _receivedAt?: number;
-  timestamp?: number;
-  [key: string]: unknown;
-}
+import type { WsEvent } from '@shared/models';
+
+export type WebSocketMessage = WsEvent & { _receivedAt: number };
 
 export interface ExtendedWebSocket extends WebSocket {
   onMessage?: (handler: (event: MessageEvent) => void) => () => void;
@@ -134,12 +133,8 @@ function cullMessages(messages: WebSocketMessage[]): WebSocketMessage[] {
 
   // If still too many, apply total limit (keep most recent)
   if (culledMessages.length > MAX_TOTAL_MESSAGES) {
-    // Sort by timestamp if available, otherwise by array order
-    culledMessages.sort((a, b) => {
-      const timeA = a._receivedAt || a.timestamp || 0;
-      const timeB = b._receivedAt || b.timestamp || 0;
-      return timeA - timeB;
-    });
+    // Sort by receive time to keep ordering consistent across event variants.
+    culledMessages.sort((a, b) => a._receivedAt - b._receivedAt);
     return culledMessages.slice(-MAX_TOTAL_MESSAGES);
   }
 
@@ -257,20 +252,21 @@ export function useWebSocket(): UseWebSocketReturn {
       websocket.onmessage = (event: MessageEvent) => {
         const raw = typeof event.data === 'string' ? event.data : String(event.data);
         try {
-          const data = JSON.parse(raw) as WebSocketMessage;
+          const parsed = JSON.parse(raw) as unknown;
           recordWsDebugEntry({
             receivedAt: Date.now(),
             kind: 'message',
             raw,
-            parsed: data,
+            parsed,
           });
-          // Add timestamp to the message for proper ordering during culling
-          data._receivedAt = Date.now();
-          setMessages((prev) => {
-            const newMessages = [...prev, data];
-            // Apply message culling to prevent unbounded memory growth
-            return cullMessages(newMessages);
-          });
+
+          const contractResult = safeParseWsEvent(parsed);
+          if (!contractResult.success) {
+            return;
+          }
+
+          const data: WebSocketMessage = { ...contractResult.data, _receivedAt: Date.now() };
+          setMessages((prev) => cullMessages([...prev, data]));
         } catch (error) {
           recordWsDebugEntry({
             receivedAt: Date.now(),

@@ -14,12 +14,19 @@ import { SESSION_STATUS } from './config.js';
 import { getPtySessionsMap, getPtySessionTimeout } from './shared-state.js';
 import {
   prepareShellCommand,
+  type ShellSession,
   setupShellProcessHandlers,
   handleShellInput,
   handleShellResize,
 } from './ws-shell-utils.js';
 
 import type { IPty } from 'node-pty';
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  return 'Unknown error';
+}
 
 interface InitData {
   projectPath?: string;
@@ -39,16 +46,16 @@ interface MessageData {
   rows?: number;
 }
 
-interface PtySession {
+type PtySession = ShellSession & {
   pty: IPty;
-  ws: WebSocket | null;
-  buffer: string[];
-  timeoutId: NodeJS.Timeout | null;
   projectPath: string;
   sessionId: string;
+  buffer: string[];
   status: string;
   lastActivity: number;
-}
+  ws: WebSocket | null;
+  timeoutId: NodeJS.Timeout | null;
+};
 
 interface SessionResult {
   key: string;
@@ -61,7 +68,7 @@ interface SessionResult {
  */
 export function handleShellConnection(ws: WebSocket): void {
   console.log('Shell client connected');
-  const ptySessionsMap = getPtySessionsMap();
+  const ptySessionsMap = getPtySessionsMap() as unknown as Map<string, PtySession>;
   const _PTY_SESSION_TIMEOUT = getPtySessionTimeout();
 
   let shellProcess: IPty | null = null;
@@ -73,23 +80,25 @@ export function handleShellConnection(ws: WebSocket): void {
       console.log('Shell message received:', data.type);
 
       if (data.type === 'init') {
-        const result = handleInit(data, ws, ptySessionsMap as any, _PTY_SESSION_TIMEOUT);
+        const result = handleInit(data, ws, ptySessionsMap, _PTY_SESSION_TIMEOUT);
         if (result) {
           ptySessionKey = result.key;
           shellProcess = result.process;
         }
       } else if (data.type === 'input') {
-        handleShellInput(data as any, shellProcess!);
+        if (!shellProcess) return;
+        handleShellInput({ data: data.data ?? '' }, shellProcess);
       } else if (data.type === 'resize') {
-        handleShellResize(data as any, shellProcess!);
+        if (!shellProcess) return;
+        handleShellResize({ cols: data.cols ?? 80, rows: data.rows ?? 24 }, shellProcess);
       }
-    } catch (error: any) {
-      console.error('[ERROR] Shell WebSocket error:', error.message);
+    } catch (error: unknown) {
+      console.error('[ERROR] Shell WebSocket error:', getErrorMessage(error));
       if (ws.readyState === WebSocket.OPEN) {
         ws.send(
           JSON.stringify({
             type: 'output',
-            data: `\r\n\x1b[31mError: ${error.message}\x1b[0m\r\n`,
+            data: `\r\n\x1b[31mError: ${getErrorMessage(error)}\x1b[0m\r\n`,
           })
         );
       }
@@ -100,16 +109,14 @@ export function handleShellConnection(ws: WebSocket): void {
     console.log('Shell client disconnected');
 
     if (ptySessionKey) {
-      const session = ptySessionsMap.get(ptySessionKey) as any;
+      const session = ptySessionsMap.get(ptySessionKey);
       if (session) {
         console.log('PTY session kept alive, will timeout in 30 minutes:', ptySessionKey);
         session.ws = null;
 
-        session.timeout = setTimeout(() => {
+        session.timeoutId = setTimeout(() => {
           console.log('PTY session timeout, killing process:', ptySessionKey);
-          if (session.pty && session.pty.kill) {
-            session.pty.kill();
-          }
+          session.pty.kill();
           ptySessionsMap.delete(ptySessionKey!);
         }, _PTY_SESSION_TIMEOUT);
       }
@@ -333,15 +340,15 @@ function startNewSession(
       lastActivity: Date.now(),
     });
 
-    setupShellProcessHandlers(shellProcess, ptySessionKey, ptySessionsMap as any);
+    setupShellProcessHandlers(shellProcess, ptySessionKey, ptySessionsMap);
 
     return { key: ptySessionKey, process: shellProcess };
-  } catch (spawnError: any) {
-    console.error('[ERROR] Error spawning process:', spawnError);
+  } catch (spawnError: unknown) {
+    console.error('[ERROR] Error spawning process:', getErrorMessage(spawnError));
     ws.send(
       JSON.stringify({
         type: 'output',
-        data: `\r\n\x1b[31mError: ${spawnError.message}\x1b[0m\r\n`,
+        data: `\r\n\x1b[31mError: ${getErrorMessage(spawnError)}\x1b[0m\r\n`,
       })
     );
     return null;

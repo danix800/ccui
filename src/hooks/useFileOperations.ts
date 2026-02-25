@@ -102,9 +102,9 @@ interface FlatFile {
   relativePath: string;
 }
 
-interface Project {
-  name: string;
-}
+import type { ProjectViewModel } from '@shared/models';
+
+type Project = Pick<ProjectViewModel, 'name'>;
 
 /**
  * Hook to manage project file operations

@@ -1,6 +1,6 @@
 // Utility functions for Sidebar component
 
-import type { Project, Session } from '../types/components';
+import type { ProjectViewModel as Project, SessionListItem as Session } from '@shared/models';
 
 // AI Master project path marker
 export const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
@@ -12,13 +12,10 @@ export interface SidebarProject {
   name: string;
   displayName?: string;
   path?: string;
-  projectPath?: string;
-  fullPath?: string;
   isVirtual?: boolean;
-  sessions?: any[];
-  cursorSessions?: any[];
-  codexSessions?: any[];
-  [key: string]: any;
+  sessions?: unknown[];
+  cursorSessions?: unknown[];
+  codexSessions?: unknown[];
 }
 
 /**
@@ -31,18 +28,17 @@ export interface SidebarSession {
   lastActivity?: string;
   createdAt?: string;
   __provider?: 'claude' | 'cursor' | 'codex';
-  [key: string]: any;
 }
 
 /**
  * Translation function type
  */
-export type TFunction = (key: string, params?: Record<string, any>) => string;
+export type TFunction = (key: string, params?: Record<string, string | number>) => string;
 
 // Check if a project is an AI Master project
 export const isAIMasterProject = (project: SidebarProject): boolean => {
   // Check by path
-  const path = project.path || project.projectPath || project.fullPath || '';
+  const path = project.path || '';
   if (path.includes(AI_MASTER_PATH_MARKER)) return true;
   // Check by virtual flag and name
   if (project.isVirtual && project.displayName === 'AI Master') return true;
@@ -87,33 +83,21 @@ export const getAllSessions = (
   project: Project,
   additionalSessions: Record<string, Session[]>
 ): Session[] => {
-  // Combine Claude, Cursor, and Codex sessions; Sidebar will display icon per row
-  // Deduplicate Claude sessions by id (additionalSessions may overlap with project.sessions)
   const initialSessions = project.sessions || [];
   const additionalSessionsList = additionalSessions[project.name] || [];
-  const seenIds = new Set(initialSessions.map((s) => s.id));
-  const uniqueAdditional = additionalSessionsList.filter((s) => !seenIds.has(s.id));
-  const claudeSessions = [...initialSessions, ...uniqueAdditional].map((s) => ({
-    ...s,
-    __provider: 'claude' as const,
-  }));
 
-  const cursorSessions = (project.cursorSessions || []).map((s) => ({
-    ...s,
-    __provider: 'cursor' as const,
-  }));
-  const codexSessions = (project.codexSessions || []).map((s) => ({
-    ...s,
-    __provider: 'codex' as const,
-  }));
-  // Sort by most recent activity/date
-  const normalizeDate = (s: SidebarSession): Date => {
-    if (s.__provider === 'cursor') return new Date(s.createdAt || 0);
-    if (s.__provider === 'codex') return new Date(s.createdAt || s.lastActivity || 0);
-    return new Date(s.lastActivity || 0);
-  };
-  return [...claudeSessions, ...cursorSessions, ...codexSessions].sort(
-    (a, b) => normalizeDate(b).getTime() - normalizeDate(a).getTime()
+  const byId = new Map<string, Session>();
+  for (const session of initialSessions) {
+    byId.set(session.id, session);
+  }
+  for (const session of additionalSessionsList) {
+    if (!byId.has(session.id)) {
+      byId.set(session.id, session);
+    }
+  }
+
+  return Array.from(byId.values()).sort(
+    (a, b) => new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime()
   );
 };
 
@@ -129,7 +113,7 @@ export const getProjectLastActivity = (
 
   // Find the most recent session activity
   const mostRecentDate = allSessions.reduce((latest, session) => {
-    const sessionDate = new Date(session.lastActivity || 0);
+    const sessionDate = new Date(session.lastActivity);
     return sessionDate > latest ? sessionDate : latest;
   }, new Date(0));
 

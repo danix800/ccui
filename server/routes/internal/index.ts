@@ -8,9 +8,11 @@ import createSessionsRouter from './sessions.js';
 
 import type { Request, Response, NextFunction, Router } from 'express';
 
-interface InternalApiDependencies {
-  [key: string]: any;
-}
+type SessionsDependencies = Parameters<typeof createSessionsRouter>[0];
+type AiMasterDependencies = Parameters<typeof createAiMasterRouter>[0];
+
+type InternalApiDependencies = Omit<SessionsDependencies, 'localhostOnly'> &
+  Omit<AiMasterDependencies, 'localhostOnly'>;
 
 // Export a factory function that creates the router with dependencies
 export default function createInternalApiRouter(dependencies: InternalApiDependencies): Router {
@@ -18,7 +20,7 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
 
   // Helper function to check if request is from localhost
   const isLocalhost = (req: Request): boolean => {
-    const ip = req.ip || (req.connection as any)?.remoteAddress;
+    const ip = req.ip || req.connection.remoteAddress;
     return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
   };
 
@@ -38,9 +40,9 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
 
   // Mount all the sub-routers
   const projectsRouter = createProjectsRouter(extendedDependencies);
-  const sessionsRouter = createSessionsRouter(extendedDependencies as any);
+  const sessionsRouter = createSessionsRouter(extendedDependencies);
   const messagesRouter = createMessagesRouter(extendedDependencies);
-  const aiMasterRouter = createAiMasterRouter(extendedDependencies as any);
+  const aiMasterRouter = createAiMasterRouter(extendedDependencies);
   const orchestrationRouter = createOrchestrationRouter(extendedDependencies);
 
   // Use the routers

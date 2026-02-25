@@ -29,8 +29,14 @@ export const repositories = {
 // Repository type for the factory function
 export type RepositoryType = 'session' | 'message' | 'masterMessages' | 'orchestration';
 
+export type RepositoryInstance =
+  | typeof sessionRepository
+  | typeof messageRepository
+  | typeof masterMessagesRepository
+  | typeof orchestrationRepository;
+
 // Repository factory function (for future use if needed)
-export function createRepository(type: RepositoryType, ..._args: any[]): any {
+export function createRepository(type: RepositoryType, ..._args: unknown[]): RepositoryInstance {
   switch (type) {
     case 'session':
       return sessionRepository;

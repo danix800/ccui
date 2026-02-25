@@ -22,11 +22,12 @@ router.get('/taskmaster-server', async (req: Request, res: Response): Promise<vo
   try {
     const result = await detectTaskMasterMCPServer();
     res.json(result);
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
     console.error('TaskMaster MCP detection error:', error);
     res.status(500).json({
       error: 'Failed to detect TaskMaster MCP server',
-      message: error.message,
+      message,
     });
   }
 });
@@ -39,11 +40,12 @@ router.get('/all-servers', async (req: Request, res: Response): Promise<void> =>
   try {
     const result = await getAllMCPServers();
     res.json(result);
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
     console.error('MCP servers detection error:', error);
     res.status(500).json({
       error: 'Failed to get MCP servers',
-      message: error.message,
+      message,
     });
   }
 });

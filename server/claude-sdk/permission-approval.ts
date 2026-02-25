@@ -17,7 +17,7 @@ export interface ApprovalDecision {
   allow?: boolean;
   cancelled?: boolean;
   message?: string;
-  updatedInput?: any;
+  updatedInput?: unknown;
   rememberEntry?: string;
 }
 
@@ -25,14 +25,14 @@ export interface FileDecision {
   behavior: 'allow' | 'deny';
   message?: string;
   reason?: string;
-  updated_input?: any;
+  updated_input?: unknown;
 }
 
 export interface FilePermissionRequest {
   request_id: string;
   session_id: string;
   tool_name: string;
-  tool_input: any;
+  tool_input: unknown;
   cwd?: string;
   timestamp: number;
   timestamp_iso: string;
@@ -143,7 +143,7 @@ async function writePendingPermission(
   requestId: string,
   sessionId: string,
   toolName: string,
-  toolInput: any,
+  toolInput: unknown,
   cwd?: string
 ): Promise<string> {
   const permissionsDir = path.join(AI_MASTER_WORKSPACE, 'permissions', 'pending');
@@ -229,7 +229,7 @@ async function waitForFileBasedApproval(
   requestId: string,
   sessionId: string,
   toolName: string,
-  toolInput: any,
+  toolInput: unknown,
   cwd?: string,
   options: WaitForApprovalOptions = {}
 ): Promise<ApprovalDecision | null> {
@@ -285,7 +285,10 @@ async function waitForFileBasedApproval(
  * used by the UI; it intentionally does not implement full glob semantics,
  * introduced to stay consistent with the UI's "Allow rule" format.
  */
-function matchesToolPermission(entry: string, toolName: string, input: any): boolean {
+function matchesToolPermission(entry: string, toolName: string, input: unknown): boolean {
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+
   if (!entry || !toolName) {
     return false;
   }
@@ -301,7 +304,7 @@ function matchesToolPermission(entry: string, toolName: string, input: any): boo
 
     if (typeof input === 'string') {
       command = input.trim();
-    } else if (input && typeof input === 'object' && typeof input.command === 'string') {
+    } else if (isRecord(input) && typeof input.command === 'string') {
       command = input.command.trim();
     }
 

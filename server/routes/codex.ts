@@ -9,13 +9,37 @@ import { getCodexSessions, getCodexSessionMessages, deleteCodexSession } from '.
 import { CodexOutputParser } from '../services/codexOutputParser.js';
 import { CodexCLIWrapper } from '../utils/codexCLIWrapper.js';
 
+import type { CodexProviderSessionMetaDto } from '../../shared/models/api/provider-sessions.js';
 import type { Request, Response } from 'express';
 
 const router = express.Router();
 
+type UnknownRecord = Record<string, unknown>;
+
+function isRecord(value: unknown): value is UnknownRecord {
+  return typeof value === 'object' && value !== null;
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  if (isRecord(error) && typeof error.message === 'string') return error.message;
+  try {
+    return JSON.stringify(error);
+  } catch {
+    return 'Unknown error';
+  }
+}
+
+function getErrorCode(error: unknown): string | undefined {
+  if (!isRecord(error)) return undefined;
+  const code = error.code;
+  return typeof code === 'string' ? code : undefined;
+}
+
 interface CodexConfig {
   model?: string;
-  mcp_servers?: Record<string, any>;
+  mcp_servers?: Record<string, unknown>;
   approval_mode?: string;
 }
 
@@ -39,7 +63,7 @@ interface McpServerConfig {
   command?: string;
   args?: string[];
   env?: Record<string, string>;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 interface McpServer {
@@ -55,11 +79,11 @@ interface McpServer {
   raw: McpServerConfig;
 }
 
-type CliResponder = (status: number, payload: any) => void;
+type CliResponder = (status: number, payload: unknown) => void;
 
 function createCliResponder(res: Response): CliResponder {
   let responded = false;
-  return (status: number, payload: any): void => {
+  return (status: number, payload: unknown): void => {
     if (responded || res.headersSent) {
       return;
     }
@@ -72,7 +96,8 @@ router.get('/config', async (req: Request, res: Response): Promise<void> => {
   try {
     const configPath = path.join(os.homedir(), '.codex', 'config.toml');
     const content = await fs.readFile(configPath, 'utf8');
-    const config: CodexConfig = TOML.parse(content);
+    const parsed = TOML.parse(content) as unknown;
+    const config: CodexConfig = isRecord(parsed) ? (parsed as unknown as CodexConfig) : {};
 
     res.json({
       success: true,
@@ -82,8 +107,8 @@ router.get('/config', async (req: Request, res: Response): Promise<void> => {
         approvalMode: config.approval_mode || 'suggest',
       },
     });
-  } catch (error: any) {
-    if (error.code === 'ENOENT') {
+  } catch (error: unknown) {
+    if (getErrorCode(error) === 'ENOENT') {
       res.json({
         success: true,
         config: {
@@ -94,7 +119,7 @@ router.get('/config', async (req: Request, res: Response): Promise<void> => {
       });
     } else {
       console.error('Error reading Codex config:', error);
-      res.status(500).json({ success: false, error: error.message });
+      res.status(500).json({ success: false, error: getErrorMessage(error) });
     }
   }
 });
@@ -119,10 +144,14 @@ router.get(
       }
 
       const sessions = await getCodexSessions(projectPath);
-      res.json({ success: true, sessions });
-    } catch (error: any) {
+      const dtoSessions: CodexProviderSessionMetaDto[] = sessions.map((session) => ({
+        ...session,
+        lastActivity: session.lastActivity.toISOString(),
+      }));
+      res.json({ success: true, sessions: dtoSessions });
+    } catch (error: unknown) {
       console.error('Error fetching Codex sessions:', error);
-      res.status(500).json({ success: false, error: error.message });
+      res.status(500).json({ success: false, error: getErrorMessage(error) });
     }
   }
 );
@@ -149,9 +178,9 @@ router.get(
       );
 
       res.json({ success: true, ...result });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error fetching Codex session messages:', error);
-      res.status(500).json({ success: false, error: error.message });
+      res.status(500).json({ success: false, error: getErrorMessage(error) });
     }
   }
 );
@@ -163,9 +192,9 @@ router.delete(
       const { sessionId } = req.params;
       await deleteCodexSession(sessionId);
       res.json({ success: true });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(`Error deleting Codex session ${req.params.sessionId}:`, error);
-      res.status(500).json({ success: false, error: error.message });
+      res.status(500).json({ success: false, error: getErrorMessage(error) });
     }
   }
 );
@@ -176,8 +205,8 @@ router.get('/mcp/cli/list', async (req: Request, res: Response): Promise<void> =
   try {
     const respond = createCliResponder(res);
     CodexCLIWrapper.listMcpServers(respond, CodexOutputParser.parseListOutput);
-  } catch (error: any) {
-    res.status(500).json({ error: 'Failed to list MCP servers', details: error.message });
+  } catch (error: unknown) {
+    res.status(500).json({ error: 'Failed to list MCP servers', details: getErrorMessage(error) });
   }
 });
 
@@ -197,8 +226,8 @@ router.post(
 
       const respond = createCliResponder(res);
       CodexCLIWrapper.addMcpServer(name, command, args, env, respond);
-    } catch (error: any) {
-      res.status(500).json({ error: 'Failed to add MCP server', details: error.message });
+    } catch (error: unknown) {
+      res.status(500).json({ error: 'Failed to add MCP server', details: getErrorMessage(error) });
     }
   }
 );
@@ -210,8 +239,10 @@ router.delete(
       const { name } = req.params;
       const respond = createCliResponder(res);
       CodexCLIWrapper.removeMcpServer(name, respond);
-    } catch (error: any) {
-      res.status(500).json({ error: 'Failed to remove MCP server', details: error.message });
+    } catch (error: unknown) {
+      res
+        .status(500)
+        .json({ error: 'Failed to remove MCP server', details: getErrorMessage(error) });
     }
   }
 );
@@ -223,8 +254,10 @@ router.get(
       const { name } = req.params;
       const respond = createCliResponder(res);
       CodexCLIWrapper.getMcpServer(name, respond, CodexOutputParser.parseGetOutput);
-    } catch (error: any) {
-      res.status(500).json({ error: 'Failed to get MCP server details', details: error.message });
+    } catch (error: unknown) {
+      res
+        .status(500)
+        .json({ error: 'Failed to get MCP server details', details: getErrorMessage(error) });
     }
   }
 );
@@ -237,7 +270,8 @@ router.get('/mcp/config/read', async (req: Request, res: Response): Promise<void
 
     try {
       const fileContent = await fs.readFile(configPath, 'utf8');
-      configData = TOML.parse(fileContent);
+      const parsed = TOML.parse(fileContent) as unknown;
+      configData = isRecord(parsed) ? (parsed as unknown as CodexConfig) : null;
     } catch (_error) {
       // Config file doesn't exist
     }
@@ -251,24 +285,40 @@ router.get('/mcp/config/read', async (req: Request, res: Response): Promise<void
 
     if (configData.mcp_servers && typeof configData.mcp_servers === 'object') {
       for (const [name, config] of Object.entries(configData.mcp_servers)) {
+        const configObj: UnknownRecord = isRecord(config) ? config : {};
+        const command = typeof configObj.command === 'string' ? configObj.command : '';
+        const args = Array.isArray(configObj.args)
+          ? configObj.args.filter((arg): arg is string => typeof arg === 'string')
+          : [];
+        const env: Record<string, string> = {};
+        if (isRecord(configObj.env)) {
+          for (const [key, value] of Object.entries(configObj.env)) {
+            if (typeof value === 'string') {
+              env[key] = value;
+            }
+          }
+        }
+
         servers.push({
           id: name,
           name: name,
           type: 'stdio',
           scope: 'user',
           config: {
-            command: config.command || '',
-            args: config.args || [],
-            env: config.env || {},
+            command,
+            args,
+            env,
           },
-          raw: config,
+          raw: configObj as unknown as McpServerConfig,
         });
       }
     }
 
     res.json({ success: true, configPath, servers });
-  } catch (error: any) {
-    res.status(500).json({ error: 'Failed to read Codex configuration', details: error.message });
+  } catch (error: unknown) {
+    res
+      .status(500)
+      .json({ error: 'Failed to read Codex configuration', details: getErrorMessage(error) });
   }
 });
 

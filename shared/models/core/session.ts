@@ -22,6 +22,14 @@ export const SessionStatusSchema = z.enum([
 export type SessionStatus = z.infer<typeof SessionStatusSchema>;
 
 // ============================================================================
+// PROVIDERS
+// ============================================================================
+
+export const SessionProviderSchema = z.enum(['claude', 'cursor', 'codex']);
+
+export type SessionProvider = z.infer<typeof SessionProviderSchema>;
+
+// ============================================================================
 // PERMISSION POLICY
 // ============================================================================
 
@@ -59,6 +67,37 @@ export const SessionSchema = SessionMetadataSchema.extend({
   id: z.string().optional(),
   name: z.string().optional(),
   projectPath: z.string().optional(),
+  app_session_id: z.string().optional(),
+  provider_session_id: z.string().optional(),
+  provider: SessionProviderSchema.optional(),
 });
 
 export type Session = z.infer<typeof SessionSchema>;
+
+// ============================================================================
+// SESSION LIST ITEM (UI VIEW MODEL)
+// ============================================================================
+
+/**
+ * Canonical UI shape for session list rows.
+ *
+ * Boundary rules:
+ * - `id` is always the CCUI `appSessionId` (format: `app-*`).
+ * - `session_id` is kept during the compatibility window and equals `id`.
+ * - `provider_session_id` is the provider's real session ID (nullable for app-only sessions).
+ */
+export const SessionListItemSchema = z
+  .object({
+    id: z.string(),
+    session_id: z.string(),
+    provider_session_id: z.string().nullable().optional(),
+    provider: SessionProviderSchema,
+    summary: z.string(),
+    lastActivity: z.string(), // ISO string
+    messageCount: z.number(),
+    projectPath: z.string(),
+    projectName: z.string(),
+  })
+  .strict();
+
+export type SessionListItem = z.infer<typeof SessionListItemSchema>;

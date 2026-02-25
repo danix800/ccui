@@ -13,7 +13,7 @@ import express from 'express';
 
 import { setApp, setServer, getApp, getServer } from './shared-state.js';
 
-import type { Express, Request, Response } from 'express';
+import type { Express, Response } from 'express';
 import type { Server as HttpServer } from 'http';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -42,14 +42,14 @@ export function createExpressApp(): ExpressAppResult {
   app.use(
     express.json({
       limit: '50mb',
-      type: ((req: Request) => {
+      type: (req) => {
         // Skip multipart/form-data requests (for file uploads like images)
         const contentType = req.headers['content-type'] || '';
         if (contentType.includes('multipart/form-data')) {
           return false;
         }
         return contentType.includes('json');
-      }) as any,
+      },
     })
   );
 

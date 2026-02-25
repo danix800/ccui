@@ -10,7 +10,7 @@ import ImportModeSelector from './ImportModeSelector';
 import ScopeSelector from './ScopeSelector';
 import TransportSpecificConfig from './TransportSpecificConfig';
 
-import type { MCPServerSettings, Project } from '../../../../shared/models';
+import type { MCPServerSettings, ProjectViewModel as Project } from '../../../../shared/models';
 
 interface McpServerFormModalProps {
   editingMcpServer?: MCPServerSettings | null;

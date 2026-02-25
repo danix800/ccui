@@ -24,10 +24,10 @@ export interface RawMessage {
     content: string | ContentBlock[];
   };
   toolName?: string;
-  toolInput?: any;
+  toolInput?: unknown;
   toolCallId?: string;
   output?: string;
-  toolUseResult?: any;
+  toolUseResult?: unknown;
   _extractedBase64Images?: Base64Image[];
 }
 
@@ -46,13 +46,13 @@ export interface ToolResult {
   content: string;
   isError?: boolean;
   timestamp?: Date;
-  toolUseResult?: any;
+  toolUseResult?: unknown;
 }
 
 export interface ToolResultDisplay {
   content: string;
   isError: boolean;
-  toolUseResult?: any;
+  toolUseResult?: unknown;
 }
 
 export interface ConvertedMessage {
@@ -78,6 +78,17 @@ export interface ConvertedMessage {
 export interface ExtractImageResult {
   displayContent: string;
   extractedImages: ImagePath[];
+}
+
+function stringifyUnknown(value: unknown): string {
+  if (typeof value === 'string') {
+    return value;
+  }
+  try {
+    return JSON.stringify(value);
+  } catch (_e) {
+    return String(value);
+  }
 }
 
 /**
@@ -132,7 +143,7 @@ export function convertSessionMessages(rawMessages: RawMessage[]): ConvertedMess
         timestamp: msg.timestamp || new Date().toISOString(),
         isToolUse: true,
         toolName: msg.toolName,
-        toolInput: msg.toolInput || '',
+        toolInput: msg.toolInput == null ? '' : stringifyUnknown(msg.toolInput),
         toolCallId: msg.toolCallId,
       });
     }
@@ -287,7 +298,7 @@ function processAssistantMessage(
           timestamp: msg.timestamp || new Date().toISOString(),
           isToolUse: true,
           toolName: part.name,
-          toolInput: JSON.stringify(part.input),
+          toolInput: stringifyUnknown(part.input),
           toolResult: toolResult
             ? {
                 content:

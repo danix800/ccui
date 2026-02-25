@@ -8,9 +8,6 @@
  * - ws-shell-handler.js: Shell/terminal WebSocket handling
  */
 
-import type { Server as HttpServer } from 'http';
-import type { WebSocketServer } from 'ws';
-
 // Re-export connection management utilities
 export {
   detectSessionStatus,
@@ -30,6 +27,9 @@ export { handleShellConnection } from './ws-shell-handler.js';
 import { handleChatConnection } from './ws-chat-handler.js';
 import { createWebSocketServer as createWebSocketServerBase } from './ws-connection-manager.js';
 import { handleShellConnection } from './ws-shell-handler.js';
+
+import type { Server as HttpServer } from 'http';
+import type { WebSocketServer } from 'ws';
 
 /**
  * Create and configure the WebSocket server with all handlers

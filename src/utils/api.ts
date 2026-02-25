@@ -47,15 +47,15 @@ export interface TaskMasterPRDRequest {
 export interface TaskMasterTemplate {
   templateId: string;
   fileName: string;
-  customizations?: Record<string, any>;
+  customizations?: Record<string, unknown>;
 }
 
 export interface TaskUpdateData {
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 export interface WorkspaceData {
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 export interface BrowseFilesystemResponse {
@@ -254,7 +254,7 @@ export const api = {
   get: (endpoint: string): Promise<Response> => authenticatedFetch(`/api${endpoint}`),
 
   // Generic POST method for any endpoint
-  post: (endpoint: string, body?: any): Promise<Response> =>
+  post: (endpoint: string, body?: unknown): Promise<Response> =>
     authenticatedFetch(`/api${endpoint}`, {
       method: 'POST',
       body: body ? JSON.stringify(body) : undefined,

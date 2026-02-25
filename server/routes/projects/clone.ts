@@ -5,12 +5,35 @@ import * as path from 'path';
 import * as express from 'express';
 
 import { addProjectManually } from '../../projects.js';
+import projectService from '../../services/project-service.js';
 
 import { validateWorkspacePath, getGithubTokenById, sanitizeGitError } from './utils.js';
 
+import type { ProjectListItem } from '../../../shared/models/index.js';
 import type { Request, Response, RequestHandler } from 'express';
 
 const router: express.Router = express.Router();
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  if (isRecord(error) && typeof error.message === 'string') return error.message;
+  try {
+    return JSON.stringify(error);
+  } catch {
+    return String(error);
+  }
+}
+
+function getErrorCode(error: unknown): string | undefined {
+  if (!isRecord(error)) return undefined;
+  const code = error.code;
+  return typeof code === 'string' ? code : undefined;
+}
 
 // Helper type to access user from request (set by auth middleware)
 type UserInfo = {
@@ -30,7 +53,18 @@ interface CloneQueryParams {
 interface SSEEvent {
   type: 'progress' | 'complete' | 'error';
   message?: string;
-  project?: any;
+  project?: unknown;
+}
+
+async function resolveCreatedProject(
+  projectName: string | undefined,
+  projectPath: string | undefined
+): Promise<ProjectListItem | null> {
+  const projects = await projectService.listProjects({ refresh: true });
+  const byName = projectName ? projects.find((p) => p.name === projectName) : undefined;
+  if (byName) return byName;
+  const byPath = projectPath ? projects.find((p) => p.path === projectPath) : undefined;
+  return byPath ?? null;
 }
 
 /**
@@ -147,10 +181,25 @@ router.get('/clone-progress', (async (req: Request, res: Response) => {
       if (code === 0) {
         try {
           const project = await addProjectManually(clonePath);
-          sendEvent('complete', { project, message: 'Repository cloned successfully' });
-        } catch (error: any) {
+          const strictProject =
+            (await resolveCreatedProject(project.name, project.path)) ??
+            ({
+              id: project.name,
+              name: project.name,
+              displayName: project.displayName,
+              path: project.path,
+              type: 'workspace',
+              created_at: new Date().toISOString(),
+              sessions: [],
+              sessionMeta: { hasMore: false, totalCount: 0 },
+            } satisfies ProjectListItem);
+          sendEvent('complete', {
+            project: strictProject,
+            message: 'Repository cloned successfully',
+          });
+        } catch (error: unknown) {
           sendEvent('error', {
-            message: `Clone succeeded but failed to add project: ${error.message}`,
+            message: `Clone succeeded but failed to add project: ${getErrorMessage(error)}`,
           });
         }
       } else {
@@ -170,10 +219,10 @@ router.get('/clone-progress', (async (req: Request, res: Response) => {
         }
         try {
           await fs.rm(clonePath, { recursive: true, force: true });
-        } catch (cleanupError: any) {
+        } catch (cleanupError: unknown) {
           console.error(
             'Failed to clean up after clone failure:',
-            sanitizeGitError(cleanupError.message, githubToken)
+            sanitizeGitError(getErrorMessage(cleanupError), githubToken)
           );
         }
         sendEvent('error', { message: errorMessage });
@@ -181,11 +230,11 @@ router.get('/clone-progress', (async (req: Request, res: Response) => {
       res.end();
     });
 
-    gitProcess.on('error', (error: any) => {
-      if (error.code === 'ENOENT') {
+    gitProcess.on('error', (error: unknown) => {
+      if (getErrorCode(error) === 'ENOENT') {
         sendEvent('error', { message: 'Git is not installed or not in PATH' });
       } else {
-        sendEvent('error', { message: error.message });
+        sendEvent('error', { message: getErrorMessage(error) });
       }
       res.end();
     });
@@ -193,8 +242,8 @@ router.get('/clone-progress', (async (req: Request, res: Response) => {
     req.on('close', () => {
       gitProcess.kill();
     });
-  } catch (error: any) {
-    sendEvent('error', { message: error.message });
+  } catch (error: unknown) {
+    sendEvent('error', { message: getErrorMessage(error) });
     res.end();
   }
 }) as RequestHandler);

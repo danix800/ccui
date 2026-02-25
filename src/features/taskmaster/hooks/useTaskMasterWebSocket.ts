@@ -4,16 +4,8 @@
  */
 import { useEffect } from 'react';
 
-interface Message {
-  type: string;
-  projectName?: string;
-  [key: string]: any;
-}
-
-interface Project {
-  name: string;
-  [key: string]: any;
-}
+import type { Project } from '../../../types/components';
+import type { WsEvent } from '@shared/models';
 
 interface Actions {
   refreshProjects: () => void;
@@ -22,7 +14,7 @@ interface Actions {
 }
 
 export const useTaskMasterWebSocket = (
-  messages: Message[],
+  messages: WsEvent[],
   actions: Actions,
   currentProject: Project | null
 ): void => {
@@ -35,14 +27,12 @@ export const useTaskMasterWebSocket = (
     switch (latestMessage.type) {
       case 'taskmaster-project-updated':
         // Refresh projects when TaskMaster state changes
-        if (latestMessage.projectName) {
-          refreshProjects();
-        }
+        refreshProjects();
         break;
 
       case 'taskmaster-tasks-updated':
         // Refresh tasks for the current project
-        if (latestMessage.projectName === currentProject?.name) {
+        if ('projectName' in latestMessage && latestMessage.projectName === currentProject?.name) {
           refreshTasks();
         }
         break;

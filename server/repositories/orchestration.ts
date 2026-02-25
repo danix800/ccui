@@ -19,7 +19,7 @@ export interface OrchestrationTask {
   depends_on?: string[];
   assigned_project_path?: string;
   session_id?: string;
-  result?: any;
+  result?: unknown;
   error?: string;
   created_at?: string;
   updated_at?: string;
@@ -48,7 +48,7 @@ export interface OrchestrationCreateData {
 export interface TaskUpdateData {
   status: TaskStatus;
   sessionId?: string;
-  result?: any;
+  result?: unknown;
   error?: string;
 }
 
@@ -144,7 +144,7 @@ class OrchestrationRepository extends BaseRepository<OrchestrationTask, string> 
         throw new Error('status is required for task updates');
       }
 
-      const options: any = {};
+      const options: Record<string, unknown> = {};
       if (sessionId) options.sessionId = sessionId;
       if (result) options.result = result;
       if (error) options.error = error;

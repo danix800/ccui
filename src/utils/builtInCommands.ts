@@ -17,7 +17,7 @@ export interface ChatMessage {
  */
 export interface CommandResult {
   action: string;
-  data?: any;
+  data?: unknown;
 }
 
 /**
@@ -25,7 +25,7 @@ export interface CommandResult {
  */
 export interface CommandHandlers {
   setChatMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
-  setSessionMessages: React.Dispatch<React.SetStateAction<any[]>>;
+  setSessionMessages: React.Dispatch<React.SetStateAction<unknown[]>>;
   onFileOpen?: (path: string) => void;
   onShowSettings?: () => void;
 }
@@ -100,6 +100,98 @@ export function handleBuiltInCommand(result: CommandResult, handlers: CommandHan
   const { action, data } = result;
   const { setChatMessages, setSessionMessages, onFileOpen, onShowSettings } = handlers;
 
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null;
+
+  const isStringArray = (value: unknown): value is string[] =>
+    Array.isArray(value) && value.every((item) => typeof item === 'string');
+
+  const parseModelInfoData = (value: unknown): ModelInfoData | null => {
+    if (!isRecord(value)) return null;
+    const current = value['current'];
+    const available = value['available'];
+    if (!isRecord(current) || typeof current['model'] !== 'string') return null;
+    if (!isRecord(available)) return null;
+    const claude = available['claude'];
+    const cursor = available['cursor'];
+    if (!isStringArray(claude) || !isStringArray(cursor)) return null;
+    return { current: { model: current['model'] }, available: { claude, cursor } };
+  };
+
+  const parseTokenUsageData = (value: unknown): TokenUsageData | null => {
+    if (!isRecord(value)) return null;
+    const tokenUsage = value['tokenUsage'];
+    const cost = value['cost'];
+    const model = value['model'];
+    if (!isRecord(tokenUsage)) return null;
+    if (typeof tokenUsage['used'] !== 'number') return null;
+    if (typeof tokenUsage['total'] !== 'number') return null;
+    if (typeof tokenUsage['percentage'] !== 'string') return null;
+    if (!isRecord(cost)) return null;
+    if (typeof cost['input'] !== 'string') return null;
+    if (typeof cost['output'] !== 'string') return null;
+    if (typeof cost['total'] !== 'string') return null;
+    if (typeof model !== 'string') return null;
+    return {
+      tokenUsage: {
+        used: tokenUsage['used'],
+        total: tokenUsage['total'],
+        percentage: tokenUsage['percentage'],
+      },
+      cost: { input: cost['input'], output: cost['output'], total: cost['total'] },
+      model,
+    };
+  };
+
+  const parseSystemStatusData = (value: unknown): SystemStatusData | null => {
+    if (!isRecord(value)) return null;
+    const version = value['version'];
+    const uptime = value['uptime'];
+    const model = value['model'];
+    const provider = value['provider'];
+    const nodeVersion = value['nodeVersion'];
+    const platform = value['platform'];
+    if (
+      typeof version !== 'string' ||
+      typeof uptime !== 'string' ||
+      typeof model !== 'string' ||
+      typeof provider !== 'string' ||
+      typeof nodeVersion !== 'string' ||
+      typeof platform !== 'string'
+    ) {
+      return null;
+    }
+    return { version, uptime, model, provider, nodeVersion, platform };
+  };
+
+  const parseMemoryFileData = (value: unknown): MemoryFileData | null => {
+    if (!isRecord(value)) return null;
+    const message = value['message'];
+    if (typeof message !== 'string') return null;
+    const error = value['error'];
+    const path = value['path'];
+    const exists = value['exists'];
+    return {
+      message,
+      ...(typeof error === 'boolean' ? { error } : {}),
+      ...(typeof path === 'string' ? { path } : {}),
+      ...(typeof exists === 'boolean' ? { exists } : {}),
+    };
+  };
+
+  const parseRewindData = (value: unknown): RewindData | null => {
+    if (!isRecord(value)) return null;
+    const message = value['message'];
+    if (typeof message !== 'string') return null;
+    const error = value['error'];
+    const steps = value['steps'];
+    return {
+      message,
+      ...(typeof error === 'boolean' ? { error } : {}),
+      ...(typeof steps === 'number' ? { steps } : {}),
+    };
+  };
+
   switch (action) {
     case 'clear':
       // Clear conversation history
@@ -107,21 +199,35 @@ export function handleBuiltInCommand(result: CommandResult, handlers: CommandHan
       setSessionMessages([]);
       break;
 
-    case 'help':
+    case 'help': {
       // Show help content
+      if (!isRecord(data)) {
+        console.warn('Invalid help command payload:', data);
+        break;
+      }
+      const content = data['content'];
+      if (typeof content !== 'string') {
+        console.warn('Invalid help command payload:', data);
+        break;
+      }
       setChatMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
-          content: data.content,
+          content,
           timestamp: Date.now(),
         },
       ]);
       break;
+    }
 
     case 'model': {
       // Show model information
-      const modelData = data as ModelInfoData;
+      const modelData = parseModelInfoData(data);
+      if (!modelData) {
+        console.warn('Invalid model command payload:', data);
+        break;
+      }
       setChatMessages((prev) => [
         ...prev,
         {
@@ -134,7 +240,11 @@ export function handleBuiltInCommand(result: CommandResult, handlers: CommandHan
     }
 
     case 'cost': {
-      const costData = data as TokenUsageData;
+      const costData = parseTokenUsageData(data);
+      if (!costData) {
+        console.warn('Invalid cost command payload:', data);
+        break;
+      }
       const costMessage = `**Token Usage**: ${costData.tokenUsage.used.toLocaleString()} / ${costData.tokenUsage.total.toLocaleString()} (${costData.tokenUsage.percentage}%)\n\n**Estimated Cost**:\n- Input: $${costData.cost.input}\n- Output: $${costData.cost.output}\n- **Total**: $${costData.cost.total}\n\n**Model**: ${costData.model}`;
       setChatMessages((prev) => [
         ...prev,
@@ -148,7 +258,11 @@ export function handleBuiltInCommand(result: CommandResult, handlers: CommandHan
     }
 
     case 'status': {
-      const statusData = data as SystemStatusData;
+      const statusData = parseSystemStatusData(data);
+      if (!statusData) {
+        console.warn('Invalid status command payload:', data);
+        break;
+      }
       const statusMessage = `**System Status**\n\n- Version: ${statusData.version}\n- Uptime: ${statusData.uptime}\n- Model: ${statusData.model}\n- Provider: ${statusData.provider}\n- Node.js: ${statusData.nodeVersion}\n- Platform: ${statusData.platform}`;
       setChatMessages((prev) => [
         ...prev,
@@ -163,7 +277,11 @@ export function handleBuiltInCommand(result: CommandResult, handlers: CommandHan
 
     case 'memory': {
       // Show memory file info
-      const memoryData = data as MemoryFileData;
+      const memoryData = parseMemoryFileData(data);
+      if (!memoryData) {
+        console.warn('Invalid memory command payload:', data);
+        break;
+      }
       if (memoryData.error) {
         setChatMessages((prev) => [
           ...prev,
@@ -199,7 +317,11 @@ export function handleBuiltInCommand(result: CommandResult, handlers: CommandHan
 
     case 'rewind': {
       // Rewind conversation
-      const rewindData = data as RewindData;
+      const rewindData = parseRewindData(data);
+      if (!rewindData) {
+        console.warn('Invalid rewind command payload:', data);
+        break;
+      }
       if (rewindData.error) {
         setChatMessages((prev) => [
           ...prev,

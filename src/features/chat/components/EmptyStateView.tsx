@@ -8,10 +8,10 @@ import CursorLogo from '../../../components/CursorLogo';
 import NextTaskBanner from '../../taskmaster/components/NextTaskBanner';
 import { useTasksSettings } from '../../taskmaster/contexts/TasksSettingsContext';
 
-import type { Session } from '../../../../shared/models';
+import type { SessionListItem } from '../../../../shared/models';
 
 interface EmptyStateViewProps {
-  selectedSession: Session | null;
+  selectedSession: SessionListItem | null;
   currentSessionId: string | null;
   provider: string | null;
   setProvider: (provider: string) => void;

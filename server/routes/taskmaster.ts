@@ -14,24 +14,27 @@ import { extractProjectDirectory, getProjects } from '../projects.js';
 import { detectTaskMasterMCPServer } from '../utils/mcp-detector.js';
 
 import { checkTaskMasterInstallation, detectTaskMasterFolder } from './taskmaster/detection.js';
-
 // Import sub-routers
 import taskRoutes from './taskmaster/index.js';
 import prdRoutes from './taskmaster/prd-routes.js';
 import templateRoutes from './taskmaster/template-routes.js';
 
+import type { TaskMasterDetection } from './taskmaster/detection.js';
+import type { DiscoveredProject } from '../projects/index.js';
 import type { Request, Response, NextFunction } from 'express';
 
 const router = express.Router();
 
-interface InitializeRequestBody {
-  rules?: string[];
+type TaskMasterMCPDetection = Awaited<ReturnType<typeof detectTaskMasterMCPServer>>;
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  return 'Unknown error';
 }
 
-interface Project {
-  name: string;
-  displayName?: string;
-  fullPath?: string;
+interface InitializeRequestBody {
+  rules?: string[];
 }
 
 interface DetectionResult {
@@ -39,8 +42,8 @@ interface DetectionResult {
   displayName?: string;
   projectPath: string;
   status: string;
-  taskmaster?: any;
-  mcp?: any;
+  taskmaster?: TaskMasterDetection;
+  mcp?: TaskMasterMCPDetection;
   error?: string;
 }
 
@@ -63,18 +66,18 @@ router.get('/installation-status', async (req: Request, res: Response): Promise<
       mcpServer: mcpStatus,
       isReady: installationStatus.isInstalled && mcpStatus.hasMCPServer,
     });
-  } catch (error: any) {
-    console.error('Error checking TaskMaster installation:', error);
+  } catch (error: unknown) {
+    console.error('Error checking TaskMaster installation:', getErrorMessage(error));
     res.status(500).json({
       success: false,
       error: 'Failed to check TaskMaster installation status',
       installation: {
         isInstalled: false,
-        reason: `Server error: ${error.message}`,
+        reason: `Server error: ${getErrorMessage(error)}`,
       },
       mcpServer: {
         hasMCPServer: false,
-        reason: `Server error: ${error.message}`,
+        reason: `Server error: ${getErrorMessage(error)}`,
       },
       isReady: false,
     });
@@ -95,12 +98,12 @@ router.get(
       let projectPath: string;
       try {
         projectPath = await extractProjectDirectory(projectName);
-      } catch (error: any) {
-        console.error('Error extracting project directory:', error);
+      } catch (error: unknown) {
+        console.error('Error extracting project directory:', getErrorMessage(error));
         res.status(404).json({
           error: 'Project path not found',
           projectName,
-          message: error.message,
+          message: getErrorMessage(error),
         });
         return;
       }
@@ -109,12 +112,12 @@ router.get(
       try {
         const fs = await import('fs');
         await fs.promises.access(projectPath, fs.constants.R_OK);
-      } catch (error: any) {
+      } catch (error: unknown) {
         res.status(404).json({
           error: 'Project path not accessible',
           projectPath,
           projectName,
-          message: error.message,
+          message: getErrorMessage(error),
         });
         return;
       }
@@ -147,11 +150,11 @@ router.get(
       };
 
       res.json(responseData);
-    } catch (error: any) {
-      console.error('TaskMaster detection error:', error);
+    } catch (error: unknown) {
+      console.error('TaskMaster detection error:', getErrorMessage(error));
       res.status(500).json({
         error: 'Failed to detect TaskMaster configuration',
-        message: error.message,
+        message: getErrorMessage(error),
       });
     }
   }
@@ -164,7 +167,7 @@ router.get(
  */
 router.get('/detect-all', async (req: Request, res: Response): Promise<void> => {
   try {
-    const projects: Project[] = await getProjects();
+    const projects: DiscoveredProject[] = await getProjects();
 
     // Run detection for all projects in parallel
     const detectionPromises = projects.map(async (project): Promise<DetectionResult> => {
@@ -176,8 +179,8 @@ router.get('/detect-all', async (req: Request, res: Response): Promise<void> => 
         } else {
           try {
             projectPath = await extractProjectDirectory(project.name);
-          } catch (error: any) {
-            throw new Error(`Failed to extract project directory: ${error.message}`);
+          } catch (error: unknown) {
+            throw new Error(`Failed to extract project directory: ${getErrorMessage(error)}`);
           }
         }
 
@@ -206,13 +209,13 @@ router.get('/detect-all', async (req: Request, res: Response): Promise<void> => 
           taskmaster: taskMasterResult,
           mcp: mcpResult,
         };
-      } catch (error: any) {
+      } catch (error: unknown) {
         return {
           projectName: project.name,
           displayName: project.displayName,
           projectPath: '',
           status: 'error',
-          error: error.message,
+          error: getErrorMessage(error),
         };
       }
     });
@@ -231,11 +234,11 @@ router.get('/detect-all', async (req: Request, res: Response): Promise<void> => 
       },
       timestamp: new Date().toISOString(),
     });
-  } catch (error: any) {
-    console.error('Bulk TaskMaster detection error:', error);
+  } catch (error: unknown) {
+    console.error('Bulk TaskMaster detection error:', getErrorMessage(error));
     res.status(500).json({
       error: 'Failed to detect TaskMaster configuration for projects',
-      message: error.message,
+      message: getErrorMessage(error),
     });
   }
 });
@@ -261,11 +264,11 @@ router.post(
         projectName,
         rules,
       });
-    } catch (error: any) {
-      console.error('TaskMaster initialization error:', error);
+    } catch (error: unknown) {
+      console.error('TaskMaster initialization error:', getErrorMessage(error));
       res.status(500).json({
         error: 'Failed to initialize TaskMaster',
-        message: error.message,
+        message: getErrorMessage(error),
       });
     }
   }

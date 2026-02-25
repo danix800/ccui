@@ -9,6 +9,12 @@ const __dirname = path.dirname(__filename);
 
 // Read port from server state file
 function getTestPort(): number {
+  if (process.env.TEST_PORT) {
+    const port = Number(process.env.TEST_PORT);
+    if (Number.isFinite(port) && port > 0) {
+      return port;
+    }
+  }
   const stateFile = path.join(__dirname, '..', '..', '.test-server-state.json');
   try {
     const stateData = fs.readFileSync(stateFile, 'utf8');

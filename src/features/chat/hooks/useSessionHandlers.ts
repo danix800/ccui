@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import type { ProjectViewModel, Session } from '@shared/models';
+import type { ProjectViewModel, SessionListItem as Session } from '@shared/models';
 
 // Alias for backward compatibility - components expect 'id' field
 type Project = ProjectViewModel;

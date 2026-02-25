@@ -21,7 +21,7 @@ import {
 import { BaseProvider } from '../base-provider.js';
 
 import type {
-  Session,
+  ProviderSession,
   SessionStatus,
   ProviderCapabilities,
   CreateSessionOptions,
@@ -34,6 +34,16 @@ import type {
   MessagesResponse,
   ResumeSessionOptions,
 } from '../base-provider.js';
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  return 'Unknown error';
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 /**
  * Codex session data from JSONL parser
@@ -66,7 +76,7 @@ interface CodexSessionsResponse {
  * Codex provider implementation
  */
 class CodexProvider extends BaseProvider {
-  constructor(config: Record<string, any> = {}) {
+  constructor(config: Record<string, unknown> = {}) {
     super(config);
     this.name = 'codex';
   }
@@ -109,7 +119,7 @@ class CodexProvider extends BaseProvider {
   async getSession(
     sessionId: string,
     _options: SessionOperationOptions = {}
-  ): Promise<Session | null> {
+  ): Promise<ProviderSession | null> {
     try {
       const codexSessionsDir = path.join(os.homedir(), '.codex', 'sessions');
 
@@ -159,8 +169,8 @@ class CodexProvider extends BaseProvider {
           git: sessionData.git,
         },
       };
-    } catch (error: any) {
-      console.error(`CodexProvider.getSession error for ${sessionId}:`, error);
+    } catch (error: unknown) {
+      console.error(`CodexProvider.getSession error for ${sessionId}:`, getErrorMessage(error));
       return null;
     }
   }
@@ -171,7 +181,10 @@ class CodexProvider extends BaseProvider {
    * @param options - Query options
    * @returns Array of sessions
    */
-  async listSessions(projectPath: string, options: SessionQueryOptions = {}): Promise<Session[]> {
+  async listSessions(
+    projectPath: string,
+    options: SessionQueryOptions = {}
+  ): Promise<ProviderSession[]> {
     try {
       const { limit = 5, offset = 0 } = options;
 
@@ -204,8 +217,8 @@ class CodexProvider extends BaseProvider {
           provider: 'codex',
         },
       }));
-    } catch (error: any) {
-      console.error(`CodexProvider.listSessions error for ${projectPath}:`, error);
+    } catch (error: unknown) {
+      console.error(`CodexProvider.listSessions error for ${projectPath}:`, getErrorMessage(error));
       return [];
     }
   }
@@ -221,8 +234,8 @@ class CodexProvider extends BaseProvider {
     try {
       await deleteCodexSession(sessionId);
       return true;
-    } catch (error: any) {
-      console.error(`CodexProvider.deleteSession error for ${sessionId}:`, error);
+    } catch (error: unknown) {
+      console.error(`CodexProvider.deleteSession error for ${sessionId}:`, getErrorMessage(error));
       throw error;
     }
   }
@@ -256,22 +269,21 @@ class CodexProvider extends BaseProvider {
       const { limit, offset = 0 } = options;
 
       // Use existing getCodexSessionMessages function
-      const result = (await getCodexSessionMessages(sessionId, limit || undefined, offset)) as {
-        messages?: unknown[];
-        total?: number;
-        hasMore?: boolean;
-        tokenUsage?: unknown;
-      };
+      const result: unknown = await getCodexSessionMessages(sessionId, limit ?? undefined, offset);
+      const record = isRecord(result) ? result : {};
+      const messages = Array.isArray(record.messages) ? record.messages : [];
+      const total = typeof record.total === 'number' ? record.total : 0;
+      const hasMore = typeof record.hasMore === 'boolean' ? record.hasMore : false;
 
       // Return in provider format (getCodexSessionMessages already returns correct format)
       return {
-        messages: (result.messages || []) as unknown as MessagesResponse['messages'],
-        total: (result as { total?: number }).total || 0,
-        hasMore: (result as { hasMore?: boolean }).hasMore || false,
-        tokenUsage: result.tokenUsage || undefined,
+        messages: messages as unknown as MessagesResponse['messages'],
+        total,
+        hasMore,
+        tokenUsage: record.tokenUsage,
       } as MessagesResponse;
-    } catch (error: any) {
-      console.error(`CodexProvider.getMessages error for ${sessionId}:`, error);
+    } catch (error: unknown) {
+      console.error(`CodexProvider.getMessages error for ${sessionId}:`, getErrorMessage(error));
       return { messages: [], total: 0, hasMore: false };
     }
   }
@@ -321,7 +333,10 @@ class CodexProvider extends BaseProvider {
    * @param options - Resume options
    * @throws Always throws - sessions cannot be resumed
    */
-  async resumeSession(_sessionId: string, _options: ResumeSessionOptions = {}): Promise<Session> {
+  async resumeSession(
+    _sessionId: string,
+    _options: ResumeSessionOptions = {}
+  ): Promise<ProviderSession> {
     throw new Error('Codex sessions cannot be resumed - they are static JSONL files');
   }
 }

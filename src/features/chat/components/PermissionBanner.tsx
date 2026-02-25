@@ -1,7 +1,7 @@
 import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { Session } from '../../../../shared/models';
+import type { SessionListItem } from '../../../../shared/models';
 
 /** Provider type */
 type Provider = 'claude' | 'cursor' | 'codex';
@@ -25,7 +25,7 @@ interface PermissionBannerProps {
   pendingPermissionRequests?: PermissionRequest[];
   pendingViewSessionRef?: React.RefObject<{ sessionId?: string | null }>;
   provider?: Provider;
-  selectedSession?: Session | null;
+  selectedSession?: SessionListItem | null;
 }
 
 // Helper to parse JSON safely

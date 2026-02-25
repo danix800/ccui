@@ -15,6 +15,7 @@ interface ChatMessage {
   content: string;
   images?: Array<{ url: string; filename: string }>;
   timestamp: Date;
+  clientMessageId?: string;
 }
 
 interface ToolsSettings {
@@ -48,7 +49,8 @@ interface UseMessageSubmitParams {
   thinkingMode: string;
   setChatMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
   scrollToBottom: () => void;
-  onSessionActive?: (sessionId: string) => void;
+  onSessionActive?: (sessionId: string, context?: { projectName?: string; session?: any }) => void;
+  onNavigateToSession?: (sessionId: string) => void;
   sendMessage: (options: SendMessageOptions) => void;
   cursorModel: string;
   codexModel: string;
@@ -87,6 +89,7 @@ export function useMessageSubmit({
   setChatMessages,
   scrollToBottom,
   onSessionActive,
+  onNavigateToSession,
   sendMessage,
   cursorModel,
   codexModel,
@@ -168,18 +171,63 @@ export function useMessageSubmit({
       setIsLoading(true);
       setTimeout(() => scrollToBottom(), 100);
 
-      const effectiveSessionId =
+      const isAppSessionId = (value?: string | null) =>
+        typeof value === 'string' && value.startsWith('app-');
+      const createAppSessionId = () => {
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+          return `app-${crypto.randomUUID()}`;
+        }
+        return `app-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      };
+      const createClientMessageId = () => {
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+          return crypto.randomUUID();
+        }
+        return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      };
+
+      const existingSessionId =
         currentSessionId ||
         selectedSession?.id ||
         sessionStorage.getItem('cursorSessionId') ||
         undefined;
 
-      const sessionToActivate = effectiveSessionId || `new-session-${Date.now()}`;
-      if (!effectiveSessionId && !selectedSession?.id) {
-        pendingViewSessionRef.current = { sessionId: null, startedAt: Date.now() };
+      const providerSessionId =
+        (selectedSession as any)?.provider_session_id ||
+        (selectedSession as any)?.providerSessionId ||
+        (existingSessionId && !isAppSessionId(existingSessionId) ? existingSessionId : undefined) ||
+        (existingSessionId
+          ? sessionStorage.getItem(`providerSessionId:${existingSessionId}`)
+          : null) ||
+        undefined;
+
+      const appSessionId = existingSessionId || createAppSessionId();
+      const isNewAppSession = !existingSessionId;
+      const clientMessageId = createClientMessageId();
+
+      userMessage.clientMessageId = clientMessageId;
+
+      if (isNewAppSession && !selectedSession?.id) {
+        pendingViewSessionRef.current = { sessionId: appSessionId, startedAt: Date.now() };
+        sessionStorage.setItem('pendingAppSessionId', appSessionId);
       }
       if (onSessionActive) {
-        onSessionActive(sessionToActivate);
+        onSessionActive(appSessionId, {
+          projectName: selectedProject?.name,
+          session: {
+            id: appSessionId,
+            session_id: appSessionId,
+            summary: input?.slice(0, 120) || 'New Session',
+            lastActivity: new Date().toISOString(),
+            messageCount: 1,
+            provider_session_id: providerSessionId,
+            provider,
+          },
+        });
+      }
+
+      if (isNewAppSession && onNavigateToSession) {
+        onNavigateToSession(appSessionId);
       }
 
       const getToolsSettings = (): ToolsSettings => {
@@ -210,29 +258,33 @@ export function useMessageSubmit({
         sendMessage({
           type: 'cursor-command',
           command: messageContent,
-          sessionId: effectiveSessionId,
+          sessionId: providerSessionId,
           options: {
-            cwd: selectedProject.fullPath || selectedProject.path,
-            projectPath: selectedProject.fullPath || selectedProject.path,
-            sessionId: effectiveSessionId,
-            resume: !!effectiveSessionId,
+            cwd: selectedProject.path,
+            projectPath: selectedProject.path,
+            sessionId: providerSessionId,
+            resume: !!providerSessionId,
             model: cursorModel,
             skipPermissions: toolsSettings?.skipPermissions || false,
             toolsSettings: toolsSettings,
+            appSessionId: appSessionId,
+            clientMessageId: clientMessageId,
           },
         });
       } else if (provider === 'codex') {
         sendMessage({
           type: 'codex-command',
           command: messageContent,
-          sessionId: effectiveSessionId,
+          sessionId: providerSessionId,
           options: {
-            cwd: selectedProject.fullPath || selectedProject.path,
-            projectPath: selectedProject.fullPath || selectedProject.path,
-            sessionId: effectiveSessionId,
-            resume: !!effectiveSessionId,
+            cwd: selectedProject.path,
+            projectPath: selectedProject.path,
+            sessionId: providerSessionId,
+            resume: !!providerSessionId,
             model: codexModel,
             permissionMode: permissionMode === 'plan' ? 'default' : permissionMode,
+            appSessionId: appSessionId,
+            clientMessageId: clientMessageId,
           },
         });
       } else {
@@ -241,13 +293,15 @@ export function useMessageSubmit({
           command: messageContent,
           options: {
             projectPath: selectedProject.path,
-            cwd: selectedProject.fullPath,
-            sessionId: effectiveSessionId,
-            resume: !!effectiveSessionId,
+            cwd: selectedProject.path,
+            sessionId: providerSessionId,
+            resume: !!providerSessionId,
             toolsSettings: toolsSettings,
             permissionMode: permissionMode,
             model: claudeModel,
             images: uploadedImages,
+            appSessionId: appSessionId,
+            clientMessageId: clientMessageId,
           },
         });
       }
@@ -288,6 +342,7 @@ export function useMessageSubmit({
       clearImages,
       setFileMentions,
       textareaRef,
+      onNavigateToSession,
     ]
   );
 

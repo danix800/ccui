@@ -18,6 +18,10 @@ interface FileTreeItem {
   children?: FileTreeItem[];
 }
 
+function isErrnoException(error: unknown): error is NodeJS.ErrnoException {
+  return typeof error === 'object' && error !== null && 'code' in error;
+}
+
 /**
  * Helper function to convert permissions to rwx format
  */
@@ -97,9 +101,10 @@ export async function getFileTree(
 
       items.push(item);
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     // Only log non-permission errors to avoid spam
-    if (error.code !== 'EACCES' && error.code !== 'EPERM') {
+    const code = isErrnoException(error) ? error.code : undefined;
+    if (code !== 'EACCES' && code !== 'EPERM') {
       console.error('Error reading directory:', error);
     }
   }

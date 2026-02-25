@@ -28,7 +28,7 @@ export interface MessageCreateData {
     id: string;
     role: string;
     content: string;
-    [key: string]: any;
+    [key: string]: unknown;
   };
 }
 
@@ -56,7 +56,6 @@ export interface IndexStats {
   totalProjects?: number;
   indexingStatus?: Array<{ status: string; count: number }>;
   indexSize?: number;
-  [key: string]: any;
 }
 
 /**
@@ -203,9 +202,13 @@ class MessageRepository extends BaseRepository<MessageIndexEntry, string> {
    * @param messages - Array of messages to index
    * @returns Number of messages indexed
    */
-  async indexBatch(sessionId: string, projectPath: string, messages: any[]): Promise<number> {
+  async indexBatch(sessionId: string, projectPath: string, messages: unknown[]): Promise<number> {
     try {
-      return messageIndexDb.indexMessages(sessionId, projectPath, messages);
+      return messageIndexDb.indexMessages(
+        sessionId,
+        projectPath,
+        messages as unknown as Parameters<typeof messageIndexDb.indexMessages>[2]
+      );
     } catch (error) {
       throw new Error(`Failed to index batch: ${(error as Error).message}`);
     }
@@ -263,7 +266,7 @@ class MessageRepository extends BaseRepository<MessageIndexEntry, string> {
     projectPath: string,
     sessionId: string,
     status: string,
-    options: Record<string, any> = {}
+    options: Record<string, unknown> = {}
   ): Promise<boolean> {
     try {
       return messageIndexDb.updateIndexStatus(projectPath, sessionId, status, options);
@@ -278,7 +281,7 @@ class MessageRepository extends BaseRepository<MessageIndexEntry, string> {
    * @param sessionId - The session ID
    * @returns Index status or null
    */
-  async getIndexStatus(projectPath: string, sessionId: string): Promise<any | null> {
+  async getIndexStatus(projectPath: string, sessionId: string): Promise<unknown | null> {
     try {
       return messageIndexDb.getIndexStatus(projectPath, sessionId);
     } catch (error) {

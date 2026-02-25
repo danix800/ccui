@@ -41,9 +41,9 @@ interface Logger {
 }
 
 interface OriginalConsole {
-  log: (...args: any[]) => void;
-  error: (...args: any[]) => void;
-  warn: (...args: any[]) => void;
+  log: (...args: unknown[]) => void;
+  error: (...args: unknown[]) => void;
+  warn: (...args: unknown[]) => void;
 }
 
 const colors: Colors = {
@@ -76,7 +76,10 @@ const originalWarn = console.warn;
  * @param message - The log message
  * @param logFn - The original console method to use
  */
-function logWithTimestamp(message: string, logFn: (...args: any[]) => void = originalLog): void {
+function logWithTimestamp(
+  message: string,
+  logFn: (...args: unknown[]) => void = originalLog
+): void {
   const timestamp = getTimestamp();
   logFn(`${timestamp} ${message}`);
 }
@@ -128,17 +131,17 @@ const logger: Logger = {
  * Backward compatibility: Monkey patch console methods to add timestamps
  * This ensures existing console.log/error/warn calls automatically get timestamps
  */
-console.log = function (...args: any[]): void {
+console.log = function (...args: unknown[]): void {
   const timestamp = getTimestamp();
   originalLog(timestamp, ...args);
 };
 
-console.error = function (...args: any[]): void {
+console.error = function (...args: unknown[]): void {
   const timestamp = getTimestamp();
   originalError(timestamp, ...args);
 };
 
-console.warn = function (...args: any[]): void {
+console.warn = function (...args: unknown[]): void {
   const timestamp = getTimestamp();
   originalWarn(timestamp, ...args);
 };

@@ -17,7 +17,7 @@ interface SessionMessage {
   content: string | Array<{ type: string; text?: string }>;
 }
 
-interface SessionEntry {
+interface ClaudeProviderSessionEntry {
   sessionId?: string;
   uuid?: string;
   parentUuid?: string | null;
@@ -30,7 +30,7 @@ interface SessionEntry {
   isApiErrorMessage?: boolean;
 }
 
-interface SessionData {
+interface ClaudeProviderSessionMeta {
   id: string;
   summary: string;
   messageCount: number;
@@ -43,21 +43,21 @@ interface SessionData {
   groupSessions?: string[];
 }
 
-interface SessionResult {
-  sessions: SessionData[];
+interface ClaudeProviderSessionsResult {
+  sessions: ClaudeProviderSessionMeta[];
   hasMore: boolean;
   total: number;
   offset?: number;
   limit?: number;
 }
 
-interface ParseJsonlResult {
-  sessions: SessionData[];
-  entries: SessionEntry[];
+interface ClaudeParseJsonlSessionsResult {
+  sessions: ClaudeProviderSessionMeta[];
+  entries: ClaudeProviderSessionEntry[];
 }
 
-interface MessageResult {
-  messages: SessionEntry[];
+interface ClaudeProviderSessionMessagesResult {
+  messages: ClaudeProviderSessionEntry[];
   total: number;
   hasMore: boolean;
   offset?: number;
@@ -70,8 +70,8 @@ interface FileWithStats {
 }
 
 interface SessionGroup {
-  latestSession: SessionData;
-  allSessions: SessionData[];
+  latestSession: ClaudeProviderSessionMeta;
+  allSessions: ClaudeProviderSessionMeta[];
 }
 
 // ======================= Functions ========================
@@ -80,7 +80,7 @@ async function getSessions(
   projectName: string,
   limit: number = 5,
   offset: number = 0
-): Promise<SessionResult> {
+): Promise<ClaudeProviderSessionsResult> {
   const projectDir = path.join(os.homedir(), '.claude', 'projects', projectName);
 
   try {
@@ -105,8 +105,8 @@ async function getSessions(
     );
     filesWithStats.sort((a, b) => b.mtime.getTime() - a.mtime.getTime());
 
-    const allSessions = new Map<string, SessionData>();
-    const allEntries: SessionEntry[] = [];
+    const allSessions = new Map<string, ClaudeProviderSessionMeta>();
+    const allEntries: ClaudeProviderSessionEntry[] = [];
     const uuidToSessionMap = new Map<string, string>();
 
     // Collect all sessions and entries from all files
@@ -214,9 +214,9 @@ async function getSessions(
   }
 }
 
-async function parseJsonlSessions(filePath: string): Promise<ParseJsonlResult> {
-  const sessions = new Map<string, SessionData>();
-  const entries: SessionEntry[] = [];
+async function parseJsonlSessions(filePath: string): Promise<ClaudeParseJsonlSessionsResult> {
+  const sessions = new Map<string, ClaudeProviderSessionMeta>();
+  const entries: ClaudeProviderSessionEntry[] = [];
   const pendingSummaries = new Map<string, string>(); // leafUuid -> summary for entries without sessionId
 
   try {
@@ -229,7 +229,7 @@ async function parseJsonlSessions(filePath: string): Promise<ParseJsonlResult> {
     for await (const line of rl) {
       if (line.trim()) {
         try {
-          const entry: SessionEntry = JSON.parse(line);
+          const entry: ClaudeProviderSessionEntry = JSON.parse(line);
           entries.push(entry);
 
           // Handle summary entries that don't have sessionId yet
@@ -385,7 +385,7 @@ async function getSessionMessages(
   sessionId: string,
   limit: number | null = null,
   offset: number = 0
-): Promise<SessionEntry[] | MessageResult> {
+): Promise<ClaudeProviderSessionEntry[] | ClaudeProviderSessionMessagesResult> {
   const projectDir = path.join(os.homedir(), '.claude', 'projects', projectName);
 
   try {
@@ -400,7 +400,7 @@ async function getSessionMessages(
       return { messages: [], total: 0, hasMore: false };
     }
 
-    const messages: SessionEntry[] = [];
+    const messages: ClaudeProviderSessionEntry[] = [];
 
     // Process all JSONL files to find messages for this session
     for (const file of jsonlFiles) {
@@ -414,7 +414,7 @@ async function getSessionMessages(
       for await (const line of rl) {
         if (line.trim()) {
           try {
-            const entry: SessionEntry = JSON.parse(line);
+            const entry: ClaudeProviderSessionEntry = JSON.parse(line);
             if (entry.sessionId === sessionId) {
               messages.push(entry);
             }
@@ -547,4 +547,10 @@ async function deleteAllSessions(projectName: string): Promise<boolean> {
 
 export { getSessions, parseJsonlSessions, getSessionMessages, deleteSession, deleteAllSessions };
 
-export type { SessionData, SessionResult, SessionEntry, MessageResult, ParseJsonlResult };
+export type {
+  ClaudeProviderSessionEntry,
+  ClaudeProviderSessionMeta,
+  ClaudeProviderSessionsResult,
+  ClaudeProviderSessionMessagesResult,
+  ClaudeParseJsonlSessionsResult,
+};

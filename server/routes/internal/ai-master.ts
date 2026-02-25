@@ -2,10 +2,21 @@ import express from 'express';
 
 import { queryClaudeSDK } from '../../claude-sdk.js';
 
+import type { ClaudeOptions, MessageWriter } from '../../claude-sdk.js';
 import type { Request, Response, Router } from 'express';
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  return 'Unknown error';
+}
+
 interface AiMasterDependencies {
-  ptySessionsMap: Map<string, any>;
+  ptySessionsMap: Map<string, unknown>;
   AI_MASTER_WORKSPACE: string;
   SESSION_STATUS: {
     RUNNING: string;
@@ -44,14 +55,15 @@ export default function createAiMasterRouter(dependencies: AiMasterDependencies)
 
       try {
         // Find active AI Master session
-        let aiMasterSession: any = null;
+        let aiMasterSession: Record<string, unknown> | null = null;
         for (const [_key, session] of ptySessionsMap) {
-          if (session.projectPath && session.projectPath.includes('.claude-code-ui/ai-master')) {
-            if (
-              session.status === SESSION_STATUS.RUNNING ||
-              session.status === SESSION_STATUS.WAITING_INPUT
-            ) {
-              aiMasterSession = session;
+          const record = isRecord(session) ? session : null;
+          const projectPath =
+            record && typeof record.projectPath === 'string' ? record.projectPath : null;
+          const status = record && typeof record.status === 'string' ? record.status : null;
+          if (projectPath && projectPath.includes('.claude-code-ui/ai-master')) {
+            if (status === SESSION_STATUS.RUNNING || status === SESSION_STATUS.WAITING_INPUT) {
+              aiMasterSession = record;
               break;
             }
           }
@@ -67,23 +79,28 @@ ${message}`;
 
         if (aiMasterSession) {
           // Send to existing AI Master session
-          console.log('[AI Master Send] Found active session:', aiMasterSession.sessionId);
+          const aiMasterSessionId =
+            typeof aiMasterSession.sessionId === 'string' ? aiMasterSession.sessionId : null;
+          const aiMasterProjectPath =
+            typeof aiMasterSession.projectPath === 'string' ? aiMasterSession.projectPath : null;
 
-          const minimalWriter = {
-            send: (data: any) => {
-              if (data.type === 'error') {
-                console.error('[AI Master Send] Error:', data.error);
+          console.log('[AI Master Send] Found active session:', aiMasterSessionId);
+
+          const minimalWriter: MessageWriter = {
+            send: (data: unknown) => {
+              const type = isRecord(data) ? data.type : undefined;
+              const err = isRecord(data) ? data.error : undefined;
+              if (type === 'error') {
+                console.error('[AI Master Send] Error:', err);
               }
             },
             setSessionId: () => {},
-            getSessionId: () => aiMasterSession.sessionId,
+            getSessionId: () => aiMasterSessionId,
           };
 
-          const options = {
-            cwd: aiMasterSession.projectPath,
-            projectPath: aiMasterSession.projectPath,
-            sessionId: aiMasterSession.sessionId,
-            resume: true,
+          const options: ClaudeOptions = {
+            cwd: aiMasterProjectPath ?? undefined,
+            sessionId: aiMasterSessionId ?? undefined,
           };
 
           const markedMessage = AI_MASTER_MESSAGE_MARKER + formattedMessage;
@@ -95,32 +112,33 @@ ${message}`;
           res.json({
             success: true,
             action: 'sent_to_existing',
-            sessionId: aiMasterSession.sessionId,
+            sessionId: aiMasterSessionId,
             message: 'Message sent to active AI Master session',
           });
         } else if (createIfNotExists) {
           // Create new AI Master session
           console.log('[AI Master Send] No active session, creating new one...');
 
-          const minimalWriter = {
-            send: (data: any) => {
-              if (data.type === 'error') {
-                console.error('[AI Master Send] Error:', data.error);
+          const minimalWriter: MessageWriter = {
+            send: (data: unknown) => {
+              const type = isRecord(data) ? data.type : undefined;
+              const err = isRecord(data) ? data.error : undefined;
+              if (type === 'error') {
+                console.error('[AI Master Send] Error:', err);
               }
             },
             setSessionId: () => {},
             getSessionId: () => null,
           };
 
-          const options = {
+          const options: ClaudeOptions = {
             cwd: AI_MASTER_WORKSPACE,
-            projectPath: AI_MASTER_WORKSPACE,
             permissionPolicy: { mode: 'auto_safe' as const },
           };
 
           const markedMessage = AI_MASTER_MESSAGE_MARKER + formattedMessage;
 
-          queryClaudeSDK(markedMessage, options as any, minimalWriter).catch((err) =>
+          queryClaudeSDK(markedMessage, options, minimalWriter).catch((err) =>
             console.error('[AI Master Send] Query error:', err)
           );
 
@@ -136,9 +154,9 @@ ${message}`;
             message: 'No active AI Master session found and createIfNotExists is false',
           });
         }
-      } catch (error) {
-        console.error('[AI Master Send] Error:', error);
-        res.status(500).json({ error: (error as Error).message });
+      } catch (error: unknown) {
+        console.error('[AI Master Send] Error:', getErrorMessage(error));
+        res.status(500).json({ error: getErrorMessage(error) });
       }
     }
   );

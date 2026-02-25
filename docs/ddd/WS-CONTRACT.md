@@ -25,6 +25,15 @@ Goal: define **one provider-agnostic WebSocket contract** that becomes the singl
 
 Server emits a **single discriminated union** of WebSocket events (provider-agnostic). Provider differences are handled in a server-side adapter layer.
 
+### Source of Truth (Implemented)
+
+The implemented contract (runtime-validated with Zod) lives in:
+
+- `shared/models/ws/events.ts`
+- `shared/models/ws/validators.ts`
+
+Docs in this file are descriptive; when in doubt, defer to the shared schema.
+
 ### Suggested Event Union (Sketch)
 
 This is intentionally small and composable; expand only when required by actual UI needs.
@@ -35,9 +44,14 @@ export type WsEvent =
   | WsChatMessageEvent
   | WsChatToolCallEvent
   | WsChatToolResultEvent
+  | WsSessionCreatedEvent
   | WsSessionStatusEvent
   | WsProjectsUpdatedEvent
+  | WsSessionsActiveEvent
   | WsTokenBudgetEvent
+  | WsSystemProgressEvent
+  | WsPermissionEvents
+  | WsTaskMasterEvents
   | WsErrorEvent;
 
 export interface WsBaseEvent {
@@ -78,8 +92,30 @@ export interface WsSessionStatusEvent extends WsBaseEvent {
   isProcessing: boolean;
 }
 
+export interface WsSessionCreatedEvent extends WsBaseEvent {
+  type: 'session.created';
+  sessionId: string;
+  provider?: 'claude' | 'cursor' | 'codex';
+  providerSessionId?: string;
+  model?: string;
+  cwd?: string;
+}
+
 export interface WsProjectsUpdatedEvent extends WsBaseEvent {
   type: 'projects.updated';
+}
+
+export interface WsSessionsActiveEvent extends WsBaseEvent {
+  type: 'sessions.active';
+  sessions: Array<{
+    provider: 'claude' | 'cursor' | 'codex';
+    sessionId: string;
+    status?: string;
+    startedAt?: string;
+    startTime?: number;
+    projectPath?: string | null;
+    lastUserInput?: string | null;
+  }>;
 }
 
 export interface WsTokenBudgetEvent extends WsBaseEvent {
@@ -88,6 +124,63 @@ export interface WsTokenBudgetEvent extends WsBaseEvent {
   limit: number;
   remaining: number;
 }
+
+export interface WsSystemProgressEvent extends WsBaseEvent {
+  type: 'system.progress';
+  progress?: number;
+  step?: string;
+  loadId?: string;
+  total?: number;
+  current?: number;
+  phase?: string;
+  message?: string;
+}
+
+export type WsPermissionEvents =
+  | {
+      type: 'permission.request';
+      provider?: 'claude' | 'cursor' | 'codex';
+      requestId: string;
+      toolName: string;
+      input: unknown;
+      fileBasedHook?: boolean;
+    }
+  | {
+      type: 'permission.cancelled';
+      provider?: 'claude' | 'cursor' | 'codex';
+      requestId: string;
+      reason?: string;
+    }
+  | {
+      type: 'permission.auto_allowed';
+      provider?: 'claude' | 'cursor' | 'codex';
+      toolName: string;
+      reason?: string;
+    }
+  | {
+      type: 'permission.auto_denied';
+      provider?: 'claude' | 'cursor' | 'codex';
+      toolName: string;
+      reason?: string;
+    }
+  | {
+      type: 'permission.timeout_fallback';
+      provider?: 'claude' | 'cursor' | 'codex';
+      originalRequestId: string;
+      toolName?: string;
+      message?: string;
+    };
+
+export type WsTaskMasterEvents =
+  | {
+      type: 'taskmaster-project-updated';
+      projectName: string;
+      taskMasterData: unknown;
+      timestamp: string;
+    }
+  | { type: 'taskmaster-tasks-updated'; projectName: string; tasksData: unknown; timestamp: string }
+  | { type: 'taskmaster-mcp-status-changed'; mcpStatus: unknown; timestamp: string }
+  | { type: 'taskmaster-update'; updateType: string; data: unknown; timestamp: string };
 
 export interface WsErrorEvent extends WsBaseEvent {
   type: 'error';

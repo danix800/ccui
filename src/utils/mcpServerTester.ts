@@ -6,7 +6,7 @@ import { authenticatedFetch } from '../utils/api';
 export interface TestResult {
   success: boolean;
   message: string;
-  details: any[];
+  details: unknown[];
 }
 
 /**
@@ -14,9 +14,9 @@ export interface TestResult {
  */
 export interface ToolsResult {
   success: boolean;
-  tools: any[];
-  resources: any[];
-  prompts: any[];
+  tools: unknown[];
+  resources: unknown[];
+  prompts: unknown[];
 }
 
 /**
@@ -24,6 +24,10 @@ export interface ToolsResult {
  * Handles server connectivity testing and tool/resource discovery
  */
 class McpServerTester {
+  static isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null;
+  }
+
   /**
    * Test MCP server connectivity and functionality
    * @param serverId - Server ID to test
@@ -40,11 +44,18 @@ class McpServerTester {
       );
 
       if (response.ok) {
-        const data = await response.json();
-        return data.testResult;
+        const data: unknown = await response.json();
+        if (McpServerTester.isRecord(data) && 'testResult' in data) {
+          return data.testResult as TestResult;
+        }
+        return McpServerTester.getDefaultTestResult('Invalid test server response');
       } else {
-        const error = await response.json();
-        throw new Error(error.error || 'Failed to test server');
+        const errorBody: unknown = await response.json();
+        const message =
+          McpServerTester.isRecord(errorBody) && typeof errorBody.error === 'string'
+            ? errorBody.error
+            : 'Failed to test server';
+        throw new Error(message);
       }
     } catch (error) {
       console.error('Error testing MCP server:', error);
@@ -68,11 +79,18 @@ class McpServerTester {
       );
 
       if (response.ok) {
-        const data = await response.json();
-        return data.toolsResult;
+        const data: unknown = await response.json();
+        if (McpServerTester.isRecord(data) && 'toolsResult' in data) {
+          return data.toolsResult as ToolsResult;
+        }
+        return McpServerTester.getDefaultToolsResult();
       } else {
-        const error = await response.json();
-        throw new Error(error.error || 'Failed to discover tools');
+        const errorBody: unknown = await response.json();
+        const message =
+          McpServerTester.isRecord(errorBody) && typeof errorBody.error === 'string'
+            ? errorBody.error
+            : 'Failed to discover tools';
+        throw new Error(message);
       }
     } catch (error) {
       console.error('Error discovering MCP tools:', error);

@@ -5,6 +5,16 @@ import type { Request, Response } from 'express';
 
 const router = express.Router();
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  return 'Unknown error';
+}
+
 // Type definitions
 interface McpServer {
   name: string;
@@ -121,8 +131,8 @@ function parseClaudeGetOutput(output: string): ParsedServerDetails {
     }
 
     return server;
-  } catch (error: any) {
-    return { raw_output: output, parse_error: error.message };
+  } catch (error: unknown) {
+    return { raw_output: output, parse_error: getErrorMessage(error) };
   }
 }
 
@@ -161,9 +171,9 @@ router.get('/cli/list', async (req: Request, res: Response) => {
       console.error('Error running Claude CLI:', error);
       res.status(500).json({ error: 'Failed to run Claude CLI', details: error.message });
     });
-  } catch (error: any) {
-    console.error('Error listing MCP servers via CLI:', error);
-    res.status(500).json({ error: 'Failed to list MCP servers', details: error.message });
+  } catch (error: unknown) {
+    console.error('Error listing MCP servers via CLI:', getErrorMessage(error));
+    res.status(500).json({ error: 'Failed to list MCP servers', details: getErrorMessage(error) });
   }
 });
 
@@ -263,9 +273,9 @@ router.post(
         console.error('Error running Claude CLI:', error);
         res.status(500).json({ error: 'Failed to run Claude CLI', details: error.message });
       });
-    } catch (error: any) {
-      console.error('Error adding MCP server via CLI:', error);
-      res.status(500).json({ error: 'Failed to add MCP server', details: error.message });
+    } catch (error: unknown) {
+      console.error('Error adding MCP server via CLI:', getErrorMessage(error));
+      res.status(500).json({ error: 'Failed to add MCP server', details: getErrorMessage(error) });
     }
   }
 );
@@ -283,32 +293,38 @@ router.post(
       console.log('➕ Adding MCP server using JSON format:', name);
 
       // Validate and parse JSON config
-      let parsedConfig: any;
+      let parsedConfig: unknown;
       try {
         parsedConfig = typeof jsonConfig === 'string' ? JSON.parse(jsonConfig) : jsonConfig;
-      } catch (parseError: any) {
+      } catch (parseError: unknown) {
         return res.status(400).json({
           error: 'Invalid JSON configuration',
-          details: parseError.message,
+          details: getErrorMessage(parseError),
         });
       }
 
       // Validate required fields
-      if (!parsedConfig.type) {
+      if (!isRecord(parsedConfig) || typeof parsedConfig.type !== 'string') {
         return res.status(400).json({
           error: 'Invalid configuration',
           details: 'Missing required field: type',
         });
       }
 
-      if (parsedConfig.type === 'stdio' && !parsedConfig.command) {
+      if (
+        parsedConfig.type === 'stdio' &&
+        !(typeof parsedConfig.command === 'string' && parsedConfig.command.length > 0)
+      ) {
         return res.status(400).json({
           error: 'Invalid configuration',
           details: 'stdio type requires a command field',
         });
       }
 
-      if ((parsedConfig.type === 'http' || parsedConfig.type === 'sse') && !parsedConfig.url) {
+      if (
+        (parsedConfig.type === 'http' || parsedConfig.type === 'sse') &&
+        !(typeof parsedConfig.url === 'string' && parsedConfig.url.length > 0)
+      ) {
         return res.status(400).json({
           error: 'Invalid configuration',
           details: `${parsedConfig.type} type requires a url field`,
@@ -375,9 +391,9 @@ router.post(
         console.error('Error running Claude CLI:', error);
         res.status(500).json({ error: 'Failed to run Claude CLI', details: error.message });
       });
-    } catch (error: any) {
-      console.error('Error adding MCP server via JSON:', error);
-      res.status(500).json({ error: 'Failed to add MCP server', details: error.message });
+    } catch (error: unknown) {
+      console.error('Error adding MCP server via JSON:', getErrorMessage(error));
+      res.status(500).json({ error: 'Failed to add MCP server', details: getErrorMessage(error) });
     }
   }
 );
@@ -450,9 +466,9 @@ router.delete('/cli/remove/:name', async (req: Request, res: Response) => {
       console.error('Error running Claude CLI:', error);
       res.status(500).json({ error: 'Failed to run Claude CLI', details: error.message });
     });
-  } catch (error: any) {
-    console.error('Error removing MCP server via CLI:', error);
-    res.status(500).json({ error: 'Failed to remove MCP server', details: error.message });
+  } catch (error: unknown) {
+    console.error('Error removing MCP server via CLI:', getErrorMessage(error));
+    res.status(500).json({ error: 'Failed to remove MCP server', details: getErrorMessage(error) });
   }
 });
 
@@ -493,9 +509,12 @@ router.get('/cli/get/:name', async (req: Request, res: Response) => {
       console.error('Error running Claude CLI:', error);
       res.status(500).json({ error: 'Failed to run Claude CLI', details: error.message });
     });
-  } catch (error: any) {
-    console.error('Error getting MCP server details via CLI:', error);
-    res.status(500).json({ error: 'Failed to get MCP server details', details: error.message });
+  } catch (error: unknown) {
+    console.error('Error getting MCP server details via CLI:', getErrorMessage(error));
+    res.status(500).json({
+      error: 'Failed to get MCP server details',
+      details: getErrorMessage(error),
+    });
   }
 });
 

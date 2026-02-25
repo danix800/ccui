@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import ThinkingModeSelector from '../../../components/ThinkingModeSelector';
 import TokenUsagePie from '../../../components/TokenUsagePie';
 
-import type { Session } from '../../../../shared/models';
+import type { SessionListItem } from '../../../../shared/models';
 
 /** Provider type */
 type Provider = 'claude' | 'cursor' | 'codex';
@@ -23,7 +23,7 @@ interface IdleSessionBarProps {
   onToggleCommandMenu?: () => void;
   permissionMode?: string;
   provider?: Provider;
-  selectedSession?: Session | null;
+  selectedSession?: SessionListItem | null;
   showCommandMenu?: boolean;
   slashCommands?: SlashCommand[];
   thinkingMode?: string;

@@ -11,7 +11,7 @@ import { createToolMessage, mapToolName } from './toolMessageFormatter';
  */
 export interface CursorBlob {
   id: string;
-  content: any;
+  content: unknown;
   sequence?: number;
   rowid?: number;
 }
@@ -26,7 +26,8 @@ export interface CursorContentPart {
   toolCallId?: string;
   id?: string;
   name?: string;
-  input?: any;
+  args?: unknown;
+  input?: unknown;
   result?: string;
 }
 
@@ -77,9 +78,26 @@ export function convertCursorMessages(
   const converted: ConvertedMessage[] = [];
   const toolUseMap: Record<string, ConvertedMessage> = {}; // Map to store tool uses by ID for linking results
 
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null;
+
+  const stringifyUnknown = (value: unknown): string => {
+    if (typeof value === 'string') {
+      return value;
+    }
+    try {
+      return JSON.stringify(value);
+    } catch (_e) {
+      return String(value);
+    }
+  };
+
   // First pass: process all messages maintaining order
   for (let blobIdx = 0; blobIdx < blobs.length; blobIdx++) {
     const blob = blobs[blobIdx];
+    if (!isRecord(blob.content)) {
+      continue;
+    }
     const content = blob.content as CursorMessageContent;
     let text = '';
     let role: 'user' | 'assistant' = 'assistant';
@@ -198,7 +216,7 @@ export function convertCursorMessages(
                   isToolUse: true,
                   toolName: toolName,
                   toolId: toolId,
-                  toolInput: part.input ? JSON.stringify(part.input) : null,
+                  toolInput: part.input != null ? stringifyUnknown(part.input) : null,
                   toolResult: null,
                 };
                 converted.push(toolMessage);

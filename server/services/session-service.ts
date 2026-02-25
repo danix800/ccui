@@ -7,6 +7,7 @@
  * @module services/session-service
  */
 
+import { toSessionListItem } from '../adapters/session-list-item.js';
 import { sessionMetadataDb } from '../database/sessions.js';
 import {
   getSessions as getClaudeSessions,
@@ -15,26 +16,31 @@ import {
 } from '../projects/claude-sessions.js';
 import { getCodexSessions, deleteCodexSession } from '../projects/codex-sessions.js';
 import { getCursorSessions } from '../projects/cursor-sessions.js';
+import { extractProjectDirectory } from '../projects/index.js';
 import { getProvider, listProviders } from '../providers/index.js';
 
+import appSessionService from './app-session-service.js';
+
+import type { SessionDetailDto, SessionListResultDto } from '../../shared/models/api/session.js';
+import type { SessionProvider } from '../../shared/models/internal.js';
+import type { DbSessionMetadataWithPolicy } from '../database/sessions.js';
+import type { ClaudeProviderSessionMeta } from '../projects/claude-sessions.js';
 import type {
   PermissionPolicy,
   CreateSessionOptions,
-  Session,
+  ProviderSession,
   CreateSessionResponse,
+  MessageOptions as ProviderMessageOptions,
+  ResumeSessionOptions as ProviderResumeSessionOptions,
+  SendMessageResponse,
 } from '../providers/base-provider.js';
 
-interface SessionData {
-  id: string;
-  provider?: string;
-  projectPath?: string;
-  projectName?: string;
-  permissionPolicy?: PermissionPolicy;
-  model?: string;
-  createdAt?: string;
-  updatedAt?: string;
-  summary?: string;
+function normalizeSessionProvider(value: unknown): SessionProvider | undefined {
+  if (value === 'claude' || value === 'cursor' || value === 'codex') return value;
+  return undefined;
 }
+
+type TrackedSessionDetail = SessionDetailDto & { permissionPolicy?: PermissionPolicy };
 
 interface SessionGetOptions {
   projectPath?: string;
@@ -47,37 +53,21 @@ interface SessionListOptions {
   provider?: string;
 }
 
-interface SessionListResult {
-  sessions: any[];
-  hasMore: boolean;
-  total: number;
-  offset?: number;
-  limit?: number;
-}
-
 interface SessionDeleteOptions {
   projectName: string;
   provider?: string;
 }
 
-interface SendMessageOptions {
-  provider?: string;
-  projectPath?: string;
-  permissionPolicy?: PermissionPolicy;
-  [key: string]: any;
-}
+type SendMessageOptions = ProviderMessageOptions & { provider?: string };
 
-interface ResumeSessionOptions {
-  provider?: string;
-  [key: string]: any;
-}
+type ResumeSessionOptions = ProviderResumeSessionOptions & { provider?: string };
 
 /**
  * Session Service class
  * Provides unified session management across all providers
  */
 class SessionService {
-  private activeSessions: Map<string, SessionData>;
+  private activeSessions: Map<string, TrackedSessionDetail>;
 
   constructor() {
     this.activeSessions = new Map();
@@ -96,7 +86,7 @@ class SessionService {
     projectPath: string,
     providerName = 'claude',
     options: CreateSessionOptions = {}
-  ): Promise<SessionData> {
+  ): Promise<SessionDetailDto> {
     const provider = getProvider(providerName);
     const capabilities = provider.getCapabilities();
 
@@ -122,9 +112,9 @@ class SessionService {
       }
 
       // Track active session
-      const sessionData: SessionData = {
+      const sessionData: TrackedSessionDetail = {
         id: session.sessionId,
-        provider: providerName,
+        provider: normalizeSessionProvider(providerName),
         projectPath,
       };
       this.activeSessions.set(session.sessionId, sessionData);
@@ -132,7 +122,7 @@ class SessionService {
 
     return {
       id: session.sessionId || '',
-      provider: providerName,
+      provider: normalizeSessionProvider(providerName),
       projectPath,
     };
   }
@@ -147,7 +137,7 @@ class SessionService {
   async getSession(
     sessionId: string,
     options: SessionGetOptions = {}
-  ): Promise<SessionData | null> {
+  ): Promise<SessionDetailDto | null> {
     // Check active sessions first
     if (this.activeSessions.has(sessionId)) {
       return this.activeSessions.get(sessionId)!;
@@ -156,24 +146,25 @@ class SessionService {
     // If provider is specified, use it directly
     if (options.provider) {
       const provider = getProvider(options.provider);
-      const session: Session | null = await provider.getSession(sessionId, options);
+      const session: ProviderSession | null = await provider.getSession(sessionId, options);
       if (session) {
         return {
           id: session.id,
-          provider: options.provider,
+          provider: normalizeSessionProvider(options.provider),
           projectPath: session.projectPath,
         };
       }
     }
 
     // Try to get metadata from database
-    const metadata: any = sessionMetadataDb.getSessionMetadata(sessionId);
+    const metadata: DbSessionMetadataWithPolicy | undefined =
+      sessionMetadataDb.getSessionMetadata(sessionId);
     if (metadata) {
       return {
         id: sessionId,
         projectPath: metadata.project_path,
         permissionPolicy: metadata.permission_policy,
-        model: metadata.model,
+        model: metadata.model || undefined,
         createdAt: metadata.created_at,
         updatedAt: metadata.updated_at,
       };
@@ -183,11 +174,11 @@ class SessionService {
     for (const providerName of listProviders()) {
       try {
         const provider = getProvider(providerName);
-        const session: Session | null = await provider.getSession(sessionId, options);
+        const session: ProviderSession | null = await provider.getSession(sessionId, options);
         if (session) {
           return {
             id: session.id,
-            provider: providerName,
+            provider: normalizeSessionProvider(providerName),
             projectPath: session.projectPath,
           };
         }
@@ -209,21 +200,72 @@ class SessionService {
   async listSessions(
     projectName: string,
     options: SessionListOptions = {}
-  ): Promise<SessionListResult> {
+  ): Promise<SessionListResultDto> {
     const { limit = 20, offset = 0, provider = 'all' } = options;
 
     // Get sessions from the appropriate source
     if (provider === 'all' || provider === 'claude') {
       const claudeResult = await getClaudeSessions(projectName, limit, offset);
-      return claudeResult;
+
+      const projectPath = await extractProjectDirectory(projectName);
+      const sessions = await Promise.all(
+        claudeResult.sessions.map(async (s: ClaudeProviderSessionMeta) => {
+          const appSession = await appSessionService.ensureAppSessionForProviderSession({
+            providerSessionId: s.id,
+            projectPath,
+            provider: 'claude',
+            summary: s.summary ?? null,
+            messageCount: s.messageCount ?? 0,
+            lastActivity: s.lastActivity ? new Date(s.lastActivity).toISOString() : null,
+          });
+
+          return toSessionListItem({
+            appSession,
+            providerSession: {
+              provider: 'claude' as SessionProvider,
+              summary: s.summary ?? null,
+              lastActivity: s.lastActivity ?? null,
+              messageCount: s.messageCount ?? 0,
+            },
+            projectName,
+          });
+        })
+      );
+
+      return { ...claudeResult, sessions };
     }
 
     if (provider === 'cursor') {
-      const cursorSessions = await getCursorSessions(projectName);
+      const projectPath = await extractProjectDirectory(projectName);
+      const cursorSessions = await getCursorSessions(projectPath);
       const total = cursorSessions.length;
-      const paginatedSessions = cursorSessions.slice(offset, offset + limit);
+      const paginated = cursorSessions.slice(offset, offset + limit);
+      const sessions = await Promise.all(
+        paginated.map(async (s) => {
+          const appSession = await appSessionService.ensureAppSessionForProviderSession({
+            providerSessionId: s.id,
+            projectPath,
+            provider: 'cursor',
+            title: s.name ?? null,
+            summary: s.name ?? null,
+            messageCount: s.messageCount ?? 0,
+            lastActivity: s.lastActivity ?? null,
+          });
+
+          return toSessionListItem({
+            appSession,
+            providerSession: {
+              provider: 'cursor' as SessionProvider,
+              summary: s.name ?? null,
+              lastActivity: s.lastActivity ?? null,
+              messageCount: s.messageCount ?? 0,
+            },
+            projectName,
+          });
+        })
+      );
       return {
-        sessions: paginatedSessions,
+        sessions,
         hasMore: offset + limit < total,
         total,
         offset,
@@ -232,11 +274,36 @@ class SessionService {
     }
 
     if (provider === 'codex') {
-      const codexSessions = await getCodexSessions(projectName);
+      const projectPath = await extractProjectDirectory(projectName);
+      const codexSessions = await getCodexSessions(projectPath, { limit: 0 });
       const total = codexSessions.length;
-      const paginatedSessions = codexSessions.slice(offset, offset + limit);
+      const paginated = codexSessions.slice(offset, offset + limit);
+      const sessions = await Promise.all(
+        paginated.map(async (s) => {
+          const lastActivity = s.lastActivity ? new Date(s.lastActivity).toISOString() : null;
+          const appSession = await appSessionService.ensureAppSessionForProviderSession({
+            providerSessionId: s.id,
+            projectPath,
+            provider: 'codex',
+            summary: s.summary ?? null,
+            messageCount: s.messageCount ?? 0,
+            lastActivity,
+          });
+
+          return toSessionListItem({
+            appSession,
+            providerSession: {
+              provider: 'codex' as SessionProvider,
+              summary: s.summary ?? null,
+              lastActivity: s.lastActivity ?? null,
+              messageCount: s.messageCount ?? 0,
+            },
+            projectName,
+          });
+        })
+      );
       return {
-        sessions: paginatedSessions,
+        sessions,
         hasMore: offset + limit < total,
         total,
         offset,
@@ -326,7 +393,7 @@ class SessionService {
     sessionId: string,
     message: string,
     options: SendMessageOptions = {}
-  ): Promise<any> {
+  ): Promise<SendMessageResponse> {
     const { provider: providerName = 'claude', permissionPolicy } = options;
 
     const provider = getProvider(providerName);
@@ -371,19 +438,22 @@ class SessionService {
    * @param options - Resume options
    * @returns Resumed session data
    */
-  async resumeSession(sessionId: string, options: ResumeSessionOptions = {}): Promise<SessionData> {
+  async resumeSession(
+    sessionId: string,
+    options: ResumeSessionOptions = {}
+  ): Promise<SessionDetailDto> {
     const { provider: providerName = 'claude' } = options;
     const provider = getProvider(providerName);
     const session = await provider.resumeSession(sessionId, options);
-    // Convert Session to SessionData
+    // Convert provider session to a service-layer DTO
     return {
       id: session.id,
-      provider: providerName,
+      provider: normalizeSessionProvider(providerName),
       projectPath: session.projectPath,
       createdAt:
         session.createdAt instanceof Date ? session.createdAt.toISOString() : session.createdAt,
       summary: session.summary,
-    } as SessionData;
+    };
   }
 
   /**
@@ -401,8 +471,7 @@ class SessionService {
 
     // Fall back to database
     const policy = sessionMetadataDb.getPermissionPolicy(sessionId);
-    // Handle type compatibility between database and provider PermissionPolicy
-    return policy as PermissionPolicy | null;
+    return policy;
   }
 
   /**
@@ -426,7 +495,7 @@ class SessionService {
    *
    * @returns Array of active session info
    */
-  getActiveSessions(): SessionData[] {
+  getActiveSessions(): SessionDetailDto[] {
     return Array.from(this.activeSessions.values());
   }
 
@@ -446,7 +515,7 @@ class SessionService {
    * @param sessionId - Session identifier
    * @param sessionData - Session data
    */
-  trackSession(sessionId: string, sessionData: SessionData): void {
+  trackSession(sessionId: string, sessionData: TrackedSessionDetail): void {
     this.activeSessions.set(sessionId, sessionData);
   }
 

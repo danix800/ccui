@@ -11,10 +11,31 @@ import type { Request, Response } from 'express';
 
 const router = express.Router();
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  if (isRecord(error) && typeof error.message === 'string') return error.message;
+  try {
+    return JSON.stringify(error);
+  } catch {
+    return String(error);
+  }
+}
+
+function getErrorCode(error: unknown): string | undefined {
+  if (!isRecord(error)) return undefined;
+  const code = error.code;
+  return typeof code === 'string' ? code : undefined;
+}
+
 // Type definitions
 interface CommandContext {
   projectPath?: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 interface CommandExecuteRequestBody {
@@ -56,11 +77,12 @@ router.post('/execute', async (req: Request, res: Response): Promise<void> => {
           command: commandName,
         });
         return;
-      } catch (error: any) {
-        console.error(`Error executing built-in command ${commandName}:`, error);
+      } catch (error: unknown) {
+        const message = getErrorMessage(error);
+        console.error(`Error executing built-in command ${commandName}:`, message);
         res.status(500).json({
           error: 'Command execution failed',
-          message: error.message,
+          message,
           command: commandName,
         });
         return;
@@ -118,8 +140,8 @@ router.post('/execute', async (req: Request, res: Response): Promise<void> => {
       hasFileIncludes: processedContent.includes('@'),
       hasBashCommands: processedContent.includes('!'),
     });
-  } catch (error: any) {
-    if (error.code === 'ENOENT') {
+  } catch (error: unknown) {
+    if (getErrorCode(error) === 'ENOENT') {
       res.status(404).json({
         error: 'Command not found',
         message: `Command file not found: ${req.body.commandPath}`,
@@ -130,7 +152,7 @@ router.post('/execute', async (req: Request, res: Response): Promise<void> => {
     console.error('Error executing command:', error);
     res.status(500).json({
       error: 'Failed to execute command',
-      message: error.message,
+      message: getErrorMessage(error),
     });
   }
 });

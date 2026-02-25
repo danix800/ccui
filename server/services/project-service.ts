@@ -7,6 +7,8 @@
  * @module services/project-service
  */
 
+import { toProjectListItem } from '../adapters/project-list-item.js';
+import { toSessionListItem } from '../adapters/session-list-item.js';
 import {
   getProjects as getProjectsData,
   addProjectManually as addProject,
@@ -15,20 +17,28 @@ import {
   isProjectEmpty,
 } from '../projects/index.js';
 
+import appSessionService from './app-session-service.js';
 import sessionService from './session-service.js';
 
-interface ProjectData {
-  name: string;
-  displayName?: string;
-  fullPath?: string;
-  source?: string;
-  sessionCount?: number;
-}
+import type { ProjectListItem, SessionListResultDto } from '../../shared/models/index.js';
+import type { SessionProvider } from '../../shared/models/internal.js';
+import type { DbAppSessionRow } from '../database/app-sessions.js';
+import type { DiscoveredProject } from '../projects/index.js';
 
 interface ListProjectsOptions {
   refresh?: boolean;
   includeSessionCounts?: boolean;
+  progressCallback?: ((progress: unknown) => void) | null;
 }
+
+type ProviderSessionMeta = {
+  provider: SessionProvider;
+  providerSessionId: string;
+  summary?: string | null;
+  title?: string | null;
+  messageCount?: number | null;
+  lastActivity?: string | Date | null;
+};
 
 interface DeleteProjectOptions {
   force?: boolean;
@@ -55,7 +65,7 @@ interface ProjectStats {
 }
 
 interface CacheEntry {
-  data: ProjectData[];
+  data: ProjectListItem[];
   timestamp: number;
 }
 
@@ -79,8 +89,8 @@ class ProjectService {
    * @param options - Query options
    * @returns Array of project data
    */
-  async listProjects(options: ListProjectsOptions = {}): Promise<ProjectData[]> {
-    const { refresh = false, includeSessionCounts = false } = options;
+  async listProjects(options: ListProjectsOptions = {}): Promise<ProjectListItem[]> {
+    const { refresh = false, includeSessionCounts = false, progressCallback = null } = options;
 
     // Check cache unless refresh is requested
     const cacheKey = 'all_projects';
@@ -92,27 +102,193 @@ class ProjectService {
     }
 
     // Fetch projects from disk
-    const projects = await getProjectsData();
+    const projects = await getProjectsData(progressCallback);
+    const toIsoString = (value: unknown): string | null => {
+      if (!value) return null;
+      if (value instanceof Date) {
+        const ms = value.getTime();
+        return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+      }
+      if (typeof value === 'string') {
+        const d = new Date(value);
+        return Number.isFinite(d.getTime()) ? d.toISOString() : null;
+      }
+      if (typeof value === 'number') {
+        return Number.isFinite(value) ? new Date(value).toISOString() : null;
+      }
+      return null;
+    };
+
+    let result: ProjectListItem[] = await Promise.all(
+      projects.map(async (project) => {
+        const providerSessions: ProviderSessionMeta[] = [
+          ...(project.sessions || []).map((s) => ({
+            provider: 'claude' as const,
+            providerSessionId: s.id,
+            summary: s.summary ?? null,
+            messageCount: s.messageCount ?? 0,
+            lastActivity: s.lastActivity ?? null,
+          })),
+          ...(project.cursorSessions || []).map((s) => ({
+            provider: 'cursor' as const,
+            providerSessionId: s.id,
+            title: s.name ?? null,
+            summary: s.name ?? null,
+            messageCount: s.messageCount ?? 0,
+            lastActivity: s.lastActivity || s.createdAt || null,
+          })),
+          ...(project.codexSessions || []).map((s) => ({
+            provider: 'codex' as const,
+            providerSessionId: s.id,
+            summary: s.summary ?? null,
+            messageCount: s.messageCount ?? 0,
+            lastActivity: s.lastActivity ?? null,
+          })),
+        ];
+
+        const providerMetaById = new Map<string, ProviderSessionMeta>();
+        for (const s of providerSessions) {
+          providerMetaById.set(s.providerSessionId, s);
+        }
+
+        const appSessions: DbAppSessionRow[] = await appSessionService.getAppSessionsByProject(
+          project.path
+        );
+        const appByProviderSessionId = new Map<string, DbAppSessionRow>();
+        for (const a of appSessions) {
+          if (a.provider_session_id) {
+            appByProviderSessionId.set(a.provider_session_id, a);
+          }
+        }
+
+        // Backfill: ensure each provider session has a bound app session (persisted to app_sessions)
+        for (const providerSession of providerSessions) {
+          if (appByProviderSessionId.has(providerSession.providerSessionId)) {
+            continue;
+          }
+
+          const created = await appSessionService.ensureAppSessionForProviderSession({
+            providerSessionId: providerSession.providerSessionId,
+            projectPath: project.path,
+            provider: providerSession.provider,
+            title: providerSession.title ?? null,
+            summary: providerSession.summary ?? null,
+            messageCount: providerSession.messageCount ?? 0,
+            lastActivity: toIsoString(providerSession.lastActivity),
+          });
+
+          appSessions.push(created);
+          appByProviderSessionId.set(providerSession.providerSessionId, created);
+        }
+
+        // Map: DbAppSessionRow (+ optional provider metadata) -> SessionListItem
+        const items = appSessions.map((appSession) => {
+          const providerMeta =
+            appSession.provider_session_id && providerMetaById.has(appSession.provider_session_id)
+              ? providerMetaById.get(appSession.provider_session_id)!
+              : null;
+
+          return toSessionListItem({
+            appSession,
+            providerSession: providerMeta
+              ? {
+                  provider: providerMeta.provider,
+                  summary: providerMeta.summary ?? null,
+                  lastActivity: providerMeta.lastActivity ?? null,
+                  messageCount: providerMeta.messageCount ?? null,
+                }
+              : null,
+            projectName: project.name,
+          });
+        });
+
+        items.sort(
+          (a, b) => new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime()
+        );
+
+        return toProjectListItem({
+          discoveredProject: project as DiscoveredProject,
+          sessions: items,
+          appSessions,
+        });
+      })
+    );
 
     // Optionally include session counts
     if (includeSessionCounts) {
-      for (const project of projects) {
-        try {
-          const sessionsResult = await sessionService.listSessions(project.name, { limit: 1 });
-          (project as ProjectData).sessionCount = sessionsResult.total || 0;
-        } catch (_err) {
-          (project as ProjectData).sessionCount = 0;
-        }
-      }
+      result = await Promise.all(
+        result.map(async (project) => {
+          try {
+            const sessionsResult = await sessionService.listSessions(project.name, { limit: 1 });
+            const {
+              id,
+              name,
+              displayName,
+              path,
+              type,
+              created_at,
+              last_accessed,
+              sessions,
+              sessionMeta,
+              taskmaster,
+              isVirtual,
+            } = project;
+
+            return {
+              id,
+              name,
+              displayName,
+              path,
+              type,
+              created_at,
+              last_accessed,
+              sessions,
+              sessionMeta,
+              taskmaster,
+              isVirtual,
+              sessionCount: sessionsResult.total || 0,
+            };
+          } catch {
+            const {
+              id,
+              name,
+              displayName,
+              path,
+              type,
+              created_at,
+              last_accessed,
+              sessions,
+              sessionMeta,
+              taskmaster,
+              isVirtual,
+            } = project;
+
+            return {
+              id,
+              name,
+              displayName,
+              path,
+              type,
+              created_at,
+              last_accessed,
+              sessions,
+              sessionMeta,
+              taskmaster,
+              isVirtual,
+              sessionCount: 0,
+            };
+          }
+        })
+      );
     }
 
     // Update cache
     this.projectCache.set(cacheKey, {
-      data: projects,
+      data: result,
       timestamp: Date.now(),
     });
 
-    return projects;
+    return result;
   }
 
   /**
@@ -121,7 +297,7 @@ class ProjectService {
    * @param projectName - Encoded project name
    * @returns Project data or null if not found
    */
-  async getProject(projectName: string): Promise<ProjectData | null> {
+  async getProject(projectName: string): Promise<ProjectListItem | null> {
     const projects = await this.listProjects();
     return projects.find((p) => p.name === projectName) || null;
   }
@@ -144,7 +320,7 @@ class ProjectService {
       success: true,
       projectName: project.name,
       displayName: project.displayName,
-      path: project.fullPath || projectPath,
+      path: project.path,
     };
   }
 
@@ -155,7 +331,7 @@ class ProjectService {
    * @param newDisplayName - New display name
    * @returns Updated project data
    */
-  async renameProject(projectName: string, newDisplayName: string): Promise<any> {
+  async renameProject(projectName: string, newDisplayName: string): Promise<boolean> {
     const result = await renameProjectData(projectName, newDisplayName);
 
     // Invalidate cache
@@ -198,7 +374,10 @@ class ProjectService {
    * @param options - Query options
    * @returns Sessions with pagination info
    */
-  async getProjectSessions(projectName: string, options: SessionOptions = {}): Promise<any> {
+  async getProjectSessions(
+    projectName: string,
+    options: SessionOptions = {}
+  ): Promise<SessionListResultDto> {
     return await sessionService.listSessions(projectName, options);
   }
 
@@ -219,7 +398,7 @@ class ProjectService {
     return {
       projectName: project.name,
       displayName: project.displayName,
-      path: project.fullPath,
+      path: project.path,
       totalSessions: sessionsResult.total,
       providers: this.getAvailableProvidersForProject(project),
     };
@@ -231,25 +410,12 @@ class ProjectService {
    * @param project - Project data
    * @returns Array of available provider names
    */
-  getAvailableProvidersForProject(project: ProjectData): string[] {
-    const providers: string[] = [];
-
-    // Claude is always available for Claude Code projects
-    if (project.source === 'claude' || project.source === 'both') {
-      providers.push('claude');
+  getAvailableProvidersForProject(project: ProjectListItem): string[] {
+    const providers = new Set<string>();
+    for (const session of project.sessions) {
+      providers.add(session.provider);
     }
-
-    // Check for Cursor sessions
-    if (project.source === 'cursor' || project.source === 'both') {
-      providers.push('cursor');
-    }
-
-    // Check for Codex sessions
-    if (project.source === 'codex' || project.source === 'both') {
-      providers.push('codex');
-    }
-
-    return providers.length > 0 ? providers : ['claude'];
+    return providers.size > 0 ? Array.from(providers) : ['claude'];
   }
 
   /**
@@ -275,7 +441,7 @@ class ProjectService {
    *
    * @returns Updated project list
    */
-  async refresh(): Promise<ProjectData[]> {
+  async refresh(): Promise<ProjectListItem[]> {
     this.clearCache();
     return await this.listProjects({ refresh: true });
   }

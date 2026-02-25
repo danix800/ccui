@@ -136,7 +136,7 @@ const Settings: React.FC<SettingsProps> = ({
     handleCodexLogin,
     handleLoginComplete: authLoginComplete,
     closeLoginModal,
-  } = useAuthStatus(projects.map((p) => ({ name: p.name, fullPath: p.path || '' })));
+  } = useAuthStatus(projects.map((p) => ({ name: p.name, path: p.path || '' })));
 
   // Use settings persistence hook
   const { saveSettings: persistSettings } = useSettingsPersistence();

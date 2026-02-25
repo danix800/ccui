@@ -1,26 +1,45 @@
+import { safeParseWsEvent } from '../../../shared/models/ws/validators.js';
+
 import type { WsEvent } from '../../../shared/models/ws/events.js';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function getStringField(record: Record<string, unknown>, key: string): string | undefined {
+  const value = record[key];
+  return typeof value === 'string' ? value : undefined;
+}
 
 /**
  * Transform Claude provider events to unified WsEvent contract
  */
 export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
-  if (!rawEvent || typeof rawEvent !== 'object') {
+  if (!isRecord(rawEvent)) {
     return [];
   }
 
-  const event = rawEvent as any;
+  const event = rawEvent;
   const events: WsEvent[] = [];
   const timestamp = Date.now();
 
   // Extract sessionId from the event
-  const sessionId = event.sessionId || undefined;
+  const sessionId = getStringField(event, 'sessionId') || undefined;
+  const type = getStringField(event, 'type');
+  if (!type) return [];
 
-  switch (event.type) {
+  switch (type) {
     case 'claude-response': {
       // Handle Claude streaming response
-      const data = event.data;
+      const data = isRecord(event.data) ? event.data : null;
 
-      if (data?.type === 'content_block_delta' && data.delta?.type === 'text_delta') {
+      if (
+        data &&
+        data.type === 'content_block_delta' &&
+        isRecord(data.delta) &&
+        data.delta.type === 'text_delta' &&
+        typeof data.delta.text === 'string'
+      ) {
         // Text streaming delta
         events.push({
           type: 'chat.delta',
@@ -29,46 +48,120 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
           sessionId,
           timestamp,
         });
-      } else if (data?.type === 'content_block_start' && data.content_block?.type === 'text') {
+      } else if (
+        data &&
+        data.type === 'content_block_start' &&
+        isRecord(data.content_block) &&
+        data.content_block.type === 'text'
+      ) {
         // Start of text content block - could be empty delta
         events.push({
           type: 'chat.delta',
           kind: 'message',
-          delta: data.content_block.text || '',
+          delta: typeof data.content_block.text === 'string' ? data.content_block.text : '',
           sessionId,
           timestamp,
         });
-      } else if (data?.type === 'content_block_delta' && data.delta?.type === 'input_json_delta') {
+      } else if (
+        data &&
+        data.type === 'content_block_delta' &&
+        isRecord(data.delta) &&
+        data.delta.type === 'input_json_delta'
+      ) {
         // Tool call streaming (input being built)
         // For now, we'll handle this as a message delta
         events.push({
           type: 'chat.delta',
           kind: 'message',
-          delta: data.delta.partial_json || '',
+          delta: typeof data.delta.partial_json === 'string' ? data.delta.partial_json : '',
           sessionId,
           timestamp,
         });
-      } else if (data?.type === 'tool_use') {
+      } else if (data && data.type === 'tool_use') {
         // Tool call
         events.push({
           type: 'chat.tool_call',
-          toolCallId: data.id,
-          toolName: data.name,
-          input: data.input,
+          toolCallId: typeof data.id === 'string' ? data.id : '',
+          toolName: typeof data.name === 'string' ? data.name : 'UnknownTool',
+          input: data.input ?? null,
           sessionId,
           timestamp,
         });
-      } else if (data?.type === 'tool_result') {
+      } else if (data && data.type === 'tool_result') {
         // Tool result
         events.push({
           type: 'chat.tool_result',
-          toolCallId: data.tool_use_id,
-          output: data.content,
-          isError: data.is_error || false,
+          toolCallId: typeof data.tool_use_id === 'string' ? data.tool_use_id : '',
+          output: data.content ?? null,
+          isError: Boolean(data.is_error),
           sessionId,
           timestamp,
         });
       }
+      break;
+    }
+
+    case 'claude-permission-request': {
+      events.push({
+        type: 'permission.request',
+        provider: 'claude',
+        requestId: getStringField(event, 'requestId') || getStringField(event, 'id') || '',
+        toolName: getStringField(event, 'toolName') || 'UnknownTool',
+        input: event.input ?? event.data ?? null,
+        fileBasedHook: Boolean(event.fileBasedHook),
+        sessionId,
+        timestamp,
+      });
+      break;
+    }
+
+    case 'claude-permission-cancelled': {
+      events.push({
+        type: 'permission.cancelled',
+        provider: 'claude',
+        requestId: getStringField(event, 'requestId') || getStringField(event, 'id') || '',
+        reason: getStringField(event, 'reason'),
+        sessionId,
+        timestamp,
+      });
+      break;
+    }
+
+    case 'claude-permission-auto-allowed': {
+      events.push({
+        type: 'permission.auto_allowed',
+        provider: 'claude',
+        toolName: getStringField(event, 'toolName') || 'UnknownTool',
+        reason: getStringField(event, 'reason'),
+        sessionId,
+        timestamp,
+      });
+      break;
+    }
+
+    case 'claude-permission-auto-denied': {
+      events.push({
+        type: 'permission.auto_denied',
+        provider: 'claude',
+        toolName: getStringField(event, 'toolName') || 'UnknownTool',
+        reason: getStringField(event, 'reason'),
+        sessionId,
+        timestamp,
+      });
+      break;
+    }
+
+    case 'claude-permission-timeout-fallback': {
+      events.push({
+        type: 'permission.timeout_fallback',
+        provider: 'claude',
+        originalRequestId:
+          getStringField(event, 'originalRequestId') || getStringField(event, 'requestId') || '',
+        toolName: getStringField(event, 'toolName'),
+        message: getStringField(event, 'message'),
+        sessionId,
+        timestamp,
+      });
       break;
     }
 
@@ -88,35 +181,9 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
       // Error event
       events.push({
         type: 'error',
-        error: event.error || 'Unknown Claude error',
+        error: getStringField(event, 'error') || 'Unknown Claude error',
         sessionId,
         timestamp,
-      });
-      break;
-    }
-
-    case 'token-budget': {
-      // Token budget update
-      const data = event.data || {};
-      events.push({
-        type: 'token.budget',
-        used: data.used || 0,
-        limit: data.limit || data.total || 0,
-        remaining: Math.max(0, (data.limit || data.total || 0) - (data.used || 0)),
-        sessionId,
-        timestamp,
-      });
-      break;
-    }
-
-    case 'user-message': {
-      // User message
-      events.push({
-        type: 'chat.message',
-        role: 'user',
-        content: event.content || '',
-        sessionId,
-        timestamp: event.timestamp || timestamp,
       });
       break;
     }
@@ -129,21 +196,29 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
  * Transform Cursor provider events to unified WsEvent contract
  */
 export function toWsEventFromCursor(rawEvent: unknown): WsEvent[] {
-  if (!rawEvent || typeof rawEvent !== 'object') {
+  if (!isRecord(rawEvent)) {
     return [];
   }
 
-  const event = rawEvent as any;
+  const event = rawEvent;
   const events: WsEvent[] = [];
   const timestamp = Date.now();
-  const sessionId = event.sessionId || undefined;
+  const sessionId = getStringField(event, 'sessionId') || undefined;
+  const type = getStringField(event, 'type');
+  if (!type) return [];
 
-  switch (event.type) {
+  switch (type) {
     case 'claude-response': {
       // Cursor normalizes to claude-response format for streaming
-      const data = event.data;
+      const data = isRecord(event.data) ? event.data : null;
 
-      if (data?.type === 'content_block_delta' && data.delta?.type === 'text_delta') {
+      if (
+        data &&
+        data.type === 'content_block_delta' &&
+        isRecord(data.delta) &&
+        data.delta.type === 'text_delta' &&
+        typeof data.delta.text === 'string'
+      ) {
         events.push({
           type: 'chat.delta',
           kind: 'message',
@@ -196,7 +271,7 @@ export function toWsEventFromCursor(rawEvent: unknown): WsEvent[] {
       events.push({
         type: 'chat.message',
         role: 'assistant',
-        content: event.data || '',
+        content: typeof event.data === 'string' ? event.data : '',
         sessionId,
         timestamp,
       });
@@ -207,7 +282,7 @@ export function toWsEventFromCursor(rawEvent: unknown): WsEvent[] {
       // Cursor error
       events.push({
         type: 'error',
-        error: event.error || 'Unknown Cursor error',
+        error: getStringField(event, 'error') || 'Unknown Cursor error',
         sessionId,
         timestamp,
       });
@@ -234,21 +309,29 @@ export function toWsEventFromCursor(rawEvent: unknown): WsEvent[] {
  * Transform Codex provider events to unified WsEvent contract
  */
 export function toWsEventFromCodex(rawEvent: unknown): WsEvent[] {
-  if (!rawEvent || typeof rawEvent !== 'object') {
+  if (!isRecord(rawEvent)) {
     return [];
   }
 
-  const event = rawEvent as any;
+  const event = rawEvent;
   const events: WsEvent[] = [];
   const timestamp = Date.now();
-  const sessionId = event.sessionId || undefined;
+  const sessionId = getStringField(event, 'sessionId') || undefined;
+  const type = getStringField(event, 'type');
+  if (!type) return [];
 
-  switch (event.type) {
+  switch (type) {
     case 'codex-response': {
       // Codex streaming response
-      const data = event.data;
+      const data = isRecord(event.data) ? event.data : null;
 
-      if (data?.type === 'content_block_delta' && data.delta?.type === 'text_delta') {
+      if (
+        data &&
+        data.type === 'content_block_delta' &&
+        isRecord(data.delta) &&
+        data.delta.type === 'text_delta' &&
+        typeof data.delta.text === 'string'
+      ) {
         events.push({
           type: 'chat.delta',
           kind: 'message',
@@ -276,21 +359,7 @@ export function toWsEventFromCodex(rawEvent: unknown): WsEvent[] {
       // Codex error
       events.push({
         type: 'error',
-        error: event.error || 'Unknown Codex error',
-        sessionId,
-        timestamp,
-      });
-      break;
-    }
-
-    case 'token-budget': {
-      // Token budget from Codex
-      const data = event.data || {};
-      events.push({
-        type: 'token.budget',
-        used: data.used || 0,
-        limit: data.total || 200000,
-        remaining: Math.max(0, (data.total || 200000) - (data.used || 0)),
+        error: getStringField(event, 'error') || 'Unknown Codex error',
         sessionId,
         timestamp,
       });
@@ -305,78 +374,6 @@ export function toWsEventFromCodex(rawEvent: unknown): WsEvent[] {
  * Transform generic session status events to unified WsEvent contract
  */
 export function toWsEventFromGeneric(rawEvent: unknown): WsEvent[] {
-  if (!rawEvent || typeof rawEvent !== 'object') {
-    return [];
-  }
-
-  const event = rawEvent as any;
-  const events: WsEvent[] = [];
-  const timestamp = Date.now();
-  const sessionId = event.sessionId || undefined;
-
-  switch (event.type) {
-    case 'session-status': {
-      // Generic session status
-      events.push({
-        type: 'session.status',
-        provider: event.provider || 'claude',
-        isProcessing: event.isProcessing || false,
-        sessionId,
-        timestamp,
-      });
-      break;
-    }
-
-    case 'session-aborted': {
-      // Session was aborted
-      events.push({
-        type: 'session.status',
-        provider: event.provider || 'claude',
-        isProcessing: false,
-        sessionId,
-        timestamp,
-      });
-      break;
-    }
-
-    case 'error': {
-      // Generic error
-      events.push({
-        type: 'error',
-        error: event.error || 'Unknown error',
-        sessionId,
-        timestamp,
-      });
-      break;
-    }
-
-    case 'projects-updated':
-    case 'projects_updated': {
-      // Projects updated (no provider-specific data)
-      // Handle both hyphen and underscore variants
-      events.push({
-        type: 'projects.updated',
-        sessionId,
-        timestamp,
-      });
-      break;
-    }
-
-    case 'loading_progress': {
-      // Loading progress events
-      events.push({
-        type: 'system.progress',
-        progress: event.progress || 0,
-        step: event.step || '',
-        loadId: event.loadId,
-        total: event.total,
-        current: event.current,
-        sessionId,
-        timestamp,
-      });
-      break;
-    }
-  }
-
-  return events;
+  const parsed = safeParseWsEvent(rawEvent);
+  return parsed.success ? [parsed.data] : [];
 }
