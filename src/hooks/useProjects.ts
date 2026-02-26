@@ -235,15 +235,19 @@ export const useProjects = () => {
   // Initialize projects on mount
   useEffect(() => {
     fetchProjects();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [fetchProjects]);
 
   useEffect(() => {
     // Expose the "real" refresh (uses the API + transforms) so callers also get
     // loading/progress UI instead of bypassing it via the raw fetch.
-    (window as Window & { refreshProjects?: () => void }).refreshProjects = refreshProjects;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const w = window as Window & { refreshProjects?: () => void };
+    w.refreshProjects = refreshProjects;
+    return () => {
+      if (w.refreshProjects === refreshProjects) {
+        delete w.refreshProjects;
+      }
+    };
+  }, [refreshProjects]);
 
   return {
     projects,
@@ -517,8 +521,9 @@ export const useProjectManagement = ({
   // Only expand the project that contains the selected session
   // But respect user's manual collapse preference
   useEffect(() => {
+    const selectedSessionId = selectedSession?.id;
     const projectPath = selectedSession?.projectPath;
-    if (selectedSession && projectPath) {
+    if (selectedSessionId && projectPath) {
       const matchingProject = projects.find((p) => p.path === projectPath);
       const projectName = matchingProject?.name;
 
