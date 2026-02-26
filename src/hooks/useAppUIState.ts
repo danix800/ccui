@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 
 import type { Project, SessionListItem } from '@/features/chat/types';
+import type { SetStateAction, Dispatch } from 'react';
 
 interface AppUIStateReturn {
   // Tab and UI state
@@ -13,7 +14,7 @@ interface AppUIStateReturn {
 
   // External message updates
   externalMessageUpdate: number;
-  setExternalMessageUpdate: (update: number | ((prev: number) => number)) => void;
+  setExternalMessageUpdate: Dispatch<SetStateAction<number>>;
 
   // External selection state
   externalProjectSelect: Project | null;

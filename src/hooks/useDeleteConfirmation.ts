@@ -2,22 +2,8 @@ import { useCallback } from 'react';
 
 import { api } from '../utils/api';
 
-import type { Project } from '../types/components';
 import type { DeleteMultiSessionsConfirmation, SessionDeleteConfirmation } from '../types/hooks';
 import type { Dispatch, SetStateAction } from 'react';
-
-// interface Project {
-//   name: string;
-//   path: string;
-//   sessions?: Session[];
-// }
-
-// interface Session {
-//   id: string;
-//   name?: string;
-//   createdAt?: string;
-//   updatedAt?: string;
-// }
 
 interface UseDeleteConfirmationProps {
   deleteConfirmation: DeleteMultiSessionsConfirmation | null;
@@ -30,7 +16,7 @@ interface UseDeleteConfirmationProps {
   >;
   deletingProjects: Set<string>;
   setDeletingProjects: Dispatch<SetStateAction<Set<string>>>;
-  onProjectDelete?: (project: Project) => void;
+  onProjectDelete?: (projectName: string) => void;
   onSessionDelete: (sessionId: string, projectName: string) => Promise<void>;
   t: (key: string) => string;
 }

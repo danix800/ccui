@@ -9,11 +9,13 @@ interface GlobalSearchProps {
   onClose?: () => void;
 }
 
-interface SearchResult {
+export interface SearchResult {
   session_id: string;
   message_id: string;
   project_path: string;
-  [key: string]: any;
+  role: string;
+  snippet: string;
+  created_at: string;
 }
 
 interface SearchStats {

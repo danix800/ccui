@@ -1,13 +1,10 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-interface FileInfo {
-  name: string;
-  [key: string]: unknown;
-}
+import type { FileItem } from '../CodeEditor';
 
 interface CodeEditorLoadingSpinnerProps {
-  file?: FileInfo;
+  file?: FileItem;
   isSidebar: boolean;
   isDarkMode: boolean;
 }

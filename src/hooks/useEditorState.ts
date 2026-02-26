@@ -22,7 +22,7 @@ interface UseEditorStateReturn {
   editorWidth: number;
   isResizing: boolean;
   editorExpanded: boolean;
-  resizeRef: MutableRefObject<HTMLElement | null>;
+  resizeRef: MutableRefObject<HTMLDivElement | null>;
   handleFileOpen: (
     filePath: string,
     diffInfo?: DiffInfo | null,
@@ -42,7 +42,7 @@ export function useEditorState(): UseEditorStateReturn {
   const [editorWidth, setEditorWidth] = useState<number>(600);
   const [isResizing, setIsResizing] = useState<boolean>(false);
   const [editorExpanded, setEditorExpanded] = useState<boolean>(false);
-  const resizeRef = useRef<HTMLElement | null>(null);
+  const resizeRef = useRef<HTMLDivElement | null>(null);
 
   const handleFileOpen = (
     filePath: string,

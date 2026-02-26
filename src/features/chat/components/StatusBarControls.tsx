@@ -9,7 +9,7 @@ interface StatusBarControlsProps {
   onModeSwitch?: () => void;
   onThinkingModeChange?: () => void;
   onToggleCommandMenu?: () => void;
-  permissionMode?: any;
+  permissionMode?: string;
   provider?: any;
   showCommandMenu?: boolean;
   slashCommands?: any[];

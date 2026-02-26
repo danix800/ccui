@@ -36,7 +36,7 @@ interface MainContentPropsData {
   showThinking: boolean;
   autoScrollToBottom: boolean;
   sendByCtrlEnter: boolean;
-  externalMessageUpdate: unknown;
+  externalMessageUpdate: number;
   isSplitEnabled: boolean;
   onSplitChange: (enabled: boolean) => void;
   externalProjectSelect: Project | null;
@@ -74,7 +74,7 @@ interface UseMainContentPropsParams {
   showThinking: boolean;
   autoScrollToBottom: boolean;
   sendByCtrlEnter: boolean;
-  externalMessageUpdate: unknown;
+  externalMessageUpdate: number;
   isSplitEnabled: boolean;
   setIsSplitEnabled: (enabled: boolean) => void;
   externalProjectSelect: Project | null;

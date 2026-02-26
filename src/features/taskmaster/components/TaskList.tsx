@@ -28,7 +28,15 @@ import {
   TaskMasterHelpGuide,
 } from './TaskList/index';
 
-import type { Task, TaskMasterPriority, SortField, SortOrder, ViewMode, PRDFile } from '../types';
+import type {
+  Task,
+  TaskMasterPriority,
+  SortField,
+  SortOrder,
+  ViewMode,
+  PRDFile,
+  TaskMasterTaskStatus,
+} from '../types';
 import type { Project } from '@/types/components';
 
 interface TaskListProps {
@@ -86,7 +94,7 @@ const TaskList: React.FC<TaskListProps> = ({
     kanbanColumns,
     handleSortChange,
     clearFilters,
-  } = useTaskFiltering(tasks as any, defaultView);
+  } = useTaskFiltering(tasks, defaultView);
 
   // Close PRD dropdown when clicking outside
   useEffect(() => {
@@ -355,7 +363,7 @@ const TaskList: React.FC<TaskListProps> = ({
               <select
                 value={statusFilter}
                 onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
-                  setStatusFilter(e.target.value as any)
+                  setStatusFilter(e.target.value as TaskMasterTaskStatus | 'all')
                 }
                 className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
               >

@@ -56,7 +56,7 @@ interface UseSettingsReturn {
   showVersionModal: boolean;
   setShowVersionModal: Dispatch<SetStateAction<boolean>>;
   showGlobalSearch: boolean;
-  setShowGlobalSearch: (show: boolean) => void;
+  setShowGlobalSearch: Dispatch<SetStateAction<boolean>>;
   isResizing: boolean;
   setIsResizing: (resizing: boolean) => void;
 

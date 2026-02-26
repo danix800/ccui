@@ -7,8 +7,18 @@ import { api } from '../../../utils/api';
 
 import type { ProjectViewModel as Project, SessionListItem as Session } from '@shared/models';
 
-interface SessionStatus {
+export interface SessionStatus {
   status: string;
+  // | 'running'
+  // | 'waiting_input'
+  // | 'idle'
+  // | 'pending'
+  // | 'active'
+  // | 'paused'
+  // | 'completed'
+  // | 'failed'
+  // | 'cancelled'
+  // | 'error';
   projectPath?: string;
   lastActivity?: string;
   lastUserInput?: string | null;
@@ -183,7 +193,7 @@ export const useSessions = (
       navigate(`/session/${sessionId}`);
       return { isExternal: false, activeTab: newActiveTab };
     },
-    [navigate]
+    [navigate, selectedProject?.name]
   );
 
   const handleNewSession = useCallback(

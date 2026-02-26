@@ -7,6 +7,7 @@ import remarkMath from 'remark-math';
 import { markdownComponents } from '../../../utils/markdownComponents.jsx';
 
 import type { Message } from '../../../types/components';
+import type { Components } from 'react-markdown';
 
 interface ThinkingMessageProps {
   message?: Message;
@@ -41,7 +42,7 @@ const ThinkingMessage: React.FC<ThinkingMessageProps> = ({
             <ReactMarkdown
               remarkPlugins={[remarkGfm, remarkMath]}
               rehypePlugins={[rehypeKatex]}
-              components={markdownComponents as any}
+              components={markdownComponents as Components}
             >
               {String(message?.content || '')}
             </ReactMarkdown>

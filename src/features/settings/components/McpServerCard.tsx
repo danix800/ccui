@@ -6,7 +6,7 @@ import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 
 // McpServer interface for this component
-interface McpServer {
+export interface McpServer {
   id?: string | number;
   name: string;
   type?: string;

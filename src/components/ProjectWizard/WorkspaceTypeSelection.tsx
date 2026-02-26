@@ -3,8 +3,8 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface WorkspaceTypeSelectionProps {
-  setWorkspaceType?: any;
-  workspaceType?: any;
+  setWorkspaceType: React.Dispatch<React.SetStateAction<'new' | 'existing'>>;
+  workspaceType?: 'new' | 'existing';
 }
 
 const WorkspaceTypeSelection: React.FC<WorkspaceTypeSelectionProps> = ({

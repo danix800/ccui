@@ -50,7 +50,7 @@ interface UseMessageSubmitParams {
   setChatMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
   scrollToBottom: () => void;
   onSessionActive?: (sessionId: string, context?: { projectName?: string; session?: any }) => void;
-  onNavigateToSession?: (sessionId: string) => void;
+  onNavigateToSession?: (projectId: string, sessionId: string) => void;
   sendMessage: (options: SendMessageOptions) => void;
   cursorModel: string;
   codexModel: string;
@@ -193,8 +193,7 @@ export function useMessageSubmit({
         undefined;
 
       const providerSessionId =
-        (selectedSession as any)?.provider_session_id ||
-        (selectedSession as any)?.providerSessionId ||
+        selectedSession?.provider_session_id ||
         (existingSessionId && !isAppSessionId(existingSessionId) ? existingSessionId : undefined) ||
         (existingSessionId
           ? sessionStorage.getItem(`providerSessionId:${existingSessionId}`)
@@ -227,7 +226,7 @@ export function useMessageSubmit({
       }
 
       if (isNewAppSession && onNavigateToSession) {
-        onNavigateToSession(appSessionId);
+        onNavigateToSession(selectedProject?.id || '', appSessionId);
       }
 
       const getToolsSettings = (): ToolsSettings => {

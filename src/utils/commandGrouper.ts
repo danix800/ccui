@@ -8,8 +8,12 @@
 export interface Command {
   name?: string;
   namespace?: string;
+  description?: string;
   type?: string;
   globalIndex?: number;
+  metadata?: {
+    type?: string;
+  };
 }
 
 /**
@@ -21,7 +25,7 @@ export interface GroupedCommands {
   project?: Command[];
   user?: Command[];
   other?: Command[];
-  [namespace: string]: Command[] | undefined;
+  commands?: Record<string, Command[]>;
 }
 
 /**
@@ -75,18 +79,27 @@ export const groupCommandsByNamespace = (
   frequentCommands: Command[] = []
 ): GroupedCommands => {
   // Group commands by namespace
-  const groupedCommands = commands.reduce((groups: GroupedCommands, command) => {
+  const groupedCommands: GroupedCommands = commands.reduce((groups: GroupedCommands, command) => {
     const namespace = command.namespace || command.type || 'other';
-    if (!groups[namespace]) {
-      groups[namespace] = [];
+    if (!groups.commands) {
+      groups.commands = {};
     }
-    groups[namespace]!.push(command);
+
+    if (!groups.commands[namespace]) {
+      groups.commands[namespace] = [];
+    }
+
+    groups.commands[namespace]!.push(command);
     return groups;
   }, {});
 
   // Add frequent commands as a separate group
   if (frequentCommands.length > 0) {
-    groupedCommands['frequent'] = frequentCommands;
+    if (!groupedCommands.commands) {
+      groupedCommands.commands = {};
+    }
+
+    groupedCommands.commands['frequent'] = frequentCommands;
   }
 
   return groupedCommands;
@@ -108,7 +121,7 @@ export const getOrderedNamespaces = (
     ? ['frequent', 'builtin', 'project', 'user', 'other']
     : ['builtin', 'project', 'user', 'other'];
 
-  return namespaceOrder.filter((ns) => groupedCommands[ns]);
+  return namespaceOrder.filter((ns) => groupedCommands.commands?.[ns]);
 };
 
 /**
@@ -126,7 +139,7 @@ export const createCommandsWithGlobalIndex = (
   const commandsWithIndex: CommandWithIndex[] = [];
 
   orderedNamespaces.forEach((namespace) => {
-    const commands = groupedCommands[namespace];
+    const commands = groupedCommands.commands?.[namespace];
     if (commands) {
       commands.forEach((command) => {
         commandsWithIndex.push({

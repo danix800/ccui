@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { languages } from '../i18n/languages';
 
 interface LanguageSelectorProps {
-  compact?: any;
+  compact?: boolean;
 }
 
 const LanguageSelector: React.FC<LanguageSelectorProps> = ({ compact = false }) => {

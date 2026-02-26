@@ -24,6 +24,7 @@ import SidebarSettings from './sidebar/SidebarSettings';
 import VersionUpdateNotification from './sidebar/VersionUpdateNotification';
 
 import type { Session, LoadingProgress, Project } from '../types/components';
+import type { SessionStatus } from '@/features/chat/hooks/useSessions';
 import type { ReleaseInfo } from '@/types/hooks';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
@@ -35,7 +36,7 @@ interface SidebarProps {
   latestVersion?: string;
   loadingProgress?: LoadingProgress;
   onNewSession?: (projectName: string) => void;
-  onProjectDelete?: (project: Project) => void;
+  onProjectDelete?: (projectName: string) => void;
   onProjectSelect?: (project: Project) => void;
   onRefresh?: () => void;
   onSessionDelete?: (sessionId: string) => void;
@@ -48,7 +49,7 @@ interface SidebarProps {
   selectedProject?: Project | null;
   selectedSession?: Session | null;
   updateAvailable?: boolean;
-  activeSessions?: Record<string, any>;
+  activeSessions?: Record<string, SessionStatus>;
   additionalSessions: Record<string, Session[]>;
   loadingSessions: Record<string, boolean>;
   initialSessionsLoaded: Record<string, boolean>;
@@ -122,7 +123,9 @@ const Sidebar: React.FC<SidebarProps> = ({
     setLoadingSessions: () => {}, // No-op since it's controlled externally
     additionalSessions: additionalSessions as Record<string, SessionListItem[]>,
     setAdditionalSessions: () => {}, // No-op since it's controlled externally
-    activeSessions: activeSessions || {},
+    activeSessions: (activeSessions ?? {}) as Parameters<
+      typeof useSessionManagement
+    >[0]['activeSessions'],
     setActiveSessions: () => {}, // No-op since it's controlled externally
     t,
   });
@@ -146,7 +149,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     setDeleteAllSessionsConfirmation: sidebarState.setDeleteAllSessionsConfirmation,
     deletingProjects: sidebarState.deletingProjects,
     setDeletingProjects: sidebarState.setDeletingProjects,
-    onProjectDelete: onProjectDelete as any, // Cast to avoid contravariance issues
+    onProjectDelete: onProjectDelete,
     onSessionDelete: async (sessionId: string) => {
       if (onSessionDelete) {
         onSessionDelete(sessionId);
@@ -202,9 +205,9 @@ const Sidebar: React.FC<SidebarProps> = ({
         onConfirmDeleteProject={deleteConfirmationHandlers.confirmDeleteProject}
         // Context Menu
         contextMenu={sidebarState.contextMenu}
-        onContextMenuRename={contextMenuHandlers.handleContextMenuRename as any}
-        onContextMenuCopyName={contextMenuHandlers.handleContextMenuCopyName as any}
-        onContextMenuCopyPath={contextMenuHandlers.handleContextMenuCopyPath as any}
+        onContextMenuRename={contextMenuHandlers.handleContextMenuRename}
+        onContextMenuCopyName={contextMenuHandlers.handleContextMenuCopyName}
+        onContextMenuCopyPath={contextMenuHandlers.handleContextMenuCopyPath}
         onContextMenuDeleteAllSessions={
           contextMenuHandlers.handleContextMenuDeleteAllSessions as any
         }

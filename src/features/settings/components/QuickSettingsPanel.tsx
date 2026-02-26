@@ -15,7 +15,7 @@ interface QuickSettingsPanelProps {
   autoScrollToBottom?: boolean;
   enableNotifications?: boolean;
   isMobile?: boolean;
-  isOpen?: boolean;
+  isOpen: boolean;
   notificationPermission?: NotificationPermission;
   onAutoExpandChange?: (expand: boolean) => void;
   onAutoScrollChange?: (scroll: boolean) => void;
@@ -50,7 +50,7 @@ const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({
   isMobile,
 }: QuickSettingsPanelProps) => {
   const { t } = useTranslation('settings');
-  const [localIsOpen, setLocalIsOpen] = useState<any>(isOpen);
+  const [localIsOpen, setLocalIsOpen] = useState<boolean>(isOpen);
 
   useEffect(() => {
     setLocalIsOpen(isOpen);

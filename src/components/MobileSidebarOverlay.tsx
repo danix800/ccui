@@ -4,11 +4,13 @@ import { useTranslation } from 'react-i18next';
 import Sidebar from './Sidebar';
 
 import type { Project, Session, LoadingProgress } from '../types/components';
+import type { SessionStatus } from '@/features/chat/hooks/useSessions';
+import type { ReleaseInfo } from '@/types/hooks';
 
 interface MobileSidebarOverlayProps {
   currentVersion?: string;
   handleNewSession?: (projectName: string) => void;
-  handleProjectDelete?: (project: Project) => void;
+  handleProjectDelete?: (projectName: string) => void;
   handleProjectSelect?: (project: Project) => void;
   handleSessionDeleteWrapper?: (sessionId: string) => void;
   handleSessionSelect?: (session: Session) => void;
@@ -19,7 +21,7 @@ interface MobileSidebarOverlayProps {
   latestVersion?: string;
   loadingProgress?: LoadingProgress;
   projects?: Project[];
-  releaseInfo?: any;
+  releaseInfo?: ReleaseInfo | null;
   selectedProject?: Project | null;
   selectedSession?: Session | null;
   setShowSettings?: (show: boolean) => void;
@@ -29,7 +31,7 @@ interface MobileSidebarOverlayProps {
   sidebarOpen: boolean;
   updateAvailable?: boolean;
   wsLoadingProgress?: LoadingProgress;
-  activeSessions: Record<string, unknown>;
+  activeSessions: Record<string, SessionStatus>;
   additionalSessions: Record<string, Session[]>;
   loadingSessions: Record<string, boolean>;
   initialSessionsLoaded: Record<string, boolean>;
@@ -121,7 +123,7 @@ const MobileSidebarOverlay: React.FC<MobileSidebarOverlayProps> = ({
           isPWA={isPWA}
           isMobile={isMobile}
           onToggleSidebar={() => setSidebarVisible && setSidebarVisible(false)}
-          activeSessions={activeSessions as Record<string, any>}
+          activeSessions={activeSessions as Record<string, SessionStatus>}
           additionalSessions={additionalSessions}
           loadingSessions={loadingSessions}
           initialSessionsLoaded={initialSessionsLoaded}

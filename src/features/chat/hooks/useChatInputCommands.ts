@@ -63,7 +63,7 @@ export function useChatInputCommands({ selectedProject, safeLocalStorage }: Hook
     };
 
     loadSlashCommands();
-  }, [selectedProject?.name]);
+  }, [selectedProject, selectedProject?.name]);
 
   // Load frequent commands from localStorage
   useEffect(() => {
@@ -190,7 +190,7 @@ export function useChatInputCommands({ selectedProject, safeLocalStorage }: Hook
 
   // Handle keyboard navigation
   const handleCommandKeyDown = useCallback(
-    (e: KeyboardEvent): boolean => {
+    (e: React.KeyboardEvent): boolean => {
       if (!showCommandMenu || filteredCommands.length === 0) {
         return false;
       }

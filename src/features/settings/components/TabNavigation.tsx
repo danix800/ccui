@@ -2,8 +2,8 @@ import { GitBranch, Key } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 interface TabNavigationProps {
-  activeTab?: any;
-  setActiveTab?: any;
+  activeTab: string;
+  setActiveTab: (tab: string) => void;
 }
 
 const TabNavigation: React.FC<TabNavigationProps> = ({ activeTab, setActiveTab }) => {

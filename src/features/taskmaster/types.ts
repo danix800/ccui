@@ -31,6 +31,7 @@ export interface TaskMasterTask {
   title: string;
   description?: string;
   details?: string;
+  testStrategy?: string;
   status: TaskMasterTaskStatus;
   priority?: TaskMasterPriority;
   dependencies?: (string | number)[];

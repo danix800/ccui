@@ -42,7 +42,7 @@ interface SessionPanelProps {
   sendByCtrlEnter: boolean;
 
   // External updates and focus state
-  externalMessageUpdate: any;
+  externalMessageUpdate: number;
   isFocused: boolean;
 }
 
@@ -105,7 +105,7 @@ const SessionPanel: React.FC<SessionPanelProps> = ({
             onSessionNotProcessing={onSessionNotProcessing}
             processingSessions={processingSessions}
             onReplaceTemporarySession={onReplaceTemporarySession}
-            onNavigateToSession={onNavigateToSession as any}
+            onNavigateToSession={onNavigateToSession}
             onShowSettings={onShowSettings}
             autoExpandTools={autoExpandTools}
             showRawParameters={showRawParameters}

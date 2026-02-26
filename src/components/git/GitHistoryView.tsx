@@ -3,12 +3,13 @@ import React from 'react';
 
 import CommitHistoryItem from '../../features/git/components/CommitHistoryItem';
 
-interface Commit {
+export interface Commit {
   hash: string;
   message: string;
   author: string;
   date: string;
   files?: string[];
+  stats?: string;
 }
 
 interface CommitDiffs {

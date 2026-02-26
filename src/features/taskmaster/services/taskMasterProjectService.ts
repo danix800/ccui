@@ -1,6 +1,7 @@
 import { api } from '../../../utils/api';
 
 import type { ProjectViewModel as Project, User } from '../../../../shared/models';
+import type { MCPServerStatus } from '../contexts/TaskMasterContext';
 
 /**
  * Enhanced project with TaskMaster data
@@ -83,13 +84,16 @@ export class TaskMasterProjectService {
   /**
    * Fetch MCP server status
    */
-  static async fetchMCPStatus({ user, token }: FetchMCPStatusOptions): Promise<Response | null> {
+  static async fetchMCPStatus({
+    user,
+    token,
+  }: FetchMCPStatusOptions): Promise<MCPServerStatus | null> {
     // Only make API calls if user is authenticated
     if (!user || !token) {
       return null;
     }
 
     const mcpStatus = await api.get('/mcp-utils/taskmaster-server');
-    return mcpStatus;
+    return mcpStatus.json();
   }
 }

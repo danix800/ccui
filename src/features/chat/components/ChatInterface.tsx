@@ -19,56 +19,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
-interface PendingViewSession {
-  sessionId: string | null;
-  startedAt: number;
-}
-
-interface ChatInterfaceProps {
-  selectedProject: ProjectViewModel | null;
-  selectedSession: SessionListItem | null;
-  ws: WebSocket | null;
-  sendMessage: (message: unknown) => void;
-  messages: WebSocketMessage[];
-
-  // File handling
-  onFileOpen: (filePath: string, diffInfo?: unknown, imageList?: string[]) => void;
-
-  // Input focus
-  onInputFocusChange?: (focused: boolean) => void;
-
-  // Session Protection Props - properly typed
-  onSessionActive: (
-    sessionId: string,
-    context?: { projectName?: string; session?: unknown }
-  ) => void;
-  onSessionInactive: (sessionId: string) => void;
-  onSessionProcessing: (sessionId: string) => void;
-  onSessionNotProcessing: (sessionId: string) => void;
-  processingSessions: Set<string>;
-  onReplaceTemporarySession: (tempId: string, realId: string) => void;
-
-  // Navigation and settings
-  onNavigateToSession: (sessionId: string) => void;
-  onShowSettings: () => void;
-  onShowAllTasks?: () => void;
-  onTaskClick?: (task: unknown) => void;
-
-  // Chat settings
-  autoExpandTools: boolean;
-  showRawParameters: boolean;
-  showThinking: boolean;
-  autoScrollToBottom: boolean;
-  sendByCtrlEnter: boolean;
-
-  // External updates
-  externalMessageUpdate: number;
-
-  // Panel-specific props (for split view)
-  panelId?: string;
-  isFocused?: boolean;
-}
-
 import ClaudeStatus from '../../../components/ClaudeStatus';
 import { useCommandHandling } from '../../../hooks/useCommandHandling';
 import { useFileMentions } from '../../../hooks/useFileMentions';
@@ -99,7 +49,58 @@ import StatusBarControls from './StatusBarControls';
 import ThinkingIndicator from './ThinkingIndicator';
 
 import type { WebSocketMessage } from '../../../utils/websocket';
+import type { DiffInfo } from '@/hooks/useCodeEditor';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
+
+interface PendingViewSession {
+  sessionId: string | null;
+  startedAt: number;
+}
+
+interface ChatInterfaceProps {
+  selectedProject: ProjectViewModel | null;
+  selectedSession: SessionListItem | null;
+  ws: WebSocket | null;
+  sendMessage: (message: unknown) => void;
+  messages: WebSocketMessage[];
+
+  // File handling
+  onFileOpen: (filePath: string, diffInfo?: DiffInfo | null, imageList?: string[]) => void;
+
+  // Input focus
+  onInputFocusChange?: (focused: boolean) => void;
+
+  // Session Protection Props - properly typed
+  onSessionActive: (
+    sessionId: string,
+    context?: { projectName?: string; session?: SessionListItem }
+  ) => void;
+  onSessionInactive: (sessionId: string) => void;
+  onSessionProcessing: (sessionId: string) => void;
+  onSessionNotProcessing: (sessionId: string) => void;
+  processingSessions: Set<string>;
+  onReplaceTemporarySession: (tempId: string, realId: string) => void;
+
+  // Navigation and settings
+  onNavigateToSession: (projectId: string, sessionId: string) => void;
+  onShowSettings: () => void;
+  onShowAllTasks?: () => void;
+  onTaskClick?: (task: unknown) => void;
+
+  // Chat settings
+  autoExpandTools: boolean;
+  showRawParameters: boolean;
+  showThinking: boolean;
+  autoScrollToBottom: boolean;
+  sendByCtrlEnter: boolean;
+
+  // External updates
+  externalMessageUpdate: number;
+
+  // Panel-specific props (for split view)
+  panelId?: string;
+  isFocused?: boolean;
+}
 
 // Constants
 const MESSAGES_PER_PAGE = 100;
@@ -112,8 +113,10 @@ type UseChatScrollParams = Parameters<typeof useChatScroll>[0];
 type UseCommandHandlingArgs = Parameters<typeof useCommandHandling>;
 type UsePermissionHandlingArgs = Parameters<typeof usePermissionHandling>[0];
 type UseSessionActionsArgs = Parameters<typeof useSessionActions>[0];
-type UseSessionLoaderArgs = Parameters<typeof useSessionLoader>[0];
-type UseExternalMessageUpdatesArgs = Parameters<typeof useExternalMessageUpdates>[0];
+type UseSessionLoaderArgs = Parameters<typeof useSessionLoader<MessageComponentMessage>>[0];
+type UseExternalMessageUpdatesArgs = Parameters<
+  typeof useExternalMessageUpdates<MessageComponentMessage>
+>[0];
 type UseMessageProcessorArgs = Parameters<typeof useMessageProcessor>[0];
 
 function getTokenUsage(value: unknown): { used: number; total: number } | null {
@@ -385,7 +388,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   });
 
   // Session loader hook
-  useSessionLoader({
+  useSessionLoader<MessageComponentMessage>({
     selectedSession: selectedSession as unknown as UseSessionLoaderArgs['selectedSession'],
     selectedProject: selectedProject as unknown as UseSessionLoaderArgs['selectedProject'],
     currentSessionId,
@@ -419,7 +422,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   });
 
   // External message updates hook
-  useExternalMessageUpdates({
+  useExternalMessageUpdates<MessageComponentMessage>({
     externalMessageUpdate,
     selectedSession: selectedSession as unknown as UseExternalMessageUpdatesArgs['selectedSession'],
     selectedProject: selectedProject as unknown as UseExternalMessageUpdatesArgs['selectedProject'],

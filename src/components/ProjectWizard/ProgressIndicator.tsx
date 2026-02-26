@@ -3,7 +3,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface ProgressIndicatorProps {
-  step?: any;
+  step: number;
 }
 
 const ProgressIndicator: React.FC<ProgressIndicatorProps> = ({ step }) => {

@@ -1,5 +1,8 @@
 import { useEffect } from 'react';
 
+import type { SetStateAction } from 'react';
+import type React from 'react';
+
 /**
  * Hook for handling keyboard shortcuts (Ctrl/Cmd+S for save, Escape for close)
  * Consolidated from useKeyboardShortcuts, useCodeEditorKeyboardShortcuts, and useGlobalKeyboardShortcuts
@@ -52,7 +55,7 @@ export const useCodeEditorKeyboardShortcuts = useKeyboardShortcuts;
 export function useGlobalKeyboardShortcuts({
   setShowGlobalSearch,
 }: {
-  setShowGlobalSearch: (fn: (prev: boolean) => boolean) => void;
+  setShowGlobalSearch: React.Dispatch<SetStateAction<boolean>>;
 }): void {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent): void => {

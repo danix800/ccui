@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { SessionStatusChecker } from '../../../utils/SessionStatusChecker';
 
 import type { Project, Session } from '../../../types/components';
+import type { StatusWebSocket } from '../../../utils/SessionStatusChecker';
 import type { MutableRefObject } from 'react';
 
 const MESSAGES_PER_PAGE = 100;
@@ -10,19 +11,19 @@ const MESSAGES_PER_PAGE = 100;
 interface Message {
   id: string;
   role: string;
-  content: any;
-  [key: string]: any;
+  content: unknown;
+  [key: string]: unknown;
 }
 
 interface PendingViewSession {
   sessionId?: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 interface TokenBudget {
   inputTokens?: number;
   outputTokens?: number;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 interface PaginationManagerProps {
@@ -155,23 +156,23 @@ function createSessionChangeDetector({
   };
 }
 
-interface UseSessionLoaderProps {
+interface UseSessionLoaderProps<TChatMessage> {
   selectedSession: Session | null;
   selectedProject: Project | null;
   currentSessionId: string | null;
   ws: WebSocket | null;
-  sendMessage: (message: any) => void;
+  sendMessage: (message: unknown) => void;
   loadCursorSessionMessages: (
     projectPath: string,
     sessionId: string | null | undefined
-  ) => Promise<Message[]>;
+  ) => Promise<TChatMessage[]>;
   loadSessionMessages: (
     projectName: string,
     sessionId: string | null | undefined,
     loadMore?: boolean,
     provider?: string
   ) => Promise<Message[]>;
-  convertSessionMessages: (messages: Message[]) => any[];
+  convertSessionMessages: (messages: Message[]) => TChatMessage[];
   resetStreamingState: () => void;
   hasInitialLoadRef: MutableRefObject<boolean>;
   loadingTargetSessionIdRef: MutableRefObject<string | null | undefined>;
@@ -179,7 +180,7 @@ interface UseSessionLoaderProps {
   isSystemSessionChangeRef: MutableRefObject<boolean>;
   messagesOffsetRef: MutableRefObject<number>;
   pendingViewSessionRef: MutableRefObject<PendingViewSession | null>;
-  setChatMessages: React.Dispatch<React.SetStateAction<any[]>>;
+  setChatMessages: React.Dispatch<React.SetStateAction<TChatMessage[]>>;
   setSessionMessages: React.Dispatch<React.SetStateAction<Message[]>>;
   setClaudeStatus: (status: string | null) => void;
   setCanAbortSession: (canAbort: boolean) => void;
@@ -196,7 +197,7 @@ interface UseSessionLoaderProps {
  * Custom hook to handle session loading and switching logic
  * Extracted from ChatInterface.jsx to reduce component complexity
  */
-export function useSessionLoader({
+export function useSessionLoader<TChatMessage>({
   selectedSession,
   selectedProject,
   currentSessionId,
@@ -223,7 +224,7 @@ export function useSessionLoader({
   setTokenBudget,
   setCurrentSessionId,
   setIsSystemSessionChange,
-}: UseSessionLoaderProps): void {
+}: UseSessionLoaderProps<TChatMessage>): void {
   const currentSessionIdRef = useRef<string | null>(currentSessionId);
   useEffect(() => {
     currentSessionIdRef.current = currentSessionId;
@@ -302,7 +303,7 @@ export function useSessionLoader({
 
           // Check if the session is currently processing on the backend
           SessionStatusChecker.checkSessionStatus(
-            ws as any,
+            ws ? ({} as StatusWebSocket) : null,
             sendMessage,
             selectedSession.id,
             provider
@@ -313,7 +314,7 @@ export function useSessionLoader({
 
           // Check if the session is currently processing on the backend
           SessionStatusChecker.checkSessionStatus(
-            ws as any,
+            ws ? ({} as StatusWebSocket) : null,
             sendMessage,
             selectedSession.id,
             provider
@@ -335,7 +336,7 @@ export function useSessionLoader({
 
           // Check if the session is currently processing on the backend
           SessionStatusChecker.checkSessionStatus(
-            ws as any,
+            ws ? ({} as StatusWebSocket) : null,
             sendMessage,
             selectedSession.id,
             provider
@@ -510,27 +511,27 @@ export function useSessionLoader({
   ]);
 }
 
-interface UseExternalMessageUpdatesProps {
+interface UseExternalMessageUpdatesProps<TChatMessage> {
   externalMessageUpdate: number;
   selectedSession: Session | null;
   selectedProject: Project | null;
   loadCursorSessionMessages: (
     projectPath: string,
     sessionId: string | null | undefined
-  ) => Promise<Message[]>;
+  ) => Promise<TChatMessage[]>;
   loadSessionMessages: (
     projectName: string,
     sessionId: string | null | undefined,
     loadMore?: boolean,
     provider?: string
   ) => Promise<Message[]>;
-  convertSessionMessages: (messages: Message[]) => any[];
+  convertSessionMessages: (messages: Message[]) => TChatMessage[];
   loadingTargetSessionIdRef: MutableRefObject<string | null>;
   messagesOffsetRef: MutableRefObject<number>;
   autoScrollToBottom: boolean;
   isNearBottom: () => boolean;
   scrollToBottom: () => void;
-  setChatMessages: React.Dispatch<React.SetStateAction<any[]>>;
+  setChatMessages: React.Dispatch<React.SetStateAction<TChatMessage[]>>;
   setSessionMessages: React.Dispatch<React.SetStateAction<Message[]>>;
 }
 
@@ -538,7 +539,7 @@ interface UseExternalMessageUpdatesProps {
  * Custom hook to handle external message updates
  * Extracted from ChatInterface.jsx to reduce component complexity
  */
-export function useExternalMessageUpdates({
+export function useExternalMessageUpdates<TChatMessage>({
   externalMessageUpdate,
   selectedSession,
   selectedProject,
@@ -552,7 +553,7 @@ export function useExternalMessageUpdates({
   scrollToBottom,
   setChatMessages,
   setSessionMessages,
-}: UseExternalMessageUpdatesProps): void {
+}: UseExternalMessageUpdatesProps<TChatMessage>): void {
   useEffect(() => {
     if (externalMessageUpdate > 0 && selectedSession && selectedProject) {
       const reloadExternalMessages = async () => {

@@ -5,10 +5,11 @@ import { Button } from '../../../components/ui/button';
 
 import McpServerCard from './McpServerCard';
 
+import type { McpServer } from './McpServerCard';
 import type { MCPServerSettings } from '../../../../shared/models';
 
 // Convert MCPServerSettings to the legacy format expected by McpServerCard
-function toMcpServerFormat(server: MCPServerSettings): any {
+function toMcpServerFormat(server: MCPServerSettings): McpServer {
   return {
     ...server,
     config: {

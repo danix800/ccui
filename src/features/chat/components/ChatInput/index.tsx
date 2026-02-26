@@ -18,8 +18,10 @@ import type {
   ProjectViewModel as Project,
   SessionListItem as Session,
   Message,
+  SessionListItem,
 } from '../../../../../shared/models';
 import type { TokenBudget } from '../../types';
+import type { Command } from '@/utils/commandGrouper';
 
 /** Provider type for chat sessions */
 type Provider = 'claude' | 'cursor' | 'codex';
@@ -61,8 +63,11 @@ interface ChatInputProps {
   setIsLoading: React.Dispatch<React.SetStateAction<boolean>>;
   provider: Provider;
   sendMessage: (message: unknown) => void;
-  onSessionActive: (sessionId: string, context?: { projectName?: string; session?: any }) => void;
-  onNavigateToSession?: (sessionId: string) => void;
+  onSessionActive: (
+    sessionId: string,
+    context?: { projectName?: string; session?: SessionListItem }
+  ) => void;
+  onNavigateToSession?: (projectId: string, sessionId: string) => void;
   chatMessages?: Message[];
   setChatMessages: React.Dispatch<React.SetStateAction<Message[]>>;
   scrollToBottom: () => void;
@@ -156,7 +161,7 @@ function ChatInput({
 
   const { handleSubmit: submitMessage } = useMessageSubmit({
     selectedProject,
-    selectedSession: selectedSession as any,
+    selectedSession: selectedSession,
     currentSessionId,
     provider,
     thinkingModes: THINKING_MODES,
@@ -165,7 +170,7 @@ function ChatInput({
     scrollToBottom,
     onSessionActive,
     onNavigateToSession,
-    sendMessage: sendMessage as any,
+    sendMessage: sendMessage,
     cursorModel,
     codexModel,
     claudeModel,
@@ -178,7 +183,7 @@ function ChatInput({
     safeLocalStorage,
     clearImages,
     setFileMentions,
-    textareaRef: textareaRef as any,
+    textareaRef: textareaRef,
   });
 
   const { selectFile, selectCommand } = useSelectionHandlers({
@@ -209,7 +214,7 @@ function ChatInput({
     showCommandMenu,
     filteredCommands,
     selectedCommandIndex,
-    handleCommandKeyDown: handleCommandKeyDown as any,
+    handleCommandKeyDown: handleCommandKeyDown,
     selectCommand,
     showFileDropdown,
     filteredFiles,
@@ -220,7 +225,7 @@ function ChatInput({
     provider,
     permissionMode,
     setPermissionMode,
-    selectedSession: selectedSession as any,
+    selectedSession: selectedSession,
     sendByCtrlEnter,
     handleSubmit,
   });
@@ -253,7 +258,7 @@ function ChatInput({
       }
     };
     loadProjectFiles();
-  }, [selectedProject?.name, debouncedInput, setFileList]);
+  }, [selectedProject, selectedProject?.name, debouncedInput, setFileList]);
 
   const handleTranscript = useCallback(
     (text: string) => {
@@ -309,16 +314,14 @@ function ChatInput({
         selectedIndex={selectedCommandIndex}
         onSelect={selectCommand}
         onClose={resetCommandMenu}
-        position={
-          {
-            top: textareaRef.current
-              ? Math.max(16, textareaRef.current.getBoundingClientRect().top - 316)
-              : 0,
-            left: textareaRef.current ? textareaRef.current.getBoundingClientRect().left : 16,
-          } as any
-        }
+        position={{
+          top: textareaRef.current
+            ? Math.max(16, textareaRef.current.getBoundingClientRect().top - 316)
+            : 0,
+          left: textareaRef.current ? textareaRef.current.getBoundingClientRect().left : 16,
+        }}
         isOpen={showCommandMenu}
-        frequentCommands={commandQuery ? [] : (frequentCommands as any)}
+        frequentCommands={commandQuery ? [] : (frequentCommands as Command[])}
       />
       <div
         {...getRootProps()}
@@ -331,7 +334,7 @@ function ChatInput({
           input={input}
           onInputChange={handleInputChange}
           onKeyDown={handleKeyDown}
-          onPaste={handlePaste as any}
+          onPaste={handlePaste}
           onFocus={() => setIsInputFocused(true)}
           onBlur={() => setIsInputFocused(false)}
           onClick={(e: React.MouseEvent<HTMLTextAreaElement>) =>

@@ -3,12 +3,14 @@ import React from 'react';
 
 import { cn } from '../utils/twUtils';
 
+import type { TaskMasterTask } from '@/features/taskmaster/services/taskMasterTaskService';
+
 interface NextTaskBannerContentProps {
   className?: string;
-  nextTask?: any;
+  nextTask: TaskMasterTask;
   onShowAllTasks?: () => void;
   onStartTask?: () => void;
-  setShowTaskDetail?: any;
+  setShowTaskDetail: (show: boolean) => void;
 }
 
 export const NextTaskBannerContent: React.FC<NextTaskBannerContentProps> = ({

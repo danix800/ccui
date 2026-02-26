@@ -6,6 +6,8 @@ import remarkMath from 'remark-math';
 
 import { markdownComponents } from '../../../utils/markdownComponents.jsx';
 
+import type { Components } from 'react-markdown';
+
 interface RawParameterDisplayProps {
   toolInput: string;
   show?: boolean;
@@ -80,7 +82,7 @@ export function MarkdownDisplay({
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[rehypeKatex]}
-        components={markdownComponents as any}
+        components={markdownComponents as Components}
       >
         {processedContent}
       </ReactMarkdown>

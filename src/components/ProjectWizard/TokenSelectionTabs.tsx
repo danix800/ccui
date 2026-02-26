@@ -2,10 +2,10 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface TokenSelectionTabsProps {
-  setNewGithubToken?: any;
-  setSelectedGithubToken?: any;
-  setTokenMode?: any;
-  tokenMode?: any;
+  setNewGithubToken: (value: string) => void;
+  setSelectedGithubToken: (value: string) => void;
+  setTokenMode: (value: 'stored' | 'new' | 'none') => void;
+  tokenMode?: 'stored' | 'new' | 'none';
 }
 
 const TokenSelectionTabs: React.FC<TokenSelectionTabsProps> = ({

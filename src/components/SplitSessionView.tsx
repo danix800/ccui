@@ -23,6 +23,7 @@ import SplitViewToolbar from './split-view/SplitViewToolbar';
 
 import type { Project, Session } from '../types/components';
 import type { WebSocketMessage } from '../utils/websocket';
+import type { DiffInfo } from '@/hooks/useCodeEditor';
 
 interface SplitSessionViewProps {
   // All available projects
@@ -36,13 +37,16 @@ interface SplitSessionViewProps {
   messages: WebSocketMessage[];
 
   // File handling
-  onFileOpen: (filePath: string, diffInfo?: any, imageList?: any) => void;
+  onFileOpen: (filePath: string, diffInfo?: DiffInfo | null, imageList?: string[]) => void;
 
   // Input focus
   onInputFocusChange: (focused: boolean) => void;
 
   // Session Protection Props - properly typed
-  onSessionActive: (sessionId: string, context?: { projectName?: string; session?: any }) => void;
+  onSessionActive: (
+    sessionId: string,
+    context?: { projectName?: string; session?: Session }
+  ) => void;
   onSessionInactive: (sessionId: string) => void;
   onSessionProcessing: (sessionId: string) => void;
   onSessionNotProcessing: (sessionId: string) => void;
@@ -50,7 +54,7 @@ interface SplitSessionViewProps {
   onReplaceTemporarySession: (tempId: string, realId: string) => void;
 
   // Navigation and settings
-  onNavigateToSession: (sessionId: string) => void;
+  onNavigateToSession: (projectId: string, sessionId: string) => void;
   onShowSettings: () => void;
   onShowAllTasks?: () => void;
 
@@ -62,7 +66,7 @@ interface SplitSessionViewProps {
   sendByCtrlEnter: boolean;
 
   // External updates
-  externalMessageUpdate: any;
+  externalMessageUpdate: number;
 
   // Split view specific props
   isSplitEnabled: boolean;

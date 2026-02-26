@@ -4,16 +4,8 @@ import useKeyboardNavigation from '../hooks/useKeyboardNavigation';
 import useMenuPositioning from '../hooks/useMenuOperations';
 import { processCommands, namespaceLabels, namespaceIcons } from '../utils/commandGrouper';
 
+import type { Command } from '../utils/commandGrouper';
 import type { CSSProperties } from 'react';
-
-interface Command {
-  name: string;
-  description?: string;
-  namespace?: string;
-  metadata?: {
-    type?: string;
-  };
-}
 
 interface CommandWithIndex extends Command {
   globalIndex: number;
@@ -130,8 +122,8 @@ const CommandMenu: React.FC<CommandMenuProps> = ({
               {namespaceLabels[namespace] || namespace}
             </div>
           )}
-          {(groupedCommands[namespace] as any)?.map((command: Command) => {
-            const cmdWithIndex = (commandsWithIndex as any).find(
+          {groupedCommands.commands?.[namespace].map((command: Command) => {
+            const cmdWithIndex = commandsWithIndex.find(
               (c: CommandWithIndex) => c.name === command.name && c.namespace === namespace
             );
             const isSelected = cmdWithIndex && cmdWithIndex.globalIndex === selectedIndex;

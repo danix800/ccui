@@ -1,16 +1,18 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
+import type { GithubToken } from '@/features/git/hooks/useGithubTokens';
+
 interface ConfirmationStepProps {
-  availableTokens?: any[];
-  cloneProgress?: any[];
-  githubUrl?: any;
+  availableTokens?: GithubToken[];
+  cloneProgress: string;
+  githubUrl?: string;
   isCreating?: boolean;
-  newGithubToken?: any;
-  selectedGithubToken?: any;
-  tokenMode?: any;
-  workspacePath?: any;
-  workspaceType?: any;
+  newGithubToken?: string;
+  selectedGithubToken?: string;
+  tokenMode?: 'new' | 'stored' | 'none';
+  workspacePath?: string;
+  workspaceType?: 'new' | 'existing';
 }
 
 const ConfirmationStep: React.FC<ConfirmationStepProps> = ({

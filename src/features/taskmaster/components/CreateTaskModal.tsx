@@ -1,8 +1,10 @@
 import { X, Sparkles } from 'lucide-react';
 import React from 'react';
 
+import type { Project } from '@shared/models/internal';
+
 interface CreateTaskModalProps {
-  currentProject?: any;
+  currentProject?: Project | null;
   onClose?: () => void;
   onTaskCreated?: () => void;
 }

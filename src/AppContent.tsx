@@ -142,7 +142,7 @@ function AppContent(): JSX.Element {
   useSessionStatusPolling({ setSessionStatuses });
 
   // Global keyboard shortcuts
-  useGlobalKeyboardShortcuts({ setShowGlobalSearch: setShowGlobalSearch as any });
+  useGlobalKeyboardShortcuts({ setShowGlobalSearch: setShowGlobalSearch });
 
   // Session handlers
   const { handleProjectSelect, handleSessionSelect, handleNewSession, handleSessionDeleteWrapper } =
@@ -163,14 +163,14 @@ function AppContent(): JSX.Element {
 
   // MainContent props organization
   const { mainContentProps } = useMainContentProps({
-    projects: projects as unknown as Project[],
-    selectedProject: selectedProject as unknown as Project | null,
-    selectedSession: selectedSession as unknown as Session | null,
+    projects: projects,
+    selectedProject: selectedProject,
+    selectedSession: selectedSession,
     activeTab,
     setActiveTab,
     ws,
     sendMessage,
-    messages: messages as any,
+    messages: messages,
     isMobile,
     isPWA,
     setSidebarOpen,
@@ -198,9 +198,9 @@ function AppContent(): JSX.Element {
 
   // Use the WebSocket hook for handling messages
   const { loadingProgress: wsLoadingProgress } = useAppWebSocket(
-    updateProjectsFromWebSocket as any,
+    updateProjectsFromWebSocket,
     selectedSession as Session | null,
-    selectedProject as any,
+    selectedProject,
     activeSessions,
     setExternalMessageUpdate,
     setLoadingProgressWithTimeout
@@ -209,13 +209,13 @@ function AppContent(): JSX.Element {
   // Update browser title based on session state
   useDocumentTitle({
     selectedSession,
-    sessionStatuses: sessionStatuses as any,
+    sessionStatuses: sessionStatuses,
   });
 
   // Browser notifications for session state changes
   const { permission: notificationPermission } = useBrowserNotification({
     selectedSession,
-    sessionStatuses: sessionStatuses as any,
+    sessionStatuses: sessionStatuses,
     enabled: enableNotifications,
   });
 
@@ -248,9 +248,9 @@ function AppContent(): JSX.Element {
                     }
                   }}
                   onSessionDelete={handleSessionDeleteWrapper}
-                  onProjectDelete={handleProjectDelete as any}
+                  onProjectDelete={handleProjectDelete}
                   isLoading={isLoadingProjects}
-                  loadingProgress={(loadingProgress ?? wsLoadingProgress ?? undefined) as any}
+                  loadingProgress={loadingProgress ?? wsLoadingProgress ?? undefined}
                   onRefresh={handleSidebarRefresh}
                   onShowSettings={() => setShowSettings(true)}
                   updateAvailable={updateAvailable}
@@ -311,9 +311,9 @@ function AppContent(): JSX.Element {
             }
           }}
           handleSessionDeleteWrapper={handleSessionDeleteWrapper}
-          handleProjectDelete={handleProjectDelete as any}
+          handleProjectDelete={handleProjectDelete}
           isLoadingProjects={isLoadingProjects}
-          loadingProgress={(loadingProgress ?? wsLoadingProgress ?? undefined) as any}
+          loadingProgress={loadingProgress ?? wsLoadingProgress ?? undefined}
           handleSidebarRefresh={handleSidebarRefresh}
           setShowSettings={setShowSettings}
           updateAvailable={updateAvailable}
@@ -352,7 +352,7 @@ function AppContent(): JSX.Element {
       {activeTab === 'chat' && (
         <QuickSettingsPanel
           isOpen={showQuickSettings}
-          onToggle={(show) => setShowQuickSettings(show as any)}
+          onToggle={(show) => setShowQuickSettings(show)}
           autoExpandTools={autoExpandTools}
           onAutoExpandChange={(show) => setAutoExpandTools(show)}
           showRawParameters={showRawParameters}
@@ -379,7 +379,7 @@ function AppContent(): JSX.Element {
       <Settings
         isOpen={showSettings}
         onClose={() => setShowSettings(false)}
-        projects={projects as any}
+        projects={projects}
         initialTab={settingsInitialTab}
       />
 

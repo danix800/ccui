@@ -52,7 +52,7 @@ const GitPanel: React.FC<GitPanelProps> = ({ selectedProject, isMobile, onFileOp
     if (activeView === 'history') {
       gitPanelOps.loadCommitHistory();
     }
-  }, [activeView]);
+  }, [activeView, gitPanelOps]);
 
   // Remote operations
   const handlePull = async (): Promise<void> => {

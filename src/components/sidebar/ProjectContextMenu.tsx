@@ -15,7 +15,7 @@ interface ProjectContextMenuProps {
   onCopyPath?: (project: Project) => void;
   onDelete?: (project: Project) => void;
   onDeleteAllSessions?: (project: Project) => void;
-  onRename?: (project: Project) => void;
+  onRename?: (project: Project, startEditing: (p: Project) => void) => void;
 }
 
 const ProjectContextMenu: React.FC<ProjectContextMenuProps> = ({
@@ -44,7 +44,7 @@ const ProjectContextMenu: React.FC<ProjectContextMenuProps> = ({
     >
       <button
         className="w-full px-3 py-2 text-sm text-left hover:bg-accent flex items-center gap-2"
-        onClick={() => onRename?.(contextMenu.project)}
+        onClick={() => onRename?.(contextMenu.project, (_p) => {})}
       >
         <Edit3 className="w-4 h-4" />
         {t('contextMenu.rename')}

@@ -2,12 +2,8 @@ import { SessionListResultDtoSchema } from '@shared/models';
 
 import { api } from '../../../utils/api';
 
+import type { SessionStatus } from './useSessions';
 import type { ProjectViewModel as Project, SessionListItem as Session } from '@shared/models';
-
-interface SessionStatus {
-  status: 'completed' | 'failed' | string;
-  [key: string]: any;
-}
 
 interface SessionDeleteConfirmation {
   projectName: string;

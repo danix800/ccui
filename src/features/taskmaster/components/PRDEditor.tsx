@@ -16,6 +16,8 @@ import PRDEditorHeader from './PRDEditorHeader';
 
 import type { PRDFile } from '../types';
 import type { Project } from '@/types/components';
+import type { ReactCodeMirrorRef } from '@uiw/react-codemirror';
+import type { LegacyRef } from 'react';
 
 interface PRDEditorProps {
   // Add project object
@@ -25,7 +27,7 @@ interface PRDEditorProps {
   onClose?: () => void;
   onSave?: () => void;
   project?: Project;
-  projectPath?: any;
+  projectPath?: string;
 }
 
 const PRDEditor: React.FC<PRDEditorProps> = ({
@@ -139,7 +141,7 @@ const PRDEditor: React.FC<PRDEditorProps> = ({
             </div>
           ) : (
             <CodeMirror
-              ref={editorRef as any}
+              ref={editorRef as LegacyRef<ReactCodeMirrorRef>}
               value={content}
               onChange={setContent}
               extensions={[markdown(), ...(wordWrap ? [EditorView.lineWrapping] : [])]}

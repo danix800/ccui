@@ -3,13 +3,15 @@ import React from 'react';
 
 import DiffViewer from './DiffViewer';
 
+import type { Commit } from '@/components/git/GitHistoryView';
+
 interface CommitHistoryItemProps {
-  commit?: any;
+  commit: Commit;
   diff?: any;
   isExpanded?: boolean;
   isMobile?: boolean;
   onToggleExpanded?: () => void;
-  wrapText?: any;
+  wrapText?: boolean;
 }
 
 /**

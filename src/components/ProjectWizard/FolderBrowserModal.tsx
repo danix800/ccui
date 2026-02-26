@@ -4,26 +4,42 @@ import React from 'react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 
+interface FolderSuggestion {
+  name: string;
+  path: string;
+}
+
+type SetError = (error: string | null) => void;
+type SetStep = (step: number) => void;
+type SetWorkspacePath = (path: string) => void;
+
+type SelectFolder = (
+  folderPath: string,
+  setWorkspacePath: SetWorkspacePath,
+  setStep: SetStep,
+  advanceToConfirm?: boolean
+) => void;
+
 interface FolderBrowserModalProps {
-  browserCurrentPath?: any;
-  browserFolders?: any[];
-  createNewFolder?: any;
-  creatingFolder?: any;
-  loadingFolders?: any[];
-  navigateToFolder?: any;
-  newFolderName?: any;
-  selectFolder?: any;
-  setError?: any;
-  setNewFolderName?: any;
-  setShowFolderBrowser?: any;
-  setShowHiddenFolders?: (show: boolean) => void;
-  setShowNewFolderInput?: any;
-  setStep?: any;
-  setWorkspacePath?: any;
-  showFolderBrowser?: boolean;
-  showHiddenFolders?: boolean;
-  showNewFolderInput?: boolean;
-  workspaceType?: any;
+  browserCurrentPath: string;
+  browserFolders: FolderSuggestion[];
+  createNewFolder: (setError: SetError) => void | Promise<void>;
+  creatingFolder: boolean;
+  loadingFolders: boolean;
+  navigateToFolder: (folderPath: string) => void | Promise<void>;
+  newFolderName: string;
+  selectFolder: SelectFolder;
+  setError: SetError;
+  setNewFolderName: (value: string) => void;
+  setShowFolderBrowser: (show: boolean) => void;
+  setShowHiddenFolders: (show: boolean) => void;
+  setShowNewFolderInput: (show: boolean) => void;
+  setStep: SetStep;
+  setWorkspacePath: SetWorkspacePath;
+  showFolderBrowser: boolean;
+  showHiddenFolders: boolean;
+  showNewFolderInput: boolean;
+  workspaceType: 'existing' | 'new';
 }
 
 const FolderBrowserModal: React.FC<FolderBrowserModalProps> = ({

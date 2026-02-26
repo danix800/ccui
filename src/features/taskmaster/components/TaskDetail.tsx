@@ -8,7 +8,7 @@ import { api } from '../../../utils/api';
 import { cn } from '../../../utils/twUtils';
 import { useTaskMaster } from '../contexts/useTaskMaster';
 
-import type { TaskMasterTaskStatus } from '../types';
+import type { TaskMasterTask, TaskMasterTaskStatus } from '../types';
 
 interface EditedTask {
   id?: number | string;
@@ -18,18 +18,6 @@ interface EditedTask {
   status?: string;
   priority?: string;
   dependencies?: (string | number)[];
-  [key: string]: unknown;
-}
-
-interface TaskMasterTask {
-  id: number | string;
-  title: string;
-  description?: string;
-  details?: string;
-  status: string;
-  priority: string;
-  dependencies?: (string | number)[];
-  subtasks?: TaskMasterTask[];
   [key: string]: unknown;
 }
 

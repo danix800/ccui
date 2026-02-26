@@ -2,11 +2,12 @@ import { useState, useEffect } from 'react';
 
 import { api } from '../../../utils/api';
 
-interface GithubToken {
+export interface GithubToken {
   id: string;
   name?: string;
   is_active: boolean;
-  [key: string]: any;
+  credential_name: string;
+  // [key: string]: any;
 }
 
 interface TokensResponse {

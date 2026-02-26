@@ -6,15 +6,15 @@ import { Input } from '../../../components/ui/input';
 
 interface GitHubCredentialFormProps {
   description?: string;
-  name?: any;
+  name: string;
   onCancel?: () => void;
   onSubmit?: (e: React.FormEvent) => void;
-  setDescription?: any;
-  setName?: any;
-  setShowToken?: any;
-  setToken?: any;
+  setDescription: (value: string) => void;
+  setName: (value: string) => void;
+  setShowToken: (value: boolean) => void;
+  setToken: (value: string) => void;
   showToken?: boolean;
-  token?: any;
+  token?: string;
 }
 
 const GitHubCredentialForm: React.FC<GitHubCredentialFormProps> = ({

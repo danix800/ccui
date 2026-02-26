@@ -3,7 +3,7 @@ import CodeMirror from '@uiw/react-codemirror';
 import React, { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
-interface FileItem {
+export interface FileItem {
   name: string;
   path: string;
   projectName: string;
@@ -155,9 +155,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
   useCodeEditorKeyboardShortcuts(content, handleSave, onClose);
 
   if (loading) {
-    return (
-      <CodeEditorLoadingSpinner file={file as any} isSidebar={isSidebar} isDarkMode={isDarkMode} />
-    );
+    return <CodeEditorLoadingSpinner file={file} isSidebar={isSidebar} isDarkMode={isDarkMode} />;
   }
 
   return (
@@ -188,7 +186,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
         >
           {/* Header */}
           <CodeEditorHeader
-            file={file as any}
+            file={file}
             handleDownload={handleDownload}
             handleSave={handleSave}
             saving={saving}

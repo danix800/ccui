@@ -1,9 +1,11 @@
 import { User, Bot, Clock, ChevronRight } from 'lucide-react';
 import React from 'react';
 
+import type { SearchResult } from './GlobalSearch';
+
 interface SearchResultItemProps {
   onClick?: () => void;
-  result?: any;
+  result: SearchResult;
 }
 
 const SearchResultItem: React.FC<SearchResultItemProps> = ({ result, onClick }) => {

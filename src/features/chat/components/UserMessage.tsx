@@ -41,7 +41,7 @@ interface UserMessageType {
 type ProjectType = Pick<ProjectViewModel, 'name'>;
 
 /** Preview image callback argument */
-interface PreviewImageArg {
+export interface PreviewImageArg {
   src: string;
   alt: string;
 }
@@ -49,7 +49,7 @@ interface PreviewImageArg {
 interface UserMessageProps {
   isGrouped?: boolean;
   message?: UserMessageType;
-  onPreviewImage?: (img: PreviewImageArg) => void;
+  onPreviewImage?: (img?: PreviewImageArg) => void;
   selectedProject?: ProjectType | null;
 }
 
@@ -137,7 +137,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
                 imagePath={img.path}
                 projectName={selectedProject.name}
                 alt={img.name}
-                onPreviewImage={onPreviewImage as any}
+                onPreviewImage={onPreviewImage}
               />
             ))}
           </div>

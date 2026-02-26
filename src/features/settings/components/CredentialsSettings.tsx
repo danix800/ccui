@@ -12,9 +12,11 @@ import GitHubCredentialForm from './GitHubCredentialForm';
 import NewApiKeyAlert from './NewApiKeyAlert';
 import VersionInfo from './VersionInfo';
 
+import type { UserCredentialViewModel } from '@shared/models/core/settings';
+
 function CredentialsSettings() {
   const { t } = useTranslation('settings');
-  const [apiKeys, setApiKeys] = useState<any[]>([]);
+  const [apiKeys, setApiKeys] = useState<UserCredentialViewModel[]>([]);
   const [githubCredentials, setGithubCredentials] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [showNewKeyForm, setShowNewKeyForm] = useState<boolean>(false);

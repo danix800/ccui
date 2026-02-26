@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 
 import { api } from '../utils/api';
 
@@ -20,25 +20,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (import.meta.env.VITE_IS_PLATFORM === 'true') {
-      setUser({
-        id: 0,
-        username: 'platform-user',
-        created_at: new Date().toISOString(),
-        is_active: true,
-        has_completed_onboarding: true,
-      });
-      setNeedsSetup(false);
-      checkOnboardingStatus();
-      setIsLoading(false);
-      return;
-    }
-
-    checkAuthStatus();
-  }, []);
-
-  const checkOnboardingStatus = async (): Promise<void> => {
+  const checkOnboardingStatus = useCallback(async (): Promise<void> => {
     try {
       const response = await api.user.onboardingStatus();
       if (response.ok) {
@@ -49,13 +31,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       console.error('Error checking onboarding status:', error);
       setHasCompletedOnboarding(true);
     }
-  };
+  }, []);
 
-  const refreshOnboardingStatus = async (): Promise<void> => {
-    await checkOnboardingStatus();
-  };
+  const refreshOnboardingStatus = async (): Promise<void> => checkOnboardingStatus();
 
-  const checkAuthStatus = async (): Promise<void> => {
+  const checkAuthStatus = useCallback(async (): Promise<void> => {
     try {
       setIsLoading(true);
       setError(null);
@@ -99,7 +79,25 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [token]);
+
+  useEffect(() => {
+    if (import.meta.env.VITE_IS_PLATFORM === 'true') {
+      setUser({
+        id: 0,
+        username: 'platform-user',
+        created_at: new Date().toISOString(),
+        is_active: true,
+        has_completed_onboarding: true,
+      });
+      setNeedsSetup(false);
+      void checkOnboardingStatus();
+      setIsLoading(false);
+      return;
+    }
+
+    void checkAuthStatus();
+  }, [checkAuthStatus, checkOnboardingStatus]);
 
   const login = async (
     username: string,

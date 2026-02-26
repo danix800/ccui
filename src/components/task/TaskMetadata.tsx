@@ -3,7 +3,7 @@ import React from 'react';
 
 import { cn } from '../../utils/twUtils';
 
-import type { Task } from '../../types/components';
+import type { Task } from '@/features/taskmaster/types';
 
 interface TaskMetadataProps {
   onTaskClick?: (task: { id: string | number }) => void;
@@ -104,7 +104,7 @@ const TaskMetadata: React.FC<TaskMetadataProps> = ({ task, onTaskClick }: TaskMe
         <div
           className={cn(
             'px-3 py-2 rounded-md text-sm font-medium capitalize',
-            getPriorityColor(task.priority)
+            getPriorityColor(task.priority || '')
           )}
         >
           <Flag className="w-4 h-4 inline mr-2" />

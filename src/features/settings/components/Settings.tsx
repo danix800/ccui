@@ -1,17 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 
 import LoginModal from '../../../components/LoginModal';
-
-interface SettingsProps {
-  initialTab?: string;
-  isOpen?: boolean;
-  onClose?: () => void;
-  projects?: Project[];
-}
-
-// Settings components
-
-// Custom hooks
 import { useAuthStatus } from '../../../hooks/useAuthStatus';
 import { useCodeEditorSettings } from '../../../hooks/useCodeEditor';
 import { useMcpServers, useCodexMcp, useCursorMcp } from '../../../hooks/useMcpServers';
@@ -30,6 +19,13 @@ import TabNavigation from './TabNavigation';
 
 import type { MCPServerSettings as DomainMcpServer } from '../../../../shared/models';
 import type { Project } from '../../../types/components';
+
+interface SettingsProps {
+  initialTab?: string;
+  isOpen?: boolean;
+  onClose?: () => void;
+  projects?: Project[];
+}
 
 const Settings: React.FC<SettingsProps> = ({
   isOpen,
@@ -151,15 +147,7 @@ const Settings: React.FC<SettingsProps> = ({
       setSaveStatus(status as 'success' | 'error' | null)
     );
 
-  useEffect(() => {
-    if (isOpen) {
-      loadSettings();
-      checkAllAuthStatus();
-      setActiveTab(initialTab);
-    }
-  }, [isOpen, initialTab, checkAllAuthStatus]);
-
-  const loadSettings = async () => {
+  const loadSettings = useCallback(async () => {
     try {
       // Load Claude settings from localStorage
       const savedSettings = localStorage.getItem('claude-settings');
@@ -212,7 +200,15 @@ const Settings: React.FC<SettingsProps> = ({
       setSkipPermissions(false);
       setProjectSortOrder('name');
     }
-  };
+  }, [fetchCodexMcpServers, fetchCursorMcpServers, fetchMcpServers]);
+
+  useEffect(() => {
+    if (isOpen) {
+      loadSettings();
+      checkAllAuthStatus();
+      setActiveTab(initialTab);
+    }
+  }, [checkAllAuthStatus, initialTab, isOpen, loadSettings]);
 
   const saveSettings = () => {
     setIsSaving(true);

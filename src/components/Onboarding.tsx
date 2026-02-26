@@ -20,7 +20,9 @@ interface OnboardingProps {
 
 const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
   const [currentStep, setCurrentStep] = useState<number>(0);
-  const [activeLoginProvider, setActiveLoginProvider] = useState<any | null>(null);
+  const [activeLoginProvider, setActiveLoginProvider] = useState<
+    'claude' | 'cursor' | 'codex' | null
+  >(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
 
@@ -44,7 +46,7 @@ const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
     checkClaudeAuthStatus,
     checkCursorAuthStatus,
     checkCodexAuthStatus,
-  } = useAuthStatus(activeLoginProvider);
+  } = useAuthStatus();
 
   const {
     gitName,

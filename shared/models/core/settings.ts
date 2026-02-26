@@ -140,10 +140,13 @@ export type UserCredential = z.infer<typeof UserCredentialSchema>;
 export const UserCredentialViewModelSchema = z.object({
   id: z.union([z.string(), z.number()]),
   name: z.string(),
+  key_name: z.string().optional(), // For API keys that use "key_name" instead of "credential_name"
+  credential_name: z.string().optional(), // For backward compatibility
   type: CredentialTypeSchema,
   description: z.string().optional(),
   isActive: z.boolean(),
   createdAt: z.string(),
+  lastUsed: z.string().optional(),
   // Credential value is never exposed in view model for security
 });
 

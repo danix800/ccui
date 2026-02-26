@@ -10,13 +10,14 @@ import { TaskMasterContext } from './useTaskMaster';
 
 import type { Project } from '../../../types/components';
 import type { TaskMasterTask } from '../services/taskMasterTaskService';
+import type { ProjectTaskMasterInfo } from '@shared/models/core/project';
 import type { ReactNode } from 'react';
 
 export interface TaskMasterContextType {
   // TaskMaster project state
   projects: Project[];
   currentProject: Project | null;
-  projectTaskMaster: ProjectTaskMaster | null;
+  projectTaskMaster?: ProjectTaskMasterInfo | null;
 
   // MCP server state
   mcpServerStatus: MCPServerStatus | null;
@@ -77,10 +78,12 @@ export const TaskMasterProvider: React.FC<TaskMasterContextProps> = ({ children 
   const { user, token, isLoading: authLoading } = useAuth();
 
   // State
-  const [projects, setProjects] = useState<any[]>([]);
-  const [currentProject, setCurrentProjectState] = useState<any | null>(null);
-  const [projectTaskMaster, setProjectTaskMaster] = useState<any | null>(null);
-  const [mcpServerStatus, setMCPServerStatus] = useState<any | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [currentProject, setCurrentProjectState] = useState<Project | null>(null);
+  const [projectTaskMaster, setProjectTaskMaster] = useState<
+    ProjectTaskMasterInfo | null | undefined
+  >(null);
+  const [mcpServerStatus, setMCPServerStatus] = useState<MCPServerStatus | null>(null);
   const [tasks, setTasks] = useState<TaskMasterTask[]>([]);
   const [nextTask, setNextTask] = useState<TaskMasterTask | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);

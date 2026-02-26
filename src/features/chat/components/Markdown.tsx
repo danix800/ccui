@@ -15,6 +15,8 @@ import remarkMath from 'remark-math';
 
 import CodeBlock from './CodeBlock';
 
+import type { Components } from 'react-markdown';
+
 interface MarkdownProps {
   children: string;
   className?: string;
@@ -138,8 +140,7 @@ const Markdown: React.FC<MarkdownProps> = ({ children, className }) => {
       <ReactMarkdown
         remarkPlugins={remarkPlugins}
         rehypePlugins={rehypePlugins}
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        components={markdownComponents as any}
+        components={markdownComponents as Components}
       >
         {content}
       </ReactMarkdown>

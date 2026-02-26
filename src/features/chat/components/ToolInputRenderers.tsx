@@ -14,6 +14,7 @@ import {
 } from './ToolInputCard';
 
 import type { ProjectViewModel } from '../../../../shared/models';
+import type { DiffInfo } from '@/hooks/useCodeEditor';
 
 type Project = Pick<ProjectViewModel, 'name' | 'path' | 'displayName'>;
 
@@ -35,7 +36,7 @@ interface DiffLine {
 export function renderEditToolInput(
   message: ToolMessage,
   autoExpandTools: boolean,
-  onFileOpen: (filePath: string, diffInfo?: { oldString: string; newString: string }) => void,
+  onFileOpen: (filePath: string, diffInfo?: DiffInfo) => void,
   selectedProject: Project | null,
   createDiff: (oldStr: string, newStr: string) => DiffLine[],
   showRawParameters: boolean,
@@ -48,7 +49,7 @@ export function renderEditToolInput(
 
   // After validation, input has all required fields - cast to EditToolInput
   const editInput = input as { file_path: string; old_string: string; new_string: string };
-  const fileHandler = createEditFileHandler(editInput, onFileOpen as any, selectedProject);
+  const fileHandler = createEditFileHandler(editInput, onFileOpen, selectedProject);
   const diffLines = createDiff(editInput.old_string, editInput.new_string);
 
   return (
@@ -80,7 +81,7 @@ export function renderEditToolInput(
 export function renderWriteToolInput(
   message: ToolMessage,
   autoExpandTools: boolean,
-  onFileOpen: (filePath: string, diffInfo?: { content: string }) => void,
+  onFileOpen: (filePath: string, diffInfo?: DiffInfo) => void,
   selectedProject: Project | null,
   createDiff: (oldStr: string, newStr: string) => DiffLine[],
   showRawParameters: boolean,
@@ -93,7 +94,7 @@ export function renderWriteToolInput(
 
   // After validation, input has all required fields - cast to WriteToolInput
   const writeInput = input as { file_path: string; content: string };
-  const fileHandler = createWriteFileHandler(writeInput, onFileOpen as any, selectedProject);
+  const fileHandler = createWriteFileHandler(writeInput, onFileOpen, selectedProject);
   const diffLines = createDiff('', writeInput.content);
 
   return (
@@ -139,7 +140,7 @@ export function renderTodoWriteInput(
       summary={<ToolSummary icon="check" title="Updating Todo List" />}
       className="group/todo"
     >
-      <TodoList todos={input.todos as any} />
+      <TodoList todos={input.todos} />
       <RawParameterDisplay toolInput={message.toolInput} show={showRawParameters} />
       {showRawParameters && renderRawParameters && renderRawParameters()}
     </ToolInputCard>

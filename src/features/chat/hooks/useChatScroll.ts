@@ -429,7 +429,7 @@ export function useTextareaEffects({
       const isExpanded = textareaRef.current.scrollHeight > lineHeight * 2;
       setIsTextareaExpanded(isExpanded);
     }
-  }, []); // Only run once on mount
+  }, [setIsTextareaExpanded, textareaRef]); // Only run once on mount
 
   // Reset textarea height when input is cleared programmatically
   useEffect(() => {

@@ -8,7 +8,7 @@ import type { ProjectViewModel as Project } from '@shared/models';
 interface GitStatus {
   error?: string;
   details?: string;
-  [key: string]: any;
+  // [key: string]: any;
 }
 
 interface Commit {
@@ -16,20 +16,20 @@ interface Commit {
   message: string;
   author: string;
   date: string;
-  [key: string]: any;
+  // [key: string]: any;
 }
 
 interface Branch {
   name: string;
   current: boolean;
   remote?: string;
-  [key: string]: any;
+  // [key: string]: any;
 }
 
 interface ApiResponse {
   success?: boolean;
   error?: string;
-  [key: string]: any;
+  // [key: string]: any;
 }
 
 interface CommitsResponse {
@@ -62,7 +62,7 @@ interface RemoteStatus {
   ahead?: number;
   behind?: number;
   hasRemote?: boolean;
-  [key: string]: any;
+  // [key: string]: any;
 }
 
 interface UseGitOperationsReturn {

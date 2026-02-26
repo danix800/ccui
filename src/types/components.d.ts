@@ -48,26 +48,6 @@ export interface Message {
 }
 
 /**
- * Task data type with status and metadata
- * This is a UI-specific type for TaskMaster tasks
- */
-export interface Task {
-  id: number;
-  title: string;
-  description?: string;
-  status: 'todo' | 'in-progress' | 'review' | 'done' | 'deferred' | 'cancelled';
-  priority: 'high' | 'medium' | 'low';
-  parentId?: number;
-  createdAt?: string;
-  updatedAt?: string;
-  // Additional task fields
-  details?: string;
-  testStrategy?: string;
-  subtasks?: Task[];
-  dependencies?: number[];
-}
-
-/**
  * ============================================================================
  * MODAL COMPONENTS
  * ============================================================================
@@ -202,6 +182,7 @@ export interface ProgressBarProps {
  * Progress information for loading states
  */
 export interface LoadingProgress {
+  phase?: string;
   current: number;
   total: number;
   currentProject?: string;
@@ -447,17 +428,17 @@ export type LoginFormProps = Record<string, never>;
 /**
  * Session status types (combined from domain and UI contexts)
  */
-export type SessionStatus =
-  | 'running'
-  | 'waiting_input'
-  | 'idle'
-  | 'pending'
-  | 'active'
-  | 'paused'
-  | 'completed'
-  | 'failed'
-  | 'cancelled'
-  | 'error';
+// export type SessionStatus =
+//   | 'running'
+//   | 'waiting_input'
+//   | 'idle'
+//   | 'pending'
+//   | 'active'
+//   | 'paused'
+//   | 'completed'
+//   | 'failed'
+//   | 'cancelled'
+//   | 'error';
 
 /**
  * Task status types

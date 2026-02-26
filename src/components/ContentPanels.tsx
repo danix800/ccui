@@ -14,13 +14,16 @@ import StandaloneShell from './StandaloneShell';
 
 import type { Project, Session } from '../types/components';
 import type { WebSocketMessage } from '../utils/websocket';
+import type { PRDFile, Task } from '@/features/taskmaster/types';
+import type { DiffInfo } from '@/hooks/useCodeEditor';
+import type { SessionListItem } from '@shared/models';
 
 interface ContentPanelsProps {
   // Core props
   activeTab: string;
   shouldShowTasksTab?: boolean;
   projects: Project[];
-  selectedProject: Project | null;
+  selectedProject: Project;
   selectedSession: Session | null;
   ws: WebSocket | null;
   sendMessage: (message: any) => void;
@@ -29,13 +32,16 @@ interface ContentPanelsProps {
   isSplitEnabled: boolean;
 
   // File handling
-  handleFileOpen: (filePath: string, diffInfo?: any, imageList?: any) => void;
+  handleFileOpen: (filePath: string, diffInfo?: DiffInfo | null, imageList?: string[]) => void;
 
   // Input focus
   onInputFocusChange: (focused: boolean) => void;
 
   // Session Protection Props - properly typed to match MainContent
-  onSessionActive: (sessionId: string, context?: { projectName?: string; session?: any }) => void;
+  onSessionActive: (
+    sessionId: string,
+    context?: { projectName?: string; session?: SessionListItem }
+  ) => void;
   onSessionInactive: (sessionId: string) => void;
   onSessionProcessing: (sessionId: string) => void;
   onSessionNotProcessing: (sessionId: string) => void;
@@ -43,7 +49,7 @@ interface ContentPanelsProps {
   onReplaceTemporarySession: (tempId: string, realId: string) => void;
 
   // Navigation and settings
-  onNavigateToSession: (sessionId: string) => void;
+  onNavigateToSession: (projectId: string, sessionId: string) => void;
   onShowSettings: () => void;
 
   // Chat settings
@@ -54,7 +60,7 @@ interface ContentPanelsProps {
   sendByCtrlEnter: boolean;
 
   // External updates
-  externalMessageUpdate: any;
+  externalMessageUpdate: number;
 
   // Split view
   onSplitChange: (enabled: boolean) => void;
@@ -65,12 +71,12 @@ interface ContentPanelsProps {
   // Tasks
   tasksEnabled: boolean;
   setActiveTab: (tab: string) => void;
-  tasks?: any[];
-  handleTaskClick?: (task: any) => void;
+  tasks?: Task[];
+  handleTaskClick?: (task: Task) => void;
   currentProject: Project | null;
   refreshTasks?: () => void;
   handleShowPRDEditor?: () => void;
-  existingPRDs?: any[];
+  existingPRDs?: PRDFile[];
   handleRefreshPRDs?: () => void;
 }
 

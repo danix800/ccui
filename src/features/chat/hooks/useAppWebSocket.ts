@@ -4,6 +4,8 @@ import { useWebSocketContext } from '../../../contexts/useWebSocketContext';
 import { createMessageHandler } from '../../../handlers/messageHandlers';
 
 import type { Project, Session } from '../../../types/components';
+import type React from 'react';
+import type { SetStateAction } from 'react';
 
 /**
  * Custom hook for handling App-specific WebSocket messages
@@ -12,7 +14,7 @@ import type { Project, Session } from '../../../types/components';
  */
 export const useAppWebSocket = (
   updateProjectsFromWebSocket: (
-    projects: any[],
+    projects: Project[],
     selectedProject: Project | null,
     selectedSession: Session | null,
     activeSessions: Set<string>
@@ -20,7 +22,7 @@ export const useAppWebSocket = (
   selectedSession: Session | null,
   selectedProject: Project | null,
   activeSessions: Set<string>,
-  setExternalMessageUpdate: (updater: (prev: number) => number) => void,
+  setExternalMessageUpdate: React.Dispatch<SetStateAction<number>>,
   setLoadingProgress?: (progress: any) => void
 ): { loadingProgress: null } => {
   const { messages } = useWebSocketContext();
@@ -48,8 +50,8 @@ export const useAppWebSocket = (
       setPendingPermissionRequests: () => {},
       setShowPermissionBanner: () => {},
 
-      currentSessionId: (selectedSession as any)?.id ?? null,
-      activeViewSessionId: (selectedSession as any)?.id ?? null,
+      currentSessionId: selectedSession?.id ?? null,
+      activeViewSessionId: selectedSession?.id ?? null,
       isLoading: false,
       autoReloadOnExternal: false,
       chatMessages: [],
@@ -77,10 +79,10 @@ export const useAppWebSocket = (
       setExternalMessageUpdate,
       updateProjectsFromWebSocket: updateProjectsFromWebSocket as any,
       setLoadingProgress,
-    } as any);
+    });
 
     for (const msg of newMessages) {
-      handler(msg as any);
+      handler(msg);
     }
   }, [
     messages,

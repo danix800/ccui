@@ -37,7 +37,7 @@ interface UseTerminalProps {
   terminalRef: RefObject<HTMLDivElement>;
   selectedProject: Project | null;
   selectedSession: Session | null;
-  initialCommand?: string;
+  initialCommand: string | null;
   isPlainShell?: boolean;
   isRestarting?: boolean;
   onProcessComplete?: (exitCode: number) => void;
@@ -78,7 +78,7 @@ interface WebSocketMessage {
   provider?: string;
   cols?: number;
   rows?: number;
-  initialCommand?: string;
+  initialCommand: string | null;
   isPlainShell?: boolean;
   url?: string;
 }
@@ -109,7 +109,7 @@ export function useTerminal({
   // Use refs to avoid stale closures in WebSocket handlers
   const selectedProjectRef = useRef<Project | null>(selectedProject);
   const selectedSessionRef = useRef<Session | null | undefined>(selectedSession);
-  const initialCommandRef = useRef<string | undefined>(initialCommand);
+  const initialCommandRef = useRef<string | null>(initialCommand);
   const isPlainShellRef = useRef<boolean | undefined>(isPlainShell);
   const onProcessCompleteRef = useRef<((exitCode: number) => void) | undefined>(onProcessComplete);
 
@@ -259,6 +259,7 @@ export function useTerminal({
       sendMessage({
         type: 'input',
         data: data,
+        initialCommand: null,
       });
     },
     [sendMessage]
@@ -270,6 +271,7 @@ export function useTerminal({
         type: 'resize',
         cols,
         rows,
+        initialCommand: null,
       });
     },
     [sendMessage]

@@ -133,7 +133,7 @@ const NextTaskBanner: React.FC<NextTaskBannerProps> = ({
       {/* Task Detail Modal */}
       {showTaskDetail && nextTask && (
         <TaskDetail
-          task={nextTask as any}
+          task={nextTask}
           isOpen={showTaskDetail}
           onClose={() => setShowTaskDetail(false)}
           onStatusChange={() => refreshTasks?.()}

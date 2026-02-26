@@ -4,10 +4,10 @@ import { useTranslation } from 'react-i18next';
 
 import { Button } from '../../../components/ui/button';
 
-import type { UserCredential } from '../../../../shared/models';
+import type { UserCredentialViewModel } from '../../../../shared/models';
 
 interface CredentialSectionProps {
-  credentials?: UserCredential[];
+  credentials?: UserCredentialViewModel[];
   description?: string;
   emptyMessage?: string;
   externalLink?: { url: string; text: string };
@@ -16,7 +16,7 @@ interface CredentialSectionProps {
   onDeleteCredential?: (credentialId: string | number) => void;
   onToggleCredential?: (credentialId: string | number, isActive: boolean) => void;
   onToggleForm?: (show: boolean) => void;
-  renderCredential?: (credential: any) => React.ReactNode;
+  renderCredential?: (credential: UserCredentialViewModel) => React.ReactNode;
   showForm?: boolean;
   title?: string;
 }
@@ -86,20 +86,16 @@ const CredentialSection: React.FC<CredentialSectionProps> = ({
                 ) : (
                   <>
                     <div className="font-medium">
-                      {(credential as any).name ||
-                        (credential as any).key_name ||
-                        (credential as any).credential_name}
+                      {credential.name || credential.key_name || credential.credential_name}
                     </div>
-                    {(credential as any).description && (
-                      <div className="text-xs text-muted-foreground">
-                        {(credential as any).description}
-                      </div>
+                    {credential.description && (
+                      <div className="text-xs text-muted-foreground">{credential.description}</div>
                     )}
                     <div className="text-xs text-muted-foreground mt-1">
                       {t('apiKeys.list.created')}{' '}
-                      {new Date((credential as any).created_at).toLocaleDateString()}
-                      {(credential as any).last_used &&
-                        ` • ${t('apiKeys.list.lastUsed')} ${new Date((credential as any).last_used).toLocaleDateString()}`}
+                      {new Date(credential.createdAt).toLocaleDateString()}
+                      {credential.lastUsed &&
+                        ` • ${t('apiKeys.list.lastUsed')} ${new Date(credential.lastUsed).toLocaleDateString()}`}
                     </div>
                   </>
                 )}
@@ -107,12 +103,10 @@ const CredentialSection: React.FC<CredentialSectionProps> = ({
               <div className="flex items-center gap-2">
                 <Button
                   size="sm"
-                  variant={(credential as any).is_active ? 'outline' : 'secondary'}
-                  onClick={() => onToggleCredential?.(credential.id, (credential as any).is_active)}
+                  variant={credential.isActive ? 'outline' : 'secondary'}
+                  onClick={() => onToggleCredential?.(credential.id, credential.isActive)}
                 >
-                  {(credential as any).is_active
-                    ? t('apiKeys.status.active')
-                    : t('apiKeys.status.inactive')}
+                  {credential.isActive ? t('apiKeys.status.active') : t('apiKeys.status.inactive')}
                 </Button>
                 <Button
                   size="sm"

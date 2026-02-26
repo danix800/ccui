@@ -1,6 +1,7 @@
 import { authenticatedFetch } from '../../../utils/api';
 
 import type { ProjectViewModel } from '../../../../shared/models';
+import type { TodoItem } from '@/components/TodoList';
 
 type Project = Pick<ProjectViewModel, 'name'>;
 
@@ -30,7 +31,7 @@ interface ParsedToolInput {
   command?: string;
   description?: string;
   plan?: string;
-  todos?: Array<{ content: string; status: string; activeForm?: string }>;
+  todos?: TodoItem[];
   [key: string]: unknown;
 }
 

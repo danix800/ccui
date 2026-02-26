@@ -9,24 +9,32 @@ import TokenSelectionTabs from './TokenSelectionTabs';
 
 import type { PathSuggestion } from '../ProjectCreationWizard';
 
+interface GithubTokenOption {
+  credential_name?: string;
+  id: string | number;
+  name?: string;
+}
+
+type TokenMode = 'stored' | 'new' | 'none';
+
 interface WorkspaceConfigurationProps {
-  availableTokens?: any[];
-  githubUrl?: any;
-  loadingTokens?: any[];
-  newGithubToken?: any;
-  openFolderBrowser?: any;
+  availableTokens: GithubTokenOption[];
+  githubUrl: string;
+  loadingTokens: boolean;
+  newGithubToken: string;
+  openFolderBrowser: () => void | Promise<void>;
   pathSuggestions?: PathSuggestion[];
-  selectPathSuggestion?: any;
-  selectedGithubToken?: any;
-  setGithubUrl?: any;
-  setNewGithubToken?: any;
-  setSelectedGithubToken?: any;
-  setTokenMode?: any;
-  setWorkspacePath?: any;
+  selectPathSuggestion: (suggestion: PathSuggestion) => void;
+  selectedGithubToken: string;
+  setGithubUrl: (value: string) => void;
+  setNewGithubToken: (value: string) => void;
+  setSelectedGithubToken: (value: string) => void;
+  setTokenMode: (value: TokenMode) => void;
+  setWorkspacePath: (value: string) => void;
   showPathDropdown?: boolean;
-  tokenMode?: any;
-  workspacePath?: any;
-  workspaceType?: any;
+  tokenMode: TokenMode;
+  workspacePath: string;
+  workspaceType: 'existing' | 'new';
 }
 
 const WorkspaceConfiguration: React.FC<WorkspaceConfigurationProps> = ({
@@ -171,8 +179,8 @@ const WorkspaceConfiguration: React.FC<WorkspaceConfigurationProps> = ({
                       >
                         <option value="">{t('projectWizard.step2.selectTokenPlaceholder')}</option>
                         {availableTokens?.map((token) => (
-                          <option key={token.id} value={token.id}>
-                            {token.credential_name}
+                          <option key={token.id} value={String(token.id)}>
+                            {token.credential_name ?? token.name ?? String(token.id)}
                           </option>
                         ))}
                       </select>

@@ -7,8 +7,9 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 
 import { version } from '../../package.json';
 
-import type { Session } from '../types/components';
+import type { LoadingProgress, Session } from '../types/components';
 import type { ReleaseInfo } from '../types/hooks';
+import type { SessionStatus } from '@/features/chat/hooks/useSessions';
 
 // Session status constants (matching backend)
 const SESSION_STATUS = {
@@ -20,16 +21,10 @@ const SESSION_STATUS = {
 } as const;
 
 // Type definitions
-interface LoadingProgress {
-  phase?: string;
-  [key: string]: unknown;
-}
-
-interface SessionStatusInfo {
-  status?: string;
-  lastUserInput?: string;
-  [key: string]: unknown;
-}
+// interface LoadingProgress {
+//   phase?: string;
+//   [key: string]: unknown;
+// }
 
 interface TaskInfo {
   sessionId: string;
@@ -38,12 +33,12 @@ interface TaskInfo {
 
 interface UseDocumentTitleParams {
   selectedSession: Session | null;
-  sessionStatuses: Record<string, SessionStatusInfo> | null;
+  sessionStatuses: Record<string, SessionStatus> | null;
 }
 
 interface UseBrowserNotificationParams {
   selectedSession: Session | null;
-  sessionStatuses: Record<string, SessionStatusInfo> | null;
+  sessionStatuses: Record<string, SessionStatus> | null;
   enabled?: boolean;
 }
 

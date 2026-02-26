@@ -5,12 +5,12 @@ import Shell from './Shell';
 import type { Project, Session } from '../types/components';
 
 interface StandaloneShellProps {
-  autoConnect?: any;
+  autoConnect?: boolean;
   className?: string;
-  command?: any;
-  compact?: any;
+  command?: string;
+  compact?: boolean;
   isPlainShell?: boolean;
-  minimal?: any;
+  minimal?: boolean;
   onClose?: () => void;
   onComplete?: (exitCode: number) => void;
   project?: Project;

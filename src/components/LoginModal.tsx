@@ -7,7 +7,7 @@ import type { Project } from '../types/components';
 type Provider = 'claude' | 'cursor' | 'codex';
 
 interface LoginModalProps {
-  customCommand?: any;
+  customCommand?: string;
   isAuthenticated?: boolean;
   isOpen?: boolean;
   onClose?: () => void;

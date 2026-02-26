@@ -59,7 +59,7 @@ interface UseMessageProcessorProps {
   setShowPermissionBanner: (show: boolean) => void;
   // Callbacks
   onReplaceTemporarySession?: (tempSessionId: string, realSessionId: string) => void;
-  onNavigateToSession?: (sessionId: string) => void;
+  onNavigateToSession?: (projectId: string, sessionId: string) => void;
   onSessionInactive?: (sessionId: string) => void;
   onSessionNotProcessing?: (sessionId: string) => void;
 }

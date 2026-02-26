@@ -94,7 +94,7 @@ export function useImageAttachments() {
 
   // Handle clipboard paste for images
   const handlePaste = useCallback(
-    (e: ClipboardEvent) => {
+    (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
       if (!e.clipboardData) return;
       const items = Array.from(e.clipboardData.items) as DataTransferItem[];
 

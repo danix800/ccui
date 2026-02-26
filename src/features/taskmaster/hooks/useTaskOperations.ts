@@ -10,43 +10,11 @@ import { useTaskMaster } from '../contexts/useTaskMaster';
 import { useTasksSettings } from '../contexts/useTasksSettings';
 
 import type { ProjectViewModel as Project } from '../../../../shared/models';
+import type { Task, TaskMasterPriority, TaskMasterTaskStatus } from '../types';
 
 // ============================================================================
 // TYPE DEFINITIONS
 // ============================================================================
-
-/**
- * TaskMaster task structure
- */
-export interface Task {
-  id: string;
-  title: string;
-  description?: string;
-  status: TaskMasterTaskStatus;
-  priority?: TaskMasterPriority;
-  dependencies?: string[];
-  createdAt?: string;
-  updatedAt?: string;
-  assignedTo?: string;
-  tags?: string[];
-  metadata?: Record<string, any>;
-}
-
-/**
- * TaskMaster task status
- */
-export type TaskMasterTaskStatus =
-  | 'pending'
-  | 'in-progress'
-  | 'done'
-  | 'blocked'
-  | 'deferred'
-  | 'cancelled';
-
-/**
- * TaskMaster priority levels
- */
-export type TaskMasterPriority = 'low' | 'medium' | 'high';
 
 /**
  * PRD (Product Requirements Document) file structure
@@ -101,32 +69,6 @@ export interface SetupData {
 }
 
 /**
- * TaskMaster context type (temporary until context is migrated to TypeScript)
- */
-interface TaskMasterContextType {
-  tasks: Task[];
-  currentProject: Project | null;
-  refreshTasks?: () => void;
-  setCurrentProject?: (project: Project | null) => void;
-  projectTaskMaster?: any;
-  mcpServerStatus?: any;
-  isLoading?: boolean;
-  isLoadingTasks?: boolean;
-  error?: any;
-}
-
-/**
- * TasksSettings context type (temporary until context is migrated to TypeScript)
- */
-interface TasksSettingsContextType {
-  tasksEnabled: boolean;
-  isTaskMasterInstalled: boolean | null;
-  isTaskMasterReady: boolean | null;
-  installationStatus?: any;
-  isCheckingInstallation?: boolean;
-}
-
-/**
  * Return type for useTaskState hook
  */
 export interface UseTaskStateReturn {
@@ -149,7 +91,7 @@ export interface UseTaskStateReturn {
   isTaskMasterReady: boolean | null;
 
   // Handlers
-  handleTaskClick: (task: Task | { id: string }) => void;
+  handleTaskClick: (task: Task) => void;
   handleTaskDetailClose: () => void;
   handleTaskStatusChange: (taskId: string, newStatus: TaskMasterTaskStatus) => void;
   handleShowPRDEditor: (prd?: PRDFile | null) => void;
@@ -221,10 +163,8 @@ export function useTaskState(): UseTaskStateReturn {
   const [prdNotification, setPRDNotification] = useState<string | null>(null);
 
   // TaskMaster context
-  const { tasks, currentProject, refreshTasks, setCurrentProject } =
-    useTaskMaster() as TaskMasterContextType;
-  const { tasksEnabled, isTaskMasterInstalled, isTaskMasterReady } =
-    useTasksSettings() as TasksSettingsContextType;
+  const { tasks, currentProject, refreshTasks, setCurrentProject } = useTaskMaster();
+  const { tasksEnabled, isTaskMasterInstalled, isTaskMasterReady } = useTasksSettings();
 
   // Only show tasks tab if TaskMaster is installed and enabled
   const shouldShowTasksTab = tasksEnabled && !!isTaskMasterInstalled;
@@ -432,6 +372,8 @@ export const useTaskFiltering = (
             blocked: 4,
             deferred: 5,
             cancelled: 6,
+            review: 7,
+            todo: 8,
           };
           aVal = statusOrder[a.status] || 99;
           bVal = statusOrder[b.status] || 99;
@@ -460,8 +402,8 @@ export const useTaskFiltering = (
             return parts.map((part) => parseInt(part, 10));
           };
 
-          const aIds = parseId(a.id);
-          const bIds = parseId(b.id);
+          const aIds = typeof a.id === 'string' ? parseId(a.id) : [a.id as number];
+          const bIds = typeof b.id === 'string' ? parseId(b.id) : [b.id as number];
 
           // Compare each part
           for (let i = 0; i < Math.max(aIds.length, bIds.length); i++) {

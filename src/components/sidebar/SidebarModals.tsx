@@ -36,7 +36,7 @@ interface SidebarModalsProps {
   onContextMenuCopyPath?: (project: Project) => void;
   onContextMenuDelete?: (project: Project) => void;
   onContextMenuDeleteAllSessions?: (project: Project) => void;
-  onContextMenuRename?: (project: Project) => void;
+  onContextMenuRename?: (project: Project, startEditing: (p: Project) => void) => void;
   onProjectCreated?: (project?: Project) => void;
 }
 

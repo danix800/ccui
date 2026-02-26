@@ -2,15 +2,17 @@ import { Download, Save, Maximize2, Minimize2, X } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-interface FileInfo {
-  name: string;
-  path: string;
-  diffInfo?: unknown;
-  [key: string]: unknown;
-}
+import type { FileItem } from '../CodeEditor';
+
+// interface FileInfo {
+//   name: string;
+//   path: string;
+//   diffInfo?: unknown;
+//   [key: string]: unknown;
+// }
 
 interface CodeEditorHeaderProps {
-  file?: FileInfo;
+  file?: FileItem;
   handleDownload: () => void;
   handleSave: () => void;
   saving: boolean;

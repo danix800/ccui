@@ -2,7 +2,7 @@ import { Save, AlertTriangle } from 'lucide-react';
 import React from 'react';
 
 interface OverwriteConfirmModalProps {
-  fileName?: any;
+  fileName: string;
   onCancel?: () => void;
   onConfirm?: () => void;
   show?: boolean;

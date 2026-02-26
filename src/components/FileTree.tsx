@@ -11,14 +11,17 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { ScrollArea } from './ui/scroll-area';
 
+import type { FileItem } from './CodeEditor';
+import type { Project } from '@/types/components';
+
 interface FileTreeProps {
-  selectedProject?: any;
+  selectedProject: Project;
 }
 
 const FileTree: React.FC<FileTreeProps> = ({ selectedProject }) => {
   const { t } = useTranslation();
-  const [selectedFile, setSelectedFile] = useState<any | null>(null);
-  const [selectedImage, setSelectedImage] = useState<any | null>(null);
+  const [selectedFile, setSelectedFile] = useState<FileItem | null>(null);
+  const [selectedImage, setSelectedImage] = useState<FileItem | null>(null);
 
   // Use custom hooks for data management
   const { files, loading, expandedDirs, setExpandedDirs, toggleDirectory } =
@@ -174,7 +177,7 @@ const FileTree: React.FC<FileTreeProps> = ({ selectedProject }) => {
         <CodeEditor
           file={selectedFile}
           onClose={() => setSelectedFile(null)}
-          projectPath={selectedFile.projectPath}
+          projectPath={selectedFile.path}
         />
       )}
 

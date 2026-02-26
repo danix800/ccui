@@ -7,10 +7,10 @@ import { useTerminal } from '../hooks/terminal/useTerminal';
 import type { Project, Session } from '../types/components';
 
 interface ShellProps {
-  autoConnect?: any;
-  initialCommand?: any;
+  autoConnect?: boolean;
+  initialCommand: string | null;
   isPlainShell?: boolean;
-  minimal?: any;
+  minimal?: boolean;
   onProcessComplete?: (exitCode: number) => void;
   selectedProject: Project | null;
   selectedSession: Session | null;

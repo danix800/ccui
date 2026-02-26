@@ -1,11 +1,13 @@
 import { ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import type { ReleaseInfo } from '@/types/hooks';
+
 interface VersionInfoProps {
-  latestVersion?: any;
-  releaseInfo?: any;
-  updateAvailable?: any;
-  version?: any;
+  latestVersion: string | null;
+  releaseInfo: ReleaseInfo | null;
+  updateAvailable?: boolean;
+  version?: string;
 }
 
 const VersionInfo: React.FC<VersionInfoProps> = ({

@@ -10,7 +10,6 @@ interface KeyData {
 interface CreateKeyResponse {
   success: boolean;
   message?: string;
-  [key: string]: any;
 }
 
 interface UseKeyManagementConfig {

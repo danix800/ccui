@@ -23,12 +23,13 @@ import LoadingScreen from './LoadingScreen';
 import ModalsAndOverlays from './ModalsAndOverlays';
 import TabNavigation from './TabNavigation';
 
-import type { Project } from '../types/components';
+import type { Project, Session } from '../types/components';
+import type { DiffInfo } from '@/hooks/useCodeEditor';
 
 interface MainContentProps {
   projects: Project[]; // All available projects for split view
   selectedProject: Project | null;
-  selectedSession: any;
+  selectedSession: Session | null;
   activeTab: string;
   setActiveTab: (tab: string) => void;
   ws: WebSocket | null;
@@ -41,7 +42,10 @@ interface MainContentProps {
   onInputFocusChange: (focused: boolean) => void;
   // Session Protection Props: Functions passed down from App.tsx to manage active session state
   // These functions control when project updates are paused during active conversations
-  onSessionActive: (sessionId: string, context?: { projectName?: string; session?: any }) => void; // Mark session as active when user sends message
+  onSessionActive: (
+    sessionId: string,
+    context?: { projectName?: string; session?: Session }
+  ) => void; // Mark session as active when user sends message
   onSessionInactive: (sessionId: string) => void; // Mark session as inactive when conversation completes/aborts
   onSessionProcessing: (sessionId: string) => void; // Mark session as processing (thinking/working)
   onSessionNotProcessing: (sessionId: string) => void; // Mark session as not processing (finished thinking)
@@ -55,13 +59,13 @@ interface MainContentProps {
   showThinking: boolean; // Show thinking/reasoning sections
   autoScrollToBottom: boolean; // Auto-scroll to bottom when new messages arrive
   sendByCtrlEnter: boolean; // Send by Ctrl+Enter mode for East Asian language input
-  externalMessageUpdate: any; // Trigger for external CLI updates to current session
+  externalMessageUpdate: number; // Trigger for external CLI updates to current session
   // Split View props
   isSplitEnabled: boolean; // Enable split view mode for multiple panels
   onSplitChange: (enabled: boolean) => void; // Callback when split view is toggled
   // External selection props for split view - routes sidebar clicks to focused panel
   externalProjectSelect: Project | null; // Project selected from sidebar (for split view)
-  externalSessionSelect: any; // Session selected from sidebar (for split view)
+  externalSessionSelect: Session | null; // Session selected from sidebar (for split view)
   onExternalSelectHandled: () => void; // Clear the external selection after handling
 }
 
@@ -127,7 +131,11 @@ const MainContent: React.FC<MainContentProps> = ({
   }, [taskState.shouldShowTasksTab, activeTab, setActiveTab]);
 
   // Wrapper function for file open to pass selectedProject
-  const handleFileOpen = (filePath: string, diffInfo: any = null, imageList: any = null) => {
+  const handleFileOpen = (
+    filePath: string,
+    diffInfo: DiffInfo | null = null,
+    imageList: string[] | null = null
+  ) => {
     editorState.handleFileOpen(filePath, diffInfo, imageList, selectedProject);
   };
 
@@ -192,7 +200,7 @@ const MainContent: React.FC<MainContentProps> = ({
             onSessionNotProcessing={onSessionNotProcessing}
             processingSessions={processingSessions}
             onReplaceTemporarySession={onReplaceTemporarySession}
-            onNavigateToSession={onNavigateToSession as any}
+            onNavigateToSession={onNavigateToSession}
             onShowSettings={onShowSettings}
             autoExpandTools={autoExpandTools}
             showRawParameters={showRawParameters}
@@ -201,7 +209,7 @@ const MainContent: React.FC<MainContentProps> = ({
             sendByCtrlEnter={sendByCtrlEnter}
             externalMessageUpdate={externalMessageUpdate}
             isSplitEnabled={isSplitEnabled}
-            onSplitChange={onSplitChange as any}
+            onSplitChange={onSplitChange}
             externalProjectSelect={externalProjectSelect}
             externalSessionSelect={externalSessionSelect}
             onExternalSelectHandled={onExternalSelectHandled}
@@ -225,7 +233,7 @@ const MainContent: React.FC<MainContentProps> = ({
           allImages={editorState.allImages}
           editorWidth={String(editorState.editorWidth)}
           editorExpanded={editorState.editorExpanded}
-          resizeRef={editorState.resizeRef as any}
+          resizeRef={editorState.resizeRef}
           handleCloseEditor={editorState.handleCloseEditor}
           handleToggleEditorExpand={editorState.handleToggleEditorExpand}
           handleMouseDown={handleMouseDown}

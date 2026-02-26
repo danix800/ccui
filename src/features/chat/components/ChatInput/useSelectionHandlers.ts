@@ -1,11 +1,9 @@
 import { useCallback } from 'react';
 
+import type { Command } from '@/utils/commandGrouper';
+
 interface FileItem {
   path: string;
-}
-
-interface Command {
-  name: string;
 }
 
 interface UseSelectionHandlersParams {
@@ -89,7 +87,7 @@ export function useSelectionHandlers({
       const beforeSlash = input.slice(0, slashPosition);
       const afterCommand = input.slice(cursorPosition);
       const newInput = beforeSlash + '/' + command.name + ' ' + afterCommand;
-      const newCursorPos = slashPosition + command.name.length + 2;
+      const newCursorPos = slashPosition + (command.name?.length || 0) + 2;
 
       setInput(newInput);
       setCursorPosition(newCursorPos);
@@ -103,7 +101,7 @@ export function useSelectionHandlers({
           }
         });
       }
-      updateCommandStats(command.name);
+      updateCommandStats(command.name || '');
     },
     [
       input,

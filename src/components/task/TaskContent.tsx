@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import React, { useState } from 'react';
 
-import type { Task } from '../../types/components';
+import type { Task } from '@/features/taskmaster/types';
 
 interface TaskContentProps {
   editMode?: boolean;

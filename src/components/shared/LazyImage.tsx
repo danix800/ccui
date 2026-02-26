@@ -2,11 +2,13 @@ import React from 'react';
 
 import { authenticatedFetch } from '../../utils/api';
 
+import type { PreviewImageArg } from '@/features/chat/components/UserMessage';
+
 interface LazyImageProps {
   alt?: any;
   className?: string;
   imagePath?: any;
-  onPreviewImage?: () => void;
+  onPreviewImage?: (img?: PreviewImageArg) => void;
   projectName?: any;
 }
 

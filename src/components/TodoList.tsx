@@ -3,7 +3,7 @@ import React from 'react';
 
 import { Badge } from './ui/badge';
 
-interface TodoItem {
+export interface TodoItem {
   id?: string;
   content: string;
   status: 'completed' | 'in_progress' | 'pending';
