@@ -9,7 +9,7 @@ npx eslint src --format json --max-warnings 99999 > /tmp/eslint-src.json
 node -e "const fs=require('fs');const r=JSON.parse(fs.readFileSync('/tmp/eslint-src.json','utf8'));const msgs=r.flatMap(f=>(f.messages||[]).map(m=>({...m,file:f.filePath})));const any=msgs.filter(m=>m.ruleId==='@typescript-eslint/no-explicit-any');console.log('total',any.length);const by={};for(const m of any){by[m.file]=(by[m.file]||0)+1;}const top=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,20);for(const [f,c] of top){console.log(c,f.replace(process.cwd()+'/', ''));}"
 ```
 
-## Snapshot (2026-02-26 11:54:11)
+## Snapshot (2026-02-26 12:11:51)
 
 Total warnings: **387**
 

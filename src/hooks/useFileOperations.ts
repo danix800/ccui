@@ -3,7 +3,7 @@
  * Contains: useFileContent, useFileManagement, useFileSearch, useFileTreeData, useFileTreeViewMode, useFolderBrowser
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { api } from '../utils/api';
@@ -106,6 +106,46 @@ import type { ProjectViewModel } from '@shared/models';
 
 type Project = Pick<ProjectViewModel, 'name'>;
 
+function filterProjectFiles(items: ProjectFile[], query: string): ProjectFile[] {
+  return items.reduce((filtered: ProjectFile[], item) => {
+    const matchesName = item.name.toLowerCase().includes(query);
+    let filteredChildren: ProjectFile[] = [];
+
+    if (item.type === 'directory' && item.children) {
+      filteredChildren = filterProjectFiles(item.children, query);
+    }
+
+    // Include item if:
+    // 1. It matches the search query, or
+    // 2. It's a directory with matching children
+    if (matchesName || filteredChildren.length > 0) {
+      filtered.push({
+        ...item,
+        children: filteredChildren,
+      });
+    }
+
+    return filtered;
+  }, []);
+}
+
+function flattenProjectFileTree(files: ProjectFile[], basePath = ''): FlatFile[] {
+  let result: FlatFile[] = [];
+  for (const file of files) {
+    const fullPath = basePath ? `${basePath}/${file.name}` : file.name;
+    if (file.type === 'directory' && file.children) {
+      result = result.concat(flattenProjectFileTree(file.children, fullPath));
+    } else if (file.type === 'file') {
+      result.push({
+        name: file.name,
+        path: fullPath,
+        relativePath: file.path,
+      });
+    }
+  }
+  return result;
+}
+
 /**
  * Hook to manage project file operations
  * Handles file list loading and flattening for file mentions
@@ -114,47 +154,31 @@ export function useFileManagement(
   selectedProject: Project | null,
   setFileList: (files: FlatFile[]) => void
 ) {
-  // Load file list when project changes
-  useEffect(() => {
-    if (selectedProject) {
-      fetchProjectFiles();
-    }
-  }, [selectedProject]);
+  const fetchProjectFiles = useCallback(async () => {
+    if (!selectedProject) return;
 
-  const fetchProjectFiles = async () => {
     try {
-      const response = await api.getFiles(selectedProject!.name);
-      if (response.ok) {
-        const files = await response.json();
-        // Flatten the file tree to get all file paths
-        const flatFiles = flattenFileTree(files);
-        setFileList(flatFiles);
-      }
+      const response = await api.getFiles(selectedProject.name);
+      if (!response.ok) return;
+
+      const files = await response.json();
+      // Flatten the file tree to get all file paths
+      const flatFiles = flattenProjectFileTree(files);
+      setFileList(flatFiles);
     } catch (_error: unknown) {
       console.error('Error fetching files:', _error);
     }
-  };
+  }, [selectedProject, setFileList]);
 
-  const flattenFileTree = (files: ProjectFile[], basePath = ''): FlatFile[] => {
-    let result: FlatFile[] = [];
-    for (const file of files) {
-      const fullPath = basePath ? `${basePath}/${file.name}` : file.name;
-      if (file.type === 'directory' && file.children) {
-        result = result.concat(flattenFileTree(file.children, fullPath));
-      } else if (file.type === 'file') {
-        result.push({
-          name: file.name,
-          path: fullPath,
-          relativePath: file.path,
-        });
-      }
-    }
-    return result;
-  };
+  // Load file list when project changes
+  useEffect(() => {
+    if (!selectedProject) return;
+    void fetchProjectFiles();
+  }, [selectedProject, fetchProjectFiles]);
 
   return {
     fetchProjectFiles,
-    flattenFileTree,
+    flattenFileTree: flattenProjectFileTree,
   };
 }
 
@@ -175,34 +199,10 @@ export function useFileSearch(files: ProjectFile[]) {
     if (!searchQuery.trim()) {
       setFilteredFiles(files);
     } else {
-      const filtered = filterFiles(files, searchQuery.toLowerCase());
+      const filtered = filterProjectFiles(files, searchQuery.toLowerCase());
       setFilteredFiles(filtered);
     }
   }, [files, searchQuery]);
-
-  // Recursively filter files and directories based on search query
-  const filterFiles = (items: ProjectFile[], query: string): ProjectFile[] => {
-    return items.reduce((filtered: ProjectFile[], item) => {
-      const matchesName = item.name.toLowerCase().includes(query);
-      let filteredChildren: ProjectFile[] = [];
-
-      if (item.type === 'directory' && item.children) {
-        filteredChildren = filterFiles(item.children, query);
-      }
-
-      // Include item if:
-      // 1. It matches the search query, or
-      // 2. It's a directory with matching children
-      if (matchesName || filteredChildren.length > 0) {
-        filtered.push({
-          ...item,
-          children: filteredChildren,
-        });
-      }
-
-      return filtered;
-    }, []);
-  };
 
   // Auto-expand directories that contain matches
   const expandMatchingDirectories = (
@@ -241,16 +241,12 @@ export function useFileTreeData(selectedProject: Project | null) {
   const [loading, setLoading] = useState<boolean>(false);
   const [expandedDirs, setExpandedDirs] = useState<Set<string>>(new Set());
 
-  useEffect(() => {
-    if (selectedProject) {
-      fetchFiles();
-    }
-  }, [selectedProject]);
+  const fetchFiles = useCallback(async () => {
+    if (!selectedProject) return;
 
-  const fetchFiles = async () => {
     setLoading(true);
     try {
-      const response = await api.getFiles(selectedProject!.name);
+      const response = await api.getFiles(selectedProject.name);
 
       if (!response.ok) {
         const errorText = await response.text();
@@ -267,7 +263,11 @@ export function useFileTreeData(selectedProject: Project | null) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedProject]);
+
+  useEffect(() => {
+    void fetchFiles();
+  }, [fetchFiles]);
 
   const toggleDirectory = (path: string) => {
     const newExpanded = new Set(expandedDirs);
