@@ -181,7 +181,7 @@ export function useCommandHandling(
         onShowSettings,
       });
     },
-    [onFileOpen, onShowSettings]
+    [onFileOpen, onShowSettings, setChatMessages, setSessionMessages]
   );
 
   // Handle custom command execution
