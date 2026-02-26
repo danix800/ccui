@@ -1,14 +1,6 @@
 import { api } from '../utils/api';
 
-/**
- * File object interface for PRD files
- */
-export interface PRDFile {
-  name?: string;
-  path?: string;
-  content?: string;
-  projectName?: string;
-}
+import type { PRDFile } from '@/features/taskmaster/types';
 
 /**
  * Load content result interface

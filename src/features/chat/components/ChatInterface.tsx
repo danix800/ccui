@@ -32,7 +32,7 @@ interface ChatInterfaceProps {
   messages: WebSocketMessage[];
 
   // File handling
-  onFileOpen: (filePath: string, diffInfo?: unknown, imageList?: unknown) => void;
+  onFileOpen: (filePath: string, diffInfo?: unknown, imageList?: string[]) => void;
 
   // Input focus
   onInputFocusChange?: (focused: boolean) => void;
@@ -524,21 +524,23 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     }
   }, [input, selectedProject]);
 
+  const selectedProjectName = selectedProject?.name;
+
   // Load saved state when project changes
   useEffect(() => {
-    if (selectedProject) {
-      const savedInput = safeLocalStorage.getItem(`draft_input_${selectedProject.name}`) || '';
-      if (savedInput !== input) {
-        setInput(savedInput);
-      }
+    if (!selectedProjectName) return;
+
+    const savedInput = safeLocalStorage.getItem(`draft_input_${selectedProjectName}`) || '';
+    if (savedInput !== input) {
+      setInput(savedInput);
     }
-  }, [selectedProject?.name]);
+  }, [input, selectedProjectName]);
 
   // Load token usage when session changes for Claude sessions only
   useEffect(() => {
     const sessionId = selectedSession?.id;
     if (
-      !selectedProject ||
+      !selectedProjectName ||
       !sessionId ||
       (typeof sessionId === 'string' && sessionId.startsWith('new-session-'))
     ) {
@@ -556,7 +558,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     // Fetch token usage for Claude sessions
     const fetchInitialTokenUsage = async () => {
       try {
-        const encodedProjectName = encodeURIComponent(selectedProject.name);
+        const encodedProjectName = encodeURIComponent(selectedProjectName);
         const encodedSessionId = encodeURIComponent(selectedSession.id);
         const url = `/api/projects/${encodedProjectName}/sessions/${encodedSessionId}/token-usage`;
         const response = await authenticatedFetch(url);
@@ -572,7 +574,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     };
 
     fetchInitialTokenUsage();
-  }, [selectedSession?.id, selectedSession?.provider, selectedProject?.path]);
+  }, [selectedProjectName, selectedSession?.id, selectedSession?.provider]);
 
   // Memoized diff calculation to prevent recalculating on every render
   const createDiff = useMemo(() => {

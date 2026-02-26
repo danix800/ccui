@@ -49,18 +49,6 @@ export interface TaskMasterTask {
 export type Task = TaskMasterTask;
 
 /**
- * PRD (Product Requirements Document) file structure
- */
-export interface PRDFile {
-  name: string;
-  path: string;
-  content?: string;
-  lastModified?: string;
-  modified?: string;
-  size?: number;
-}
-
-/**
  * Kanban column configuration
  */
 export interface KanbanColumn {
@@ -117,12 +105,16 @@ export interface ProjectTaskMaster {
 /**
  * File item for PRD editor
  */
-export interface FileItem {
-  name: string;
-  path: string;
+export interface PRDFile {
+  name: string | null;
+  path: string | null;
   type?: 'file' | 'directory';
   size?: number;
   lastModified?: string;
+  isExisting?: boolean;
+  content?: string;
+  projectName?: string;
+  modified?: string | number | Date;
 }
 
 /**

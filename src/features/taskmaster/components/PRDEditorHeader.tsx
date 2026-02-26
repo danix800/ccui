@@ -4,23 +4,23 @@ import React from 'react';
 import { cn } from '../../../utils/twUtils';
 
 interface PRDEditorHeaderProps {
-  content?: any;
-  fileName?: any;
-  handleDownload?: any;
+  content: string;
+  fileName?: string;
+  handleDownload?: () => void;
   handleGenerateTasks?: () => void;
-  handleSave?: any;
+  handleSave?: () => void;
   isDarkMode?: boolean;
   isFullscreen?: boolean;
   isNewFile?: boolean;
   onClose?: () => void;
-  previewMode?: any;
+  previewMode?: boolean;
   saveSuccess?: boolean;
-  setFileName?: any;
-  setIsDarkMode?: any;
-  setPreviewMode?: any;
-  setWordWrap?: any;
-  toggleFullscreen?: any;
-  wordWrap?: any;
+  setFileName: React.Dispatch<React.SetStateAction<string>>;
+  setIsDarkMode: React.Dispatch<React.SetStateAction<boolean>>;
+  setPreviewMode: React.Dispatch<React.SetStateAction<boolean>>;
+  setWordWrap: React.Dispatch<React.SetStateAction<boolean>>;
+  toggleFullscreen?: () => void;
+  wordWrap?: boolean;
 }
 
 const PRDEditorHeader: React.FC<PRDEditorHeaderProps> = ({

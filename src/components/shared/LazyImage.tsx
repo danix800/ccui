@@ -29,6 +29,7 @@ const LazyImage: React.FC<LazyImageProps> = ({
   const [imageUrl, setImageUrl] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const objectUrlRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
     let isMounted = true;
@@ -48,7 +49,11 @@ const LazyImage: React.FC<LazyImageProps> = ({
 
         const blob = await response.blob();
         if (isMounted) {
+          if (objectUrlRef.current) {
+            URL.revokeObjectURL(objectUrlRef.current);
+          }
           const url = URL.createObjectURL(blob);
+          objectUrlRef.current = url;
           setImageUrl(url);
           setLoading(false);
         }
@@ -67,8 +72,9 @@ const LazyImage: React.FC<LazyImageProps> = ({
 
     return () => {
       isMounted = false;
-      if (imageUrl) {
-        URL.revokeObjectURL(imageUrl);
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = null;
       }
     };
   }, [imagePath, projectName]);

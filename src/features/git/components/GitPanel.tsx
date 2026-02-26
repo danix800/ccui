@@ -15,12 +15,8 @@ import BranchSelector from './BranchSelector';
 import CommitArea from './CommitArea';
 import NewBranchModal from './NewBranchModal';
 
+import type { DiffInfo } from '@/hooks/useCodeEditor';
 import type { ProjectViewModel as Project } from '@shared/models';
-
-interface DiffInfo {
-  old_string: string;
-  new_string: string;
-}
 
 interface ConfirmActionPayload {
   type: string;
@@ -31,7 +27,7 @@ interface ConfirmActionPayload {
 interface GitPanelProps {
   isMobile?: boolean;
   onFileOpen?: (path: string, diffInfo?: DiffInfo) => void;
-  selectedProject?: Project | null;
+  selectedProject: Project | null;
 }
 
 const GitPanel: React.FC<GitPanelProps> = ({ selectedProject, isMobile, onFileOpen }) => {

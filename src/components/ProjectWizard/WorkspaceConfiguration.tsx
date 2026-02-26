@@ -7,13 +7,15 @@ import { Input } from '../ui/input';
 
 import TokenSelectionTabs from './TokenSelectionTabs';
 
+import type { PathSuggestion } from '../ProjectCreationWizard';
+
 interface WorkspaceConfigurationProps {
   availableTokens?: any[];
   githubUrl?: any;
   loadingTokens?: any[];
   newGithubToken?: any;
   openFolderBrowser?: any;
-  pathSuggestions?: any[];
+  pathSuggestions?: PathSuggestion[];
   selectPathSuggestion?: any;
   selectedGithubToken?: any;
   setGithubUrl?: any;
@@ -81,7 +83,7 @@ const WorkspaceConfiguration: React.FC<WorkspaceConfigurationProps> = ({
                     className="w-full px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-700 text-sm"
                   >
                     <div className="font-medium text-gray-900 dark:text-white">
-                      {suggestion.name}
+                      {suggestion.path.split(/[\\/]/).filter(Boolean).pop() ?? suggestion.path}
                     </div>
                     <div className="text-xs text-gray-500 dark:text-gray-400">
                       {suggestion.path}

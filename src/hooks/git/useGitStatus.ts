@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 
+import type { Project } from '@/features/chat/types';
 import type { Dispatch, SetStateAction } from 'react';
 
 interface GitStatus {
@@ -67,7 +68,7 @@ interface UseGitStatusReturn {
  * Hook for managing git status, branch info, and file selection
  */
 export function useGitStatus(
-  selectedProject: any,
+  selectedProject: Project | null,
   gitOps: GitOperations,
   activeView: string
 ): UseGitStatusReturn {

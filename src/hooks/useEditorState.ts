@@ -4,12 +4,9 @@
 
 import { useState, useRef, useEffect } from 'react';
 
+import type { DiffInfo } from './useCodeEditor';
 import type { Project } from '../types/components';
 import type { MutableRefObject } from 'react';
-
-interface DiffInfo {
-  [key: string]: unknown; // Define specific structure based on your diff requirements
-}
 
 interface FileObject {
   name: string;

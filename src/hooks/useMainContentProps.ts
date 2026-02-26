@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 
 import type { Project, Session } from '../types/components';
 import type { WebSocketMessage } from '../utils/websocket';
+import type { SessionListItem } from '@shared/models';
 
 interface MainContentPropsData {
   projects: Project[];
@@ -18,7 +19,10 @@ interface MainContentPropsData {
   onMenuClick: () => void;
   isLoading: boolean;
   onInputFocusChange: (focused: boolean) => void;
-  onSessionActive: (sessionId: string, context?: { projectName?: string; session?: any }) => void;
+  onSessionActive: (
+    sessionId: string,
+    context?: { projectName?: string; session?: SessionListItem }
+  ) => void;
   onSessionInactive: (sessionId: string) => void;
   onSessionProcessing: (sessionId: string) => void;
   onSessionNotProcessing: (sessionId: string) => void;
@@ -56,7 +60,7 @@ interface UseMainContentPropsParams {
   setIsInputFocused: (focused: boolean) => void;
   markSessionAsActive: (
     sessionId: string,
-    context?: { projectName?: string; session?: any }
+    context?: { projectName?: string; session?: SessionListItem }
   ) => void;
   markSessionAsInactive: (sessionId: string) => void;
   markSessionAsProcessing: (sessionId: string) => void;

@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 
 interface UseMarkdownRendererReturn {
-  renderMarkdown: any;
+  renderMarkdown: (markdown: string) => string;
 }
 
 export function useMarkdownRenderer(): UseMarkdownRendererReturn {

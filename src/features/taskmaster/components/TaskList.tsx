@@ -37,7 +37,7 @@ interface TaskListProps {
   defaultView?: ViewMode;
   existingPRDs?: PRDFile[];
   onRefreshPRDs?: () => void;
-  onShowPRDEditor?: (prd?: { name: string; content: string; isExisting?: boolean }) => void;
+  onShowPRDEditor?: (prd?: PRDFile) => void;
   onTaskClick?: (task: Task) => void;
   onTaskCreated?: () => void;
   showParentTasks?: boolean;
@@ -290,14 +290,13 @@ const TaskList: React.FC<TaskListProps> = ({
                               onClick={async () => {
                                 try {
                                   const response = await api.get(
-                                    `/taskmaster/prd/${encodeURIComponent(currentProject.name)}/${encodeURIComponent(prd.name)}`
+                                    `/taskmaster/prd/${encodeURIComponent(currentProject.name)}/${encodeURIComponent(prd.name || '')}`
                                   );
                                   if (response.ok) {
                                     const prdData = await response.json();
                                     onShowPRDEditor?.({
-                                      name: prd.name,
+                                      ...prd,
                                       content: prdData.content,
-                                      isExisting: true,
                                     });
                                     setShowPRDDropdown(false);
                                   }

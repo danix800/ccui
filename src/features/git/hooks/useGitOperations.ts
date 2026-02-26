@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 
 import { authenticatedFetch } from '../../../utils/api';
 
+import type { DiffInfo } from '@/hooks/useCodeEditor';
 import type { ProjectViewModel as Project } from '@shared/models';
 
 interface GitStatus {
@@ -62,11 +63,6 @@ interface RemoteStatus {
   behind?: number;
   hasRemote?: boolean;
   [key: string]: any;
-}
-
-interface DiffInfo {
-  old_string: string;
-  new_string: string;
 }
 
 interface UseGitOperationsReturn {

@@ -5,7 +5,9 @@
  * The runtime WebSocket boundary is validated into the WsEvent contract in `src/utils/websocket.ts`.
  */
 
+import type { Project } from './components';
 import type { WebSocketMessage } from '../utils/websocket';
+import type { SessionListItem } from '@shared/models';
 
 // ============================================================================
 // WebSocket Message Types
@@ -85,10 +87,10 @@ export interface MessageHandlerDeps {
   isLoading: boolean;
   autoReloadOnExternal: boolean;
   chatMessages: ChatMessage[];
-  selectedProject: unknown | null;
+  selectedProject: Project | null;
   provider: 'claude' | 'cursor' | 'codex';
   activeSessions?: Set<string>;
-  selectedSession?: unknown | null;
+  selectedSession?: SessionListItem | null;
 
   // Refs
   pendingViewSessionRef: { current: { sessionId?: string } };

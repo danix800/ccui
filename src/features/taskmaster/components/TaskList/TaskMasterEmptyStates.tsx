@@ -15,7 +15,7 @@ interface TaskMasterNotConfiguredProps {
 interface TaskMasterGettingStartedProps {
   currentProject: Project | null;
   existingPRDs?: PRDFile[];
-  onShowPRDEditor?: (prd?: { name: string; content: string; isExisting?: boolean }) => void;
+  onShowPRDEditor?: (prd?: PRDFile) => void;
 }
 
 interface TaskMasterSetupModalProps {
@@ -97,14 +97,13 @@ export const TaskMasterGettingStarted: React.FC<TaskMasterGettingStartedProps> =
     if (!currentProject) return;
     try {
       const response = await api.get(
-        `/taskmaster/prd/${encodeURIComponent(currentProject.name)}/${encodeURIComponent(prd.name)}`
+        `/taskmaster/prd/${encodeURIComponent(currentProject.name)}/${encodeURIComponent(prd.name || '')}`
       );
       if (response.ok) {
         const prdData = await response.json();
         onShowPRDEditor?.({
-          name: prd.name,
+          ...prd,
           content: prdData.content,
-          isExisting: true,
         });
       } else {
         console.error('Failed to load PRD:', response.statusText);

@@ -46,7 +46,7 @@ export const useSessionData = (
         return activeSessions && sessionId ? activeSessions[sessionId] : null;
       })
       .filter((s): s is ActiveSession => s != null && s.status != null && s.status !== 'idle');
-  }, [project.name, getAllSessions, activeSessions]);
+  }, [project, getAllSessions, activeSessions]);
 
   // Check if project has any active sessions
   const hasActiveSessions = projectActiveSessions.length > 0;

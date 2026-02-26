@@ -497,7 +497,7 @@ function handleProjectsUpdated(
       const changedSessionId = filename.replace('.jsonl', '');
 
       // Check if this is the currently-selected session
-      const sessionId = (selectedSession as any)?.id;
+      const sessionId = selectedSession?.id;
       if (changedSessionId === sessionId) {
         const isSessionActive = activeSessions?.has(sessionId) ?? false;
 

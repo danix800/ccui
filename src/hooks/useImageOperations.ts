@@ -6,6 +6,9 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useDropzone } from 'react-dropzone';
 
+import type { DiffInfo } from './useCodeEditor';
+import type { SessionListItem } from '@/features/chat/types';
+
 // ============================================================
 // useImageAttachments
 // ============================================================
@@ -163,11 +166,11 @@ export function useImageTracking({
   selectedSession,
   onFileOpen,
 }: {
-  selectedSession: any;
-  onFileOpen: (filePath: string, diffInfo?: any, imageList?: string[]) => void;
+  selectedSession: SessionListItem | null;
+  onFileOpen: (filePath: string, diffInfo?: DiffInfo | null, imageList?: string[]) => void;
 }) {
   // Ref to store image paths as they're rendered
-  const imagePathsRef = useRef<any>([]);
+  const imagePathsRef = useRef<string[]>([]);
 
   // Clear image paths when session changes
   useEffect(() => {
@@ -191,7 +194,7 @@ export function useImageTracking({
 
   // Wrapped onFileOpen that includes image list for navigation
   const handleFileOpenWithImages = useCallback(
-    (filePath: string, diffInfo: any = null): void => {
+    (filePath: string, diffInfo: DiffInfo | null = null): void => {
       if (!onFileOpen) return;
 
       const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico'];

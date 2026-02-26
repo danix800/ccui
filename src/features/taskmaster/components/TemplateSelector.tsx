@@ -3,6 +3,8 @@ import React, { useState, useEffect } from 'react';
 
 import { api } from '../../../utils/api';
 
+import type { Project } from '@/types/components';
+
 interface Template {
   id: string;
   name: string;
@@ -12,7 +14,7 @@ interface Template {
 }
 
 interface TemplateSelectorProps {
-  currentProject?: any;
+  currentProject?: Project;
   onClose?: () => void;
   onTemplateApplied?: () => void;
 }
@@ -24,7 +26,7 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({
 }: TemplateSelectorProps) => {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null);
-  const [customizations, setCustomizations] = useState<Record<string, any>>({});
+  const [customizations, setCustomizations] = useState<Record<string, string>>({});
   const [fileName, setFileName] = useState<string>('prd.txt');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isApplying, setIsApplying] = useState<boolean>(false);

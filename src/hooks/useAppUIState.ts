@@ -1,5 +1,7 @@
 import { useState, useCallback } from 'react';
 
+import type { Project, SessionListItem } from '@/features/chat/types';
+
 interface AppUIStateReturn {
   // Tab and UI state
   activeTab: string;
@@ -14,10 +16,10 @@ interface AppUIStateReturn {
   setExternalMessageUpdate: (update: number | ((prev: number) => number)) => void;
 
   // External selection state
-  externalProjectSelect: any;
-  setExternalProjectSelect: (project: any) => void;
-  externalSessionSelect: any;
-  setExternalSessionSelect: (session: any) => void;
+  externalProjectSelect: Project | null;
+  setExternalProjectSelect: (project: Project | null) => void;
+  externalSessionSelect: SessionListItem | null;
+  setExternalSessionSelect: (session: SessionListItem | null) => void;
   clearExternalSelection: () => void;
 }
 
@@ -36,8 +38,8 @@ export function useAppUIState(): AppUIStateReturn {
   const [externalMessageUpdate, setExternalMessageUpdate] = useState<number>(0);
 
   // External selection state for split view: routes sidebar clicks to focused panel
-  const [externalProjectSelect, setExternalProjectSelect] = useState<any>(null);
-  const [externalSessionSelect, setExternalSessionSelect] = useState<any>(null);
+  const [externalProjectSelect, setExternalProjectSelect] = useState<Project | null>(null);
+  const [externalSessionSelect, setExternalSessionSelect] = useState<SessionListItem | null>(null);
 
   // Clear external selection after it's been handled by SplitSessionView
   const clearExternalSelection = useCallback((): void => {

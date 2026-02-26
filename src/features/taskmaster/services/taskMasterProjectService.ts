@@ -83,7 +83,7 @@ export class TaskMasterProjectService {
   /**
    * Fetch MCP server status
    */
-  static async fetchMCPStatus({ user, token }: FetchMCPStatusOptions): Promise<any | null> {
+  static async fetchMCPStatus({ user, token }: FetchMCPStatusOptions): Promise<Response | null> {
     // Only make API calls if user is authenticated
     if (!user || !token) {
       return null;

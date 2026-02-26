@@ -18,7 +18,7 @@ import type { Extension } from '@codemirror/state';
 import type { Panel } from '@codemirror/view';
 import type { Dispatch, SetStateAction } from 'react';
 
-interface DiffInfo {
+export interface DiffInfo {
   old_string: string;
   new_string: string;
   file_path?: string;
@@ -424,8 +424,8 @@ export function useCodeEditorToolbar(
         // Attach event listener for settings button
         const settingsBtn = dom.querySelector('.cm-settings-btn');
         settingsBtn?.addEventListener('click', () => {
-          if ((window as any).openSettings) {
-            (window as any).openSettings('appearance');
+          if (window.openSettings) {
+            window.openSettings('appearance');
           }
         });
 

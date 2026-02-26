@@ -14,13 +14,13 @@ import GenerateTasksModal from './GenerateTasksModal';
 import PRDEditorFooter from './PRDEditorFooter';
 import PRDEditorHeader from './PRDEditorHeader';
 
-import type { FileItem } from '../types';
+import type { PRDFile } from '../types';
 import type { Project } from '@/types/components';
 
 interface PRDEditorProps {
   // Add project object
   initialContent?: any;
-  file?: FileItem;
+  file: PRDFile;
   isNewFile?: boolean;
   onClose?: () => void;
   onSave?: () => void;

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useAuth } from '../../../contexts/useAuth';
 import { useWebSocketContext } from '../../../contexts/useWebSocketContext';
@@ -89,7 +89,7 @@ export const TaskMasterProvider: React.FC<TaskMasterContextProps> = ({ children 
   const [error, setError] = useState<ErrorState | null>(null);
 
   // Helper to handle API errors
-  const handleError = (err: Error | unknown, context: string): void => {
+  const handleError = useCallback((err: Error | unknown, context: string): void => {
     const errorMessage = err instanceof Error ? err.message : `Failed to ${context}`;
     console.error(`TaskMaster ${context} error:`, err);
     setError({
@@ -97,12 +97,17 @@ export const TaskMasterProvider: React.FC<TaskMasterContextProps> = ({ children 
       context,
       timestamp: new Date().toISOString(),
     });
-  };
+  }, []);
 
   // Clear error state
   const clearError = useCallback(() => {
     setError(null);
   }, []);
+
+  const currentProjectRef = useRef<Project | null>(null);
+  useEffect(() => {
+    currentProjectRef.current = currentProject;
+  }, [currentProject]);
 
   // This will be defined after the functions are declared
 
@@ -120,6 +125,7 @@ export const TaskMasterProvider: React.FC<TaskMasterContextProps> = ({ children 
       setProjects(enrichedProjects);
 
       // If current project is set, update its TaskMaster data
+      const currentProject = currentProjectRef.current;
       if (currentProject) {
         const updatedCurrent = TaskMasterProjectService.updateCurrentProjectTaskMasterData(
           currentProject,
@@ -135,28 +141,31 @@ export const TaskMasterProvider: React.FC<TaskMasterContextProps> = ({ children 
     } finally {
       setIsLoading(false);
     }
-  }, [user, token]); // Remove currentProject dependency to avoid infinite loops
+  }, [clearError, handleError, token, user]);
 
   // Set current project and load its TaskMaster details
-  const setCurrentProject = useCallback(async (project: Project | null) => {
-    try {
-      setCurrentProjectState(project);
+  const setCurrentProject = useCallback(
+    async (project: Project | null) => {
+      try {
+        setCurrentProjectState(project);
 
-      const { tasks, nextTask } = TaskMasterTaskService.clearTasks();
-      setTasks(tasks);
-      setNextTask(nextTask);
+        const { tasks, nextTask } = TaskMasterTaskService.clearTasks();
+        setTasks(tasks);
+        setNextTask(nextTask);
 
-      setProjectTaskMaster(
-        (project as Project & { taskmaster?: ProjectTaskMaster })?.taskmaster || null
-      );
-    } catch (err) {
-      console.error('Error in setCurrentProject:', err);
-      handleError(err, 'set current project');
-      setProjectTaskMaster(
-        (project as Project & { taskmaster?: ProjectTaskMaster })?.taskmaster || null
-      );
-    }
-  }, []);
+        setProjectTaskMaster(
+          (project as Project & { taskmaster?: ProjectTaskMaster })?.taskmaster || null
+        );
+      } catch (err) {
+        console.error('Error in setCurrentProject:', err);
+        handleError(err, 'set current project');
+        setProjectTaskMaster(
+          (project as Project & { taskmaster?: ProjectTaskMaster })?.taskmaster || null
+        );
+      }
+    },
+    [handleError]
+  );
 
   // Refresh MCP server status
   const refreshMCPStatus = useCallback(async () => {
@@ -175,7 +184,7 @@ export const TaskMasterProvider: React.FC<TaskMasterContextProps> = ({ children 
     } finally {
       setIsLoadingMCP(false);
     }
-  }, [user, token]);
+  }, [clearError, handleError, token, user]);
 
   // Refresh tasks for current project - load real TaskMaster data
   const refreshTasks = useCallback(async () => {
@@ -201,7 +210,7 @@ export const TaskMasterProvider: React.FC<TaskMasterContextProps> = ({ children 
     } finally {
       setIsLoadingTasks(false);
     }
-  }, [currentProject, user, token]);
+  }, [clearError, currentProject, handleError, token, user]);
 
   // Load initial data on mount or when auth changes
   useEffect(() => {

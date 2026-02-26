@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 
 import { authenticatedFetch, api } from '../../../utils/api';
-import { PRDFileLoader, type PRDFile } from '../../../utils/PRDFileLoader';
+import { PRDFileLoader } from '../../../utils/PRDFileLoader';
 
 import type { Project } from '../../../types/components';
+import type { PRDFile } from '../types';
 
 // Default PRD template
 export const PRD_TEMPLATE = `# Product Requirements Document - Example Project
@@ -309,8 +310,8 @@ export interface PRDConflictDetectorHook {
 
 /** PRD File Operations hook parameters */
 export interface PRDFileOperationsParams {
-  project: Project | null | undefined;
-  file: PRDFile | null | undefined;
+  project?: Project | null;
+  file?: PRDFile;
   onSave?: OnSaveCallback;
   existingPRDs: PRDItem[];
   setExistingPRDs: React.Dispatch<React.SetStateAction<PRDItem[]>>;
@@ -329,7 +330,7 @@ export interface PRDFileOperationsHook {
 
 /** PRD Editor hook parameters */
 export interface PRDEditorParams {
-  file?: PRDFile | null;
+  file: PRDFile;
   projectPath?: string;
   project?: Project | null;
   initialContent?: string;
@@ -444,7 +445,7 @@ export function usePRDConflictDetector(
     };
 
     fetchExistingPRDs();
-  }, [project?.name]);
+  }, [project, project?.name]);
 
   /**
    * Check if a filename would conflict with existing PRDs
@@ -552,12 +553,12 @@ export function usePRDFileOperations({
       fullFileName,
       existingPRDs: _existingPRDs,
       existingFile,
-      isExisting: (file as any)?.isExisting,
+      isExisting: file?.isExisting,
       fileObject: file,
-      shouldShowModal: existingFile && !(file as any)?.isExisting,
+      shouldShowModal: existingFile && !file?.isExisting,
     });
 
-    if (existingFile && !(file as any)?.isExisting) {
+    if (existingFile && !file?.isExisting) {
       console.log('Showing overwrite confirmation modal');
       // Show confirmation modal for overwrite
       setShowOverwriteConfirm(true);
@@ -682,10 +683,7 @@ export function usePRDEditor({
 
       // Load content from file using extracted utility
       setLoading(true);
-      const { content: loadedContent, error } = await PRDFileLoader.loadContent(
-        file || {},
-        template
-      );
+      const { content: loadedContent, error } = await PRDFileLoader.loadContent(file, template);
 
       setContent(loadedContent);
       if (error) {

@@ -19,7 +19,7 @@ interface UseProviderStateReturn {
   setCodexModel: (model: string) => void;
 }
 
-type SessionWithProvider = {
+export type SessionWithProvider = {
   provider?: unknown;
 };
 

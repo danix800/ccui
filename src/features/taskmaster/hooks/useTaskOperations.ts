@@ -415,8 +415,8 @@ export const useTaskFiltering = (
 
     // Sort tasks
     filtered.sort((a, b) => {
-      let aVal: any;
-      let bVal: any;
+      let aVal: string | number | Date | null = null;
+      let bVal: string | number | Date | null = null;
 
       switch (sortBy) {
         case 'title':
@@ -483,11 +483,16 @@ export const useTaskFiltering = (
           : (bVal as Date).getTime() - (aVal as Date).getTime();
       }
 
-      if (typeof aVal === 'string') {
+      if (typeof aVal === 'string' && typeof bVal === 'string') {
         return sortOrder === 'asc' ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
       }
 
-      return sortOrder === 'asc' ? aVal - bVal : bVal - aVal;
+      if (typeof aVal === 'number' && typeof bVal === 'number') {
+        return sortOrder === 'asc' ? aVal - bVal : bVal - aVal;
+      }
+
+      // If values are not comparable, return 0 (no sorting change)
+      return 0;
     });
 
     return filtered;

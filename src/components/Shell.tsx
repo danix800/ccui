@@ -47,7 +47,7 @@ const Shell: React.FC<ShellProps> = ({
   const { t } = useTranslation('chat');
   const terminalRef = useRef<HTMLDivElement>(null);
   const [isRestarting, setIsRestarting] = useState<boolean>(false);
-  const [lastSessionId, setLastSessionId] = useState<any | null>(null);
+  const lastSessionIdRef = useRef<string | null>(null);
 
   // Use the consolidated terminal hook
   const {
@@ -104,11 +104,12 @@ const Shell: React.FC<ShellProps> = ({
   useEffect(() => {
     const currentSessionId = selectedSession?.id || null;
 
+    const lastSessionId = lastSessionIdRef.current;
     if (lastSessionId !== null && lastSessionId !== currentSessionId && isInitialized) {
       disconnectFromShell();
     }
 
-    setLastSessionId(currentSessionId);
+    lastSessionIdRef.current = currentSessionId;
   }, [selectedSession?.id, isInitialized, disconnectFromShell]);
 
   // Auto-connect when ready

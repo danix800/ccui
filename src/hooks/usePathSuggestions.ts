@@ -2,16 +2,22 @@ import { useState, useEffect } from 'react';
 
 import { api } from '../utils/api';
 
+import type { PathSuggestion } from '@/components/ProjectCreationWizard';
+import type { SetStateAction, Dispatch } from 'react';
+
 interface UsePathSuggestionsReturn {
-  pathSuggestions: any;
-  showPathDropdown: any;
-  setShowPathDropdown: any;
-  selectPathSuggestion: any;
+  pathSuggestions: PathSuggestion[];
+  showPathDropdown: boolean;
+  setShowPathDropdown: Dispatch<SetStateAction<boolean>>;
+  selectPathSuggestion: (
+    suggestion: PathSuggestion,
+    setWorkspacePath: (path: string) => void
+  ) => void;
 }
 
 export const usePathSuggestions = (workspacePath: string): UsePathSuggestionsReturn => {
-  const [pathSuggestions, setPathSuggestions] = useState<any>([]);
-  const [showPathDropdown, setShowPathDropdown] = useState<any>(false);
+  const [pathSuggestions, setPathSuggestions] = useState<PathSuggestion[]>([]);
+  const [showPathDropdown, setShowPathDropdown] = useState<boolean>(false);
 
   // Load path suggestions
   useEffect(() => {
@@ -35,7 +41,7 @@ export const usePathSuggestions = (workspacePath: string): UsePathSuggestionsRet
       if (data.suggestions) {
         // Filter suggestions based on the input, excluding exact match
         const filtered = data.suggestions.filter(
-          (s: any) =>
+          (s: PathSuggestion) =>
             s.path.toLowerCase().startsWith(inputPath.toLowerCase()) &&
             s.path.toLowerCase() !== inputPath.toLowerCase()
         );
@@ -48,7 +54,7 @@ export const usePathSuggestions = (workspacePath: string): UsePathSuggestionsRet
   };
 
   const selectPathSuggestion = (
-    suggestion: any,
+    suggestion: PathSuggestion,
     setWorkspacePath: (path: string) => void
   ): void => {
     setWorkspacePath(suggestion.path);

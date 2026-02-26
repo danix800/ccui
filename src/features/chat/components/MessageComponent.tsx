@@ -25,6 +25,8 @@ import {
 } from './ToolInputRenderers';
 import UserMessage from './UserMessage';
 
+import type { DiffInfo } from '@/hooks/useCodeEditor';
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object';
 }
@@ -54,7 +56,7 @@ interface MessageComponentProps {
   isError?: boolean;
   index?: number;
   message?: MessageType;
-  onFileOpen?: (filePath: string, diffInfo?: unknown) => void;
+  onFileOpen?: (filePath: string, diffInfo?: DiffInfo | null) => void;
   onGrantToolPermission?: (suggestion: unknown) => unknown;
   onPreviewImage?: (img: unknown) => void;
   onRegisterImage?: (path: string) => void;

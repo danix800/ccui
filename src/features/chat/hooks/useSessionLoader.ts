@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { SessionStatusChecker } from '../../../utils/SessionStatusChecker';
 
@@ -224,23 +224,28 @@ export function useSessionLoader({
   setCurrentSessionId,
   setIsSystemSessionChange,
 }: UseSessionLoaderProps): void {
-  // Initialize session change detector (inlined from useSessionChangeDetector)
-  const sessionChangeDetector = createSessionChangeDetector({
-    selectedSession,
-    currentSessionId,
-    hasInitialLoadRef,
-    isSystemSessionChangeRef,
-  });
-
-  // Initialize pagination manager (inlined from useMessagePagination)
-  const paginationManager = createPaginationManager({
-    messagesOffsetRef,
-    setMessagesOffset,
-    setHasMoreMessages,
-    setTotalMessages,
-  });
+  const currentSessionIdRef = useRef<string | null>(currentSessionId);
+  useEffect(() => {
+    currentSessionIdRef.current = currentSessionId;
+  }, [currentSessionId]);
 
   useEffect(() => {
+    // Initialize session change detector (inlined from useSessionChangeDetector)
+    const sessionChangeDetector = createSessionChangeDetector({
+      selectedSession,
+      currentSessionId: currentSessionIdRef.current,
+      hasInitialLoadRef,
+      isSystemSessionChangeRef,
+    });
+
+    // Initialize pagination manager (inlined from useMessagePagination)
+    const paginationManager = createPaginationManager({
+      messagesOffsetRef,
+      setMessagesOffset,
+      setHasMoreMessages,
+      setTotalMessages,
+    });
+
     // Load session messages when session changes
     const loadMessages = async () => {
       if (selectedSession && selectedProject) {
@@ -434,7 +439,7 @@ export function useSessionLoader({
       // Using ref instead of state prevents race condition where state change
       // triggers useEffect re-run that clears messages prematurely
 
-      if (!isSystemSessionChangeRef.current && currentSessionId) {
+      if (!isSystemSessionChangeRef.current && currentSessionIdRef.current) {
         // User explicitly navigated away from an existing session to create a new one
         // Reset everything including currentSessionId
         resetStreamingState();
@@ -448,7 +453,7 @@ export function useSessionLoader({
         SessionStatusChecker.removeCursorSessionId();
         paginationManager.resetPagination();
         setTokenBudget(null);
-      } else if (!currentSessionId) {
+      } else if (!currentSessionIdRef.current) {
         // No existing session - fresh new session view
         if (!isSystemSessionChangeRef.current) {
           resetStreamingState();
@@ -475,7 +480,34 @@ export function useSessionLoader({
     loadMessages();
     // Note: isSystemSessionChange removed from deps - we use isSystemSessionChangeRef instead
     // to prevent re-runs when the state changes, which could cause message clearing race conditions
-  }, [selectedSession, selectedProject, loadCursorSessionMessages, resetStreamingState]);
+  }, [
+    convertSessionMessages,
+    currentSessionIdRef,
+    hasInitialLoadRef,
+    isLoadingSessionRef,
+    isSystemSessionChangeRef,
+    loadCursorSessionMessages,
+    loadSessionMessages,
+    loadingTargetSessionIdRef,
+    messagesOffsetRef,
+    pendingViewSessionRef,
+    resetStreamingState,
+    selectedProject,
+    selectedSession,
+    sendMessage,
+    setCanAbortSession,
+    setChatMessages,
+    setClaudeStatus,
+    setCurrentSessionId,
+    setHasMoreMessages,
+    setIsLoading,
+    setIsSystemSessionChange,
+    setMessagesOffset,
+    setSessionMessages,
+    setTokenBudget,
+    setTotalMessages,
+    ws,
+  ]);
 }
 
 interface UseExternalMessageUpdatesProps {
@@ -521,14 +553,6 @@ export function useExternalMessageUpdates({
   setChatMessages,
   setSessionMessages,
 }: UseExternalMessageUpdatesProps): void {
-  // Initialize pagination manager for this hook (inlined from useMessagePagination)
-  const paginationManager = createPaginationManager({
-    messagesOffsetRef,
-    setMessagesOffset: () => {}, // Not needed for external updates
-    setHasMoreMessages: () => {}, // Not needed for external updates
-    setTotalMessages: () => {}, // Not needed for external updates
-  });
-
   useEffect(() => {
     if (externalMessageUpdate > 0 && selectedSession && selectedProject) {
       const reloadExternalMessages = async () => {
@@ -557,6 +581,14 @@ export function useExternalMessageUpdates({
             setSessionMessages([]);
             setChatMessages(converted);
           } else {
+            // Initialize pagination manager for this hook (inlined from useMessagePagination)
+            const paginationManager = createPaginationManager({
+              messagesOffsetRef,
+              setMessagesOffset: () => {}, // Not needed for external updates
+              setHasMoreMessages: () => {}, // Not needed for external updates
+              setTotalMessages: () => {}, // Not needed for external updates
+            });
+
             // For Claude/Codex, check if user has loaded more messages via pagination
             if (paginationManager.shouldPreservePagination()) {
               // User has loaded older messages - skip the reload to preserve their loaded history

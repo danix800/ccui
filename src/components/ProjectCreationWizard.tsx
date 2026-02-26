@@ -31,6 +31,12 @@ import WorkspaceConfiguration from './ProjectWizard/WorkspaceConfiguration';
 import WorkspaceTypeSelection from './ProjectWizard/WorkspaceTypeSelection';
 import { Button } from './ui/button';
 
+export interface PathSuggestion {
+  name: string;
+  path: string;
+  // isDirectory: boolean;
+}
+
 const ProjectCreationWizard: React.FC<ProjectCreationWizardProps> = ({
   onClose,
   onProjectCreated,
@@ -160,7 +166,7 @@ const ProjectCreationWizard: React.FC<ProjectCreationWizardProps> = ({
               setNewGithubToken={setNewGithubToken}
               pathSuggestions={pathSuggestions}
               showPathDropdown={showPathDropdown}
-              selectPathSuggestion={(suggestion: { path: string }) =>
+              selectPathSuggestion={(suggestion: PathSuggestion) =>
                 selectPathSuggestion(suggestion, setWorkspacePath)
               }
               openFolderBrowser={folderBrowserProps.openFolderBrowser}
