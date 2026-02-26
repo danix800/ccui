@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 
 import { safeParseWsEvent } from '@shared/models';
 
@@ -197,25 +197,12 @@ export async function getWebSocketConnection(): Promise<ExtendedWebSocket> {
 
 export function useWebSocket(): UseWebSocketReturn {
   const [ws, setWs] = useState<WebSocket | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
   const [messages, setMessages] = useState<WebSocketMessage[]>([]);
   const [isConnected, setIsConnected] = useState(false);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  useEffect(() => {
-    installWsDebugGlobals();
-    connect();
-
-    return () => {
-      if (reconnectTimeoutRef.current) {
-        clearTimeout(reconnectTimeoutRef.current);
-      }
-      if (ws) {
-        ws.close();
-      }
-    };
-  }, []); // Keep dependency array but add proper cleanup
-
-  const connect = async (): Promise<void> => {
+  const connect = useCallback(async (): Promise<void> => {
     try {
       const isPlatform = import.meta.env.VITE_IS_PLATFORM === 'true';
 
@@ -243,6 +230,7 @@ export function useWebSocket(): UseWebSocketReturn {
       }
 
       const websocket = new WebSocket(wsUrl);
+      wsRef.current = websocket;
 
       websocket.onopen = () => {
         setIsConnected(true);
@@ -279,6 +267,7 @@ export function useWebSocket(): UseWebSocketReturn {
       };
 
       websocket.onclose = () => {
+        wsRef.current = null;
         setIsConnected(false);
         setWs(null);
 
@@ -294,7 +283,21 @@ export function useWebSocket(): UseWebSocketReturn {
     } catch (error) {
       console.error('Error creating WebSocket connection:', error);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    installWsDebugGlobals();
+    connect();
+
+    return () => {
+      if (reconnectTimeoutRef.current) {
+        clearTimeout(reconnectTimeoutRef.current);
+      }
+      if (wsRef.current) {
+        wsRef.current.close();
+      }
+    };
+  }, [connect]);
 
   const sendMessage = (message: unknown): void => {
     if (ws && isConnected) {
