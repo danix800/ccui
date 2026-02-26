@@ -109,13 +109,15 @@ const MainContent: React.FC<MainContentProps> = ({
   const editorState = useEditorState();
   const taskState = useTaskState();
   const terminalState = useTerminalState();
+  const taskCurrentProject = taskState.currentProject;
+  const setTaskCurrentProject = taskState.setCurrentProject;
 
   // Sync selectedProject with TaskMaster context
   useEffect(() => {
-    if (selectedProject && selectedProject !== taskState.currentProject) {
-      taskState.setCurrentProject?.(selectedProject as never);
+    if (selectedProject && selectedProject !== taskCurrentProject) {
+      setTaskCurrentProject?.(selectedProject as never);
     }
-  }, [selectedProject, taskState.currentProject, taskState.setCurrentProject]);
+  }, [selectedProject, taskCurrentProject, setTaskCurrentProject]);
 
   // Switch away from tasks tab when tasks are disabled or TaskMaster is not installed
   useEffect(() => {
