@@ -1,7 +1,7 @@
 import { MessageSquare, Folder, Terminal, GitBranch, CheckSquare, Sparkles } from 'lucide-react';
 import React from 'react';
 
-import { useTasksSettings } from '../features/taskmaster/contexts/TasksSettingsContext';
+import { useTasksSettings } from '../features/taskmaster/contexts/useTasksSettings';
 
 interface MobileNavProps {
   activeTab: string;

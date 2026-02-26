@@ -172,7 +172,7 @@ export interface PermissionRequestVM {
 /**
  * Transform domain chat message to view model
  */
-export function toChatMessageVM(message: unknown): ChatMessageVM {
+export function toChatMessageVM(_message: unknown): ChatMessageVM {
   // Implementation would transform domain message to VM
   // This is a placeholder - actual implementation depends on domain types
   throw new Error('Not implemented - placeholder for transformation logic');
@@ -181,7 +181,7 @@ export function toChatMessageVM(message: unknown): ChatMessageVM {
 /**
  * Transform domain session to view model
  */
-export function toSessionVM(session: unknown): SessionVM {
+export function toSessionVM(_session: unknown): SessionVM {
   // Implementation would transform domain session to VM
   throw new Error('Not implemented - placeholder for transformation logic');
 }
@@ -189,7 +189,7 @@ export function toSessionVM(session: unknown): SessionVM {
 /**
  * Transform domain project to view model
  */
-export function toProjectVM(project: unknown): ProjectVM {
+export function toProjectVM(_project: unknown): ProjectVM {
   // Implementation would transform domain project to VM
   throw new Error('Not implemented - placeholder for transformation logic');
 }

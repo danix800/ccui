@@ -1,38 +1,14 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 
 import { api } from '../../../utils/api';
 
+import { TasksSettingsContext, type TasksSettingsContextType } from './useTasksSettings';
+
+import type { ReactNode } from 'react';
+
 interface TasksSettingsContextProps {
-  children: React.ReactNode;
+  children: ReactNode;
 }
-
-interface TasksSettingsContextType {
-  tasksEnabled: boolean;
-  setTasksEnabled: React.Dispatch<React.SetStateAction<boolean>>;
-  toggleTasksEnabled: () => void;
-  isTaskMasterInstalled: boolean | null;
-  isTaskMasterReady: boolean | null;
-  installationStatus: Record<string, unknown> | null;
-  isCheckingInstallation: boolean;
-}
-
-const TasksSettingsContext = createContext<TasksSettingsContextType>({
-  tasksEnabled: true,
-  setTasksEnabled: () => {},
-  toggleTasksEnabled: () => {},
-  isTaskMasterInstalled: null,
-  isTaskMasterReady: null,
-  installationStatus: null,
-  isCheckingInstallation: true,
-});
-
-export const useTasksSettings = () => {
-  const context = useContext(TasksSettingsContext);
-  if (!context) {
-    throw new Error('useTasksSettings must be used within a TasksSettingsProvider');
-  }
-  return context;
-};
 
 export const TasksSettingsProvider: React.FC<TasksSettingsContextProps> = ({ children }) => {
   const [tasksEnabled, setTasksEnabled] = useState<boolean>(() => {
@@ -92,7 +68,7 @@ export const TasksSettingsProvider: React.FC<TasksSettingsContextProps> = ({ chi
     setTasksEnabled((prev: boolean) => !prev);
   };
 
-  const contextValue = {
+  const contextValue: TasksSettingsContextType = {
     tasksEnabled,
     setTasksEnabled,
     toggleTasksEnabled,
@@ -106,5 +82,3 @@ export const TasksSettingsProvider: React.FC<TasksSettingsContextProps> = ({ chi
     <TasksSettingsContext.Provider value={contextValue}>{children}</TasksSettingsContext.Provider>
   );
 };
-
-export default TasksSettingsContext;

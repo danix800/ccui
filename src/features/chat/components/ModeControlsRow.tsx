@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import ThinkingModeSelector from '../../../components/ThinkingModeSelector';
 import TokenUsagePie from '../../../components/TokenUsagePie';
 
+import type { TokenBudget } from '../types';
+
 /** Provider type */
 type Provider = 'claude' | 'cursor' | 'codex';
 
@@ -30,7 +32,7 @@ interface ModeControlsRowProps {
   slashCommands?: SlashCommand[];
   textareaRef?: React.RefObject<HTMLTextAreaElement>;
   thinkingMode?: string;
-  tokenBudget?: { used: number; total: number } | null;
+  tokenBudget?: TokenBudget;
 }
 
 /**

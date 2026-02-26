@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { NextTaskBannerContent } from '../../../components/NextTaskBannerContent';
-import { useTaskMaster } from '../contexts/TaskMasterContext';
+import { useTaskMaster } from '../contexts/useTaskMaster';
 import { useNextTaskBanner } from '../hooks/useNextTaskBanner';
 
 import CreateTaskModal from './CreateTaskModal';

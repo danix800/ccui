@@ -197,4 +197,3 @@ const ThinkingModeSelector: React.FC<ThinkingModeSelectorProps> = ({
 };
 
 export default ThinkingModeSelector;
-export { thinkingModes };

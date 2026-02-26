@@ -148,4 +148,3 @@ const Markdown: React.FC<MarkdownProps> = ({ children, className }) => {
 };
 
 export default Markdown;
-export { normalizeInlineCodeFences, unescapeWithMathProtection };

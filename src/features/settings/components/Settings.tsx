@@ -1,7 +1,5 @@
 import React, { useState, useEffect } from 'react';
 
-import CredentialsSettings from './CredentialsSettings';
-
 import LoginModal from '../../../components/LoginModal';
 
 interface SettingsProps {
@@ -24,6 +22,7 @@ import { useSettingsPersistence } from '../hooks/useSettings';
 import AgentsTab from './AgentsTab';
 import AppearanceTab from './AppearanceTab';
 import CodexMcpServerFormModal from './CodexMcpServerFormModal';
+import CredentialsSettings from './CredentialsSettings';
 import McpServerFormModal from './McpServerFormModal';
 import SettingsFooter from './SettingsFooter';
 import SettingsHeader from './SettingsHeader';

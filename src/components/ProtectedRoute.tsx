@@ -1,7 +1,7 @@
 import { MessageSquare } from 'lucide-react';
 import React from 'react';
 
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuth';
 
 import LoginForm from './LoginForm';
 import Onboarding from './Onboarding';

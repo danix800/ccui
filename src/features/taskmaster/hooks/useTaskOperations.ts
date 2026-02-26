@@ -6,8 +6,8 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 
 import { api } from '../../../utils/api';
-import { useTaskMaster } from '../contexts/TaskMasterContext';
-import { useTasksSettings } from '../contexts/TasksSettingsContext';
+import { useTaskMaster } from '../contexts/useTaskMaster';
+import { useTasksSettings } from '../contexts/useTasksSettings';
 
 import type { ProjectViewModel as Project } from '../../../../shared/models';
 

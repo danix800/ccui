@@ -16,7 +16,7 @@ interface PermissionRequest {
 }
 
 interface PermissionBannerProps {
-  currentSessionId?: string;
+  currentSessionId?: string | null;
   handlePermissionDecision?: (
     requestId: string | string[],
     decision: { allow: boolean; message?: string; rememberEntry?: string | null }

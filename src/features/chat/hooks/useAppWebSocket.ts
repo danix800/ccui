@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-import { useWebSocketContext } from '../../../contexts/WebSocketContext';
+import { useWebSocketContext } from '../../../contexts/useWebSocketContext';
 import { createMessageHandler } from '../../../handlers/messageHandlers';
 
 import type { Project, Session } from '../../../types/components';

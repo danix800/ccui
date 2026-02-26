@@ -19,6 +19,7 @@ import type {
   SessionListItem as Session,
   Message,
 } from '../../../../../shared/models';
+import type { TokenBudget } from '../../types';
 
 /** Provider type for chat sessions */
 type Provider = 'claude' | 'cursor' | 'codex';
@@ -31,12 +32,16 @@ interface PendingViewSession {
 /** Thinking mode configuration */
 interface ThinkingMode {
   id: string;
-  name: string;
-  description: string;
-  icon: React.ComponentType<{ className?: string }> | null;
-  prefix: string;
-  color: string;
+  prefix?: string;
 }
+
+const THINKING_MODES: ThinkingMode[] = [
+  { id: 'none' },
+  { id: 'think', prefix: 'think' },
+  { id: 'think-hard', prefix: 'think hard' },
+  { id: 'think-harder', prefix: 'think harder' },
+  { id: 'ultrathink', prefix: 'ultrathink' },
+];
 
 /** Safe localStorage interface */
 interface SafeLocalStorage {
@@ -64,13 +69,12 @@ interface ChatInputProps {
   cursorModel: string;
   codexModel: string;
   claudeModel: string;
-  tokenBudget?: { used: number; total: number } | null;
+  tokenBudget?: TokenBudget;
   permissionMode: string;
   setPermissionMode: React.Dispatch<React.SetStateAction<string>>;
   sendByCtrlEnter: boolean;
   thinkingMode: string;
   setThinkingMode: React.Dispatch<React.SetStateAction<string>>;
-  thinkingModes: ThinkingMode[];
   pendingViewSessionRef: React.MutableRefObject<PendingViewSession | null>;
   onInputFocusChange?: (focused: boolean) => void;
   safeLocalStorage: SafeLocalStorage;
@@ -100,7 +104,6 @@ function ChatInput({
   sendByCtrlEnter,
   thinkingMode,
   setThinkingMode,
-  thinkingModes,
   pendingViewSessionRef,
   onInputFocusChange,
   safeLocalStorage,
@@ -156,7 +159,7 @@ function ChatInput({
     selectedSession: selectedSession as any,
     currentSessionId,
     provider,
-    thinkingModes,
+    thinkingModes: THINKING_MODES,
     thinkingMode,
     setChatMessages: setChatMessages as any,
     scrollToBottom,

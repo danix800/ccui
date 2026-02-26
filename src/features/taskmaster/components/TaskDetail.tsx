@@ -6,7 +6,7 @@ import TaskHeader from '../../../components/task/TaskHeader';
 import TaskMetadata from '../../../components/task/TaskMetadata';
 import { api } from '../../../utils/api';
 import { cn } from '../../../utils/twUtils';
-import { useTaskMaster } from '../contexts/TaskMasterContext';
+import { useTaskMaster } from '../contexts/useTaskMaster';
 
 import type { TaskMasterTaskStatus } from '../types';
 

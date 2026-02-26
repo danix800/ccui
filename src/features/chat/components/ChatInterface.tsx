@@ -17,10 +17,6 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-
-import MessageComponent from './MessageComponent';
-import ChatInput from './ChatInput';
-
 import { useTranslation } from 'react-i18next';
 
 interface PendingViewSession {
@@ -36,13 +32,16 @@ interface ChatInterfaceProps {
   messages: WebSocketMessage[];
 
   // File handling
-  onFileOpen: (filePath: string, diffInfo?: any, imageList?: any) => void;
+  onFileOpen: (filePath: string, diffInfo?: unknown, imageList?: unknown) => void;
 
   // Input focus
   onInputFocusChange?: (focused: boolean) => void;
 
   // Session Protection Props - properly typed
-  onSessionActive: (sessionId: string, context?: { projectName?: string; session?: any }) => void;
+  onSessionActive: (
+    sessionId: string,
+    context?: { projectName?: string; session?: unknown }
+  ) => void;
   onSessionInactive: (sessionId: string) => void;
   onSessionProcessing: (sessionId: string) => void;
   onSessionNotProcessing: (sessionId: string) => void;
@@ -53,7 +52,7 @@ interface ChatInterfaceProps {
   onNavigateToSession: (sessionId: string) => void;
   onShowSettings: () => void;
   onShowAllTasks?: () => void;
-  onTaskClick?: (task: any) => void;
+  onTaskClick?: (task: unknown) => void;
 
   // Chat settings
   autoExpandTools: boolean;
@@ -63,7 +62,7 @@ interface ChatInterfaceProps {
   sendByCtrlEnter: boolean;
 
   // External updates
-  externalMessageUpdate: any;
+  externalMessageUpdate: number;
 
   // Panel-specific props (for split view)
   panelId?: string;
@@ -71,7 +70,6 @@ interface ChatInterfaceProps {
 }
 
 import ClaudeStatus from '../../../components/ClaudeStatus';
-import { thinkingModes } from '../../../components/ThinkingModeSelector';
 import { useCommandHandling } from '../../../hooks/useCommandHandling';
 import { useFileMentions } from '../../../hooks/useFileMentions';
 import { useFileManagement } from '../../../hooks/useFileOperations';
@@ -89,9 +87,11 @@ import { useSessionActions } from '../hooks/useSessionActions';
 import { useSessionLoader, useExternalMessageUpdates } from '../hooks/useSessionLoader';
 import { useSessionMessages } from '../hooks/useSessionMessages';
 
+import ChatInput from './ChatInput';
 import EmptyStateView from './EmptyStateView';
 import IdleSessionBar from './IdleSessionBar';
 import ImagePreviewModal from './ImagePreviewModal';
+import MessageComponent from './MessageComponent';
 import ModeControlsRow from './ModeControlsRow';
 import PaginationIndicators from './PaginationIndicators';
 import PermissionBanner from './PermissionBanner';
@@ -103,6 +103,26 @@ import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 // Constants
 const MESSAGES_PER_PAGE = 100;
+
+type MessageComponentMessage = NonNullable<
+  React.ComponentProps<typeof MessageComponent>['message']
+>;
+
+type UseChatScrollParams = Parameters<typeof useChatScroll>[0];
+type UseCommandHandlingArgs = Parameters<typeof useCommandHandling>;
+type UsePermissionHandlingArgs = Parameters<typeof usePermissionHandling>[0];
+type UseSessionActionsArgs = Parameters<typeof useSessionActions>[0];
+type UseSessionLoaderArgs = Parameters<typeof useSessionLoader>[0];
+type UseExternalMessageUpdatesArgs = Parameters<typeof useExternalMessageUpdates>[0];
+type UseMessageProcessorArgs = Parameters<typeof useMessageProcessor>[0];
+
+function getTokenUsage(value: unknown): { used: number; total: number } | null {
+  if (!value || typeof value !== 'object') return null;
+
+  const record = value as Record<string, unknown>;
+  if (typeof record.used !== 'number' || typeof record.total !== 'number') return null;
+  return { used: record.used, total: record.total };
+}
 
 // ChatInterface: Main chat component with Session Protection System integration
 //
@@ -140,16 +160,19 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   isFocused = true,
 }) => {
   const { t } = useTranslation('chat');
-  const [input, setInput] = useState<any>(() => {
+  const [input, setInput] = useState<string>(() => {
     if (typeof window !== 'undefined' && selectedProject) {
       return safeLocalStorage.getItem(`draft_input_${selectedProject.name}`) || '';
     }
     return '';
   });
-  const [chatMessages, setChatMessages] = useState<any[]>([]);
+  const [chatMessages, setChatMessages] = useState<MessageComponentMessage[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [currentSessionId, setCurrentSessionId] = useState<any>(selectedSession?.id || null);
-  const [tokenBudget, setTokenBudget] = useState<any | null>(null);
+  const [currentSessionId, setCurrentSessionId] = useState<string | null>(
+    selectedSession?.id ?? null
+  );
+  const [tokenBudget, setTokenBudget] = useState<unknown | null>(null);
+  const tokenUsage = useMemo(() => getTokenUsage(tokenBudget), [tokenBudget]);
 
   // Use the extracted useSessionMessages hook
   const {
@@ -170,7 +193,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     setMessagesOffset,
     setHasMoreMessages,
     setTotalMessages,
-  } = useSessionMessages(setTokenBudget);
+  } = useSessionMessages(setTokenBudget as unknown as Parameters<typeof useSessionMessages>[0]);
 
   // Refs needed by scroll management (must be declared before useChatScroll)
   const isLoadingSessionRef = useRef<boolean>(false);
@@ -187,19 +210,20 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   } = useChatScroll({
     hasMoreMessages,
     isLoadingMoreMessages,
-    selectedSession: selectedSession as any,
-    selectedProject: selectedProject as any,
-    loadSessionMessages: loadSessionMessages as any,
-    setSessionMessages: setSessionMessages as any,
+    selectedSession: selectedSession as unknown as UseChatScrollParams['selectedSession'],
+    selectedProject: selectedProject as unknown as UseChatScrollParams['selectedProject'],
+    loadSessionMessages:
+      loadSessionMessages as unknown as UseChatScrollParams['loadSessionMessages'],
+    setSessionMessages: setSessionMessages as unknown as UseChatScrollParams['setSessionMessages'],
     setIsUserScrolledUp,
-    chatMessages: chatMessages as any,
+    chatMessages: chatMessages as unknown as UseChatScrollParams['chatMessages'],
     autoScrollToBottom,
     isUserScrolledUp,
     isLoadingSessionRef,
   });
 
   // Global image preview state for unified preview experience
-  const [globalPreviewImage, setGlobalPreviewImage] = useState<any | null>(null);
+  const [globalPreviewImage, setGlobalPreviewImage] = useState<unknown | null>(null);
   // Track whether we've done the initial message load for this component instance
   const hasInitialLoadRef = useRef<boolean>(false);
   const [isInputFocused, _setIsInputFocused] = useState<boolean>(false);
@@ -209,7 +233,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const isSystemSessionChangeRef = useRef<boolean>(false);
   const [permissionMode, setPermissionMode] = useState<string>('default');
   // In-memory queue of tool permission prompts for the current UI view
-  const [pendingPermissionRequests, setPendingPermissionRequests] = useState<any[]>([]);
+  const [pendingPermissionRequests, setPendingPermissionRequests] = useState<
+    NonNullable<React.ComponentProps<typeof PermissionBanner>['pendingPermissionRequests']>
+  >([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   // Track the number of processed WebSocket messages to handle batched updates
   const processedMessagesCountRef = useRef<number>(0);
@@ -246,7 +272,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const [canAbortSession, setCanAbortSession] = useState<boolean>(false);
   const [isTextareaExpanded, setIsTextareaExpanded] = useState<boolean>(false);
   const [visibleMessageCount, setVisibleMessageCount] = useState<number>(100);
-  const [claudeStatus, setClaudeStatus] = useState<any | null>(null);
+  const [claudeStatus, setClaudeStatus] = useState<unknown | null>(null);
   const [thinkingMode, setThinkingMode] = useState<string>('none');
   // Streaming status display
 
@@ -267,7 +293,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     setCursorModel,
     setClaudeModel,
     setCodexModel,
-  } = useProviderState(selectedSession as any, setPendingPermissionRequests);
+  } = useProviderState(selectedSession, setPendingPermissionRequests);
 
   // Command handling hook
   const {
@@ -286,26 +312,26 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     selectCommand: _selectCommand,
     toggleCommandMenu: _toggleCommandMenu,
   } = useCommandHandling(
-    selectedProject as any,
+    selectedProject as unknown as UseCommandHandlingArgs[0],
     currentSessionId,
     provider,
     cursorModel,
     claudeModel,
-    tokenBudget,
+    tokenBudget as unknown as UseCommandHandlingArgs[5],
     input,
     setInput,
-    setChatMessages as any,
-    setSessionMessages as any,
+    setChatMessages as unknown as UseCommandHandlingArgs[8],
+    setSessionMessages as unknown as UseCommandHandlingArgs[9],
     onFileOpen,
     onShowSettings
   );
 
   // File management hook
-  useFileManagement(selectedProject as any, setFileList);
+  useFileManagement(selectedProject, setFileList);
 
   // Image tracking hook
   const { registerImagePath, handleFileOpenWithImages } = useImageTracking({
-    selectedSession: selectedSession as any,
+    selectedSession,
     onFileOpen,
   });
 
@@ -320,17 +346,18 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   // Permission handling hook
   const { handleGrantToolPermission, handlePermissionDecision } = usePermissionHandling({
-    selectedSession: selectedSession as any,
+    selectedSession,
     currentSessionId,
     pendingPermissionRequests,
     isLoading,
     provider,
-    sendMessage,
+    sendMessage: sendMessage as unknown as UsePermissionHandlingArgs['sendMessage'],
     setPermissionMode,
-    setPendingPermissionRequests,
+    setPendingPermissionRequests:
+      setPendingPermissionRequests as unknown as UsePermissionHandlingArgs['setPendingPermissionRequests'],
     setIsLoading,
     setCanAbortSession,
-    setClaudeStatus,
+    setClaudeStatus: setClaudeStatus as unknown as UsePermissionHandlingArgs['setClaudeStatus'],
   });
 
   // Session actions hook
@@ -341,103 +368,116 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     handleEndSession,
   } = useSessionActions({
     currentSessionId,
-    selectedSession: selectedSession as any,
+    selectedSession: selectedSession as unknown as UseSessionActionsArgs['selectedSession'],
     processingSessions,
     isLoading,
     canAbortSession,
     provider,
     permissionMode,
-    sendMessage,
+    sendMessage: sendMessage as unknown as UseSessionActionsArgs['sendMessage'],
     onSessionProcessing,
-    setChatMessages: setChatMessages as any,
+    setChatMessages,
     setInput,
     setIsLoading,
     setCanAbortSession,
     setPermissionMode,
-    setClaudeStatus,
+    setClaudeStatus: setClaudeStatus as unknown as UseSessionActionsArgs['setClaudeStatus'],
   });
 
   // Session loader hook
   useSessionLoader({
-    selectedSession: selectedSession as any,
-    selectedProject: selectedProject as any,
+    selectedSession: selectedSession as unknown as UseSessionLoaderArgs['selectedSession'],
+    selectedProject: selectedProject as unknown as UseSessionLoaderArgs['selectedProject'],
     currentSessionId,
     ws,
-    sendMessage,
-    loadCursorSessionMessages: loadCursorSessionMessages as any,
-    loadSessionMessages: loadSessionMessages as any,
-    convertSessionMessages: convertSessionMessages as any,
+    sendMessage: sendMessage as unknown as UseSessionLoaderArgs['sendMessage'],
+    loadCursorSessionMessages:
+      loadCursorSessionMessages as unknown as UseSessionLoaderArgs['loadCursorSessionMessages'],
+    loadSessionMessages:
+      loadSessionMessages as unknown as UseSessionLoaderArgs['loadSessionMessages'],
+    convertSessionMessages:
+      convertSessionMessages as unknown as UseSessionLoaderArgs['convertSessionMessages'],
     resetStreamingState,
     hasInitialLoadRef,
     loadingTargetSessionIdRef,
     isLoadingSessionRef,
     isSystemSessionChangeRef,
     messagesOffsetRef,
-    pendingViewSessionRef: pendingViewSessionRef as any,
-    setChatMessages: setChatMessages as any,
-    setSessionMessages: setSessionMessages as any,
-    setClaudeStatus,
+    pendingViewSessionRef:
+      pendingViewSessionRef as unknown as UseSessionLoaderArgs['pendingViewSessionRef'],
+    setChatMessages,
+    setSessionMessages: setSessionMessages as unknown as UseSessionLoaderArgs['setSessionMessages'],
+    setClaudeStatus: setClaudeStatus as unknown as UseSessionLoaderArgs['setClaudeStatus'],
     setCanAbortSession,
     setIsLoading,
     setMessagesOffset,
     setHasMoreMessages,
     setTotalMessages,
-    setTokenBudget,
-    setCurrentSessionId,
+    setTokenBudget: setTokenBudget as unknown as UseSessionLoaderArgs['setTokenBudget'],
+    setCurrentSessionId: (sessionId) => setCurrentSessionId(sessionId ?? null),
     setIsSystemSessionChange,
   });
 
   // External message updates hook
   useExternalMessageUpdates({
     externalMessageUpdate,
-    selectedSession: selectedSession as any,
-    selectedProject: selectedProject as any,
-    loadCursorSessionMessages: loadCursorSessionMessages as any,
-    loadSessionMessages: loadSessionMessages as any,
-    convertSessionMessages: convertSessionMessages as any,
+    selectedSession: selectedSession as unknown as UseExternalMessageUpdatesArgs['selectedSession'],
+    selectedProject: selectedProject as unknown as UseExternalMessageUpdatesArgs['selectedProject'],
+    loadCursorSessionMessages:
+      loadCursorSessionMessages as unknown as UseExternalMessageUpdatesArgs['loadCursorSessionMessages'],
+    loadSessionMessages:
+      loadSessionMessages as unknown as UseExternalMessageUpdatesArgs['loadSessionMessages'],
+    convertSessionMessages:
+      convertSessionMessages as unknown as UseExternalMessageUpdatesArgs['convertSessionMessages'],
     loadingTargetSessionIdRef,
     messagesOffsetRef,
     autoScrollToBottom,
-    isNearBottom: isNearBottom as any,
+    isNearBottom,
     scrollToBottom,
-    setChatMessages: setChatMessages as any,
-    setSessionMessages: setSessionMessages as any,
+    setChatMessages,
+    setSessionMessages:
+      setSessionMessages as unknown as UseExternalMessageUpdatesArgs['setSessionMessages'],
   });
 
   // Message processor hook
   useMessageProcessor({
-    messages,
+    messages: messages as unknown as UseMessageProcessorArgs['messages'],
     currentSessionId,
-    selectedSession: selectedSession as any,
+    selectedSession,
     processingSessions,
     isLoading,
-    pendingViewSessionRef: pendingViewSessionRef as any,
+    pendingViewSessionRef:
+      pendingViewSessionRef as unknown as UseMessageProcessorArgs['pendingViewSessionRef'],
     isSystemSessionChangeRef,
     provider,
-    selectedProject: selectedProject as any,
+    selectedProject,
     autoScrollToBottom,
     scrollContainerRef,
-    isNearBottom: isNearBottom as any,
+    isNearBottom: isNearBottom as unknown as UseMessageProcessorArgs['isNearBottom'],
     scrollToBottom,
-    chatMessages: chatMessages as any,
-    loadSessionMessages: loadSessionMessages as any,
-    loadCursorSessionMessages: loadCursorSessionMessages as any,
-    authenticatedFetch: authenticatedFetch as any,
+    chatMessages: chatMessages as unknown as UseMessageProcessorArgs['chatMessages'],
+    loadSessionMessages:
+      loadSessionMessages as unknown as UseMessageProcessorArgs['loadSessionMessages'],
+    loadCursorSessionMessages:
+      loadCursorSessionMessages as unknown as UseMessageProcessorArgs['loadCursorSessionMessages'],
+    authenticatedFetch:
+      authenticatedFetch as unknown as UseMessageProcessorArgs['authenticatedFetch'],
     decodeHtmlEntities,
     safeJsonParse,
     streamBufferRef,
-    streamTimerRef: streamTimerRef as any,
+    streamTimerRef: streamTimerRef as unknown as UseMessageProcessorArgs['streamTimerRef'],
     processedMessagesCountRef,
     setIsLoading,
     setCanAbortSession,
-    setChatMessages: setChatMessages as any,
-    setPendingPermissionRequests,
+    setChatMessages: setChatMessages as unknown as UseMessageProcessorArgs['setChatMessages'],
+    setPendingPermissionRequests:
+      setPendingPermissionRequests as unknown as UseMessageProcessorArgs['setPendingPermissionRequests'],
     setCurrentSessionId,
     setIsSystemSessionChange,
-    setTokenBudget,
+    setTokenBudget: setTokenBudget as unknown as UseMessageProcessorArgs['setTokenBudget'],
     setStreamingMessage,
     setStreamingThinking,
-    setClaudeStatus,
+    setClaudeStatus: setClaudeStatus as unknown as UseMessageProcessorArgs['setClaudeStatus'],
     setShowPermissionBanner,
     onReplaceTemporarySession,
     onNavigateToSession,
@@ -464,7 +504,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   // when Claude finishes thinking (isLoading changes from true to false)
   useEffect(() => {
     if (sessionMessages.length > 0) {
-      setChatMessages(convertedMessages);
+      setChatMessages(convertedMessages as unknown as MessageComponentMessage[]);
     }
   }, [convertedMessages, sessionMessages]);
 
@@ -604,7 +644,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             </div>
           ) : chatMessages.length === 0 ? (
             <EmptyStateView
-              selectedSession={selectedSession as any}
+              selectedSession={selectedSession}
               currentSessionId={currentSessionId}
               provider={provider}
               setProvider={setProvider}
@@ -636,20 +676,24 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                 return (
                   <MessageComponent
                     key={message.id || `msg-${index}`}
-                    message={message as any}
+                    message={message}
                     index={index}
-                    prevMessage={prevMessage as any}
+                    prevMessage={prevMessage ?? undefined}
                     createDiff={createDiff}
-                    onFileOpen={handleFileOpenWithImages as any}
+                    onFileOpen={handleFileOpenWithImages}
                     onShowSettings={onShowSettings}
-                    onGrantToolPermission={handleGrantToolPermission as any}
-                    autoExpandTools={autoExpandTools as any}
+                    onGrantToolPermission={
+                      handleGrantToolPermission as unknown as React.ComponentProps<
+                        typeof MessageComponent
+                      >['onGrantToolPermission']
+                    }
+                    autoExpandTools={autoExpandTools}
                     showRawParameters={showRawParameters}
                     showThinking={showThinking}
-                    selectedProject={selectedProject as any}
+                    selectedProject={selectedProject}
                     provider={provider}
-                    onRegisterImage={registerImagePath as any}
-                    onPreviewImage={setGlobalPreviewImage as any}
+                    onRegisterImage={registerImagePath}
+                    onPreviewImage={setGlobalPreviewImage}
                   />
                 );
               })}
@@ -669,10 +713,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         >
           <div className="flex-1">
             <ClaudeStatus
-              status={claudeStatus}
+              status={
+                claudeStatus as unknown as React.ComponentProps<typeof ClaudeStatus>['status']
+              }
               isLoading={isLoading}
               onAbort={handleAbortSession}
-              provider={provider as any}
+              provider={provider}
               showThinking={showThinking}
               isFocused={isFocused}
             >
@@ -681,8 +727,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                 permissionMode={permissionMode}
                 onModeSwitch={handleModeSwitch}
                 thinkingMode={thinkingMode}
-                onThinkingModeChange={setThinkingMode as any}
-                tokenBudget={tokenBudget}
+                onThinkingModeChange={
+                  setThinkingMode as unknown as React.ComponentProps<
+                    typeof StatusBarControls
+                  >['onThinkingModeChange']
+                }
+                tokenBudget={tokenUsage}
                 showCommandMenu={showCommandMenu}
                 onToggleCommandMenu={() => {
                   const isOpening = !showCommandMenu;
@@ -703,14 +753,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             {/* End Session button - shows when session exists but not loading (stuck state) */}
             {!isLoading && (currentSessionId || selectedSession?.id) && chatMessages.length > 0 && (
               <IdleSessionBar
-                currentSessionId={currentSessionId}
-                selectedSession={selectedSession as any}
+                currentSessionId={currentSessionId ?? undefined}
+                selectedSession={selectedSession}
                 provider={provider}
                 permissionMode={permissionMode}
                 onModeSwitch={handleModeSwitch}
                 thinkingMode={thinkingMode}
-                onThinkingModeChange={setThinkingMode as any}
-                tokenBudget={tokenBudget}
+                onThinkingModeChange={setThinkingMode}
+                tokenBudget={tokenUsage}
                 showCommandMenu={showCommandMenu}
                 onToggleCommandMenu={() => {
                   const isOpening = !showCommandMenu;
@@ -733,8 +783,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           <div ref={inputContainerRef} className="max-w-4xl mx-auto mb-3">
             <PermissionBanner
               pendingPermissionRequests={pendingPermissionRequests}
-              currentSessionId={currentSessionId}
-              selectedSession={selectedSession as any}
+              currentSessionId={currentSessionId ?? undefined}
+              selectedSession={selectedSession}
               isLoading={isLoading}
               pendingViewSessionRef={pendingViewSessionRef}
               handlePermissionDecision={handlePermissionDecision}
@@ -749,8 +799,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                   permissionMode={permissionMode}
                   onModeSwitch={handleModeSwitch}
                   thinkingMode={thinkingMode}
-                  onThinkingModeChange={setThinkingMode as any}
-                  tokenBudget={tokenBudget}
+                  onThinkingModeChange={setThinkingMode}
+                  tokenBudget={tokenUsage}
                   showCommandMenu={showCommandMenu}
                   onToggleCommandMenu={() => {
                     const isOpening = !showCommandMenu;
@@ -787,8 +837,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           </div>
 
           <ChatInput
-            selectedProject={selectedProject as any}
-            selectedSession={selectedSession as any}
+            selectedProject={selectedProject}
+            selectedSession={selectedSession}
             currentSessionId={currentSessionId}
             input={input}
             setInput={setInput}
@@ -798,19 +848,24 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             sendMessage={sendMessage}
             onSessionActive={onSessionActive}
             onNavigateToSession={onNavigateToSession}
-            chatMessages={chatMessages as any}
-            setChatMessages={setChatMessages as any}
+            chatMessages={
+              chatMessages as unknown as React.ComponentProps<typeof ChatInput>['chatMessages']
+            }
+            setChatMessages={
+              setChatMessages as unknown as React.ComponentProps<
+                typeof ChatInput
+              >['setChatMessages']
+            }
             scrollToBottom={scrollToBottom}
             cursorModel={cursorModel}
             codexModel={codexModel}
             claudeModel={claudeModel}
-            tokenBudget={tokenBudget}
+            tokenBudget={tokenUsage}
             permissionMode={permissionMode}
             setPermissionMode={setPermissionMode}
             sendByCtrlEnter={sendByCtrlEnter}
             thinkingMode={thinkingMode}
             setThinkingMode={setThinkingMode}
-            thinkingModes={thinkingModes}
             pendingViewSessionRef={pendingViewSessionRef}
             onInputFocusChange={onInputFocusChange}
             safeLocalStorage={safeLocalStorage}

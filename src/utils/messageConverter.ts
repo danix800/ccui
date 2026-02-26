@@ -9,11 +9,37 @@
  * - Handling special message types (AI Master, skill content, thinking)
  */
 
-import { unescapeWithMathProtection } from '../features/chat/components/Markdown';
-
 import { decodeHtmlEntities } from './htmlUtils';
 
 import type { MessageRole, ContentBlock } from '../../shared/models';
+
+function unescapeWithMathProtection(text: string): string {
+  if (!text || typeof text !== 'string') return text;
+
+  const mathBlocks: string[] = [];
+  const PLACEHOLDER_PREFIX = '__MATH_BLOCK_';
+  const PLACEHOLDER_SUFFIX = '__';
+
+  // Extract and protect math formulas
+  let processedText = text.replace(/\$\$([\s\S]*?)\$\$|\$([^$\n]+?)\$/g, (match) => {
+    const index = mathBlocks.length;
+    mathBlocks.push(match);
+    return `${PLACEHOLDER_PREFIX}${index}${PLACEHOLDER_SUFFIX}`;
+  });
+
+  // Process escape sequences on non-math content
+  processedText = processedText.replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\r/g, '\r');
+
+  // Restore math formulas
+  processedText = processedText.replace(
+    new RegExp(`${PLACEHOLDER_PREFIX}(\\d+)${PLACEHOLDER_SUFFIX}`, 'g'),
+    (_match, index) => {
+      return mathBlocks[parseInt(index)];
+    }
+  );
+
+  return processedText;
+}
 
 // Types for message conversion
 export interface RawMessage {

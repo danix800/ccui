@@ -188,7 +188,7 @@ interface UseSessionLoaderProps {
   setHasMoreMessages: (hasMore: boolean) => void;
   setTotalMessages: (total: number) => void;
   setTokenBudget: (budget: TokenBudget | null) => void;
-  setCurrentSessionId: (sessionId?: string | null) => void;
+  setCurrentSessionId: React.Dispatch<React.SetStateAction<string | null>>;
   setIsSystemSessionChange: (isSystem: boolean) => void;
 }
 

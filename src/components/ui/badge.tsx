@@ -5,7 +5,7 @@ import { cn } from '../../utils/twUtils';
 
 interface badgeProps {
   className?: string;
-  variant?: any;
+  variant?: 'default' | 'secondary' | 'destructive' | 'outline' | 'success';
 }
 
 const badgeVariants = cva(
@@ -19,6 +19,7 @@ const badgeVariants = cva(
         destructive:
           'border-transparent bg-destructive text-destructive-foreground shadow hover:bg-destructive/80',
         outline: 'text-foreground',
+        success: 'border-transparent',
       },
     },
     defaultVariants: {
@@ -35,4 +36,4 @@ function Badge({
   return <div className={cn(badgeVariants({ variant }), className)} {...props} />;
 }
 
-export { Badge, badgeVariants };
+export { Badge };

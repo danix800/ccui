@@ -20,13 +20,6 @@ interface McpServer {
   [key: string]: unknown;
 }
 
-interface ServerConfig {
-  command?: string;
-  url?: string;
-  args?: string[];
-  env?: Record<string, string>;
-}
-
 interface Tool {
   name: string;
   [key: string]: unknown;

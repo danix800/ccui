@@ -1,49 +1,16 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 import { api } from '../utils/api';
 
+import { AuthContext, type AuthContextType } from './useAuth';
+
 import type { User } from '../../shared/models';
 import type { ReactNode } from 'react';
-
-// Auth context value type
-interface AuthContextType {
-  user: User | null;
-  token: string | null;
-  login: (username: string, password: string) => Promise<{ success: boolean; error?: string }>;
-  register: (username: string, password: string) => Promise<{ success: boolean; error?: string }>;
-  logout: () => void;
-  isLoading: boolean;
-  needsSetup: boolean;
-  hasCompletedOnboarding: boolean;
-  refreshOnboardingStatus: () => Promise<void>;
-  error: string | null;
-}
 
 // Auth provider props
 interface AuthProviderProps {
   children: ReactNode;
 }
-
-const AuthContext = createContext<AuthContextType>({
-  user: null,
-  token: null,
-  login: async () => ({ success: false }),
-  register: async () => ({ success: false }),
-  logout: () => {},
-  isLoading: true,
-  needsSetup: false,
-  hasCompletedOnboarding: true,
-  refreshOnboardingStatus: async () => {},
-  error: null,
-});
-
-export const useAuth = (): AuthContextType => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
-};
 
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);

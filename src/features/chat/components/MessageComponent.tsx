@@ -25,6 +25,10 @@ import {
 } from './ToolInputRenderers';
 import UserMessage from './UserMessage';
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object';
+}
+
 /** Extended message type with UI-specific properties */
 interface MessageType {
   id?: string | number;
@@ -66,6 +70,25 @@ interface MessageComponentProps {
   t?: unknown;
 }
 
+type UseMessagePermissionsArgs = Parameters<typeof useMessagePermissions>;
+type HandlePermissionGrantArgs = Parameters<
+  ReturnType<typeof useMessagePermissions>['handlePermissionGrant']
+>;
+type PermissionGrantCallbackArgs = Parameters<
+  ReturnType<ReturnType<typeof useMessagePermissions>['handlePermissionGrant']>
+>;
+type UseMessageContentRendererArgs = Parameters<typeof useMessageContentRenderer>;
+type ShouldGroupMessagesArgs = Parameters<typeof shouldGroupMessages>;
+
+type RenderEditToolInputArgs = Parameters<typeof renderEditToolInput>;
+type RenderWriteToolInputArgs = Parameters<typeof renderWriteToolInput>;
+type RenderTodoWriteInputArgs = Parameters<typeof renderTodoWriteInput>;
+type RenderReadToolInputArgs = Parameters<typeof renderReadToolInput>;
+type RenderExitPlanModeInputArgs = Parameters<typeof renderExitPlanModeInput>;
+type RenderGenericToolInputArgs = Parameters<typeof renderGenericToolInput>;
+
+type RenderReadToolArgs = Parameters<typeof renderReadTool>;
+
 /**
  * MessageComponent - Displays a single message in the chat interface
  *
@@ -100,23 +123,29 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
 
     // Hooks must be called unconditionally - before any early returns
     const { permissionSuggestion, permissionGrantState, handlePermissionGrant } =
-      useMessagePermissions(message as any, provider ?? '');
+      useMessagePermissions(message as unknown as UseMessagePermissionsArgs[0], provider ?? '');
     const { messageRef } = useToolAutoExpansion(
       autoExpandTools ?? false,
       Boolean(message?.isToolUse)
     );
-    const renderMessageContent = useMessageContentRenderer(message as any, showThinking ?? false);
+    const renderMessageContent = useMessageContentRenderer(
+      message as unknown as UseMessageContentRendererArgs[0],
+      showThinking ?? false
+    );
 
     // Return null early if no message
     if (!message) {
       return null;
     }
 
-    const isGrouped = shouldGroupMessages((prevMessage as any) ?? null, message as any);
+    const isGrouped = shouldGroupMessages(
+      (prevMessage ?? null) as unknown as ShouldGroupMessagesArgs[0],
+      message as unknown as ShouldGroupMessagesArgs[1]
+    );
 
     const _handleGrantPermission = async (): Promise<void> => {
       if (onGrantToolPermission && message?.permissionRequest?.tool_use_id) {
-        handlePermissionGrant(onGrantToolPermission as any);
+        handlePermissionGrant(onGrantToolPermission as unknown as HandlePermissionGrantArgs[0]);
       }
     };
 
@@ -124,20 +153,27 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
     // Last updated: trigger HMR
     const renderToolContent = (
       toolName: string,
-      input: any,
-      toolResult: any,
+      input: unknown,
+      toolResult: unknown,
       toolId: string,
       toolInputRaw?: string
     ): JSX.Element | null => {
+      const inputRecord = isRecord(input) ? input : null;
+
       // Handle Bash tool rendering
-      if (toolName === 'Bash' && input?.command) {
+      const bashCommand =
+        toolName === 'Bash' && typeof inputRecord?.command === 'string'
+          ? inputRecord.command
+          : null;
+
+      if (bashCommand) {
         return (
           <div className="my-2">
             <div className="group/bash relative bg-gray-900 dark:bg-gray-950 rounded-md px-3 py-2 font-mono text-sm">
               <span className="text-green-400">$</span>
-              <span className="text-gray-100 ml-2">{input.command}</span>
+              <span className="text-gray-100 ml-2">{bashCommand}</span>
               <button
-                onClick={() => navigator.clipboard.writeText(input.command)}
+                onClick={() => navigator.clipboard.writeText(bashCommand)}
                 className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover/bash:opacity-100 transition-opacity"
                 title="Copy command"
               >
@@ -156,9 +192,9 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                 </svg>
               </button>
             </div>
-            {input.description && (
+            {typeof inputRecord?.description === 'string' && inputRecord.description && (
               <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 italic ml-1">
-                {input.description}
+                {inputRecord.description}
               </div>
             )}
           </div>
@@ -173,11 +209,11 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
         input
       ) {
         return renderEditToolInput(
-          { toolInput: toolInputRaw ?? '' }, // message-like object with raw JSON string
+          { toolInput: toolInputRaw ?? '' } as RenderEditToolInputArgs[0], // message-like object with raw JSON string
           autoExpandTools ?? false,
-          onFileOpen as any,
-          selectedProject as any,
-          createDiff as any,
+          onFileOpen as unknown as RenderEditToolInputArgs[2],
+          selectedProject as unknown as RenderEditToolInputArgs[3],
+          createDiff as unknown as RenderEditToolInputArgs[4],
           showRawParameters ?? false,
           undefined // renderRawParameters not used
         ) as JSX.Element | null;
@@ -189,11 +225,11 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
         input
       ) {
         return renderWriteToolInput(
-          { toolInput: toolInputRaw ?? '' }, // message-like object with raw JSON string
+          { toolInput: toolInputRaw ?? '' } as RenderWriteToolInputArgs[0], // message-like object with raw JSON string
           autoExpandTools ?? false,
-          onFileOpen as any,
-          selectedProject as any,
-          createDiff as any,
+          onFileOpen as unknown as RenderWriteToolInputArgs[2],
+          selectedProject as unknown as RenderWriteToolInputArgs[3],
+          createDiff as unknown as RenderWriteToolInputArgs[4],
           showRawParameters ?? false,
           undefined // renderRawParameters not used
         ) as JSX.Element | null;
@@ -202,7 +238,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
       // Handle TodoWrite - always show if input is available
       if (toolName === 'TodoWrite' && input) {
         return renderTodoWriteInput(
-          { toolInput: toolInputRaw ?? '' }, // message-like object with raw JSON string
+          { toolInput: toolInputRaw ?? '' } as RenderTodoWriteInputArgs[0], // message-like object with raw JSON string
           autoExpandTools ?? false,
           showRawParameters ?? false,
           undefined // renderRawParameters not used
@@ -216,21 +252,21 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
           // Only show Read tool input when no result or raw params requested
           if (showRawParameters || !toolResult) {
             return renderReadToolInput(
-              { toolInput: toolInputRaw ?? '' },
-              onFileOpen as any
+              { toolInput: toolInputRaw ?? '' } as RenderReadToolInputArgs[0],
+              onFileOpen as unknown as RenderReadToolInputArgs[1]
             ) as JSX.Element | null;
           }
           return null;
         }
         if (toolName === 'ExitPlanMode') {
           return renderExitPlanModeInput(
-            { toolInput: toolInputRaw ?? '' },
+            { toolInput: toolInputRaw ?? '' } as RenderExitPlanModeInputArgs[0],
             autoExpandTools ?? false
           ) as JSX.Element | null;
         }
         // Generic tool input display - always show for other tools
         return renderGenericToolInput(
-          { toolInput: toolInputRaw ?? '' },
+          { toolInput: toolInputRaw ?? '' } as RenderGenericToolInputArgs[0],
           autoExpandTools ?? false
         ) as JSX.Element | null;
       }
@@ -240,17 +276,25 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
 
     // Render tool result card (error or success) with optional permission suggestion
     const renderToolResultCard = (
-      toolResult: any,
+      toolResult: unknown,
       toolId: string,
-      permSuggestion?: any
+      permSuggestion?: unknown
     ): JSX.Element | null => {
       if (!toolResult) return null;
+
+      const toolResultRecord = isRecord(toolResult) ? toolResult : null;
+      const isError = toolResultRecord?.isError === true;
+      const content =
+        toolResultRecord && typeof toolResultRecord.content === 'string'
+          ? toolResultRecord.content
+          : String(toolResultRecord?.content ?? '');
+      const permSuggestionRecord = isRecord(permSuggestion) ? permSuggestion : null;
 
       return (
         <div
           id={`tool-result-${toolId}`}
           className={`relative mt-4 p-4 rounded-lg border backdrop-blur-sm scroll-mt-4 ${
-            toolResult.isError
+            isError
               ? 'bg-gradient-to-br from-red-50 to-rose-50 dark:from-red-950/20 dark:to-rose-950/20 border-red-200/60 dark:border-red-800/60'
               : 'bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20 border-green-200/60 dark:border-green-800/60'
           }`}
@@ -258,7 +302,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
           {/* Decorative gradient overlay */}
           <div
             className={`absolute inset-0 rounded-lg opacity-50 ${
-              toolResult.isError
+              isError
                 ? 'bg-gradient-to-br from-red-500/5 to-rose-500/5 dark:from-red-400/5 dark:to-rose-400/5'
                 : 'bg-gradient-to-br from-green-500/5 to-emerald-500/5 dark:from-green-400/5 dark:to-emerald-400/5'
             }`}
@@ -267,7 +311,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
           <div className="relative flex items-center gap-2.5 mb-3">
             <div
               className={`w-6 h-6 rounded-lg flex items-center justify-center shadow-md ${
-                toolResult.isError
+                isError
                   ? 'bg-gradient-to-br from-red-500 to-rose-600 dark:from-red-400 dark:to-rose-500 shadow-red-500/20'
                   : 'bg-gradient-to-br from-green-500 to-emerald-600 dark:from-green-400 dark:to-emerald-500 shadow-green-500/20'
               }`}
@@ -278,7 +322,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                 stroke="currentColor"
                 viewBox="0 0 24 24"
               >
-                {toolResult.isError ? (
+                {isError ? (
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -297,31 +341,26 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
             </div>
             <span
               className={`text-sm font-semibold ${
-                toolResult.isError
-                  ? 'text-red-800 dark:text-red-200'
-                  : 'text-green-800 dark:text-green-200'
+                isError ? 'text-red-800 dark:text-red-200' : 'text-green-800 dark:text-green-200'
               }`}
             >
-              {toolResult.isError ? 'Tool Error' : 'Tool Result'}
+              {isError ? 'Tool Error' : 'Tool Result'}
             </span>
           </div>
 
           <div
             className={`relative text-sm ${
-              toolResult.isError
-                ? 'text-red-900 dark:text-red-100'
-                : 'text-green-900 dark:text-green-100'
+              isError ? 'text-red-900 dark:text-red-100' : 'text-green-900 dark:text-green-100'
             }`}
           >
             {(() => {
-              const content = String(toolResult.content || '');
               // For long content, wrap in collapsible details
               if (content.length > 300) {
                 return (
                   <details open={autoExpandTools}>
                     <summary
                       className={`cursor-pointer hover:opacity-80 mb-2 flex items-center gap-2 ${
-                        toolResult.isError
+                        isError
                           ? 'text-red-700 dark:text-red-300'
                           : 'text-green-700 dark:text-green-300'
                       }`}
@@ -350,7 +389,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
             })()}
 
             {/* Permission suggestion - inside the error card */}
-            {permSuggestion && (
+            {permSuggestionRecord && (
               <div className="mt-4 border-t border-red-200/60 dark:border-red-800/60 pt-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
@@ -358,18 +397,25 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                     onClick={() => {
                       if (!onGrantToolPermission) return;
                       // Use the handlePermissionGrant from hook to properly update state
-                      handlePermissionGrant(onGrantToolPermission as any)(permSuggestion);
+                      const grantPermission = handlePermissionGrant(
+                        onGrantToolPermission as unknown as HandlePermissionGrantArgs[0]
+                      );
+                      grantPermission(
+                        permSuggestionRecord as unknown as PermissionGrantCallbackArgs[0]
+                      );
                     }}
-                    disabled={permSuggestion.isAllowed || permissionGrantState === 'granted'}
+                    disabled={
+                      permSuggestionRecord.isAllowed === true || permissionGrantState === 'granted'
+                    }
                     className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
-                      permSuggestion.isAllowed || permissionGrantState === 'granted'
+                      permSuggestionRecord.isAllowed === true || permissionGrantState === 'granted'
                         ? 'bg-green-100 dark:bg-green-900/30 border-green-300/70 dark:border-green-800/60 text-green-800 dark:text-green-200 cursor-default'
                         : 'bg-white/80 dark:bg-gray-900/40 border-red-300/70 dark:border-red-800/60 text-red-700 dark:text-red-200 hover:bg-white dark:hover:bg-gray-900/70'
                     }`}
                   >
-                    {permSuggestion.isAllowed || permissionGrantState === 'granted'
+                    {permSuggestionRecord.isAllowed === true || permissionGrantState === 'granted'
                       ? 'Permission added'
-                      : `Grant permission for ${permSuggestion.toolName}`}
+                      : `Grant permission for ${String(permSuggestionRecord.toolName ?? '')}`}
                   </button>
                   {onShowSettings && (
                     <button
@@ -384,9 +430,10 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                     </button>
                   )}
                 </div>
-                {permSuggestion.entry && (
+                {typeof permSuggestionRecord.entry === 'string' && permSuggestionRecord.entry && (
                   <div className="mt-2 text-xs text-red-700/90 dark:text-red-200/80">
-                    Adds <span className="font-mono">{permSuggestion.entry}</span> to Allowed Tools.
+                    Adds <span className="font-mono">{permSuggestionRecord.entry}</span> to Allowed
+                    Tools.
                   </div>
                 )}
                 {permissionGrantState === 'error' && (
@@ -394,7 +441,8 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                     Unable to update permissions. Please try again.
                   </div>
                 )}
-                {(permSuggestion.isAllowed || permissionGrantState === 'granted') && (
+                {(permSuggestionRecord.isAllowed === true ||
+                  permissionGrantState === 'granted') && (
                   <div className="mt-2 text-xs text-green-700 dark:text-green-200">
                     Permission saved. Retry the request to use the tool.
                   </div>
@@ -428,10 +476,10 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
       if (toolNameStr === 'Read' || toolNameStr === 'read_file') {
         return renderReadTool(
           { name: toolNameStr, input, output: toolResultObj },
-          createDiff as any,
-          onFileOpen as any,
-          selectedProject as any,
-          t
+          createDiff as unknown as RenderReadToolArgs[1],
+          onFileOpen as unknown as RenderReadToolArgs[2],
+          selectedProject as unknown as RenderReadToolArgs[3],
+          t as unknown as RenderReadToolArgs[4]
         );
       }
       if (toolNameStr === 'TodoWrite') {
@@ -622,25 +670,46 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
           className={`chat-message ${message.type} ${isGrouped ? 'grouped' : ''} ${isSkillContent ? 'px-3 sm:px-0' : 'flex justify-end px-3 sm:px-0'}`}
         >
           <UserMessage
-            message={message as any}
-            onPreviewImage={onPreviewImage as any}
+            message={message as unknown as React.ComponentProps<typeof UserMessage>['message']}
+            onPreviewImage={
+              onPreviewImage as unknown as React.ComponentProps<
+                typeof UserMessage
+              >['onPreviewImage']
+            }
             isGrouped={isGrouped}
-            selectedProject={selectedProject as any}
+            selectedProject={
+              selectedProject as unknown as React.ComponentProps<
+                typeof UserMessage
+              >['selectedProject']
+            }
           />
         </div>
       );
     }
 
     if (message?.isInteractivePrompt) {
-      return <InteractivePrompt message={message as any} />;
+      return (
+        <InteractivePrompt
+          message={message as unknown as React.ComponentProps<typeof InteractivePrompt>['message']}
+        />
+      );
     }
 
     if (message?.isThinking && showThinking) {
-      return <ThinkingMessage message={message as any} provider={provider} />;
+      return (
+        <ThinkingMessage
+          message={message as unknown as React.ComponentProps<typeof ThinkingMessage>['message']}
+          provider={provider}
+        />
+      );
     }
 
     if (message?.isSearch) {
-      return <SearchTool message={message as any} />;
+      return (
+        <SearchTool
+          message={message as unknown as React.ComponentProps<typeof SearchTool>['message']}
+        />
+      );
     }
 
     const isAssistant = message?.type === 'assistant' || message?.role === 'assistant';
@@ -704,7 +773,9 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
 
             {/* Timestamp and copy button - aligned right, copy button shows on hover */}
             <MessageTimestamp
-              message={message as any}
+              message={
+                message as unknown as React.ComponentProps<typeof MessageTimestamp>['message']
+              }
               isGrouped={isGrouped}
               CopyButton={CopyButton}
             />

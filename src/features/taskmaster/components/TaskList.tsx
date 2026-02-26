@@ -16,7 +16,7 @@ import React, { useState, useEffect } from 'react';
 
 import { api } from '../../../utils/api';
 import { cn } from '../../../utils/twUtils';
-import { useTaskMaster } from '../contexts/TaskMasterContext';
+import { useTaskMaster } from '../contexts/useTaskMaster';
 import { useTaskFiltering } from '../hooks/useTaskOperations';
 
 import CreateTaskModal from './CreateTaskModal';

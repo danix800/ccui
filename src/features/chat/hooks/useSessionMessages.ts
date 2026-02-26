@@ -16,13 +16,8 @@ import {
 
 import { useMessageLoader } from './useMessageLoader';
 
-import type { MutableRefObject } from 'react';
-
-interface TokenBudget {
-  inputTokens?: number;
-  outputTokens?: number;
-  totalTokens?: number;
-}
+import type { TokenBudget } from '../types';
+import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 
 interface UseSessionMessagesReturn {
   // State
@@ -60,7 +55,7 @@ interface UseSessionMessagesReturn {
  * @returns Hook object with state and methods
  */
 export function useSessionMessages(
-  setTokenBudget: ((tokenBudget: TokenBudget) => void) | null
+  setTokenBudget: Dispatch<SetStateAction<TokenBudget>>
 ): UseSessionMessagesReturn {
   const [sessionMessages, setSessionMessages] = useState<RawMessage[]>([]);
   const [isLoadingSessionMessages, setIsLoadingSessionMessages] = useState<boolean>(false);

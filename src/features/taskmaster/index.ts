@@ -33,8 +33,10 @@ export {
 export { useNextTaskBanner } from './hooks/useNextTaskBanner';
 
 // Contexts
-export { TaskMasterProvider, useTaskMaster } from './contexts/TaskMasterContext';
-export { TasksSettingsProvider, useTasksSettings } from './contexts/TasksSettingsContext';
+export { TaskMasterProvider } from './contexts/TaskMasterContext';
+export { useTaskMaster } from './contexts/useTaskMaster';
+export { TasksSettingsProvider } from './contexts/TasksSettingsContext';
+export { useTasksSettings } from './contexts/useTasksSettings';
 
 // Services
 export { TaskMasterProjectService } from './services/taskMasterProjectService';

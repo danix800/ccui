@@ -8,7 +8,7 @@ import MobileNav from './components/MobileNav';
 import MobileSidebarOverlay from './components/MobileSidebarOverlay';
 import Sidebar from './components/Sidebar';
 import { VersionUpgradeModal } from './components/VersionUpgradeModal';
-import { useWebSocketContext } from './contexts/WebSocketContext';
+import { useWebSocketContext } from './contexts/useWebSocketContext';
 import { useAppWebSocket } from './features/chat/hooks/useAppWebSocket';
 import { useSessionHandlers } from './features/chat/hooks/useSessionHandlers';
 import { useSessions, useSessionStatusPolling } from './features/chat/hooks/useSessions';

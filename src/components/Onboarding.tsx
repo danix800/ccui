@@ -1,7 +1,7 @@
 import { GitBranch, LogIn } from 'lucide-react';
 import React, { useState } from 'react';
 
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuth';
 import useGitConfig from '../features/git/hooks/useGitConfig';
 import useAuthStatus from '../hooks/useAuthStatus';
 import { authenticatedFetch } from '../utils/api';

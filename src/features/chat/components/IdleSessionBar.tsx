@@ -5,6 +5,7 @@ import ThinkingModeSelector from '../../../components/ThinkingModeSelector';
 import TokenUsagePie from '../../../components/TokenUsagePie';
 
 import type { SessionListItem } from '../../../../shared/models';
+import type { TokenBudget } from '../types';
 
 /** Provider type */
 type Provider = 'claude' | 'cursor' | 'codex';
@@ -16,7 +17,7 @@ interface SlashCommand {
 }
 
 interface IdleSessionBarProps {
-  currentSessionId?: string;
+  currentSessionId?: string | null;
   onEndSession?: () => void;
   onModeSwitch?: () => void;
   onThinkingModeChange?: (mode: string) => void;
@@ -27,7 +28,7 @@ interface IdleSessionBarProps {
   showCommandMenu?: boolean;
   slashCommands?: SlashCommand[];
   thinkingMode?: string;
-  tokenBudget?: { used: number; total: number } | null;
+  tokenBudget?: TokenBudget;
 }
 
 /**

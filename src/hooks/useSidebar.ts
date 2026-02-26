@@ -9,44 +9,45 @@ import type {
   ContextMenuState,
   CopyToastState,
   DeleteMultiSessionsConfirmation,
+  SessionDeleteConfirmation,
 } from '../types/hooks';
 import type { Dispatch, SetStateAction } from 'react';
 
 export interface UseSidebarReturn {
-  expandedProjects: any;
-  setExpandedProjects: any;
-  editingProject: any;
-  setEditingProject: any;
+  expandedProjects: Set<string>;
+  setExpandedProjects: Dispatch<SetStateAction<Set<string>>>;
+  editingProject: string | null;
+  setEditingProject: Dispatch<SetStateAction<string | null>>;
   showNewProject: boolean;
   setShowNewProject: Dispatch<SetStateAction<boolean>>;
-  editingName: any;
-  setEditingName: any;
-  projectSortOrder: any;
-  setProjectSortOrder: any;
-  isRefreshing: any;
+  editingName: string;
+  setEditingName: Dispatch<SetStateAction<string>>;
+  projectSortOrder: 'name' | 'date';
+  setProjectSortOrder: Dispatch<SetStateAction<'name' | 'date'>>;
+  isRefreshing: boolean;
   setIsRefreshing: Dispatch<SetStateAction<boolean>>;
-  editingSession: any;
-  setEditingSession: any;
-  editingSessionName: any;
-  setEditingSessionName: any;
-  generatingSummary: any;
-  setGeneratingSummary: any;
-  searchFilter: any;
-  setSearchFilter: any;
-  deletingProjects: any;
-  setDeletingProjects: any;
-  deleteConfirmation: any;
-  setDeleteConfirmation: any;
-  sessionDeleteConfirmation: any;
-  setSessionDeleteConfirmation: any;
+  editingSession: string | null;
+  setEditingSession: Dispatch<SetStateAction<string | null>>;
+  editingSessionName: string;
+  setEditingSessionName: Dispatch<SetStateAction<string>>;
+  generatingSummary: Record<string, boolean>;
+  setGeneratingSummary: Dispatch<SetStateAction<Record<string, boolean>>>;
+  searchFilter: string;
+  setSearchFilter: Dispatch<SetStateAction<string>>;
+  deletingProjects: Set<string>;
+  setDeletingProjects: Dispatch<SetStateAction<Set<string>>>;
+  deleteConfirmation: DeleteMultiSessionsConfirmation | null;
+  setDeleteConfirmation: Dispatch<SetStateAction<DeleteMultiSessionsConfirmation | null>>;
+  sessionDeleteConfirmation: SessionDeleteConfirmation | null;
+  setSessionDeleteConfirmation: Dispatch<SetStateAction<SessionDeleteConfirmation | null>>;
   deleteAllSessionsConfirmation: DeleteMultiSessionsConfirmation | null;
   setDeleteAllSessionsConfirmation: Dispatch<
     SetStateAction<DeleteMultiSessionsConfirmation | null>
   >;
-  contextMenu: any;
-  setContextMenu: any;
-  copyToast: any;
-  setCopyToast: any;
+  contextMenu: ContextMenuState | null;
+  setContextMenu: Dispatch<SetStateAction<ContextMenuState | null>>;
+  copyToast: CopyToastState | null;
+  setCopyToast: Dispatch<SetStateAction<CopyToastState | null>>;
 }
 
 // ============================================================
@@ -54,19 +55,21 @@ export interface UseSidebarReturn {
 // ============================================================
 
 export const useSidebarState = (): UseSidebarReturn => {
-  const [expandedProjects, setExpandedProjects] = useState<any>(new Set());
-  const [editingProject, setEditingProject] = useState<any>(null);
+  const [expandedProjects, setExpandedProjects] = useState<Set<string>>(() => new Set());
+  const [editingProject, setEditingProject] = useState<string | null>(null);
   const [showNewProject, setShowNewProject] = useState<boolean>(false);
-  const [editingName, setEditingName] = useState<any>('');
-  const [projectSortOrder, setProjectSortOrder] = useState<any>('name');
+  const [editingName, setEditingName] = useState<string>('');
+  const [projectSortOrder, setProjectSortOrder] = useState<'name' | 'date'>('name');
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  const [editingSession, setEditingSession] = useState<any>(null);
-  const [editingSessionName, setEditingSessionName] = useState<any>('');
-  const [generatingSummary, setGeneratingSummary] = useState<any>({});
-  const [searchFilter, setSearchFilter] = useState<any>('');
-  const [deletingProjects, setDeletingProjects] = useState<any>(new Set());
-  const [deleteConfirmation, setDeleteConfirmation] = useState<any>(null);
-  const [sessionDeleteConfirmation, setSessionDeleteConfirmation] = useState<any>(null);
+  const [editingSession, setEditingSession] = useState<string | null>(null);
+  const [editingSessionName, setEditingSessionName] = useState<string>('');
+  const [generatingSummary, setGeneratingSummary] = useState<Record<string, boolean>>({});
+  const [searchFilter, setSearchFilter] = useState<string>('');
+  const [deletingProjects, setDeletingProjects] = useState<Set<string>>(() => new Set());
+  const [deleteConfirmation, setDeleteConfirmation] =
+    useState<DeleteMultiSessionsConfirmation | null>(null);
+  const [sessionDeleteConfirmation, setSessionDeleteConfirmation] =
+    useState<SessionDeleteConfirmation | null>(null);
   const [deleteAllSessionsConfirmation, setDeleteAllSessionsConfirmation] =
     useState<DeleteMultiSessionsConfirmation | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
@@ -78,8 +81,10 @@ export const useSidebarState = (): UseSidebarReturn => {
       try {
         const savedSettings = localStorage.getItem('claude-settings');
         if (savedSettings) {
-          const settings = JSON.parse(savedSettings);
-          setProjectSortOrder(settings.projectSortOrder || 'name');
+          const settings = JSON.parse(savedSettings) as { projectSortOrder?: 'name' | 'date' };
+          const nextSortOrder =
+            typeof settings.projectSortOrder === 'string' ? settings.projectSortOrder : null;
+          setProjectSortOrder(nextSortOrder || 'name');
         }
       } catch (_error) {
         console.error('Error loading sort order:', _error);
@@ -149,33 +154,33 @@ export const useSidebarState = (): UseSidebarReturn => {
 // ============================================================
 
 interface UseSidebarPropsArgs {
-  projects: any[];
-  selectedProject: any;
-  selectedSession: any;
-  handleProjectSelect: any;
-  handleSessionSelect: any;
-  handleNewSession: any;
-  handleSessionDeleteWrapper: any;
-  handleProjectDelete: any;
+  projects: unknown[];
+  selectedProject: unknown;
+  selectedSession: unknown;
+  handleProjectSelect: (project: unknown) => void;
+  handleSessionSelect: (session: unknown, projectName?: string) => void;
+  handleNewSession: () => void;
+  handleSessionDeleteWrapper: (sessionId: string, projectName: string) => Promise<void>;
+  handleProjectDelete: (project: unknown) => void;
   isLoadingProjects: boolean;
   loadingProgress?: number;
   wsLoadingProgress?: number;
-  handleSidebarRefresh: any;
-  setShowSettings: any;
+  handleSidebarRefresh: () => void;
+  setShowSettings: (show: boolean) => void;
   updateAvailable: boolean;
   latestVersion: string;
   currentVersion: string;
-  releaseInfo: any;
-  setShowVersionModal: any;
+  releaseInfo: unknown;
+  setShowVersionModal: (show: boolean) => void;
   isPWA: boolean;
   isMobile: boolean;
-  setSidebarVisible: any;
+  setSidebarVisible: (visible: boolean) => void;
   activeSessions: Set<string>;
-  additionalSessions: Record<string, any[]>;
+  additionalSessions: Record<string, unknown[]>;
   loadingSessions: Record<string, boolean>;
   initialSessionsLoaded: Set<string>;
   currentTime: Date;
-  loadMoreSessions: (project: any) => Promise<void>;
+  loadMoreSessions: (project: unknown) => Promise<void>;
 }
 
 /**

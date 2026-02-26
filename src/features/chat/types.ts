@@ -33,11 +33,14 @@ export type {
 };
 
 // Token budget for AI sessions
-export interface TokenBudget {
+export type TokenBudget = {
+  used?: number;
+  total?: number;
   inputTokens?: number;
   outputTokens?: number;
   totalTokens?: number;
-}
+  [key: string]: unknown;
+} | null;
 
 // WebSocket message from server
 export type WsMessage = WsEvent;

@@ -1,53 +1,85 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 
-import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS } from '../../shared/modelConstants';
+import {
+  CLAUDE_MODELS,
+  CURSOR_MODELS,
+  CODEX_MODELS,
+  type ModelSystem,
+} from '../../shared/modelConstants';
 import { authenticatedFetch } from '../utils/api';
 
 interface UseProviderStateReturn {
-  provider: any;
-  cursorModel: any;
-  claudeModel: any;
-  codexModel: any;
-  setProvider: any;
-  setCursorModel: any;
-  setClaudeModel: any;
-  setCodexModel: any;
+  provider: ModelSystem;
+  cursorModel: string;
+  claudeModel: string;
+  codexModel: string;
+  setProvider: (provider: string) => void;
+  setCursorModel: (model: string) => void;
+  setClaudeModel: (model: string) => void;
+  setCodexModel: (model: string) => void;
+}
+
+type SessionWithProvider = {
+  provider?: unknown;
+};
+
+function isModelSystem(value: unknown): value is ModelSystem {
+  return value === 'claude' || value === 'cursor' || value === 'codex';
+}
+
+function getCursorConfigModelId(value: unknown): string | null {
+  if (!value || typeof value !== 'object') return null;
+
+  const record = value as Record<string, unknown>;
+  if (record.success !== true) return null;
+
+  const config = record.config;
+  if (!config || typeof config !== 'object') return null;
+
+  const model = (config as Record<string, unknown>).model;
+  if (!model || typeof model !== 'object') return null;
+
+  const modelId = (model as Record<string, unknown>).modelId;
+  return typeof modelId === 'string' ? modelId : null;
 }
 
 /**
  * Hook to manage AI provider state and model selection
  * Handles provider switching, model persistence, and Cursor configuration loading
  */
-export function useProviderState(
-  selectedSession: any,
-  setPendingPermissionRequests: (requests: any[]) => void
+export function useProviderState<TPermissionRequest = unknown>(
+  selectedSession: SessionWithProvider | null | undefined,
+  setPendingPermissionRequests: Dispatch<SetStateAction<TPermissionRequest[]>>
 ): UseProviderStateReturn {
-  const [provider, setProvider] = useState<any>(() => {
-    return localStorage.getItem('selected-provider') || 'claude';
+  const [provider, setProvider] = useState<ModelSystem>(() => {
+    const storedProvider = localStorage.getItem('selected-provider');
+    return isModelSystem(storedProvider) ? storedProvider : 'claude';
   });
 
-  const [cursorModel, setCursorModel] = useState<any>(() => {
-    return localStorage.getItem('cursor-model') || CURSOR_MODELS.DEFAULT;
+  const [cursorModel, setCursorModel] = useState<string>(() => {
+    return localStorage.getItem('cursor-model') ?? CURSOR_MODELS.DEFAULT;
   });
 
-  const [claudeModel, setClaudeModel] = useState<any>(() => {
-    return localStorage.getItem('claude-model') || CLAUDE_MODELS.DEFAULT;
+  const [claudeModel, setClaudeModel] = useState<string>(() => {
+    return localStorage.getItem('claude-model') ?? CLAUDE_MODELS.DEFAULT;
   });
 
-  const [codexModel, setCodexModel] = useState<any>(() => {
-    return localStorage.getItem('codex-model') || CODEX_MODELS.DEFAULT;
+  const [codexModel, setCodexModel] = useState<string>(() => {
+    return localStorage.getItem('codex-model') ?? CODEX_MODELS.DEFAULT;
   });
 
   // Track provider transitions so we only clear approvals when provider truly changes.
   // This does not sync with the backend; it just prevents UI prompts from disappearing.
-  const lastProviderRef = useRef<any>(provider);
+  const lastProviderRef = useRef<ModelSystem>(provider);
 
   // When selecting a session from Sidebar, auto-switch provider to match session's origin
   useEffect(() => {
-    if (selectedSession && selectedSession.provider && selectedSession.provider !== provider) {
-      setProvider(selectedSession.provider);
-      localStorage.setItem('selected-provider', selectedSession.provider);
-    }
+    const sessionProvider = selectedSession?.provider;
+    if (!isModelSystem(sessionProvider)) return;
+    if (sessionProvider === provider) return;
+
+    setProvider(sessionProvider);
+    localStorage.setItem('selected-provider', sessionProvider);
   }, [selectedSession, provider]);
 
   // Clear pending permission prompts when switching providers; filter when switching sessions.
@@ -65,37 +97,38 @@ export function useProviderState(
     if (provider === 'cursor') {
       authenticatedFetch('/api/cursor/config')
         .then((res) => res.json())
-        .then((data) => {
-          if (data.success && data.config?.model?.modelId) {
-            // Use the model from config directly
-            const modelId = data.config.model.modelId;
-            if (!localStorage.getItem('cursor-model')) {
-              setCursorModel(modelId);
-            }
-          }
+        .then((data: unknown) => {
+          const modelId = getCursorConfigModelId(data);
+          if (!modelId) return;
+          if (localStorage.getItem('cursor-model')) return;
+
+          // Use the model from config directly
+          setCursorModel(modelId);
         })
         .catch((err) => console.error('Error loading Cursor config:', err));
     }
   }, [provider]);
 
   // Helper function to update provider state
-  const updateProvider = (newProvider: any): void => {
+  const updateProvider = (newProvider: string): void => {
+    if (!isModelSystem(newProvider)) return;
+
     setProvider(newProvider);
     localStorage.setItem('selected-provider', newProvider);
   };
 
   // Helper function to update model states with persistence
-  const updateClaudeModel = (newModel: any): void => {
+  const updateClaudeModel = (newModel: string): void => {
     setClaudeModel(newModel);
     localStorage.setItem('claude-model', newModel);
   };
 
-  const updateCursorModel = (newModel: any): void => {
+  const updateCursorModel = (newModel: string): void => {
     setCursorModel(newModel);
     localStorage.setItem('cursor-model', newModel);
   };
 
-  const updateCodexModel = (newModel: any): void => {
+  const updateCodexModel = (newModel: string): void => {
     setCodexModel(newModel);
     localStorage.setItem('codex-model', newModel);
   };

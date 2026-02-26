@@ -1,16 +1,18 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 
-import { useAuth } from '../../../contexts/AuthContext';
-import { useWebSocketContext } from '../../../contexts/WebSocketContext';
+import { useAuth } from '../../../contexts/useAuth';
+import { useWebSocketContext } from '../../../contexts/useWebSocketContext';
 import { useTaskMasterWebSocket } from '../hooks/useTaskMasterWebSocket';
 import { TaskMasterProjectService } from '../services/taskMasterProjectService';
 import { TaskMasterTaskService } from '../services/taskMasterTaskService';
+
+import { TaskMasterContext } from './useTaskMaster';
 
 import type { Project } from '../../../types/components';
 import type { TaskMasterTask } from '../services/taskMasterTaskService';
 import type { ReactNode } from 'react';
 
-interface TaskMasterContextType {
+export interface TaskMasterContextType {
   // TaskMaster project state
   projects: Project[];
   currentProject: Project | null;
@@ -39,7 +41,7 @@ interface TaskMasterContextType {
   clearError: () => void;
 }
 
-interface ProjectTaskMaster {
+export interface ProjectTaskMaster {
   hasTaskmaster?: boolean;
   isConfigured?: boolean;
   hasMCPServer?: boolean;
@@ -51,13 +53,13 @@ interface ProjectTaskMaster {
   [key: string]: unknown;
 }
 
-interface MCPServerStatus {
+export interface MCPServerStatus {
   hasMCPServer?: boolean;
   isConfigured?: boolean;
   [key: string]: unknown;
 }
 
-interface ErrorState {
+export interface ErrorState {
   message: string;
   context: string;
   timestamp: string;
@@ -66,43 +68,6 @@ interface ErrorState {
 interface TaskMasterContextProps {
   children: ReactNode;
 }
-
-const TaskMasterContext = createContext<TaskMasterContextType>({
-  // TaskMaster project state
-  projects: [],
-  currentProject: null,
-  projectTaskMaster: null,
-
-  // MCP server state
-  mcpServerStatus: null,
-
-  // Tasks state
-  tasks: [],
-  nextTask: null,
-
-  // Loading states
-  isLoading: false,
-  isLoadingTasks: false,
-  isLoadingMCP: false,
-
-  // Error state
-  error: null,
-
-  // Actions
-  refreshProjects: () => {},
-  setCurrentProject: (_project: Project | null) => {},
-  refreshTasks: async () => {},
-  refreshMCPStatus: () => {},
-  clearError: () => {},
-});
-
-export const useTaskMaster = (): TaskMasterContextType => {
-  const context = useContext(TaskMasterContext);
-  if (!context) {
-    throw new Error('useTaskMaster must be used within a TaskMasterProvider');
-  }
-  return context;
-};
 
 export const TaskMasterProvider: React.FC<TaskMasterContextProps> = ({ children }) => {
   // Get WebSocket messages from shared context to avoid duplicate connections

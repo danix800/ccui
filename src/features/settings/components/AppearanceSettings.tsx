@@ -3,7 +3,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 
 import LanguageSelector from '../../../components/LanguageSelector';
-import { useTheme } from '../../../contexts/ThemeContext';
+import { useTheme } from '../../../contexts/useTheme';
 
 import DarkModeToggle from './DarkModeToggle';
 

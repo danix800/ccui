@@ -11,37 +11,46 @@ import CodeEditor from './CodeEditor';
 import FloatingTerminal from './FloatingTerminal';
 import ImageViewer from './ImageViewer';
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object';
+}
+
+function getPath(value: unknown): string | undefined {
+  if (!isRecord(value)) return undefined;
+  return typeof value.path === 'string' ? value.path : undefined;
+}
+
 interface ModalsAndOverlaysProps {
   // Editor state
-  editingFile?: any;
+  editingFile?: unknown | null;
   // Other props
-  selectedProject?: any;
+  selectedProject?: React.ComponentProps<typeof FloatingTerminal>['project'];
   // Task state
-  shouldShowTasksTab?: any;
+  shouldShowTasksTab?: boolean;
   // Terminal state
-  showFloatingTerminal?: any;
-  allImages?: any[];
-  currentProject?: any;
-  editingImage?: any;
-  editorExpanded?: any;
+  showFloatingTerminal?: boolean;
+  allImages?: string[];
+  currentProject?: unknown | null;
+  editingImage?: unknown | null;
+  editorExpanded?: boolean;
   editorWidth?: string;
-  floatingTerminalMode?: any;
-  handleCloseEditor?: any;
-  handleClosePRDEditor?: any;
-  handleImageNavigate?: any;
-  handleMouseDown?: any;
-  handlePRDSave?: any;
-  handleTaskClick?: any;
-  handleTaskDetailClose?: any;
-  handleTaskStatusChange?: any;
-  handleToggleEditorExpand?: any;
+  floatingTerminalMode?: string;
+  handleCloseEditor?: () => void;
+  handleClosePRDEditor?: () => void;
+  handleImageNavigate?: React.ComponentProps<typeof ImageViewer>['onNavigate'];
+  handleMouseDown?: React.MouseEventHandler<HTMLDivElement>;
+  handlePRDSave?: React.ComponentProps<typeof PRDEditor>['onSave'];
+  handleTaskClick?: unknown;
+  handleTaskDetailClose?: React.ComponentProps<typeof TaskDetail>['onClose'];
+  handleTaskStatusChange?: unknown;
+  handleToggleEditorExpand?: React.ComponentProps<typeof CodeEditor>['onToggleExpand'];
   isMobile?: boolean;
-  prdNotification?: any;
+  prdNotification?: string | null;
   resizeRef?: React.RefObject<HTMLDivElement>;
-  selectedPRD?: any;
-  selectedSession?: any;
-  selectedTask?: any;
-  setShowFloatingTerminal?: any;
+  selectedPRD?: { isExisting?: boolean; name?: string; path?: string; content?: string } | null;
+  selectedSession?: React.ComponentProps<typeof FloatingTerminal>['session'];
+  selectedTask?: unknown | null;
+  setShowFloatingTerminal?: (show: boolean) => void;
   showPRDEditor?: boolean;
   showTaskDetail?: boolean;
 }
@@ -83,6 +92,8 @@ const ModalsAndOverlays: React.FC<ModalsAndOverlaysProps> = ({
   selectedSession,
   isMobile,
 }) => {
+  const editingImageFile = editingImage as React.ComponentProps<typeof ImageViewer>['file'];
+
   return (
     <>
       {/* Code Editor Right Sidebar - Desktop only, Mobile uses modal */}
@@ -107,7 +118,7 @@ const ModalsAndOverlays: React.FC<ModalsAndOverlaysProps> = ({
             style={editorExpanded ? {} : { width: `${editorWidth}px` }}
           >
             <CodeEditor
-              file={editingFile}
+              file={editingFile as React.ComponentProps<typeof CodeEditor>['file']}
               onClose={handleCloseEditor}
               projectPath={selectedProject?.path}
               isSidebar={true}
@@ -121,7 +132,7 @@ const ModalsAndOverlays: React.FC<ModalsAndOverlaysProps> = ({
       {/* Code Editor Modal for Mobile */}
       {editingFile && isMobile && (
         <CodeEditor
-          file={editingFile}
+          file={editingFile as React.ComponentProps<typeof CodeEditor>['file']}
           onClose={handleCloseEditor}
           projectPath={selectedProject?.path}
           isSidebar={false}
@@ -131,10 +142,14 @@ const ModalsAndOverlays: React.FC<ModalsAndOverlaysProps> = ({
       {/* Image Viewer Modal */}
       {editingImage && allImages && (
         <ImageViewer
-          file={editingImage}
+          file={editingImageFile}
           onClose={handleCloseEditor}
           onNavigate={handleImageNavigate}
-          currentIndex={allImages.findIndex((img) => img === editingImage.path)}
+          currentIndex={
+            editingImageFile?.path
+              ? allImages.findIndex((img) => img === editingImageFile.path)
+              : -1
+          }
           totalImages={allImages.length}
         />
       )}
@@ -142,19 +157,21 @@ const ModalsAndOverlays: React.FC<ModalsAndOverlaysProps> = ({
       {/* Task Detail Modal */}
       {shouldShowTasksTab && showTaskDetail && selectedTask && (
         <TaskDetail
-          task={selectedTask}
+          task={selectedTask as React.ComponentProps<typeof TaskDetail>['task']}
           isOpen={showTaskDetail}
           onClose={handleTaskDetailClose}
-          onStatusChange={handleTaskStatusChange}
-          onTaskClick={handleTaskClick}
+          onStatusChange={
+            handleTaskStatusChange as React.ComponentProps<typeof TaskDetail>['onStatusChange']
+          }
+          onTaskClick={handleTaskClick as React.ComponentProps<typeof TaskDetail>['onTaskClick']}
         />
       )}
 
       {/* PRD Editor Modal */}
       {showPRDEditor && currentProject && (
         <PRDEditor
-          project={currentProject}
-          projectPath={currentProject?.path}
+          project={currentProject as React.ComponentProps<typeof PRDEditor>['project']}
+          projectPath={getPath(currentProject)}
           onClose={handleClosePRDEditor}
           isNewFile={!selectedPRD?.isExisting}
           file={{
@@ -190,7 +207,7 @@ const ModalsAndOverlays: React.FC<ModalsAndOverlaysProps> = ({
           session={selectedSession}
           isPlainShell={floatingTerminalMode === 'shell'}
           visible={showFloatingTerminal}
-          onClose={() => setShowFloatingTerminal(false)}
+          onClose={() => setShowFloatingTerminal?.(false)}
           title={floatingTerminalMode === 'shell' ? 'Terminal' : 'Claude CLI'}
         />
       )}

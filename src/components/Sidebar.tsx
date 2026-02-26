@@ -2,8 +2,8 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionManagement } from '../features/chat/hooks/useSessionManagement';
-import { useTaskMaster } from '../features/taskmaster/contexts/TaskMasterContext';
-import { useTasksSettings } from '../features/taskmaster/contexts/TasksSettingsContext';
+import { useTaskMaster } from '../features/taskmaster/contexts/useTaskMaster';
+import { useTasksSettings } from '../features/taskmaster/contexts/useTasksSettings';
 import { useDeleteConfirmation } from '../hooks/useDeleteConfirmation';
 import { useContextMenu } from '../hooks/useMenuOperations';
 import { useStarredProjects, useProjectManagement } from '../hooks/useProjects';

@@ -6,7 +6,7 @@ import ClaudeLogo from '../../../components/ClaudeLogo.jsx';
 import CodexLogo from '../../../components/CodexLogo.jsx';
 import CursorLogo from '../../../components/CursorLogo';
 import NextTaskBanner from '../../taskmaster/components/NextTaskBanner';
-import { useTasksSettings } from '../../taskmaster/contexts/TasksSettingsContext';
+import { useTasksSettings } from '../../taskmaster/contexts/useTasksSettings';
 
 import type { SessionListItem } from '../../../../shared/models';
 

@@ -116,7 +116,7 @@ const FloatingTerminal: React.FC<FloatingTerminalProps> = ({
       setBeforeMaximize({ position, size });
       setIsMaximized(true);
     }
-  }, [isMaximized, position, size, beforeMaximize]);
+  }, [isMaximized, position, size, beforeMaximize, setPosition, setSize]);
 
   // 双击标题栏切换最大化
   const handleTitleDoubleClick = useCallback(() => {

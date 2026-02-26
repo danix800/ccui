@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { useTaskMaster } from '../contexts/TaskMasterContext';
+import { useTaskMaster } from '../contexts/useTaskMaster';
 
 import TaskIndicator from './TaskIndicator';
 

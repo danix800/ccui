@@ -7,6 +7,7 @@ import { safeLocalStorage } from '../utils/storageManager';
 
 import type { Message as UiMessage, Project } from '../types/components';
 import type { CommandResult as BuiltInCommandResult } from '../utils/builtInCommands';
+import type { TokenBudget } from '@/features/chat/types';
 import type { Dispatch, SetStateAction, MutableRefObject, RefObject } from 'react';
 
 interface Command {
@@ -33,7 +34,7 @@ interface CommandContext {
   sessionId: string | null;
   provider: string;
   model: string;
-  tokenUsage: any;
+  tokenUsage: TokenBudget;
 }
 
 interface UseCommandHandlingReturn {
@@ -63,7 +64,7 @@ export function useCommandHandling(
   provider: string,
   cursorModel: string,
   claudeModel: string,
-  tokenBudget: any,
+  tokenBudget: TokenBudget,
   input: string,
   setInput: Dispatch<SetStateAction<string>>,
   setChatMessages: Dispatch<SetStateAction<Message[]>>,
@@ -102,8 +103,8 @@ export function useCommandHandling(
 
         // Combine built-in and custom commands
         const allCommands = [
-          ...(data.builtIn || []).map((cmd: any) => ({ ...cmd, type: 'built-in' })),
-          ...(data.custom || []).map((cmd: any) => ({ ...cmd, type: 'custom' })),
+          ...(data.builtIn || []).map((cmd: Command) => ({ ...cmd, type: 'built-in' })),
+          ...(data.custom || []).map((cmd: Command) => ({ ...cmd, type: 'custom' })),
         ];
 
         setSlashCommands(allCommands);
@@ -115,7 +116,7 @@ export function useCommandHandling(
           try {
             const parsedHistory = JSON.parse(history);
             // Sort commands by usage frequency
-            const sortedCommands = allCommands.sort((a: any, b: any) => {
+            const sortedCommands = allCommands.sort((a: Command, b: Command) => {
               const aCount = parsedHistory[a.name] || 0;
               const bCount = parsedHistory[b.name] || 0;
               return bCount - aCount;
@@ -174,7 +175,7 @@ export function useCommandHandling(
         data: result.data,
       };
       handleBuiltInCommand(builtInResult, {
-        setChatMessages: setChatMessages as any,
+        setChatMessages: setChatMessages,
         setSessionMessages: setSessionMessages as any,
         onFileOpen,
         onShowSettings,
