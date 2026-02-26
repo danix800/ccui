@@ -162,6 +162,7 @@ export function useURLManagement({
     }
   }, [
     sessionId,
+    searchParams,
     projects,
     selectedProject,
     selectedSession,
