@@ -75,8 +75,14 @@ const useGitConfig = (): UseGitConfigReturn => {
       }
 
       return true;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      const hasMessage = (value: unknown): value is { message: string } =>
+        typeof value === 'object' &&
+        value !== null &&
+        'message' in value &&
+        typeof (value as { message?: unknown }).message === 'string';
+
+      setError(hasMessage(err) ? err.message : 'Failed to save git configuration');
       return false;
     } finally {
       setIsSubmitting(false);

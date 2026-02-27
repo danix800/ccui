@@ -2,8 +2,14 @@ import React from 'react';
 
 import type { Message } from '../../../types/components';
 
+type CopyButtonComponent = React.ComponentType<{
+  text?: unknown;
+  variant?: 'default' | 'message' | 'user';
+  className?: string;
+}>;
+
 interface MessageTimestampProps {
-  CopyButton?: any;
+  CopyButton?: CopyButtonComponent;
   isGrouped?: boolean;
   message?: Message;
 }

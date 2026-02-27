@@ -11,33 +11,35 @@ interface ClaudeSettings {
   lastUpdated?: string;
 }
 
-interface PermissionSuggestion {
-  entry: string;
-  [key: string]: any;
-}
+type PermissionSuggestion = { entry: string } & Record<string, unknown>;
 
-interface Message {
-  toolId?: string;
-  [key: string]: any;
-}
+type Message = { toolId?: string } & Record<string, unknown>;
+
+type PendingPermissionRequest = { sessionId?: string; requestId: string };
+
+type ClaudeStatus = {
+  text: string;
+  tokens: number;
+  can_interrupt: boolean;
+} | null;
 
 interface PermissionHandlingProps {
   selectedSession?: { id: string } | null;
   currentSessionId?: string | null;
-  pendingPermissionRequests: Array<{ sessionId?: string; requestId: string }>;
+  pendingPermissionRequests: PendingPermissionRequest[];
   isLoading: boolean;
   provider: string;
-  sendMessage: (message: any) => void;
+  sendMessage: (message: unknown) => void;
   setPermissionMode: (mode: string) => void;
-  setPendingPermissionRequests: (fn: (prev: any[]) => any[]) => void;
+  setPendingPermissionRequests: React.Dispatch<React.SetStateAction<PendingPermissionRequest[]>>;
   setIsLoading: (loading: boolean) => void;
   setCanAbortSession: (canAbort: boolean) => void;
-  setClaudeStatus: (status: any) => void;
+  setClaudeStatus: (status: ClaudeStatus) => void;
 }
 
 interface PermissionDecision {
   allow?: boolean;
-  updatedInput?: any;
+  updatedInput?: unknown;
   message?: string;
   rememberEntry?: string | null;
 }

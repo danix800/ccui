@@ -7,6 +7,8 @@ import remarkMath from 'remark-math';
 import { markdownComponents } from '../../../utils/markdownComponents.jsx';
 import { formatUsageLimitText } from '../../../utils/messageUtils';
 
+import type { Components } from 'react-markdown';
+
 interface Message {
   content: string;
   type: string;
@@ -69,7 +71,7 @@ export function useMessageContentRenderer(
         <ReactMarkdown
           remarkPlugins={[remarkGfm, remarkMath]}
           rehypePlugins={[rehypeKatex]}
-          components={markdownComponents as any}
+          components={markdownComponents as unknown as Components}
         >
           {content}
         </ReactMarkdown>

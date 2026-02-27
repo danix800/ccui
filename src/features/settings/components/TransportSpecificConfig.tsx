@@ -2,10 +2,18 @@ import { useTranslation } from 'react-i18next';
 
 import { Input } from '../../../components/ui/input';
 
+type TransportSpecificConfigData = {
+  command?: string;
+  args?: string[];
+  url?: string;
+  headers?: Record<string, string>;
+  env?: Record<string, string>;
+};
+
 interface TransportSpecificConfigProps {
-  config?: any;
+  config?: TransportSpecificConfigData;
   importMode?: string;
-  onConfigChange?: (key: string, value: any) => void;
+  onConfigChange?: (key: string, value: unknown) => void;
   transportType?: string;
 }
 
@@ -17,7 +25,7 @@ const TransportSpecificConfig: React.FC<TransportSpecificConfigProps> = ({
 }) => {
   const { t } = useTranslation('settings');
 
-  const updateConfig = (key: string, value: any) => {
+  const updateConfig = (key: string, value: unknown) => {
     onConfigChange?.(key, value);
   };
 
@@ -34,7 +42,7 @@ const TransportSpecificConfig: React.FC<TransportSpecificConfigProps> = ({
               {t('mcpForm.fields.command')} *
             </label>
             <Input
-              value={config.command || ''}
+              value={config!.command || ''}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                 updateConfig('command', e.target.value)
               }
@@ -48,7 +56,7 @@ const TransportSpecificConfig: React.FC<TransportSpecificConfigProps> = ({
               {t('mcpForm.fields.arguments')}
             </label>
             <textarea
-              value={Array.isArray(config.args) ? config.args.join('\n') : ''}
+              value={Array.isArray(config!.args) ? config!.args.join('\n') : ''}
               onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
                 updateConfig(
                   'args',
@@ -71,7 +79,7 @@ const TransportSpecificConfig: React.FC<TransportSpecificConfigProps> = ({
               {t('mcpForm.fields.url')} *
             </label>
             <Input
-              value={config.url || ''}
+              value={config!.url || ''}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                 updateConfig('url', e.target.value)
               }
@@ -86,7 +94,7 @@ const TransportSpecificConfig: React.FC<TransportSpecificConfigProps> = ({
               {t('mcpForm.fields.headers')}
             </label>
             <textarea
-              value={Object.entries(config.headers || {})
+              value={Object.entries(config!.headers || {})
                 .map(([k, v]) => `${k}=${v}`)
                 .join('\n')}
               onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -113,7 +121,7 @@ const TransportSpecificConfig: React.FC<TransportSpecificConfigProps> = ({
           {t('mcpForm.fields.envVars')}
         </label>
         <textarea
-          value={Object.entries(config.env || {})
+          value={Object.entries(config!.env || {})
             .map(([k, v]) => `${k}=${v}`)
             .join('\n')}
           onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => {

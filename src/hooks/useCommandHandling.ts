@@ -14,7 +14,7 @@ interface Command {
   name: string;
   description?: string;
   path?: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 type Message = Pick<UiMessage, 'role' | 'content'> & { timestamp: number };
@@ -24,8 +24,8 @@ interface CommandResult {
   content?: string;
   hasBashCommands?: boolean;
   action?: string;
-  data?: any;
-  [key: string]: any;
+  data?: unknown;
+  [key: string]: unknown;
 }
 
 interface CommandContext {
@@ -176,7 +176,7 @@ export function useCommandHandling(
       };
       handleBuiltInCommand(builtInResult, {
         setChatMessages: setChatMessages,
-        setSessionMessages: setSessionMessages as any,
+        setSessionMessages: setSessionMessages as unknown as Dispatch<SetStateAction<unknown[]>>,
         onFileOpen,
         onShowSettings,
       });

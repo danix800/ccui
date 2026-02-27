@@ -5,18 +5,18 @@
 /**
  * Validation result interface
  */
-export interface ValidationResult {
+export interface ValidationResult<TData = unknown> {
   isValid: boolean;
   error: string | null;
-  data: any;
+  data: TData;
 }
 
 /**
  * Validator function type
  */
 export type ValidatorFunction = (
-  data: any
-) => ValidationResult | { isValid: boolean; error?: string };
+  data: unknown
+) => ValidationResult<unknown> | { isValid: boolean; error?: string };
 
 /**
  * MCP configuration interface
@@ -25,7 +25,7 @@ export interface MCPConfig {
   type: 'stdio' | 'http' | 'sse';
   command?: string;
   url?: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 /**
@@ -43,7 +43,10 @@ export type MCPValidators = {
  * @param fallback - Fallback value if parsing fails
  * @returns Parsed object or fallback value
  */
-export function safeJsonParse<T = any>(jsonString: string, fallback: T | null = null): T | null {
+export function safeJsonParse<T = unknown>(
+  jsonString: string,
+  fallback: T | null = null
+): T | null {
   try {
     if (!jsonString || typeof jsonString !== 'string') {
       return fallback;
@@ -60,7 +63,7 @@ export function safeJsonParse<T = any>(jsonString: string, fallback: T | null = 
  * @param jsonString - String to validate
  * @returns Validation result with isValid and error
  */
-export function validateJson(jsonString: string): ValidationResult {
+export function validateJson(jsonString: string): ValidationResult<unknown | null> {
   try {
     if (!jsonString || !jsonString.trim()) {
       return { isValid: true, error: null, data: null }; // Empty is valid
@@ -79,8 +82,8 @@ export function validateJson(jsonString: string): ValidationResult {
  */
 export function createJsonValidator(
   validators: ValidatorFunction[] = []
-): (jsonString: string) => ValidationResult {
-  return function (jsonString: string): ValidationResult {
+): (jsonString: string) => ValidationResult<unknown | null> {
+  return function (jsonString: string): ValidationResult<unknown | null> {
     // First check if it's valid JSON
     const jsonValidation = validateJson(jsonString);
     if (!jsonValidation.isValid) {
@@ -116,23 +119,36 @@ export function createJsonValidator(
  * Common MCP config validators
  */
 export const mcpValidators: MCPValidators = {
-  requiresType: (data: any) => {
-    if (!data.type) {
+  requiresType: (data: unknown) => {
+    if (!data || typeof data !== 'object') {
+      return { isValid: false, error: 'Missing required field: type' };
+    }
+    const record = data as Record<string, unknown>;
+    if (typeof record.type !== 'string' || record.type.length === 0) {
       return { isValid: false, error: 'Missing required field: type' };
     }
     return { isValid: true };
   },
 
-  stdioRequiresCommand: (data: any) => {
-    if (data.type === 'stdio' && !data.command) {
+  stdioRequiresCommand: (data: unknown) => {
+    if (!data || typeof data !== 'object') {
+      return { isValid: true };
+    }
+    const record = data as Record<string, unknown>;
+    if (record.type === 'stdio' && typeof record.command !== 'string') {
       return { isValid: false, error: 'STDIO transport requires command field' };
     }
     return { isValid: true };
   },
 
-  httpRequiresUrl: (data: any) => {
-    if ((data.type === 'http' || data.type === 'sse') && !data.url) {
-      return { isValid: false, error: `${data.type.toUpperCase()} transport requires url field` };
+  httpRequiresUrl: (data: unknown) => {
+    if (!data || typeof data !== 'object') {
+      return { isValid: true };
+    }
+    const record = data as Record<string, unknown>;
+    if ((record.type === 'http' || record.type === 'sse') && typeof record.url !== 'string') {
+      const typeUpper = String(record.type).toUpperCase();
+      return { isValid: false, error: `${typeUpper} transport requires url field` };
     }
     return { isValid: true };
   },

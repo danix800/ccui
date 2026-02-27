@@ -6,13 +6,28 @@ import { Input } from '../../../components/ui/input';
 
 import type { MCPServerSettings } from '../../../../shared/models';
 
+type McpServerConfig = {
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
+  url?: string;
+  headers?: Record<string, string>;
+  timeout?: number;
+};
+
+type CodexMcpFormState = {
+  name: string;
+  type: string;
+  config: McpServerConfig;
+};
+
 interface CodexMcpServerFormModalProps {
-  codexMcpFormData?: any;
+  codexMcpFormData: CodexMcpFormState;
   codexMcpLoading?: boolean;
   editingCodexMcpServer?: MCPServerSettings | null;
   handleCodexMcpSubmit?: (e: React.FormEvent) => void;
   resetCodexMcpForm?: () => void;
-  setCodexMcpFormData?: React.Dispatch<React.SetStateAction<any>>;
+  setCodexMcpFormData?: React.Dispatch<React.SetStateAction<CodexMcpFormState>>;
   showCodexMcpForm?: boolean;
 }
 
@@ -49,7 +64,7 @@ const CodexMcpServerFormModal: React.FC<CodexMcpServerFormModalProps> = ({
             <Input
               value={codexMcpFormData.name}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                setCodexMcpFormData?.((prev: any) => ({ ...prev, name: e.target.value }))
+                setCodexMcpFormData?.((prev) => ({ ...prev, name: e.target.value }))
               }
               placeholder={t('mcpForm.placeholders.serverName')}
               required
@@ -63,7 +78,7 @@ const CodexMcpServerFormModal: React.FC<CodexMcpServerFormModalProps> = ({
             <Input
               value={codexMcpFormData.config?.command || ''}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                setCodexMcpFormData?.((prev: any) => ({
+                setCodexMcpFormData?.((prev) => ({
                   ...prev,
                   config: { ...prev.config, command: e.target.value },
                 }))
@@ -80,7 +95,7 @@ const CodexMcpServerFormModal: React.FC<CodexMcpServerFormModalProps> = ({
             <textarea
               value={(codexMcpFormData.config?.args || []).join('\n')}
               onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
-                setCodexMcpFormData?.((prev: any) => ({
+                setCodexMcpFormData?.((prev) => ({
                   ...prev,
                   config: {
                     ...prev.config,
@@ -110,7 +125,7 @@ const CodexMcpServerFormModal: React.FC<CodexMcpServerFormModalProps> = ({
                     env[key.trim()] = valueParts.join('=').trim();
                   }
                 });
-                setCodexMcpFormData?.((prev: any) => ({
+                setCodexMcpFormData?.((prev) => ({
                   ...prev,
                   config: { ...prev.config, env },
                 }));

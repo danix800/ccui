@@ -7,13 +7,20 @@ import PanelHeader from './PanelHeader';
 
 import type { Project, Session } from '../../types/components';
 import type { WebSocketMessage } from '../../utils/websocket';
+import type { DiffInfo } from '@/hooks/useCodeEditor';
+
+type PanelData = {
+  id: string;
+  project: Project | null;
+  session: Session | null;
+};
 
 interface SessionPanelProps {
-  panel: any; // Panel state object
+  panel: PanelData; // Panel state object
   panelIndex: number;
   projects: Project[];
   ws: WebSocket | null;
-  sendMessage: (message: any) => void;
+  sendMessage: (message: unknown) => void;
   messages: WebSocketMessage[];
 
   // Panel management callbacks
@@ -22,7 +29,10 @@ interface SessionPanelProps {
   onNewSession: (panelId: string) => void;
 
   // Session Protection Props - properly typed
-  onSessionActive: (sessionId: string, context?: { projectName?: string; session?: any }) => void;
+  onSessionActive: (
+    sessionId: string,
+    context?: { projectName?: string; session?: Session }
+  ) => void;
   onSessionInactive: (sessionId: string) => void;
   onSessionProcessing: (sessionId: string) => void;
   onSessionNotProcessing: (sessionId: string) => void;
@@ -31,7 +41,7 @@ interface SessionPanelProps {
 
   // Navigation and file handling
   onNavigateToSession: (projectId: string, sessionId: string) => void;
-  onFileOpen: (filePath: string, diffInfo?: any, imageList?: any) => void;
+  onFileOpen: (filePath: string, diffInfo?: DiffInfo | null, imageList?: string[]) => void;
   onShowSettings: () => void;
 
   // Chat settings

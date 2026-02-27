@@ -21,7 +21,7 @@ import type { LegacyRef } from 'react';
 
 interface PRDEditorProps {
   // Add project object
-  initialContent?: any;
+  initialContent?: string;
   file: PRDFile;
   isNewFile?: boolean;
   onClose?: () => void;

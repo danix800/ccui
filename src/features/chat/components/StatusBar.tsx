@@ -37,7 +37,7 @@ interface ClaudeStatusType {
 }
 
 interface StatusBarProps {
-  chatMessages: any[];
+  chatMessages: unknown[];
   claudeStatus: ClaudeStatusType | null;
   currentSessionId: string | null;
   handleModeSwitch: () => void;

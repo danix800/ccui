@@ -83,9 +83,12 @@ export function handleWsEvent(event: WsEvent, deps: MessageHandlerDeps): void {
       handleSystemProgress(event, deps);
       break;
 
-    default:
+    default: {
       // TypeScript exhaustiveness check - this should never happen
-      console.warn('[CONTRACT] Unknown WsEvent type:', (event as any).type);
+      const _exhaustive: never = event;
+      console.warn('[CONTRACT] Unknown WsEvent:', _exhaustive);
+      break;
+    }
   }
 }
 
@@ -145,8 +148,8 @@ function handleChatMessage(
     const updated = [...prev];
 
     // De-dupe user echoes using clientMessageId when available.
-    if (event.role === 'user' && typeof (event as any).clientMessageId === 'string') {
-      const clientMessageId = (event as any).clientMessageId as string;
+    if (event.role === 'user' && typeof event.clientMessageId === 'string') {
+      const clientMessageId = event.clientMessageId;
       if (updated.some((msg) => msg.type === 'user' && msg.clientMessageId === clientMessageId)) {
         return updated;
       }
@@ -186,8 +189,8 @@ function handleChatMessage(
       timestamp: new Date(),
       isStreaming: false,
       clientMessageId:
-        event.role === 'user' && typeof (event as any).clientMessageId === 'string'
-          ? ((event as any).clientMessageId as string)
+        event.role === 'user' && typeof event.clientMessageId === 'string'
+          ? event.clientMessageId
           : undefined,
     });
 
@@ -386,7 +389,7 @@ function handleSessionCreated(
 
     // Attach the real session ID to any pending permission requests so they
     // do not disappear during the "new-session -> real-session" transition.
-    setPendingPermissionRequests((prev: any[]) =>
+    setPendingPermissionRequests((prev) =>
       prev.map((req) => (req.sessionId ? req : { ...req, sessionId: event.sessionId }))
     );
 
@@ -403,7 +406,7 @@ function handlePermissionRequest(
 ): void {
   const { setPendingPermissionRequests } = deps;
 
-  setPendingPermissionRequests((prev: any[]) => {
+  setPendingPermissionRequests((prev) => {
     const existing = prev.some((req) => req.requestId === event.requestId);
     if (existing) {
       return prev.map((req) =>
@@ -437,9 +440,7 @@ function handlePermissionCancelled(
   deps: MessageHandlerDeps
 ): void {
   const { setPendingPermissionRequests } = deps;
-  setPendingPermissionRequests((prev: any[]) =>
-    prev.filter((req) => req.requestId !== event.requestId)
-  );
+  setPendingPermissionRequests((prev) => prev.filter((req) => req.requestId !== event.requestId));
 }
 
 function handlePermissionTimeoutFallback(
@@ -447,7 +448,7 @@ function handlePermissionTimeoutFallback(
   deps: MessageHandlerDeps
 ): void {
   const { setPendingPermissionRequests } = deps;
-  setPendingPermissionRequests((prev: any[]) =>
+  setPendingPermissionRequests((prev) =>
     prev.filter((req) => req.requestId !== event.originalRequestId)
   );
 }

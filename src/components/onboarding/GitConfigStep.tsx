@@ -2,11 +2,11 @@ import { GitBranch, User, Mail } from 'lucide-react';
 import React from 'react';
 
 interface GitConfigStepProps {
-  gitEmail?: any;
-  gitName?: any;
+  gitEmail: string;
+  gitName: string;
   isSubmitting?: boolean;
-  setGitEmail?: any;
-  setGitName?: any;
+  setGitEmail: (value: string) => void;
+  setGitName: (value: string) => void;
 }
 
 const GitConfigStep: React.FC<GitConfigStepProps> = ({

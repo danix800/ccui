@@ -2,7 +2,7 @@ import { X, Sparkles } from 'lucide-react';
 import React from 'react';
 
 interface GenerateTasksModalProps {
-  fileName?: any;
+  fileName: string;
   onClose?: () => void;
   show?: boolean;
 }
@@ -13,6 +13,8 @@ const GenerateTasksModal: React.FC<GenerateTasksModalProps> = ({
   fileName,
 }: GenerateTasksModalProps) => {
   if (!show) return null;
+
+  const normalizedFileName = fileName ?? '';
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
@@ -60,9 +62,9 @@ const GenerateTasksModal: React.FC<GenerateTasksModalProps> = ({
                   <p className="text-xs text-gray-900 dark:text-white font-mono">
                     "I've just initialized a new project with Claude Task Master. I have a PRD at
                     .taskmaster/docs/
-                    {fileName.endsWith('.txt') || fileName.endsWith('.md')
-                      ? fileName
-                      : `${fileName}.txt`}
+                    {normalizedFileName.endsWith('.txt') || normalizedFileName.endsWith('.md')
+                      ? normalizedFileName
+                      : `${normalizedFileName}.txt`}
                     . Can you help me parse it and set up the initial tasks?"
                   </p>
                 </div>

@@ -108,9 +108,10 @@ export const useSessionManagement = ({
 
       if (response.ok) {
         // Refresh projects to get updated session data
-        if ((window as any).refreshProjects) {
-          (window as any).refreshProjects();
-        }
+        const windowWithRefreshProjects = window as Window & {
+          refreshProjects?: () => void;
+        };
+        windowWithRefreshProjects.refreshProjects?.();
       } else {
         console.error('Failed to update session summary');
       }

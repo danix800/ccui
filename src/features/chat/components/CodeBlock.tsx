@@ -6,8 +6,8 @@ import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 interface CodeBlockProps {
   children: React.ReactNode;
   className?: string;
-  inline?: any;
-  node?: any;
+  inline?: boolean;
+  node?: unknown;
 }
 
 /**
@@ -30,7 +30,12 @@ const CodeBlock: React.FC<CodeBlockProps> = ({
   const [copied, setCopied] = React.useState(false);
   const raw = Array.isArray(children) ? children.join('') : String(children ?? '');
   const looksMultiline = /[\r\n]/.test(raw);
-  const inlineDetected = inline || (node && node.type === 'inlineCode');
+  const isInlineCodeNode = (value: unknown): value is { type: string } =>
+    typeof value === 'object' &&
+    value !== null &&
+    'type' in value &&
+    typeof (value as { type?: unknown }).type === 'string';
+  const inlineDetected = inline || (isInlineCodeNode(node) && node.type === 'inlineCode');
   const shouldInline = inlineDetected || !looksMultiline; // fallback to inline if single-line
 
   // Inline code rendering

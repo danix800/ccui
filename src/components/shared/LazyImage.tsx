@@ -5,11 +5,11 @@ import { authenticatedFetch } from '../../utils/api';
 import type { PreviewImageArg } from '@/features/chat/components/UserMessage';
 
 interface LazyImageProps {
-  alt?: any;
+  alt?: string;
   className?: string;
-  imagePath?: any;
+  imagePath: string;
   onPreviewImage?: (img?: PreviewImageArg) => void;
-  projectName?: any;
+  projectName?: string;
 }
 
 /**
@@ -36,6 +36,8 @@ const LazyImage: React.FC<LazyImageProps> = ({
   React.useEffect(() => {
     let isMounted = true;
     const loadImage = async () => {
+      if (!imagePath || !projectName) return;
+
       try {
         setLoading(true);
         setError(null);

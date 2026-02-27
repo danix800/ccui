@@ -6,10 +6,18 @@ import CursorLogo from '../CursorLogo';
 
 import AgentCard from './AgentCard';
 
+import type { LucideIcon } from 'lucide-react';
+
+interface AgentAuthStatusInput {
+  authenticated?: boolean;
+  loading?: boolean;
+  email?: string | null;
+}
+
 interface ConnectAgentsStepProps {
-  claudeAuthStatus?: any;
-  codexAuthStatus?: any;
-  cursorAuthStatus?: any;
+  claudeAuthStatus?: AgentAuthStatusInput;
+  codexAuthStatus?: AgentAuthStatusInput;
+  cursorAuthStatus?: AgentAuthStatusInput;
   onClaudeLogin?: () => void;
   onCodexLogin?: () => void;
   onCursorLogin?: () => void;
@@ -23,6 +31,15 @@ const ConnectAgentsStep: React.FC<ConnectAgentsStepProps> = ({
   onCursorLogin,
   onCodexLogin,
 }) => {
+  const normalizeAuthStatus = (status?: AgentAuthStatusInput) => {
+    if (!status) return undefined;
+    return { ...status, email: status.email ?? undefined };
+  };
+
+  const normalizedClaudeAuthStatus = normalizeAuthStatus(claudeAuthStatus);
+  const normalizedCursorAuthStatus = normalizeAuthStatus(cursorAuthStatus);
+  const normalizedCodexAuthStatus = normalizeAuthStatus(codexAuthStatus);
+
   return (
     <div className="space-y-6">
       <div className="text-center mb-6">
@@ -37,8 +54,8 @@ const ConnectAgentsStep: React.FC<ConnectAgentsStepProps> = ({
         {/* Claude */}
         <AgentCard
           name="Claude Code"
-          logo={ClaudeLogo as any}
-          authStatus={claudeAuthStatus}
+          logo={ClaudeLogo as unknown as LucideIcon}
+          authStatus={normalizedClaudeAuthStatus}
           onLogin={onClaudeLogin}
           bgColor="bg-blue-50 dark:bg-blue-900/20"
           borderColor="border-blue-200 dark:border-blue-800"
@@ -49,8 +66,8 @@ const ConnectAgentsStep: React.FC<ConnectAgentsStepProps> = ({
         {/* Cursor */}
         <AgentCard
           name="Cursor"
-          logo={CursorLogo as any}
-          authStatus={cursorAuthStatus}
+          logo={CursorLogo as unknown as LucideIcon}
+          authStatus={normalizedCursorAuthStatus}
           onLogin={onCursorLogin}
           bgColor="bg-purple-50 dark:bg-purple-900/20"
           borderColor="border-purple-200 dark:border-purple-800"
@@ -61,8 +78,8 @@ const ConnectAgentsStep: React.FC<ConnectAgentsStepProps> = ({
         {/* Codex */}
         <AgentCard
           name="OpenAI Codex"
-          logo={CodexLogo as any}
-          authStatus={codexAuthStatus}
+          logo={CodexLogo as unknown as LucideIcon}
+          authStatus={normalizedCodexAuthStatus}
           onLogin={onCodexLogin}
           bgColor="bg-gray-100 dark:bg-gray-800/50"
           borderColor="border-gray-300 dark:border-gray-600"

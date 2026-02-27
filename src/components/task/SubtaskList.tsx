@@ -3,8 +3,10 @@ import React from 'react';
 
 import { cn } from '../../utils/twUtils';
 
+import type { TaskMasterTask } from '@/features/taskmaster/types';
+
 interface SubtaskListProps {
-  subtasks?: any[];
+  subtasks?: TaskMasterTask[];
 }
 
 const SubtaskList: React.FC<SubtaskListProps> = ({ subtasks }: SubtaskListProps) => {

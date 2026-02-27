@@ -18,7 +18,7 @@ const Tooltip: React.FC<TooltipProps> = ({
   delay = 500,
 }: TooltipProps) => {
   const [isVisible, setIsVisible] = useState<boolean>(false);
-  const [timeoutId, setTimeoutId] = useState<any | null>(null);
+  const [timeoutId, setTimeoutId] = useState<ReturnType<typeof setTimeout> | null>(null);
 
   const handleMouseEnter = (): void => {
     const id = setTimeout(() => {

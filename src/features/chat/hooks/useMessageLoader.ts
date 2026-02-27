@@ -26,7 +26,7 @@ interface TokenUsage {
   inputTokens?: number;
   outputTokens?: number;
   totalTokens?: number;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 interface PaginationState {

@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next';
 
 import { Button } from '../../../components/ui/button';
 
+import type { CreateApiKeyResult } from './CredentialsSettings';
+
 interface NewApiKeyAlertProps {
   copiedKey?: string | number | null;
-  newlyCreatedKey?: any | null;
+  newlyCreatedKey?: CreateApiKeyResult | null;
   onCopy?: (text: string, id: string) => void;
   onDismiss?: () => void;
 }

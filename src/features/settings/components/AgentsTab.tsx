@@ -39,8 +39,8 @@ interface AgentsTabProps {
   handleMcpDelete?: (serverId: string | number, scope: string) => void;
   handleMcpTest?: (serverId: string | number, scope: string) => void;
   handleMcpToolsDiscovery?: (serverId: string | number, scope: string) => void;
-  mcpServerTools?: Record<string, any[]>;
-  mcpTestResults?: Record<string, any>;
+  mcpServerTools?: Record<string, unknown>;
+  mcpTestResults?: Record<string, unknown>;
   mcpToolsLoading?: Record<string, boolean>;
   newAllowedTool?: string;
   newCursorCommand?: string;

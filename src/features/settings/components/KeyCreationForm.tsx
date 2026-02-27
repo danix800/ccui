@@ -4,8 +4,17 @@ import React, { useState } from 'react';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 
+type KeyCreationFormConfig = {
+  requiresValue: boolean;
+  namePlaceholder: string;
+  valuePlaceholder: string;
+  loadingText: string;
+  submitText: string;
+  cancelText: string;
+};
+
 interface KeyCreationFormProps {
-  config?: any;
+  config?: unknown;
   loading?: boolean;
   onCancel?: () => void;
   onSubmit?: (formData: { name: string; value: string }) => void;
@@ -20,6 +29,7 @@ export const KeyCreationForm: React.FC<KeyCreationFormProps> = ({
   config,
   loading = false,
 }) => {
+  const configData = config as KeyCreationFormConfig;
   const [formData, setFormData] = useState({
     name: '',
     value: '',
@@ -28,7 +38,7 @@ export const KeyCreationForm: React.FC<KeyCreationFormProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name.trim() || (config.requiresValue && !formData.value.trim())) {
+    if (!formData.name.trim() || (configData.requiresValue && !formData.value.trim())) {
       return;
     }
     onSubmit?.(formData);
@@ -44,7 +54,7 @@ export const KeyCreationForm: React.FC<KeyCreationFormProps> = ({
     <div className="mb-4 p-4 border rounded-lg bg-card">
       <form onSubmit={handleSubmit}>
         <Input
-          placeholder={config.namePlaceholder}
+          placeholder={configData.namePlaceholder}
           value={formData.name}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
             setFormData((prev) => ({ ...prev, name: e.target.value }))
@@ -53,11 +63,11 @@ export const KeyCreationForm: React.FC<KeyCreationFormProps> = ({
           disabled={loading}
         />
 
-        {config.requiresValue && (
+        {configData.requiresValue && (
           <div className="relative">
             <Input
               type={showValue ? 'text' : 'password'}
-              placeholder={config.valuePlaceholder}
+              placeholder={configData.valuePlaceholder}
               value={formData.value}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                 setFormData((prev) => ({ ...prev, value: e.target.value }))
@@ -78,10 +88,10 @@ export const KeyCreationForm: React.FC<KeyCreationFormProps> = ({
 
         <div className="flex gap-2">
           <Button type="submit" disabled={loading}>
-            {loading ? config.loadingText : config.submitText}
+            {loading ? configData.loadingText : configData.submitText}
           </Button>
           <Button type="button" variant="outline" onClick={handleCancel} disabled={loading}>
-            {config.cancelText}
+            {configData.cancelText}
           </Button>
         </div>
       </form>

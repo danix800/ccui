@@ -37,6 +37,14 @@ interface ThinkingMode {
   prefix?: string;
 }
 
+type SubmitChatMessage = {
+  type: 'user' | 'error';
+  content: string;
+  images?: Array<{ url: string; filename: string }>;
+  timestamp: Date;
+  clientMessageId?: string;
+};
+
 const THINKING_MODES: ThinkingMode[] = [
   { id: 'none' },
   { id: 'think', prefix: 'think' },
@@ -166,7 +174,9 @@ function ChatInput({
     provider,
     thinkingModes: THINKING_MODES,
     thinkingMode,
-    setChatMessages: setChatMessages as any,
+    setChatMessages: setChatMessages as unknown as React.Dispatch<
+      React.SetStateAction<SubmitChatMessage[]>
+    >,
     scrollToBottom,
     onSessionActive,
     onNavigateToSession,

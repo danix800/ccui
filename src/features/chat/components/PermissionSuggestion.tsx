@@ -1,10 +1,18 @@
 import React from 'react';
 
+type PermissionGrantState = 'idle' | 'pending' | 'granted' | 'error';
+
+type PermissionSuggestionData = {
+  isAllowed: boolean;
+  toolName: string;
+  entry: string;
+};
+
 interface PermissionSuggestionProps {
   onGrantPermission?: () => void;
   onShowSettings?: () => void;
-  permissionGrantState?: any;
-  permissionSuggestion?: any;
+  permissionGrantState?: PermissionGrantState;
+  permissionSuggestion?: PermissionSuggestionData;
 }
 
 /**

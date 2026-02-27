@@ -12,12 +12,18 @@ import GitHubCredentialForm from './GitHubCredentialForm';
 import NewApiKeyAlert from './NewApiKeyAlert';
 import VersionInfo from './VersionInfo';
 
-import type { UserCredentialViewModel } from '@shared/models/core/settings';
+import type { APIKeyViewModel, UserCredentialViewModel } from '@shared/models/core/settings';
+
+export type CreateApiKeyResult = {
+  id: number | bigint;
+  keyName: string;
+  apiKey: string;
+};
 
 function CredentialsSettings() {
   const { t } = useTranslation('settings');
-  const [apiKeys, setApiKeys] = useState<UserCredentialViewModel[]>([]);
-  const [githubCredentials, setGithubCredentials] = useState<any[]>([]);
+  const [apiKeys, setApiKeys] = useState<APIKeyViewModel[]>([]);
+  const [githubCredentials, setGithubCredentials] = useState<UserCredentialViewModel[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [showNewKeyForm, setShowNewKeyForm] = useState<boolean>(false);
   const [showNewGithubForm, setShowNewGithubForm] = useState<boolean>(false);
@@ -25,9 +31,9 @@ function CredentialsSettings() {
   const [newGithubName, setNewGithubName] = useState<string>('');
   const [newGithubToken, setNewGithubToken] = useState<string>('');
   const [newGithubDescription, setNewGithubDescription] = useState<string>('');
-  const [showToken, setShowToken] = useState<Record<string, any>>({});
-  const [copiedKey, setCopiedKey] = useState<any | null>(null);
-  const [newlyCreatedKey, setNewlyCreatedKey] = useState<any | null>(null);
+  const [showToken, setShowToken] = useState<Record<string, boolean>>({});
+  const [copiedKey, setCopiedKey] = useState<string | number | null>(null);
+  const [newlyCreatedKey, setNewlyCreatedKey] = useState<CreateApiKeyResult | null>(null);
 
   // Version check hook
   const { updateAvailable, latestVersion, releaseInfo } = useVersionCheck(
@@ -165,17 +171,21 @@ function CredentialsSettings() {
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  const renderApiKeyCredential = (credential: any) => (
-    <>
-      <div className="font-medium">{credential.key_name}</div>
-      <code className="text-xs text-muted-foreground">{credential.api_key}</code>
-      <div className="text-xs text-muted-foreground mt-1">
-        {t('apiKeys.list.created')} {new Date(credential.created_at).toLocaleDateString()}
-        {credential.last_used &&
-          ` • ${t('apiKeys.list.lastUsed')} ${new Date(credential.last_used).toLocaleDateString()}`}
-      </div>
-    </>
-  );
+  const renderApiKeyCredential = (credential: APIKeyViewModel | UserCredentialViewModel) => {
+    if (!('maskedKey' in credential)) return null;
+
+    return (
+      <>
+        <div className="font-medium">{credential.name}</div>
+        <code className="text-xs text-muted-foreground">{credential.maskedKey}</code>
+        <div className="text-xs text-muted-foreground mt-1">
+          {t('apiKeys.list.created')} {new Date(credential.createdAt).toLocaleDateString()}
+          {credential.lastUsed &&
+            ` • ${t('apiKeys.list.lastUsed')} ${new Date(credential.lastUsed).toLocaleDateString()}`}
+        </div>
+      </>
+    );
+  };
 
   if (loading) {
     return <div className="text-muted-foreground">{t('apiKeys.loading')}</div>;

@@ -7,7 +7,7 @@ import type { Commit } from '@/components/git/GitHistoryView';
 
 interface CommitHistoryItemProps {
   commit: Commit;
-  diff?: any;
+  diff?: string;
   isExpanded?: boolean;
   isMobile?: boolean;
   onToggleExpanded?: () => void;

@@ -15,16 +15,23 @@ import type React from 'react';
  * @param {Function} onCloseFn - Close handler (positional arg for backward compat)
  */
 export function useKeyboardShortcuts(
-  options?: any,
+  options?: unknown,
   handleSaveFn?: () => void,
   onCloseFn?: () => void
 ): void {
+  type KeyboardShortcutsOptions = {
+    handleSave?: () => void;
+    onClose?: () => void;
+    content?: unknown;
+  };
+
   // Support both object and positional argument signatures
   const isObjectArgs = options && typeof options === 'object' && 'handleSave' in options;
 
-  const handleSave = isObjectArgs ? options.handleSave : handleSaveFn;
-  const onClose = isObjectArgs ? options.onClose : onCloseFn;
-  const content = isObjectArgs ? options.content : options;
+  const objectOptions = options as KeyboardShortcutsOptions;
+  const handleSave = isObjectArgs ? objectOptions.handleSave : handleSaveFn;
+  const onClose = isObjectArgs ? objectOptions.onClose : onCloseFn;
+  const content = isObjectArgs ? objectOptions.content : options;
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent): void => {

@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 
 interface CopyButtonProps {
   className?: string;
-  text?: any;
-  variant?: any;
+  text?: unknown;
+  variant?: 'default' | 'message' | 'user';
 }
 
 /**
@@ -19,6 +19,7 @@ const CopyButton: React.FC<CopyButtonProps> = ({ text, variant = 'default', clas
   const [copied, setCopied] = React.useState(false);
 
   const handleCopy = (): void => {
+    const textToCopy = text as string;
     const doSet = () => {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
@@ -26,12 +27,12 @@ const CopyButton: React.FC<CopyButtonProps> = ({ text, variant = 'default', clas
     try {
       if (navigator && navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard
-          .writeText(text)
+          .writeText(textToCopy)
           .then(doSet)
           .catch(() => {
             // Fallback
             const ta = document.createElement('textarea');
-            ta.value = text;
+            ta.value = textToCopy;
             ta.style.position = 'fixed';
             ta.style.opacity = '0';
             document.body.appendChild(ta);
@@ -46,7 +47,7 @@ const CopyButton: React.FC<CopyButtonProps> = ({ text, variant = 'default', clas
           });
       } else {
         const ta = document.createElement('textarea');
-        ta.value = text;
+        ta.value = textToCopy;
         ta.style.position = 'fixed';
         ta.style.opacity = '0';
         document.body.appendChild(ta);

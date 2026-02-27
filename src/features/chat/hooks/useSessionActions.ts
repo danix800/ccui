@@ -6,10 +6,10 @@ interface Message {
   type: string;
   sessionId?: string;
   provider?: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
-interface UseSessionActionsProps {
+interface UseSessionActionsProps<TChatMessage = unknown> {
   currentSessionId: string | null;
   selectedSession: Session | null;
   processingSessions: Set<string> | null;
@@ -19,7 +19,7 @@ interface UseSessionActionsProps {
   permissionMode: string;
   sendMessage: (message: Message) => void;
   onSessionProcessing?: (sessionId: string) => void;
-  setChatMessages: React.Dispatch<React.SetStateAction<any[]>>;
+  setChatMessages: React.Dispatch<React.SetStateAction<TChatMessage[]>>;
   setInput: (input: string) => void;
   setIsLoading: (loading: boolean) => void;
   setCanAbortSession: (canAbort: boolean) => void;
@@ -38,7 +38,7 @@ interface UseSessionActionsReturn {
  * Custom hook to handle session-related actions and effects
  * Extracted from ChatInterface.jsx to reduce component complexity
  */
-export function useSessionActions({
+export function useSessionActions<TChatMessage = unknown>({
   currentSessionId,
   selectedSession,
   processingSessions,
@@ -54,7 +54,7 @@ export function useSessionActions({
   setCanAbortSession,
   setPermissionMode,
   setClaudeStatus,
-}: UseSessionActionsProps): UseSessionActionsReturn {
+}: UseSessionActionsProps<TChatMessage>): UseSessionActionsReturn {
   // Track processing state: notify parent when isLoading becomes true
   useEffect(() => {
     const activeSessionId = currentSessionId || selectedSession?.id;

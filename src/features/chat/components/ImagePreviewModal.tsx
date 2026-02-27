@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 
 interface ImagePreviewModalProps {
-  image?: any;
+  image?: unknown;
   onClose?: () => void;
 }
 
@@ -21,7 +21,13 @@ const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({ image, onClose })
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  if (!image) return null;
+  const isPreviewImage = (value: unknown): value is { src: string; alt?: string | undefined } =>
+    typeof value === 'object' &&
+    value !== null &&
+    'src' in value &&
+    typeof (value as { src?: unknown }).src === 'string';
+
+  if (!isPreviewImage(image)) return null;
 
   return (
     <div

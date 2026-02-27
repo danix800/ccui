@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next';
 
+import type { MCPServerSettings } from '@shared/models/core/settings';
+
 interface ImportModeSelectorProps {
-  editingMcpServer?: any;
+  editingMcpServer?: MCPServerSettings | null;
   importMode?: string;
   jsonInput?: string;
   jsonValidationError?: string;

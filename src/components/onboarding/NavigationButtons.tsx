@@ -2,13 +2,13 @@ import { ChevronLeft, ChevronRight, Check, Loader2 } from 'lucide-react';
 import React from 'react';
 
 interface NavigationButtonsProps {
-  currentStep?: any;
+  currentStep: number;
   isStepValid?: boolean;
   isSubmitting?: boolean;
   onFinish?: () => void;
   onNextStep?: () => void;
   onPrevStep?: () => void;
-  stepsLength?: any;
+  stepsLength: number;
 }
 
 const NavigationButtons: React.FC<NavigationButtonsProps> = ({

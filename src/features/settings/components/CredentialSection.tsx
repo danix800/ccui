@@ -4,10 +4,10 @@ import { useTranslation } from 'react-i18next';
 
 import { Button } from '../../../components/ui/button';
 
-import type { UserCredentialViewModel } from '../../../../shared/models';
+import type { APIKeyViewModel, UserCredentialViewModel } from '../../../../shared/models';
 
 interface CredentialSectionProps {
-  credentials?: UserCredentialViewModel[];
+  credentials?: Array<UserCredentialViewModel | APIKeyViewModel>;
   description?: string;
   emptyMessage?: string;
   externalLink?: { url: string; text: string };
@@ -16,7 +16,7 @@ interface CredentialSectionProps {
   onDeleteCredential?: (credentialId: string | number) => void;
   onToggleCredential?: (credentialId: string | number, isActive: boolean) => void;
   onToggleForm?: (show: boolean) => void;
-  renderCredential?: (credential: UserCredentialViewModel) => React.ReactNode;
+  renderCredential?: (credential: UserCredentialViewModel | APIKeyViewModel) => React.ReactNode;
   showForm?: boolean;
   title?: string;
 }
@@ -86,9 +86,11 @@ const CredentialSection: React.FC<CredentialSectionProps> = ({
                 ) : (
                   <>
                     <div className="font-medium">
-                      {credential.name || credential.key_name || credential.credential_name}
+                      {credential.name ||
+                        (credential as { key_name?: string }).key_name ||
+                        (credential as { credential_name?: string }).credential_name}
                     </div>
-                    {credential.description && (
+                    {'description' in credential && credential.description && (
                       <div className="text-xs text-muted-foreground">{credential.description}</div>
                     )}
                     <div className="text-xs text-muted-foreground mt-1">

@@ -10,7 +10,7 @@ import type { ProjectViewModel as Project } from '@shared/models';
 interface ProjectSelectorProps {
   onProjectSelect?: (project: Project) => void;
   projects?: Project[];
-  selectedProject?: any;
+  selectedProject?: Project | null;
 }
 
 function isAIMasterProject(project: Project): boolean {

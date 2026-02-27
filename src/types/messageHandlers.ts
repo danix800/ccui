@@ -50,12 +50,13 @@ export interface TokenBudget {
  * Permission request structure
  */
 export interface PermissionRequest {
-  id: string;
+  requestId: string;
   sessionId?: string;
   toolName: string;
-  toolInput: unknown;
-  timestamp: Date;
-  status: 'pending' | 'approved' | 'denied';
+  input?: unknown;
+  createdAt?: string;
+  updatedAt?: string;
+  [key: string]: unknown;
 }
 
 // ============================================================================

@@ -25,6 +25,7 @@ import TabNavigation from './TabNavigation';
 
 import type { Project, Session } from '../types/components';
 import type { DiffInfo } from '@/hooks/useCodeEditor';
+import type { WebSocketMessage } from '@/utils/websocket';
 
 interface MainContentProps {
   projects: Project[]; // All available projects for split view
@@ -33,8 +34,8 @@ interface MainContentProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   ws: WebSocket | null;
-  sendMessage: (message: any) => void;
-  messages: any[];
+  sendMessage: (message: unknown) => void;
+  messages: WebSocketMessage[];
   isMobile: boolean;
   isPWA: boolean;
   onMenuClick: () => void;

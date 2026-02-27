@@ -7,14 +7,14 @@ import TokenUsagePie from '../../../components/TokenUsagePie';
 interface StatusBarControlsProps {
   variant?: string; // 'dark' for active status bar, 'light' for idle bar
   onModeSwitch?: () => void;
-  onThinkingModeChange?: () => void;
+  onThinkingModeChange?: (mode: string) => void;
   onToggleCommandMenu?: () => void;
   permissionMode?: string;
-  provider?: any;
+  provider?: string;
   showCommandMenu?: boolean;
-  slashCommands?: any[];
-  thinkingMode?: any;
-  tokenBudget?: any;
+  slashCommands?: unknown[];
+  thinkingMode?: string;
+  tokenBudget?: { used?: number; total?: number } | null;
 }
 
 /**

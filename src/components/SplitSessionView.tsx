@@ -33,7 +33,7 @@ interface SplitSessionViewProps {
 
   // WebSocket and messaging
   ws: WebSocket | null;
-  sendMessage: (message: any) => void;
+  sendMessage: (message: unknown) => void;
   messages: WebSocketMessage[];
 
   // File handling
@@ -140,7 +140,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
     externalSessionSelect,
     focusedPanelId,
     panels,
-    setPanels as any,
+    setPanels,
     projects,
     onExternalSelectHandled
   );
@@ -160,10 +160,14 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
     gridColumns,
     setGridRows,
     setGridColumns,
-    setPanels as any,
+    setPanels,
     setFocusedPanelId,
     onSplitChange
   );
+
+  const handlePanelProjectSelect = (panelId: string, project: Project): void => {
+    handleProjectSelect(panelId, project);
+  };
 
   // If split is not enabled, render normal ChatInterface
   if (!isSplitEnabled) {
@@ -172,8 +176,8 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
         <div className="flex-1 min-h-0">
           <ErrorBoundary showDetails={true}>
             <ChatInterface
-              selectedProject={selectedProject as any}
-              selectedSession={selectedSession as any}
+              selectedProject={selectedProject}
+              selectedSession={selectedSession}
               ws={ws}
               sendMessage={sendMessage}
               messages={messages}
@@ -185,7 +189,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
               onSessionNotProcessing={onSessionNotProcessing}
               processingSessions={processingSessions}
               onReplaceTemporarySession={onReplaceTemporarySession}
-              onNavigateToSession={onNavigateToSession as any}
+              onNavigateToSession={onNavigateToSession}
               onShowSettings={onShowSettings}
               autoExpandTools={autoExpandTools}
               showRawParameters={showRawParameters}
@@ -245,7 +249,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
                 ws={ws}
                 sendMessage={sendMessage}
                 messages={messages}
-                onProjectSelect={handleProjectSelect as any}
+                onProjectSelect={handlePanelProjectSelect}
                 onSessionSelect={handleSessionSelect}
                 onNewSession={handleNewSession}
                 onSessionActive={onSessionActive}
@@ -254,7 +258,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
                 onSessionNotProcessing={onSessionNotProcessing}
                 processingSessions={processingSessions}
                 onReplaceTemporarySession={onReplaceTemporarySession}
-                onNavigateToSession={onNavigateToSession as any}
+                onNavigateToSession={onNavigateToSession}
                 onFileOpen={onFileOpen}
                 onShowSettings={onShowSettings}
                 autoExpandTools={autoExpandTools}

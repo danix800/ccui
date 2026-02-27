@@ -12,7 +12,7 @@ function GitSettings() {
   const [gitEmail, setGitEmail] = useState<string>('');
   const [gitConfigLoading, setGitConfigLoading] = useState<boolean>(false);
   const [gitConfigSaving, setGitConfigSaving] = useState<boolean>(false);
-  const [saveStatus, setSaveStatus] = useState<any | null>(null);
+  const [saveStatus, setSaveStatus] = useState<string | null>(null);
 
   useEffect(() => {
     loadGitConfig();

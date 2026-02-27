@@ -1,16 +1,22 @@
 import { Check } from 'lucide-react';
 import React from 'react';
 
+type OnboardingStep = {
+  title: string;
+  required?: boolean;
+  icon: React.ElementType<{ className?: string }>;
+};
+
 interface ProgressStepsProps {
-  currentStep?: any;
-  steps?: any[];
+  currentStep: number;
+  steps: OnboardingStep[];
 }
 
 const ProgressSteps: React.FC<ProgressStepsProps> = ({ steps, currentStep }) => {
   return (
     <div className="mb-8">
       <div className="flex items-center justify-between">
-        {steps?.map((step, index) => (
+        {steps.map((step, index) => (
           <React.Fragment key={index}>
             <div className="flex flex-col items-center flex-1">
               <div
@@ -41,7 +47,7 @@ const ProgressSteps: React.FC<ProgressStepsProps> = ({ steps, currentStep }) => 
                 {step.required && <span className="text-xs text-red-500">Required</span>}
               </div>
             </div>
-            {index < (steps?.length ?? 0) - 1 && (
+            {index < steps.length - 1 && (
               <div
                 className={`flex-1 h-0.5 mx-2 transition-colors duration-200 ${
                   index < currentStep ? 'bg-green-500' : 'bg-border'

@@ -26,7 +26,7 @@ interface ContentPanelsProps {
   selectedProject: Project;
   selectedSession: Session | null;
   ws: WebSocket | null;
-  sendMessage: (message: any) => void;
+  sendMessage: (message: unknown) => void;
   messages: WebSocketMessage[];
   isMobile: boolean;
   isSplitEnabled: boolean;

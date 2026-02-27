@@ -245,7 +245,7 @@ export const TaskMasterProvider: React.FC<TaskMasterContextProps> = ({ children 
 
   // Handle WebSocket messages for TaskMaster updates using custom hook
   useTaskMasterWebSocket(
-    messages as any,
+    messages,
     {
       refreshProjects,
       refreshTasks,

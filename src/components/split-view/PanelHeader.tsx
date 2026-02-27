@@ -3,16 +3,16 @@ import React, { memo } from 'react';
 import ProjectSelector from './ProjectSelector';
 import SessionSelector from './SessionSelector';
 
-import type { Project, Session } from '../../types/components';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface PanelHeaderProps {
   onNewSession?: () => void;
-  onProjectSelect?: (project: Project) => void;
-  onSessionSelect?: (session: Session) => void;
+  onProjectSelect?: (project: ProjectViewModel) => void;
+  onSessionSelect?: (session: SessionListItem) => void;
   panelIndex?: number;
-  projects?: Project[];
-  selectedProject?: any;
-  selectedSession?: any;
+  projects?: ProjectViewModel[];
+  selectedProject?: ProjectViewModel | null;
+  selectedSession?: SessionListItem | null;
 }
 
 /**
@@ -27,6 +27,8 @@ const PanelHeader: React.FC<PanelHeaderProps> = ({
   onSessionSelect,
   onNewSession,
 }) => {
+  const selectedProjectForSelectors = selectedProject ?? undefined;
+
   return (
     <div className="flex items-center px-2 py-1.5 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 gap-2">
       <div className="flex items-center gap-1.5 min-w-0 flex-1">
@@ -35,12 +37,12 @@ const PanelHeader: React.FC<PanelHeaderProps> = ({
         </span>
         <ProjectSelector
           projects={projects}
-          selectedProject={selectedProject}
+          selectedProject={selectedProjectForSelectors}
           onProjectSelect={onProjectSelect}
         />
         <span className="text-gray-300 dark:text-gray-600">/</span>
         <SessionSelector
-          selectedProject={selectedProject}
+          selectedProject={selectedProjectForSelectors}
           selectedSession={selectedSession}
           onSessionSelect={onSessionSelect}
           onNewSession={onNewSession}

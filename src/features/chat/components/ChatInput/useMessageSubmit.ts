@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 import { authenticatedFetch } from '../../../../utils/api';
 
 import type { AttachedImageItem } from '../../../../hooks/useImageOperations';
-import type { Project, Session } from '../../../../types/components';
+import type { ProjectViewModel as Project, SessionListItem } from '@shared/models';
 
 interface ThinkingMode {
   id: string;
@@ -37,19 +37,22 @@ interface SendMessageOptions {
   type: 'cursor-command' | 'codex-command' | 'claude-command';
   command: string;
   sessionId?: string;
-  options?: any;
+  options?: Record<string, unknown>;
 }
 
 interface UseMessageSubmitParams {
   selectedProject: Project | null;
-  selectedSession: Session | null;
+  selectedSession: SessionListItem | null;
   currentSessionId: string | null;
-  provider: string;
+  provider: 'cursor' | 'codex' | 'claude';
   thinkingModes: ThinkingMode[];
   thinkingMode: string;
   setChatMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
   scrollToBottom: () => void;
-  onSessionActive?: (sessionId: string, context?: { projectName?: string; session?: any }) => void;
+  onSessionActive?: (
+    sessionId: string,
+    context?: { projectName?: string; session?: SessionListItem }
+  ) => void;
   onNavigateToSession?: (projectId: string, sessionId: string) => void;
   sendMessage: (options: SendMessageOptions) => void;
   cursorModel: string;
@@ -221,6 +224,8 @@ export function useMessageSubmit({
             messageCount: 1,
             provider_session_id: providerSessionId,
             provider,
+            projectPath: selectedProject.path,
+            projectName: selectedProject.name,
           },
         });
       }

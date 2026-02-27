@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { useWebSocketContext } from '../../../contexts/useWebSocketContext';
 import { createMessageHandler } from '../../../handlers/messageHandlers';
 
-import type { Project, Session } from '../../../types/components';
+import type { LoadingProgress, Project, Session } from '../../../types/components';
 import type React from 'react';
 import type { SetStateAction } from 'react';
 
@@ -23,7 +23,7 @@ export const useAppWebSocket = (
   selectedProject: Project | null,
   activeSessions: Set<string>,
   setExternalMessageUpdate: React.Dispatch<SetStateAction<number>>,
-  setLoadingProgress?: (progress: any) => void
+  setLoadingProgress?: (progress: LoadingProgress | null) => void
 ): { loadingProgress: null } => {
   const { messages } = useWebSocketContext();
 
@@ -35,6 +35,24 @@ export const useAppWebSocket = (
     if (newMessages.length === 0) return;
 
     processedCountRef.current = messages.length;
+
+    const updateProjectsFromWebSocketForHandler = (
+      projects: unknown[],
+      handlerSelectedProject: unknown | null,
+      handlerSelectedSession: unknown | null,
+      handlerActiveSessions: Set<string>
+    ) => {
+      updateProjectsFromWebSocket(
+        projects as Project[],
+        handlerSelectedProject as Project | null,
+        handlerSelectedSession as Session | null,
+        handlerActiveSessions
+      );
+    };
+
+    const setLoadingProgressForHandler = (progress: unknown | null) => {
+      setLoadingProgress?.(progress as LoadingProgress | null);
+    };
 
     const handler = createMessageHandler({
       // No-op setters for chat-specific UI (this hook is global)
@@ -77,8 +95,8 @@ export const useAppWebSocket = (
       scrollToBottom: () => {},
 
       setExternalMessageUpdate,
-      updateProjectsFromWebSocket: updateProjectsFromWebSocket as any,
-      setLoadingProgress,
+      updateProjectsFromWebSocket: updateProjectsFromWebSocketForHandler,
+      setLoadingProgress: setLoadingProgressForHandler,
     });
 
     for (const msg of newMessages) {

@@ -10,18 +10,27 @@ import CodexLogo from './CodexLogo';
 import CursorLogo from './CursorLogo';
 import Tooltip from './Tooltip';
 
+type SelectedProject = {
+  displayName?: string;
+};
+
+type SelectedSession = {
+  provider?: string;
+  summary?: string | null;
+};
+
 interface TabNavigationProps {
-  activeTab?: any;
+  activeTab: string;
   isMobile?: boolean;
   isSplitEnabled?: boolean;
   onMenuClick?: () => void;
   onSplitChange?: (enabled: boolean) => void;
-  selectedProject?: any;
-  selectedSession?: any;
-  setActiveTab?: any;
-  setShowFloatingTerminal?: any;
-  shouldShowTasksTab?: any;
-  showFloatingTerminal?: boolean;
+  selectedProject?: SelectedProject;
+  selectedSession?: SelectedSession | null;
+  setActiveTab: (tab: string) => void;
+  setShowFloatingTerminal: (show: boolean) => void;
+  shouldShowTasksTab: boolean;
+  showFloatingTerminal: boolean;
 }
 
 const TabNavigation: React.FC<TabNavigationProps> = ({
@@ -80,7 +89,7 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
                   {selectedSession.summary || 'New Session'}
                 </h2>
                 <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                  {selectedProject.displayName}
+                  {selectedProject!.displayName}
                 </div>
               </div>
             ) : activeTab === 'chat' && !selectedSession ? (
@@ -89,7 +98,7 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
                   {t('mainContent.newSession')}
                 </h2>
                 <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                  {selectedProject.displayName}
+                  {selectedProject!.displayName}
                 </div>
               </div>
             ) : (
@@ -104,7 +113,7 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
                         : 'Project'}
                 </h2>
                 <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                  {selectedProject.displayName}
+                  {selectedProject!.displayName}
                 </div>
               </div>
             )}

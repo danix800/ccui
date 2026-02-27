@@ -167,6 +167,45 @@ const Sidebar: React.FC<SidebarProps> = ({
     return getAllSessions(project, additionalSessions);
   };
 
+  const getAllSessionsForProjectViewModel = getAllSessionsForProject as unknown as (
+    project: ProjectViewModel
+  ) => SessionListItem[];
+
+  const handleContextMenuRename = (_project: Project, _startEditing: (p: Project) => void) => {
+    contextMenuHandlers.handleContextMenuRename(
+      _project as unknown as ProjectViewModel,
+      projectManagement.startEditing
+    );
+  };
+
+  const handleContextMenuDeleteAllSessions = (_project: Project) => {
+    contextMenuHandlers.handleContextMenuDeleteAllSessions(
+      _project as unknown as ProjectViewModel,
+      getAllSessionsForProjectViewModel,
+      sidebarState.setDeleteAllSessionsConfirmation
+    );
+  };
+
+  const handleContextMenuDelete = (_project: Project) => {
+    contextMenuHandlers.handleContextMenuDelete(
+      _project as unknown as ProjectViewModel,
+      projectManagement.deleteProject,
+      getAllSessionsForProjectViewModel
+    );
+  };
+
+  const handleStartEditing = (projectName: string) => {
+    const project = projects?.find((p) => p.name === projectName);
+    if (!project) return;
+    projectManagement.startEditing(project as unknown as ProjectViewModel);
+  };
+
+  const handleProjectContextMenu = (projectName: string, e: React.MouseEvent) => {
+    const project = projects?.find((p) => p.name === projectName);
+    if (!project) return;
+    contextMenuHandlers.handleContextMenu(e, project as unknown as ProjectViewModel);
+  };
+
   // Combined sorting and filtering
   const sortedProjects = sortProjects(
     projects || [],
@@ -205,13 +244,11 @@ const Sidebar: React.FC<SidebarProps> = ({
         onConfirmDeleteProject={deleteConfirmationHandlers.confirmDeleteProject}
         // Context Menu
         contextMenu={sidebarState.contextMenu}
-        onContextMenuRename={contextMenuHandlers.handleContextMenuRename}
+        onContextMenuRename={handleContextMenuRename}
         onContextMenuCopyName={contextMenuHandlers.handleContextMenuCopyName}
         onContextMenuCopyPath={contextMenuHandlers.handleContextMenuCopyPath}
-        onContextMenuDeleteAllSessions={
-          contextMenuHandlers.handleContextMenuDeleteAllSessions as any
-        }
-        onContextMenuDelete={contextMenuHandlers.handleContextMenuDelete as any}
+        onContextMenuDeleteAllSessions={handleContextMenuDeleteAllSessions}
+        onContextMenuDelete={handleContextMenuDelete}
         getAllSessions={getAllSessionsForProject}
         // Copy Toast
         copyToast={sidebarState.copyToast}
@@ -262,9 +299,9 @@ const Sidebar: React.FC<SidebarProps> = ({
         {/* Projects List */}
         <ProjectsList
           isLoading={isLoading}
-          loadingProgress={loadingProgress as any}
+          loadingProgress={loadingProgress}
           projects={projects}
-          filteredProjects={filteredProjects as any}
+          filteredProjects={filteredProjects}
           expandedProjects={Array.from(sidebarState.expandedProjects)}
           selectedProject={selectedProject}
           starredProjects={Array.from(starredProjects)}
@@ -297,11 +334,11 @@ const Sidebar: React.FC<SidebarProps> = ({
             if (project)
               projectManagement.deleteProject(
                 project as ProjectViewModel,
-                getAllSessionsForProject as any
+                getAllSessionsForProjectViewModel
               );
           }}
-          onStartEditing={projectManagement.startEditing as any}
-          onContextMenu={contextMenuHandlers.handleContextMenu as any}
+          onStartEditing={handleStartEditing}
+          onContextMenu={handleProjectContextMenu}
           handleTouchClick={handleTouchClick}
           onNewSession={onNewSession || (() => {})}
           loadingSessions={loadingSessions}
