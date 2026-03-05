@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 import { authenticatedFetch } from '../../../../utils/api';
 
 import type { AttachedImageItem } from '../../../../hooks/useImageOperations';
-import type { ProjectViewModel as Project, SessionListItem } from '@shared/models';
+import type { ProjectViewModel, SessionListItem, WsCommand } from '@shared/models';
 
 interface ThinkingMode {
   id: string;
@@ -33,15 +33,13 @@ interface SafeLocalStorage {
   getItem: (key: string) => string | null;
 }
 
-interface SendMessageOptions {
-  type: 'cursor-command' | 'codex-command' | 'claude-command';
-  command: string;
-  sessionId?: string;
-  options?: Record<string, unknown>;
-}
+type SendMessageOptions = Extract<
+  WsCommand,
+  { type: 'cursor-command' | 'codex-command' | 'claude-command' }
+>;
 
 interface UseMessageSubmitParams {
-  selectedProject: Project | null;
+  selectedProject: ProjectViewModel | null;
   selectedSession: SessionListItem | null;
   currentSessionId: string | null;
   provider: 'cursor' | 'codex' | 'claude';
@@ -219,7 +217,7 @@ export function useMessageSubmit({
           session: {
             id: appSessionId,
             session_id: appSessionId,
-            summary: input?.slice(0, 120) || 'New Session',
+            summary: input?.slice(0, 120) || 'New session',
             lastActivity: new Date().toISOString(),
             messageCount: 1,
             provider_session_id: providerSessionId,
@@ -262,7 +260,6 @@ export function useMessageSubmit({
         sendMessage({
           type: 'cursor-command',
           command: messageContent,
-          sessionId: providerSessionId,
           options: {
             cwd: selectedProject.path,
             projectPath: selectedProject.path,
@@ -279,7 +276,6 @@ export function useMessageSubmit({
         sendMessage({
           type: 'codex-command',
           command: messageContent,
-          sessionId: providerSessionId,
           options: {
             cwd: selectedProject.path,
             projectPath: selectedProject.path,

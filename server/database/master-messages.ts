@@ -22,6 +22,11 @@ interface MasterMessageWithParsedDetails extends Omit<MasterMessage, 'details'> 
   details?: unknown | null;
 }
 
+function parseJson(value: string): unknown {
+  const parsed: unknown = JSON.parse(value);
+  return parsed;
+}
+
 // Run result from better-sqlite3
 interface RunResult {
   lastInsertRowid: number | bigint;
@@ -117,7 +122,7 @@ const masterMessagesDb = {
     // Parse JSON details
     return rows.map((row) => ({
       ...row,
-      details: row.details ? (JSON.parse(row.details) as unknown) : null,
+      details: row.details ? parseJson(row.details) : null,
     }));
   },
 
@@ -129,7 +134,7 @@ const masterMessagesDb = {
     if (row) {
       return {
         ...row,
-        details: row.details ? (JSON.parse(row.details) as unknown) : null,
+        details: row.details ? parseJson(row.details) : null,
       };
     }
     return row;
@@ -215,7 +220,7 @@ const masterMessagesDb = {
       .all(limit) as MasterMessage[];
     return rows.map((row) => ({
       ...row,
-      details: row.details ? (JSON.parse(row.details) as unknown) : null,
+      details: row.details ? parseJson(row.details) : null,
     }));
   },
 };

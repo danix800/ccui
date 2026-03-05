@@ -12,8 +12,9 @@ interface DraggableHandleProps {
 
 const DraggableHandle: React.FC<DraggableHandleProps> = ({ isOpen, onToggle, isMobile }) => {
   const { t } = useTranslation('settings');
-  const { handleRef, isDragging, hasMoved, setHasMoved, getPositionStyle, handleDragStart } =
-    useDragHandle(isMobile ?? false);
+  const { isDragging, hasMoved, setHasMoved, getPositionStyle, handleDragStart } = useDragHandle(
+    isMobile ?? false
+  );
 
   const handleToggle = (e: React.MouseEvent<HTMLButtonElement>) => {
     // Don't toggle if user was dragging
@@ -28,7 +29,6 @@ const DraggableHandle: React.FC<DraggableHandleProps> = ({ isOpen, onToggle, isM
 
   return (
     <button
-      ref={handleRef as unknown as React.RefObject<HTMLButtonElement>}
       onClick={handleToggle}
       onMouseDown={(e) => {
         // Start drag on mousedown

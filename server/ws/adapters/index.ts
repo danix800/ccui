@@ -1,12 +1,13 @@
-import { safeParseWsEvent } from '../../../shared/models/ws/validators.js';
+import { safeParseWsEvent } from '@shared/models/ws/validators.js';
 
-import type { WsEvent } from '../../../shared/models/ws/events.js';
+import type { UnknownRecord } from '../../utils/unknown-record.js';
+import type { WsEvent } from '@shared/models/ws/events.js';
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function getStringField(record: Record<string, unknown>, key: string): string | undefined {
+function getStringField(record: UnknownRecord, key: string): string | undefined {
   const value = record[key];
   return typeof value === 'string' ? value : undefined;
 }

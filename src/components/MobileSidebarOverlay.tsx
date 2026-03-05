@@ -3,27 +3,28 @@ import { useTranslation } from 'react-i18next';
 
 import Sidebar from './Sidebar';
 
-import type { Project, Session, LoadingProgress } from '../types/components';
+import type { LoadingProgress } from '../types/loading-progress';
 import type { SessionStatus } from '@/features/chat/hooks/useSessions';
 import type { ReleaseInfo } from '@/types/hooks';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface MobileSidebarOverlayProps {
   currentVersion?: string;
   handleNewSession?: (projectName: string) => void;
   handleProjectDelete?: (projectName: string) => void;
-  handleProjectSelect?: (project: Project) => void;
+  handleProjectSelect?: (project: ProjectViewModel) => void;
   handleSessionDeleteWrapper?: (sessionId: string) => void;
-  handleSessionSelect?: (session: Session) => void;
+  handleSessionSelect?: (session: SessionListItem) => void;
   handleSidebarRefresh?: () => void;
   isLoadingProjects?: boolean;
   isMobile?: boolean;
   isPWA?: boolean;
   latestVersion?: string;
   loadingProgress?: LoadingProgress;
-  projects?: Project[];
+  projects?: ProjectViewModel[];
   releaseInfo?: ReleaseInfo | null;
-  selectedProject?: Project | null;
-  selectedSession?: Session | null;
+  selectedProject?: ProjectViewModel | null;
+  selectedSession?: SessionListItem | null;
   setShowSettings?: (show: boolean) => void;
   setShowVersionModal?: (show: boolean) => void;
   setSidebarOpen: (open: boolean | ((prev: boolean) => boolean)) => void;
@@ -32,11 +33,11 @@ interface MobileSidebarOverlayProps {
   updateAvailable?: boolean;
   wsLoadingProgress?: LoadingProgress;
   activeSessions: Record<string, SessionStatus>;
-  additionalSessions: Record<string, Session[]>;
+  additionalSessions: Record<string, SessionListItem[]>;
   loadingSessions: Record<string, boolean>;
   initialSessionsLoaded: Record<string, boolean>;
   currentTime: Date;
-  loadMoreSessions: (project: Project) => Promise<void>;
+  loadMoreSessions: (project: ProjectViewModel) => Promise<void>;
 }
 
 /**

@@ -1,13 +1,18 @@
 import { authenticatedFetch } from '../../../utils/api';
 
-import type { ProjectViewModel } from '../../../../shared/models';
+import type { UnknownRecord } from '../../../types/unknown-record';
 import type { TodoItem } from '@/components/TodoList';
+import type { ProjectViewModel } from '@shared/models';
 
 type Project = Pick<ProjectViewModel, 'name'>;
 
 /**
  * Common file handling utilities for tool inputs
  */
+
+function isUnknownRecord(value: unknown): value is UnknownRecord {
+  return Boolean(value) && typeof value === 'object';
+}
 
 /** Edit tool input */
 interface EditToolInput {
@@ -32,7 +37,7 @@ interface ParsedToolInput {
   description?: string;
   plan?: string;
   todos?: TodoItem[];
-  [key: string]: unknown;
+  extra?: UnknownRecord;
 }
 
 /** File open callback with diff info */
@@ -130,14 +135,43 @@ export function createWriteFileHandler(
 /**
  * Parse tool input, handling both string and object formats
  */
-export function parseToolInput(
-  toolInput: string | Record<string, unknown>
-): ParsedToolInput | null {
+export function parseToolInput(toolInput: unknown): ParsedToolInput | null {
   try {
     if (typeof toolInput === 'string') {
-      return JSON.parse(toolInput) as ParsedToolInput;
+      return parseToolInput(JSON.parse(toolInput));
     }
-    return toolInput as ParsedToolInput;
+
+    if (!isUnknownRecord(toolInput)) return null;
+
+    const todosCandidate = toolInput.todos;
+    const todos = Array.isArray(todosCandidate) ? (todosCandidate as TodoItem[]) : undefined;
+
+    const knownKeys = new Set([
+      'file_path',
+      'old_string',
+      'new_string',
+      'content',
+      'command',
+      'description',
+      'plan',
+      'todos',
+    ]);
+    const extra: UnknownRecord = {};
+    for (const [key, value] of Object.entries(toolInput)) {
+      if (!knownKeys.has(key)) extra[key] = value;
+    }
+
+    return {
+      file_path: typeof toolInput.file_path === 'string' ? toolInput.file_path : undefined,
+      old_string: typeof toolInput.old_string === 'string' ? toolInput.old_string : undefined,
+      new_string: typeof toolInput.new_string === 'string' ? toolInput.new_string : undefined,
+      content: typeof toolInput.content === 'string' ? toolInput.content : undefined,
+      command: typeof toolInput.command === 'string' ? toolInput.command : undefined,
+      description: typeof toolInput.description === 'string' ? toolInput.description : undefined,
+      plan: typeof toolInput.plan === 'string' ? toolInput.plan : undefined,
+      todos,
+      extra: Object.keys(extra).length > 0 ? extra : undefined,
+    };
   } catch {
     return null;
   }

@@ -4,6 +4,7 @@ import { api } from '../../../utils/api';
 
 import { TasksSettingsContext, type TasksSettingsContextType } from './useTasksSettings';
 
+import type { UnknownRecord } from '../../../types/unknown-record';
 import type { ReactNode } from 'react';
 
 interface TasksSettingsContextProps {
@@ -19,9 +20,7 @@ export const TasksSettingsProvider: React.FC<TasksSettingsContextProps> = ({ chi
 
   const [isTaskMasterInstalled, setIsTaskMasterInstalled] = useState<boolean | null>(null);
   const [isTaskMasterReady, setIsTaskMasterReady] = useState<boolean | null>(null);
-  const [installationStatus, setInstallationStatus] = useState<Record<string, unknown> | null>(
-    null
-  );
+  const [installationStatus, setInstallationStatus] = useState<UnknownRecord | null>(null);
   const [isCheckingInstallation, setIsCheckingInstallation] = useState<boolean>(true);
 
   // Save to localStorage whenever tasksEnabled changes

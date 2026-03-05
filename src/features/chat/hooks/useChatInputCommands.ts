@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 
 import { authenticatedFetch } from '../../../utils/api';
 
-import type { Project } from '../../../types/components';
+import type { ProjectViewModel } from '@shared/models';
 
 interface SlashCommand {
   name: string;
@@ -20,7 +20,7 @@ interface CommandStats {
 }
 
 interface HookParams {
-  selectedProject: Project | null;
+  selectedProject: ProjectViewModel | null;
   safeLocalStorage: SafeLocalStorage;
 }
 

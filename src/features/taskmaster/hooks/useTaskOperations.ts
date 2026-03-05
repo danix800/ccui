@@ -9,8 +9,8 @@ import { api } from '../../../utils/api';
 import { useTaskMaster } from '../contexts/useTaskMaster';
 import { useTasksSettings } from '../contexts/useTasksSettings';
 
-import type { ProjectViewModel as Project } from '../../../../shared/models';
 import type { Task, TaskMasterPriority, TaskMasterTaskStatus } from '../types';
+import type { ProjectViewModel } from '@shared/models';
 
 // ============================================================================
 // TYPE DEFINITIONS
@@ -82,9 +82,9 @@ export interface UseTaskStateReturn {
 
   // Context values
   tasks: Task[];
-  currentProject: Project | null;
+  currentProject: ProjectViewModel | null;
   refreshTasks: (() => void) | undefined;
-  setCurrentProject: ((project: Project | null) => void) | undefined;
+  setCurrentProject: ((project: ProjectViewModel | null) => void) | undefined;
   shouldShowTasksTab: boolean;
   tasksEnabled: boolean;
   isTaskMasterInstalled: boolean | null;
@@ -558,7 +558,7 @@ export const useTaskFiltering = (
  * useTaskMasterSetup - Hook for TaskMaster setup wizard
  */
 export const useTaskMasterSetup = (
-  currentProject: Project | null,
+  currentProject: ProjectViewModel | null,
   onComplete?: () => void,
   _onClose?: () => void
 ): UseTaskMasterSetupReturn => {

@@ -54,6 +54,7 @@ import { getFileTree } from './file-tree.js';
 import { broadcastProgress } from './projects-watcher.js';
 import { getPtySessionsMap, getWss, generateLoadId, setCurrentLoadId } from './shared-state.js';
 
+import type { UnknownRecord } from '../utils/unknown-record.js';
 import type { Application, Request, Response } from 'express';
 import type { Readable } from 'stream';
 import type { Server as WebSocketServer } from 'ws';
@@ -117,8 +118,6 @@ interface BrowseFilesystemResponse {
   path: string;
   suggestions: DirectorySuggestion[];
 }
-
-type UnknownRecord = Record<string, unknown>;
 
 function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null;
@@ -315,20 +314,12 @@ function getActiveSessions(): ActiveSessionInfo[] {
   const ptySessionsMap = getPtySessionsMap();
   const sessions: ActiveSessionInfo[] = [];
   for (const [key, sessionInfo] of ptySessionsMap) {
-    const sessionMeta = isRecord(sessionInfo as unknown)
-      ? (sessionInfo as unknown as UnknownRecord)
-      : {};
     const status =
-      typeof sessionMeta.status === 'string' ? sessionMeta.status : SESSION_STATUS.IDLE;
-    const projectPath = typeof sessionMeta.projectPath === 'string' ? sessionMeta.projectPath : '';
-    const sessionId = typeof sessionMeta.sessionId === 'string' ? sessionMeta.sessionId : '';
-    const exitCode = typeof sessionMeta.exitCode === 'number' ? sessionMeta.exitCode : null;
-
-    const lastActivityRaw = sessionMeta.lastActivity;
-    const lastActivity =
-      lastActivityRaw instanceof Date || typeof lastActivityRaw === 'string'
-        ? lastActivityRaw
-        : new Date(sessionInfo.lastActivity);
+      typeof sessionInfo.status === 'string' ? sessionInfo.status : SESSION_STATUS.IDLE;
+    const projectPath = typeof sessionInfo.projectPath === 'string' ? sessionInfo.projectPath : '';
+    const sessionId = typeof sessionInfo.sessionId === 'string' ? sessionInfo.sessionId : '';
+    const exitCode = typeof sessionInfo.exitCode === 'number' ? sessionInfo.exitCode : null;
+    const lastActivity = new Date(sessionInfo.lastActivity);
     sessions.push({
       key,
       projectPath,
@@ -607,7 +598,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
           // New format with pagination info
           const messages = Array.isArray(result.messages) ? result.messages : [];
           res.json({
-            ...(result as Record<string, unknown>),
+            ...result,
             messages: messages.map(toSessionMessageDto),
           } as SessionMessagesResponse);
         } else {

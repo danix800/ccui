@@ -5,6 +5,7 @@ import path from 'path';
 
 import express from 'express';
 
+import type { UnknownRecord } from '../utils/unknown-record.js';
 import type { ChildProcess } from 'child_process';
 import type { Request, Response } from 'express';
 
@@ -37,8 +38,9 @@ interface CodexAuth {
 interface JWTPayload {
   email?: string;
   user?: string;
-  [key: string]: unknown;
 }
+
+type JwtPayload = JWTPayload & UnknownRecord;
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -256,7 +258,7 @@ async function checkCodexCredentials(): Promise<AuthStatusResponse> {
           const parts = tokens.id_token.split('.');
           if (parts.length >= 2) {
             // Decode the payload (second part)
-            const payload: JWTPayload = JSON.parse(
+            const payload: JwtPayload = JSON.parse(
               Buffer.from(parts[1], 'base64url').toString('utf8')
             );
             email = payload.email || payload.user || 'Authenticated';

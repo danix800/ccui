@@ -3,47 +3,31 @@
  * Provides typed interfaces for chat components and hooks
  */
 
+import type { UnknownRecord } from '../../types/unknown-record';
 import type {
   Message,
   SessionListItem,
-  ProjectViewModel as Project,
+  ProjectViewModel,
   ChatMessage,
-  ChatState,
   PermissionRequest,
-  ToolInput,
-  ToolResult,
   StreamingMessage,
   StreamingThinking,
   WsEvent,
 } from '@shared/models';
 
-// Re-export domain types for convenience
-export type {
-  Message,
-  SessionListItem,
-  Project,
-  ChatMessage,
-  ChatState,
-  PermissionRequest,
-  ToolInput,
-  ToolResult,
-  StreamingMessage,
-  StreamingThinking,
-  WsEvent,
-};
-
 // Token budget for AI sessions
-export type TokenBudget = {
-  used?: number;
-  total?: number;
-  inputTokens?: number;
-  outputTokens?: number;
-  totalTokens?: number;
-  [key: string]: unknown;
-} | null;
+export type TokenBudget =
+  | ({
+      used?: number;
+      total?: number;
+      inputTokens?: number;
+      outputTokens?: number;
+      totalTokens?: number;
+    } & UnknownRecord)
+  | null;
 
 // WebSocket message from server
-export type WsMessage = WsEvent;
+export type InboundWsEvent = WsEvent;
 
 // Pending session waiting to be activated.
 // Matches v1-baseline behavior: we start a "pending view" when the user sends the first
@@ -68,7 +52,7 @@ export interface FileOpenParams {
 export interface ChatInterfaceProps {
   messages: ChatMessage[];
   selectedSession: SessionListItem | null;
-  selectedProject: Project | null;
+  selectedProject: ProjectViewModel | null;
   onFileOpen: (params: FileOpenParams) => void;
   onTaskClick?: (taskId: string) => void;
   onPreviewImage?: (image: { data: string; mediaType: string }) => void;
@@ -91,7 +75,7 @@ export interface MessageHandlerDeps {
   setTokenBudget: ((budget: TokenBudget) => void) | null;
   currentSessionId: string | null;
   selectedSession: SessionListItem | null;
-  selectedProject: Project | null;
+  selectedProject: ProjectViewModel | null;
   processingSessions: Set<string> | null;
   setProcessingSessions: React.Dispatch<React.SetStateAction<Set<string>>> | null;
   pendingViewSessionRef: React.MutableRefObject<PendingViewSession | null>;

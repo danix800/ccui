@@ -1,10 +1,7 @@
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import type { ProjectViewModel, SessionListItem as Session } from '@shared/models';
-
-// Alias for backward compatibility - components expect 'id' field
-type Project = ProjectViewModel;
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface SessionSelectResult {
   isExternal?: boolean;
@@ -15,21 +12,21 @@ interface UseSessionHandlersProps {
   isSplitEnabled: boolean;
   activeTab: string;
   isMobile: boolean;
-  setExternalProjectSelect: (project: Project) => void;
-  setExternalSessionSelect: (session: Session) => void;
-  setSelectedProject: (project: Project | null) => void;
-  setSelectedSession: (session: Session | null) => void;
+  setExternalProjectSelect: (project: ProjectViewModel) => void;
+  setExternalSessionSelect: (session: SessionListItem) => void;
+  setSelectedProject: (project: ProjectViewModel | null) => void;
+  setSelectedSession: (session: SessionListItem | null) => void;
   setSidebarOpen: (open: boolean) => void;
   setActiveTab: (tab: string) => void;
   baseHandleSessionSelect: (
-    session: Session,
+    session: SessionListItem,
     isSplitEnabled: boolean,
     activeTab: string,
     isMobile: boolean,
     setSidebarOpen: (open: boolean) => void
   ) => SessionSelectResult;
   baseHandleNewSession: (
-    project: Project,
+    project: ProjectViewModel,
     setActiveTab: (tab: string) => void,
     isMobile: boolean,
     setSidebarOpen: (open: boolean) => void
@@ -38,9 +35,9 @@ interface UseSessionHandlersProps {
 }
 
 interface UseSessionHandlersReturn {
-  handleProjectSelect: (project: Project) => void;
-  handleSessionSelect: (session: Session) => void;
-  handleNewSession: (project: Project) => void;
+  handleProjectSelect: (project: ProjectViewModel) => void;
+  handleSessionSelect: (session: SessionListItem) => void;
+  handleNewSession: (project: ProjectViewModel) => void;
   handleSessionDeleteWrapper: (sessionId: string) => void;
 }
 
@@ -65,7 +62,7 @@ export function useSessionHandlers({
   const navigate = useNavigate();
 
   const handleProjectSelect = useCallback(
-    (project: Project) => {
+    (project: ProjectViewModel) => {
       // When split mode is enabled, route to focused panel instead of global state
       if (isSplitEnabled && activeTab === 'chat') {
         setExternalProjectSelect(project);
@@ -95,7 +92,7 @@ export function useSessionHandlers({
   );
 
   const handleSessionSelect = useCallback(
-    (session: Session) => {
+    (session: SessionListItem) => {
       const result = baseHandleSessionSelect(
         session,
         isSplitEnabled,
@@ -125,7 +122,7 @@ export function useSessionHandlers({
   );
 
   const handleNewSession = useCallback(
-    (project: Project) => {
+    (project: ProjectViewModel) => {
       baseHandleNewSession(project, setActiveTab, isMobile, setSidebarOpen);
       setSelectedProject(project);
     },

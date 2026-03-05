@@ -6,7 +6,7 @@
  * Extracted from openai-codex.js to separate concerns.
  */
 
-type UnknownRecord = Record<string, unknown>;
+import type { UnknownRecord } from './unknown-record.js';
 
 // SDK Event Types
 interface SDKEvent {
@@ -92,7 +92,7 @@ interface GenericMessage extends BaseWebSocketMessage {
   data: unknown;
 }
 
-type WebSocketMessage =
+type CodexWsMessage =
   | ItemMessage
   | TurnStartedMessage
   | TurnCompleteMessage
@@ -106,7 +106,7 @@ type WebSocketMessage =
  * @param event - SDK event
  * @returns Transformed event for WebSocket
  */
-export function transformCodexEvent(event: SDKEvent): WebSocketMessage {
+export function transformCodexEvent(event: SDKEvent): CodexWsMessage {
   // Map SDK event types to a consistent format
   switch (event.type) {
     case 'item.started':
@@ -194,12 +194,16 @@ export function transformCodexEvent(event: SDKEvent): WebSocketMessage {
             },
           };
 
-        default:
+        default: {
+          // Keep a stable "record-like" shape for debugging and forward compatibility.
+          // Note: a spread copy keeps the value "record-like".
+          const itemRecord: UnknownRecord = { ...item };
           return {
             type: 'item',
             itemType: item.type,
-            item: item as unknown as UnknownRecord,
+            item: itemRecord,
           };
+        }
       }
     }
 

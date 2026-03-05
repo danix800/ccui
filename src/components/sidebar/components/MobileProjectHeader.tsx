@@ -17,14 +17,14 @@ import TaskIndicator from '../../../features/taskmaster/components/TaskIndicator
 import { cn } from '../../../utils/twUtils';
 import SessionStatusIndicator from '../../SessionStatusIndicator';
 
-import type { Project, Session } from '../../../types/components';
 import type { TFunction } from '../../../utils/sidebarUtils';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface MobileProjectHeaderProps {
   displayName?: string;
   editingName?: string;
   editingProject?: string | null;
-  getAllSessions: (project: Project) => Session[];
+  getAllSessions: (project: ProjectViewModel) => SessionListItem[];
   handleTouchClick: (handler: () => void) => (e: React.TouchEvent) => void;
   isAIMaster?: boolean;
   isExpanded?: boolean;
@@ -38,7 +38,7 @@ interface MobileProjectHeaderProps {
   onStartEditing: (projectName: string) => void;
   onToggleProject: (projectName: string) => void;
   onToggleStarProject: (projectName: string) => void;
-  project: Project;
+  project: ProjectViewModel;
   // projectStatus?: 'running' | 'waiting_input' | 'idle' | 'completed' | 'error';
   projectStatus?: string | null;
   t: TFunction;

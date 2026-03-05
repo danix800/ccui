@@ -3,6 +3,10 @@ import { useState, useEffect, useCallback } from 'react';
 import { getClaudePermissionSuggestion as getMessagePermissionSuggestion } from '../utils/messageUtils';
 import { safeLocalStorage } from '../utils/storageManager';
 
+import type { PermissionRequest } from '../types/messageHandlers';
+import type { UnknownRecord } from '../types/unknown-record';
+import type { WsCommand } from '@shared/models';
+
 const CLAUDE_SETTINGS_KEY = 'claude-settings';
 
 interface ClaudeSettings {
@@ -11,11 +15,9 @@ interface ClaudeSettings {
   lastUpdated?: string;
 }
 
-type PermissionSuggestion = { entry: string } & Record<string, unknown>;
+type PermissionSuggestion = { entry: string } & UnknownRecord;
 
-type Message = { toolId?: string } & Record<string, unknown>;
-
-type PendingPermissionRequest = { sessionId?: string; requestId: string };
+type Message = { toolId?: string } & UnknownRecord;
 
 type ClaudeStatus = {
   text: string;
@@ -23,15 +25,17 @@ type ClaudeStatus = {
   can_interrupt: boolean;
 } | null;
 
+type ClaudePermissionResponseCommand = Extract<WsCommand, { type: 'claude-permission-response' }>;
+
 interface PermissionHandlingProps {
   selectedSession?: { id: string } | null;
   currentSessionId?: string | null;
-  pendingPermissionRequests: PendingPermissionRequest[];
+  pendingPermissionRequests: PermissionRequest[];
   isLoading: boolean;
   provider: string;
-  sendMessage: (message: unknown) => void;
+  sendMessage: (message: WsCommand) => void;
   setPermissionMode: (mode: string) => void;
-  setPendingPermissionRequests: React.Dispatch<React.SetStateAction<PendingPermissionRequest[]>>;
+  setPendingPermissionRequests: React.Dispatch<React.SetStateAction<PermissionRequest[]>>;
   setIsLoading: (loading: boolean) => void;
   setCanAbortSession: (canAbort: boolean) => void;
   setClaudeStatus: (status: ClaudeStatus) => void;
@@ -186,14 +190,15 @@ export function usePermissionHandling({
       }
 
       validIds.forEach((requestId) => {
-        sendMessage({
+        const message: ClaudePermissionResponseCommand = {
           type: 'claude-permission-response',
           requestId,
           allow: Boolean(decision?.allow),
           updatedInput: decision?.updatedInput,
           message: decision?.message,
           rememberEntry: decision?.rememberEntry,
-        });
+        };
+        sendMessage(message);
       });
 
       setPendingPermissionRequests((prev) => {

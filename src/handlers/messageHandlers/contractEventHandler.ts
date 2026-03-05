@@ -3,8 +3,8 @@
  * Handles typed WsEvent messages using the new contract schema
  */
 
-import type { WsEvent } from '../../../shared/models/ws/events';
 import type { MessageHandlerDeps, TokenBudget } from '../../types/messageHandlers';
+import type { WsEvent } from '@shared/models';
 
 /**
  * Handle typed WsEvent messages and update UI state accordingly
@@ -515,7 +515,7 @@ function handleProjectsUpdated(
     updateProjectsFromWebSocket(
       event.projects,
       selectedProject,
-      selectedSession,
+      selectedSession ?? null,
       activeSessions || new Set()
     );
   }
@@ -575,7 +575,7 @@ function handleSystemProgress(
 
   // Create LoadingProgress object matching the legacy format
   const loadingProgress = {
-    type: 'loading_progress', // Keep legacy type for compatibility
+    type: 'loading_progress' as const, // Keep legacy type for compatibility
     loadId: event.loadId || '',
     current: event.current || 0,
     total: event.total || 100,

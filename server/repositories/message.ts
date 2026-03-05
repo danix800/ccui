@@ -1,8 +1,9 @@
-import { messageIndexDb } from '../database/sessions.js';
+import { messageIndexDb, type IndexStatus } from '../database/sessions.js';
 
 import { BaseRepository } from './base.js';
 
 import type { QueryOptions } from './base.js';
+import type { UnknownRecord } from '../utils/unknown-record.js';
 
 // Message-related types
 export interface MessageIndexEntry {
@@ -28,8 +29,7 @@ export interface MessageCreateData {
     id: string;
     role: string;
     content: string;
-    [key: string]: unknown;
-  };
+  } & UnknownRecord;
 }
 
 export interface SearchResult {
@@ -202,13 +202,13 @@ class MessageRepository extends BaseRepository<MessageIndexEntry, string> {
    * @param messages - Array of messages to index
    * @returns Number of messages indexed
    */
-  async indexBatch(sessionId: string, projectPath: string, messages: unknown[]): Promise<number> {
+  async indexBatch(
+    sessionId: string,
+    projectPath: string,
+    messages: Parameters<typeof messageIndexDb.indexMessages>[2]
+  ): Promise<number> {
     try {
-      return messageIndexDb.indexMessages(
-        sessionId,
-        projectPath,
-        messages as unknown as Parameters<typeof messageIndexDb.indexMessages>[2]
-      );
+      return messageIndexDb.indexMessages(sessionId, projectPath, messages);
     } catch (error) {
       throw new Error(`Failed to index batch: ${(error as Error).message}`);
     }
@@ -223,7 +223,23 @@ class MessageRepository extends BaseRepository<MessageIndexEntry, string> {
   async search(query: string, options: SearchOptions = {}): Promise<SearchResult> {
     try {
       const result = messageIndexDb.search(query, options);
-      return result as unknown as SearchResult;
+
+      return {
+        results: (result.results ?? []).map((row) => ({
+          id: String(row.id),
+          session_id: row.session_id,
+          project_path: row.project_path,
+          message_id: row.message_id,
+          role: row.role,
+          content: row.content,
+        })),
+        total: result.total,
+        query,
+        options,
+        limit: result.limit,
+        offset: result.offset,
+        message: result.message,
+      };
     } catch (error) {
       throw new Error(`Failed to search messages: ${(error as Error).message}`);
     }
@@ -266,7 +282,7 @@ class MessageRepository extends BaseRepository<MessageIndexEntry, string> {
     projectPath: string,
     sessionId: string,
     status: string,
-    options: Record<string, unknown> = {}
+    options: UnknownRecord = {}
   ): Promise<boolean> {
     try {
       return messageIndexDb.updateIndexStatus(projectPath, sessionId, status, options);
@@ -281,7 +297,7 @@ class MessageRepository extends BaseRepository<MessageIndexEntry, string> {
    * @param sessionId - The session ID
    * @returns Index status or null
    */
-  async getIndexStatus(projectPath: string, sessionId: string): Promise<unknown | null> {
+  async getIndexStatus(projectPath: string, sessionId: string): Promise<IndexStatus | null> {
     try {
       return messageIndexDb.getIndexStatus(projectPath, sessionId);
     } catch (error) {

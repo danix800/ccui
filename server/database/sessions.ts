@@ -1,6 +1,7 @@
 import { db } from './connection.js';
 
 import type { PermissionPolicy } from '../domain/session/permission-policy.js';
+import type { UnknownRecord } from '../utils/unknown-record.js';
 
 // Session metadata record interface (DB row)
 export interface DbSessionMetadataRow {
@@ -32,7 +33,7 @@ interface RunResult {
 }
 
 // Message interface for indexing
-export interface Message {
+export interface DbMessage {
   id: string;
   role: string;
   content: string | MessageContent[];
@@ -41,11 +42,12 @@ export interface Message {
 }
 
 // Message content item interface
-export interface MessageContent {
+export type MessageContent = {
   type: string;
   text?: string;
-  [key: string]: unknown;
-}
+} & UnknownRecord;
+
+export type DbMessageContent = MessageContent;
 
 // Message index record interface
 interface MessageIndex {
@@ -220,7 +222,7 @@ const messageIndexDb = {
   },
 
   // Index a single message
-  indexMessage: (sessionId: string, projectPath: string, message: Message): boolean => {
+  indexMessage: (sessionId: string, projectPath: string, message: DbMessage): boolean => {
     try {
       const stmt = db.prepare(`
         INSERT INTO message_index (session_id, project_path, message_id, role, content, tool_calls, created_at)
@@ -265,7 +267,7 @@ const messageIndexDb = {
   },
 
   // Batch index multiple messages
-  indexMessages: (sessionId: string, projectPath: string, messages: Message[]): number => {
+  indexMessages: (sessionId: string, projectPath: string, messages: DbMessage[]): number => {
     const indexed = db.transaction(() => {
       let count = 0;
       for (const message of messages) {

@@ -6,7 +6,9 @@ import { Octokit } from '@octokit/rest';
 
 import { normalizeGitHubUrl, parseGitHubUrl } from './shared.js';
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+import type { UnknownRecord } from '../../utils/unknown-record.js';
+
+function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 

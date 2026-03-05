@@ -18,6 +18,8 @@ import { Codex } from '@openai/codex-sdk';
 import { transformCodexEvent } from './utils/codexEventTransformer.js';
 import { mapPermissionModeToCodexOptions } from './utils/permissionModeMapper.js';
 
+import type { UnknownRecord } from './utils/unknown-record.js';
+
 // Types
 interface CodexOptions {
   sessionId?: string;
@@ -40,14 +42,13 @@ interface CodexThread {
   runStreamed: (command: string) => Promise<{ events: AsyncIterable<CodexEvent> }>;
 }
 
-interface CodexEvent {
+type CodexEvent = {
   type: string;
   usage?: {
     input_tokens?: number;
     output_tokens?: number;
   };
-  [key: string]: unknown;
-}
+} & UnknownRecord;
 
 interface CodexSessionInfo {
   thread: CodexThread;

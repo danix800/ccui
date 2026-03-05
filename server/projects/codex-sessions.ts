@@ -10,6 +10,8 @@ import os from 'os';
 import path from 'path';
 import readline from 'readline';
 
+import type { UnknownRecord } from '../utils/unknown-record.js';
+
 // ======================= Interfaces ========================
 
 interface CodexSessionOptions {
@@ -307,7 +309,7 @@ async function getCodexSessionMessages(
       crlfDelay: Infinity,
     });
 
-    const isRecord = (value: unknown): value is Record<string, unknown> =>
+    const isRecord = (value: unknown): value is UnknownRecord =>
       typeof value === 'object' && value !== null && !Array.isArray(value);
 
     // Helper to extract text from Codex content array

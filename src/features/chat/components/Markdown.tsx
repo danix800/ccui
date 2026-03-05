@@ -15,18 +15,13 @@ import remarkMath from 'remark-math';
 
 import CodeBlock from './CodeBlock';
 
+import type { Element } from 'hast';
 import type { Components } from 'react-markdown';
+import type { PluggableList } from 'unified';
 
 interface MarkdownProps {
   children: string;
   className?: string;
-}
-
-interface CodeBlockProps {
-  children?: React.ReactNode;
-  className?: string;
-  inline?: boolean;
-  node?: unknown;
 }
 
 interface ChildrenProps {
@@ -37,6 +32,28 @@ interface LinkProps {
   href?: string;
   children?: React.ReactNode;
 }
+
+type MarkdownComponentProps<Tag extends keyof JSX.IntrinsicElements> =
+  JSX.IntrinsicElements[Tag] & {
+    node?: Element;
+  };
+
+const CodeRenderer: React.FC<MarkdownComponentProps<'code'>> = ({
+  node,
+  children,
+  className,
+  ...props
+}) => {
+  return (
+    <CodeBlock
+      node={node}
+      className={typeof className === 'string' ? className : undefined}
+      {...props}
+    >
+      {children ?? ''}
+    </CodeBlock>
+  );
+};
 
 /**
  * Normalize markdown text where providers mistakenly wrap short inline code with single-line triple fences.
@@ -84,8 +101,8 @@ function unescapeWithMathProtection(text: string): string {
 }
 
 // Common markdown components to ensure consistent rendering (tables, inline code, links, etc.)
-const markdownComponents = {
-  code: CodeBlock as React.ComponentType<CodeBlockProps>,
+const markdownComponents: Components = {
+  code: CodeRenderer,
   blockquote: ({ children }: ChildrenProps) => (
     <blockquote className="border-l-4 border-gray-300 dark:border-gray-600 pl-4 italic text-gray-600 dark:text-gray-400 my-2">
       {children}
@@ -130,17 +147,16 @@ const markdownComponents = {
  */
 const Markdown: React.FC<MarkdownProps> = ({ children, className }) => {
   const content = normalizeInlineCodeFences(unescapeWithMathProtection(String(children ?? '')));
-  const remarkPlugins = useMemo(() => [remarkGfm, remarkMath], []);
+  const remarkPlugins = useMemo<PluggableList>(() => [remarkGfm, remarkMath], []);
   // Configure KaTeX with strict: false to ignore malformed LaTeX instead of throwing warnings
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const rehypePlugins = useMemo(() => [[rehypeKatex, { strict: false }]] as any, []);
+  const rehypePlugins = useMemo<PluggableList>(() => [[rehypeKatex, { strict: false }]], []);
 
   return (
     <div className={className}>
       <ReactMarkdown
         remarkPlugins={remarkPlugins}
         rehypePlugins={rehypePlugins}
-        components={markdownComponents as Components}
+        components={markdownComponents}
       >
         {content}
       </ReactMarkdown>

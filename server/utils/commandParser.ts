@@ -6,6 +6,7 @@ import { promisify } from 'util';
 import matter from 'gray-matter';
 import { parse as parseShellCommand } from 'shell-quote';
 
+import type { UnknownRecord } from './unknown-record.js';
 import type { ParseEntry } from 'shell-quote';
 
 const execFileAsync = promisify(execFile);
@@ -30,7 +31,7 @@ const BASH_COMMAND_ALLOWLIST = [
 
 // Type definitions
 interface ParsedCommand {
-  data: Record<string, unknown>;
+  data: UnknownRecord;
   content: string;
   raw: string;
 }
@@ -60,8 +61,10 @@ interface ExecFileResult {
 export function parseCommand(content: string): ParsedCommand {
   try {
     const parsed = matter(content);
+    const data: UnknownRecord =
+      parsed.data && typeof parsed.data === 'object' ? (parsed.data as UnknownRecord) : {};
     return {
-      data: parsed.data || {},
+      data,
       content: parsed.content || '',
       raw: content,
     };

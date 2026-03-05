@@ -22,6 +22,14 @@ interface GitHubUrlParts {
   repo: string;
 }
 
+function containsAsciiControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
 /**
  * Middleware to authenticate agent API requests.
  *
@@ -159,9 +167,7 @@ export function validateBranchName(branchName: string): ValidationResult {
   }
 
   // Check for ASCII control characters (NULL through UNIT SEPARATOR, and DEL)
-  // Using range-based check to avoid control character literals in regex
-  // eslint-disable-next-line no-control-regex
-  if (/[\x00-\x1f\x7f]/.test(branchName)) {
+  if (containsAsciiControlChars(branchName)) {
     return { valid: false, error: 'Branch name cannot contain control characters' };
   }
 

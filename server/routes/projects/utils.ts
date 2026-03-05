@@ -3,6 +3,8 @@ import { promises as fs } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+import type { UnknownRecord } from '../../utils/unknown-record.js';
+
 // Configure allowed workspace root (defaults to user's home directory)
 export const WORKSPACES_ROOT: string = process.env.WORKSPACES_ROOT || os.homedir();
 
@@ -34,7 +36,7 @@ export const FORBIDDEN_PATHS: string[] = [
   'C:\\$Recycle.Bin',
 ];
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 

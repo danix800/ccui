@@ -3,7 +3,6 @@ import React from 'react';
 /** Message type for interactive prompts */
 interface InteractiveMessage {
   content: string;
-  [key: string]: unknown;
 }
 
 interface InteractivePromptProps {

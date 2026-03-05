@@ -11,7 +11,9 @@ import CodeEditor from './CodeEditor';
 import FloatingTerminal from './FloatingTerminal';
 import ImageViewer from './ImageViewer';
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+import type { UnknownRecord } from '../types/unknown-record';
+
+function isRecord(value: unknown): value is UnknownRecord {
   return Boolean(value) && typeof value === 'object';
 }
 

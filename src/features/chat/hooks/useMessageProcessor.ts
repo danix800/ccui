@@ -3,34 +3,36 @@ import { useEffect } from 'react';
 import { handleWsEvent } from '../../../handlers/messageHandlers/contractEventHandler';
 
 import type { MessageHandlerDeps } from '../../../types/messageHandlers';
+import type { FetchOptions } from '../../../utils/api';
 import type { RawMessage } from '../../../utils/messageConverter';
-import type {
-  WsMessage,
-  SessionListItem,
-  Project,
-  PermissionRequest,
-  PendingViewSession,
-  TokenBudget,
-  ChatMessage,
-  SafeJsonResult,
-} from '../types';
+import type { InboundWsEventWithMeta } from '../../../utils/websocket';
+import type { PendingViewSession, SafeJsonResult } from '../types';
+import type { SessionListItem } from '@shared/models';
 import type { MutableRefObject, RefObject } from 'react';
 
-interface UseMessageProcessorProps {
-  messages: WsMessage[];
+function asUnknown<T>(value: T): unknown {
+  return value;
+}
+
+function cast<T>(value: unknown): T {
+  return value as T;
+}
+
+interface UseMessageProcessorProps<TChatMessage, TPermissionRequest, TTokenBudget> {
+  messages: InboundWsEventWithMeta[];
   currentSessionId: string | null;
   selectedSession: SessionListItem | null;
   processingSessions: Set<string> | null;
   isLoading: boolean;
   pendingViewSessionRef: MutableRefObject<PendingViewSession | null>;
   isSystemSessionChangeRef: MutableRefObject<boolean>;
-  provider: string;
-  selectedProject: Project | null;
+  provider: MessageHandlerDeps['provider'];
+  selectedProject: MessageHandlerDeps['selectedProject'];
   autoScrollToBottom: boolean;
   scrollContainerRef: RefObject<HTMLElement>;
-  isNearBottom: boolean;
+  isNearBottom: () => boolean;
   scrollToBottom: () => void;
-  chatMessages: ChatMessage[];
+  chatMessages: TChatMessage[];
   loadSessionMessages: (
     projectName: string,
     sessionId: string,
@@ -38,20 +40,20 @@ interface UseMessageProcessorProps {
     provider?: string
   ) => Promise<RawMessage[]>;
   loadCursorSessionMessages: (projectPath: string, sessionId: string) => Promise<RawMessage[]>;
-  authenticatedFetch: typeof fetch;
+  authenticatedFetch: (url: string, options?: FetchOptions) => Promise<Response>;
   decodeHtmlEntities: (text: string) => string;
   safeJsonParse: <T = unknown>(text: string) => SafeJsonResult<T>;
   streamBufferRef: MutableRefObject<string>;
-  streamTimerRef: MutableRefObject<NodeJS.Timeout | null>;
+  streamTimerRef: MutableRefObject<ReturnType<typeof setTimeout> | null>;
   processedMessagesCountRef: MutableRefObject<number>;
   // Setters
   setIsLoading: (loading: boolean) => void;
   setCanAbortSession: (canAbort: boolean) => void;
-  setChatMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
-  setPendingPermissionRequests: React.Dispatch<React.SetStateAction<PermissionRequest[]>>;
+  setChatMessages: React.Dispatch<React.SetStateAction<TChatMessage[]>>;
+  setPendingPermissionRequests: React.Dispatch<React.SetStateAction<TPermissionRequest[]>>;
   setCurrentSessionId: (sessionId: string | null) => void;
   setIsSystemSessionChange: (isSystem: boolean) => void;
-  setTokenBudget: (budget: TokenBudget | null) => void;
+  setTokenBudget: React.Dispatch<React.SetStateAction<TTokenBudget>>;
   // Streaming setters use simplified string state for UI rendering
   setStreamingMessage: (message: string) => void;
   setStreamingThinking: (thinking: string) => void;
@@ -68,7 +70,11 @@ interface UseMessageProcessorProps {
  * Custom hook to handle WebSocket message processing
  * Extracted from ChatInterface.jsx to reduce component complexity
  */
-export function useMessageProcessor({
+export function useMessageProcessor<
+  TChatMessage = unknown,
+  TPermissionRequest = unknown,
+  TTokenBudget = unknown,
+>({
   messages,
   currentSessionId,
   selectedSession,
@@ -108,7 +114,7 @@ export function useMessageProcessor({
   onNavigateToSession,
   onSessionInactive,
   onSessionNotProcessing,
-}: UseMessageProcessorProps): void {
+}: UseMessageProcessorProps<TChatMessage, TPermissionRequest, TTokenBudget>): void {
   // Processing sessions effect
   useEffect(() => {
     // Check both currentSessionId and selectedSession.id for split view support
@@ -150,14 +156,22 @@ export function useMessageProcessor({
       onSessionNotProcessing?.(sessionId);
     };
 
-    const deps = {
-      setChatMessages,
+    const deps: MessageHandlerDeps = {
+      setChatMessages: (updater) => {
+        setChatMessages(cast<React.SetStateAction<TChatMessage[]>>(asUnknown(updater)));
+      },
       setIsLoading,
       setCanAbortSession,
-      setPendingPermissionRequests,
+      setPendingPermissionRequests: (updater) => {
+        setPendingPermissionRequests(
+          cast<React.SetStateAction<TPermissionRequest[]>>(asUnknown(updater))
+        );
+      },
       setCurrentSessionId,
       setIsSystemSessionChange,
-      setTokenBudget,
+      setTokenBudget: (budget) => {
+        setTokenBudget(cast<React.SetStateAction<TTokenBudget>>(asUnknown(budget)));
+      },
       setStreamingMessage,
       setStreamingThinking,
       setClaudeStatus,
@@ -169,18 +183,20 @@ export function useMessageProcessor({
       isSystemSessionChangeRef,
       onReplaceTemporarySession,
       onProjectsUpdated: undefined,
-      onNavigateToSession,
+      onNavigateToSession: onNavigateToSession
+        ? (sessionId) => onNavigateToSession(selectedProject?.id ?? '', sessionId)
+        : undefined,
       onSessionInactive,
       onSessionNotProcessing,
-      provider,
-      authenticatedFetch,
+      authenticatedFetch: (url, options) => {
+        return authenticatedFetch(url, cast<FetchOptions | undefined>(asUnknown(options)));
+      },
       decodeHtmlEntities,
       safeJsonParse,
       streamBufferRef,
       streamTimerRef,
       isLoading,
       autoReloadOnExternal: false,
-      chatMessages,
       loadSessionMessages,
       loadCursorSessionMessages,
       selectedProject,
@@ -188,7 +204,9 @@ export function useMessageProcessor({
       scrollContainerRef,
       isNearBottom,
       scrollToBottom,
-    } as unknown as MessageHandlerDeps;
+      provider,
+      chatMessages: cast<MessageHandlerDeps['chatMessages']>(asUnknown(chatMessages)),
+    };
 
     // Process each new message
     for (const event of newMessages) {

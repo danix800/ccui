@@ -13,6 +13,9 @@ import os from 'os';
 import path from 'path';
 
 import {
+  type CodexProviderSessionMeta,
+  type CodexMessage,
+  type CodexSessionMeta,
   getCodexSessions,
   getCodexSessionMessages,
   deleteCodexSession,
@@ -20,6 +23,7 @@ import {
 } from '../../projects/codex-sessions.js';
 import { BaseProvider } from '../base-provider.js';
 
+import type { UnknownRecord } from '../../utils/unknown-record.js';
 import type {
   ProviderSession,
   SessionStatus,
@@ -41,42 +45,11 @@ function getErrorMessage(error: unknown): string {
   return 'Unknown error';
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/**
- * Codex session data from JSONL parser
- */
-interface CodexSessionData {
-  id: string;
-  cwd?: string;
-  timestamp?: string;
-  summary?: string;
-  messageCount?: number;
-  model?: string;
-  git?: unknown;
-}
-
-/**
- * Codex sessions list response from getCodexSessions
- */
-interface CodexSessionsResponse {
-  id: string;
-  cwd?: string;
-  lastActivity: Date;
-  summary: string;
-  messageCount: number;
-  model?: string;
-  filePath?: string;
-  provider: 'codex';
-}
-
 /**
  * Codex provider implementation
  */
 class CodexProvider extends BaseProvider {
-  constructor(config: Record<string, unknown> = {}) {
+  constructor(config: UnknownRecord = {}) {
     super(config);
     this.name = 'codex';
   }
@@ -148,7 +121,7 @@ class CodexProvider extends BaseProvider {
       }
 
       // Parse the session file to get metadata
-      const sessionData = (await parseCodexSessionFile(sessionFilePath)) as CodexSessionData | null;
+      const sessionData: CodexSessionMeta | null = await parseCodexSessionFile(sessionFilePath);
       if (!sessionData || sessionData.id !== sessionId) {
         return null;
       }
@@ -189,9 +162,9 @@ class CodexProvider extends BaseProvider {
       const { limit = 5, offset = 0 } = options;
 
       // Use existing getCodexSessions function
-      const codexSessions = (await getCodexSessions(projectPath, {
+      const codexSessions: CodexProviderSessionMeta[] = await getCodexSessions(projectPath, {
         limit: limit + offset,
-      })) as unknown as CodexSessionsResponse[];
+      });
 
       // Apply offset by slicing the array
       const paginatedSessions = codexSessions.slice(offset, offset + limit);
@@ -269,19 +242,28 @@ class CodexProvider extends BaseProvider {
       const { limit, offset = 0 } = options;
 
       // Use existing getCodexSessionMessages function
-      const result: unknown = await getCodexSessionMessages(sessionId, limit ?? undefined, offset);
-      const record = isRecord(result) ? result : {};
-      const messages = Array.isArray(record.messages) ? record.messages : [];
-      const total = typeof record.total === 'number' ? record.total : 0;
-      const hasMore = typeof record.hasMore === 'boolean' ? record.hasMore : false;
+      const result = await getCodexSessionMessages(sessionId, limit ?? null, offset);
+      const messages: CodexMessage[] = Array.isArray(result.messages) ? result.messages : [];
+      const total = 'total' in result ? result.total : 0;
+      const hasMore = 'hasMore' in result ? result.hasMore : false;
+
+      const providerMessages: MessagesResponse['messages'] = messages.map((message) => ({
+        type: message.type,
+        timestamp: new Date(message.timestamp || 0),
+        message: message.message,
+        toolName: message.toolName,
+        toolInput: message.toolInput,
+        toolCallId: message.toolCallId,
+        output: message.output,
+      }));
 
       // Return in provider format (getCodexSessionMessages already returns correct format)
       return {
-        messages: messages as unknown as MessagesResponse['messages'],
+        messages: providerMessages,
         total,
         hasMore,
-        tokenUsage: record.tokenUsage,
-      } as MessagesResponse;
+        tokenUsage: result.tokenUsage,
+      };
     } catch (error: unknown) {
       console.error(`CodexProvider.getMessages error for ${sessionId}:`, getErrorMessage(error));
       return { messages: [], total: 0, hasMore: false };

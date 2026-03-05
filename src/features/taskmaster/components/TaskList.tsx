@@ -37,11 +37,11 @@ import type {
   PRDFile,
   TaskMasterTaskStatus,
 } from '../types';
-import type { Project } from '@/types/components';
+import type { ProjectViewModel } from '@shared/models';
 
 interface TaskListProps {
   className?: string;
-  currentProject: Project | null;
+  currentProject: ProjectViewModel | null;
   defaultView?: ViewMode;
   existingPRDs?: PRDFile[];
   onRefreshPRDs?: () => void;
@@ -120,12 +120,12 @@ const TaskList: React.FC<TaskListProps> = ({
   // Check if TaskMaster is configured
   const hasTaskMasterDirectory =
     (
-      currentProject as Project & {
+      currentProject as ProjectViewModel & {
         taskMasterConfigured?: boolean;
         taskmaster?: { hasTaskmaster?: boolean };
       }
     )?.taskMasterConfigured ||
-    (currentProject as Project & { taskmaster?: { hasTaskmaster?: boolean } })?.taskmaster
+    (currentProject as ProjectViewModel & { taskmaster?: { hasTaskmaster?: boolean } })?.taskmaster
       ?.hasTaskmaster ||
     (projectTaskMaster as { hasTaskmaster?: boolean })?.hasTaskmaster;
 

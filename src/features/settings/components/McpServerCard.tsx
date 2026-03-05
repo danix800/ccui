@@ -5,11 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 
-// McpServer interface for this component
-export interface McpServer {
-  id?: string | number;
-  name: string;
-  type?: string;
+import type { MCPServerSettings } from '@shared/models';
+
+export type McpServer = Omit<MCPServerSettings, 'scope'> & {
   scope?: string;
   config?: {
     command?: string;
@@ -17,12 +15,10 @@ export interface McpServer {
     args?: string[];
     env?: Record<string, string>;
   };
-  [key: string]: unknown;
-}
+};
 
 interface Tool {
   name: string;
-  [key: string]: unknown;
 }
 
 interface TestResult {

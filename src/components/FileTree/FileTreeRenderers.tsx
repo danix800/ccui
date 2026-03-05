@@ -5,7 +5,7 @@ import { isImageFile, formatFileSize, formatRelativeTime } from '../../utils/fil
 import { cn } from '../../utils/twUtils';
 import { Button } from '../ui/button';
 
-import type { Project } from '../../types/components';
+import type { ProjectViewModel } from '@shared/models';
 
 interface FileItem {
   name: string;
@@ -59,7 +59,7 @@ const getFileIcon = (filename: string): React.ReactNode => {
 
 const handleItemClick = (
   item: FileItem,
-  selectedProject: Project,
+  selectedProject: ProjectViewModel,
   expandedDirs: Set<string>,
   toggleDirectory: (path: string) => void,
   setSelectedImage: (file: SelectedFile) => void,
@@ -89,7 +89,7 @@ export const FileTreeRenderers = {
   renderSimple: (
     items: FileItem[],
     level: number = 0,
-    selectedProject: Project,
+    selectedProject: ProjectViewModel,
     expandedDirs: Set<string>,
     toggleDirectory: (path: string) => void,
     setSelectedImage: (file: SelectedFile) => void,
@@ -150,7 +150,7 @@ export const FileTreeRenderers = {
   renderDetailed: (
     items: FileItem[],
     level: number = 0,
-    selectedProject: Project,
+    selectedProject: ProjectViewModel,
     expandedDirs: Set<string>,
     toggleDirectory: (path: string) => void,
     setSelectedImage: (file: SelectedFile) => void,
@@ -217,7 +217,7 @@ export const FileTreeRenderers = {
   renderCompact: (
     items: FileItem[],
     level: number = 0,
-    selectedProject: Project,
+    selectedProject: ProjectViewModel,
     expandedDirs: Set<string>,
     toggleDirectory: (path: string) => void,
     setSelectedImage: (file: SelectedFile) => void,

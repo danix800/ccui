@@ -1,5 +1,7 @@
 import { authenticatedFetch } from '../utils/api';
 
+import type { UnknownRecord } from '../types/unknown-record';
+
 /**
  * MCP Server configuration interface
  */
@@ -40,12 +42,11 @@ interface McpServerData {
 /**
  * API response wrapper
  */
-interface ApiResponse<T = unknown> {
+type ApiResponse<T = never> = {
   success: boolean;
   error?: string;
   servers?: T;
-  [key: string]: unknown;
-}
+} & UnknownRecord;
 
 /**
  * CLI server format (from Claude CLI)

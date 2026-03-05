@@ -20,12 +20,31 @@ import {
   handleShellResize,
 } from './ws-shell-utils.js';
 
+import type { PtySessionInfo } from './shared-state.js';
+import type { UnknownRecord } from '../utils/unknown-record.js';
 import type { IPty } from 'node-pty';
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   if (typeof error === 'string') return error;
   return 'Unknown error';
+}
+
+function isRecord(value: unknown): value is UnknownRecord {
+  return typeof value === 'object' && value !== null;
+}
+
+function isShellSession(value: unknown): value is ShellSession {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.status === 'string' &&
+    typeof value.lastActivity === 'number' &&
+    Array.isArray(value.buffer)
+  );
+}
+
+function hasPty(value: ShellSession): value is ShellSession & { pty: IPty } {
+  return typeof value.pty === 'object' && value.pty !== null;
 }
 
 interface InitData {
@@ -39,11 +58,40 @@ interface InitData {
   rows?: number;
 }
 
-interface MessageData {
-  type: 'init' | 'input' | 'resize';
-  data?: string;
-  cols?: number;
-  rows?: number;
+type ShellWsInitMessage = InitData & { type: 'init' };
+type ShellWsInputMessage = { type: 'input'; data?: string };
+type ShellWsResizeMessage = { type: 'resize'; cols?: number; rows?: number };
+
+type ShellWsMessage = ShellWsInitMessage | ShellWsInputMessage | ShellWsResizeMessage;
+
+function parseShellWsMessage(value: unknown): ShellWsMessage | null {
+  if (!isRecord(value)) return null;
+  const type = value.type;
+  if (type !== 'init' && type !== 'input' && type !== 'resize') return null;
+
+  if (type === 'init') {
+    return {
+      type,
+      projectPath: typeof value.projectPath === 'string' ? value.projectPath : undefined,
+      sessionId: typeof value.sessionId === 'string' ? value.sessionId : undefined,
+      hasSession: typeof value.hasSession === 'boolean' ? value.hasSession : undefined,
+      provider: typeof value.provider === 'string' ? value.provider : undefined,
+      initialCommand: typeof value.initialCommand === 'string' ? value.initialCommand : undefined,
+      isPlainShell: typeof value.isPlainShell === 'boolean' ? value.isPlainShell : undefined,
+      cols: typeof value.cols === 'number' ? value.cols : undefined,
+      rows: typeof value.rows === 'number' ? value.rows : undefined,
+    };
+  }
+
+  if (type === 'input') {
+    return { type, data: typeof value.data === 'string' ? value.data : undefined };
+  }
+
+  return {
+    type,
+    cols: typeof value.cols === 'number' ? value.cols : undefined,
+    rows: typeof value.rows === 'number' ? value.rows : undefined,
+  };
 }
 
 type PtySession = ShellSession & {
@@ -57,9 +105,98 @@ type PtySession = ShellSession & {
   timeoutId: NodeJS.Timeout | null;
 };
 
+function isPtySession(value: unknown): value is PtySession {
+  if (!isRecord(value)) return false;
+  const ptyCandidate = value.pty;
+  const wsCandidate = value.ws;
+  const timeoutIdCandidate = value.timeoutId;
+
+  return (
+    typeof value.projectPath === 'string' &&
+    typeof value.sessionId === 'string' &&
+    typeof value.status === 'string' &&
+    typeof value.lastActivity === 'number' &&
+    Array.isArray(value.buffer) &&
+    typeof ptyCandidate === 'object' &&
+    ptyCandidate !== null &&
+    typeof (ptyCandidate as { kill?: unknown }).kill === 'function' &&
+    (wsCandidate === null || wsCandidate instanceof WebSocket) &&
+    (timeoutIdCandidate === null || typeof timeoutIdCandidate === 'object')
+  );
+}
+
 interface SessionResult {
   key: string;
   process: IPty;
+}
+
+class ShellSessionMapAdapter implements Map<string, ShellSession> {
+  public readonly [Symbol.toStringTag] = 'Map';
+
+  public constructor(private readonly inner: Map<string, PtySessionInfo>) {}
+
+  public get size(): number {
+    return this.inner.size;
+  }
+
+  public clear(): void {
+    this.inner.clear();
+  }
+
+  public delete(key: string): boolean {
+    return this.inner.delete(key);
+  }
+
+  public forEach(
+    callbackfn: (value: ShellSession, key: string, map: Map<string, ShellSession>) => void,
+    thisArg?: unknown
+  ): void {
+    this.inner.forEach((value, key) => {
+      if (!isShellSession(value)) return;
+      callbackfn.call(thisArg, value, key, this);
+    });
+  }
+
+  public get(key: string): ShellSession | undefined {
+    const value = this.inner.get(key);
+    if (!isShellSession(value)) return undefined;
+    return value;
+  }
+
+  public has(key: string): boolean {
+    return this.inner.has(key);
+  }
+
+  public set(key: string, value: ShellSession): this {
+    if (!hasPty(value)) {
+      throw new Error('PTY session must include a pty instance');
+    }
+    this.inner.set(key, value);
+    return this;
+  }
+
+  public entries(): MapIterator<[string, ShellSession]> {
+    return this[Symbol.iterator]();
+  }
+
+  public *keys(): MapIterator<string> {
+    for (const [key] of this) {
+      yield key;
+    }
+  }
+
+  public *values(): MapIterator<ShellSession> {
+    for (const [, value] of this) {
+      yield value;
+    }
+  }
+
+  public *[Symbol.iterator](): MapIterator<[string, ShellSession]> {
+    for (const [key, value] of this.inner) {
+      if (!isShellSession(value)) continue;
+      yield [key, value];
+    }
+  }
 }
 
 /**
@@ -68,7 +205,8 @@ interface SessionResult {
  */
 export function handleShellConnection(ws: WebSocket): void {
   console.log('Shell client connected');
-  const ptySessionsMap = getPtySessionsMap() as unknown as Map<string, PtySession>;
+  const ptySessionsMap = getPtySessionsMap();
+  const shellSessionMap = new ShellSessionMapAdapter(ptySessionsMap);
   const _PTY_SESSION_TIMEOUT = getPtySessionTimeout();
 
   let shellProcess: IPty | null = null;
@@ -76,11 +214,17 @@ export function handleShellConnection(ws: WebSocket): void {
 
   ws.on('message', async (message: Buffer | string) => {
     try {
-      const data = JSON.parse(message.toString()) as MessageData & InitData;
+      const parsed: unknown = JSON.parse(message.toString());
+      if (!isRecord(parsed)) {
+        throw new Error('Invalid shell message');
+      }
+
+      const data = parseShellWsMessage(parsed);
+      if (!data) return;
       console.log('Shell message received:', data.type);
 
       if (data.type === 'init') {
-        const result = handleInit(data, ws, ptySessionsMap, _PTY_SESSION_TIMEOUT);
+        const result = handleInit(data, ws, ptySessionsMap, shellSessionMap, _PTY_SESSION_TIMEOUT);
         if (result) {
           ptySessionKey = result.key;
           shellProcess = result.process;
@@ -110,7 +254,7 @@ export function handleShellConnection(ws: WebSocket): void {
 
     if (ptySessionKey) {
       const session = ptySessionsMap.get(ptySessionKey);
-      if (session) {
+      if (isPtySession(session)) {
         console.log('PTY session kept alive, will timeout in 30 minutes:', ptySessionKey);
         session.ws = null;
 
@@ -139,7 +283,8 @@ export function handleShellConnection(ws: WebSocket): void {
 function handleInit(
   data: InitData,
   ws: WebSocket,
-  ptySessionsMap: Map<string, PtySession>,
+  ptySessionsMap: Map<string, PtySessionInfo>,
+  shellSessionMap: Map<string, ShellSession>,
   _PTY_SESSION_TIMEOUT: number
 ): SessionResult | null {
   const projectPath = data.projectPath || process.cwd();
@@ -173,7 +318,7 @@ function handleInit(
   // Kill any existing login session before starting fresh
   if (isLoginCommand) {
     const oldSession = ptySessionsMap.get(ptySessionKey);
-    if (oldSession) {
+    if (isPtySession(oldSession)) {
       console.log('Cleaning up existing login session:', ptySessionKey);
       if (oldSession.timeoutId) clearTimeout(oldSession.timeoutId);
       if (oldSession.pty && oldSession.pty.kill) oldSession.pty.kill();
@@ -182,7 +327,7 @@ function handleInit(
   }
 
   const existingSession = isLoginCommand ? null : ptySessionsMap.get(ptySessionKey);
-  if (existingSession) {
+  if (isPtySession(existingSession)) {
     return reconnectToSession(existingSession, ws, ptySessionKey);
   }
 
@@ -191,6 +336,7 @@ function handleInit(
     data,
     ws,
     ptySessionsMap,
+    shellSessionMap,
     ptySessionKey,
     projectPath,
     sessionId,
@@ -260,7 +406,8 @@ function reconnectToSession(
 function startNewSession(
   data: InitData,
   ws: WebSocket,
-  ptySessionsMap: Map<string, PtySession>,
+  ptySessionsMap: Map<string, PtySessionInfo>,
+  shellSessionMap: Map<string, ShellSession>,
   ptySessionKey: string,
   projectPath: string,
   sessionId: string | undefined,
@@ -340,7 +487,7 @@ function startNewSession(
       lastActivity: Date.now(),
     });
 
-    setupShellProcessHandlers(shellProcess, ptySessionKey, ptySessionsMap);
+    setupShellProcessHandlers(shellProcess, ptySessionKey, shellSessionMap);
 
     return { key: ptySessionKey, process: shellProcess };
   } catch (spawnError: unknown) {

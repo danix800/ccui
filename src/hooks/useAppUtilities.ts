@@ -7,11 +7,12 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 
 import { version } from '../../package.json';
 
-import type { LoadingProgress, Session } from '../types/components';
 import type { ReleaseInfo } from '../types/hooks';
+import type { LoadingProgress } from '../types/loading-progress';
 import type { SessionStatus } from '@/features/chat/hooks/useSessions';
+import type { SessionListItem } from '@shared/models';
 
-// Session status constants (matching backend)
+// SessionListItem status constants (matching backend)
 const SESSION_STATUS = {
   RUNNING: 'running',
   WAITING_INPUT: 'waiting_input',
@@ -20,24 +21,18 @@ const SESSION_STATUS = {
   IDLE: 'idle',
 } as const;
 
-// Type definitions
-// interface LoadingProgress {
-//   phase?: string;
-//   [key: string]: unknown;
-// }
-
 interface TaskInfo {
   sessionId: string;
   input: string;
 }
 
 interface UseDocumentTitleParams {
-  selectedSession: Session | null;
+  selectedSession: SessionListItem | null;
   sessionStatuses: Record<string, SessionStatus> | null;
 }
 
 interface UseBrowserNotificationParams {
-  selectedSession: Session | null;
+  selectedSession: SessionListItem | null;
   sessionStatuses: Record<string, SessionStatus> | null;
   enabled?: boolean;
 }
@@ -224,7 +219,7 @@ function useDocumentTitle({ selectedSession, sessionStatuses }: UseDocumentTitle
   useEffect(() => {
     const baseTitle = 'Claude Code UI';
 
-    const sessionName = selectedSession ? selectedSession.summary || 'New Session' : null;
+    const sessionName = selectedSession ? selectedSession.summary || 'New SessionListItem' : null;
 
     const activeStatuses: Record<string, number> = {};
     const statusWithInputs: Record<string, TaskInfo[]> = {};
@@ -465,11 +460,11 @@ export function useBrowserNotification({
 
       const isCurrentSession =
         selectedSession?.id === sessionId ||
-        (selectedSession as Session & { sessionId?: string })?.sessionId === sessionId;
+        (selectedSession as SessionListItem & { sessionId?: string })?.sessionId === sessionId;
       const sessionName =
         isCurrentSession && selectedSession
-          ? selectedSession.summary || 'New Session'
-          : `Session ${sessionId.slice(0, 8)}`;
+          ? selectedSession.summary || 'New SessionListItem'
+          : `SessionListItem ${sessionId.slice(0, 8)}`;
 
       const lastUserInput = sessionInfo?.lastUserInput;
       const truncatedInput = lastUserInput

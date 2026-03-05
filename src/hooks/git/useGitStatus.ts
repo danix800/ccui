@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 
-import type { Project } from '@/features/chat/types';
+import type { ProjectViewModel } from '@shared/models';
 import type { Dispatch, SetStateAction } from 'react';
 
 interface GitStatus {
@@ -68,7 +68,7 @@ interface UseGitStatusReturn {
  * Hook for managing git status, branch info, and file selection
  */
 export function useGitStatus(
-  selectedProject: Project | null,
+  selectedProject: ProjectViewModel | null,
   gitOps: GitOperations,
   activeView: string
 ): UseGitStatusReturn {
@@ -80,8 +80,21 @@ export function useGitStatus(
   const [expandedFiles, setExpandedFiles] = useState<Set<string>>(new Set());
   const [remoteStatus, setRemoteStatus] = useState<RemoteStatus | null>(null);
 
+  const fetchDiffForFile = useCallback(
+    async (filePath: string): Promise<void> => {
+      const diff = await gitOps.fetchFileDiff(filePath);
+      if (diff) {
+        setGitDiff((prev) => ({
+          ...prev,
+          [filePath]: diff,
+        }));
+      }
+    },
+    [gitOps]
+  );
+
   // Centralized data loading function
-  const loadGitData = async (): Promise<void> => {
+  const loadGitData = useCallback(async (): Promise<void> => {
     const [status, branchList, remoteInfo] = await Promise.all([
       gitOps.fetchGitStatus(),
       gitOps.fetchBranches(),
@@ -114,24 +127,14 @@ export function useGitStatus(
     const branchNames = branchList.map((b: Branch) => b.name);
     setBranches(branchNames);
     setRemoteStatus(remoteInfo);
-  };
+  }, [fetchDiffForFile, gitOps]);
 
   // Load data when project changes
   useEffect(() => {
     if (selectedProject) {
       loadGitData();
     }
-  }, [selectedProject, activeView]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const fetchDiffForFile = async (filePath: string): Promise<void> => {
-    const diff = await gitOps.fetchFileDiff(filePath);
-    if (diff) {
-      setGitDiff((prev) => ({
-        ...prev,
-        [filePath]: diff,
-      }));
-    }
-  };
+  }, [activeView, loadGitData, selectedProject]);
 
   // File selection operations
   const toggleFileSelected = (filePath: string): void => {

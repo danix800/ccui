@@ -64,10 +64,7 @@ export interface HandleUIPermissionParams extends HandlePermissionParams {
 type CanUseToolContext = { signal?: AbortSignal } | undefined;
 
 function sendEvent(ws: WriterType, payload: unknown): void {
-  const maybeSender = ws as unknown as { send?: (data: unknown) => void };
-  if (typeof maybeSender.send === 'function') {
-    maybeSender.send(payload);
-  }
+  ws.send?.(payload);
 }
 
 function toPermissionToolInput(input: unknown): ToolInput | string {
@@ -241,10 +238,7 @@ export function createCanUseToolCallback({
     );
 
     // Check if file-based permission hook is enabled (for AI Master managed sessions)
-    if (
-      (options as unknown as { enablePermissionHook?: boolean } | null | undefined)
-        ?.enablePermissionHook
-    ) {
+    if ((options as { enablePermissionHook?: boolean } | null | undefined)?.enablePermissionHook) {
       const result = await handleFileBasedPermission({
         safeToolName,
         input,

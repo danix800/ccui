@@ -1,14 +1,11 @@
-import {
-  toUserCredentialFromDB,
-  toUserCredentialViewModel,
-} from '../../shared/models/core/settings.js';
+import { toUserCredentialFromDB, toUserCredentialViewModel } from '@shared/models/core/settings.js';
 
 import { db } from './connection.js';
 
 import type {
   UserCredentialDatabaseRow,
   UserCredentialViewModel,
-} from '../../shared/models/core/settings.js';
+} from '@shared/models/core/settings.js';
 
 // Run result from better-sqlite3
 interface RunResult {

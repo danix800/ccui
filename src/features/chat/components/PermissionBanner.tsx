@@ -1,19 +1,12 @@
 import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { SessionListItem } from '../../../../shared/models';
+import type { PermissionRequest } from '../../../types/messageHandlers';
+import type { UnknownRecord } from '../../../types/unknown-record';
+import type { SessionListItem } from '@shared/models';
 
 /** Provider type */
 type Provider = 'claude' | 'cursor' | 'codex';
-
-/** Permission request object */
-interface PermissionRequest {
-  requestId: string;
-  sessionId?: string;
-  toolName: string;
-  input?: unknown;
-  [key: string]: unknown;
-}
 
 interface PermissionBannerProps {
   currentSessionId?: string | null;
@@ -29,7 +22,7 @@ interface PermissionBannerProps {
 }
 
 // Helper to parse JSON safely
-function safeJsonParse(value: unknown): Record<string, unknown> | null {
+function safeJsonParse(value: unknown): UnknownRecord | null {
   try {
     return JSON.parse(value as string);
   } catch {
@@ -100,7 +93,7 @@ function getClaudeSettings(): {
 function grantClaudeToolPermission(entry: string): {
   success: boolean;
   alreadyAllowed?: boolean;
-  updatedSettings?: Record<string, unknown>;
+  updatedSettings?: UnknownRecord;
 } {
   if (!entry) return { success: false };
 

@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 
 import { api } from '../../../utils/api';
 
-import type { Project } from '@/types/components';
+import type { ProjectViewModel } from '@shared/models';
 
 interface Template {
   id: string;
@@ -14,7 +14,7 @@ interface Template {
 }
 
 interface TemplateSelectorProps {
-  currentProject?: Project;
+  currentProject?: ProjectViewModel;
   onClose?: () => void;
   onTemplateApplied?: () => void;
 }

@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 
 import StandaloneShell from './StandaloneShell';
 
-import type { Project } from '../types/components';
+import type { ProjectViewModel } from '@shared/models';
 
 type Provider = 'claude' | 'cursor' | 'codex';
 
@@ -12,7 +12,7 @@ interface LoginModalProps {
   isOpen?: boolean;
   onClose?: () => void;
   onComplete?: (exitCode: number) => void;
-  project?: Project;
+  project?: ProjectViewModel;
   provider?: Provider;
 }
 
@@ -23,7 +23,7 @@ interface LoginModalProps {
  * @param {boolean} props.isOpen - Whether the modal is visible
  * @param {Function} props.onClose - Callback when modal is closed
  * @param {'claude'|'cursor'|'codex'} props.provider - Which CLI provider to authenticate with
- * @param {Object} props.project - Project object containing name and path information
+ * @param {Object} props.project - ProjectViewModel object containing name and path information
  * @param {Function} props.onComplete - Callback when login process completes (receives exitCode)
  * @param {string} props.customCommand - Optional custom command to override defaults
  * @param {boolean} props.isAuthenticated - Whether user is already authenticated (for re-auth flow)

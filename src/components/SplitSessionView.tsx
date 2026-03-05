@@ -21,20 +21,20 @@ import SessionPanel from './split-view/SessionPanel';
 import SplitViewSidebar from './split-view/SplitViewSidebar';
 import SplitViewToolbar from './split-view/SplitViewToolbar';
 
-import type { Project, Session } from '../types/components';
-import type { WebSocketMessage } from '../utils/websocket';
+import type { InboundWsEventWithMeta } from '../utils/websocket';
 import type { DiffInfo } from '@/hooks/useCodeEditor';
+import type { WsCommand, ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface SplitSessionViewProps {
   // All available projects
-  projects: Project[];
-  selectedProject: Project | null;
-  selectedSession: Session | null;
+  projects: ProjectViewModel[];
+  selectedProject: ProjectViewModel | null;
+  selectedSession: SessionListItem | null;
 
   // WebSocket and messaging
   ws: WebSocket | null;
-  sendMessage: (message: unknown) => void;
-  messages: WebSocketMessage[];
+  sendMessage: (message: WsCommand) => void;
+  messages: InboundWsEventWithMeta[];
 
   // File handling
   onFileOpen: (filePath: string, diffInfo?: DiffInfo | null, imageList?: string[]) => void;
@@ -45,7 +45,7 @@ interface SplitSessionViewProps {
   // Session Protection Props - properly typed
   onSessionActive: (
     sessionId: string,
-    context?: { projectName?: string; session?: Session }
+    context?: { projectName?: string; session?: SessionListItem }
   ) => void;
   onSessionInactive: (sessionId: string) => void;
   onSessionProcessing: (sessionId: string) => void;
@@ -73,8 +73,8 @@ interface SplitSessionViewProps {
   onSplitChange: (enabled: boolean) => void;
 
   // External selection update props (from sidebar)
-  externalProjectSelect: Project | null; // Project selected from sidebar
-  externalSessionSelect: Session | null; // Session selected from sidebar
+  externalProjectSelect: ProjectViewModel | null; // Project selected from sidebar
+  externalSessionSelect: SessionListItem | null; // Session selected from sidebar
   onExternalSelectHandled: () => void; // Callback to clear the external selection after handling
 }
 
@@ -165,7 +165,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
     onSplitChange
   );
 
-  const handlePanelProjectSelect = (panelId: string, project: Project): void => {
+  const handlePanelProjectSelect = (panelId: string, project: ProjectViewModel): void => {
     handleProjectSelect(panelId, project);
   };
 

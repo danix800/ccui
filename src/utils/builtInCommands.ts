@@ -3,6 +3,8 @@
  * Processes results from built-in slash commands
  */
 
+import type { UnknownRecord } from '../types/unknown-record';
+
 /**
  * Chat message interface
  */
@@ -25,7 +27,7 @@ export interface CommandResult {
  */
 export interface CommandHandlers {
   setChatMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
-  setSessionMessages: React.Dispatch<React.SetStateAction<unknown[]>>;
+  setSessionMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
   onFileOpen?: (path: string) => void;
   onShowSettings?: () => void;
 }
@@ -100,7 +102,7 @@ export function handleBuiltInCommand(result: CommandResult, handlers: CommandHan
   const { action, data } = result;
   const { setChatMessages, setSessionMessages, onFileOpen, onShowSettings } = handlers;
 
-  const isRecord = (value: unknown): value is Record<string, unknown> =>
+  const isRecord = (value: unknown): value is UnknownRecord =>
     typeof value === 'object' && value !== null;
 
   const isStringArray = (value: unknown): value is string[] =>

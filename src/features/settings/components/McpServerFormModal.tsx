@@ -10,7 +10,8 @@ import ImportModeSelector from './ImportModeSelector';
 import ScopeSelector from './ScopeSelector';
 import TransportSpecificConfig from './TransportSpecificConfig';
 
-import type { MCPServerSettings, ProjectViewModel as Project } from '../../../../shared/models';
+import type { UnknownRecord } from '../../../types/unknown-record';
+import type { MCPServerSettings, ProjectViewModel } from '@shared/models';
 
 type McpServerConfig = {
   command?: string;
@@ -37,7 +38,7 @@ interface McpServerFormModalProps {
   handleMcpSubmit?: (e: React.FormEvent) => void;
   mcpFormData?: McpFormData;
   mcpLoading?: boolean;
-  projects?: Project[];
+  projects?: ProjectViewModel[];
   resetMcpForm?: () => void;
   setMcpFormData?: React.Dispatch<React.SetStateAction<McpFormData>>;
   showMcpForm?: boolean;
@@ -77,7 +78,7 @@ const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
       return {
         ...prev,
         config: {
-          ...(prev.config as Record<string, unknown>),
+          ...(prev.config as UnknownRecord),
           [key]: value,
         } as McpServerConfig,
       };

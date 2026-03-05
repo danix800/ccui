@@ -1,6 +1,6 @@
-import type { ProjectListItem, SessionListItem } from '../../shared/models/index.js';
 import type { DbAppSessionRow } from '../database/app-sessions.js';
 import type { DiscoveredProject } from '../projects/index.js';
+import type { ProjectListItem, SessionListItem } from '@shared/models/index.js';
 
 function toIsoString(value: unknown): string | null {
   if (!value) return null;

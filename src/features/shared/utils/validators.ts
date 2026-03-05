@@ -2,6 +2,11 @@
  * Common validation utilities used across features
  */
 
+import type { UnknownRecord } from '../../../types/unknown-record';
+
+const isRecord = (value: unknown): value is UnknownRecord =>
+  value !== null && typeof value === 'object';
+
 /**
  * Validation result interface
  */
@@ -21,12 +26,11 @@ export type ValidatorFunction = (
 /**
  * MCP configuration interface
  */
-export interface MCPConfig {
+export type MCPConfig = {
   type: 'stdio' | 'http' | 'sse';
   command?: string;
   url?: string;
-  [key: string]: unknown;
-}
+} & UnknownRecord;
 
 /**
  * MCP validators object type
@@ -120,34 +124,31 @@ export function createJsonValidator(
  */
 export const mcpValidators: MCPValidators = {
   requiresType: (data: unknown) => {
-    if (!data || typeof data !== 'object') {
+    if (!isRecord(data)) {
       return { isValid: false, error: 'Missing required field: type' };
     }
-    const record = data as Record<string, unknown>;
-    if (typeof record.type !== 'string' || record.type.length === 0) {
+    if (typeof data.type !== 'string' || data.type.length === 0) {
       return { isValid: false, error: 'Missing required field: type' };
     }
     return { isValid: true };
   },
 
   stdioRequiresCommand: (data: unknown) => {
-    if (!data || typeof data !== 'object') {
+    if (!isRecord(data)) {
       return { isValid: true };
     }
-    const record = data as Record<string, unknown>;
-    if (record.type === 'stdio' && typeof record.command !== 'string') {
+    if (data.type === 'stdio' && typeof data.command !== 'string') {
       return { isValid: false, error: 'STDIO transport requires command field' };
     }
     return { isValid: true };
   },
 
   httpRequiresUrl: (data: unknown) => {
-    if (!data || typeof data !== 'object') {
+    if (!isRecord(data)) {
       return { isValid: true };
     }
-    const record = data as Record<string, unknown>;
-    if ((record.type === 'http' || record.type === 'sse') && typeof record.url !== 'string') {
-      const typeUpper = String(record.type).toUpperCase();
+    if ((data.type === 'http' || data.type === 'sse') && typeof data.url !== 'string') {
+      const typeUpper = String(data.type).toUpperCase();
       return { isValid: false, error: `${typeUpper} transport requires url field` };
     }
     return { isValid: true };

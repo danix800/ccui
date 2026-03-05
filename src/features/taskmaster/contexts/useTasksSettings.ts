@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 
+import type { UnknownRecord } from '../../../types/unknown-record';
 import type { Dispatch, SetStateAction } from 'react';
 
 export interface TasksSettingsContextType {
@@ -8,7 +9,7 @@ export interface TasksSettingsContextType {
   toggleTasksEnabled: () => void;
   isTaskMasterInstalled: boolean | null;
   isTaskMasterReady: boolean | null;
-  installationStatus: Record<string, unknown> | null;
+  installationStatus: UnknownRecord | null;
   isCheckingInstallation: boolean;
 }
 

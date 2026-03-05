@@ -8,11 +8,10 @@ import { spawnCursor } from '../../cursor-cli.js';
 
 import { getActualProjectPath, validateGitRepository, execAsync } from './shared.js';
 
+import type { UnknownRecord } from '../../utils/unknown-record.js';
 import type { Request, Response } from 'express';
 
 const router = express.Router();
-
-type UnknownRecord = Record<string, unknown>;
 
 function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null;
@@ -20,7 +19,8 @@ function isRecord(value: unknown): value is UnknownRecord {
 
 function safeJsonParse(text: string): unknown {
   try {
-    return JSON.parse(text) as unknown;
+    const parsed: unknown = JSON.parse(text);
+    return parsed;
   } catch {
     return null;
   }

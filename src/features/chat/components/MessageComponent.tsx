@@ -25,18 +25,39 @@ import {
 } from './ToolInputRenderers';
 import UserMessage from './UserMessage';
 
-import type { DiffInfo } from '@/hooks/useCodeEditor';
+import type { PreviewImageArg } from './UserMessage';
+import type { UnknownRecord } from '../../../types/unknown-record';
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isUnknownRecord(value: unknown): value is UnknownRecord {
   return Boolean(value) && typeof value === 'object';
+}
+
+type BashToolInput = {
+  command: string;
+  description?: string;
+};
+
+function getBashToolInput(value: unknown): BashToolInput | null {
+  if (!isUnknownRecord(value) || typeof value.command !== 'string') return null;
+  return {
+    command: value.command,
+    description: typeof value.description === 'string' ? value.description : undefined,
+  };
 }
 
 /** Extended message type with UI-specific properties */
 interface MessageType {
   id?: string | number;
+  type?: string;
   role?: string;
   content?: string | unknown;
-  timestamp?: string;
+  reasoning?: string;
+  timestamp?: string | number | Date;
+  isError?: boolean;
+  isInteractivePrompt?: boolean;
+  isThinking?: boolean;
+  isSearch?: boolean;
+  isSkillContent?: boolean;
   isToolUse?: boolean;
   toolName?: string;
   toolInput?: unknown;
@@ -44,21 +65,23 @@ interface MessageType {
   toolId?: string;
   permissionRequest?: {
     tool_use_id?: string;
-    [key: string]: unknown;
+    extra?: UnknownRecord;
   };
-  [key: string]: unknown;
+  extra?: UnknownRecord;
 }
 
 interface MessageComponentProps {
   authenticatedFetch?: (url: string, options?: RequestInit) => Promise<Response>;
   autoExpandTools?: boolean;
-  createDiff?: (oldStr: string, newStr: string) => unknown;
+  createDiff?: Parameters<typeof renderEditToolInput>[4];
   isError?: boolean;
   index?: number;
   message?: MessageType;
-  onFileOpen?: (filePath: string, diffInfo?: DiffInfo | null) => void;
-  onGrantToolPermission?: (suggestion: unknown) => unknown;
-  onPreviewImage?: (img: unknown) => void;
+  onFileOpen?: Parameters<typeof renderEditToolInput>[2];
+  onGrantToolPermission?: Parameters<
+    ReturnType<typeof useMessagePermissions>['handlePermissionGrant']
+  >[0];
+  onPreviewImage?: (img?: PreviewImageArg) => void;
   onRegisterImage?: (path: string) => void;
   onShowSettings?: () => void;
   permissionGrantState?: unknown;
@@ -66,26 +89,16 @@ interface MessageComponentProps {
   prevMessage?: MessageType;
   provider?: string;
   renderMessageContent?: () => unknown;
-  selectedProject?: { name: string; [key: string]: unknown } | null;
+  selectedProject?: Parameters<typeof renderEditToolInput>[3];
   showRawParameters?: boolean;
   showThinking?: boolean;
   t?: unknown;
 }
 
 type UseMessagePermissionsArgs = Parameters<typeof useMessagePermissions>;
-type HandlePermissionGrantArgs = Parameters<
-  ReturnType<typeof useMessagePermissions>['handlePermissionGrant']
->;
 type PermissionGrantCallbackArgs = Parameters<
   ReturnType<ReturnType<typeof useMessagePermissions>['handlePermissionGrant']>
 >;
-type UseMessageContentRendererArgs = Parameters<typeof useMessageContentRenderer>;
-type ShouldGroupMessagesArgs = Parameters<typeof shouldGroupMessages>;
-
-type RenderEditToolInputArgs = Parameters<typeof renderEditToolInput>;
-type RenderWriteToolInputArgs = Parameters<typeof renderWriteToolInput>;
-type RenderTodoWriteInputArgs = Parameters<typeof renderTodoWriteInput>;
-type RenderReadToolInputArgs = Parameters<typeof renderReadToolInput>;
 type RenderExitPlanModeInputArgs = Parameters<typeof renderExitPlanModeInput>;
 type RenderGenericToolInputArgs = Parameters<typeof renderGenericToolInput>;
 
@@ -124,14 +137,31 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
     const { t } = useTranslation('chat');
 
     // Hooks must be called unconditionally - before any early returns
+    const messageForPermissions: UseMessagePermissionsArgs[0] = isUnknownRecord(message)
+      ? message
+      : {};
     const { permissionSuggestion, permissionGrantState, handlePermissionGrant } =
-      useMessagePermissions(message as unknown as UseMessagePermissionsArgs[0], provider ?? '');
+      useMessagePermissions(messageForPermissions, provider ?? '');
     const { messageRef } = useToolAutoExpansion(
       autoExpandTools ?? false,
       Boolean(message?.isToolUse)
     );
+
+    const messageTypeForRenderer =
+      typeof message?.type === 'string'
+        ? message.type
+        : typeof message?.role === 'string'
+          ? message.role
+          : 'assistant';
+    const messageContentForRenderer = String(message?.content ?? '');
+    const messageReasoningForRenderer =
+      typeof message?.reasoning === 'string' ? message.reasoning : undefined;
     const renderMessageContent = useMessageContentRenderer(
-      message as unknown as UseMessageContentRendererArgs[0],
+      {
+        type: messageTypeForRenderer,
+        content: messageContentForRenderer,
+        ...(messageReasoningForRenderer ? { reasoning: messageReasoningForRenderer } : {}),
+      },
       showThinking ?? false
     );
 
@@ -140,16 +170,23 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
       return null;
     }
 
-    const isGrouped = shouldGroupMessages(
-      (prevMessage ?? null) as unknown as ShouldGroupMessagesArgs[0],
-      message as unknown as ShouldGroupMessagesArgs[1]
-    );
-
-    const _handleGrantPermission = async (): Promise<void> => {
-      if (onGrantToolPermission && message?.permissionRequest?.tool_use_id) {
-        handlePermissionGrant(onGrantToolPermission as unknown as HandlePermissionGrantArgs[0]);
-      }
+    const normalizeGroupingMessage = (
+      msg: MessageType | null | undefined
+    ): Parameters<typeof shouldGroupMessages>[0] => {
+      if (!msg) return msg ?? null;
+      const type =
+        typeof msg.type === 'string'
+          ? msg.type
+          : typeof msg.role === 'string'
+            ? msg.role
+            : 'assistant';
+      return { ...msg, type };
     };
+
+    const isGrouped = shouldGroupMessages(
+      normalizeGroupingMessage(prevMessage),
+      normalizeGroupingMessage(message) ?? { type: 'assistant' }
+    );
 
     // Render the inner tool content (Bash command, tool input, etc.)
     // Last updated: trigger HMR
@@ -160,22 +197,17 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
       toolId: string,
       toolInputRaw?: string
     ): JSX.Element | null => {
-      const inputRecord = isRecord(input) ? input : null;
+      const bashInput = toolName === 'Bash' ? getBashToolInput(input) : null;
 
       // Handle Bash tool rendering
-      const bashCommand =
-        toolName === 'Bash' && typeof inputRecord?.command === 'string'
-          ? inputRecord.command
-          : null;
-
-      if (bashCommand) {
+      if (bashInput) {
         return (
           <div className="my-2">
             <div className="group/bash relative bg-gray-900 dark:bg-gray-950 rounded-md px-3 py-2 font-mono text-sm">
               <span className="text-green-400">$</span>
-              <span className="text-gray-100 ml-2">{bashCommand}</span>
+              <span className="text-gray-100 ml-2">{bashInput.command}</span>
               <button
-                onClick={() => navigator.clipboard.writeText(bashCommand)}
+                onClick={() => navigator.clipboard.writeText(bashInput.command)}
                 className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover/bash:opacity-100 transition-opacity"
                 title="Copy command"
               >
@@ -194,9 +226,9 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                 </svg>
               </button>
             </div>
-            {typeof inputRecord?.description === 'string' && inputRecord.description && (
+            {bashInput.description && (
               <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 italic ml-1">
-                {inputRecord.description}
+                {bashInput.description}
               </div>
             )}
           </div>
@@ -210,15 +242,19 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
           toolName === 'Edit') &&
         input
       ) {
-        return renderEditToolInput(
-          { toolInput: toolInputRaw ?? '' } as RenderEditToolInputArgs[0], // message-like object with raw JSON string
-          autoExpandTools ?? false,
-          onFileOpen as unknown as RenderEditToolInputArgs[2],
-          selectedProject as unknown as RenderEditToolInputArgs[3],
-          createDiff as unknown as RenderEditToolInputArgs[4],
-          showRawParameters ?? false,
-          undefined // renderRawParameters not used
-        ) as JSX.Element | null;
+        const toolMessage = { toolInput: toolInputRaw ?? '' };
+        if (onFileOpen && selectedProject && createDiff) {
+          return renderEditToolInput(
+            toolMessage,
+            autoExpandTools ?? false,
+            onFileOpen,
+            selectedProject,
+            createDiff,
+            showRawParameters ?? false,
+            undefined
+          ) as JSX.Element | null;
+        }
+        return renderGenericToolInput(toolMessage, autoExpandTools ?? false) as JSX.Element | null;
       }
 
       // Handle Write tool - always show diff if input is available
@@ -226,21 +262,25 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
         (toolName === 'write_file' || toolName === 'Write' || toolName === 'create_file') &&
         input
       ) {
-        return renderWriteToolInput(
-          { toolInput: toolInputRaw ?? '' } as RenderWriteToolInputArgs[0], // message-like object with raw JSON string
-          autoExpandTools ?? false,
-          onFileOpen as unknown as RenderWriteToolInputArgs[2],
-          selectedProject as unknown as RenderWriteToolInputArgs[3],
-          createDiff as unknown as RenderWriteToolInputArgs[4],
-          showRawParameters ?? false,
-          undefined // renderRawParameters not used
-        ) as JSX.Element | null;
+        const toolMessage = { toolInput: toolInputRaw ?? '' };
+        if (onFileOpen && selectedProject && createDiff) {
+          return renderWriteToolInput(
+            toolMessage,
+            autoExpandTools ?? false,
+            onFileOpen,
+            selectedProject,
+            createDiff,
+            showRawParameters ?? false,
+            undefined
+          ) as JSX.Element | null;
+        }
+        return renderGenericToolInput(toolMessage, autoExpandTools ?? false) as JSX.Element | null;
       }
 
       // Handle TodoWrite - always show if input is available
       if (toolName === 'TodoWrite' && input) {
         return renderTodoWriteInput(
-          { toolInput: toolInputRaw ?? '' } as RenderTodoWriteInputArgs[0], // message-like object with raw JSON string
+          { toolInput: toolInputRaw ?? '' },
           autoExpandTools ?? false,
           showRawParameters ?? false,
           undefined // renderRawParameters not used
@@ -254,8 +294,8 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
           // Only show Read tool input when no result or raw params requested
           if (showRawParameters || !toolResult) {
             return renderReadToolInput(
-              { toolInput: toolInputRaw ?? '' } as RenderReadToolInputArgs[0],
-              onFileOpen as unknown as RenderReadToolInputArgs[1]
+              { toolInput: toolInputRaw ?? '' },
+              onFileOpen ? (filePath) => onFileOpen(filePath) : undefined
             ) as JSX.Element | null;
           }
           return null;
@@ -284,13 +324,13 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
     ): JSX.Element | null => {
       if (!toolResult) return null;
 
-      const toolResultRecord = isRecord(toolResult) ? toolResult : null;
+      const toolResultRecord = isUnknownRecord(toolResult) ? toolResult : null;
       const isError = toolResultRecord?.isError === true;
       const content =
         toolResultRecord && typeof toolResultRecord.content === 'string'
           ? toolResultRecord.content
           : String(toolResultRecord?.content ?? '');
-      const permSuggestionRecord = isRecord(permSuggestion) ? permSuggestion : null;
+      const permSuggestionRecord = isUnknownRecord(permSuggestion) ? permSuggestion : null;
 
       return (
         <div
@@ -399,12 +439,8 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                     onClick={() => {
                       if (!onGrantToolPermission) return;
                       // Use the handlePermissionGrant from hook to properly update state
-                      const grantPermission = handlePermissionGrant(
-                        onGrantToolPermission as unknown as HandlePermissionGrantArgs[0]
-                      );
-                      grantPermission(
-                        permSuggestionRecord as unknown as PermissionGrantCallbackArgs[0]
-                      );
+                      const grantPermission = handlePermissionGrant(onGrantToolPermission);
+                      grantPermission(permSuggestionRecord as PermissionGrantCallbackArgs[0]);
                     }}
                     disabled={
                       permSuggestionRecord.isAllowed === true || permissionGrantState === 'granted'
@@ -476,12 +512,13 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
 
       // Handle simple tool renderers that don't need the card wrapper
       if (toolNameStr === 'Read' || toolNameStr === 'read_file') {
+        const onFileOpenForReadTool: RenderReadToolArgs[2] = onFileOpen
+          ? (filePath) => onFileOpen(filePath)
+          : undefined;
         return renderReadTool(
           { name: toolNameStr, input, output: toolResultObj },
-          createDiff as unknown as RenderReadToolArgs[1],
-          onFileOpen as unknown as RenderReadToolArgs[2],
-          selectedProject as unknown as RenderReadToolArgs[3],
-          t as unknown as RenderReadToolArgs[4]
+          createDiff,
+          onFileOpenForReadTool
         );
       }
       if (toolNameStr === 'TodoWrite') {
@@ -665,6 +702,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
       // User messages need flex justify-end to align to the right
       // Skip for skill content which should be full width
       const isSkillContent = message?.isSkillContent;
+      const userMessage = message as React.ComponentProps<typeof UserMessage>['message'];
       return (
         <div
           ref={messageRef}
@@ -672,46 +710,46 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
           className={`chat-message ${message.type} ${isGrouped ? 'grouped' : ''} ${isSkillContent ? 'px-3 sm:px-0' : 'flex justify-end px-3 sm:px-0'}`}
         >
           <UserMessage
-            message={message as unknown as React.ComponentProps<typeof UserMessage>['message']}
-            onPreviewImage={
-              onPreviewImage as unknown as React.ComponentProps<
-                typeof UserMessage
-              >['onPreviewImage']
-            }
+            message={userMessage}
+            onPreviewImage={onPreviewImage}
             isGrouped={isGrouped}
-            selectedProject={
-              selectedProject as unknown as React.ComponentProps<
-                typeof UserMessage
-              >['selectedProject']
-            }
+            selectedProject={selectedProject}
           />
         </div>
       );
     }
 
     if (message?.isInteractivePrompt) {
-      return (
-        <InteractivePrompt
-          message={message as unknown as React.ComponentProps<typeof InteractivePrompt>['message']}
-        />
-      );
+      const interactivePromptMessage: React.ComponentProps<typeof InteractivePrompt>['message'] =
+        typeof message.content === 'string'
+          ? { ...message, content: message.content }
+          : { ...message, content: String(message.content ?? '') };
+      return <InteractivePrompt message={interactivePromptMessage} />;
     }
 
     if (message?.isThinking && showThinking) {
-      return (
-        <ThinkingMessage
-          message={message as unknown as React.ComponentProps<typeof ThinkingMessage>['message']}
-          provider={provider}
-        />
-      );
+      const thinkingMessage: React.ComponentProps<typeof ThinkingMessage>['message'] = {
+        role: 'assistant',
+        content: String(message.content ?? ''),
+      };
+      return <ThinkingMessage message={thinkingMessage} provider={provider} />;
     }
 
     if (message?.isSearch) {
-      return (
-        <SearchTool
-          message={message as unknown as React.ComponentProps<typeof SearchTool>['message']}
-        />
-      );
+      const searchToolMessage: React.ComponentProps<typeof SearchTool>['message'] = {
+        toolName: typeof message.toolName === 'string' ? message.toolName : undefined,
+        toolInput: typeof message.toolInput === 'string' ? message.toolInput : undefined,
+        toolResult: isUnknownRecord(message.toolResult)
+          ? {
+              isError: message.toolResult.isError === true,
+              content:
+                typeof message.toolResult.content === 'string'
+                  ? message.toolResult.content
+                  : undefined,
+            }
+          : undefined,
+      };
+      return <SearchTool message={searchToolMessage} />;
     }
 
     const isAssistant = message?.type === 'assistant' || message?.role === 'assistant';
@@ -775,9 +813,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
 
             {/* Timestamp and copy button - aligned right, copy button shows on hover */}
             <MessageTimestamp
-              message={
-                message as unknown as React.ComponentProps<typeof MessageTimestamp>['message']
-              }
+              message={message as React.ComponentProps<typeof MessageTimestamp>['message']}
               isGrouped={isGrouped}
               CopyButton={CopyButton}
             />

@@ -5,7 +5,8 @@ import AgentListItem from './AgentListItem';
 import McpServersContent from './McpServersContent';
 import PermissionsContent from './PermissionsContent';
 
-import type { MCPServerSettings } from '../../../../shared/models';
+import type { McpServersContentProps } from './McpServersContent';
+import type { MCPServerSettings } from '@shared/models';
 
 interface AuthStatus {
   authenticated: boolean;
@@ -39,8 +40,8 @@ interface AgentsTabProps {
   handleMcpDelete?: (serverId: string | number, scope: string) => void;
   handleMcpTest?: (serverId: string | number, scope: string) => void;
   handleMcpToolsDiscovery?: (serverId: string | number, scope: string) => void;
-  mcpServerTools?: Record<string, unknown>;
-  mcpTestResults?: Record<string, unknown>;
+  mcpServerTools?: unknown;
+  mcpTestResults?: unknown;
   mcpToolsLoading?: Record<string, boolean>;
   newAllowedTool?: string;
   newCursorCommand?: string;
@@ -116,6 +117,14 @@ const AgentsTab: React.FC<AgentsTabProps> = ({
   handleCodexMcpDelete,
 }) => {
   const { t } = useTranslation('settings');
+
+  type McpTestResults = NonNullable<McpServersContentProps['testResults']>;
+  type McpServerTools = NonNullable<McpServersContentProps['serverTools']>;
+
+  const isMcpTestResults = (value: unknown): value is McpTestResults =>
+    typeof value === 'object' && value !== null;
+  const isMcpServerTools = (value: unknown): value is McpServerTools =>
+    typeof value === 'object' && value !== null;
 
   return (
     <div className="flex flex-col md:flex-row h-full min-h-[400px] md:min-h-[500px]">
@@ -288,18 +297,8 @@ const AgentsTab: React.FC<AgentsTabProps> = ({
               onDiscoverTools={(serverId: string | number, scope: string) =>
                 handleMcpToolsDiscovery?.(serverId, scope)
               }
-              testResults={
-                mcpTestResults as Record<
-                  string | number,
-                  { success?: boolean; message?: string; [key: string]: unknown }
-                >
-              }
-              serverTools={
-                mcpServerTools as unknown as Record<
-                  string | number,
-                  { tools?: { name: string; [key: string]: unknown }[]; [key: string]: unknown }
-                >
-              }
+              testResults={isMcpTestResults(mcpTestResults) ? mcpTestResults : undefined}
+              serverTools={isMcpServerTools(mcpServerTools) ? mcpServerTools : undefined}
               toolsLoading={mcpToolsLoading}
             />
           )}

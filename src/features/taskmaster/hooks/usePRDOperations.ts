@@ -3,11 +3,11 @@ import { useState, useEffect, useCallback } from 'react';
 import { authenticatedFetch, api } from '../../../utils/api';
 import { PRDFileLoader } from '../../../utils/PRDFileLoader';
 
-import type { Project } from '../../../types/components';
 import type { PRDFile } from '../types';
+import type { ProjectViewModel } from '@shared/models';
 
 // Default PRD template
-export const PRD_TEMPLATE = `# Product Requirements Document - Example Project
+export const PRD_TEMPLATE = `# Product Requirements Document - Example ProjectViewModel
 
 ## 1. Overview
 **Product Name:** AI-Powered Task Manager
@@ -310,7 +310,7 @@ export interface PRDConflictDetectorHook {
 
 /** PRD File Operations hook parameters */
 export interface PRDFileOperationsParams {
-  project?: Project | null;
+  project?: ProjectViewModel | null;
   file?: PRDFile;
   onSave?: OnSaveCallback;
   existingPRDs: PRDItem[];
@@ -332,7 +332,7 @@ export interface PRDFileOperationsHook {
 export interface PRDEditorParams {
   file: PRDFile;
   projectPath?: string;
-  project?: Project | null;
+  project?: ProjectViewModel | null;
   initialContent?: string;
   isNewFile?: boolean;
 }
@@ -407,7 +407,7 @@ export function usePRDTemplates(): PRDTemplatesHook {
  * Handles fetching existing PRDs and detecting potential conflicts
  */
 export function usePRDConflictDetector(
-  project: Project | null | undefined
+  project: ProjectViewModel | null | undefined
 ): PRDConflictDetectorHook {
   const [existingPRDs, setExistingPRDs] = useState<PRDItem[]>([]);
   const [loading, setLoading] = useState<boolean>(false);

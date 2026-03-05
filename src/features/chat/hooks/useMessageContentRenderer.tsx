@@ -71,7 +71,7 @@ export function useMessageContentRenderer(
         <ReactMarkdown
           remarkPlugins={[remarkGfm, remarkMath]}
           rehypePlugins={[rehypeKatex]}
-          components={markdownComponents as unknown as Components}
+          components={markdownComponents as Components}
         >
           {content}
         </ReactMarkdown>

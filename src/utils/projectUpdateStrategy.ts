@@ -3,7 +3,11 @@
  * Helps protect active chat sessions from interference during WebSocket updates
  */
 
-import type { ProjectViewModel, SessionListItem } from '../../shared/models';
+import type { UnknownRecord } from '../types/unknown-record';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
+
+const isRecord = (value: unknown): value is UnknownRecord =>
+  typeof value === 'object' && value !== null;
 
 /**
  * Update decision interface
@@ -55,26 +59,19 @@ export const isUpdateAdditive = (
     return true;
   }
 
-  const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null;
-
   const getSessionId = (session: unknown): string | null => {
     if (!isRecord(session)) return null;
-    const raw =
-      session.session_id ??
-      session.id ??
-      session.sessionId ??
-      (session as Record<string, unknown>).sessionID ??
-      null;
+    const raw = session.session_id ?? session.id ?? session.sessionId ?? session.sessionID ?? null;
     if (typeof raw === 'string' && raw) return raw;
     if (typeof raw === 'number' && Number.isFinite(raw)) return String(raw);
     return null;
   };
 
-  const getAllProjectSessions = (project: ProjectViewModel | undefined | null): unknown[] => {
+  const getAllProjectSessions = (
+    project: ProjectViewModel | undefined | null
+  ): SessionListItem[] => {
     if (!project) return [];
-    const sessions = (project as unknown as { sessions?: unknown }).sessions;
-    return Array.isArray(sessions) ? [...sessions] : [];
+    return project.sessions;
   };
 
   // Find the selected project in both current and updated data
@@ -141,21 +138,14 @@ export const hasActiveSession = (
   selectedSession: SessionListItem | null,
   activeSessions: Set<string>
 ): boolean => {
-  const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null;
   const getSessionId = (session: unknown): string | null => {
     if (!isRecord(session)) return null;
-    const raw =
-      session.session_id ??
-      session.id ??
-      session.sessionId ??
-      (session as Record<string, unknown>).sessionID ??
-      null;
+    const raw = session.session_id ?? session.id ?? session.sessionId ?? session.sessionID ?? null;
     if (typeof raw === 'string' && raw) return raw;
     if (typeof raw === 'number' && Number.isFinite(raw)) return String(raw);
     return null;
   };
-  const selectedSessionId = getSessionId(selectedSession as unknown);
+  const selectedSessionId = getSessionId(selectedSession);
 
   // Check for two types of active sessions:
   // 1. Existing sessions: selectedSession.session_id exists in activeSessions

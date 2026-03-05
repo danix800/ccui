@@ -5,6 +5,8 @@
  * These types define the data structures for tasks, filtering, and configuration.
  */
 
+import type { UnknownRecord } from '../../types/unknown-record';
+
 /**
  * TaskMaster task status
  */
@@ -41,7 +43,7 @@ export interface TaskMasterTask {
   updatedAt?: string;
   assignedTo?: string;
   tags?: string[];
-  metadata?: Record<string, unknown>;
+  metadata?: UnknownRecord;
 }
 
 /**

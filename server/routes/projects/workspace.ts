@@ -8,7 +8,7 @@ import projectService from '../../services/project-service.js';
 
 import { validateWorkspacePath, cloneGitHubRepository, getGithubTokenById } from './utils.js';
 
-import type { ProjectListItem } from '../../../shared/models/index.js';
+import type { ProjectListItem } from '@shared/models/index.js';
 import type { Request, Response, RequestHandler } from 'express';
 
 const router: express.Router = express.Router();

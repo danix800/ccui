@@ -32,15 +32,14 @@ function getErrorMessage(error: unknown): string {
 }
 
 interface MCPConfig {
-  mcpServers: {
-    [key: string]: {
+  mcpServers: Record<
+    string,
+    {
       command: string;
       args: string[];
-      env: {
-        [key: string]: string;
-      };
-    };
-  };
+      env: Record<string, string>;
+    }
+  >;
 }
 
 interface HookSettings {
@@ -54,7 +53,6 @@ interface HookSettings {
       }>;
     }>;
   };
-  [key: string]: unknown;
 }
 
 /**

@@ -1,5 +1,7 @@
 import { api } from './api';
 
+import type { UnknownRecord } from '../types/unknown-record';
+
 /**
  * Status change callback type
  */
@@ -42,7 +44,7 @@ export async function transcribeWithWhisper(
     const data = await response.json();
     return data.text || '';
   } catch (error) {
-    const isRecord = (value: unknown): value is Record<string, unknown> =>
+    const isRecord = (value: unknown): value is UnknownRecord =>
       typeof value === 'object' && value !== null;
 
     const name = isRecord(error) && typeof error.name === 'string' ? error.name : null;

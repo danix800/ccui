@@ -5,7 +5,6 @@
  * Use these types to ensure consistency and type safety across components.
  *
  * Organization:
- * - Re-exports from shared/models for convenience
  * - Modal Components
  * - UI Components
  * - Layout Components
@@ -16,36 +15,12 @@
  */
 
 // ============================================================================
-// RE-EXPORTS FROM SHARED MODELS
+// SHARED VIEW-MODEL TYPES (IMPORT ONLY)
 // ============================================================================
-// These types are shared between frontend and backend.
-// Import them from shared/models and re-export for convenience.
 
-import type {
-  ProjectViewModel as SharedProject,
-  SessionListItem as SharedSession,
-  User as SharedUser,
-} from '../../shared/models';
-
-export type Project = SharedProject;
-export type Session = SharedSession;
-
-// Re-export User directly (no additional fields needed for now)
-export type User = SharedUser;
-
-// UI-specific Message type (different from domain Message)
-export interface Message {
-  id?: string;
-  role: 'user' | 'assistant' | 'system';
-  content: string;
-  timestamp?: string;
-  sessionId?: string;
-  toolCalls?: unknown[];
-  // UI-specific fields
-  type?: string;
-  isToolUse?: boolean;
-  [key: string]: unknown;
-}
+import type { UnknownRecord } from './unknown-record';
+import type { TFunction } from '../utils/sidebarUtils';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 /**
  * ============================================================================
@@ -75,8 +50,8 @@ export interface LoginModalProps {
   project: {
     name: string;
     path: string;
-    [key: string]: unknown;
-  };
+    extra?: UnknownRecord;
+  } & UnknownRecord;
   onComplete?: (exitCode: number) => void;
   customCommand?: string;
   isAuthenticated?: boolean;
@@ -181,13 +156,6 @@ export interface ProgressBarProps {
 /**
  * Progress information for loading states
  */
-export interface LoadingProgress {
-  phase?: string;
-  current: number;
-  total: number;
-  currentProject?: string;
-}
-
 /**
  * ============================================================================
  * LAYOUT & PAGE COMPONENTS
@@ -216,8 +184,8 @@ export interface ErrorBoundaryProps {
 export interface TabNavigationProps {
   activeTab: 'chat' | 'cli' | 'files' | 'git' | 'tasks';
   setActiveTab: (tab: 'chat' | 'cli' | 'files' | 'git' | 'tasks') => void;
-  selectedSession: Session | null;
-  selectedProject: Project;
+  selectedSession: SessionListItem | null;
+  selectedProject: ProjectViewModel;
   showFloatingTerminal: boolean;
   setShowFloatingTerminal: (show: boolean) => void;
   shouldShowTasksTab: boolean;
@@ -237,7 +205,7 @@ export interface TabNavigationProps {
  * Project item component in sidebar
  */
 export interface ProjectItemProps {
-  project: Project;
+  project: ProjectViewModel;
   isExpanded: boolean;
   isSelected: boolean;
   isStarred: boolean;
@@ -247,14 +215,14 @@ export interface ProjectItemProps {
   editingSession: string | null;
   editingSessionName: string;
   activeSessions: string[];
-  selectedSession: Session | null;
+  selectedSession: SessionListItem | null;
   tasksEnabled: boolean;
   mcpServerStatus: Record<string, boolean>;
   currentTime: Date | number;
-  getAllSessions: (projectName: string) => Session[];
+  getAllSessions: (projectName: string) => SessionListItem[];
   onToggleProject: (projectName: string) => void;
-  onProjectSelect: (project: Project) => void;
-  onSessionClick: (session: Session, projectName: string) => void;
+  onProjectSelect: (project: ProjectViewModel) => void;
+  onSessionClick: (session: SessionListItem, projectName: string) => void;
   onEditingNameChange: (name: string) => void;
   onSaveProjectName: (projectName: string, newName: string) => void;
   onCancelEditing: () => void;
@@ -275,9 +243,9 @@ export interface ProjectItemProps {
   loadMoreSessions: (projectName: string) => void;
   onEditingSessionNameChange: (name: string) => void;
   onUpdateSessionSummary: (projectName: string, sessionId: string, newSummary: string) => void;
-  onStartEditingSession: (session: Session) => void;
+  onStartEditingSession: (session: SessionListItem) => void;
   onCancelEditingSession: () => void;
-  selectedProject: Project | null;
+  selectedProject: ProjectViewModel | null;
   isMobile: boolean;
 }
 
@@ -285,8 +253,8 @@ export interface ProjectItemProps {
  * Session item component in sidebar
  */
 export interface SessionItemProps {
-  session: Session;
-  project: Project;
+  session: SessionListItem;
+  project: ProjectViewModel;
   sessionData: {
     isCursorSession: boolean;
     isCodexSession: boolean;
@@ -296,9 +264,9 @@ export interface SessionItemProps {
     hasActiveStatus: boolean;
     messageCount: number;
   };
-  selectedSession: Session | null;
+  selectedSession: SessionListItem | null;
   currentTime: Date | number;
-  onSessionClick: (session: Session, projectName: string) => void;
+  onSessionClick: (session: SessionListItem, projectName: string) => void;
   onDeleteSession: (
     projectName: string,
     sessionId: string,
@@ -306,14 +274,14 @@ export interface SessionItemProps {
     provider: string
   ) => void;
   handleTouchClick: (callback: () => void) => (e: React.TouchEvent) => void;
-  formatTimeAgo: (timestamp: string, currentTime: Date, t: TranslationFunction) => string;
-  onProjectSelect: (project: Project) => void;
+  formatTimeAgo: (timestamp: string, currentTime: Date, t: TFunction) => string;
+  onProjectSelect: (project: ProjectViewModel) => void;
   t: unknown;
   editingSession: string | null;
   editingSessionName: string;
   onEditingSessionNameChange: (name: string) => void;
   onUpdateSessionSummary: (projectName: string, sessionId: string, name: string) => void;
-  onStartEditingSession: (session: Session) => void;
+  onStartEditingSession: (session: SessionListItem) => void;
   onCancelEditingSession: () => void;
 }
 
@@ -327,9 +295,9 @@ export interface SessionItemProps {
  * Session selector dropdown for split view
  */
 export interface SessionSelectorProps {
-  selectedProject: Project | null;
-  selectedSession: Session | null;
-  onSessionSelect: (session: Session) => void;
+  selectedProject: ProjectViewModel | null;
+  selectedSession: SessionListItem | null;
+  onSessionSelect: (session: SessionListItem) => void;
   onNewSession?: () => void;
 }
 
@@ -337,9 +305,9 @@ export interface SessionSelectorProps {
  * Project selector dropdown
  */
 export interface ProjectSelectorProps {
-  projects: Project[];
-  selectedProject: Project | null;
-  onProjectSelect: (project: Project) => void;
+  projects: ProjectViewModel[];
+  selectedProject: ProjectViewModel | null;
+  onProjectSelect: (project: ProjectViewModel) => void;
 }
 
 /**
@@ -469,5 +437,3 @@ export type ButtonVariant = 'default' | 'destructive' | 'outline' | 'secondary' 
  * Button sizes
  */
 export type ButtonSize = 'default' | 'sm' | 'lg' | 'icon';
-
-export type TranslationFunction = (key: string, params?: Record<string, number>) => string;

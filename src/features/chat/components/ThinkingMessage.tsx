@@ -6,11 +6,11 @@ import remarkMath from 'remark-math';
 
 import { markdownComponents } from '../../../utils/markdownComponents.jsx';
 
-import type { Message } from '../../../types/components';
+import type { UiMessage } from '../../../types/ui-message';
 import type { Components } from 'react-markdown';
 
 interface ThinkingMessageProps {
-  message?: Message;
+  message?: UiMessage;
   provider?: string;
 }
 

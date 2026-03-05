@@ -1,12 +1,12 @@
 import { api } from '../../../utils/api';
 
-import type { ProjectViewModel as Project, User } from '../../../../shared/models';
 import type { MCPServerStatus } from '../contexts/TaskMasterContext';
+import type { ProjectViewModel, User } from '@shared/models';
 
 /**
  * Enhanced project with TaskMaster data
  */
-export type EnrichedProject = Project & {
+export type EnrichedProject = ProjectViewModel & {
   taskMasterConfigured: boolean;
   taskMasterStatus: string;
   taskCount: number;
@@ -72,7 +72,7 @@ export class TaskMasterProjectService {
    * Update current project with fresh TaskMaster data from projects list
    */
   static updateCurrentProjectTaskMasterData(
-    currentProject: Project | null,
+    currentProject: ProjectViewModel | null,
     projects: EnrichedProject[]
   ): EnrichedProject | null {
     if (!currentProject) return null;

@@ -5,7 +5,7 @@ import { useDraggable, useResizable } from '../hooks/useDraggable';
 
 import StandaloneShell from './StandaloneShell';
 
-import type { Project, Session } from '../types/components';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 import type { CSSProperties } from 'react';
 
 interface Position {
@@ -21,8 +21,8 @@ interface Size {
 interface FloatingTerminalProps {
   isPlainShell?: boolean;
   onClose?: () => void;
-  project?: Project;
-  session?: Session | null;
+  project?: ProjectViewModel;
+  session?: SessionListItem | null;
   title?: string | null;
   visible?: boolean;
 }

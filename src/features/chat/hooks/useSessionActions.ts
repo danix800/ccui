@@ -1,23 +1,18 @@
 import { useCallback, useEffect } from 'react';
 
-import type { Session } from '../../../types/components';
+import type { WsCommand, SessionListItem } from '@shared/models';
 
-interface Message {
-  type: string;
-  sessionId?: string;
-  provider?: string;
-  [key: string]: unknown;
-}
+type AbortSessionCommand = Extract<WsCommand, { type: 'abort-session' }>;
 
 interface UseSessionActionsProps<TChatMessage = unknown> {
   currentSessionId: string | null;
-  selectedSession: Session | null;
+  selectedSession: SessionListItem | null;
   processingSessions: Set<string> | null;
   isLoading: boolean;
   canAbortSession: boolean;
   provider: string;
   permissionMode: string;
-  sendMessage: (message: Message) => void;
+  sendMessage: (message: WsCommand) => void;
   onSessionProcessing?: (sessionId: string) => void;
   setChatMessages: React.Dispatch<React.SetStateAction<TChatMessage[]>>;
   setInput: (input: string) => void;
@@ -92,11 +87,12 @@ export function useSessionActions<TChatMessage = unknown>({
 
   const handleAbortSession = useCallback(() => {
     if (currentSessionId && canAbortSession) {
-      sendMessage({
+      const message: AbortSessionCommand = {
         type: 'abort-session',
         sessionId: currentSessionId,
-        provider: provider,
-      });
+        provider,
+      };
+      sendMessage(message);
     }
   }, [currentSessionId, canAbortSession, sendMessage, provider]);
 
@@ -120,11 +116,12 @@ export function useSessionActions<TChatMessage = unknown>({
   const handleEndSession = useCallback(() => {
     const sessionId = currentSessionId || selectedSession?.id;
     if (sessionId) {
-      sendMessage({
+      const message: AbortSessionCommand = {
         type: 'abort-session',
         sessionId,
         provider,
-      });
+      };
+      sendMessage(message);
       setCanAbortSession(false);
       setIsLoading(false);
       setClaudeStatus(null);

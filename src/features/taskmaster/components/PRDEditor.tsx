@@ -15,7 +15,7 @@ import PRDEditorFooter from './PRDEditorFooter';
 import PRDEditorHeader from './PRDEditorHeader';
 
 import type { PRDFile } from '../types';
-import type { Project } from '@/types/components';
+import type { ProjectViewModel } from '@shared/models';
 import type { ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import type { LegacyRef } from 'react';
 
@@ -26,7 +26,7 @@ interface PRDEditorProps {
   isNewFile?: boolean;
   onClose?: () => void;
   onSave?: () => void;
-  project?: Project;
+  project?: ProjectViewModel;
   projectPath?: string;
 }
 

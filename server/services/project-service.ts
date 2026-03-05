@@ -15,20 +15,21 @@ import {
   renameProject as renameProjectData,
   deleteProject as deleteProjectData,
   isProjectEmpty,
+  type DiscoveredProject,
+  type ProgressCallback,
 } from '../projects/index.js';
 
 import appSessionService from './app-session-service.js';
 import sessionService from './session-service.js';
 
-import type { ProjectListItem, SessionListResultDto } from '../../shared/models/index.js';
-import type { SessionProvider } from '../../shared/models/internal.js';
 import type { DbAppSessionRow } from '../database/app-sessions.js';
-import type { DiscoveredProject } from '../projects/index.js';
+import type { ProjectListItem, SessionListResultDto } from '@shared/models/index.js';
+import type { SessionProvider } from '@shared/models/internal.js';
 
 interface ListProjectsOptions {
   refresh?: boolean;
   includeSessionCounts?: boolean;
-  progressCallback?: ((progress: unknown) => void) | null;
+  progressCallback?: ProgressCallback | null;
 }
 
 type ProviderSessionMeta = {

@@ -9,7 +9,7 @@ import SessionsList from './components/SessionsList';
 import { useProjectDisplay, formatTimeAgo } from './hooks/useProjectDisplay';
 import { useSessionData } from './hooks/useSessionData';
 
-import type { Project, Session } from '../../types/components';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface ActiveSessionStatus {
   status: string;
@@ -25,7 +25,7 @@ interface ProjectItemProps {
   editingProject?: string | null;
   editingSession?: string | null;
   editingSessionName?: string;
-  getAllSessions: (project: Project) => Session[];
+  getAllSessions: (project: ProjectViewModel) => SessionListItem[];
   handleTouchClick?: (handler: () => void) => (e: React.TouchEvent) => void;
   initialSessionsLoaded?: Record<string, boolean>;
   isDeleting?: boolean;
@@ -43,17 +43,17 @@ interface ProjectItemProps {
   onEditingNameChange: (name: string) => void;
   onEditingSessionNameChange: (name: string) => void;
   onNewSession: (projectName: string) => void;
-  onProjectSelect: (project: Project) => void;
+  onProjectSelect: (project: ProjectViewModel) => void;
   onSaveProjectName: (projectName: string, newName: string) => void;
-  onSessionClick: (session: Session, projectName: string) => void;
+  onSessionClick: (session: SessionListItem, projectName: string) => void;
   onStartEditing: (projectName: string) => void;
-  onStartEditingSession: (session: Session) => void;
+  onStartEditingSession: (session: SessionListItem) => void;
   onToggleProject: (projectName: string) => void;
   onToggleStarProject?: (projectName: string) => void;
   onUpdateSessionSummary: (projectName: string, sessionId: string, name: string) => void;
-  project: Project;
-  selectedProject?: Project | null;
-  selectedSession?: Session | null;
+  project: ProjectViewModel;
+  selectedProject?: ProjectViewModel | null;
+  selectedSession?: SessionListItem | null;
   showDeleteSessionConfirmation: (
     projectName: string,
     sessionId: string,
@@ -117,9 +117,9 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
       key={project.name}
       className={cn('md:space-y-1', isDeleting && 'opacity-50 pointer-events-none')}
     >
-      {/* Project Header */}
+      {/* ProjectViewModel Header */}
       <div className="group md:group">
-        {/* Mobile Project Item */}
+        {/* Mobile ProjectViewModel Item */}
         <MobileProjectHeader
           project={project}
           isExpanded={isExpanded}
@@ -144,7 +144,7 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
           t={t}
         />
 
-        {/* Desktop Project Item */}
+        {/* Desktop ProjectViewModel Item */}
         <DesktopProjectHeader
           project={project}
           isExpanded={isExpanded}

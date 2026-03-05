@@ -4,7 +4,7 @@ import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal } from '@xterm/xterm';
 import { useRef, useState, useEffect, useCallback } from 'react';
 
-import type { Project, Session } from '../../types/components';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 import type { MutableRefObject, RefObject } from 'react';
 
 interface TerminalTheme {
@@ -35,8 +35,8 @@ interface TerminalTheme {
 
 interface UseTerminalProps {
   terminalRef: RefObject<HTMLDivElement>;
-  selectedProject: Project | null;
-  selectedSession: Session | null;
+  selectedProject: ProjectViewModel | null;
+  selectedSession: SessionListItem | null;
   initialCommand: string | null;
   isPlainShell?: boolean;
   isRestarting?: boolean;
@@ -69,7 +69,7 @@ interface UseTerminalReturn {
   sendResize: (cols: number, rows: number) => void;
 }
 
-interface WebSocketMessage {
+interface TerminalWsMessage {
   type: string;
   data?: string;
   projectPath?: string;
@@ -96,6 +96,8 @@ export function useTerminal({
   isRestarting,
   onProcessComplete,
 }: UseTerminalProps): UseTerminalReturn {
+  const selectedProjectPath = selectedProject?.path ?? null;
+
   // Terminal state
   const terminal = useRef<Terminal | null>(null);
   const fitAddon = useRef<FitAddon | null>(null);
@@ -107,8 +109,8 @@ export function useTerminal({
   const [isConnecting, setIsConnecting] = useState<boolean>(false);
 
   // Use refs to avoid stale closures in WebSocket handlers
-  const selectedProjectRef = useRef<Project | null>(selectedProject);
-  const selectedSessionRef = useRef<Session | null | undefined>(selectedSession);
+  const selectedProjectRef = useRef<ProjectViewModel | null>(selectedProject);
+  const selectedSessionRef = useRef<SessionListItem | null | undefined>(selectedSession);
   const initialCommandRef = useRef<string | null>(initialCommand);
   const isPlainShellRef = useRef<boolean | undefined>(isPlainShell);
   const onProcessCompleteRef = useRef<((exitCode: number) => void) | undefined>(onProcessComplete);
@@ -122,7 +124,7 @@ export function useTerminal({
     onProcessCompleteRef.current = onProcessComplete;
   });
 
-  // Terminal theme configuration
+  // Terminal configuration
   const terminalTheme: TerminalTheme = {
     background: '#1e1e1e',
     foreground: '#d4d4d4',
@@ -166,8 +168,7 @@ export function useTerminal({
     ],
   };
 
-  // Terminal configuration
-  const terminalConfig = {
+  const terminalConfig = useRef({
     cursorBlink: true,
     fontSize: 14,
     fontFamily: 'Menlo, Monaco, "Courier New", monospace',
@@ -180,11 +181,11 @@ export function useTerminal({
     macOptionIsMeta: true,
     macOptionClickForcesSelection: true,
     theme: terminalTheme,
-  };
+  }).current;
 
   // Initialize terminal and addons
   useEffect(() => {
-    if (!terminalRef.current || !selectedProject || isRestarting || terminal.current) {
+    if (!terminalRef.current || !selectedProjectPath || isRestarting || terminal.current) {
       return;
     }
 
@@ -245,10 +246,10 @@ export function useTerminal({
       fitAddon.current = null;
       setIsInitialized(false);
     };
-  }, [selectedProject?.path, isRestarting]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isRestarting, selectedProjectPath, terminalConfig, terminalRef]);
 
   // === Connection Management ===
-  const sendMessage = useCallback((message: WebSocketMessage) => {
+  const sendMessage = useCallback((message: TerminalWsMessage) => {
     if (ws.current && ws.current.readyState === WebSocket.OPEN) {
       ws.current.send(JSON.stringify(message));
     }
@@ -308,7 +309,7 @@ export function useTerminal({
           if (fitAddon.current && terminal.current && ws.current) {
             fitAddon.current.fit();
 
-            const initMessage: WebSocketMessage = {
+            const initMessage: TerminalWsMessage = {
               type: 'init',
               projectPath: selectedProjectRef.current?.path,
               sessionId: isPlainShellRef.current ? null : selectedSessionRef.current?.id,
@@ -329,7 +330,7 @@ export function useTerminal({
 
       ws.current.onmessage = (event: MessageEvent) => {
         try {
-          const data = JSON.parse(event.data) as WebSocketMessage;
+          const data = JSON.parse(event.data) as TerminalWsMessage;
 
           if (data.type === 'output' && data.data) {
             const output = data.data;

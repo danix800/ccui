@@ -12,22 +12,21 @@ import FileTree from './FileTree';
 import SplitSessionView from './SplitSessionView';
 import StandaloneShell from './StandaloneShell';
 
-import type { Project, Session } from '../types/components';
-import type { WebSocketMessage } from '../utils/websocket';
+import type { InboundWsEventWithMeta } from '../utils/websocket';
 import type { PRDFile, Task } from '@/features/taskmaster/types';
 import type { DiffInfo } from '@/hooks/useCodeEditor';
-import type { SessionListItem } from '@shared/models';
+import type { SessionListItem, WsCommand, ProjectViewModel } from '@shared/models';
 
 interface ContentPanelsProps {
   // Core props
   activeTab: string;
   shouldShowTasksTab?: boolean;
-  projects: Project[];
-  selectedProject: Project;
-  selectedSession: Session | null;
+  projects: ProjectViewModel[];
+  selectedProject: ProjectViewModel;
+  selectedSession: SessionListItem | null;
   ws: WebSocket | null;
-  sendMessage: (message: unknown) => void;
-  messages: WebSocketMessage[];
+  sendMessage: (message: WsCommand) => void;
+  messages: InboundWsEventWithMeta[];
   isMobile: boolean;
   isSplitEnabled: boolean;
 
@@ -37,7 +36,7 @@ interface ContentPanelsProps {
   // Input focus
   onInputFocusChange: (focused: boolean) => void;
 
-  // Session Protection Props - properly typed to match MainContent
+  // SessionListItem Protection Props - properly typed to match MainContent
   onSessionActive: (
     sessionId: string,
     context?: { projectName?: string; session?: SessionListItem }
@@ -64,8 +63,8 @@ interface ContentPanelsProps {
 
   // Split view
   onSplitChange: (enabled: boolean) => void;
-  externalProjectSelect: Project | null;
-  externalSessionSelect: Session | null;
+  externalProjectSelect: ProjectViewModel | null;
+  externalSessionSelect: SessionListItem | null;
   onExternalSelectHandled: () => void;
 
   // Tasks
@@ -73,7 +72,7 @@ interface ContentPanelsProps {
   setActiveTab: (tab: string) => void;
   tasks?: Task[];
   handleTaskClick?: (task: Task) => void;
-  currentProject: Project | null;
+  currentProject: ProjectViewModel | null;
   refreshTasks?: () => void;
   handleShowPRDEditor?: () => void;
   existingPRDs?: PRDFile[];

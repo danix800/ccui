@@ -9,13 +9,13 @@ import DeleteConfirmationModal from './DeleteConfirmationModal';
 import ProjectContextMenu from './ProjectContextMenu';
 import SessionDeleteConfirmationModal from './SessionDeleteConfirmationModal';
 
-import type { Project, Session } from '../../types/components';
 import type {
   ContextMenuState,
   CopyToastState,
   DeleteMultiSessionsConfirmation,
   SessionDeleteConfirmation,
 } from '@/types/hooks';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface SidebarModalsProps {
   contextMenu?: ContextMenuState | null;
@@ -24,7 +24,7 @@ interface SidebarModalsProps {
   deleteConfirmation?: DeleteMultiSessionsConfirmation | null;
   showNewProject?: boolean;
   sessionDeleteConfirmation?: SessionDeleteConfirmation | null;
-  getAllSessions?: (project: Project) => Session[];
+  getAllSessions?: (project: ProjectViewModel) => SessionListItem[];
   onCancelDeleteAllSessions?: () => void;
   onCancelDeleteProject?: () => void;
   onCancelDeleteSession?: () => void;
@@ -32,19 +32,22 @@ interface SidebarModalsProps {
   onConfirmDeleteAllSessions?: () => void;
   onConfirmDeleteProject?: () => void;
   onConfirmDeleteSession?: () => void;
-  onContextMenuCopyName?: (project: Project) => void;
-  onContextMenuCopyPath?: (project: Project) => void;
-  onContextMenuDelete?: (project: Project) => void;
-  onContextMenuDeleteAllSessions?: (project: Project) => void;
-  onContextMenuRename?: (project: Project, startEditing: (p: Project) => void) => void;
-  onProjectCreated?: (project?: Project) => void;
+  onContextMenuCopyName?: (project: ProjectViewModel) => void;
+  onContextMenuCopyPath?: (project: ProjectViewModel) => void;
+  onContextMenuDelete?: (project: ProjectViewModel) => void;
+  onContextMenuDeleteAllSessions?: (project: ProjectViewModel) => void;
+  onContextMenuRename?: (
+    project: ProjectViewModel,
+    startEditing: (p: ProjectViewModel) => void
+  ) => void;
+  onProjectCreated?: (project?: ProjectViewModel) => void;
 }
 
 /**
  * Component that groups all sidebar-related modals and overlays
  */
 const SidebarModals: React.FC<SidebarModalsProps> = ({
-  // Project Creation Wizard
+  // ProjectViewModel Creation Wizard
   showNewProject,
   onCloseNewProject,
   onProjectCreated,
@@ -66,7 +69,7 @@ const SidebarModals: React.FC<SidebarModalsProps> = ({
   // Copy Toast
   copyToast,
 
-  // Session Delete Modal
+  // SessionListItem Delete Modal
   sessionDeleteConfirmation,
   onCancelDeleteSession,
   onConfirmDeleteSession,
@@ -78,7 +81,7 @@ const SidebarModals: React.FC<SidebarModalsProps> = ({
 }: SidebarModalsProps) => {
   return (
     <>
-      {/* Project Creation Wizard Modal - Rendered via Portal at document root for full-screen on mobile */}
+      {/* ProjectViewModel Creation Wizard Modal - Rendered via Portal at document root for full-screen on mobile */}
       {showNewProject &&
         ReactDOM.createPortal(
           <ProjectCreationWizard onClose={onCloseNewProject} onProjectCreated={onProjectCreated} />,
@@ -92,7 +95,7 @@ const SidebarModals: React.FC<SidebarModalsProps> = ({
         onConfirm={onConfirmDeleteProject}
       />
 
-      {/* Project Context Menu */}
+      {/* ProjectViewModel Context Menu */}
       <ProjectContextMenu
         contextMenu={contextMenu}
         onRename={onContextMenuRename}
@@ -106,7 +109,7 @@ const SidebarModals: React.FC<SidebarModalsProps> = ({
       {/* Copy Toast Notification */}
       <CopyToast copyToast={copyToast} />
 
-      {/* Session Delete Confirmation Modal */}
+      {/* SessionListItem Delete Confirmation Modal */}
       <SessionDeleteConfirmationModal
         sessionDeleteConfirmation={sessionDeleteConfirmation}
         onCancel={onCancelDeleteSession}

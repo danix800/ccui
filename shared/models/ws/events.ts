@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+import { TaskMasterStatusSchema } from '../core/common.js';
+import { ProjectListItemSchema, ProjectTaskMasterInfoSchema } from '../core/project.js';
+import { TaskMasterTaskSchema } from '../core/task.js';
+
 // ============================================================================
 // BASE EVENT
 // ============================================================================
@@ -66,37 +70,52 @@ export const WsSessionCreatedEventSchema = WsBaseEventSchema.extend({
 export const WsProjectsUpdatedEventSchema = WsBaseEventSchema.extend({
   type: z.literal('projects.updated'),
   changedFile: z.string().optional(),
-  projects: z.array(z.unknown()).optional(),
+  projects: z.array(ProjectListItemSchema).optional(),
 });
 
 // ============================================================================
 // TASKMASTER EVENTS
 // ============================================================================
 
+const TaskMasterProjectDataSchema = z.union([
+  ProjectTaskMasterInfoSchema.passthrough(),
+  z
+    .object({
+      hasTaskmaster: z.boolean().optional(),
+      status: z.string().optional(),
+    })
+    .passthrough(),
+]);
+
+const TaskMasterTasksDataSchema = z.union([
+  z.array(TaskMasterTaskSchema),
+  z.record(z.string(), z.unknown()),
+]);
+
 export const WsTaskMasterProjectUpdatedEventSchema = WsBaseEventSchema.extend({
   type: z.literal('taskmaster-project-updated'),
   projectName: z.string(),
-  taskMasterData: z.unknown(),
+  taskMasterData: TaskMasterProjectDataSchema,
   timestamp: z.string(),
 });
 
 export const WsTaskMasterTasksUpdatedEventSchema = WsBaseEventSchema.extend({
   type: z.literal('taskmaster-tasks-updated'),
   projectName: z.string(),
-  tasksData: z.unknown(),
+  tasksData: TaskMasterTasksDataSchema.nullable(),
   timestamp: z.string(),
 });
 
 export const WsTaskMasterMcpStatusChangedEventSchema = WsBaseEventSchema.extend({
   type: z.literal('taskmaster-mcp-status-changed'),
-  mcpStatus: z.unknown(),
+  mcpStatus: TaskMasterStatusSchema.passthrough().nullable(),
   timestamp: z.string(),
 });
 
 export const WsTaskMasterUpdateEventSchema = WsBaseEventSchema.extend({
   type: z.literal('taskmaster-update'),
   updateType: z.string(),
-  data: z.unknown(),
+  data: z.record(z.string(), z.unknown()),
   timestamp: z.string(),
 });
 

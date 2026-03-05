@@ -5,6 +5,8 @@
 
 import { parsePatch } from './patchParser';
 
+import type { UnknownRecord } from '../types/unknown-record';
+
 /**
  * Tool call part from Cursor
  */
@@ -43,12 +45,11 @@ export interface ToolMessage {
 /**
  * Edit tool input interface
  */
-export interface EditToolInput {
+export type EditToolInput = {
   file_path: string;
   old_string?: string;
   new_string?: string;
-  [key: string]: unknown;
-}
+} & UnknownRecord;
 
 /**
  * Read tool input interface
@@ -79,7 +80,7 @@ export function createToolMessage(
   blob: Blob,
   projectPath: string
 ): ToolMessage {
-  const isRecord = (value: unknown): value is Record<string, unknown> =>
+  const isRecord = (value: unknown): value is UnknownRecord =>
     typeof value === 'object' && value !== null;
 
   // Map ApplyPatch to Edit for consistency with Claude Code
@@ -122,7 +123,7 @@ export function createToolMessage(
  * @param projectPath - Project path for resolving relative paths
  * @returns Formatted Edit tool input
  */
-function formatEditToolInput(args: Record<string, unknown>, projectPath: string): EditToolInput {
+function formatEditToolInput(args: UnknownRecord, projectPath: string): EditToolInput {
   const patch = args['patch'];
   const filePathValue = args['file_path'];
   const filePath = typeof filePathValue === 'string' ? filePathValue : undefined;
@@ -156,7 +157,7 @@ function formatEditToolInput(args: Record<string, unknown>, projectPath: string)
  * @param projectPath - Project path for resolving relative paths
  * @returns Formatted Read tool input
  */
-function formatReadToolInput(args: Record<string, unknown>, projectPath: string): ReadToolInput {
+function formatReadToolInput(args: UnknownRecord, projectPath: string): ReadToolInput {
   // Map 'path' to 'file_path' and convert relative path to absolute if needed
   const pathValue = args['path'];
   const filePathValue = args['file_path'];
@@ -177,7 +178,7 @@ function formatReadToolInput(args: Record<string, unknown>, projectPath: string)
  * @param projectPath - Project path for resolving relative paths
  * @returns Formatted Write tool input
  */
-function formatWriteToolInput(args: Record<string, unknown>, projectPath: string): WriteToolInput {
+function formatWriteToolInput(args: UnknownRecord, projectPath: string): WriteToolInput {
   // Map fields for Write tool and resolve path
   const pathValue = args['path'];
   const filePathValue = args['file_path'];

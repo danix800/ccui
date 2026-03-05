@@ -5,25 +5,29 @@ import { BaseRepository } from './base.js';
 import type { QueryOptions } from './base.js';
 import type { DbSessionMetadataWithPolicy } from '../database/sessions.js';
 import type { PermissionPolicy } from '../domain/session/permission-policy.js';
+import type { UnknownRecord } from '../utils/unknown-record.js';
 
 type SessionMetadata = DbSessionMetadataWithPolicy;
+
+function isUnknownRecord(value: unknown): value is UnknownRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 function normalizePermissionPolicy(policy: unknown): PermissionPolicy | null | undefined {
   if (policy === null || policy === undefined) {
     return policy;
   }
 
-  if (typeof policy !== 'object' || Array.isArray(policy)) {
+  if (!isUnknownRecord(policy)) {
     return null;
   }
 
-  const record = policy as Record<string, unknown>;
-  const mode = record.mode;
+  const mode = policy.mode;
 
   return {
+    ...policy,
     mode: typeof mode === 'string' ? (mode as PermissionPolicy['mode']) : 'manual',
-    ...record,
-  } as PermissionPolicy;
+  };
 }
 
 function toSaveOptions(data: Partial<SessionMetadata>): {

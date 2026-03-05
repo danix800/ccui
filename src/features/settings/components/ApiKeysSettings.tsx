@@ -7,15 +7,65 @@ import { authenticatedFetch } from '../../../utils/api';
 
 import { KeyManagementSection } from './KeyManagementSection';
 
-import type { APIKey } from '../../../../shared/models';
-import type { UserCredentialViewModel } from '../../../../shared/models/core/settings.js';
+import type { UnknownRecord } from '../../../types/unknown-record';
+import type { APIKeyViewModel, UserCredentialViewModel } from '@shared/models/core/settings';
+
+type CreateApiKeyResult = {
+  id: number | bigint;
+  keyName: string;
+  apiKey: string;
+};
+
+type KeyItem = {
+  id: string | number;
+  is_active: boolean;
+  created_at: string;
+  last_used?: string;
+  key_name?: string;
+  api_key?: string;
+  credential_name?: string;
+};
+
+type KeyConfig = {
+  keyType: 'api-keys' | 'credentials';
+  credentialType?: string;
+  addButtonText: string;
+  deleteConfirmMessage: string;
+  createdText: string;
+  lastUsedText?: string;
+  activeText: string;
+  inactiveText: string;
+  getDisplayName: (item: KeyItem) => string;
+  getDisplayValue?: (item: KeyItem) => string | null;
+  onKeyCreated?: (result: unknown) => void;
+  form: unknown;
+};
+
+const isRecord = (value: unknown): value is UnknownRecord =>
+  typeof value === 'object' && value !== null;
+
+const extractCreateApiKeyResult = (result: unknown): CreateApiKeyResult | null => {
+  if (!isRecord(result)) return null;
+  const apiKey = result.apiKey;
+  if (!isRecord(apiKey)) return null;
+
+  const id = apiKey.id;
+  const keyName = apiKey.keyName;
+  const apiKeyValue = apiKey.apiKey;
+
+  if (typeof apiKeyValue !== 'string') return null;
+  if (typeof keyName !== 'string') return null;
+  if (typeof id !== 'number' && typeof id !== 'bigint') return null;
+
+  return { id, keyName, apiKey: apiKeyValue };
+};
 
 function ApiKeysSettings() {
   const { t } = useTranslation('settings');
-  const [apiKeys, setApiKeys] = useState<APIKey[]>([]);
+  const [apiKeys, setApiKeys] = useState<APIKeyViewModel[]>([]);
   const [githubTokens, setGithubTokens] = useState<UserCredentialViewModel[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [newlyCreatedKey, setNewlyCreatedKey] = useState<APIKey | null>(null);
+  const [newlyCreatedKey, setNewlyCreatedKey] = useState<CreateApiKeyResult | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | number | null>(null);
 
   useEffect(() => {
@@ -52,8 +102,25 @@ function ApiKeysSettings() {
     return <div className="text-muted-foreground">{t('apiKeys.loading')}</div>;
   }
 
+  const apiKeyItems: KeyItem[] = apiKeys.map((key) => ({
+    id: key.id,
+    is_active: key.isActive,
+    created_at: key.createdAt,
+    last_used: key.lastUsed ?? undefined,
+    key_name: key.name,
+    api_key: key.maskedKey,
+  }));
+
+  const githubTokenItems: KeyItem[] = githubTokens.map((credential) => ({
+    id: credential.id,
+    is_active: credential.isActive,
+    created_at: credential.createdAt,
+    last_used: credential.lastUsed ?? undefined,
+    credential_name: credential.credential_name ?? credential.name,
+  }));
+
   // Configuration objects for each key management section
-  const apiKeyConfig = {
+  const apiKeyConfig: KeyConfig = {
     keyType: 'api-keys' as const,
     addButtonText: t('apiKeys.newButton'),
     deleteConfirmMessage: t('apiKeys.confirmDelete'),
@@ -61,9 +128,12 @@ function ApiKeysSettings() {
     lastUsedText: t('apiKeys.list.lastUsed'),
     activeText: t('apiKeys.status.active'),
     inactiveText: t('apiKeys.status.inactive'),
-    getDisplayName: (key: { key_name: string }) => key.key_name,
-    getDisplayValue: (key: { api_key: string }) => key.api_key,
-    onKeyCreated: (result: { apiKey: APIKey }) => setNewlyCreatedKey(result.apiKey),
+    getDisplayName: (key) => (typeof key.key_name === 'string' ? key.key_name : ''),
+    getDisplayValue: (key) => (typeof key.api_key === 'string' ? key.api_key : null),
+    onKeyCreated: (result) => {
+      const created = extractCreateApiKeyResult(result);
+      if (created) setNewlyCreatedKey(created);
+    },
     form: {
       namePlaceholder: t('apiKeys.form.placeholder'),
       submitText: t('apiKeys.form.createButton'),
@@ -73,7 +143,7 @@ function ApiKeysSettings() {
     },
   };
 
-  const githubTokenConfig = {
+  const githubTokenConfig: KeyConfig = {
     keyType: 'credentials' as const,
     credentialType: 'github_token',
     addButtonText: t('apiKeys.github.addButton'),
@@ -81,7 +151,8 @@ function ApiKeysSettings() {
     createdText: t('apiKeys.github.added'),
     activeText: t('apiKeys.status.active'),
     inactiveText: t('apiKeys.status.inactive'),
-    getDisplayName: (token: { credential_name: string }) => token.credential_name,
+    getDisplayName: (token) =>
+      typeof token.credential_name === 'string' ? token.credential_name : '',
     form: {
       namePlaceholder: t('apiKeys.github.form.namePlaceholder'),
       valuePlaceholder: t('apiKeys.github.form.tokenPlaceholder'),
@@ -101,12 +172,12 @@ function ApiKeysSettings() {
           <p className="text-sm text-muted-foreground mb-3">{t('apiKeys.newKey.alertMessage')}</p>
           <div className="flex items-center gap-2">
             <code className="flex-1 px-3 py-2 bg-background/50 rounded font-mono text-sm break-all">
-              {newlyCreatedKey.api_key as string}
+              {newlyCreatedKey.apiKey}
             </code>
             <Button
               size="sm"
               variant="outline"
-              onClick={() => copyToClipboard(newlyCreatedKey.api_key as string, 'new')}
+              onClick={() => copyToClipboard(newlyCreatedKey.apiKey, 'new')}
             >
               {copiedKey === 'new' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
             </Button>
@@ -127,39 +198,9 @@ function ApiKeysSettings() {
         title={t('apiKeys.title')}
         description={t('apiKeys.description')}
         icon={Key}
-        items={
-          apiKeys as unknown as {
-            id: string | number;
-            is_active: boolean;
-            created_at: string;
-            last_used?: string;
-          }[]
-        }
+        items={apiKeyItems}
         emptyMessage={t('apiKeys.empty')}
-        config={
-          apiKeyConfig as unknown as {
-            keyType: 'api-keys' | 'credentials';
-            addButtonText: string;
-            deleteConfirmMessage: string;
-            createdText: string;
-            lastUsedText?: string;
-            activeText: string;
-            inactiveText: string;
-            getDisplayName: (item: {
-              id: string | number;
-              is_active: boolean;
-              created_at: string;
-              last_used?: string;
-            }) => string;
-            getDisplayValue?: (item: {
-              id: string | number;
-              is_active: boolean;
-              created_at: string;
-              last_used?: string;
-            }) => string | null;
-            form: unknown;
-          }
-        }
+        config={apiKeyConfig}
         onRefresh={fetchData}
         t={t}
       />
@@ -169,39 +210,9 @@ function ApiKeysSettings() {
         title={t('apiKeys.github.title')}
         description={t('apiKeys.github.description')}
         icon={Github}
-        items={
-          githubTokens as unknown as {
-            id: string | number;
-            is_active: boolean;
-            created_at: string;
-            last_used?: string;
-          }[]
-        }
+        items={githubTokenItems}
         emptyMessage={t('apiKeys.github.empty')}
-        config={
-          githubTokenConfig as unknown as {
-            keyType: 'api-keys' | 'credentials';
-            addButtonText: string;
-            deleteConfirmMessage: string;
-            createdText: string;
-            lastUsedText?: string;
-            activeText: string;
-            inactiveText: string;
-            getDisplayName: (item: {
-              id: string | number;
-              is_active: boolean;
-              created_at: string;
-              last_used?: string;
-            }) => string;
-            getDisplayValue?: (item: {
-              id: string | number;
-              is_active: boolean;
-              created_at: string;
-              last_used?: string;
-            }) => string | null;
-            form: unknown;
-          }
-        }
+        config={githubTokenConfig}
         onRefresh={fetchData}
         t={t}
       />

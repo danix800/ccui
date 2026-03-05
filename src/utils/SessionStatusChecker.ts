@@ -1,18 +1,16 @@
+import type { WsCommand } from '@shared/models';
+
 /**
  * WebSocket interface for session status checking
  */
 export interface StatusWebSocket {
-  sendMessage?: (message: unknown) => void;
+  sendMessage?: (message: WsCommand) => void;
 }
 
 /**
  * Session status message interface
  */
-export interface SessionStatusMessage {
-  type: 'check-session-status';
-  sessionId: string;
-  provider: 'claude' | 'cursor' | 'codex';
-}
+export type SessionStatusMessage = Extract<WsCommand, { type: 'check-session-status' }>;
 
 /**
  * Provider type
@@ -33,16 +31,17 @@ export class SessionStatusChecker {
    */
   static checkSessionStatus(
     ws: StatusWebSocket | null,
-    sendMessage: ((message: unknown) => void) | undefined,
+    sendMessage: ((message: WsCommand) => void) | undefined,
     sessionId: string | null | undefined,
     provider?: Provider
   ): void {
     if (ws && sendMessage && sessionId) {
-      sendMessage({
+      const message: SessionStatusMessage = {
         type: 'check-session-status',
         sessionId,
-        provider: provider || 'claude',
-      } as SessionStatusMessage);
+        provider: provider ?? 'claude',
+      };
+      sendMessage(message);
     }
   }
 

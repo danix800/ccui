@@ -23,7 +23,7 @@ import SidebarModals from './sidebar/SidebarModals';
 import SidebarSettings from './sidebar/SidebarSettings';
 import VersionUpdateNotification from './sidebar/VersionUpdateNotification';
 
-import type { Session, LoadingProgress, Project } from '../types/components';
+import type { LoadingProgress } from '../types/loading-progress';
 import type { SessionStatus } from '@/features/chat/hooks/useSessions';
 import type { ReleaseInfo } from '@/types/hooks';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
@@ -37,24 +37,24 @@ interface SidebarProps {
   loadingProgress?: LoadingProgress;
   onNewSession?: (projectName: string) => void;
   onProjectDelete?: (projectName: string) => void;
-  onProjectSelect?: (project: Project) => void;
+  onProjectSelect?: (project: ProjectViewModel) => void;
   onRefresh?: () => void;
   onSessionDelete?: (sessionId: string) => void;
-  onSessionSelect?: (session: Session) => void;
+  onSessionSelect?: (session: SessionListItem) => void;
   onShowSettings?: () => void;
   onShowVersionModal?: () => void;
   onToggleSidebar?: () => void;
-  projects?: Project[];
+  projects?: ProjectViewModel[];
   releaseInfo?: ReleaseInfo | null;
-  selectedProject?: Project | null;
-  selectedSession?: Session | null;
+  selectedProject?: ProjectViewModel | null;
+  selectedSession?: SessionListItem | null;
   updateAvailable?: boolean;
   activeSessions?: Record<string, SessionStatus>;
-  additionalSessions: Record<string, Session[]>;
+  additionalSessions: Record<string, SessionListItem[]>;
   loadingSessions: Record<string, boolean>;
   initialSessionsLoaded: Record<string, boolean>;
   currentTime: Date;
-  loadMoreSessions: (project: Project) => Promise<void>;
+  loadMoreSessions: (project: ProjectViewModel) => Promise<void>;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({
@@ -87,15 +87,18 @@ const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const { t } = useTranslation('sidebar');
 
+  type UseProjectManagementArgs = Parameters<typeof useProjectManagement>[0];
+  type UseSessionManagementArgs = Parameters<typeof useSessionManagement>[0];
+
   // Custom hooks
   const sidebarState = useSidebarState();
   const { starredProjects, isProjectStarred, toggleStarProject } = useStarredProjects();
 
-  // Project management - cast types to shared models for compatibility
+  // Project management
   const projectManagement = useProjectManagement({
-    projects: (projects || []) as ProjectViewModel[],
-    selectedProject: selectedProject as ProjectViewModel | null,
-    selectedSession: selectedSession as SessionListItem | null,
+    projects: (projects ?? []) as UseProjectManagementArgs['projects'],
+    selectedProject: (selectedProject ?? null) as UseProjectManagementArgs['selectedProject'],
+    selectedSession: (selectedSession ?? null) as UseProjectManagementArgs['selectedSession'],
     expandedProjects: sidebarState.expandedProjects,
     setExpandedProjects: sidebarState.setExpandedProjects,
     editingProject: sidebarState.editingProject,
@@ -121,7 +124,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     setEditingSessionName: sidebarState.setEditingSessionName,
     loadingSessions: loadingSessions,
     setLoadingSessions: () => {}, // No-op since it's controlled externally
-    additionalSessions: additionalSessions as Record<string, SessionListItem[]>,
+    additionalSessions: additionalSessions as UseSessionManagementArgs['additionalSessions'],
     setAdditionalSessions: () => {}, // No-op since it's controlled externally
     activeSessions: (activeSessions ?? {}) as Parameters<
       typeof useSessionManagement
@@ -163,47 +166,43 @@ const Sidebar: React.FC<SidebarProps> = ({
   const { tasksEnabled } = useTasksSettings();
 
   // Helper function wrapper - standardized to accept project name for child components
-  const getAllSessionsForProject = (project: Project): Session[] => {
+  const getAllSessionsForProject = (project: ProjectViewModel): SessionListItem[] => {
     return getAllSessions(project, additionalSessions);
   };
 
-  const getAllSessionsForProjectViewModel = getAllSessionsForProject as unknown as (
-    project: ProjectViewModel
-  ) => SessionListItem[];
-
-  const handleContextMenuRename = (_project: Project, _startEditing: (p: Project) => void) => {
-    contextMenuHandlers.handleContextMenuRename(
-      _project as unknown as ProjectViewModel,
-      projectManagement.startEditing
-    );
+  const handleContextMenuRename = (
+    _project: ProjectViewModel,
+    _startEditing: (p: ProjectViewModel) => void
+  ) => {
+    contextMenuHandlers.handleContextMenuRename(_project, projectManagement.startEditing);
   };
 
-  const handleContextMenuDeleteAllSessions = (_project: Project) => {
+  const handleContextMenuDeleteAllSessions = (_project: ProjectViewModel) => {
     contextMenuHandlers.handleContextMenuDeleteAllSessions(
-      _project as unknown as ProjectViewModel,
-      getAllSessionsForProjectViewModel,
+      _project,
+      getAllSessionsForProject,
       sidebarState.setDeleteAllSessionsConfirmation
     );
   };
 
-  const handleContextMenuDelete = (_project: Project) => {
+  const handleContextMenuDelete = (_project: ProjectViewModel) => {
     contextMenuHandlers.handleContextMenuDelete(
-      _project as unknown as ProjectViewModel,
+      _project,
       projectManagement.deleteProject,
-      getAllSessionsForProjectViewModel
+      getAllSessionsForProject
     );
   };
 
   const handleStartEditing = (projectName: string) => {
     const project = projects?.find((p) => p.name === projectName);
     if (!project) return;
-    projectManagement.startEditing(project as unknown as ProjectViewModel);
+    projectManagement.startEditing(project);
   };
 
   const handleProjectContextMenu = (projectName: string, e: React.MouseEvent) => {
     const project = projects?.find((p) => p.name === projectName);
     if (!project) return;
-    contextMenuHandlers.handleContextMenu(e, project as unknown as ProjectViewModel);
+    contextMenuHandlers.handleContextMenu(e, project);
   };
 
   // Combined sorting and filtering
@@ -217,7 +216,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   const filteredProjects = filterProjects(sortedProjects, sidebarState.searchFilter);
 
   // Enhanced project selection that updates both the main UI and TaskMaster context
-  const handleProjectSelect = (project: Project) => {
+  const handleProjectSelect = (project: ProjectViewModel) => {
     onProjectSelect?.(project);
     setCurrentProject(project);
   };
@@ -318,9 +317,9 @@ const Sidebar: React.FC<SidebarProps> = ({
           getAllSessions={getAllSessionsForProject}
           onToggleProject={projectManagement.toggleProject}
           onProjectSelect={handleProjectSelect}
-          onSessionClick={(session: Session, projectName: string) =>
+          onSessionClick={(session: SessionListItem, projectName: string) =>
             sessionManagement.handleSessionClick(
-              session as SessionListItem,
+              session,
               projectName,
               onSessionSelect || (() => {})
             )
@@ -331,11 +330,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           onToggleStarProject={toggleStarProject}
           onDeleteProject={(_projectName: string) => {
             const project = projects?.find((p) => p.name === _projectName);
-            if (project)
-              projectManagement.deleteProject(
-                project as ProjectViewModel,
-                getAllSessionsForProjectViewModel
-              );
+            if (project) projectManagement.deleteProject(project, getAllSessionsForProject);
           }}
           onStartEditing={handleStartEditing}
           onContextMenu={handleProjectContextMenu}

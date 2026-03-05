@@ -5,6 +5,8 @@
  * Shared utility functions for TaskMaster routes
  */
 
+import type { UnknownRecord } from '../../utils/unknown-record.js';
+
 export interface NormalizedTask {
   id: string;
   title: string;
@@ -42,11 +44,10 @@ export interface ErrorResponse {
   code?: number;
 }
 
-export interface SuccessResponse {
-  [key: string]: unknown;
+export type SuccessResponse<TData extends UnknownRecord = UnknownRecord> = {
   timestamp: string;
   message?: string;
-}
+} & TData;
 
 /**
  * Validate project name format
@@ -97,11 +98,11 @@ export function formatErrorResponse(error: string, message: string, code?: numbe
  * @param message - Optional success message
  * @returns Formatted success response
  */
-export function formatSuccessResponse(
-  data: Record<string, unknown>,
+export function formatSuccessResponse<TData extends UnknownRecord>(
+  data: TData,
   message?: string
-): SuccessResponse {
-  const response: SuccessResponse = {
+): SuccessResponse<TData> {
+  const response: SuccessResponse<TData> = {
     ...data,
     timestamp: new Date().toISOString(),
   };

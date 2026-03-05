@@ -8,6 +8,10 @@ import {
 } from '../../shared/modelConstants';
 import { authenticatedFetch } from '../utils/api';
 
+import type { PermissionRequest } from '../types/messageHandlers';
+import type { UnknownRecord } from '../types/unknown-record';
+import type { SessionListItem } from '@shared/models';
+
 interface UseProviderStateReturn {
   provider: ModelSystem;
   cursorModel: string;
@@ -20,26 +24,28 @@ interface UseProviderStateReturn {
 }
 
 export type SessionWithProvider = {
-  provider?: unknown;
+  provider?: ModelSystem;
 };
+
+const isRecord = (value: unknown): value is UnknownRecord =>
+  value !== null && typeof value === 'object';
 
 function isModelSystem(value: unknown): value is ModelSystem {
   return value === 'claude' || value === 'cursor' || value === 'codex';
 }
 
 function getCursorConfigModelId(value: unknown): string | null {
-  if (!value || typeof value !== 'object') return null;
-
-  const record = value as Record<string, unknown>;
+  if (!isRecord(value)) return null;
+  const record = value;
   if (record.success !== true) return null;
 
   const config = record.config;
-  if (!config || typeof config !== 'object') return null;
+  if (!isRecord(config)) return null;
 
-  const model = (config as Record<string, unknown>).model;
-  if (!model || typeof model !== 'object') return null;
+  const model = config.model;
+  if (!isRecord(model)) return null;
 
-  const modelId = (model as Record<string, unknown>).modelId;
+  const modelId = model.modelId;
   return typeof modelId === 'string' ? modelId : null;
 }
 
@@ -47,8 +53,8 @@ function getCursorConfigModelId(value: unknown): string | null {
  * Hook to manage AI provider state and model selection
  * Handles provider switching, model persistence, and Cursor configuration loading
  */
-export function useProviderState<TPermissionRequest = unknown>(
-  selectedSession: SessionWithProvider | null | undefined,
+export function useProviderState<TPermissionRequest = PermissionRequest>(
+  selectedSession: SessionListItem | SessionWithProvider | null | undefined,
   setPendingPermissionRequests: Dispatch<SetStateAction<TPermissionRequest[]>>
 ): UseProviderStateReturn {
   const [provider, setProvider] = useState<ModelSystem>(() => {

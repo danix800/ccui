@@ -5,15 +5,15 @@ import { AiMasterWorkspaceInfoSchema } from '@shared/models';
 
 import { authenticatedFetch } from '../../utils/api';
 
-import type { ProjectViewModel as Project } from '@shared/models';
+import type { ProjectViewModel } from '@shared/models';
 
 interface ProjectSelectorProps {
-  onProjectSelect?: (project: Project) => void;
-  projects?: Project[];
-  selectedProject?: Project | null;
+  onProjectSelect?: (project: ProjectViewModel) => void;
+  projects?: ProjectViewModel[];
+  selectedProject?: ProjectViewModel | null;
 }
 
-function isAIMasterProject(project: Project): boolean {
+function isAIMasterProject(project: ProjectViewModel): boolean {
   return project.path.includes('.claude-code-ui/ai-master');
 }
 
@@ -24,7 +24,7 @@ const ProjectSelector: React.FC<ProjectSelectorProps> = memo(
   ({ projects, selectedProject, onProjectSelect }) => {
     const { t } = useTranslation();
     const [isOpen, setIsOpen] = useState<boolean>(false);
-    const [aiMasterProject, setAiMasterProject] = useState<Project | null>(null);
+    const [aiMasterProject, setAiMasterProject] = useState<ProjectViewModel | null>(null);
     const dropdownRef = useRef<HTMLDivElement>(null);
 
     // Fetch AI Master workspace info on mount

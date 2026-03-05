@@ -13,12 +13,18 @@ import { getCodexSessionMessages } from '../projects/codex-sessions.js';
 import { getProvider } from '../providers/index.js';
 
 import type {
-  Message as IndexedMessage,
+  DbMessage as IndexedMessage,
   SearchResult as IndexedSearchResult,
 } from '../database/sessions.js';
+import type { UnknownRecord } from '../utils/unknown-record.js';
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function toServiceMessage(value: unknown): ServiceMessage {
+  if (isRecord(value)) return value as ServiceMessage;
+  return { content: String(value) };
 }
 
 interface MessageOptions {
@@ -30,7 +36,7 @@ interface MessageOptions {
 }
 
 interface MessageResult {
-  messages: unknown[];
+  messages: ServiceMessage[];
   total: number;
   hasMore: boolean;
   offset?: number;
@@ -70,7 +76,14 @@ interface IndexStatus {
   message_count?: number;
 }
 
-interface Message {
+interface IndexStats {
+  totalMessages: number;
+  totalSessions: number;
+  totalProjects: number;
+  indexingStatus: Array<{ status: string; count: number }>;
+}
+
+interface ServiceMessage {
   uuid?: string;
   id?: string;
   sessionId?: string;
@@ -179,7 +192,7 @@ class MessageService {
     // Handle array result (backward compatibility)
     if (Array.isArray(result)) {
       return {
-        messages: result,
+        messages: result.map(toServiceMessage),
         total: result.length,
         hasMore: false,
       };
@@ -193,7 +206,7 @@ class MessageService {
       };
     }
 
-    const messages = Array.isArray(result.messages) ? result.messages : [];
+    const messages = Array.isArray(result.messages) ? result.messages.map(toServiceMessage) : [];
     const total = typeof result.total === 'number' ? result.total : messages.length;
     const hasMore = typeof result.hasMore === 'boolean' ? result.hasMore : false;
     const offset = typeof result.offset === 'number' ? result.offset : undefined;
@@ -218,7 +231,7 @@ class MessageService {
   async getRecentMessages(
     sessionId: string,
     options: { projectName: string; count?: number; provider?: string }
-  ): Promise<unknown[]> {
+  ): Promise<ServiceMessage[]> {
     const { projectName, count = 10, provider = 'claude' } = options;
 
     const result = await this.getMessages(sessionId, {
@@ -288,7 +301,7 @@ class MessageService {
    *
    * @returns Index statistics
    */
-  getIndexStats(): unknown {
+  getIndexStats(): IndexStats {
     return messageIndexDb.getIndexStats();
   }
 
@@ -337,7 +350,7 @@ class MessageService {
    * @param message - Message object
    * @returns Extracted text content
    */
-  extractTextContent(message: Message): string {
+  extractTextContent(message: ServiceMessage): string {
     if (!message || !message.content) {
       return '';
     }
@@ -362,7 +375,7 @@ class MessageService {
    * @param messages - Raw messages
    * @returns Formatted messages
    */
-  formatMessagesForDisplay(messages: Message[]): FormattedMessage[] {
+  formatMessagesForDisplay(messages: ServiceMessage[]): FormattedMessage[] {
     return messages.map((msg) => {
       const formatted: FormattedMessage = {
         id: msg.uuid || msg.id || '',

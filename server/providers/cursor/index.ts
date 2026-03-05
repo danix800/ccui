@@ -25,6 +25,7 @@ import {
 } from '../../routes/cursor/utils.js';
 import { BaseProvider } from '../base-provider.js';
 
+import type { UnknownRecord } from '../../utils/unknown-record.js';
 import type {
   ProviderSession,
   SessionStatus,
@@ -33,15 +34,13 @@ import type {
   CreateSessionResponse,
   SessionOperationOptions,
   SessionQueryOptions,
-  Message,
+  ProviderMessage,
   MessageOptions,
   SendMessageResponse,
   MessageQueryOptions,
   MessagesResponse,
   ResumeSessionOptions,
 } from '../base-provider.js';
-
-type UnknownRecord = Record<string, unknown>;
 
 function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null;
@@ -60,7 +59,8 @@ function getErrorMessage(error: unknown): string {
 
 function safeJsonParse(text: string): unknown {
   try {
-    return JSON.parse(text) as unknown;
+    const parsed: unknown = JSON.parse(text);
+    return parsed;
   } catch {
     return null;
   }
@@ -106,7 +106,7 @@ interface CursorAgentMeta {
 /**
  * Cursor provider configuration interface
  */
-type CursorProviderConfig = Record<string, unknown>;
+type CursorProviderConfig = UnknownRecord;
 
 type CursorBlobRow = {
   rowid: number;
@@ -511,7 +511,7 @@ class CursorProvider extends BaseProvider {
       });
 
       // Extract messages from sorted JSON blobs
-      const allMessages: Message[] = [];
+      const allMessages: ProviderMessage[] = [];
       for (const blob of sortedJsonBlobs) {
         try {
           const parsed = blob.parsed;
@@ -634,7 +634,7 @@ class CursorProvider extends BaseProvider {
    * @param configUpdates - Configuration updates
    * @returns Updated config
    */
-  async updateCursorConfig(configUpdates: Record<string, unknown>): Promise<{
+  async updateCursorConfig(configUpdates: UnknownRecord): Promise<{
     success: boolean;
     config: unknown;
     message: string;

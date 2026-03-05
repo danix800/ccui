@@ -6,21 +6,20 @@ import { useKeyManagement } from '../hooks/useKeyManagement';
 
 import { KeyCreationForm } from './KeyCreationForm';
 
+import type { UnknownRecord } from '../../../types/unknown-record';
 import type { LucideIcon } from 'lucide-react';
 
-interface KeyItem {
+type KeyItem = {
   id: string | number;
   is_active: boolean;
   created_at: string;
   last_used?: string;
-  [key: string]: unknown;
-}
+} & UnknownRecord;
 
-interface KeyFormData {
+type KeyFormData = {
   name?: string;
   value?: string;
-  [key: string]: unknown;
-}
+} & UnknownRecord;
 
 interface KeyConfig {
   keyType: 'api-keys' | 'credentials';

@@ -3,10 +3,10 @@ import React from 'react';
 
 import Shell from '../../../components/Shell';
 
-import type { Project } from '@/types/components';
+import type { ProjectViewModel } from '@shared/models';
 
 interface TaskMasterCLIModalProps {
-  currentProject: Project | null;
+  currentProject: ProjectViewModel | null;
   setShowCLI?: (show: boolean) => void;
   showCLI?: boolean;
 }

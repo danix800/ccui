@@ -12,7 +12,6 @@ interface ToolObject {
       status: 'pending' | 'in_progress' | 'completed';
       activeForm?: string;
     }>;
-    [key: string]: unknown;
   };
   output?: unknown;
   toolInput?: string;
@@ -22,11 +21,10 @@ interface ToolObject {
 interface SelectedProject {
   name: string;
   path?: string;
-  [key: string]: unknown;
 }
 
 /** Translation function type */
-type TranslationFunction = (key: string, options?: Record<string, unknown>) => string;
+type TranslationFunction = (key: string, options?: { [K in string]: unknown }) => string;
 
 /** CreateDiff function type */
 type CreateDiffFunction = (oldStr: string, newStr: string) => unknown;

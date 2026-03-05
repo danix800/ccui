@@ -5,33 +5,33 @@ import ErrorBoundary from '../ErrorBoundary';
 
 import PanelHeader from './PanelHeader';
 
-import type { Project, Session } from '../../types/components';
-import type { WebSocketMessage } from '../../utils/websocket';
+import type { InboundWsEventWithMeta } from '../../utils/websocket';
 import type { DiffInfo } from '@/hooks/useCodeEditor';
+import type { WsCommand, ProjectViewModel, SessionListItem } from '@shared/models';
 
 type PanelData = {
   id: string;
-  project: Project | null;
-  session: Session | null;
+  project: ProjectViewModel | null;
+  session: SessionListItem | null;
 };
 
 interface SessionPanelProps {
   panel: PanelData; // Panel state object
   panelIndex: number;
-  projects: Project[];
+  projects: ProjectViewModel[];
   ws: WebSocket | null;
-  sendMessage: (message: unknown) => void;
-  messages: WebSocketMessage[];
+  sendMessage: (message: WsCommand) => void;
+  messages: InboundWsEventWithMeta[];
 
   // Panel management callbacks
-  onProjectSelect: (panelId: string, project: Project) => void;
-  onSessionSelect: (panelId: string, session: Session | null) => void;
+  onProjectSelect: (panelId: string, project: ProjectViewModel) => void;
+  onSessionSelect: (panelId: string, session: SessionListItem | null) => void;
   onNewSession: (panelId: string) => void;
 
-  // Session Protection Props - properly typed
+  // SessionListItem Protection Props - properly typed
   onSessionActive: (
     sessionId: string,
-    context?: { projectName?: string; session?: Session }
+    context?: { projectName?: string; session?: SessionListItem }
   ) => void;
   onSessionInactive: (sessionId: string) => void;
   onSessionProcessing: (sessionId: string) => void;

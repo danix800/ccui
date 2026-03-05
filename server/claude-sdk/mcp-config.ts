@@ -6,6 +6,8 @@ import { promises as fs } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+import type { UnknownRecord } from '../utils/unknown-record.js';
+
 // Type definitions
 export interface MCPServerConfig {
   command: string;
@@ -17,15 +19,13 @@ export interface MCPServers {
   [serverName: string]: MCPServerConfig;
 }
 
+export type ClaudeProjectConfig = {
+  mcpServers?: MCPServers;
+} & UnknownRecord;
+
 export interface ClaudeConfig {
   mcpServers?: MCPServers;
-  claudeProjects?: Record<
-    string,
-    {
-      mcpServers?: MCPServers;
-      [key: string]: unknown;
-    }
-  >;
+  claudeProjects?: Record<string, ClaudeProjectConfig>;
 }
 
 export interface ProjectMCPConfig {

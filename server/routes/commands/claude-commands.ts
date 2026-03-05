@@ -9,6 +9,7 @@ import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS } from '../../../shared/mode
 
 import { scanCommandsDirectory } from './file-commands.js';
 
+import type { UnknownRecord } from '../../utils/unknown-record.js';
 import type { Request, Response } from 'express';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -17,10 +18,7 @@ const __dirname = path.dirname(__filename);
 const router = express.Router();
 
 // Type definitions
-interface CommandMetadata {
-  type?: string;
-  [key: string]: unknown;
-}
+type CommandMetadata = { type?: string } & UnknownRecord;
 
 interface Command {
   name: string;
@@ -31,17 +29,16 @@ interface Command {
   relativePath?: string;
 }
 
-interface CommandContext {
+type CommandContext = {
   projectPath?: string;
   provider?: string;
   model?: string;
-  [key: string]: unknown;
-}
+} & UnknownRecord;
 
 interface CommandResult {
   type: string;
   action: string;
-  data: Record<string, unknown>;
+  data: UnknownRecord;
 }
 
 interface CommandHandler {
@@ -108,7 +105,7 @@ export const builtInCommands: Command[] = [
 
 /**
  * Built-in command handlers
- * Each handler returns { type: 'builtin', action: string, data: Record<string, unknown> }
+ * Each handler returns { type: 'builtin', action: string, data: UnknownRecord }
  */
 export const builtInHandlers: BuiltInHandlers = {
   '/help': async (_args: string[], _context: CommandContext): Promise<CommandResult> => {

@@ -1,12 +1,18 @@
 import { useCallback, useRef, useLayoutEffect, useEffect } from 'react';
 
-import type { Project, Session } from '../../../types/components';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 import type { RefObject } from 'react';
 
 interface Message {
-  id?: string;
+  id?: string | number;
+  type?: string;
   role?: string;
-  content?: string;
+  content?: unknown;
+  timestamp?: string | number | Date;
+  message?: {
+    role?: string;
+    content?: unknown;
+  };
 }
 
 interface LoadSessionMessagesFunction {
@@ -34,8 +40,8 @@ interface ScrollPosition {
 interface ChatScrollParams {
   hasMoreMessages: boolean;
   isLoadingMoreMessages: boolean;
-  selectedSession: Session | null;
-  selectedProject: Project | null;
+  selectedSession: SessionListItem | null;
+  selectedProject: ProjectViewModel | null;
   loadSessionMessages: LoadSessionMessagesFunction;
   setSessionMessages: SetSessionMessagesFunction;
   setIsUserScrolledUp: SetIsUserScrolledUpFunction;
@@ -134,7 +140,7 @@ export function useChatScroll({
           loadingTargetSessionIdRef.current !== targetSessionId
         ) {
           console.log(
-            '[INFO] Session changed during older messages load, discarding stale results'
+            '[INFO] SessionListItem changed during older messages load, discarding stale results'
           );
           return false;
         }

@@ -2,7 +2,7 @@ import React, { useState, useCallback } from 'react';
 
 import Shell from './Shell';
 
-import type { Project, Session } from '../types/components';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface StandaloneShellProps {
   autoConnect?: boolean;
@@ -13,8 +13,8 @@ interface StandaloneShellProps {
   minimal?: boolean;
   onClose?: () => void;
   onComplete?: (exitCode: number) => void;
-  project?: Project;
-  session?: Session;
+  project?: ProjectViewModel;
+  session?: SessionListItem;
   showHeader?: boolean;
   title?: string;
 }
@@ -23,8 +23,8 @@ interface StandaloneShellProps {
  * Generic Shell wrapper that can be used in tabs, modals, and other contexts.
  * Provides a flexible API for both standalone and session-based usage.
  *
- * @param {Object} project - Project object with name, path, displayName
- * @param {Object} session - Session object (optional, for tab usage)
+ * @param {Object} project - ProjectViewModel object with name, path, displayName
+ * @param {Object} session - SessionListItem object (optional, for tab usage)
  * @param {string} command - Initial command to run (optional)
  * @param {boolean} isPlainShell - Use plain shell mode vs Claude CLI (default: auto-detect)
  * @param {boolean} autoConnect - Whether to auto-connect when mounted (default: true)
@@ -83,7 +83,7 @@ const StandaloneShell: React.FC<StandaloneShellProps> = ({
               />
             </svg>
           </div>
-          <h3 className="text-lg font-semibold mb-2">No Project Selected</h3>
+          <h3 className="text-lg font-semibold mb-2">No ProjectViewModel Selected</h3>
           <p>A project is required to open a shell</p>
         </div>
       </div>

@@ -4,13 +4,6 @@ import { useTranslation } from 'react-i18next';
 
 import type { FileItem } from '../CodeEditor';
 
-// interface FileInfo {
-//   name: string;
-//   path: string;
-//   diffInfo?: unknown;
-//   [key: string]: unknown;
-// }
-
 interface CodeEditorHeaderProps {
   file?: FileItem;
   handleDownload: () => void;

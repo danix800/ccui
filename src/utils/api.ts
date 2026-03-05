@@ -1,5 +1,7 @@
 // Utility function for authenticated API calls
 
+import type { UnknownRecord } from '../types/unknown-record';
+
 export interface FetchOptions extends RequestInit {
   headers?: Record<string, string>;
   body?: string | FormData;
@@ -47,16 +49,12 @@ export interface TaskMasterPRDRequest {
 export interface TaskMasterTemplate {
   templateId: string;
   fileName: string;
-  customizations?: Record<string, unknown>;
+  customizations?: UnknownRecord;
 }
 
-export interface TaskUpdateData {
-  [key: string]: unknown;
-}
+export type TaskUpdateData = UnknownRecord;
 
-export interface WorkspaceData {
-  [key: string]: unknown;
-}
+export type WorkspaceData = UnknownRecord;
 
 export interface BrowseFilesystemResponse {
   directories: Array<{

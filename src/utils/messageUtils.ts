@@ -2,6 +2,8 @@ import { parseJsonOrNull } from '../utils/jsonUtils';
 
 import { safeLocalStorage } from './storageManager';
 
+import type { UnknownRecord } from '../types/unknown-record';
+
 // Constants
 const CLAUDE_SETTINGS_KEY = 'claude-settings';
 
@@ -18,15 +20,14 @@ export interface ClaudeSettings {
 /**
  * Message with tool result
  */
-export interface MessageWithToolResult {
+export type MessageWithToolResult = {
   toolResult?: {
     isError?: boolean;
     content?: string;
   };
   toolName?: string;
   toolInput?: string | unknown;
-  [key: string]: unknown;
-}
+} & UnknownRecord;
 
 /**
  * Permission suggestion

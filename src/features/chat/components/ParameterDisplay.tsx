@@ -6,6 +6,7 @@ import remarkMath from 'remark-math';
 
 import { markdownComponents } from '../../../utils/markdownComponents.jsx';
 
+import type { UnknownRecord } from '../../../types/unknown-record';
 import type { Components } from 'react-markdown';
 
 interface RawParameterDisplayProps {
@@ -14,7 +15,7 @@ interface RawParameterDisplayProps {
 }
 
 interface StructuredParameterDisplayProps {
-  parameters: Record<string, unknown>;
+  parameters: UnknownRecord;
   excludeKeys?: string[];
 }
 
@@ -48,7 +49,7 @@ export function StructuredParameterDisplay({
 }: StructuredParameterDisplayProps): React.ReactNode {
   const filteredParams = Object.entries(parameters || {})
     .filter(([key]) => !excludeKeys.includes(key))
-    .reduce((acc, [key, value]) => ({ ...acc, [key]: value }), {} as Record<string, unknown>);
+    .reduce((acc, [key, value]) => ({ ...acc, [key]: value }), {} as UnknownRecord);
 
   if (Object.keys(filteredParams).length === 0) return null;
 

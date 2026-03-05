@@ -5,11 +5,12 @@
  * All specific repositories should extend this class and implement the abstract methods.
  */
 
-export interface QueryOptions {
+import type { UnknownRecord } from '../utils/unknown-record.js';
+
+export type QueryOptions = {
   limit?: number;
   offset?: number;
-  [key: string]: unknown;
-}
+} & UnknownRecord;
 
 export interface Repository<T, ID = string | number> {
   findById(id: ID): Promise<T | null>;
@@ -21,10 +22,10 @@ export interface Repository<T, ID = string | number> {
   exists(id: ID): Promise<boolean>;
 }
 
-export abstract class BaseRepository<
-  T = Record<string, unknown>,
-  ID = string | number,
-> implements Repository<T, ID> {
+export abstract class BaseRepository<T = UnknownRecord, ID = string | number> implements Repository<
+  T,
+  ID
+> {
   protected tableName: string;
 
   constructor(tableName: string) {

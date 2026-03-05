@@ -5,9 +5,8 @@
 /**
  * Message interface for grouping
  */
-export interface Message {
+export interface GroupingMessage {
   type: 'assistant' | 'user' | 'tool' | 'error' | string;
-  [key: string]: unknown;
 }
 
 /**
@@ -17,8 +16,8 @@ export interface Message {
  * @returns Whether messages should be grouped
  */
 export function shouldGroupMessages(
-  prevMessage: Message | null | undefined,
-  message: Message
+  prevMessage: GroupingMessage | null | undefined,
+  message: GroupingMessage
 ): boolean {
   return !!(
     prevMessage &&

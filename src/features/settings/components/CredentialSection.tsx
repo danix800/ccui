@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Button } from '../../../components/ui/button';
 
-import type { APIKeyViewModel, UserCredentialViewModel } from '../../../../shared/models';
+import type { APIKeyViewModel, UserCredentialViewModel } from '@shared/models';
 
 interface CredentialSectionProps {
   credentials?: Array<UserCredentialViewModel | APIKeyViewModel>;

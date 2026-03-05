@@ -100,13 +100,13 @@ export function createRegularQuery({
 
     return query({
       prompt: messageGenerator(),
-      options: sdkOptions as unknown as Options,
+      options: sdkOptions as Options,
     });
   }
 
   return query({
     prompt: finalCommand,
-    options: sdkOptions as unknown as Options,
+    options: sdkOptions as Options,
   });
 }
 
@@ -153,11 +153,7 @@ export function createPersistentQuerySession({
 
     // Push the new message to the existing input stream (must be SDKUserMessage format)
     // Note: For subsequent messages, imageContentBlocks will be empty since images are only in first message
-    const sdkMessage = textToSDKUserMessage(
-      finalCommand,
-      sessionId!,
-      imageContentBlocks
-    ) as unknown as SDKUserMessage;
+    const sdkMessage = textToSDKUserMessage(finalCommand, sessionId!, imageContentBlocks);
     input.push(sdkMessage);
     console.log(`📤 Pushed new SDKUserMessage to persistent Query input stream`);
   } else {
@@ -171,12 +167,12 @@ export function createPersistentQuerySession({
       finalCommand,
       sessionId || 'pending',
       imageContentBlocks
-    ) as unknown as SDKUserMessage;
+    );
     input.push(sdkMessage);
 
     queryInstance = query({
       prompt: input, // Use Pushable as input stream (AsyncIterable<SDKUserMessage>)
-      options: sdkOptions as unknown as Options,
+      options: sdkOptions as Options,
     });
 
     // Store as persistent Query
@@ -201,7 +197,7 @@ export function sendCompletionEvent({
   command,
 }: CompletionEventParams): void {
   console.log('Streaming complete, sending claude-complete event');
-  const maybeSender = ws as unknown as { send?: (data: unknown) => void };
+  const maybeSender = ws as { send?: (data: unknown) => void };
   maybeSender.send?.({
     type: 'claude-complete',
     sessionId: capturedSessionId,
@@ -220,7 +216,7 @@ export function sendErrorEvent({
   capturedSessionId,
   sessionId,
 }: ErrorEventParams): void {
-  const maybeSender = ws as unknown as { send?: (data: unknown) => void };
+  const maybeSender = ws as { send?: (data: unknown) => void };
   maybeSender.send?.({
     type: 'claude-error',
     error: error.message,

@@ -8,11 +8,11 @@ import WizardHeader from '../../../components/WizardHeader';
 import { cn } from '../../../utils/twUtils';
 import { useTaskMasterSetup } from '../hooks/useTaskOperations';
 
-import type { ProjectViewModel as Project } from '../../../../shared/models';
+import type { ProjectViewModel } from '@shared/models';
 
 interface TaskMasterSetupWizardProps {
   className?: string;
-  currentProject?: Project;
+  currentProject?: ProjectViewModel;
   isOpen?: boolean;
   onClose?: () => void;
   onComplete?: () => void;

@@ -3,7 +3,8 @@ import { useEffect, useRef } from 'react';
 import { useWebSocketContext } from '../../../contexts/useWebSocketContext';
 import { createMessageHandler } from '../../../handlers/messageHandlers';
 
-import type { LoadingProgress, Project, Session } from '../../../types/components';
+import type { LoadingProgress } from '../../../types/loading-progress';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 import type React from 'react';
 import type { SetStateAction } from 'react';
 
@@ -14,13 +15,13 @@ import type { SetStateAction } from 'react';
  */
 export const useAppWebSocket = (
   updateProjectsFromWebSocket: (
-    projects: Project[],
-    selectedProject: Project | null,
-    selectedSession: Session | null,
+    projects: ProjectViewModel[],
+    selectedProject: ProjectViewModel | null,
+    selectedSession: SessionListItem | null,
     activeSessions: Set<string>
   ) => void,
-  selectedSession: Session | null,
-  selectedProject: Project | null,
+  selectedSession: SessionListItem | null,
+  selectedProject: ProjectViewModel | null,
   activeSessions: Set<string>,
   setExternalMessageUpdate: React.Dispatch<SetStateAction<number>>,
   setLoadingProgress?: (progress: LoadingProgress | null) => void
@@ -35,24 +36,6 @@ export const useAppWebSocket = (
     if (newMessages.length === 0) return;
 
     processedCountRef.current = messages.length;
-
-    const updateProjectsFromWebSocketForHandler = (
-      projects: unknown[],
-      handlerSelectedProject: unknown | null,
-      handlerSelectedSession: unknown | null,
-      handlerActiveSessions: Set<string>
-    ) => {
-      updateProjectsFromWebSocket(
-        projects as Project[],
-        handlerSelectedProject as Project | null,
-        handlerSelectedSession as Session | null,
-        handlerActiveSessions
-      );
-    };
-
-    const setLoadingProgressForHandler = (progress: unknown | null) => {
-      setLoadingProgress?.(progress as LoadingProgress | null);
-    };
 
     const handler = createMessageHandler({
       // No-op setters for chat-specific UI (this hook is global)
@@ -95,8 +78,8 @@ export const useAppWebSocket = (
       scrollToBottom: () => {},
 
       setExternalMessageUpdate,
-      updateProjectsFromWebSocket: updateProjectsFromWebSocketForHandler,
-      setLoadingProgress: setLoadingProgressForHandler,
+      updateProjectsFromWebSocket,
+      setLoadingProgress,
     });
 
     for (const msg of newMessages) {

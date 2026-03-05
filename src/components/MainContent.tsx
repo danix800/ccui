@@ -1,10 +1,10 @@
 /*
- * MainContent.tsx - Main Content Area with Session Protection Props Passthrough
+ * MainContent.tsx - Main Content Area with SessionListItem Protection Props Passthrough
  *
  * SESSION PROTECTION PASSTHROUGH:
  * ===============================
  *
- * This component serves as a passthrough layer for Session Protection functions:
+ * This component serves as a passthrough layer for SessionListItem Protection functions:
  * - Receives session management functions from App.tsx
  * - Passes them down to ChatInterface.tsx
  *
@@ -23,29 +23,29 @@ import LoadingScreen from './LoadingScreen';
 import ModalsAndOverlays from './ModalsAndOverlays';
 import TabNavigation from './TabNavigation';
 
-import type { Project, Session } from '../types/components';
 import type { DiffInfo } from '@/hooks/useCodeEditor';
-import type { WebSocketMessage } from '@/utils/websocket';
+import type { InboundWsEventWithMeta } from '@/utils/websocket';
+import type { WsCommand, ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface MainContentProps {
-  projects: Project[]; // All available projects for split view
-  selectedProject: Project | null;
-  selectedSession: Session | null;
+  projects: ProjectViewModel[]; // All available projects for split view
+  selectedProject: ProjectViewModel | null;
+  selectedSession: SessionListItem | null;
   activeTab: string;
   setActiveTab: (tab: string) => void;
   ws: WebSocket | null;
-  sendMessage: (message: unknown) => void;
-  messages: WebSocketMessage[];
+  sendMessage: (message: WsCommand) => void;
+  messages: InboundWsEventWithMeta[];
   isMobile: boolean;
   isPWA: boolean;
   onMenuClick: () => void;
   isLoading: boolean;
   onInputFocusChange: (focused: boolean) => void;
-  // Session Protection Props: Functions passed down from App.tsx to manage active session state
+  // SessionListItem Protection Props: Functions passed down from App.tsx to manage active session state
   // These functions control when project updates are paused during active conversations
   onSessionActive: (
     sessionId: string,
-    context?: { projectName?: string; session?: Session }
+    context?: { projectName?: string; session?: SessionListItem }
   ) => void; // Mark session as active when user sends message
   onSessionInactive: (sessionId: string) => void; // Mark session as inactive when conversation completes/aborts
   onSessionProcessing: (sessionId: string) => void; // Mark session as processing (thinking/working)
@@ -65,8 +65,8 @@ interface MainContentProps {
   isSplitEnabled: boolean; // Enable split view mode for multiple panels
   onSplitChange: (enabled: boolean) => void; // Callback when split view is toggled
   // External selection props for split view - routes sidebar clicks to focused panel
-  externalProjectSelect: Project | null; // Project selected from sidebar (for split view)
-  externalSessionSelect: Session | null; // Session selected from sidebar (for split view)
+  externalProjectSelect: ProjectViewModel | null; // ProjectViewModel selected from sidebar (for split view)
+  externalSessionSelect: SessionListItem | null; // SessionListItem selected from sidebar (for split view)
   onExternalSelectHandled: () => void; // Clear the external selection after handling
 }
 
@@ -84,7 +84,7 @@ const MainContent: React.FC<MainContentProps> = ({
   onMenuClick,
   isLoading,
   onInputFocusChange,
-  // Session Protection Props: Functions passed down from App.jsx to manage active session state
+  // SessionListItem Protection Props: Functions passed down from App.jsx to manage active session state
   // These functions control when project updates are paused during active conversations
   onSessionActive, // Mark session as active when user sends message
   onSessionInactive, // Mark session as inactive when conversation completes/aborts
@@ -104,8 +104,8 @@ const MainContent: React.FC<MainContentProps> = ({
   isSplitEnabled, // Enable split view mode for multiple panels
   onSplitChange, // Callback when split view is toggled
   // External selection props for split view - routes sidebar clicks to focused panel
-  externalProjectSelect, // Project selected from sidebar (for split view)
-  externalSessionSelect, // Session selected from sidebar (for split view)
+  externalProjectSelect, // ProjectViewModel selected from sidebar (for split view)
+  externalSessionSelect, // SessionListItem selected from sidebar (for split view)
   onExternalSelectHandled, // Clear the external selection after handling
 }) => {
   // Removed unused t from useTranslation
@@ -172,7 +172,7 @@ const MainContent: React.FC<MainContentProps> = ({
             setShowFloatingTerminal={terminalState.setShowFloatingTerminal}
             shouldShowTasksTab={taskState.shouldShowTasksTab}
             isSplitEnabled={isSplitEnabled}
-            onSplitChange={onSplitChange as unknown as () => void}
+            onSplitChange={onSplitChange}
             isMobile={isMobile}
             onMenuClick={onMenuClick}
           />

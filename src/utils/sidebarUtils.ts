@@ -1,25 +1,25 @@
 // Utility functions for Sidebar component
 
-import type { ProjectViewModel as Project, SessionListItem as Session } from '@shared/models';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 // AI Master project path marker
 export const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
 
 /**
- * Project interface for sidebar utilities
+ * ProjectViewModel interface for sidebar utilities
  */
 export interface SidebarProject {
   name: string;
   displayName?: string;
   path?: string;
   isVirtual?: boolean;
-  sessions?: unknown[];
-  cursorSessions?: unknown[];
-  codexSessions?: unknown[];
+  sessions?: SessionListItem[];
+  cursorSessions?: SessionListItem[];
+  codexSessions?: SessionListItem[];
 }
 
 /**
- * Session interface for sidebar utilities
+ * SessionListItem interface for sidebar utilities
  * id is optional - use session_id as the primary identifier
  */
 export interface SidebarSession {
@@ -80,13 +80,13 @@ export const formatTimeAgo = (
 
 // Helper function to get all sessions for a project (initial + additional)
 export const getAllSessions = (
-  project: Project,
-  additionalSessions: Record<string, Session[]>
-): Session[] => {
+  project: ProjectViewModel,
+  additionalSessions: Record<string, SessionListItem[]>
+): SessionListItem[] => {
   const initialSessions = project.sessions || [];
   const additionalSessionsList = additionalSessions[project.name] || [];
 
-  const byId = new Map<string, Session>();
+  const byId = new Map<string, SessionListItem>();
   for (const session of initialSessions) {
     byId.set(session.id, session);
   }
@@ -103,8 +103,8 @@ export const getAllSessions = (
 
 // Helper function to get the last activity date for a project
 export const getProjectLastActivity = (
-  project: Project,
-  additionalSessions: Record<string, Session[]>
+  project: ProjectViewModel,
+  additionalSessions: Record<string, SessionListItem[]>
 ): Date => {
   const allSessions = getAllSessions(project, additionalSessions);
   if (allSessions.length === 0) {
@@ -122,11 +122,11 @@ export const getProjectLastActivity = (
 
 // Combined sorting: AI Master first, then starred projects, then by selected order
 export const sortProjects = (
-  projects: Project[],
+  projects: ProjectViewModel[],
   projectSortOrder: 'name' | 'date',
   isProjectStarred: (name: string) => boolean,
-  additionalSessions: Record<string, Session[]>
-): Project[] => {
+  additionalSessions: Record<string, SessionListItem[]>
+): ProjectViewModel[] => {
   return [...projects].sort((a, b) => {
     const aIsAIMaster = isAIMasterProject(a);
     const bIsAIMaster = isAIMasterProject(b);
@@ -159,7 +159,10 @@ export const sortProjects = (
 };
 
 // Filter projects based on search input
-export const filterProjects = (projects: Project[], searchFilter: string): Project[] => {
+export const filterProjects = (
+  projects: ProjectViewModel[],
+  searchFilter: string
+): ProjectViewModel[] => {
   if (!searchFilter.trim()) return projects;
 
   const searchLower = searchFilter.toLowerCase();

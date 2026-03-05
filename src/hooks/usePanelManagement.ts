@@ -1,14 +1,14 @@
 import { useCallback } from 'react';
 
-import type { ProjectViewModel as Project, SessionListItem as Session } from '@shared/models';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 /**
  * Panel data structure
  */
 interface Panel {
   id: string;
-  project: Project | null;
-  session: Session | null;
+  project: ProjectViewModel | null;
+  session: SessionListItem | null;
 }
 
 /**
@@ -33,7 +33,7 @@ export function usePanelManagement(
 
   // Handle panel project selection
   const handleProjectSelect = useCallback(
-    (panelId: string, project: Project | null) => {
+    (panelId: string, project: ProjectViewModel | null) => {
       setPanels((prev) =>
         prev.map((row) =>
           row.map((p) => {
@@ -53,7 +53,7 @@ export function usePanelManagement(
 
   // Handle panel session selection
   const handleSessionSelect = useCallback(
-    (panelId: string, session: Session | null) => {
+    (panelId: string, session: SessionListItem | null) => {
       setPanels((prev) =>
         prev.map((row) => row.map((p) => (p.id === panelId ? { ...p, session } : p)))
       );

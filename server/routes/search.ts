@@ -22,8 +22,6 @@ interface SearchQueryParams {
   offset?: string;
 }
 
-type StatsQueryParams = Record<string, unknown>;
-
 interface SuggestionsQueryParams {
   q?: string;
   project?: string;
@@ -33,12 +31,7 @@ interface SuggestionsQueryParams {
 router.get(
   '/search',
   async (
-    req: Request<
-      Record<string, unknown>,
-      Record<string, unknown>,
-      Record<string, unknown>,
-      SearchQueryParams
-    >,
+    req: Request<Record<string, never>, unknown, unknown, SearchQueryParams>,
     res: Response
   ): Promise<void> => {
     try {
@@ -82,26 +75,15 @@ router.get(
 );
 
 // Get indexing statistics
-router.get(
-  '/search/stats',
-  async (
-    req: Request<
-      Record<string, unknown>,
-      Record<string, unknown>,
-      Record<string, unknown>,
-      StatsQueryParams
-    >,
-    res: Response
-  ): Promise<void> => {
-    try {
-      const stats = indexer.getStats();
-      res.json(stats);
-    } catch (error: unknown) {
-      console.error('[ERROR] Failed to get stats:', getErrorMessage(error));
-      res.status(500).json({ error: 'Failed to get statistics', message: getErrorMessage(error) });
-    }
+router.get('/search/stats', async (_req: Request, res: Response): Promise<void> => {
+  try {
+    const stats = indexer.getStats();
+    res.json(stats);
+  } catch (error: unknown) {
+    console.error('[ERROR] Failed to get stats:', getErrorMessage(error));
+    res.status(500).json({ error: 'Failed to get statistics', message: getErrorMessage(error) });
   }
-);
+});
 
 // Force reindex all messages
 router.post('/search/reindex', async (req: Request, res: Response): Promise<void> => {
@@ -125,12 +107,7 @@ router.post('/search/reindex', async (req: Request, res: Response): Promise<void
 router.get(
   '/search/suggestions',
   async (
-    req: Request<
-      Record<string, unknown>,
-      Record<string, unknown>,
-      Record<string, unknown>,
-      SuggestionsQueryParams
-    >,
+    req: Request<Record<string, never>, unknown, unknown, SuggestionsQueryParams>,
     res: Response
   ): Promise<void> => {
     try {

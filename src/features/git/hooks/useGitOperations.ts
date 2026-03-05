@@ -3,12 +3,11 @@ import { useState, useCallback } from 'react';
 import { authenticatedFetch } from '../../../utils/api';
 
 import type { DiffInfo } from '@/hooks/useCodeEditor';
-import type { ProjectViewModel as Project } from '@shared/models';
+import type { ProjectViewModel } from '@shared/models';
 
 interface GitStatus {
   error?: string;
   details?: string;
-  // [key: string]: any;
 }
 
 interface Commit {
@@ -16,20 +15,17 @@ interface Commit {
   message: string;
   author: string;
   date: string;
-  // [key: string]: any;
 }
 
 interface Branch {
   name: string;
   current: boolean;
   remote?: string;
-  // [key: string]: any;
 }
 
 interface ApiResponse {
   success?: boolean;
   error?: string;
-  // [key: string]: any;
 }
 
 interface CommitsResponse {
@@ -62,7 +58,6 @@ interface RemoteStatus {
   ahead?: number;
   behind?: number;
   hasRemote?: boolean;
-  // [key: string]: any;
 }
 
 interface UseGitOperationsReturn {
@@ -113,7 +108,9 @@ interface UseGitOperationsReturn {
  * Custom hook for Git operations
  * Consolidated from useGitInfo, useGitBranch, useGitCommit, useGitRemote, and useGitFile
  */
-export const useGitOperations = (selectedProject: Project | null): UseGitOperationsReturn => {
+export const useGitOperations = (
+  selectedProject: ProjectViewModel | null
+): UseGitOperationsReturn => {
   // === Info State ===
   const [isLoading, setIsLoading] = useState<boolean>(false);
 

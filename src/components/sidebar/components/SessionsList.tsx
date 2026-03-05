@@ -5,9 +5,9 @@ import { Button } from '../../ui/button';
 
 import SessionItem from './SessionItem';
 
-import type { Project, Session, TranslationFunction } from '../../../types/components';
 import type { SessionData } from '../../../types/hooks';
 import type { TFunction } from '../../../utils/sidebarUtils';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface ActiveSessionStatus {
   status: string;
@@ -21,8 +21,8 @@ interface SessionsListProps {
   currentTime: Date;
   editingSession?: string | null;
   editingSessionName?: string;
-  formatTimeAgo?: (timestamp: string, currentTime: Date, t: TranslationFunction) => string;
-  getAllSessions: (project: Project) => Session[];
+  formatTimeAgo?: (timestamp: string, currentTime: Date, t: TFunction) => string;
+  getAllSessions: (project: ProjectViewModel) => SessionListItem[];
   handleTouchClick?: (handler: () => void) => (e: React.TouchEvent) => void;
   initialSessionsLoaded: Record<string, boolean>;
   loadMoreSessions: (projectName: string) => void;
@@ -36,13 +36,13 @@ interface SessionsListProps {
   ) => void;
   onEditingSessionNameChange: (name: string) => void;
   onNewSession: (projectName: string) => void;
-  onProjectSelect: (project: Project) => void;
-  onSessionClick: (session: Session, projectName: string) => void;
-  onStartEditingSession: (session: Session) => void;
+  onProjectSelect: (project: ProjectViewModel) => void;
+  onSessionClick: (session: SessionListItem, projectName: string) => void;
+  onStartEditingSession: (session: SessionListItem) => void;
   onUpdateSessionSummary: (projectName: string, sessionId: string, newSummary: string) => void;
-  processSessionData: (session: Session) => SessionData;
-  project: Project;
-  selectedSession?: Session | null;
+  processSessionData: (session: SessionListItem) => SessionData;
+  project: ProjectViewModel;
+  selectedSession?: SessionListItem | null;
   t: TFunction;
 }
 
@@ -95,7 +95,7 @@ const SessionsList: React.FC<SessionsListProps> = ({
           <p className="text-xs text-muted-foreground">{t('sessions.noSessions')}</p>
         </div>
       ) : (
-        sessions.map((session: Session) => {
+        sessions.map((session: SessionListItem) => {
           const sessionData = processSessionData(session);
 
           return (
@@ -146,7 +146,7 @@ const SessionsList: React.FC<SessionsListProps> = ({
         </Button>
       )}
 
-      {/* Mobile New Session Button */}
+      {/* Mobile New SessionListItem Button */}
       <div className="md:hidden px-3 pb-2">
         <button
           data-testid="new-session-button"
@@ -158,7 +158,7 @@ const SessionsList: React.FC<SessionsListProps> = ({
         </button>
       </div>
 
-      {/* Desktop New Session Button */}
+      {/* Desktop New SessionListItem Button */}
       <Button
         data-testid="new-session-button"
         variant="default"

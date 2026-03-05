@@ -3,6 +3,7 @@ import React from 'react';
 import CopyButton from '../../../components/shared/CopyButton';
 import LazyImage from '../../../components/shared/LazyImage';
 
+import type { UnknownRecord } from '../../../types/unknown-record';
 import type { ProjectViewModel } from '@shared/models';
 
 /** Image data for display */
@@ -24,7 +25,7 @@ interface Base64Image {
 }
 
 /** Extended message type with UI-specific properties */
-interface UserMessageType {
+type UserMessageType = {
   id?: string | number;
   content: string | unknown;
   timestamp?: string;
@@ -34,8 +35,7 @@ interface UserMessageType {
   images?: ImageData[];
   imagePaths?: ImagePath[];
   base64Images?: Base64Image[];
-  [key: string]: unknown;
-}
+} & UnknownRecord;
 
 /** Project type */
 type ProjectType = Pick<ProjectViewModel, 'name'>;

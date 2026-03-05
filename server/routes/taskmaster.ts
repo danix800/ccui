@@ -21,6 +21,7 @@ import templateRoutes from './taskmaster/template-routes.js';
 
 import type { TaskMasterDetection } from './taskmaster/detection.js';
 import type { DiscoveredProject } from '../projects/index.js';
+import type { UnknownRecord } from '../utils/unknown-record.js';
 import type { Request, Response, NextFunction } from 'express';
 
 const router = express.Router();
@@ -250,7 +251,7 @@ router.get('/detect-all', async (req: Request, res: Response): Promise<void> => 
 router.post(
   '/initialize/:projectName',
   async (
-    req: Request<{ projectName: string }, Record<string, unknown>, InitializeRequestBody>,
+    req: Request<{ projectName: string }, UnknownRecord, InitializeRequestBody>,
     res: Response
   ): Promise<void> => {
     try {

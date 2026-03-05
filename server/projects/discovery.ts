@@ -10,6 +10,8 @@ import os from 'os';
 import path from 'path';
 import readline from 'readline';
 
+import { z } from 'zod';
+
 import { getSessions } from './claude-sessions.js';
 import { getCodexSessions } from './codex-sessions.js';
 import { loadProjectConfig, projectDirectoryCache } from './config.js';
@@ -18,6 +20,7 @@ import { getCursorSessions } from './cursor-sessions.js';
 import type { ClaudeProviderSessionMeta } from './claude-sessions.js';
 import type { CodexProviderSessionMeta } from './codex-sessions.js';
 import type { CursorProviderSessionMeta } from './cursor-sessions.js';
+import type { UnknownRecord } from '../utils/unknown-record.js';
 
 // ======================= Interfaces ========================
 
@@ -104,6 +107,28 @@ interface PackageJson {
   name?: string;
 }
 
+const TaskMasterTaskDataSchema: z.ZodType<TaskData> = z
+  .object({
+    status: z.string(),
+    subtasks: z.array(z.lazy(() => TaskMasterTaskDataSchema)).optional(),
+  })
+  .passthrough();
+
+const TaskMasterTasksLegacySchema = z
+  .object({
+    tasks: z.array(TaskMasterTaskDataSchema),
+  })
+  .passthrough();
+
+const TaskMasterTasksTaggedSchema = z.record(
+  z.string(),
+  z
+    .object({
+      tasks: z.array(TaskMasterTaskDataSchema).optional(),
+    })
+    .passthrough()
+);
+
 // ======================= Functions ========================
 
 // Import TaskMaster detection functions
@@ -160,20 +185,28 @@ async function detectTaskMasterFolder(projectPath: string): Promise<TaskMasterDe
 
         // Handle both tagged and legacy formats
         let tasks: TaskData[] = [];
-        if (typeof tasksData === 'object' && tasksData !== null) {
-          const record = tasksData as Record<string, unknown>;
-          const legacyTasks = record.tasks;
-          if (Array.isArray(legacyTasks)) {
-            // Legacy format
-            tasks = legacyTasks as TaskData[];
-          } else {
-            // Tagged format - get tasks from all tags
-            for (const tagData of Object.values(record)) {
-              if (typeof tagData === 'object' && tagData !== null) {
-                const tagRecord = tagData as Record<string, unknown>;
-                const tagTasks = tagRecord.tasks;
-                if (Array.isArray(tagTasks)) {
-                  tasks = tasks.concat(tagTasks as TaskData[]);
+        const legacyParsed = TaskMasterTasksLegacySchema.safeParse(tasksData);
+        if (legacyParsed.success) {
+          tasks = legacyParsed.data.tasks;
+        } else {
+          const taggedParsed = TaskMasterTasksTaggedSchema.safeParse(tasksData);
+          if (taggedParsed.success) {
+            tasks = Object.values(taggedParsed.data).flatMap((tagData) => tagData.tasks ?? []);
+          } else if (typeof tasksData === 'object' && tasksData !== null) {
+            const record = tasksData as UnknownRecord;
+            const legacyTasks = record.tasks;
+            if (Array.isArray(legacyTasks)) {
+              // Legacy format (best-effort fallback)
+              tasks = legacyTasks as TaskData[];
+            } else {
+              // Tagged format (best-effort fallback)
+              for (const tagData of Object.values(record)) {
+                if (typeof tagData === 'object' && tagData !== null) {
+                  const tagRecord = tagData as UnknownRecord;
+                  const tagTasks = tagRecord.tasks;
+                  if (Array.isArray(tagTasks)) {
+                    tasks = tasks.concat(tagTasks as TaskData[]);
+                  }
                 }
               }
             }

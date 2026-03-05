@@ -7,11 +7,12 @@ import matter from 'gray-matter';
 
 import { builtInHandlers } from './claude-commands.js';
 
+import type { UnknownRecord } from '../../utils/unknown-record.js';
 import type { Request, Response } from 'express';
 
 const router = express.Router();
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -35,14 +36,15 @@ function getErrorCode(error: unknown): string | undefined {
 // Type definitions
 interface CommandContext {
   projectPath?: string;
-  [key: string]: unknown;
 }
+
+type CommandContextWithExtras = CommandContext & UnknownRecord;
 
 interface CommandExecuteRequestBody {
   commandName: string;
   commandPath?: string;
   args?: string[];
-  context?: CommandContext;
+  context?: CommandContextWithExtras;
 }
 
 /**

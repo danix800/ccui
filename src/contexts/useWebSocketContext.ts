@@ -1,13 +1,12 @@
 import { createContext, useContext } from 'react';
 
-import type { WsEvent } from '@shared/models';
-
-type WebSocketMessage = WsEvent & { _receivedAt: number };
+import type { InboundWsEventWithMeta } from '../utils/websocket';
+import type { WsCommand } from '@shared/models';
 
 interface WebSocketContextType {
   ws: WebSocket | null;
-  sendMessage: (message: unknown) => void;
-  messages: WebSocketMessage[];
+  sendMessage: (message: WsCommand) => void;
+  messages: InboundWsEventWithMeta[];
   isConnected: boolean;
 }
 

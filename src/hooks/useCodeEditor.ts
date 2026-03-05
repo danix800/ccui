@@ -27,7 +27,6 @@ export interface DiffInfo {
 interface FileWithDiff {
   diffInfo?: DiffInfo;
   path?: string;
-  [key: string]: unknown;
 }
 
 interface UseCodeEditorReturn {

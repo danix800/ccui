@@ -6,6 +6,8 @@
 import { decodeHtmlEntities } from './htmlUtils';
 import { createToolMessage, mapToolName } from './toolMessageFormatter';
 
+import type { UnknownRecord } from '../types/unknown-record';
+
 /**
  * Cursor blob interface
  */
@@ -78,7 +80,7 @@ export function convertCursorMessages(
   const converted: ConvertedMessage[] = [];
   const toolUseMap: Record<string, ConvertedMessage> = {}; // Map to store tool uses by ID for linking results
 
-  const isRecord = (value: unknown): value is Record<string, unknown> =>
+  const isRecord = (value: unknown): value is UnknownRecord =>
     typeof value === 'object' && value !== null;
 
   const stringifyUnknown = (value: unknown): string => {

@@ -66,7 +66,8 @@ export function parseHexJson(value: unknown): unknown {
     const hexMatch = s.match(/^[0-9a-fA-F]+$/);
     if (hexMatch) {
       const jsonStr = Buffer.from(s, 'hex').toString('utf8');
-      return JSON.parse(jsonStr) as unknown;
+      const parsed: unknown = JSON.parse(jsonStr);
+      return parsed;
     }
     return s;
   } catch (_e) {

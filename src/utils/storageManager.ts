@@ -37,6 +37,8 @@ export interface StorageConfig {
   CLEANUP_PRIORITY: Record<string, number>;
 }
 
+import type { UnknownRecord } from '../types/unknown-record';
+
 // Storage keys configuration
 const STORAGE_CONFIG: StorageConfig = {
   // Maximum percentage of localStorage to use (browsers typically allow 5-10MB)
@@ -219,9 +221,9 @@ export const storageManager = {
         const parsed: unknown = JSON.parse(value);
         // Remove storage metadata before returning
         if (parsed && typeof parsed === 'object' && '_storageTimestamp' in parsed) {
-          const record = parsed as Record<string, unknown>;
+          const record = parsed as UnknownRecord;
           const { _storageTimestamp: _ignored, ...data } = record;
-          return record._isWrapped ? ((data as Record<string, unknown>).value as T) : (record as T);
+          return record._isWrapped ? ((data as UnknownRecord).value as T) : (record as T);
         }
         return parsed as T;
       } catch {
@@ -259,9 +261,7 @@ export const storageManager = {
       } else {
         // Add storage timestamp for cleanup tracking
         const recordValue =
-          typeof value === 'object' && value !== null
-            ? (value as Record<string, unknown>)
-            : { value };
+          typeof value === 'object' && value !== null ? (value as UnknownRecord) : { value };
         const toStore = skipTimestamp
           ? recordValue
           : { ...recordValue, _storageTimestamp: Date.now() };
@@ -292,7 +292,7 @@ export const storageManager = {
       localStorage.setItem(key, serialized);
       return true;
     } catch (error) {
-      const isRecord = (value: unknown): value is Record<string, unknown> =>
+      const isRecord = (value: unknown): value is UnknownRecord =>
         typeof value === 'object' && value !== null;
       const name = isRecord(error) && typeof error.name === 'string' ? error.name : null;
 
@@ -326,7 +326,7 @@ export const storageManager = {
       localStorage.setItem(key, value);
       return true;
     } catch (error) {
-      const isRecord = (value: unknown): value is Record<string, unknown> =>
+      const isRecord = (value: unknown): value is UnknownRecord =>
         typeof value === 'object' && value !== null;
       const name = isRecord(error) && typeof error.name === 'string' ? error.name : null;
       if (name === 'QuotaExceededError') {

@@ -7,7 +7,8 @@
 
 import { WebSocketServer, WebSocket } from 'ws';
 
-import { safeParseWsEvent } from '../../shared/models/ws/validators.js';
+import { safeParseWsEvent } from '@shared/models/ws/validators.js';
+
 import { authenticateWebSocket } from '../middleware/auth.js';
 import {
   toWsEventFromClaude,
@@ -19,11 +20,16 @@ import {
 import { SESSION_STATUS } from './config.js';
 import { getConnectedClients, getPtySessionsMap, getWss, setWss } from './shared-state.js';
 
-import type { WsEvent } from '../../shared/models/ws/events.js';
+import type { UnknownRecord } from '../utils/unknown-record.js';
+import type { WsEvent } from '@shared/models/ws/events.js';
 import type { Server as HttpServer, IncomingMessage } from 'http';
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function asRecord(value: unknown): UnknownRecord | null {
+  return isRecord(value) ? value : null;
 }
 
 interface User {
@@ -74,7 +80,7 @@ interface VerifyClientInfo {
 //   success?: boolean;
 //   isProcessing?: boolean;
 //   sessions?: unknown;
-//   extra?: Record<string, unknown>;
+//   extra?: UnknownRecord;
 // }
 
 type WsDebugDirection = 'in' | 'out';
@@ -100,11 +106,12 @@ function toWsDebugMeta(data: unknown, include: WsDebugIncludeMode): unknown {
 
   // metadata-only: keep common routing keys, omit content-ish fields
   if (!data || typeof data !== 'object') return data;
-  const obj = data as Record<string, unknown>;
+  const obj = asRecord(data);
+  if (!obj) return data;
 
   const type = typeof obj.type === 'string' ? obj.type : undefined;
 
-  const meta: Record<string, unknown> = {
+  const meta: UnknownRecord = {
     type,
     sessionId: obj.sessionId ?? obj.session_id,
     provider: obj.provider,
@@ -116,14 +123,11 @@ function toWsDebugMeta(data: unknown, include: WsDebugIncludeMode): unknown {
   // Add lightweight, non-content metadata for common high-volume message types.
   // This is crucial for diagnosing timing/filtering issues without logging sensitive content.
   if (type === 'claude-response' || type === 'cursor-response') {
-    const payload =
-      (obj.data && typeof obj.data === 'object'
-        ? (obj.data as Record<string, unknown>)
-        : undefined) ?? undefined;
+    const payload = asRecord(obj.data) ?? undefined;
 
     const messageLike =
       payload && typeof payload.message === 'object' && payload.message !== null
-        ? (payload.message as Record<string, unknown>)
+        ? (asRecord(payload.message) ?? payload)
         : payload;
 
     const payloadType = typeof messageLike?.type === 'string' ? messageLike.type : undefined;
@@ -133,36 +137,33 @@ function toWsDebugMeta(data: unknown, include: WsDebugIncludeMode): unknown {
     const session_id =
       typeof messageLike?.session_id === 'string' ? messageLike.session_id : undefined;
 
+    const delta = asRecord(messageLike?.delta);
     meta.payload = {
       type: payloadType,
       subtype: payloadSubtype,
       role,
       session_id,
-      hasDeltaText:
-        Boolean(
-          messageLike &&
-          typeof messageLike === 'object' &&
-          (messageLike as Record<string, unknown>).delta &&
-          typeof (messageLike as Record<string, unknown>).delta === 'object' &&
-          (messageLike as Record<string, unknown>).delta !== null &&
-          typeof ((messageLike as Record<string, unknown>).delta as Record<string, unknown>)
-            .text === 'string'
-        ) || false,
+      hasDeltaText: typeof delta?.text === 'string',
       contentArrayLen: Array.isArray(messageLike?.content) ? messageLike.content.length : undefined,
       contentTypes: Array.isArray(messageLike?.content)
-        ? (messageLike.content as unknown[])
-            .map((p) =>
-              p && typeof p === 'object' ? (p as Record<string, unknown>).type : undefined
-            )
-            .filter((v): v is string => typeof v === 'string')
-            .slice(0, 10)
+        ? (() => {
+            const content = messageLike?.content;
+            if (!Array.isArray(content)) return undefined;
+            const items: unknown[] = content;
+            return items
+              .map((p) => {
+                const record = asRecord(p);
+                return record?.type;
+              })
+              .filter((v): v is string => typeof v === 'string')
+              .slice(0, 10);
+          })()
         : undefined,
     };
   }
 
   if (type?.startsWith('claude-permission-')) {
-    const payload =
-      obj.data && typeof obj.data === 'object' ? (obj.data as Record<string, unknown>) : undefined;
+    const payload = asRecord(obj.data) ?? undefined;
     meta.payload = {
       toolName: typeof payload?.toolName === 'string' ? payload.toolName : payload?.toolName,
       hasInput: payload ? 'input' in payload : false,
@@ -251,13 +252,13 @@ export function getActiveSessions(): SessionInfo[] {
   const ptySessionsMap = getPtySessionsMap();
   const sessions: SessionInfo[] = [];
   for (const [key, sessionInfo] of ptySessionsMap) {
-    const session: Record<string, unknown> = isRecord(sessionInfo) ? sessionInfo : {};
-    const projectPath = typeof session.projectPath === 'string' ? session.projectPath : '';
-    const sessionId = typeof session.sessionId === 'string' ? session.sessionId : '';
-    const status = typeof session.status === 'string' ? session.status : 'idle';
+    const session = asRecord(sessionInfo);
+    const projectPath = typeof session?.projectPath === 'string' ? session.projectPath : '';
+    const sessionId = typeof session?.sessionId === 'string' ? session.sessionId : '';
+    const status = typeof session?.status === 'string' ? session.status : 'idle';
     const lastActivity =
-      typeof session.lastActivity === 'number' ? session.lastActivity : Date.now();
-    const exitCode = typeof session.exitCode === 'number' ? session.exitCode : undefined;
+      typeof session?.lastActivity === 'number' ? session.lastActivity : Date.now();
+    const exitCode = typeof session?.exitCode === 'number' ? session.exitCode : undefined;
 
     sessions.push({
       key,

@@ -1,13 +1,17 @@
 import { z } from 'zod';
 
+import { ContentBlockSchema } from '../core/message.js';
+
 // ============================================================================
 // SESSION MESSAGES DTOs (API boundaries)
 // ============================================================================
 
+const ContentBlockDtoSchema = ContentBlockSchema.passthrough();
+
 const SessionMessageInnerSchema = z
   .object({
     role: z.string(),
-    content: z.union([z.string(), z.array(z.unknown())]),
+    content: z.union([z.string(), z.array(ContentBlockDtoSchema)]),
   })
   .strict();
 

@@ -5,7 +5,8 @@ import LoadingState from '../sidebar/LoadingState';
 import ProjectItem from '../sidebar/ProjectItem';
 import { ScrollArea } from '../ui/scroll-area';
 
-import type { Project, Session, LoadingProgress } from '../../types/components';
+import type { LoadingProgress } from '../../types/loading-progress';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface ActiveSessionStatus {
   status: string;
@@ -23,8 +24,8 @@ interface ProjectsListProps {
   editingSession?: string | null;
   editingSessionName?: string;
   expandedProjects?: string[];
-  filteredProjects?: Project[];
-  getAllSessions: (project: Project) => Session[];
+  filteredProjects?: ProjectViewModel[];
+  getAllSessions: (project: ProjectViewModel) => SessionListItem[];
   handleTouchClick?: (handler: () => void) => (e: React.TouchEvent) => void;
   initialSessionsLoaded?: Record<string, boolean>;
   isLoading?: boolean;
@@ -41,17 +42,17 @@ interface ProjectsListProps {
   onEditingNameChange: (name: string) => void;
   onEditingSessionNameChange: (name: string) => void;
   onNewSession: (projectName: string) => void;
-  onProjectSelect: (project: Project) => void;
+  onProjectSelect: (project: ProjectViewModel) => void;
   onSaveProjectName: (projectName: string, newName: string) => void;
-  onSessionClick: (session: Session, projectName: string) => void;
+  onSessionClick: (session: SessionListItem, projectName: string) => void;
   onStartEditing: (projectName: string) => void;
-  onStartEditingSession: (session: Session) => void;
+  onStartEditingSession: (session: SessionListItem) => void;
   onToggleProject: (projectName: string) => void;
   onToggleStarProject?: (projectName: string) => void;
   onUpdateSessionSummary: (projectName: string, sessionId: string, newSummary: string) => void;
-  projects?: Project[];
-  selectedProject?: Project | null;
-  selectedSession?: Session | null;
+  projects?: ProjectViewModel[];
+  selectedProject?: ProjectViewModel | null;
+  selectedSession?: SessionListItem | null;
   showDeleteSessionConfirmation: (
     projectName: string,
     sessionId: string,
@@ -119,12 +120,12 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
         ) : filteredProjects.length === 0 ? (
           <EmptyStates type="no-matching" />
         ) : (
-          filteredProjects.map((project: Project) => {
+          filteredProjects.map((project: ProjectViewModel) => {
             const isExpanded =
               expandedProjects instanceof Set
                 ? expandedProjects.has(project.name)
                 : Array.isArray(expandedProjects) && expandedProjects.includes(project.name);
-            // Project is "selected" if:
+            // ProjectViewModel is "selected" if:
             // 1. The current session belongs to it, OR
             // 2. No session is selected but this project is selected (new session mode)
             const isSelected =

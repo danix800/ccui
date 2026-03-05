@@ -8,9 +8,10 @@ import { api } from '../../../utils/api';
 import { cn } from '../../../utils/twUtils';
 import { useTaskMaster } from '../contexts/useTaskMaster';
 
+import type { UnknownRecord } from '../../../types/unknown-record';
 import type { TaskMasterTask, TaskMasterTaskStatus } from '../types';
 
-interface EditedTask {
+type EditedTask = {
   id?: number | string;
   title?: string;
   description?: string;
@@ -18,8 +19,7 @@ interface EditedTask {
   status?: string;
   priority?: string;
   dependencies?: (string | number)[];
-  [key: string]: unknown;
-}
+} & UnknownRecord;
 
 interface TaskDetailProps {
   className?: string;

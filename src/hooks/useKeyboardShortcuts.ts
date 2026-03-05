@@ -3,6 +3,12 @@ import { useEffect } from 'react';
 import type { SetStateAction } from 'react';
 import type React from 'react';
 
+type KeyboardShortcutsOptions<TContent = never> = {
+  handleSave?: () => void;
+  onClose?: () => void;
+  content?: TContent;
+};
+
 /**
  * Hook for handling keyboard shortcuts (Ctrl/Cmd+S for save, Escape for close)
  * Consolidated from useKeyboardShortcuts, useCodeEditorKeyboardShortcuts, and useGlobalKeyboardShortcuts
@@ -14,24 +20,25 @@ import type React from 'react';
  * @param {Function} handleSaveFn - Save handler (positional arg for backward compat)
  * @param {Function} onCloseFn - Close handler (positional arg for backward compat)
  */
-export function useKeyboardShortcuts(
-  options?: unknown,
+export function useKeyboardShortcuts<TContent = never>(
+  options?: KeyboardShortcutsOptions<TContent> | TContent,
   handleSaveFn?: () => void,
   onCloseFn?: () => void
 ): void {
-  type KeyboardShortcutsOptions = {
-    handleSave?: () => void;
-    onClose?: () => void;
-    content?: unknown;
+  const isOptionsObject = <TContent>(
+    value: KeyboardShortcutsOptions<TContent> | TContent | undefined
+  ): value is KeyboardShortcutsOptions<TContent> => {
+    return Boolean(
+      value && typeof value === 'object' && 'handleSave' in value && !Array.isArray(value)
+    );
   };
 
   // Support both object and positional argument signatures
-  const isObjectArgs = options && typeof options === 'object' && 'handleSave' in options;
+  const isObjectArgs = isOptionsObject(options);
 
-  const objectOptions = options as KeyboardShortcutsOptions;
-  const handleSave = isObjectArgs ? objectOptions.handleSave : handleSaveFn;
-  const onClose = isObjectArgs ? objectOptions.onClose : onCloseFn;
-  const content = isObjectArgs ? objectOptions.content : options;
+  const handleSave = isObjectArgs ? options.handleSave : handleSaveFn;
+  const onClose = isObjectArgs ? options.onClose : onCloseFn;
+  const content = isObjectArgs ? options.content : options;
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent): void => {

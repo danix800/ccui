@@ -11,7 +11,7 @@
 
 import { decodeHtmlEntities } from './htmlUtils';
 
-import type { MessageRole, ContentBlock } from '../../shared/models';
+import type { MessageRole, ContentBlock } from '@shared/models';
 
 function unescapeWithMathProtection(text: string): string {
   if (!text || typeof text !== 'string') return text;

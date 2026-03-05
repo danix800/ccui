@@ -3,7 +3,7 @@ import { SessionListResultDtoSchema } from '@shared/models';
 import { api } from '../../../utils/api';
 
 import type { SessionStatus } from './useSessions';
-import type { ProjectViewModel as Project, SessionListItem as Session } from '@shared/models';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface SessionDeleteConfirmation {
   projectName: string;
@@ -21,8 +21,8 @@ interface UseSessionManagementProps {
   setEditingSessionName: (name: string) => void;
   loadingSessions: Record<string, boolean>;
   setLoadingSessions: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
-  additionalSessions: Record<string, Session[]>;
-  setAdditionalSessions: React.Dispatch<React.SetStateAction<Record<string, Session[]>>>;
+  additionalSessions: Record<string, SessionListItem[]>;
+  setAdditionalSessions: React.Dispatch<React.SetStateAction<Record<string, SessionListItem[]>>>;
   activeSessions: Record<string, SessionStatus>;
   setActiveSessions: React.Dispatch<React.SetStateAction<Record<string, SessionStatus>>>;
   t: (key: string) => string;
@@ -30,9 +30,9 @@ interface UseSessionManagementProps {
 
 interface UseSessionManagementReturn {
   handleSessionClick: (
-    session: Session,
+    session: SessionListItem,
     projectName: string,
-    onSessionSelect: (session: Session) => void
+    onSessionSelect: (session: SessionListItem) => void
   ) => void;
   updateSessionSummary: (
     projectName: string,
@@ -46,7 +46,7 @@ interface UseSessionManagementReturn {
     provider?: string
   ) => void;
   confirmDeleteSession: (onSessionDelete?: (sessionId: string) => void) => Promise<void>;
-  loadMoreSessions: (project: Project) => Promise<void>;
+  loadMoreSessions: (project: ProjectViewModel) => Promise<void>;
 }
 
 export const useSessionManagement = ({
@@ -66,9 +66,9 @@ export const useSessionManagement = ({
 }: UseSessionManagementProps): UseSessionManagementReturn => {
   // Wrapper to attach project context when session is clicked
   const handleSessionClick = (
-    session: Session,
+    session: SessionListItem,
     projectName: string,
-    onSessionSelect: (session: Session) => void
+    onSessionSelect: (session: SessionListItem) => void
   ): void => {
     // Use session_id as the primary identifier, fallback to id
     const sessionId = session.session_id || session.id;
@@ -163,7 +163,7 @@ export const useSessionManagement = ({
     }
   };
 
-  const loadMoreSessions = async (project: Project): Promise<void> => {
+  const loadMoreSessions = async (project: ProjectViewModel): Promise<void> => {
     // Check if we can load more sessions
     const canLoadMore = project.sessionMeta?.hasMore !== false;
 

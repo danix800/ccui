@@ -5,7 +5,7 @@
 import { useState, useRef, useEffect } from 'react';
 
 import type { DiffInfo } from './useCodeEditor';
-import type { Project } from '../types/components';
+import type { ProjectViewModel } from '@shared/models';
 import type { MutableRefObject } from 'react';
 
 interface FileObject {
@@ -27,9 +27,12 @@ interface UseEditorStateReturn {
     filePath: string,
     diffInfo?: DiffInfo | null,
     imageList?: string[] | null,
-    selectedProject?: Project | null
+    selectedProject?: ProjectViewModel | null
   ) => void;
-  handleImageNavigate: (direction: 'next' | 'prev', selectedProject?: Project | null) => void;
+  handleImageNavigate: (
+    direction: 'next' | 'prev',
+    selectedProject?: ProjectViewModel | null
+  ) => void;
   handleCloseEditor: () => void;
   handleToggleEditorExpand: () => void;
   handleMouseDown: (e: React.MouseEvent, isMobile: boolean) => void;
@@ -48,7 +51,7 @@ export function useEditorState(): UseEditorStateReturn {
     filePath: string,
     diffInfo: DiffInfo | null = null,
     imageList: string[] | null = null,
-    selectedProject?: Project | null
+    selectedProject?: ProjectViewModel | null
   ): void => {
     // Create a file object
     const file: FileObject = {
@@ -80,7 +83,7 @@ export function useEditorState(): UseEditorStateReturn {
   // Navigate to next/previous image
   const handleImageNavigate = (
     direction: 'next' | 'prev',
-    selectedProject?: Project | null
+    selectedProject?: ProjectViewModel | null
   ): void => {
     if (!editingImage || allImages.length === 0) return;
 

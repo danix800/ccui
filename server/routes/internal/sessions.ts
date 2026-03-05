@@ -13,10 +13,11 @@ import {
 } from '../../claude-sdk.js';
 import { sessionMetadataDb } from '../../database/db.js';
 
+import type { UnknownRecord } from '../../utils/unknown-record.js';
 import type { Request, Response, Router } from 'express';
 import type { WebSocketServer } from 'ws';
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isUnknownRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -74,7 +75,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
   }> {
     const sessions = [];
     for (const [key, session] of ptySessionsMap) {
-      const sessionRecord = isRecord(session) ? session : {};
+      const sessionRecord: UnknownRecord = isUnknownRecord(session) ? session : {};
       sessions.push({
         key,
         projectPath: sessionRecord.projectPath,
@@ -102,16 +103,16 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
       // Create or update settings.local.json (not committed to git)
       const settingsFile = path.join(claudeDir, 'settings.local.json');
 
-      let settings: Record<string, unknown> = {};
+      let settings: UnknownRecord = {};
       try {
         const content = await fsPromises.readFile(settingsFile, 'utf8');
-        settings = JSON.parse(content);
+        settings = JSON.parse(content) as UnknownRecord;
       } catch {
         // File doesn't exist or invalid JSON, start fresh
       }
 
       // Configure hooks
-      (settings as Record<string, unknown>).hooks = {
+      settings.hooks = {
         PermissionRequest: [
           {
             matcher: '*',
@@ -218,12 +219,12 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
 
         const minimalWriter = {
           send: (data: unknown): void => {
-            const type = isRecord(data) ? data.type : undefined;
+            const type = isUnknownRecord(data) ? data.type : undefined;
 
             // Capture session ID from session-created event
             if (
               (type === 'session-created' || type === 'session.created') &&
-              isRecord(data) &&
+              isUnknownRecord(data) &&
               typeof data.sessionId === 'string'
             ) {
               console.log('[MCP Internal] Session created:', data.sessionId);
@@ -238,7 +239,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
             // Log errors
             if (
               (type === 'claude-error' || type === 'error') &&
-              isRecord(data) &&
+              isUnknownRecord(data) &&
               typeof data.error === 'string'
             ) {
               console.error('[MCP Internal] Error from query:', data.error);
@@ -249,7 +250,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
               }
             }
             // Track when we get responses
-            if (type === 'claude-response' && isRecord(data)) {
+            if (type === 'claude-response' && isUnknownRecord(data)) {
               // Also try to get sessionId from response
               if (typeof data.sessionId === 'string' && !capturedSessionId) {
                 capturedSessionId = data.sessionId;

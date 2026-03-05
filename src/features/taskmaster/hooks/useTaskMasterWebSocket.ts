@@ -4,8 +4,7 @@
  */
 import { useEffect } from 'react';
 
-import type { Project } from '../../../types/components';
-import type { WsEvent } from '@shared/models';
+import type { WsEvent, ProjectViewModel } from '@shared/models';
 
 interface Actions {
   refreshProjects: () => void;
@@ -16,7 +15,7 @@ interface Actions {
 export const useTaskMasterWebSocket = (
   messages: WsEvent[],
   actions: Actions,
-  currentProject: Project | null
+  currentProject: ProjectViewModel | null
 ): void => {
   const { refreshProjects, refreshTasks, refreshMCPStatus } = actions;
 

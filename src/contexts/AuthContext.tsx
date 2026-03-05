@@ -4,7 +4,7 @@ import { api } from '../utils/api';
 
 import { AuthContext, type AuthContextType } from './useAuth';
 
-import type { User } from '../../shared/models';
+import type { User } from '@shared/models';
 import type { ReactNode } from 'react';
 
 // Auth provider props

@@ -36,7 +36,7 @@ export type RepositoryInstance =
   | typeof orchestrationRepository;
 
 // Repository factory function (for future use if needed)
-export function createRepository(type: RepositoryType, ..._args: unknown[]): RepositoryInstance {
+export function createRepository(type: RepositoryType): RepositoryInstance {
   switch (type) {
     case 'session':
       return sessionRepository;

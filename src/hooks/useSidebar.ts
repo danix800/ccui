@@ -5,12 +5,16 @@
 
 import { useState, useEffect } from 'react';
 
+import type { LoadingProgress } from '../types/loading-progress';
+import type { SessionStatus } from '@/features/chat/hooks/useSessions';
 import type {
   ContextMenuState,
   CopyToastState,
   DeleteMultiSessionsConfirmation,
+  ReleaseInfo,
   SessionDeleteConfirmation,
-} from '../types/hooks';
+} from '@/types/hooks';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 import type { Dispatch, SetStateAction } from 'react';
 
 export interface UseSidebarReturn {
@@ -86,7 +90,7 @@ export const useSidebarState = (): UseSidebarReturn => {
             typeof settings.projectSortOrder === 'string' ? settings.projectSortOrder : null;
           setProjectSortOrder(nextSortOrder || 'name');
         }
-      } catch (_error) {
+      } catch (_error: unknown) {
         console.error('Error loading sort order:', _error);
       }
     };
@@ -154,33 +158,33 @@ export const useSidebarState = (): UseSidebarReturn => {
 // ============================================================
 
 interface UseSidebarPropsArgs {
-  projects: unknown[];
-  selectedProject: unknown;
-  selectedSession: unknown;
-  handleProjectSelect: (project: unknown) => void;
-  handleSessionSelect: (session: unknown, projectName?: string) => void;
+  projects: ProjectViewModel[];
+  selectedProject: ProjectViewModel | null;
+  selectedSession: SessionListItem | null;
+  handleProjectSelect: (project: ProjectViewModel) => void;
+  handleSessionSelect: (session: SessionListItem, projectName?: string) => void;
   handleNewSession: () => void;
   handleSessionDeleteWrapper: (sessionId: string, projectName: string) => Promise<void>;
-  handleProjectDelete: (project: unknown) => void;
+  handleProjectDelete: (projectName: string) => void;
   isLoadingProjects: boolean;
-  loadingProgress?: number;
-  wsLoadingProgress?: number;
+  loadingProgress?: LoadingProgress;
+  wsLoadingProgress?: LoadingProgress;
   handleSidebarRefresh: () => void;
   setShowSettings: (show: boolean) => void;
   updateAvailable: boolean;
   latestVersion: string;
   currentVersion: string;
-  releaseInfo: unknown;
+  releaseInfo: ReleaseInfo | null;
   setShowVersionModal: (show: boolean) => void;
   isPWA: boolean;
   isMobile: boolean;
   setSidebarVisible: (visible: boolean) => void;
-  activeSessions: Set<string>;
-  additionalSessions: Record<string, unknown[]>;
+  activeSessions: Record<string, SessionStatus>;
+  additionalSessions: Record<string, SessionListItem[]>;
   loadingSessions: Record<string, boolean>;
-  initialSessionsLoaded: Set<string>;
+  initialSessionsLoaded: Record<string, boolean>;
   currentTime: Date;
-  loadMoreSessions: (project: unknown) => Promise<void>;
+  loadMoreSessions: (project: ProjectViewModel) => Promise<void>;
 }
 
 /**

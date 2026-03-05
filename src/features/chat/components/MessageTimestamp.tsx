@@ -1,6 +1,6 @@
 import React from 'react';
 
-import type { Message } from '../../../types/components';
+import type { UiMessage } from '../../../types/ui-message';
 
 type CopyButtonComponent = React.ComponentType<{
   text?: unknown;
@@ -11,7 +11,7 @@ type CopyButtonComponent = React.ComponentType<{
 interface MessageTimestampProps {
   CopyButton?: CopyButtonComponent;
   isGrouped?: boolean;
-  message?: Message;
+  message?: UiMessage;
 }
 
 /**

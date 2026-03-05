@@ -5,16 +5,19 @@ import { authenticatedFetch } from '../utils/api';
 import { handleBuiltInCommand } from '../utils/builtInCommands';
 import { safeLocalStorage } from '../utils/storageManager';
 
-import type { Message as UiMessage, Project } from '../types/components';
+import type { UiMessage } from '../types/ui-message';
+import type { UnknownRecord } from '../types/unknown-record';
 import type { CommandResult as BuiltInCommandResult } from '../utils/builtInCommands';
 import type { TokenBudget } from '@/features/chat/types';
+import type { ProjectViewModel } from '@shared/models';
 import type { Dispatch, SetStateAction, MutableRefObject, RefObject } from 'react';
 
 interface Command {
   name: string;
   description?: string;
   path?: string;
-  [key: string]: unknown;
+  type?: 'built-in' | 'custom' | string;
+  extra?: UnknownRecord;
 }
 
 type Message = Pick<UiMessage, 'role' | 'content'> & { timestamp: number };
@@ -25,7 +28,7 @@ interface CommandResult {
   hasBashCommands?: boolean;
   action?: string;
   data?: unknown;
-  [key: string]: unknown;
+  extra?: UnknownRecord;
 }
 
 interface CommandContext {
@@ -59,7 +62,7 @@ interface UseCommandHandlingReturn {
  * Handles command loading, filtering, execution, and menu state
  */
 export function useCommandHandling(
-  selectedProject: Project | null,
+  selectedProject: ProjectViewModel | null,
   currentSessionId: string | null,
   provider: string,
   cursorModel: string,
@@ -174,9 +177,25 @@ export function useCommandHandling(
         action: result.action || '',
         data: result.data,
       };
+
+      const setSessionMessagesForBuiltIn: Dispatch<SetStateAction<Message[]>> = (value) => {
+        if (typeof value === 'function') {
+          setSessionMessages((prev) => {
+            const next = value(prev);
+            if (Array.isArray(next) && next.length === 0) return [];
+            return prev;
+          });
+          return;
+        }
+
+        if (Array.isArray(value) && value.length === 0) {
+          setSessionMessages([]);
+        }
+      };
+
       handleBuiltInCommand(builtInResult, {
         setChatMessages: setChatMessages,
-        setSessionMessages: setSessionMessages as unknown as Dispatch<SetStateAction<unknown[]>>,
+        setSessionMessages: setSessionMessagesForBuiltIn,
         onFileOpen,
         onShowSettings,
       });

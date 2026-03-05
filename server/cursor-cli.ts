@@ -2,6 +2,7 @@ import { spawn } from 'child_process';
 
 import crossSpawn from 'cross-spawn';
 
+import type { UnknownRecord } from './utils/unknown-record.js';
 import type { ChildProcess } from 'child_process';
 
 // Use cross-spawn on Windows for better command execution
@@ -26,7 +27,7 @@ interface WebSocketLike {
   setSessionId?: (sessionId: string) => void;
 }
 
-interface CursorMessage {
+type CursorMessage = {
   type: string;
   subtype?: string;
   session_id?: string;
@@ -35,8 +36,7 @@ interface CursorMessage {
   message?: {
     content: Array<{ text: string }>;
   };
-  [key: string]: unknown;
-}
+} & UnknownRecord;
 
 const activeCursorProcesses = new Map<string, ChildProcess>(); // Track active processes by session ID
 

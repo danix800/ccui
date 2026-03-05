@@ -5,17 +5,17 @@ import { useTranslation } from 'react-i18next';
 
 import { cn } from '../../utils/twUtils';
 
-import type { Project, Session } from '../../types/components';
 import type { ContextMenuState } from '../../types/hooks';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface ProjectContextMenuProps {
   contextMenu?: ContextMenuState | null;
-  getAllSessions?: (project: Project) => Session[];
-  onCopyName?: (project: Project) => void;
-  onCopyPath?: (project: Project) => void;
-  onDelete?: (project: Project) => void;
-  onDeleteAllSessions?: (project: Project) => void;
-  onRename?: (project: Project, startEditing: (p: Project) => void) => void;
+  getAllSessions?: (project: ProjectViewModel) => SessionListItem[];
+  onCopyName?: (project: ProjectViewModel) => void;
+  onCopyPath?: (project: ProjectViewModel) => void;
+  onDelete?: (project: ProjectViewModel) => void;
+  onDeleteAllSessions?: (project: ProjectViewModel) => void;
+  onRename?: (project: ProjectViewModel, startEditing: (p: ProjectViewModel) => void) => void;
 }
 
 const ProjectContextMenu: React.FC<ProjectContextMenuProps> = ({

@@ -286,7 +286,7 @@ async function waitForFileBasedApproval(
  * introduced to stay consistent with the UI's "Allow rule" format.
  */
 function matchesToolPermission(entry: string, toolName: string, input: unknown): boolean {
-  const isRecord = (value: unknown): value is Record<string, unknown> =>
+  const isRecord = (value: unknown): value is { [K in string]: unknown } =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
 
   if (!entry || !toolName) {

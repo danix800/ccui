@@ -15,14 +15,14 @@ import { cn } from '../../../utils/twUtils';
 import SessionStatusIndicator from '../../SessionStatusIndicator';
 import { Button } from '../../ui/button';
 
-import type { Project, Session } from '../../../types/components';
 import type { TFunction } from '../../../utils/sidebarUtils';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface DesktopProjectHeaderProps {
   displayName?: string;
   editingName?: string;
   editingProject?: string | null;
-  getAllSessions: (project: Project) => Session[];
+  getAllSessions: (project: ProjectViewModel) => SessionListItem[];
   handleTouchClick: (handler: () => void) => (e: React.TouchEvent) => void;
   isAIMaster?: boolean;
   isExpanded?: boolean;
@@ -31,14 +31,14 @@ interface DesktopProjectHeaderProps {
   onCancelEditing: () => void;
   onContextMenu: (projectName: string, e: React.MouseEvent) => void;
   onEditingNameChange: (name: string) => void;
-  onProjectSelect: (project: Project) => void;
+  onProjectSelect: (project: ProjectViewModel) => void;
   onSaveProjectName: (projectName: string, newName: string) => void;
   onToggleProject: (projectName: string) => void;
   onToggleStarProject: (projectName: string) => void;
-  project: Project;
+  project: ProjectViewModel;
   // projectStatus?: 'running' | 'waiting_input' | 'idle' | 'completed' | 'error';
   projectStatus?: string | null;
-  selectedProject?: Project | null;
+  selectedProject?: ProjectViewModel | null;
   t: TFunction;
 }
 

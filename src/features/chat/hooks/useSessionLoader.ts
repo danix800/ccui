@@ -2,29 +2,13 @@ import { useEffect, useRef } from 'react';
 
 import { SessionStatusChecker } from '../../../utils/SessionStatusChecker';
 
-import type { Project, Session } from '../../../types/components';
+import type { RawMessage } from '../../../utils/messageConverter';
 import type { StatusWebSocket } from '../../../utils/SessionStatusChecker';
+import type { PendingViewSession, TokenBudget } from '../types';
+import type { WsCommand, ProjectViewModel, SessionListItem } from '@shared/models';
 import type { MutableRefObject } from 'react';
 
 const MESSAGES_PER_PAGE = 100;
-
-interface Message {
-  id: string;
-  role: string;
-  content: unknown;
-  [key: string]: unknown;
-}
-
-interface PendingViewSession {
-  sessionId?: string;
-  [key: string]: unknown;
-}
-
-interface TokenBudget {
-  inputTokens?: number;
-  outputTokens?: number;
-  [key: string]: unknown;
-}
 
 interface PaginationManagerProps {
   messagesOffsetRef: MutableRefObject<number>;
@@ -41,7 +25,7 @@ interface PaginationManager {
 }
 
 interface SessionChangeDetectorProps {
-  selectedSession: Session | null;
+  selectedSession: SessionListItem | null;
   currentSessionId: string | null;
   hasInitialLoadRef: MutableRefObject<boolean>;
   isSystemSessionChangeRef: MutableRefObject<boolean>;
@@ -96,7 +80,7 @@ function createPaginationManager({
 }
 
 /**
- * Session change detection utilities - inlined from useSessionChangeDetector
+ * SessionListItem change detection utilities - inlined from useSessionChangeDetector
  * Creates helpers to detect and categorize session changes
  */
 function createSessionChangeDetector({
@@ -157,11 +141,11 @@ function createSessionChangeDetector({
 }
 
 interface UseSessionLoaderProps<TChatMessage> {
-  selectedSession: Session | null;
-  selectedProject: Project | null;
+  selectedSession: SessionListItem | null;
+  selectedProject: ProjectViewModel | null;
   currentSessionId: string | null;
   ws: WebSocket | null;
-  sendMessage: (message: unknown) => void;
+  sendMessage: (message: WsCommand) => void;
   loadCursorSessionMessages: (
     projectPath: string,
     sessionId: string | null | undefined
@@ -171,8 +155,8 @@ interface UseSessionLoaderProps<TChatMessage> {
     sessionId: string | null | undefined,
     loadMore?: boolean,
     provider?: string
-  ) => Promise<Message[]>;
-  convertSessionMessages: (messages: Message[]) => TChatMessage[];
+  ) => Promise<RawMessage[]>;
+  convertSessionMessages: (messages: RawMessage[]) => TChatMessage[];
   resetStreamingState: () => void;
   hasInitialLoadRef: MutableRefObject<boolean>;
   loadingTargetSessionIdRef: MutableRefObject<string | null | undefined>;
@@ -181,14 +165,14 @@ interface UseSessionLoaderProps<TChatMessage> {
   messagesOffsetRef: MutableRefObject<number>;
   pendingViewSessionRef: MutableRefObject<PendingViewSession | null>;
   setChatMessages: React.Dispatch<React.SetStateAction<TChatMessage[]>>;
-  setSessionMessages: React.Dispatch<React.SetStateAction<Message[]>>;
+  setSessionMessages: React.Dispatch<React.SetStateAction<RawMessage[]>>;
   setClaudeStatus: (status: string | null) => void;
   setCanAbortSession: (canAbort: boolean) => void;
   setIsLoading: (loading: boolean) => void;
   setMessagesOffset: (offset: number) => void;
   setHasMoreMessages: (hasMore: boolean) => void;
   setTotalMessages: (total: number) => void;
-  setTokenBudget: (budget: TokenBudget | null) => void;
+  setTokenBudget: (budget: TokenBudget) => void;
   setCurrentSessionId: React.Dispatch<React.SetStateAction<string | null>>;
   setIsSystemSessionChange: (isSystem: boolean) => void;
 }
@@ -320,7 +304,7 @@ export function useSessionLoader<TChatMessage>({
             provider
           );
         } else if (!shouldLoadMessages) {
-          // Session ID is the same and not initial load - skip reloading messages
+          // SessionListItem ID is the same and not initial load - skip reloading messages
           // This prevents losing pagination state when effect re-runs due to other dependency changes
           isLoadingSessionRef.current = false;
           return;
@@ -362,8 +346,8 @@ export function useSessionLoader<TChatMessage>({
 
     const handleProviderSpecificLoading = async (
       provider: string,
-      selectedSession: Session,
-      selectedProject: Project,
+      selectedSession: SessionListItem,
+      selectedProject: ProjectViewModel,
       targetSessionId: string | null | undefined
     ) => {
       if (provider === 'cursor') {
@@ -382,7 +366,7 @@ export function useSessionLoader<TChatMessage>({
           // when user rapidly switches between sessions during async load
           if (loadingTargetSessionIdRef.current !== targetSessionId) {
             console.log(
-              '[INFO] Session changed during Cursor message load, discarding stale results'
+              '[INFO] SessionListItem changed during Cursor message load, discarding stale results'
             );
             return;
           }
@@ -410,7 +394,9 @@ export function useSessionLoader<TChatMessage>({
           // Verify we're still loading the same session - prevents stale updates
           // when user rapidly switches between sessions during async load
           if (loadingTargetSessionIdRef.current !== targetSessionId) {
-            console.log('[INFO] Session changed during message load, discarding stale results');
+            console.log(
+              '[INFO] SessionListItem changed during message load, discarding stale results'
+            );
             return;
           }
 
@@ -513,8 +499,8 @@ export function useSessionLoader<TChatMessage>({
 
 interface UseExternalMessageUpdatesProps<TChatMessage> {
   externalMessageUpdate: number;
-  selectedSession: Session | null;
-  selectedProject: Project | null;
+  selectedSession: SessionListItem | null;
+  selectedProject: ProjectViewModel | null;
   loadCursorSessionMessages: (
     projectPath: string,
     sessionId: string | null | undefined
@@ -524,15 +510,15 @@ interface UseExternalMessageUpdatesProps<TChatMessage> {
     sessionId: string | null | undefined,
     loadMore?: boolean,
     provider?: string
-  ) => Promise<Message[]>;
-  convertSessionMessages: (messages: Message[]) => TChatMessage[];
+  ) => Promise<RawMessage[]>;
+  convertSessionMessages: (messages: RawMessage[]) => TChatMessage[];
   loadingTargetSessionIdRef: MutableRefObject<string | null>;
   messagesOffsetRef: MutableRefObject<number>;
   autoScrollToBottom: boolean;
   isNearBottom: () => boolean;
   scrollToBottom: () => void;
   setChatMessages: React.Dispatch<React.SetStateAction<TChatMessage[]>>;
-  setSessionMessages: React.Dispatch<React.SetStateAction<Message[]>>;
+  setSessionMessages: React.Dispatch<React.SetStateAction<RawMessage[]>>;
 }
 
 /**
@@ -574,7 +560,7 @@ export function useExternalMessageUpdates<TChatMessage>({
               loadingTargetSessionIdRef.current !== null
             ) {
               console.log(
-                '[INFO] Session changed during external Cursor message reload, discarding stale results'
+                '[INFO] SessionListItem changed during external Cursor message reload, discarding stale results'
               );
               return;
             }
@@ -611,7 +597,7 @@ export function useExternalMessageUpdates<TChatMessage>({
                 loadingTargetSessionIdRef.current !== null
               ) {
                 console.log(
-                  '[INFO] Session changed during external message reload, discarding stale results'
+                  '[INFO] SessionListItem changed during external message reload, discarding stale results'
                 );
                 return;
               }

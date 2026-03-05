@@ -3,9 +3,10 @@ import express from 'express';
 import { queryClaudeSDK } from '../../claude-sdk.js';
 
 import type { ClaudeOptions, MessageWriter } from '../../claude-sdk.js';
+import type { UnknownRecord } from '../../utils/unknown-record.js';
 import type { Request, Response, Router } from 'express';
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -55,7 +56,7 @@ export default function createAiMasterRouter(dependencies: AiMasterDependencies)
 
       try {
         // Find active AI Master session
-        let aiMasterSession: Record<string, unknown> | null = null;
+        let aiMasterSession: UnknownRecord | null = null;
         for (const [_key, session] of ptySessionsMap) {
           const record = isRecord(session) ? session : null;
           const projectPath =

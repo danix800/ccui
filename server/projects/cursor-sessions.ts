@@ -13,6 +13,7 @@ import path from 'path';
 import { open } from 'sqlite';
 import sqlite3 from 'sqlite3';
 
+import type { UnknownRecord } from '../utils/unknown-record.js';
 import type { Database } from 'sqlite';
 
 // ======================= Interfaces ========================
@@ -31,12 +32,11 @@ interface CursorMetadataEntry {
   value: Buffer | string;
 }
 
-interface CursorMetadata {
-  [key: string]: unknown;
+type CursorMetadata = {
   title?: string;
   sessionTitle?: string;
   createdAt?: string | number;
-}
+} & UnknownRecord;
 
 interface MessageCountResult {
   count: number;

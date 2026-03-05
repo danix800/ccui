@@ -6,6 +6,8 @@ import Database from 'better-sqlite3';
 
 import { c } from '../utils/logger.js';
 
+import type { UnknownRecord } from '../utils/unknown-record.js';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
@@ -43,15 +45,9 @@ if (process.env.DATABASE_PATH) {
 console.log(c.dim('═'.repeat(60)));
 console.log('');
 
-interface ColumnInfo {
-  name: string;
-  [key: string]: unknown;
-}
+type ColumnInfo = { name: string } & UnknownRecord;
 
-interface TableInfo {
-  name: string;
-  [key: string]: unknown;
-}
+type TableInfo = { name: string } & UnknownRecord;
 
 const runMigrations = (): void => {
   try {

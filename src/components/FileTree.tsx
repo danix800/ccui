@@ -12,10 +12,10 @@ import { Input } from './ui/input';
 import { ScrollArea } from './ui/scroll-area';
 
 import type { FileItem } from './CodeEditor';
-import type { Project } from '@/types/components';
+import type { ProjectViewModel } from '@shared/models';
 
 interface FileTreeProps {
-  selectedProject: Project;
+  selectedProject: ProjectViewModel;
 }
 
 const FileTree: React.FC<FileTreeProps> = ({ selectedProject }) => {

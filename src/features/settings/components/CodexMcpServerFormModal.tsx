@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 
-import type { MCPServerSettings } from '../../../../shared/models';
+import type { MCPServerSettings } from '@shared/models';
 
 type McpServerConfig = {
   command?: string;

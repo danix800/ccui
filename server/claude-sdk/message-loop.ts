@@ -11,6 +11,7 @@ import type { ClaudeOptions, MessageWriter } from './core.js';
 import type { ResultMessage } from './message-handling.js';
 import type { PersistentQueryWrapper } from './persistent-queries.js';
 import type { QueryInstance } from './session-management.js';
+import type { UnknownRecord } from '../utils/unknown-record.js';
 import type { WebSocket } from 'ws';
 
 // Combined writer type that accepts both WebSocket and MessageWriter
@@ -78,14 +79,21 @@ export interface MessageLoopResult extends SessionState {
 }
 
 // SDK message type for type guards
-interface SDKMessage {
+type SDKMessage = {
   session_id?: string;
   type?: string;
-  [key: string]: unknown;
+} & UnknownRecord;
+
+function isRecord(value: unknown): value is UnknownRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+function isResultMessage(value: unknown): value is ResultMessage {
+  if (!isRecord(value)) return false;
+  if (typeof value.type !== 'string') return false;
+  const modelUsage = (value as { modelUsage?: unknown }).modelUsage;
+  if (modelUsage === undefined) return true;
+  return isRecord(modelUsage);
 }
 
 export interface QueryCompletionParams {
@@ -127,8 +135,8 @@ function handleTokenBudget(
   message: unknown,
   sessionId: string | null
 ): void {
-  if (!isRecord(message)) return;
-  const tokenBudget = extractTokenBudget(message as unknown as ResultMessage);
+  if (!isResultMessage(message)) return;
+  const tokenBudget = extractTokenBudget(message);
   if (tokenBudget) {
     console.log('Token budget from modelUsage:', tokenBudget);
     ws.send?.({

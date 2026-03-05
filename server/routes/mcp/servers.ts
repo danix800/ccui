@@ -1,11 +1,12 @@
 import * as express from 'express';
 
+import type { UnknownRecord } from '../../utils/unknown-record.js';
 import type { ChildProcess, SpawnOptions } from 'child_process';
 import type { Request, Response } from 'express';
 
 const router = express.Router();
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isUnknownRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -180,10 +181,7 @@ router.get('/cli/list', async (req: Request, res: Response) => {
 // POST /api/mcp/cli/add - Add MCP server using Claude CLI
 router.post(
   '/cli/add',
-  async (
-    req: Request<Record<string, unknown>, Record<string, unknown>, AddServerRequest>,
-    res: Response
-  ) => {
+  async (req: Request<UnknownRecord, UnknownRecord, AddServerRequest>, res: Response) => {
     try {
       const {
         name,
@@ -283,10 +281,7 @@ router.post(
 // POST /api/mcp/cli/add-json - Add MCP server using JSON format
 router.post(
   '/cli/add-json',
-  async (
-    req: Request<Record<string, unknown>, Record<string, unknown>, AddServerJsonRequest>,
-    res: Response
-  ) => {
+  async (req: Request<UnknownRecord, UnknownRecord, AddServerJsonRequest>, res: Response) => {
     try {
       const { name, jsonConfig, scope = 'user', projectPath } = req.body;
 
@@ -304,7 +299,7 @@ router.post(
       }
 
       // Validate required fields
-      if (!isRecord(parsedConfig) || typeof parsedConfig.type !== 'string') {
+      if (!isUnknownRecord(parsedConfig) || typeof parsedConfig.type !== 'string') {
         return res.status(400).json({
           error: 'Invalid configuration',
           details: 'Missing required field: type',

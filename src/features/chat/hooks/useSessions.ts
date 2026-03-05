@@ -5,7 +5,7 @@ import { SessionListResultDtoSchema, ActiveSessionsResponseSchema } from '@share
 
 import { api } from '../../../utils/api';
 
-import type { ProjectViewModel as Project, SessionListItem as Session } from '@shared/models';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 export interface SessionStatus {
   status: string;
@@ -30,43 +30,46 @@ interface SessionSelectResult {
 }
 
 interface UseSessionsReturn {
-  selectedSession: Session | null;
-  setSelectedSession: React.Dispatch<React.SetStateAction<Session | null>>;
+  selectedSession: SessionListItem | null;
+  setSelectedSession: React.Dispatch<React.SetStateAction<SessionListItem | null>>;
   activeSessions: Set<string>;
   processingSessions: Set<string>;
   sessionStatuses: Record<string, SessionStatus>;
   setSessionStatuses: React.Dispatch<React.SetStateAction<Record<string, SessionStatus>>>;
   handleSessionSelect: (
-    session: Session,
+    session: SessionListItem,
     isSplitEnabled: boolean,
     activeTab: string,
     isMobile: boolean,
     setSidebarOpen: (open: boolean) => void
   ) => SessionSelectResult;
   handleNewSession: (
-    project: Project,
+    project: ProjectViewModel,
     setActiveTab: (tab: string) => void,
     isMobile: boolean,
     setSidebarOpen: (open: boolean) => void
-  ) => Project;
+  ) => ProjectViewModel;
   handleSessionDelete: (
     sessionId: string,
-    setProjects: React.Dispatch<React.SetStateAction<Project[]>>
+    setProjects: React.Dispatch<React.SetStateAction<ProjectViewModel[]>>
   ) => void;
   markSessionAsActive: (
     sessionId: string,
-    context?: { projectName?: string; session?: Session }
+    context?: { projectName?: string; session?: SessionListItem }
   ) => void;
   markSessionAsInactive: (sessionId: string) => void;
   markSessionAsProcessing: (sessionId: string) => void;
   markSessionAsNotProcessing: (sessionId: string) => void;
   replaceTemporarySession: (realSessionId: string) => void;
-  additionalSessions: Record<string, Session[]>;
+  additionalSessions: Record<string, SessionListItem[]>;
   loadingSessions: Record<string, boolean>;
   initialSessionsLoaded: Record<string, boolean>;
   currentTime: Date;
-  loadMoreSessions: (project: Project) => Promise<void>;
-  updateSelectedSessionFromProject: (projects: Project[], selectedProject: Project | null) => void;
+  loadMoreSessions: (project: ProjectViewModel) => Promise<void>;
+  updateSelectedSessionFromProject: (
+    projects: ProjectViewModel[],
+    selectedProject: ProjectViewModel | null
+  ) => void;
 }
 
 /**
@@ -74,13 +77,13 @@ interface UseSessionsReturn {
  * Handles session selection, creation, deletion, and protection system
  */
 export const useSessions = (
-  projects: Project[],
-  selectedProject: Project | null
+  projects: ProjectViewModel[],
+  selectedProject: ProjectViewModel | null
 ): UseSessionsReturn => {
   const navigate = useNavigate();
-  const [selectedSession, setSelectedSession] = useState<Session | null>(null);
+  const [selectedSession, setSelectedSession] = useState<SessionListItem | null>(null);
 
-  // Session Protection System: Track sessions with active conversations to prevent
+  // Session protection system: Track sessions with active conversations to prevent
   // automatic project updates from interrupting ongoing chats. When a user sends
   // a message, the session is marked as "active" and project updates are paused
   // until the conversation completes or is aborted.
@@ -94,7 +97,9 @@ export const useSessions = (
   const [sessionStatuses, setSessionStatuses] = useState<Record<string, SessionStatus>>({});
 
   // Additional sessions loaded via "Show More"
-  const [additionalSessions, setAdditionalSessions] = useState<Record<string, Session[]>>({});
+  const [additionalSessions, setAdditionalSessions] = useState<Record<string, SessionListItem[]>>(
+    {}
+  );
   const [loadingSessions, setLoadingSessions] = useState<Record<string, boolean>>({});
   const [initialSessionsLoaded, setInitialSessionsLoaded] = useState<Record<string, boolean>>({});
   const [currentTime, setCurrentTime] = useState<Date>(new Date());
@@ -148,7 +153,7 @@ export const useSessions = (
 
   const handleSessionSelect = useCallback(
     (
-      session: Session,
+      session: SessionListItem,
       isSplitEnabled: boolean,
       activeTab: string,
       isMobile: boolean,
@@ -198,11 +203,11 @@ export const useSessions = (
 
   const handleNewSession = useCallback(
     (
-      project: Project,
+      project: ProjectViewModel,
       setActiveTab: (tab: string) => void,
       isMobile: boolean,
       setSidebarOpen: (open: boolean) => void
-    ): Project => {
+    ): ProjectViewModel => {
       setActiveTab('chat');
       navigate('/');
       if (isMobile) {
@@ -214,7 +219,10 @@ export const useSessions = (
   );
 
   const handleSessionDelete = useCallback(
-    (sessionId: string, setProjects: React.Dispatch<React.SetStateAction<Project[]>>): void => {
+    (
+      sessionId: string,
+      setProjects: React.Dispatch<React.SetStateAction<ProjectViewModel[]>>
+    ): void => {
       // If the deleted session was currently selected, clear it
       const selectedId = selectedSession?.id;
       if (selectedId === sessionId) {
@@ -239,12 +247,12 @@ export const useSessions = (
     [selectedSession, navigate]
   );
 
-  // Session Protection Functions: Manage the lifecycle of active sessions
+  // Session protection functions: Manage the lifecycle of active sessions
 
   // markSessionAsActive: Called when user sends a message to mark session as protected
   // This includes both real session IDs and temporary "new-session-*" identifiers
   const markSessionAsActive = useCallback(
-    (sessionId: string, context?: { projectName?: string; session?: Session }): void => {
+    (sessionId: string, context?: { projectName?: string; session?: SessionListItem }): void => {
       if (sessionId) {
         setActiveSessions((prev) => new Set([...prev, sessionId]));
       }
@@ -276,7 +284,7 @@ export const useSessions = (
     }
   }, []);
 
-  // Processing Session Functions: Track which sessions are currently thinking/processing
+  // Processing session functions: Track which sessions are currently thinking/processing
 
   // markSessionAsProcessing: Called when Claude starts thinking/processing
   const markSessionAsProcessing = useCallback((sessionId: string): void => {
@@ -316,7 +324,7 @@ export const useSessions = (
   }, []);
 
   const updateSelectedSessionFromProject = useCallback(
-    (_projects: Project[], _selectedProject: Project | null): void => {
+    (_projects: ProjectViewModel[], _selectedProject: ProjectViewModel | null): void => {
       // NOTE: This function intentionally does NOT clear selectedSession when a session
       // isn't found in project.sessions. Sessions loaded via "Load More" are stored in
       // additionalSessions (Sidebar state), not in project.sessions. Clearing selectedSession
@@ -328,7 +336,7 @@ export const useSessions = (
     []
   );
 
-  const loadMoreSessions = async (project: Project): Promise<void> => {
+  const loadMoreSessions = async (project: ProjectViewModel): Promise<void> => {
     // Check if we can load more sessions
     const canLoadMore = project.sessionMeta?.hasMore !== false;
 

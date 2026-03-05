@@ -12,10 +12,13 @@ import fetch from 'node-fetch';
 
 import { authenticateToken } from '../middleware/auth.js';
 
+import type { UnknownRecord } from '../utils/unknown-record.js';
 import type { Request, Response, Express } from 'express';
 import type { FileFilterCallback as MulterFileFilterCallback } from 'multer';
 
-type UnknownRecord = Record<string, unknown>;
+type OpenAIConstructor = new (opts: { apiKey: string }) => {
+  chat: { completions: { create: (args: unknown) => Promise<unknown> } };
+};
 
 function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null;
@@ -40,7 +43,8 @@ function getErrorCode(error: unknown): string | undefined {
 
 function safeJsonParse(line: string): unknown {
   try {
-    return JSON.parse(line) as unknown;
+    const parsed: unknown = JSON.parse(line);
+    return parsed;
   } catch {
     return null;
   }
@@ -125,7 +129,7 @@ type AsyncRouteHandler<TReq extends Request> = (req: TReq, res: Response) => Pro
 
 function asyncRoute<TReq extends Request>(handler: AsyncRouteHandler<TReq>) {
   return (req: Request, res: Response, next: (err?: unknown) => void): void => {
-    void handler(req as unknown as TReq, res).catch(next);
+    void handler(req as TReq, res).catch(next);
   };
 }
 
@@ -143,7 +147,7 @@ export function mountFileOperationRoutes(app: Express): void {
         const upload = multer({ storage: multer.memoryStorage() });
 
         // Handle multipart form data
-        upload.single('audio')(req as unknown as Request, res, async (_err: unknown) => {
+        upload.single('audio')(req, res, async (_err: unknown) => {
           if (_err) {
             return res.status(400).json({ error: 'Failed to process audio file' });
           }
@@ -183,7 +187,7 @@ export function mountFileOperationRoutes(app: Express): void {
             });
 
             if (!response.ok) {
-              const errorData = (await response.json().catch(() => null)) as unknown;
+              const errorData: unknown = await response.json().catch(() => null);
               const errorMessage = (() => {
                 if (!isRecord(errorData)) return undefined;
                 const err = errorData.error;
@@ -193,7 +197,7 @@ export function mountFileOperationRoutes(app: Express): void {
               throw new Error(errorMessage || `Whisper API error: ${response.status}`);
             }
 
-            const data = (await response.json()) as unknown;
+            const data: unknown = await response.json();
             const transcribedTextRaw = isRecord(data) ? data.text : undefined;
             let transcribedText: string =
               typeof transcribedTextRaw === 'string' ? transcribedTextRaw : '';
@@ -213,11 +217,7 @@ export function mountFileOperationRoutes(app: Express): void {
 
             // Handle different enhancement modes
             try {
-              const openaiModule = (await import('openai')) as unknown as {
-                default: new (opts: { apiKey: string }) => {
-                  chat: { completions: { create: (args: unknown) => Promise<unknown> } };
-                };
-              };
+              const openaiModule = (await import('openai')) as { default: OpenAIConstructor };
               const openai = new openaiModule.default({ apiKey });
 
               let prompt: string;
@@ -317,31 +317,25 @@ Agent instructions:`;
 
         // Configure multer for image uploads
         const storage = multer.diskStorage({
-          destination: (async (
-            req: MulterRequest,
+          destination: async (
+            req: Request,
             _file: Express.Multer.File,
             cb: DestinationCallback
           ) => {
-            const uploadDir = path.join(os.tmpdir(), 'claude-ui-uploads', String(req.user?.id));
+            const authReq = req as MulterRequest;
+            const uploadDir = path.join(os.tmpdir(), 'claude-ui-uploads', String(authReq.user?.id));
             await fs.mkdir(uploadDir, { recursive: true });
             cb(null, uploadDir);
-          }) as unknown as (
-            req: Request,
-            file: Express.Multer.File,
-            cb: DestinationCallback
-          ) => void,
-          filename: ((_req: MulterRequest, file: Express.Multer.File, cb: FileNameCallback) => {
+          },
+          filename: (_req: Request, file: Express.Multer.File, cb: FileNameCallback) => {
             const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
             const sanitizedName = file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_');
             cb(null, uniqueSuffix + '-' + sanitizedName);
-          }) as unknown as (req: Request, file: Express.Multer.File, cb: FileNameCallback) => void,
+          },
         });
 
-        const fileFilter = ((
-          _: MulterRequest,
-          file: Express.Multer.File,
-          cb: FileFilterCallback
-        ) => {
+        const fileFilter = (req: Request, file: Express.Multer.File, cb: FileFilterCallback) => {
+          void req;
           const allowedMimes = [
             'image/jpeg',
             'image/png',
@@ -354,7 +348,7 @@ Agent instructions:`;
           } else {
             cb(new Error('Invalid file type. Only JPEG, PNG, GIF, WebP, and SVG are allowed.'));
           }
-        }) as unknown as (req: Request, file: Express.Multer.File, cb: FileFilterCallback) => void;
+        };
 
         const upload = multer({
           storage,
@@ -366,7 +360,7 @@ Agent instructions:`;
         });
 
         // Handle multipart form data
-        upload.array('images', 5)(req as unknown as Request, res, async (_err: unknown) => {
+        upload.array('images', 5)(req, res, async (_err: unknown) => {
           if (_err) {
             return res.status(400).json({ error: getErrorMessage(_err) });
           }

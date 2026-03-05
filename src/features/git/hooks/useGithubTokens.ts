@@ -7,7 +7,6 @@ export interface GithubToken {
   name?: string;
   is_active: boolean;
   credential_name: string;
-  // [key: string]: any;
 }
 
 interface TokensResponse {

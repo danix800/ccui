@@ -29,6 +29,7 @@ export * from './core/settings.js';
 
 // WebSocket Contract
 export * from './ws/events.js';
+export * from './ws/commands.js';
 export * from './ws/validators.js';
 
 // API Types

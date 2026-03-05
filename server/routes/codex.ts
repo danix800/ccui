@@ -9,12 +9,11 @@ import { getCodexSessions, getCodexSessionMessages, deleteCodexSession } from '.
 import { CodexOutputParser } from '../services/codexOutputParser.js';
 import { CodexCLIWrapper } from '../utils/codexCLIWrapper.js';
 
-import type { CodexProviderSessionMetaDto } from '../../shared/models/api/provider-sessions.js';
+import type { UnknownRecord } from '../utils/unknown-record.js';
+import type { CodexProviderSessionMetaDto } from '@shared/models/api/provider-sessions.js';
 import type { Request, Response } from 'express';
 
 const router = express.Router();
-
-type UnknownRecord = Record<string, unknown>;
 
 function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null;
@@ -39,8 +38,22 @@ function getErrorCode(error: unknown): string | undefined {
 
 interface CodexConfig {
   model?: string;
-  mcp_servers?: Record<string, unknown>;
+  mcp_servers?: UnknownRecord;
   approval_mode?: string;
+}
+
+function parseCodexConfig(value: unknown): CodexConfig {
+  if (!isRecord(value)) return {};
+
+  const model = value.model;
+  const mcpServers = value.mcp_servers;
+  const approvalMode = value.approval_mode;
+
+  return {
+    model: typeof model === 'string' ? model : undefined,
+    mcp_servers: isRecord(mcpServers) ? mcpServers : undefined,
+    approval_mode: typeof approvalMode === 'string' ? approvalMode : undefined,
+  };
 }
 
 interface SessionsQueryParams {
@@ -59,13 +72,6 @@ interface AddMcpServerRequestBody {
   env?: Record<string, string>;
 }
 
-interface McpServerConfig {
-  command?: string;
-  args?: string[];
-  env?: Record<string, string>;
-  [key: string]: unknown;
-}
-
 interface McpServer {
   id: string;
   name: string;
@@ -76,7 +82,7 @@ interface McpServer {
     args: string[];
     env: Record<string, string>;
   };
-  raw: McpServerConfig;
+  raw: UnknownRecord;
 }
 
 type CliResponder = (status: number, payload: unknown) => void;
@@ -96,8 +102,8 @@ router.get('/config', async (req: Request, res: Response): Promise<void> => {
   try {
     const configPath = path.join(os.homedir(), '.codex', 'config.toml');
     const content = await fs.readFile(configPath, 'utf8');
-    const parsed = TOML.parse(content) as unknown;
-    const config: CodexConfig = isRecord(parsed) ? (parsed as unknown as CodexConfig) : {};
+    const parsed: unknown = TOML.parse(content);
+    const config = parseCodexConfig(parsed);
 
     res.json({
       success: true,
@@ -127,12 +133,7 @@ router.get('/config', async (req: Request, res: Response): Promise<void> => {
 router.get(
   '/sessions',
   async (
-    req: Request<
-      Record<string, unknown>,
-      Record<string, unknown>,
-      Record<string, unknown>,
-      SessionsQueryParams
-    >,
+    req: Request<Record<string, never>, unknown, unknown, SessionsQueryParams>,
     res: Response
   ): Promise<void> => {
     try {
@@ -159,12 +160,7 @@ router.get(
 router.get(
   '/sessions/:sessionId/messages',
   async (
-    req: Request<
-      { sessionId: string },
-      Record<string, unknown>,
-      Record<string, unknown>,
-      MessagesQueryParams
-    >,
+    req: Request<{ sessionId: string }, unknown, unknown, MessagesQueryParams>,
     res: Response
   ): Promise<void> => {
     try {
@@ -213,7 +209,7 @@ router.get('/mcp/cli/list', async (req: Request, res: Response): Promise<void> =
 router.post(
   '/mcp/cli/add',
   async (
-    req: Request<Record<string, unknown>, Record<string, unknown>, AddMcpServerRequestBody>,
+    req: Request<Record<string, never>, unknown, AddMcpServerRequestBody>,
     res: Response
   ): Promise<void> => {
     try {
@@ -266,17 +262,17 @@ router.get('/mcp/config/read', async (req: Request, res: Response): Promise<void
   try {
     const configPath = path.join(os.homedir(), '.codex', 'config.toml');
 
-    let configData: CodexConfig | null = null;
+    let configData: CodexConfig = {};
 
     try {
       const fileContent = await fs.readFile(configPath, 'utf8');
-      const parsed = TOML.parse(fileContent) as unknown;
-      configData = isRecord(parsed) ? (parsed as unknown as CodexConfig) : null;
+      const parsed: unknown = TOML.parse(fileContent);
+      configData = parseCodexConfig(parsed);
     } catch (_error) {
       // Config file doesn't exist
     }
 
-    if (!configData) {
+    if (Object.keys(configData).length === 0) {
       res.json({ success: true, configPath, servers: [] });
       return;
     }
@@ -309,7 +305,7 @@ router.get('/mcp/config/read', async (req: Request, res: Response): Promise<void
             args,
             env,
           },
-          raw: configObj as unknown as McpServerConfig,
+          raw: configObj,
         });
       }
     }

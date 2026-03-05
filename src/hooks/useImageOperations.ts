@@ -7,7 +7,7 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { useDropzone } from 'react-dropzone';
 
 import type { DiffInfo } from './useCodeEditor';
-import type { SessionListItem } from '@/features/chat/types';
+import type { SessionListItem } from '@shared/models';
 
 // ============================================================
 // useImageAttachments

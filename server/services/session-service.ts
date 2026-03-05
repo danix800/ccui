@@ -21,8 +21,6 @@ import { getProvider, listProviders } from '../providers/index.js';
 
 import appSessionService from './app-session-service.js';
 
-import type { SessionDetailDto, SessionListResultDto } from '../../shared/models/api/session.js';
-import type { SessionProvider } from '../../shared/models/internal.js';
 import type { DbSessionMetadataWithPolicy } from '../database/sessions.js';
 import type { ClaudeProviderSessionMeta } from '../projects/claude-sessions.js';
 import type {
@@ -34,6 +32,8 @@ import type {
   ResumeSessionOptions as ProviderResumeSessionOptions,
   SendMessageResponse,
 } from '../providers/base-provider.js';
+import type { SessionDetailDto, SessionListResultDto } from '@shared/models/api/session.js';
+import type { SessionProvider } from '@shared/models/internal.js';
 
 function normalizeSessionProvider(value: unknown): SessionProvider | undefined {
   if (value === 'claude' || value === 'cursor' || value === 'codex') return value;

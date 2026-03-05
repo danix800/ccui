@@ -17,14 +17,13 @@ import SettingsFooter from './SettingsFooter';
 import SettingsHeader from './SettingsHeader';
 import TabNavigation from './TabNavigation';
 
-import type { MCPServerSettings as DomainMcpServer } from '../../../../shared/models';
-import type { Project } from '../../../types/components';
+import type { MCPServerSettings as DomainMcpServer, ProjectViewModel } from '@shared/models';
 
 interface SettingsProps {
   initialTab?: string;
   isOpen?: boolean;
   onClose?: () => void;
-  projects?: Project[];
+  projects?: ProjectViewModel[];
 }
 
 const Settings: React.FC<SettingsProps> = ({
@@ -321,7 +320,7 @@ const Settings: React.FC<SettingsProps> = ({
                 setNewCursorDisallowedCommand={setNewCursorDisallowedCommand}
                 codexPermissionMode={codexPermissionMode}
                 setCodexPermissionMode={setCodexPermissionMode as (mode: string) => void}
-                mcpServers={mcpServers as unknown as DomainMcpServer[]}
+                mcpServers={mcpServers as never}
                 openMcpForm={openMcpForm as (server?: DomainMcpServer) => void}
                 handleMcpDelete={handleMcpDelete}
                 handleMcpTest={handleMcpTest as (serverId: string | number, scope: string) => void}
@@ -331,8 +330,8 @@ const Settings: React.FC<SettingsProps> = ({
                 mcpTestResults={mcpTestResults}
                 mcpServerTools={mcpServerTools as Record<string, unknown[]>}
                 mcpToolsLoading={mcpToolsLoading}
-                cursorMcpServers={cursorMcpServers as unknown as DomainMcpServer[]}
-                codexMcpServers={codexMcpServers as unknown as DomainMcpServer[]}
+                cursorMcpServers={cursorMcpServers as never}
+                codexMcpServers={codexMcpServers as never}
                 openCodexMcpForm={openCodexMcpForm as (server?: DomainMcpServer) => void}
                 handleCodexMcpDelete={handleCodexMcpDelete}
               />
@@ -393,7 +392,7 @@ const Settings: React.FC<SettingsProps> = ({
         isOpen={showLoginModal}
         onClose={closeLoginModal}
         provider={loginProvider as 'claude' | 'cursor' | 'codex'}
-        project={selectedProject as Project | undefined}
+        project={selectedProject as ProjectViewModel | undefined}
         onComplete={handleLoginComplete}
         isAuthenticated={
           loginProvider === 'claude'

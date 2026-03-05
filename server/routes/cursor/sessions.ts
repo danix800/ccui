@@ -6,10 +6,11 @@ import path from 'path';
 import { open } from 'sqlite';
 import sqlite3 from 'sqlite3';
 
+import type { UnknownRecord } from '../../utils/unknown-record.js';
 import type { Request, Response } from 'express';
 import type { Database } from 'sqlite';
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+const isUnknownRecord = (value: unknown): value is UnknownRecord =>
   typeof value === 'object' && value !== null;
 
 interface CursorSession {
@@ -44,7 +45,7 @@ interface CursorSessionDetail {
   id: string;
   projectPath: string;
   messages: CursorMessage[];
-  metadata: Record<string, unknown>;
+  metadata: UnknownRecord;
   cwdId: string;
 }
 
@@ -192,12 +193,14 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
               // Attempt direct JSON parse
               try {
                 const parsed: unknown = JSON.parse(raw);
-                if (isRecord(parsed) && 'content' in parsed) {
+                if (isUnknownRecord(parsed) && 'content' in parsed) {
                   const content = parsed.content;
                   if (Array.isArray(content)) {
                     const firstTextPart = content.find(
                       (part: unknown) =>
-                        isRecord(part) && part.type === 'text' && typeof part.text === 'string'
+                        isUnknownRecord(part) &&
+                        part.type === 'text' &&
+                        typeof part.text === 'string'
                     ) as { text?: string } | undefined;
                     preview = firstTextPart?.text || '';
                   } else if (typeof content === 'string') {
@@ -222,12 +225,14 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
                   const jsonStr = s.slice(start, end + 1);
                   try {
                     const parsed: unknown = JSON.parse(jsonStr);
-                    if (isRecord(parsed) && 'content' in parsed) {
+                    if (isUnknownRecord(parsed) && 'content' in parsed) {
                       const content = parsed.content;
                       if (Array.isArray(content)) {
                         const firstTextPart = content.find(
                           (part: unknown) =>
-                            isRecord(part) && part.type === 'text' && typeof part.text === 'string'
+                            isUnknownRecord(part) &&
+                            part.type === 'text' &&
+                            typeof part.text === 'string'
                         ) as { text?: string } | undefined;
                         preview = firstTextPart?.text || '';
                       } else if (typeof content === 'string') {
@@ -458,7 +463,7 @@ export async function getSession(req: Request, res: Response): Promise<void> {
     `);
 
     // Parse metadata
-    const metadata: Record<string, unknown> = {};
+    const metadata: UnknownRecord = {};
     for (const row of metaRows) {
       if (row.value) {
         try {
@@ -483,13 +488,13 @@ export async function getSession(req: Request, res: Response): Promise<void> {
         // We already parsed JSON blobs earlier
         const parsed = blob.parsed;
 
-        if (parsed && isRecord(parsed)) {
+        if (parsed && isUnknownRecord(parsed)) {
           // Filter out ONLY system messages at the server level
           // Check both direct role and nested message.role
           const role =
             typeof parsed.role === 'string'
               ? parsed.role
-              : isRecord(parsed.message) && typeof parsed.message.role === 'string'
+              : isUnknownRecord(parsed.message) && typeof parsed.message.role === 'string'
                 ? parsed.message.role
                 : null;
           if (role === 'system') {

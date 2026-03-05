@@ -12,7 +12,7 @@ import GitConfigStep from './onboarding/GitConfigStep';
 import NavigationButtons from './onboarding/NavigationButtons';
 import ProgressSteps from './onboarding/ProgressSteps';
 
-import type { ProjectViewModel as Project } from '../../shared/models';
+import type { ProjectViewModel } from '@shared/models';
 
 interface OnboardingProps {
   onComplete?: () => void;
@@ -27,7 +27,7 @@ const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
   const [error, setError] = useState<string>('');
 
   const isPlatform = import.meta.env.VITE_IS_PLATFORM === 'true';
-  const [selectedProject] = useState<Project>({
+  const [selectedProject] = useState<ProjectViewModel>({
     id: 'onboarding-default',
     name: 'default',
     path: isPlatform ? '/workspace' : '',

@@ -9,12 +9,13 @@ import projectService from '../../services/project-service.js';
 
 import { validateWorkspacePath, getGithubTokenById, sanitizeGitError } from './utils.js';
 
-import type { ProjectListItem } from '../../../shared/models/index.js';
+import type { UnknownRecord } from '../../utils/unknown-record.js';
+import type { ProjectListItem } from '@shared/models/index.js';
 import type { Request, Response, RequestHandler } from 'express';
 
 const router: express.Router = express.Router();
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 

@@ -1,12 +1,18 @@
 import { authenticatedFetch } from '../utils/api';
 
+import type { UnknownRecord } from '../types/unknown-record';
+
 /**
  * Test result interface
  */
 export interface TestResult {
   success: boolean;
   message: string;
-  details: unknown[];
+  details: Array<string | UnknownRecord>;
+}
+
+export interface McpTool {
+  name: string;
 }
 
 /**
@@ -14,9 +20,9 @@ export interface TestResult {
  */
 export interface ToolsResult {
   success: boolean;
-  tools: unknown[];
-  resources: unknown[];
-  prompts: unknown[];
+  tools: McpTool[];
+  resources: UnknownRecord[];
+  prompts: UnknownRecord[];
 }
 
 /**
@@ -24,7 +30,7 @@ export interface ToolsResult {
  * Handles server connectivity testing and tool/resource discovery
  */
 class McpServerTester {
-  static isRecord(value: unknown): value is Record<string, unknown> {
+  static isRecord(value: unknown): value is UnknownRecord {
     return typeof value === 'object' && value !== null;
   }
 

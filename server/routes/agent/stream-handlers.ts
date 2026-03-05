@@ -1,6 +1,7 @@
+import type { UnknownRecord } from '../../utils/unknown-record.js';
 import type { Response } from 'express';
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 

@@ -10,16 +10,14 @@ import path from 'path';
 
 import express from 'express';
 
-import {
-  TaskMasterTaskSchema,
-  toViewModelFromTaskMaster,
-} from '../../../shared/models/core/task.js';
+import { TaskMasterTaskSchema, toViewModelFromTaskMaster } from '@shared/models/core/task.js';
+
 import { extractProjectDirectory } from '../../projects.js';
 import { broadcastTaskMasterTasksUpdate } from '../../utils/taskmaster-websocket.js';
 
 import { executeTaskMasterCommand, executeTaskMasterDirect } from './cli-utils.js';
 
-import type { TaskViewModel, TaskMetadata } from '../../../shared/models/core/task.js';
+import type { TaskViewModel, TaskMetadata } from '@shared/models/core/task.js';
 import type { Request, Response } from 'express';
 
 const router = express.Router();

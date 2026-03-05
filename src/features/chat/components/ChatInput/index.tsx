@@ -14,14 +14,9 @@ import { useKeyboardHandlers } from './useKeyboardHandlers';
 import { useMessageSubmit } from './useMessageSubmit';
 import { useSelectionHandlers } from './useSelectionHandlers';
 
-import type {
-  ProjectViewModel as Project,
-  SessionListItem as Session,
-  Message,
-  SessionListItem,
-} from '../../../../../shared/models';
 import type { TokenBudget } from '../../types';
 import type { Command } from '@/utils/commandGrouper';
+import type { ProjectViewModel, SessionListItem, WsCommand } from '@shared/models';
 
 /** Provider type for chat sessions */
 type Provider = 'claude' | 'cursor' | 'codex';
@@ -62,22 +57,22 @@ interface SafeLocalStorage {
 
 /** ChatInput component props */
 interface ChatInputProps {
-  selectedProject: Project | null;
-  selectedSession: Session | null;
+  selectedProject: ProjectViewModel | null;
+  selectedSession: SessionListItem | null;
   currentSessionId: string | null;
   input: string;
   setInput: React.Dispatch<React.SetStateAction<string>>;
   isLoading: boolean;
   setIsLoading: React.Dispatch<React.SetStateAction<boolean>>;
   provider: Provider;
-  sendMessage: (message: unknown) => void;
+  sendMessage: (message: WsCommand) => void;
   onSessionActive: (
     sessionId: string,
     context?: { projectName?: string; session?: SessionListItem }
   ) => void;
   onNavigateToSession?: (projectId: string, sessionId: string) => void;
-  chatMessages?: Message[];
-  setChatMessages: React.Dispatch<React.SetStateAction<Message[]>>;
+  chatMessages?: SubmitChatMessage[];
+  setChatMessages: React.Dispatch<React.SetStateAction<SubmitChatMessage[]>>;
   scrollToBottom: () => void;
   cursorModel: string;
   codexModel: string;
@@ -174,9 +169,7 @@ function ChatInput({
     provider,
     thinkingModes: THINKING_MODES,
     thinkingMode,
-    setChatMessages: setChatMessages as unknown as React.Dispatch<
-      React.SetStateAction<SubmitChatMessage[]>
-    >,
+    setChatMessages,
     scrollToBottom,
     onSessionActive,
     onNavigateToSession,

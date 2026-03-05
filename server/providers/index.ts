@@ -12,12 +12,13 @@ import CodexProvider from './codex/index.js';
 import CursorProvider from './cursor/index.js';
 
 import type { BaseProvider, ProviderCapabilities } from './base-provider.js';
+import type { UnknownRecord } from '../utils/unknown-record.js';
 
 /**
  * Provider constructor interface
  */
 interface ProviderConstructor {
-  new (config?: Record<string, unknown>): BaseProvider;
+  new (config?: UnknownRecord): BaseProvider;
 }
 
 /**
@@ -57,7 +58,7 @@ interface ProviderInfo {
  */
 function getProvider(
   name: string,
-  config: Record<string, unknown> = {},
+  config: UnknownRecord = {},
   fresh: boolean = false
 ): BaseProvider {
   const normalizedName = name.toLowerCase();

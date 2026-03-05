@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { api } from '../../../utils/api';
 
-import type { Project } from '../../../types/components';
+import type { ProjectViewModel } from '@shared/models';
 
 interface UseNextTaskBannerReturn {
   showDetails: boolean;
@@ -24,7 +24,7 @@ interface UseNextTaskBannerReturn {
 }
 
 export const useNextTaskBanner = (
-  currentProject: Project | null,
+  currentProject: ProjectViewModel | null,
   refreshProjects: () => Promise<void>,
   _refreshTasks: () => Promise<void>
 ): UseNextTaskBannerReturn => {

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 // Type definitions
 import type { SessionData } from '../../../types/hooks';
-import type { ProjectViewModel as Project, SessionListItem as Session } from '@shared/models';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface ActiveSession {
   status: 'idle' | 'running' | 'waiting_input' | string;
@@ -13,13 +13,13 @@ interface ActiveSessions {
   [sessionId: string]: ActiveSession;
 }
 
-type GetAllSessionsFunction = (project: Project) => Session[];
+type GetAllSessionsFunction = (project: ProjectViewModel) => SessionListItem[];
 
 interface UseSessionDataReturn {
   projectActiveSessions: ActiveSession[];
   hasActiveSessions: boolean;
   projectStatus: string | null;
-  processSessionData: (session: Session) => SessionData;
+  processSessionData: (session: SessionListItem) => SessionData;
   getSessionCountDisplay: () => string;
 }
 
@@ -27,7 +27,7 @@ interface UseSessionDataReturn {
  * Custom hook for processing session data within a project
  */
 export const useSessionData = (
-  project: Project,
+  project: ProjectViewModel,
   getAllSessions: GetAllSessionsFunction,
   activeSessions: ActiveSessions | string[] | undefined,
   currentTime: Date
@@ -64,7 +64,7 @@ export const useSessionData = (
   }, [projectActiveSessions, hasActiveSessions]);
 
   // Process individual session data
-  const processSessionData = (session: Session): SessionData => {
+  const processSessionData = (session: SessionListItem): SessionData => {
     const isCursorSession = session.provider === 'cursor';
     const isCodexSession = session.provider === 'codex';
 

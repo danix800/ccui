@@ -5,11 +5,8 @@
 
 import { handleWsEvent } from './contractEventHandler';
 
-import type {
-  WebSocketMessageType,
-  MessageHandlerDeps,
-  MessageRouter,
-} from '../../types/messageHandlers';
+import type { MessageHandlerDeps, MessageRouter } from '../../types/messageHandlers';
+import type { InboundWsEventWithMeta } from '../../utils/websocket';
 
 /**
  * Creates a message handler with all required dependencies
@@ -18,7 +15,7 @@ import type {
  * @returns Message handler function
  */
 export function createMessageHandler(deps: MessageHandlerDeps): MessageRouter {
-  return (latestMessage: WebSocketMessageType): void => {
+  return (latestMessage: InboundWsEventWithMeta): void => {
     return handleWsEvent(latestMessage, deps);
   };
 }

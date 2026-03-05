@@ -7,14 +7,16 @@
 
 import { WebSocket } from 'ws';
 
-import { safeParseWsEvent } from '../../shared/models/ws/validators.js';
+import { safeParseWsEvent } from '@shared/models/ws/validators.js';
+
 import {
   toWsEventFromClaude,
   toWsEventFromCodex,
   toWsEventFromCursor,
 } from '../ws/adapters/index.js';
 
-import type { WsEvent } from '../../shared/models/ws/events.js';
+import type { UnknownRecord } from '../utils/unknown-record.js';
+import type { WsEvent } from '@shared/models/ws/events.js';
 import type { FSWatcher } from 'chokidar';
 import type { Express } from 'express';
 import type { Server as HttpServer } from 'http';
@@ -128,7 +130,7 @@ export function generateLoadId(): string {
   return Date.now().toString(36) + Math.random().toString(36).substr(2);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -138,7 +140,8 @@ export function broadcastToClients(message: unknown): void {
   let data: unknown = message;
   if (typeof message === 'string') {
     try {
-      data = JSON.parse(message) as unknown;
+      const parsed: unknown = JSON.parse(message);
+      data = parsed;
     } catch {
       return;
     }

@@ -8,13 +8,15 @@ import {
   ProjectListItemSchema,
   type ProjectListItem,
   type SessionListItem,
-} from '../../shared/models';
+} from '@shared/models';
+
 import { api, authenticatedFetch } from '../utils/api';
 import { createProjectFilter } from '../utils/projectFilter';
 import { isUpdateAdditive, hasActiveSession } from '../utils/projectUpdateStrategy';
 
 import { useLoadingProgress } from './useAppUtilities';
 
+import type { UnknownRecord } from '../types/unknown-record';
 import type { Dispatch, SetStateAction } from 'react';
 
 // Legacy type aliases for components that haven't been migrated yet
@@ -38,6 +40,10 @@ interface PanelData {
 }
 
 type TFunction = (key: string, fallback?: string) => string;
+
+function isUnknownRecord(value: unknown): value is UnknownRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 /**
  * Custom hook for managing projects state and operations
@@ -65,7 +71,7 @@ export const useProjects = () => {
     try {
       setIsLoadingProjects(true);
       const response = await api.projects();
-      const raw = await response.json();
+      const raw: unknown = await response.json();
       const parsed = ProjectListItemSchema.array().safeParse(raw);
       if (!parsed.success) {
         console.error('Invalid projects response:', parsed.error);
@@ -78,7 +84,7 @@ export const useProjects = () => {
       try {
         const aiMasterResponse = await authenticatedFetch('/api/ai-master/workspace');
         if (aiMasterResponse.ok) {
-          const aiMasterRaw = await aiMasterResponse.json();
+          const aiMasterRaw: unknown = await aiMasterResponse.json();
           const aiMasterParsed = AiMasterWorkspaceInfoSchema.safeParse(aiMasterRaw);
           if (aiMasterParsed.success) {
             currentAIMasterPathRef.current = aiMasterParsed.data.workspacePath;
@@ -140,7 +146,7 @@ export const useProjects = () => {
   const refreshProjects = useCallback(async () => {
     try {
       const response = await api.projects();
-      const raw = await response.json();
+      const raw: unknown = await response.json();
       const parsed = ProjectListItemSchema.array().safeParse(raw);
       if (!parsed.success) {
         console.error('Invalid projects response:', parsed.error);
@@ -397,7 +403,7 @@ export const useProjectCreation = () => {
 
           eventSource.onmessage = (event) => {
             try {
-              const raw = JSON.parse(event.data) as unknown;
+              const raw: unknown = JSON.parse(event.data);
               const parsed = CloneProgressEventSchema.safeParse(raw);
               if (!parsed.success) {
                 console.error('Invalid clone-progress SSE event:', parsed.error);
@@ -437,10 +443,10 @@ export const useProjectCreation = () => {
       };
 
       const response = await api.createWorkspace(payload);
-      const raw = await response.json();
+      const raw: unknown = await response.json();
 
       if (!response.ok) {
-        const maybe = raw as Record<string, unknown>;
+        const maybe: UnknownRecord = isUnknownRecord(raw) ? raw : {};
         throw new Error(
           (typeof maybe.details === 'string' ? maybe.details : undefined) ||
             (typeof maybe.error === 'string' ? maybe.error : undefined) ||

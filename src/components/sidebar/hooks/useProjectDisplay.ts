@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import type { TranslationFunction } from '../../../types/components';
+import type { TFunction } from '../../../utils/sidebarUtils';
 import type { ProjectViewModel } from '@shared/models';
 
 // AI Master project path marker
@@ -24,11 +24,7 @@ export const isAIMasterProject = (project: ProjectViewModel): boolean => {
 /**
  * Format time ago helper
  */
-export const formatTimeAgo = (
-  dateString: string,
-  currentTime: Date,
-  t?: TranslationFunction
-): string => {
+export const formatTimeAgo = (dateString: string, currentTime: Date, t?: TFunction): string => {
   const date = new Date(dateString);
   const now = currentTime;
 

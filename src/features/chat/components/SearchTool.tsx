@@ -9,7 +9,6 @@ interface Message {
     isError?: boolean;
     content?: string;
   };
-  [key: string]: unknown;
 }
 
 interface SearchToolProps {

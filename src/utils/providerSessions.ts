@@ -3,7 +3,7 @@ import {
   CursorSessionsListResponseSchema,
   type CodexProviderSessionMetaDto,
   type CursorProviderSessionMetaDto,
-} from '../../shared/models';
+} from '@shared/models';
 
 import { authenticatedFetch } from './api';
 

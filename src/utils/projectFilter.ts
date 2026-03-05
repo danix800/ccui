@@ -3,7 +3,7 @@
  * Filters out AI Master projects from other worktrees, keeping only the current server's AI Master
  */
 
-import type { ProjectListItem } from '../../shared/models';
+import type { ProjectListItem } from '@shared/models';
 
 const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
 

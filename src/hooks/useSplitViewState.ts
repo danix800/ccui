@@ -1,11 +1,11 @@
 import { useState, useRef, useEffect } from 'react';
 
-import type { Project, Session } from '../types/components';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface PanelData {
   id: string;
-  project: Project | null;
-  session: Session | null;
+  project: ProjectViewModel | null;
+  session: SessionListItem | null;
 }
 
 interface SerializedPanel {
@@ -38,9 +38,9 @@ const SPLIT_VIEW_STORAGE_KEY = 'split-view-state';
  * Custom hook for managing split view state including grid dimensions and panel data
  */
 export function useSplitViewState(
-  selectedProject: Project | null,
-  selectedSession: Session | null,
-  projects: Project[],
+  selectedProject: ProjectViewModel | null,
+  selectedSession: SessionListItem | null,
+  projects: ProjectViewModel[],
   isSplitEnabled: boolean
 ): UseSplitViewStateReturn {
   // Load saved state from localStorage

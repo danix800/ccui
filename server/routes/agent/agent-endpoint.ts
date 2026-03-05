@@ -15,6 +15,7 @@ import { validateBranchName, autogenerateBranchName, cleanupProject } from './sh
 import { SSEStreamWriter, ResponseCollector } from './stream-handlers.js';
 
 import type { MessageWriter } from '../../claude-sdk.js';
+import type { UnknownRecord } from '../../utils/unknown-record.js';
 import type { Request, Response } from 'express';
 
 // Types for request body
@@ -71,7 +72,7 @@ interface AgentResponse {
   error?: string;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 

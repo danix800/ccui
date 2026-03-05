@@ -1,7 +1,7 @@
 import { api } from '../../../utils/api';
 
-import type { ProjectViewModel as Project, User } from '../../../../shared/models';
 import type { TaskMasterTask as Task } from '../types';
+import type { ProjectViewModel, User } from '@shared/models';
 
 /**
  * Re-export TaskMasterTask from types for backward compatibility
@@ -12,7 +12,7 @@ export type { TaskMasterTask } from '../types';
  * Options for fetchTasks method
  */
 export interface FetchTasksOptions {
-  project: Project | null;
+  project: ProjectViewModel | null;
   user: User | null;
   token: string | null;
 }

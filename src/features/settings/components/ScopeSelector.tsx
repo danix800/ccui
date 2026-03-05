@@ -1,13 +1,13 @@
 import { Globe, FolderOpen } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import type { MCPServerSettings, ProjectViewModel as Project } from '../../../../shared/models';
+import type { MCPServerSettings, ProjectViewModel } from '@shared/models';
 
 interface ScopeSelectorProps {
   editingMcpServer?: MCPServerSettings | null;
   onScopeChange?: (scope: string, projectPath: string) => void;
   projectPath?: string;
-  projects?: Project[];
+  projects?: ProjectViewModel[];
   scope?: string;
 }
 
@@ -85,7 +85,7 @@ const ScopeSelector: React.FC<ScopeSelectorProps> = ({
             </p>
           </div>
 
-          {/* Project Selection for Local Scope */}
+          {/* Project selection for Local Scope */}
           {scope === 'local' && (
             <div>
               <label className="block text-sm font-medium text-foreground mb-2">

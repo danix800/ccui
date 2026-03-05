@@ -13,7 +13,8 @@ import type {
   CopyToastState,
   DeleteMultiSessionsConfirmation,
 } from '../types/hooks';
-import type { ProjectViewModel as Project, SessionListItem as Session } from '@shared/models';
+import type { UnknownRecord } from '../types/unknown-record';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 import type { RefObject, Dispatch, SetStateAction, CSSProperties } from 'react';
 
 interface MenuPosition {
@@ -27,19 +28,23 @@ interface Command {
   description?: string;
   path?: string;
   type?: string;
-  [key: string]: unknown;
+  extra?: UnknownRecord;
 }
 
-interface TokenBudget {
-  [key: string]: unknown;
-}
+type TokenBudget = {
+  used?: number;
+  total?: number;
+  inputTokens?: number;
+  outputTokens?: number;
+  totalTokens?: number;
+} | null;
 
 interface CommandResult {
   content: string;
   hasBashCommands?: boolean;
   hasFileIncludes?: boolean;
   type?: string;
-  [key: string]: unknown;
+  extra?: UnknownRecord;
 }
 
 type TFunction = (key: string, fallback?: string) => string;
@@ -68,11 +73,11 @@ export const useContextMenu = (
     }
   }, [contextMenu, setContextMenu]);
 
-  const handleContextMenu = (e: React.MouseEvent, project: Project) => {
+  const handleContextMenu = (e: React.MouseEvent, project: ProjectViewModel) => {
     e.preventDefault();
     e.stopPropagation();
     // Don't show context menu for AI Master projects
-    const isAIMasterProject = (proj: Project) => {
+    const isAIMasterProject = (proj: ProjectViewModel) => {
       const AI_MASTER_PATH_MARKER = '.claude-code-ui/ai-master';
       const path = proj.path || '';
       if (path.includes(AI_MASTER_PATH_MARKER)) return true;
@@ -104,34 +109,40 @@ export const useContextMenu = (
   };
 
   // Context menu item handlers
-  const handleContextMenuRename = (project: Project, startEditing: (p: Project) => void) => {
+  const handleContextMenuRename = (
+    project: ProjectViewModel,
+    startEditing: (p: ProjectViewModel) => void
+  ) => {
     closeContextMenu();
     startEditing(project);
   };
 
-  const handleContextMenuCopyName = (project: Project) => {
+  const handleContextMenuCopyName = (project: ProjectViewModel) => {
     closeContextMenu();
     const name = project.displayName || project.name;
     copyToClipboard(name, t('messages.copiedName'));
   };
 
-  const handleContextMenuCopyPath = (project: Project) => {
+  const handleContextMenuCopyPath = (project: ProjectViewModel) => {
     closeContextMenu();
     copyToClipboard(project.path || '', t('messages.copiedPath'));
   };
 
   const handleContextMenuDelete = (
-    project: Project,
-    deleteProject: (p: Project, getAllSessions: (proj: Project) => Session[]) => void,
-    getAllSessions: (proj: Project) => Session[]
+    project: ProjectViewModel,
+    deleteProject: (
+      p: ProjectViewModel,
+      getAllSessions: (proj: ProjectViewModel) => SessionListItem[]
+    ) => void,
+    getAllSessions: (proj: ProjectViewModel) => SessionListItem[]
   ) => {
     closeContextMenu();
     deleteProject(project, getAllSessions);
   };
 
   const handleContextMenuDeleteAllSessions = (
-    project: Project,
-    getAllSessions: (proj: Project) => Session[],
+    project: ProjectViewModel,
+    getAllSessions: (proj: ProjectViewModel) => SessionListItem[],
     setDeleteAllSessionsConfirmation: Dispatch<
       SetStateAction<DeleteMultiSessionsConfirmation | null>
     >
@@ -255,14 +266,14 @@ export function useCommandMenu({
   cursorModel,
   tokenBudget,
 }: {
-  selectedProject: Project | null;
+  selectedProject: ProjectViewModel | null;
   authenticatedFetch: typeof fetch;
   onBuiltInCommand?: (result: CommandResult) => void;
   currentSessionId: string | null;
   provider: string;
   claudeModel: string;
   cursorModel: string;
-  tokenBudget: TokenBudget | null;
+  tokenBudget: TokenBudget;
 }) {
   const [slashCommands, setSlashCommands] = useState<Command[]>([]);
   const [showCommandMenu, setShowCommandMenu] = useState<boolean>(false);

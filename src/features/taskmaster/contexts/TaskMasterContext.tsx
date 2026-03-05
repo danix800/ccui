@@ -8,15 +8,15 @@ import { TaskMasterTaskService } from '../services/taskMasterTaskService';
 
 import { TaskMasterContext } from './useTaskMaster';
 
-import type { Project } from '../../../types/components';
 import type { TaskMasterTask } from '../services/taskMasterTaskService';
+import type { ProjectViewModel } from '@shared/models';
 import type { ProjectTaskMasterInfo } from '@shared/models/core/project';
 import type { ReactNode } from 'react';
 
 export interface TaskMasterContextType {
   // TaskMaster project state
-  projects: Project[];
-  currentProject: Project | null;
+  projects: ProjectViewModel[];
+  currentProject: ProjectViewModel | null;
   projectTaskMaster?: ProjectTaskMasterInfo | null;
 
   // MCP server state
@@ -36,28 +36,30 @@ export interface TaskMasterContextType {
 
   // Actions
   refreshProjects: () => Promise<void> | void;
-  setCurrentProject: (project: Project | null) => Promise<void> | void;
+  setCurrentProject: (project: ProjectViewModel | null) => Promise<void> | void;
   refreshTasks: () => Promise<void>;
   refreshMCPStatus: () => Promise<void> | void;
   clearError: () => void;
 }
 
-export interface ProjectTaskMaster {
-  hasTaskmaster?: boolean;
-  isConfigured?: boolean;
-  hasMCPServer?: boolean;
-  metadata?: {
-    taskCount?: number;
-    completed?: number;
-    [key: string]: unknown;
-  };
-  [key: string]: unknown;
-}
-
 export interface MCPServerStatus {
   hasMCPServer?: boolean;
   isConfigured?: boolean;
-  [key: string]: unknown;
+  hasApiKeys?: boolean;
+  scope?: 'user' | 'local';
+  reason?: string;
+  hasConfig?: boolean;
+  configPath?: string;
+  availableServers?: string[];
+  config?: {
+    command?: string;
+    args?: string[];
+    url?: string;
+    envVars?: string[];
+    type?: 'stdio' | 'http' | 'unknown';
+  };
+  error?: string;
+  message?: string;
 }
 
 export interface ErrorState {
@@ -78,8 +80,8 @@ export const TaskMasterProvider: React.FC<TaskMasterContextProps> = ({ children 
   const { user, token, isLoading: authLoading } = useAuth();
 
   // State
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [currentProject, setCurrentProjectState] = useState<Project | null>(null);
+  const [projects, setProjects] = useState<ProjectViewModel[]>([]);
+  const [currentProject, setCurrentProjectState] = useState<ProjectViewModel | null>(null);
   const [projectTaskMaster, setProjectTaskMaster] = useState<
     ProjectTaskMasterInfo | null | undefined
   >(null);
@@ -107,7 +109,7 @@ export const TaskMasterProvider: React.FC<TaskMasterContextProps> = ({ children 
     setError(null);
   }, []);
 
-  const currentProjectRef = useRef<Project | null>(null);
+  const currentProjectRef = useRef<ProjectViewModel | null>(null);
   useEffect(() => {
     currentProjectRef.current = currentProject;
   }, [currentProject]);
@@ -148,7 +150,7 @@ export const TaskMasterProvider: React.FC<TaskMasterContextProps> = ({ children 
 
   // Set current project and load its TaskMaster details
   const setCurrentProject = useCallback(
-    async (project: Project | null) => {
+    async (project: ProjectViewModel | null) => {
       try {
         setCurrentProjectState(project);
 
@@ -156,15 +158,11 @@ export const TaskMasterProvider: React.FC<TaskMasterContextProps> = ({ children 
         setTasks(tasks);
         setNextTask(nextTask);
 
-        setProjectTaskMaster(
-          (project as Project & { taskmaster?: ProjectTaskMaster })?.taskmaster || null
-        );
+        setProjectTaskMaster(project?.taskmaster ?? null);
       } catch (err) {
         console.error('Error in setCurrentProject:', err);
         handleError(err, 'set current project');
-        setProjectTaskMaster(
-          (project as Project & { taskmaster?: ProjectTaskMaster })?.taskmaster || null
-        );
+        setProjectTaskMaster(project?.taskmaster ?? null);
       }
     },
     [handleError]

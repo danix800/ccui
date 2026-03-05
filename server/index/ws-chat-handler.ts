@@ -5,6 +5,8 @@
  * Processes commands, manages sessions, and handles permission requests.
  */
 
+import { safeParseWsCommand } from '@shared/models/ws/commands.js';
+
 import {
   queryClaudeSDK,
   abortClaudeSDKSession,
@@ -29,10 +31,9 @@ import appSessionService from '../services/app-session-service.js';
 import { getConnectedClients } from './shared-state.js';
 import { WebSocketWriter } from './ws-connection-manager.js';
 
-import type { MessageWriter as ClaudeMessageWriter } from '../claude-sdk/core.js';
+import type { UnknownRecord } from '../utils/unknown-record.js';
+import type { WsCommand } from '@shared/models/ws/commands.js';
 import type { WebSocket } from 'ws';
-
-type UnknownRecord = Record<string, unknown>;
 
 function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null;
@@ -49,93 +50,21 @@ function getErrorMessage(error: unknown): string {
   }
 }
 
-interface MessageData {
-  type: string;
-  command?: string;
-  options?: unknown;
-  sessionId?: string;
-  provider?: string;
-  requestId?: string;
-  allow?: boolean;
-  updatedInput?: unknown;
-  message?: string;
-  rememberEntry?: unknown;
-  appSessionId?: string;
-}
+type ClaudeCommandData = Extract<WsCommand, { type: 'claude-command' }>;
 
-interface ClaudeCommandData {
-  type: 'claude-command';
-  command?: string;
-  options?: Record<string, unknown> & {
-    projectPath?: string;
-    sessionId?: string;
-    appSessionId?: string;
-    clientMessageId?: string;
-  };
-}
+type CursorCommandData = Extract<WsCommand, { type: 'cursor-command' }>;
 
-interface CursorCommandData {
-  type: 'cursor-command';
-  command?: string;
-  options?: Record<string, unknown> & {
-    cwd?: string;
-    sessionId?: string;
-    model?: string;
-    appSessionId?: string;
-    clientMessageId?: string;
-  };
-}
+type CodexCommandData = Extract<WsCommand, { type: 'codex-command' }>;
 
-interface CodexCommandData {
-  type: 'codex-command';
-  command?: string;
-  options?: Record<string, unknown> & {
-    projectPath?: string;
-    cwd?: string;
-    sessionId?: string;
-    model?: string;
-    appSessionId?: string;
-    clientMessageId?: string;
-  };
-}
+type CursorResumeData = Extract<WsCommand, { type: 'cursor-resume' }>;
 
-interface CursorResumeData {
-  type: 'cursor-resume';
-  sessionId: string;
-  options?: {
-    cwd?: string;
-  };
-}
+type AbortSessionData = Extract<WsCommand, { type: 'abort-session' }>;
 
-interface AbortSessionData {
-  type: 'abort-session';
-  sessionId: string;
-  provider?: string;
-}
+type PermissionResponseData = Extract<WsCommand, { type: 'claude-permission-response' }>;
 
-interface PermissionResponseData {
-  type: 'claude-permission-response';
-  requestId?: string;
-  allow?: boolean;
-  updatedInput?: unknown;
-  message?: string;
-  rememberEntry?: unknown;
-}
+type CursorAbortData = Extract<WsCommand, { type: 'cursor-abort' }>;
 
-interface CursorAbortData {
-  type: 'cursor-abort';
-  sessionId: string;
-}
-
-interface CheckSessionStatusData {
-  type: 'check-session-status';
-  sessionId: string;
-  provider?: string;
-}
-
-// interface GetActiveSessionsData {
-//   type: 'get-active-sessions';
-// }
+type CheckSessionStatusData = Extract<WsCommand, { type: 'check-session-status' }>;
 
 /**
  * Handle chat WebSocket connections
@@ -178,30 +107,39 @@ export function handleChatConnection(ws: WebSocket): void {
         );
       }
 
-      const parsed = JSON.parse(raw) as unknown;
-      if (!isRecord(parsed) || typeof parsed.type !== 'string') {
-        return;
-      }
-      const data = parsed as unknown as MessageData;
+      const parsed: unknown = JSON.parse(raw);
+      const result = safeParseWsCommand(parsed);
+      if (!result.success) return;
+      const data = result.data;
 
-      if (data.type === 'claude-command') {
-        await handleClaudeCommand(data as unknown as ClaudeCommandData, writer);
-      } else if (data.type === 'cursor-command') {
-        await handleCursorCommand(data as unknown as CursorCommandData, writer);
-      } else if (data.type === 'codex-command') {
-        await handleCodexCommand(data as unknown as CodexCommandData, writer);
-      } else if (data.type === 'cursor-resume') {
-        await handleCursorResume(data as unknown as CursorResumeData, writer);
-      } else if (data.type === 'abort-session') {
-        await handleAbortSession(data as unknown as AbortSessionData, writer);
-      } else if (data.type === 'claude-permission-response') {
-        handlePermissionResponse(data as unknown as PermissionResponseData);
-      } else if (data.type === 'cursor-abort') {
-        handleCursorAbort(data as unknown as CursorAbortData, writer);
-      } else if (data.type === 'check-session-status') {
-        handleCheckSessionStatus(data as unknown as CheckSessionStatusData, writer);
-      } else if (data.type === 'get-active-sessions') {
-        handleGetActiveSessions(writer);
+      switch (data.type) {
+        case 'claude-command':
+          await handleClaudeCommand(data, writer);
+          break;
+        case 'cursor-command':
+          await handleCursorCommand(data, writer);
+          break;
+        case 'codex-command':
+          await handleCodexCommand(data, writer);
+          break;
+        case 'cursor-resume':
+          await handleCursorResume(data, writer);
+          break;
+        case 'abort-session':
+          await handleAbortSession(data, writer);
+          break;
+        case 'claude-permission-response':
+          handlePermissionResponse(data);
+          break;
+        case 'cursor-abort':
+          handleCursorAbort(data, writer);
+          break;
+        case 'check-session-status':
+          handleCheckSessionStatus(data, writer);
+          break;
+        case 'get-active-sessions':
+          handleGetActiveSessions(writer);
+          break;
       }
     } catch (error: unknown) {
       console.error('[ERROR] Chat WebSocket error:', getErrorMessage(error));
@@ -277,11 +215,7 @@ async function handleClaudeCommand(
 
   // Use Claude Agents SDK
   const wrappedWriter = wrapWriterWithAppSession(writer, appSessionId, provider);
-  await queryClaudeSDK(
-    data.command || '',
-    options,
-    wrappedWriter as unknown as ClaudeMessageWriter
-  );
+  await queryClaudeSDK(data.command || '', options, wrappedWriter);
 }
 
 /**
@@ -328,14 +262,7 @@ async function handleCursorCommand(
   }
 
   const wrappedWriter = wrapWriterWithAppSession(writer, appSessionId, provider);
-  await spawnCursor(
-    data.command || '',
-    options,
-    wrappedWriter as unknown as {
-      send: (data: unknown) => void;
-      setSessionId?: (sessionId: string) => void;
-    }
-  );
+  await spawnCursor(data.command || '', options, wrappedWriter);
 }
 
 /**
@@ -379,11 +306,7 @@ async function handleCodexCommand(data: CodexCommandData, writer: WebSocketWrite
   }
 
   const wrappedWriter = wrapWriterWithAppSession(writer, appSessionId, provider);
-  await queryCodex(
-    data.command || '',
-    options,
-    wrappedWriter as unknown as { send: (data: unknown) => void }
-  );
+  await queryCodex(data.command || '', options, wrappedWriter);
 }
 
 function rewritePayloadSessionId(

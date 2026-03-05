@@ -6,14 +6,14 @@ import { api } from '../../../../utils/api';
 import { cn } from '../../../../utils/twUtils';
 
 import type { PRDFile } from '../../types';
-import type { Project } from '@/types/components';
+import type { ProjectViewModel } from '@shared/models';
 
 interface TaskMasterNotConfiguredProps {
   onInitialize?: () => void;
 }
 
 interface TaskMasterGettingStartedProps {
-  currentProject: Project | null;
+  currentProject: ProjectViewModel | null;
   existingPRDs?: PRDFile[];
   onShowPRDEditor?: (prd?: PRDFile) => void;
 }
@@ -21,11 +21,11 @@ interface TaskMasterGettingStartedProps {
 interface TaskMasterSetupModalProps {
   isOpen?: boolean;
   onClose: () => void;
-  currentProject: Project | null;
+  currentProject: ProjectViewModel | null;
   isComplete?: boolean;
   onProcessComplete: (exitCode: number) => void;
   refreshProjects: () => void;
-  setCurrentProject: (project: Project) => void;
+  setCurrentProject: (project: ProjectViewModel) => void;
 }
 
 /**

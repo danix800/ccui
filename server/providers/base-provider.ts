@@ -23,6 +23,7 @@ export interface ProviderCapabilities {
 export type { PermissionPolicy } from '../domain/session/permission-policy.js';
 
 import type { PermissionPolicy } from '../domain/session/permission-policy.js';
+import type { UnknownRecord } from '../utils/unknown-record.js';
 
 /**
  * Session status enumeration
@@ -41,13 +42,13 @@ export interface ProviderSession {
   summary?: string; // Session summary or title
   messageCount?: number; // Number of messages in session
   model?: string; // AI model used
-  metadata?: Record<string, unknown>; // Provider-specific metadata
+  metadata?: UnknownRecord; // Provider-specific metadata
 }
 
 /**
  * Message data structure
  */
-export interface Message {
+export interface ProviderMessage {
   type: 'user' | 'assistant' | 'tool_use' | 'tool_result' | 'thinking'; // Message type
   timestamp: Date; // Message timestamp
   message: unknown; // Message content
@@ -96,7 +97,7 @@ export interface SessionOperationOptions {
  * Message sending options
  */
 export interface MessageOptions {
-  images?: Record<string, unknown>; // Image attachments
+  images?: UnknownRecord; // Image attachments
   permissionPolicy?: PermissionPolicy; // Permission handling for this message
   projectPath?: string; // Project path
   wsWriter?: WebSocketWriter; // WebSocket writer
@@ -115,7 +116,7 @@ export interface MessageQueryOptions {
  * Messages response
  */
 export interface MessagesResponse {
-  messages: Message[];
+  messages: ProviderMessage[];
   total: number;
   hasMore: boolean;
   tokenUsage?: unknown; // Optional token usage information
@@ -144,10 +145,9 @@ export interface SendMessageResponse {
 /**
  * Resume session options
  */
-export interface ResumeSessionOptions {
+export type ResumeSessionOptions = {
   message?: string; // Message to send when resuming
-  [key: string]: unknown; // Additional provider-specific options
-}
+} & UnknownRecord;
 
 /**
  * Base Provider class that defines the interface all providers must implement.
@@ -290,10 +290,10 @@ export abstract class BaseProvider {
    * Gets provider-specific configuration
    * @returns Provider configuration
    */
-  getConfig(): Record<string, unknown> {
+  getConfig(): UnknownRecord {
     if (!this.config || typeof this.config !== 'object') return {};
     if (Array.isArray(this.config)) return {};
-    return this.config as Record<string, unknown>;
+    return this.config as UnknownRecord;
   }
 
   // ========================================

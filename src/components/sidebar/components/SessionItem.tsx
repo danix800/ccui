@@ -10,15 +10,13 @@ import { Button } from '../../ui/button';
 
 import type { SessionData } from '../../../types/hooks';
 import type { TFunction } from '../../../utils/sidebarUtils';
-import type { ProjectViewModel as Project, SessionListItem as Session } from '@shared/models';
-
-type TranslationFunction = (key: string, params?: Record<string, number>) => string;
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface SessionItemProps {
   currentTime: Date;
   editingSession?: string | null;
   editingSessionName?: string;
-  formatTimeAgo: (timestamp: string, currentTime: Date, t: TranslationFunction) => string;
+  formatTimeAgo: (timestamp: string, currentTime: Date, t: TFunction) => string;
   handleTouchClick: (handler: () => void) => (e: React.TouchEvent) => void;
   onCancelEditingSession: () => void;
   onDeleteSession: (
@@ -28,13 +26,13 @@ interface SessionItemProps {
     provider: string
   ) => void;
   onEditingSessionNameChange: (name: string) => void;
-  onProjectSelect: (project: Project) => void;
-  onSessionClick: (session: Session, projectName: string) => void;
-  onStartEditingSession: (session: Session) => void;
+  onProjectSelect: (project: ProjectViewModel) => void;
+  onSessionClick: (session: SessionListItem, projectName: string) => void;
+  onStartEditingSession: (session: SessionListItem) => void;
   onUpdateSessionSummary: (projectName: string, sessionId: string, newSummary: string) => void;
-  project: Project;
-  selectedSession?: Session | null;
-  session: Session;
+  project: ProjectViewModel;
+  selectedSession?: SessionListItem | null;
+  session: SessionListItem;
   sessionData: SessionData;
   t: TFunction;
 }

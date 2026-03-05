@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useTerminal } from '../hooks/terminal/useTerminal';
 
-import type { Project, Session } from '../types/components';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface ShellProps {
   autoConnect?: boolean;
@@ -12,8 +12,8 @@ interface ShellProps {
   isPlainShell?: boolean;
   minimal?: boolean;
   onProcessComplete?: (exitCode: number) => void;
-  selectedProject: Project | null;
-  selectedSession: Session | null;
+  selectedProject: ProjectViewModel | null;
+  selectedSession: SessionListItem | null;
 }
 
 const xtermStyles = `
@@ -77,7 +77,7 @@ const Shell: React.FC<ShellProps> = ({
 
   const sessionDisplayName = useMemo(() => {
     if (!selectedSession) return null;
-    return selectedSession.summary || 'New Session';
+    return selectedSession.summary || 'New SessionListItem';
   }, [selectedSession]);
 
   const sessionDisplayNameShort = useMemo(() => {

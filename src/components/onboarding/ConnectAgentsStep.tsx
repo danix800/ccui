@@ -1,12 +1,82 @@
-import React from 'react';
+import React, { forwardRef } from 'react';
 
-import ClaudeLogo from '../ClaudeLogo';
-import CodexLogo from '../CodexLogo';
-import CursorLogo from '../CursorLogo';
+import { useTheme } from '../../contexts/useTheme';
 
 import AgentCard from './AgentCard';
 
-import type { LucideIcon } from 'lucide-react';
+import type { LucideIcon, LucideProps } from 'lucide-react';
+
+const ClaudeLogoIcon: LucideIcon = forwardRef<SVGSVGElement, LucideProps>(
+  ({ size = 24, className, ...rest }, ref) => (
+    <svg
+      ref={ref}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      className={className}
+      aria-hidden="true"
+      {...rest}
+    >
+      <image
+        href="/icons/claude-ai-icon.svg"
+        width="24"
+        height="24"
+        preserveAspectRatio="xMidYMid meet"
+      />
+    </svg>
+  )
+);
+ClaudeLogoIcon.displayName = 'ClaudeLogoIcon';
+
+const CursorLogoIcon: LucideIcon = forwardRef<SVGSVGElement, LucideProps>(
+  ({ size = 24, className, ...rest }, ref) => {
+    const { isDarkMode } = useTheme();
+    return (
+      <svg
+        ref={ref}
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        className={className}
+        aria-hidden="true"
+        {...rest}
+      >
+        <image
+          href={isDarkMode ? '/icons/cursor-white.svg' : '/icons/cursor.svg'}
+          width="24"
+          height="24"
+          preserveAspectRatio="xMidYMid meet"
+        />
+      </svg>
+    );
+  }
+);
+CursorLogoIcon.displayName = 'CursorLogoIcon';
+
+const CodexLogoIcon: LucideIcon = forwardRef<SVGSVGElement, LucideProps>(
+  ({ size = 24, className, ...rest }, ref) => {
+    const { isDarkMode } = useTheme();
+    return (
+      <svg
+        ref={ref}
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        className={className}
+        aria-hidden="true"
+        {...rest}
+      >
+        <image
+          href={isDarkMode ? '/icons/codex-white.svg' : '/icons/codex.svg'}
+          width="24"
+          height="24"
+          preserveAspectRatio="xMidYMid meet"
+        />
+      </svg>
+    );
+  }
+);
+CodexLogoIcon.displayName = 'CodexLogoIcon';
 
 interface AgentAuthStatusInput {
   authenticated?: boolean;
@@ -54,7 +124,7 @@ const ConnectAgentsStep: React.FC<ConnectAgentsStepProps> = ({
         {/* Claude */}
         <AgentCard
           name="Claude Code"
-          logo={ClaudeLogo as unknown as LucideIcon}
+          logo={ClaudeLogoIcon}
           authStatus={normalizedClaudeAuthStatus}
           onLogin={onClaudeLogin}
           bgColor="bg-blue-50 dark:bg-blue-900/20"
@@ -66,7 +136,7 @@ const ConnectAgentsStep: React.FC<ConnectAgentsStepProps> = ({
         {/* Cursor */}
         <AgentCard
           name="Cursor"
-          logo={CursorLogo as unknown as LucideIcon}
+          logo={CursorLogoIcon}
           authStatus={normalizedCursorAuthStatus}
           onLogin={onCursorLogin}
           bgColor="bg-purple-50 dark:bg-purple-900/20"
@@ -78,7 +148,7 @@ const ConnectAgentsStep: React.FC<ConnectAgentsStepProps> = ({
         {/* Codex */}
         <AgentCard
           name="OpenAI Codex"
-          logo={CodexLogo as unknown as LucideIcon}
+          logo={CodexLogoIcon}
           authStatus={normalizedCodexAuthStatus}
           onLogin={onCodexLogin}
           bgColor="bg-gray-100 dark:bg-gray-800/50"

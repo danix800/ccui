@@ -3,6 +3,7 @@ import { orchestrationTasksDb } from '../database/orchestration.js';
 import { BaseRepository } from './base.js';
 
 import type { QueryOptions } from './base.js';
+import type { UnknownRecord } from '../utils/unknown-record.js';
 
 // Orchestration task-related types
 export type TaskStatus = 'pending' | 'in_progress' | 'completed' | 'failed' | 'cancelled';
@@ -52,13 +53,7 @@ export interface TaskUpdateData {
   error?: string;
 }
 
-export interface OrchestrationStats {
-  total: number;
-  byStatus: Record<TaskStatus, number>;
-  byPhase: Record<number, number>;
-  topLevelTasks: number;
-  subtasks: number;
-}
+export type OrchestrationStats = ReturnType<typeof orchestrationTasksDb.getStats>;
 
 /**
  * Orchestration Repository
@@ -144,7 +139,7 @@ class OrchestrationRepository extends BaseRepository<OrchestrationTask, string> 
         throw new Error('status is required for task updates');
       }
 
-      const options: Record<string, unknown> = {};
+      const options: UnknownRecord = {};
       if (sessionId) options.sessionId = sessionId;
       if (result) options.result = result;
       if (error) options.error = error;
@@ -279,7 +274,7 @@ class OrchestrationRepository extends BaseRepository<OrchestrationTask, string> 
    */
   async getStats(): Promise<OrchestrationStats> {
     try {
-      return orchestrationTasksDb.getStats() as unknown as OrchestrationStats;
+      return orchestrationTasksDb.getStats();
     } catch (error) {
       throw new Error(`Failed to get orchestration stats: ${(error as Error).message}`);
     }

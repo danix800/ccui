@@ -1,8 +1,9 @@
+import type { UnknownRecord } from '../../utils/unknown-record.js';
+
 export type PermissionMode = 'manual' | 'auto_safe' | 'bypass_all';
 
-export interface PermissionPolicy {
+export type PermissionPolicy = {
   mode?: PermissionMode;
   allowList?: string[];
   denyList?: string[];
-  [key: string]: unknown;
-}
+} & UnknownRecord;

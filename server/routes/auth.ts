@@ -4,6 +4,7 @@ import express from 'express';
 import { userDb, db } from '../database/db.js';
 import { generateToken, authenticateToken } from '../middleware/auth.js';
 
+import type { UnknownRecord } from '../utils/unknown-record.js';
 import type { Request, Response } from 'express';
 
 const router = express.Router();
@@ -43,7 +44,7 @@ router.get('/status', async (req: Request, res: Response): Promise<void> => {
 router.post(
   '/register',
   async (
-    req: Request<Record<string, unknown>, Record<string, unknown>, RegisterLoginRequestBody>,
+    req: Request<UnknownRecord, UnknownRecord, RegisterLoginRequestBody>,
     res: Response
   ): Promise<void> => {
     try {
@@ -116,7 +117,7 @@ router.post(
 router.post(
   '/login',
   async (
-    req: Request<Record<string, unknown>, Record<string, unknown>, RegisterLoginRequestBody>,
+    req: Request<UnknownRecord, UnknownRecord, RegisterLoginRequestBody>,
     res: Response
   ): Promise<void> => {
     try {

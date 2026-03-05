@@ -2,11 +2,7 @@ import { useState, useCallback, useEffect } from 'react';
 
 import useLocalStorage from '../../../hooks/useLocalStorage';
 
-import type {
-  ClaudeSettings,
-  CursorSettings,
-  CodexSettings,
-} from '../../../../shared/models/core/settings.js';
+import type { ClaudeSettings, CursorSettings, CodexSettings } from '@shared/models/core/settings';
 import type { Dispatch, SetStateAction } from 'react';
 
 // Extend Window interface for global openSettings function

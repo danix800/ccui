@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 
-import type { Session } from '../../../../types/components';
+import type { SessionListItem } from '@shared/models';
 
 interface Command {
   name: string;
@@ -25,7 +25,7 @@ interface UseKeyboardHandlersParams {
   provider: string;
   permissionMode: string;
   setPermissionMode: React.Dispatch<React.SetStateAction<string>>;
-  selectedSession: Session | null;
+  selectedSession: SessionListItem | null;
   sendByCtrlEnter: boolean;
   handleSubmit: (e: React.FormEvent | React.KeyboardEvent) => void;
 }

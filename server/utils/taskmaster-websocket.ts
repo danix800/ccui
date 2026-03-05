@@ -8,6 +8,8 @@
 
 import { WebSocket } from 'ws';
 
+import type { UnknownRecord } from './unknown-record.js';
+
 // Type definitions
 interface WebSocketServer {
   clients: Set<WebSocket>;
@@ -36,7 +38,7 @@ interface MCPStatusChangeMessage {
 interface TaskMasterUpdateMessage {
   type: 'taskmaster-update';
   updateType: string;
-  data: Record<string, unknown>;
+  data: UnknownRecord;
   timestamp: string;
 }
 
@@ -145,7 +147,7 @@ export function broadcastMCPStatusChange(wss: WebSocketServer, mcpStatus: unknow
 export function broadcastTaskMasterUpdate(
   wss: WebSocketServer,
   updateType: string,
-  data: Record<string, unknown> = {}
+  data: UnknownRecord = {}
 ): void {
   if (!wss || !updateType) {
     console.warn('TaskMaster WebSocket broadcast: Missing wss or updateType');

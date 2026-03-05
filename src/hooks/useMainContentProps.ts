@@ -1,19 +1,18 @@
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import type { Project, Session } from '../types/components';
-import type { WebSocketMessage } from '../utils/websocket';
-import type { SessionListItem } from '@shared/models';
+import type { InboundWsEventWithMeta } from '../utils/websocket';
+import type { SessionListItem, WsCommand, ProjectViewModel } from '@shared/models';
 
 interface MainContentPropsData {
-  projects: Project[];
-  selectedProject: Project | null;
-  selectedSession: Session | null;
+  projects: ProjectViewModel[];
+  selectedProject: ProjectViewModel | null;
+  selectedSession: SessionListItem | null;
   activeTab: string;
   setActiveTab: (tab: string) => void;
   ws: WebSocket | null;
-  sendMessage: (message: unknown) => void;
-  messages: WebSocketMessage[];
+  sendMessage: (message: WsCommand) => void;
+  messages: InboundWsEventWithMeta[];
   isMobile: boolean;
   isPWA: boolean;
   onMenuClick: () => void;
@@ -39,20 +38,20 @@ interface MainContentPropsData {
   externalMessageUpdate: number;
   isSplitEnabled: boolean;
   onSplitChange: (enabled: boolean) => void;
-  externalProjectSelect: Project | null;
-  externalSessionSelect: Session | null;
+  externalProjectSelect: ProjectViewModel | null;
+  externalSessionSelect: SessionListItem | null;
   onExternalSelectHandled: () => void;
 }
 
 interface UseMainContentPropsParams {
-  projects: Project[];
-  selectedProject: Project | null;
-  selectedSession: Session | null;
+  projects: ProjectViewModel[];
+  selectedProject: ProjectViewModel | null;
+  selectedSession: SessionListItem | null;
   activeTab: string;
   setActiveTab: (tab: string) => void;
   ws: WebSocket | null;
-  sendMessage: (message: unknown) => void;
-  messages: WebSocketMessage[];
+  sendMessage: (message: WsCommand) => void;
+  messages: InboundWsEventWithMeta[];
   isMobile: boolean;
   isPWA: boolean;
   setSidebarOpen: (open: boolean) => void;
@@ -77,8 +76,8 @@ interface UseMainContentPropsParams {
   externalMessageUpdate: number;
   isSplitEnabled: boolean;
   setIsSplitEnabled: (enabled: boolean) => void;
-  externalProjectSelect: Project | null;
-  externalSessionSelect: Session | null;
+  externalProjectSelect: ProjectViewModel | null;
+  externalSessionSelect: SessionListItem | null;
   clearExternalSelection: () => void;
 }
 

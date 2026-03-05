@@ -44,8 +44,7 @@ export type APIResponse<T = unknown> = {
   data?: T;
   error?: string;
   message?: string;
-  [key: string]: unknown;
-};
+} & { [K in string]: unknown };
 
 // ============================================================================
 // PAGINATED API RESPONSE

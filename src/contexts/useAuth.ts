@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-import type { User } from '../../shared/models';
+import type { User } from '@shared/models';
 
 export interface AuthContextType {
   user: User | null;

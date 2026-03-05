@@ -13,8 +13,8 @@ import {
   FileButton,
 } from './ToolInputCard';
 
-import type { ProjectViewModel } from '../../../../shared/models';
 import type { DiffInfo } from '@/hooks/useCodeEditor';
+import type { ProjectViewModel } from '@shared/models';
 
 type Project = Pick<ProjectViewModel, 'name' | 'path' | 'displayName'>;
 
@@ -26,7 +26,7 @@ interface ToolMessage {
 
 /** Diff line for display */
 interface DiffLine {
-  type: 'add' | 'remove' | 'equal';
+  type: 'added' | 'removed';
   content: string;
 }
 

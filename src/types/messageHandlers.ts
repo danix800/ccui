@@ -5,15 +5,15 @@
  * The runtime WebSocket boundary is validated into the WsEvent contract in `src/utils/websocket.ts`.
  */
 
-import type { Project } from './components';
-import type { WebSocketMessage } from '../utils/websocket';
-import type { SessionListItem } from '@shared/models';
+import type { LoadingProgress } from './loading-progress';
+import type { RawMessage } from '../utils/messageConverter';
+import type { InboundWsEventWithMeta } from '../utils/websocket';
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
-// ============================================================================
-// WebSocket Message Types
-// ============================================================================
-
-export type WebSocketMessageType = WebSocketMessage;
+export interface ProjectsUpdatedPayload {
+  projects?: ProjectViewModel[];
+  changedFile?: string;
+}
 
 // ============================================================================
 // Chat Message Types
@@ -56,7 +56,6 @@ export interface PermissionRequest {
   input?: unknown;
   createdAt?: string;
   updatedAt?: string;
-  [key: string]: unknown;
 }
 
 // ============================================================================
@@ -74,7 +73,7 @@ export interface MessageHandlerDeps {
   setClaudeStatus: (status: string | null) => void;
   setCurrentSessionId: (sessionId: string | null) => void;
   setIsSystemSessionChange: (isSystemChange: boolean) => void;
-  setTokenBudget: (budget: TokenBudget) => void;
+  setTokenBudget: (budget: TokenBudget | null) => void;
   setStreamingMessage: (message: string) => void;
   setStreamingThinking: (thinking: string) => void;
   setPendingPermissionRequests: (
@@ -88,16 +87,16 @@ export interface MessageHandlerDeps {
   isLoading: boolean;
   autoReloadOnExternal: boolean;
   chatMessages: ChatMessage[];
-  selectedProject: Project | null;
+  selectedProject: ProjectViewModel | null;
   provider: 'claude' | 'cursor' | 'codex';
   activeSessions?: Set<string>;
   selectedSession?: SessionListItem | null;
 
   // Refs
-  pendingViewSessionRef: { current: { sessionId?: string } };
+  pendingViewSessionRef: { current: { sessionId?: string | null } | null };
   isSystemSessionChangeRef: { current: boolean };
   streamBufferRef: { current: string };
-  streamTimerRef: { current: NodeJS.Timeout | null };
+  streamTimerRef: { current: ReturnType<typeof setTimeout> | null };
   scrollContainerRef: { current: HTMLElement | null };
 
   // Callback functions
@@ -105,13 +104,13 @@ export interface MessageHandlerDeps {
   onSessionNotProcessing?: (sessionId: string) => void;
   onNavigateToSession?: (sessionId: string) => void;
   onReplaceTemporarySession?: (tempSessionId: string, realSessionId: string) => void;
-  onProjectsUpdated?: (data: unknown) => void;
-  setLoadingProgress?: (progress: unknown | null) => void;
+  onProjectsUpdated?: (data: ProjectsUpdatedPayload) => void;
+  setLoadingProgress?: (progress: LoadingProgress | null) => void;
   setExternalMessageUpdate?: (updater: (prev: number) => number) => void;
   updateProjectsFromWebSocket?: (
-    projects: unknown[],
-    selectedProject: unknown | null,
-    selectedSession: unknown | null,
+    projects: ProjectViewModel[],
+    selectedProject: ProjectViewModel | null,
+    selectedSession: SessionListItem | null,
     activeSessions: Set<string>
   ) => void;
 
@@ -124,11 +123,12 @@ export interface MessageHandlerDeps {
     sessionId: string,
     loadMore?: boolean,
     provider?: string
-  ) => Promise<unknown[]>;
+  ) => Promise<RawMessage[]>;
   loadCursorSessionMessages: (
-    params: { projectPath: string; sessionId: string },
+    projectPath: string,
+    sessionId: string,
     silent?: boolean
-  ) => Promise<unknown[]>;
+  ) => Promise<RawMessage[]>;
 
   // Scroll functions
   autoScrollToBottom: boolean;
@@ -139,9 +139,9 @@ export interface MessageHandlerDeps {
 /**
  * Message handler function type
  */
-export type MessageHandler = (message: WebSocketMessageType, deps: MessageHandlerDeps) => void;
+export type MessageHandler = (message: InboundWsEventWithMeta, deps: MessageHandlerDeps) => void;
 
 /**
  * Message router function type
  */
-export type MessageRouter = (message: WebSocketMessageType) => void;
+export type MessageRouter = (message: InboundWsEventWithMeta) => void;

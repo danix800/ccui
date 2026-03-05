@@ -18,16 +18,10 @@ import { api, authenticatedFetch } from '../../../utils/api';
 import { convertCursorMessages } from '../../../utils/cursorMessageConverter';
 
 import type { RawMessage } from '../../../utils/messageConverter';
-import type { MutableRefObject } from 'react';
+import type { TokenBudget } from '../types';
+import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 
 const MESSAGES_PER_PAGE = 100;
-
-interface TokenUsage {
-  inputTokens?: number;
-  outputTokens?: number;
-  totalTokens?: number;
-  [key: string]: unknown;
-}
 
 interface PaginationState {
   setMessagesOffset: (offset: number) => void;
@@ -41,6 +35,11 @@ interface LoadingState {
   setIsLoadingMoreMessages: (loading: boolean) => void;
 }
 
+function normalizeTokenBudget(value: unknown): TokenBudget {
+  if (!value || typeof value !== 'object') return null;
+  return value as TokenBudget;
+}
+
 /**
  * Hook for loading session messages from API or Cursor
  * @param setTokenBudget - Function to set token budget from API response
@@ -49,7 +48,7 @@ interface LoadingState {
  * @returns Hook object with loading methods
  */
 export function useMessageLoader(
-  setTokenBudget: ((tokenUsage: TokenUsage) => void) | null,
+  setTokenBudget: Dispatch<SetStateAction<TokenBudget>> | null,
   paginationState: PaginationState,
   loadingState: LoadingState
 ) {
@@ -105,7 +104,7 @@ export function useMessageLoader(
 
         // Extract token usage if present (Codex includes it in messages response)
         if (isInitialLoad && data.tokenUsage && setTokenBudget) {
-          setTokenBudget(data.tokenUsage as TokenUsage);
+          setTokenBudget(normalizeTokenBudget(data.tokenUsage));
         }
 
         // Handle paginated response
@@ -115,14 +114,14 @@ export function useMessageLoader(
           const newOffset = loadMore ? currentOffset + data.messages.length : data.messages.length;
           messagesOffsetRef.current = newOffset;
           setMessagesOffset(newOffset);
-          return data.messages as unknown as RawMessage[];
+          return data.messages as never;
         } else {
           // Backward compatibility for non-paginated response
           const messages = data.messages;
           setHasMoreMessages(false);
           setTotalMessages(messages.length);
           messagesOffsetRef.current = 0;
-          return messages as unknown as RawMessage[];
+          return messages as never;
         }
       } catch (error) {
         console.error('Error loading session messages:', error);
@@ -170,7 +169,7 @@ export function useMessageLoader(
 
         // Use the extracted converter
         const converted = convertCursorMessages(projectPath, blobs);
-        return converted as unknown as RawMessage[];
+        return converted as never;
       } catch (e) {
         console.error('Error loading Cursor session messages:', e);
         return [];

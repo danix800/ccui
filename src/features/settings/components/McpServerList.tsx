@@ -6,7 +6,8 @@ import { Button } from '../../../components/ui/button';
 import McpServerCard from './McpServerCard';
 
 import type { McpServer } from './McpServerCard';
-import type { MCPServerSettings } from '../../../../shared/models';
+import type { UnknownRecord } from '../../../types/unknown-record';
+import type { MCPServerSettings } from '@shared/models';
 
 // Convert MCPServerSettings to the legacy format expected by McpServerCard
 function toMcpServerFormat(server: MCPServerSettings): McpServer {
@@ -24,17 +25,42 @@ function toMcpServerFormat(server: MCPServerSettings): McpServer {
 interface TestResult {
   success?: boolean;
   message?: string;
-  [key: string]: unknown;
 }
 
-interface Tool {
+type Tool = {
   name: string;
-  [key: string]: unknown;
-}
+} & UnknownRecord;
 
 interface ServerTool {
   tools?: Tool[];
-  [key: string]: unknown;
+}
+
+type CardTestResult = { success: boolean; message: string };
+type CardServerTool = { tools: Tool[] };
+
+function toCardTestResults(
+  results: Record<string | number, TestResult> | undefined
+): Record<string | number, CardTestResult> | undefined {
+  if (!results) return undefined;
+  const normalized: Record<string | number, CardTestResult> = {};
+  for (const [key, value] of Object.entries(results)) {
+    normalized[key] = {
+      success: value.success === true,
+      message: typeof value.message === 'string' ? value.message : '',
+    };
+  }
+  return normalized;
+}
+
+function toCardServerTools(
+  tools: Record<string | number, ServerTool> | undefined
+): Record<string | number, CardServerTool> | undefined {
+  if (!tools) return undefined;
+  const normalized: Record<string | number, CardServerTool> = {};
+  for (const [key, value] of Object.entries(tools)) {
+    normalized[key] = { tools: Array.isArray(value.tools) ? value.tools : [] };
+  }
+  return normalized;
 }
 
 interface McpServerListProps {
@@ -91,6 +117,8 @@ const McpServerList: React.FC<McpServerListProps> = ({
 }) => {
   const { t } = useTranslation('settings');
   const config = getAgentConfig(agent);
+  const cardTestResults = toCardTestResults(testResults);
+  const cardServerTools = toCardServerTools(serverTools);
 
   return (
     <div className="space-y-4">
@@ -121,18 +149,8 @@ const McpServerList: React.FC<McpServerListProps> = ({
               server={toMcpServerFormat(server)}
               onEdit={onEdit ? () => onEdit(server) : undefined}
               onDelete={onDelete}
-              testResults={
-                testResults as unknown as Record<
-                  string | number,
-                  { success: boolean; message: string }
-                >
-              }
-              serverTools={
-                serverTools as unknown as Record<
-                  string | number,
-                  { tools: { name: string; [key: string]: unknown }[] }
-                >
-              }
+              testResults={cardTestResults}
+              serverTools={cardServerTools}
               agent={agent}
             />
           );

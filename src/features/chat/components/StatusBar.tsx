@@ -5,10 +5,12 @@ import ClaudeStatus from '../../../components/ClaudeStatus';
 import ThinkingModeSelector from '../../../components/ThinkingModeSelector';
 import TokenUsagePie from '../../../components/TokenUsagePie';
 
-import type { SessionListItem } from '../../../../shared/models';
+import type { SessionListItem, WsCommand } from '@shared/models';
 
 /** Provider type */
 type Provider = 'claude' | 'cursor' | 'codex';
+
+type AbortSessionCommand = Extract<WsCommand, { type: 'abort-session' }>;
 
 /** Token budget info */
 interface TokenBudget {
@@ -20,13 +22,6 @@ interface TokenBudget {
 interface SlashCommand {
   name: string;
   description?: string;
-}
-
-/** WebSocket message type */
-interface WebSocketMessage {
-  type: string;
-  sessionId?: string;
-  provider?: Provider;
 }
 
 /** Claude status object */
@@ -47,7 +42,7 @@ interface StatusBarProps {
   permissionMode: string;
   provider: Provider;
   selectedSession: SessionListItem | null;
-  sendMessage: (msg: WebSocketMessage) => void;
+  sendMessage: (msg: AbortSessionCommand) => void;
   setCanAbortSession: (value: boolean) => void;
   setClaudeStatus: (status: ClaudeStatusType | null) => void;
   setCommandQuery: (query: string) => void;
@@ -100,11 +95,12 @@ const StatusBar: React.FC<StatusBarProps> = ({
   const handleAbortSession = async (): Promise<void> => {
     const sessionId = currentSessionId || selectedSession?.session_id;
     if (sessionId) {
-      sendMessage({
+      const message: AbortSessionCommand = {
         type: 'abort-session',
         sessionId,
         provider,
-      });
+      };
+      sendMessage(message);
       setCanAbortSession(false);
       setIsLoading(false);
       setClaudeStatus(null);

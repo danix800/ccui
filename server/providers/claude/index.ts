@@ -25,6 +25,7 @@ import {
 import { BaseProvider } from '../base-provider.js';
 
 import type { ClaudeOptions } from '../../claude-sdk/index.js';
+import type { UnknownRecord } from '../../utils/unknown-record.js';
 import type {
   ProviderSession,
   SessionStatus,
@@ -43,7 +44,7 @@ import type {
 } from '../base-provider.js';
 import type { WebSocketServer } from 'ws';
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -71,12 +72,13 @@ interface ClaudeSDKSession {
 /**
  * Database interface for session metadata
  */
+type ClaudeSessionMetadata = {
+  projectPath: string;
+  createdAt?: string;
+} & UnknownRecord;
+
 interface DatabaseInterface {
-  getSessionMetadata?: (sessionId: string) => {
-    projectPath: string;
-    createdAt?: string;
-    [key: string]: unknown;
-  } | null;
+  getSessionMetadata?: (sessionId: string) => ClaudeSessionMetadata | null;
 }
 
 /**
