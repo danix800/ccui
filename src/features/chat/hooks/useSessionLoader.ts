@@ -271,8 +271,8 @@ export function useSessionLoader<TChatMessage>({
             // Clear any streaming leftovers from the previous session
             resetStreamingState();
             pendingViewSessionRef.current = null;
-            setChatMessages([]);
-            setSessionMessages([]);
+            setChatMessages((prev) => (prev.length === 0 ? prev : []));
+            setSessionMessages((prev) => (prev.length === 0 ? prev : []));
             setClaudeStatus(null);
             setCanAbortSession(false);
           }
@@ -371,7 +371,7 @@ export function useSessionLoader<TChatMessage>({
             return;
           }
 
-          setSessionMessages([]);
+          setSessionMessages((prev) => (prev.length === 0 ? prev : []));
           setChatMessages(converted);
         } else {
           // Reset both the ref and state after handling system session change
@@ -431,8 +431,8 @@ export function useSessionLoader<TChatMessage>({
         // Reset everything including currentSessionId
         resetStreamingState();
         pendingViewSessionRef.current = null;
-        setChatMessages([]);
-        setSessionMessages([]);
+        setChatMessages((prev) => (prev.length === 0 ? prev : []));
+        setSessionMessages((prev) => (prev.length === 0 ? prev : []));
         setClaudeStatus(null);
         setCanAbortSession(false);
         setIsLoading(false);
@@ -445,8 +445,8 @@ export function useSessionLoader<TChatMessage>({
         if (!isSystemSessionChangeRef.current) {
           resetStreamingState();
           pendingViewSessionRef.current = null;
-          setChatMessages([]);
-          setSessionMessages([]);
+          setChatMessages((prev) => (prev.length === 0 ? prev : []));
+          setSessionMessages((prev) => (prev.length === 0 ? prev : []));
           setClaudeStatus(null);
           setCanAbortSession(false);
           setIsLoading(false);
