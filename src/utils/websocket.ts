@@ -32,6 +32,13 @@ type WebSocketDebugEntry =
       kind: 'parse_error';
       raw: string;
       error: string;
+    }
+  | {
+      receivedAt: number;
+      kind: 'ws_error';
+      url: string;
+      readyState: number;
+      error: string;
     };
 
 const WS_DEBUG_MAX = 500;
@@ -199,6 +206,7 @@ export async function getWebSocketConnection(): Promise<ExtendedWebSocket> {
 export function useWebSocket(): UseWebSocketReturn {
   const [ws, setWs] = useState<WebSocket | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
+  const isUnmountingRef = useRef(false);
   const [messages, setMessages] = useState<InboundWsEventWithMeta[]>([]);
   const [isConnected, setIsConnected] = useState(false);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -279,7 +287,28 @@ export function useWebSocket(): UseWebSocketReturn {
       };
 
       websocket.onerror = (error) => {
-        console.error('WebSocket error:', error);
+        // Avoid noisy console errors when the socket is intentionally closed
+        // during unmount / fast refresh, or if the browser reports an error for a
+        // CONNECTING socket that gets closed before the handshake completes.
+        if (
+          isUnmountingRef.current ||
+          websocket.readyState === WebSocket.CLOSING ||
+          websocket.readyState === WebSocket.CLOSED
+        ) {
+          return;
+        }
+
+        recordWsDebugEntry({
+          receivedAt: Date.now(),
+          kind: 'ws_error',
+          url: wsUrl,
+          readyState: websocket.readyState,
+          error: error instanceof Error ? error.message : String(error),
+        });
+
+        if (isWsDebugEnabled()) {
+          console.error('WebSocket error:', error);
+        }
       };
     } catch (error) {
       console.error('Error creating WebSocket connection:', error);
@@ -288,9 +317,11 @@ export function useWebSocket(): UseWebSocketReturn {
 
   useEffect(() => {
     installWsDebugGlobals();
+    isUnmountingRef.current = false;
     connect();
 
     return () => {
+      isUnmountingRef.current = true;
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current);
       }
