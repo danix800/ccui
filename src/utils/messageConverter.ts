@@ -117,6 +117,30 @@ function stringifyUnknown(value: unknown): string {
   }
 }
 
+function extractToolResultText(content: unknown): string {
+  if (typeof content === 'string') {
+    return content;
+  }
+  if (!Array.isArray(content)) {
+    return '';
+  }
+
+  const textParts: string[] = [];
+  for (const item of content) {
+    if (item && typeof item === 'object') {
+      const text = (item as { text?: unknown }).text;
+      if (typeof text === 'string' && text.length > 0) {
+        textParts.push(text);
+      }
+    }
+  }
+
+  if (textParts.length > 0) {
+    return textParts.join('\n');
+  }
+  return stringifyUnknown(content);
+}
+
 /**
  * Convert raw session messages to display format
  */
@@ -130,7 +154,7 @@ export function convertSessionMessages(rawMessages: RawMessage[]): ConvertedMess
       for (const part of msg.message.content) {
         if (part.type === 'tool_result' && part.tool_use_id) {
           toolResults.set(part.tool_use_id, {
-            content: part.content || '',
+            content: extractToolResultText(part.content),
             isError: part.is_error,
             timestamp: new Date(msg.timestamp || Date.now()),
             // Extract structured tool result data (e.g., for Grep, Glob)
