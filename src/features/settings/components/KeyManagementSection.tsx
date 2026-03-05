@@ -6,7 +6,7 @@ import { useKeyManagement } from '../hooks/useKeyManagement';
 
 import { KeyCreationForm } from './KeyCreationForm';
 
-import type { UnknownRecord } from '../../../types/unknown-record';
+import type { UnknownRecord } from '../../../../shared/models/core/common.js';
 import type { LucideIcon } from 'lucide-react';
 
 type KeyItem = {

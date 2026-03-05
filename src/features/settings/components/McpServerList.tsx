@@ -6,7 +6,7 @@ import { Button } from '../../../components/ui/button';
 import McpServerCard from './McpServerCard';
 
 import type { McpServer } from './McpServerCard';
-import type { UnknownRecord } from '../../../types/unknown-record';
+import type { UnknownRecord } from '../../../../shared/models/core/common.js';
 import type { MCPServerSettings } from '@shared/models';
 
 // Convert MCPServerSettings to the legacy format expected by McpServerCard

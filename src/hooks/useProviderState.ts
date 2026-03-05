@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 
+import { isRecord } from '@shared/utils/record';
+
 import {
   CLAUDE_MODELS,
   CURSOR_MODELS,
@@ -9,7 +11,6 @@ import {
 import { authenticatedFetch } from '../utils/api';
 
 import type { PermissionRequest } from '../types/messageHandlers';
-import type { UnknownRecord } from '../types/unknown-record';
 import type { SessionListItem } from '@shared/models';
 
 interface UseProviderStateReturn {
@@ -26,9 +27,6 @@ interface UseProviderStateReturn {
 export type SessionWithProvider = {
   provider?: ModelSystem;
 };
-
-const isRecord = (value: unknown): value is UnknownRecord =>
-  value !== null && typeof value === 'object';
 
 function isModelSystem(value: unknown): value is ModelSystem {
   return value === 'claude' || value === 'cursor' || value === 'codex';

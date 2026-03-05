@@ -14,6 +14,7 @@ import path from 'path';
 import { open } from 'sqlite';
 import sqlite3 from 'sqlite3';
 
+import { isRecord } from '../../../shared/utils/record.js';
 import {
   calculateCwdId,
   getCursorChatsPath,
@@ -25,7 +26,7 @@ import {
 } from '../../routes/cursor/utils.js';
 import { BaseProvider } from '../base-provider.js';
 
-import type { UnknownRecord } from '../../utils/unknown-record.js';
+import type { UnknownRecord } from '../../../shared/models/core/common.js';
 import type {
   ProviderSession,
   SessionStatus,
@@ -41,10 +42,6 @@ import type {
   MessagesResponse,
   ResumeSessionOptions,
 } from '../base-provider.js';
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null;
-}
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;

@@ -2,7 +2,7 @@ import { spawn } from 'child_process';
 
 import crossSpawn from 'cross-spawn';
 
-import type { UnknownRecord } from './utils/unknown-record.js';
+import type { UnknownRecord } from '../shared/models/core/common.js';
 import type { ChildProcess } from 'child_process';
 
 // Use cross-spawn on Windows for better command execution

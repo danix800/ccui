@@ -9,6 +9,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 
 import { safeParseWsEvent } from '@shared/models/ws/validators.js';
 
+import { isPlainRecord as isRecord } from '../../shared/utils/record.js';
 import { authenticateWebSocket } from '../middleware/auth.js';
 import {
   toWsEventFromClaude,
@@ -20,13 +21,9 @@ import {
 import { SESSION_STATUS } from './config.js';
 import { getConnectedClients, getPtySessionsMap, getWss, setWss } from './shared-state.js';
 
-import type { UnknownRecord } from '../utils/unknown-record.js';
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 import type { WsEvent } from '@shared/models/ws/events.js';
 import type { Server as HttpServer, IncomingMessage } from 'http';
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function asRecord(value: unknown): UnknownRecord | null {
   return isRecord(value) ? value : null;

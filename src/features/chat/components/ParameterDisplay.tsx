@@ -6,7 +6,7 @@ import remarkMath from 'remark-math';
 
 import { markdownComponents } from '../../../utils/markdownComponents.jsx';
 
-import type { UnknownRecord } from '../../../types/unknown-record';
+import type { UnknownRecord } from '../../../../shared/models/core/common.js';
 import type { Components } from 'react-markdown';
 
 interface RawParameterDisplayProps {

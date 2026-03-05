@@ -23,7 +23,7 @@ import {
 } from '../../projects/codex-sessions.js';
 import { BaseProvider } from '../base-provider.js';
 
-import type { UnknownRecord } from '../../utils/unknown-record.js';
+import type { UnknownRecord } from '../../../shared/models/core/common.js';
 import type {
   ProviderSession,
   SessionStatus,

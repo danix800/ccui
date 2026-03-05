@@ -4,6 +4,7 @@ import os from 'os';
 import path from 'path';
 
 import { CODEX_MODELS } from '../../../shared/modelConstants.js';
+import { isPlainRecord } from '../../../shared/utils/record.js';
 import { queryClaudeSDK } from '../../claude-sdk.js';
 import { spawnCursor } from '../../cursor-cli.js';
 import { githubTokensDb } from '../../database/db.js';
@@ -15,7 +16,6 @@ import { validateBranchName, autogenerateBranchName, cleanupProject } from './sh
 import { SSEStreamWriter, ResponseCollector } from './stream-handlers.js';
 
 import type { MessageWriter } from '../../claude-sdk.js';
-import type { UnknownRecord } from '../../utils/unknown-record.js';
 import type { Request, Response } from 'express';
 
 // Types for request body
@@ -72,14 +72,10 @@ interface AgentResponse {
   error?: string;
 }
 
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   if (typeof error === 'string') return error;
-  if (isRecord(error) && typeof error.message === 'string') return error.message;
+  if (isPlainRecord(error) && typeof error.message === 'string') return error.message;
   try {
     return JSON.stringify(error);
   } catch {
@@ -95,7 +91,7 @@ type AgentWriter = MessageWriter & {
 function isSSEWriter(
   writer: SSEStreamWriter | ResponseCollector | null
 ): writer is SSEStreamWriter {
-  return isRecord(writer) && writer.isSSEStreamWriter === true;
+  return isPlainRecord(writer) && writer.isSSEStreamWriter === true;
 }
 
 function createCollectorWriter(collector: ResponseCollector): AgentWriter {
@@ -108,7 +104,7 @@ function createCollectorWriter(collector: ResponseCollector): AgentWriter {
         return;
       }
 
-      if (isRecord(data)) {
+      if (isPlainRecord(data)) {
         collector.send(data as CollectorMessage);
         return;
       }

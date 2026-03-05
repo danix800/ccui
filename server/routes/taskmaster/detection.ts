@@ -9,16 +9,12 @@ import { spawn } from 'child_process';
 import fs, { promises as fsPromises } from 'fs';
 import path from 'path';
 
-import type { UnknownRecord } from '../../utils/unknown-record.js';
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+import { isPlainRecord } from '@shared/utils/record.js';
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   if (typeof error === 'string') return error;
-  if (isRecord(error) && typeof error.message === 'string') return error.message;
+  if (isPlainRecord(error) && typeof error.message === 'string') return error.message;
   try {
     return JSON.stringify(error);
   } catch {
@@ -27,7 +23,7 @@ function getErrorMessage(error: unknown): string {
 }
 
 function getErrorCode(error: unknown): string | undefined {
-  if (!isRecord(error)) return undefined;
+  if (!isPlainRecord(error)) return undefined;
   const code = error.code;
   return typeof code === 'string' ? code : undefined;
 }

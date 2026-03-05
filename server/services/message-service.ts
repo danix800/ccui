@@ -7,6 +7,7 @@
  * @module services/message-service
  */
 
+import { isPlainRecord } from '../../shared/utils/record.js';
 import { messageIndexDb } from '../database/sessions.js';
 import { getSessionMessages as getClaudeMessages } from '../projects/claude-sessions.js';
 import { getCodexSessionMessages } from '../projects/codex-sessions.js';
@@ -16,14 +17,9 @@ import type {
   DbMessage as IndexedMessage,
   SearchResult as IndexedSearchResult,
 } from '../database/sessions.js';
-import type { UnknownRecord } from '../utils/unknown-record.js';
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function toServiceMessage(value: unknown): ServiceMessage {
-  if (isRecord(value)) return value as ServiceMessage;
+  if (isPlainRecord(value)) return value as ServiceMessage;
   return { content: String(value) };
 }
 
@@ -198,7 +194,7 @@ class MessageService {
       };
     }
 
-    if (!isRecord(result)) {
+    if (!isPlainRecord(result)) {
       return {
         messages: [],
         total: 0,

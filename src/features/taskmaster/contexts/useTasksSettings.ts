@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-import type { UnknownRecord } from '../../../types/unknown-record';
+import type { UnknownRecord } from '../../../../shared/models/core/common.js';
 import type { Dispatch, SetStateAction } from 'react';
 
 export interface TasksSettingsContextType {

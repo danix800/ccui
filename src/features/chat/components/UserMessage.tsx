@@ -3,7 +3,7 @@ import React from 'react';
 import CopyButton from '../../../components/shared/CopyButton';
 import LazyImage from '../../../components/shared/LazyImage';
 
-import type { UnknownRecord } from '../../../types/unknown-record';
+import type { UnknownRecord } from '../../../../shared/models/core/common.js';
 import type { ProjectViewModel } from '@shared/models';
 
 /** Image data for display */

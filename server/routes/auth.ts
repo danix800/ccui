@@ -4,7 +4,7 @@ import express from 'express';
 import { userDb, db } from '../database/db.js';
 import { generateToken, authenticateToken } from '../middleware/auth.js';
 
-import type { UnknownRecord } from '../utils/unknown-record.js';
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 import type { Request, Response } from 'express';
 
 const router = express.Router();

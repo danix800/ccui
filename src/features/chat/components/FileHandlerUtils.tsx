@@ -1,6 +1,7 @@
+import { isRecord } from '../../../../shared/utils/record.js';
 import { authenticatedFetch } from '../../../utils/api';
 
-import type { UnknownRecord } from '../../../types/unknown-record';
+import type { UnknownRecord } from '../../../../shared/models/core/common.js';
 import type { TodoItem } from '@/components/TodoList';
 import type { ProjectViewModel } from '@shared/models';
 
@@ -9,10 +10,6 @@ type Project = Pick<ProjectViewModel, 'name'>;
 /**
  * Common file handling utilities for tool inputs
  */
-
-function isUnknownRecord(value: unknown): value is UnknownRecord {
-  return Boolean(value) && typeof value === 'object';
-}
 
 /** Edit tool input */
 interface EditToolInput {
@@ -141,7 +138,7 @@ export function parseToolInput(toolInput: unknown): ParsedToolInput | null {
       return parseToolInput(JSON.parse(toolInput));
     }
 
-    if (!isUnknownRecord(toolInput)) return null;
+    if (!isRecord(toolInput)) return null;
 
     const todosCandidate = toolInput.todos;
     const todos = Array.isArray(todosCandidate) ? (todosCandidate as TodoItem[]) : undefined;

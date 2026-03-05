@@ -3,9 +3,11 @@
  * Handles creation and formatting of tool messages for different tool types
  */
 
+import { isRecord } from '@shared/utils/record';
+
 import { parsePatch } from './patchParser';
 
-import type { UnknownRecord } from '../types/unknown-record';
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 
 /**
  * Tool call part from Cursor
@@ -80,9 +82,6 @@ export function createToolMessage(
   blob: Blob,
   projectPath: string
 ): ToolMessage {
-  const isRecord = (value: unknown): value is UnknownRecord =>
-    typeof value === 'object' && value !== null;
-
   // Map ApplyPatch to Edit for consistency with Claude Code
   let toolName = part.toolName || 'Unknown Tool';
   if (toolName === 'ApplyPatch') {

@@ -1,14 +1,12 @@
 import express from 'express';
 
+import { isPlainRecord } from '@shared/utils/record.js';
+
 import { queryClaudeSDK } from '../../claude-sdk.js';
 
+import type { UnknownRecord } from '../../../shared/models/core/common.js';
 import type { ClaudeOptions, MessageWriter } from '../../claude-sdk.js';
-import type { UnknownRecord } from '../../utils/unknown-record.js';
 import type { Request, Response, Router } from 'express';
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -58,7 +56,7 @@ export default function createAiMasterRouter(dependencies: AiMasterDependencies)
         // Find active AI Master session
         let aiMasterSession: UnknownRecord | null = null;
         for (const [_key, session] of ptySessionsMap) {
-          const record = isRecord(session) ? session : null;
+          const record = isPlainRecord(session) ? session : null;
           const projectPath =
             record && typeof record.projectPath === 'string' ? record.projectPath : null;
           const status = record && typeof record.status === 'string' ? record.status : null;
@@ -89,8 +87,8 @@ ${message}`;
 
           const minimalWriter: MessageWriter = {
             send: (data: unknown) => {
-              const type = isRecord(data) ? data.type : undefined;
-              const err = isRecord(data) ? data.error : undefined;
+              const type = isPlainRecord(data) ? data.type : undefined;
+              const err = isPlainRecord(data) ? data.error : undefined;
               if (type === 'error') {
                 console.error('[AI Master Send] Error:', err);
               }
@@ -122,8 +120,8 @@ ${message}`;
 
           const minimalWriter: MessageWriter = {
             send: (data: unknown) => {
-              const type = isRecord(data) ? data.type : undefined;
-              const err = isRecord(data) ? data.error : undefined;
+              const type = isPlainRecord(data) ? data.type : undefined;
+              const err = isPlainRecord(data) ? data.error : undefined;
               if (type === 'error') {
                 console.error('[AI Master Send] Error:', err);
               }

@@ -4,18 +4,13 @@
 
 import React from 'react';
 
+import { isRecord } from '../../shared/utils/record.js';
 import PRDEditor from '../features/taskmaster/components/PRDEditor';
 import TaskDetail from '../features/taskmaster/components/TaskDetail';
 
 import CodeEditor from './CodeEditor';
 import FloatingTerminal from './FloatingTerminal';
 import ImageViewer from './ImageViewer';
-
-import type { UnknownRecord } from '../types/unknown-record';
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return Boolean(value) && typeof value === 'object';
-}
 
 function getPath(value: unknown): string | undefined {
   if (!isRecord(value)) return undefined;

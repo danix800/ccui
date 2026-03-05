@@ -11,6 +11,7 @@
  * @module providers/claude
  */
 
+import { isPlainRecord } from '../../../shared/utils/record.js';
 import {
   queryClaudeSDK,
   abortClaudeSDKSession,
@@ -24,8 +25,8 @@ import {
 } from '../../claude-sdk/index.js';
 import { BaseProvider } from '../base-provider.js';
 
+import type { UnknownRecord } from '../../../shared/models/core/common.js';
 import type { ClaudeOptions } from '../../claude-sdk/index.js';
-import type { UnknownRecord } from '../../utils/unknown-record.js';
 import type {
   ProviderSession,
   SessionStatus,
@@ -43,10 +44,6 @@ import type {
   PermissionPolicy,
 } from '../base-provider.js';
 import type { WebSocketServer } from 'ws';
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -157,9 +154,9 @@ class ClaudeProvider extends BaseProvider {
     // Create a writer that captures session events
     const writer: WebSocketWriter = wsWriter || {
       send: (data: unknown) => {
-        const type = isRecord(data) && typeof data.type === 'string' ? data.type : undefined;
+        const type = isPlainRecord(data) && typeof data.type === 'string' ? data.type : undefined;
         const sessionIdValue =
-          isRecord(data) && typeof data.sessionId === 'string' ? data.sessionId : undefined;
+          isPlainRecord(data) && typeof data.sessionId === 'string' ? data.sessionId : undefined;
 
         // Capture session ID from session-created event
         if ((type === 'session-created' || type === 'session.created') && sessionIdValue) {

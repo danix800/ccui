@@ -8,12 +8,12 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 
 import { safeLocalStorage } from '../utils/storageManager';
 
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 import type {
   ContextMenuState,
   CopyToastState,
   DeleteMultiSessionsConfirmation,
 } from '../types/hooks';
-import type { UnknownRecord } from '../types/unknown-record';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 import type { RefObject, Dispatch, SetStateAction, CSSProperties } from 'react';
 

@@ -18,7 +18,7 @@ import { Codex } from '@openai/codex-sdk';
 import { transformCodexEvent } from './utils/codexEventTransformer.js';
 import { mapPermissionModeToCodexOptions } from './utils/permissionModeMapper.js';
 
-import type { UnknownRecord } from './utils/unknown-record.js';
+import type { UnknownRecord } from '../shared/models/core/common.js';
 
 // Types
 interface CodexOptions {

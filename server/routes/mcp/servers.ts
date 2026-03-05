@@ -1,14 +1,12 @@
 import * as express from 'express';
 
-import type { UnknownRecord } from '../../utils/unknown-record.js';
+import { isPlainRecord } from '@shared/utils/record.js';
+
+import type { UnknownRecord } from '../../../shared/models/core/common.js';
 import type { ChildProcess, SpawnOptions } from 'child_process';
 import type { Request, Response } from 'express';
 
 const router = express.Router();
-
-function isUnknownRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -299,7 +297,7 @@ router.post(
       }
 
       // Validate required fields
-      if (!isUnknownRecord(parsedConfig) || typeof parsedConfig.type !== 'string') {
+      if (!isPlainRecord(parsedConfig) || typeof parsedConfig.type !== 'string') {
         return res.status(400).json({
           error: 'Invalid configuration',
           details: 'Missing required field: type',

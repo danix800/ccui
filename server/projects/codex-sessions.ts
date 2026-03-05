@@ -10,7 +10,7 @@ import os from 'os';
 import path from 'path';
 import readline from 'readline';
 
-import type { UnknownRecord } from '../utils/unknown-record.js';
+import { isPlainRecord } from '@shared/utils/record.js';
 
 // ======================= Interfaces ========================
 
@@ -309,9 +309,6 @@ async function getCodexSessionMessages(
       crlfDelay: Infinity,
     });
 
-    const isRecord = (value: unknown): value is UnknownRecord =>
-      typeof value === 'object' && value !== null && !Array.isArray(value);
-
     // Helper to extract text from Codex content array
     const extractText = (content: unknown): string => {
       if (typeof content === 'string') return content;
@@ -319,7 +316,7 @@ async function getCodexSessionMessages(
 
       return content
         .map((item) => {
-          if (!isRecord(item)) return '';
+          if (!isPlainRecord(item)) return '';
           const type = typeof item.type === 'string' ? item.type : '';
           const text = typeof item.text === 'string' ? item.text : '';
           if (type === 'input_text' || type === 'output_text' || type === 'text') return text;
@@ -338,11 +335,11 @@ async function getCodexSessionMessages(
           if (
             entry.type === 'event_msg' &&
             entry.payload?.type === 'token_count' &&
-            isRecord(entry.payload) &&
-            isRecord(entry.payload.info)
+            isPlainRecord(entry.payload) &&
+            isPlainRecord(entry.payload.info)
           ) {
             const info = entry.payload.info;
-            const totalTokenUsage = isRecord(info.total_token_usage)
+            const totalTokenUsage = isPlainRecord(info.total_token_usage)
               ? info.total_token_usage
               : null;
             const totalTokens =
@@ -387,7 +384,7 @@ async function getCodexSessionMessages(
             const summary = entry.payload.summary;
             const summaryText = Array.isArray(summary)
               ? summary
-                  .map((s) => (isRecord(s) && typeof s.text === 'string' ? s.text : ''))
+                  .map((s) => (isPlainRecord(s) && typeof s.text === 'string' ? s.text : ''))
                   .filter(Boolean)
                   .join('\n')
               : '';

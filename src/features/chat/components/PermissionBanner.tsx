@@ -1,8 +1,8 @@
 import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import type { UnknownRecord } from '../../../../shared/models/core/common.js';
 import type { PermissionRequest } from '../../../types/messageHandlers';
-import type { UnknownRecord } from '../../../types/unknown-record';
 import type { SessionListItem } from '@shared/models';
 
 /** Provider type */

@@ -3,19 +3,15 @@ import path from 'path';
 
 import express from 'express';
 
+import { isRecord } from '../../../shared/utils/record.js';
 import { queryClaudeSDK } from '../../claude-sdk.js';
 import { spawnCursor } from '../../cursor-cli.js';
 
 import { getActualProjectPath, validateGitRepository, execAsync } from './shared.js';
 
-import type { UnknownRecord } from '../../utils/unknown-record.js';
 import type { Request, Response } from 'express';
 
 const router = express.Router();
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null;
-}
 
 function safeJsonParse(text: string): unknown {
   try {

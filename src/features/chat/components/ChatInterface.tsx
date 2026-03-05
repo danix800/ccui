@@ -19,6 +19,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isRecord } from '../../../../shared/utils/record.js';
 import ClaudeStatus from '../../../components/ClaudeStatus';
 import { useCommandHandling } from '../../../hooks/useCommandHandling';
 import { useFileMentions } from '../../../hooks/useFileMentions';
@@ -48,7 +49,6 @@ import PermissionBanner from './PermissionBanner';
 import StatusBarControls from './StatusBarControls';
 import ThinkingIndicator from './ThinkingIndicator';
 
-import type { UnknownRecord } from '../../../types/unknown-record';
 import type { ChatMessage as BuiltInChatMessage } from '../../../utils/builtInCommands';
 import type { InboundWsEventWithMeta } from '../../../utils/websocket';
 import type { PendingViewSession, TokenBudget } from '../types';
@@ -112,10 +112,6 @@ type UseCommandHandlingArgs = Parameters<typeof useCommandHandling>;
 type UseSessionLoaderArgs = Parameters<typeof useSessionLoader<MessageComponentMessage>>[0];
 
 type ClaudeStatusState = React.ComponentProps<typeof ClaudeStatus>['status'] | null;
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return Boolean(value) && typeof value === 'object';
-}
 
 function toBuiltInChatMessage(message: MessageComponentMessage): BuiltInChatMessage {
   const roleCandidate = typeof message.role === 'string' ? message.role : undefined;

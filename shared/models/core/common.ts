@@ -4,6 +4,8 @@ import { z } from 'zod';
 // HELPER TYPES
 // ============================================================================
 
+export type UnknownRecord = { [K in string]: unknown };
+
 export const FilterOptionsSchema = z.record(z.string(), z.unknown());
 export type FilterOptions = z.infer<typeof FilterOptionsSchema>;
 

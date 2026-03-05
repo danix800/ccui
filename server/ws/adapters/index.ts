@@ -1,11 +1,9 @@
 import { safeParseWsEvent } from '@shared/models/ws/validators.js';
 
-import type { UnknownRecord } from '../../utils/unknown-record.js';
-import type { WsEvent } from '@shared/models/ws/events.js';
+import { isPlainRecord } from '../../../shared/utils/record.js';
 
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+import type { UnknownRecord } from '../../../shared/models/core/common.js';
+import type { WsEvent } from '@shared/models/ws/events.js';
 
 function getStringField(record: UnknownRecord, key: string): string | undefined {
   const value = record[key];
@@ -16,7 +14,7 @@ function getStringField(record: UnknownRecord, key: string): string | undefined 
  * Transform Claude provider events to unified WsEvent contract
  */
 export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
-  if (!isRecord(rawEvent)) {
+  if (!isPlainRecord(rawEvent)) {
     return [];
   }
 
@@ -32,12 +30,12 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
   switch (type) {
     case 'claude-response': {
       // Handle Claude streaming response
-      const data = isRecord(event.data) ? event.data : null;
+      const data = isPlainRecord(event.data) ? event.data : null;
 
       if (
         data &&
         data.type === 'content_block_delta' &&
-        isRecord(data.delta) &&
+        isPlainRecord(data.delta) &&
         data.delta.type === 'text_delta' &&
         typeof data.delta.text === 'string'
       ) {
@@ -52,7 +50,7 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
       } else if (
         data &&
         data.type === 'content_block_start' &&
-        isRecord(data.content_block) &&
+        isPlainRecord(data.content_block) &&
         data.content_block.type === 'text'
       ) {
         // Start of text content block - could be empty delta
@@ -66,7 +64,7 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
       } else if (
         data &&
         data.type === 'content_block_delta' &&
-        isRecord(data.delta) &&
+        isPlainRecord(data.delta) &&
         data.delta.type === 'input_json_delta'
       ) {
         // Tool call streaming (input being built)
@@ -197,7 +195,7 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
  * Transform Cursor provider events to unified WsEvent contract
  */
 export function toWsEventFromCursor(rawEvent: unknown): WsEvent[] {
-  if (!isRecord(rawEvent)) {
+  if (!isPlainRecord(rawEvent)) {
     return [];
   }
 
@@ -211,12 +209,12 @@ export function toWsEventFromCursor(rawEvent: unknown): WsEvent[] {
   switch (type) {
     case 'claude-response': {
       // Cursor normalizes to claude-response format for streaming
-      const data = isRecord(event.data) ? event.data : null;
+      const data = isPlainRecord(event.data) ? event.data : null;
 
       if (
         data &&
         data.type === 'content_block_delta' &&
-        isRecord(data.delta) &&
+        isPlainRecord(data.delta) &&
         data.delta.type === 'text_delta' &&
         typeof data.delta.text === 'string'
       ) {
@@ -310,7 +308,7 @@ export function toWsEventFromCursor(rawEvent: unknown): WsEvent[] {
  * Transform Codex provider events to unified WsEvent contract
  */
 export function toWsEventFromCodex(rawEvent: unknown): WsEvent[] {
-  if (!isRecord(rawEvent)) {
+  if (!isPlainRecord(rawEvent)) {
     return [];
   }
 
@@ -324,12 +322,12 @@ export function toWsEventFromCodex(rawEvent: unknown): WsEvent[] {
   switch (type) {
     case 'codex-response': {
       // Codex streaming response
-      const data = isRecord(event.data) ? event.data : null;
+      const data = isPlainRecord(event.data) ? event.data : null;
 
       if (
         data &&
         data.type === 'content_block_delta' &&
-        isRecord(data.delta) &&
+        isPlainRecord(data.delta) &&
         data.delta.type === 'text_delta' &&
         typeof data.delta.text === 'string'
       ) {

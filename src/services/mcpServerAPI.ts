@@ -1,6 +1,6 @@
 import { authenticatedFetch } from '../utils/api';
 
-import type { UnknownRecord } from '../types/unknown-record';
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 
 /**
  * MCP Server configuration interface

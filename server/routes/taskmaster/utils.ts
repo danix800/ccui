@@ -5,7 +5,7 @@
  * Shared utility functions for TaskMaster routes
  */
 
-import type { UnknownRecord } from '../../utils/unknown-record.js';
+import type { UnknownRecord } from '../../../shared/models/core/common.js';
 
 export interface NormalizedTask {
   id: string;

@@ -5,19 +5,17 @@ import path from 'path';
 import express from 'express';
 import matter from 'gray-matter';
 
-import type { UnknownRecord } from '../../utils/unknown-record.js';
+import { isPlainRecord } from '@shared/utils/record.js';
+
+import type { UnknownRecord } from '../../../shared/models/core/common.js';
 import type { Request, Response } from 'express';
 
 const router = express.Router();
 
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   if (typeof error === 'string') return error;
-  if (isRecord(error) && typeof error.message === 'string') return error.message;
+  if (isPlainRecord(error) && typeof error.message === 'string') return error.message;
   try {
     return JSON.stringify(error);
   } catch {
@@ -26,7 +24,7 @@ function getErrorMessage(error: unknown): string {
 }
 
 function getErrorCode(error: unknown): string | undefined {
-  if (!isRecord(error)) return undefined;
+  if (!isPlainRecord(error)) return undefined;
   const code = error.code;
   return typeof code === 'string' ? code : undefined;
 }
@@ -75,7 +73,7 @@ export async function scanCommandsDirectory(
         try {
           const content = await fs.readFile(fullPath, 'utf8');
           const { data: rawFrontmatter, content: commandContent } = matter(content);
-          const frontmatter: CommandMetadata = isRecord(rawFrontmatter) ? rawFrontmatter : {};
+          const frontmatter: CommandMetadata = isPlainRecord(rawFrontmatter) ? rawFrontmatter : {};
 
           // Calculate relative path from baseDir for command name
           const relativePath = path.relative(baseDir, fullPath);

@@ -22,8 +22,8 @@ export interface ProviderCapabilities {
 
 export type { PermissionPolicy } from '../domain/session/permission-policy.js';
 
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 import type { PermissionPolicy } from '../domain/session/permission-policy.js';
-import type { UnknownRecord } from '../utils/unknown-record.js';
 
 /**
  * Session status enumeration

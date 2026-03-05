@@ -1,6 +1,7 @@
+import { isRecord } from '../../shared/utils/record.js';
 import { authenticatedFetch } from '../utils/api';
 
-import type { UnknownRecord } from '../types/unknown-record';
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 
 /**
  * Test result interface
@@ -30,10 +31,6 @@ export interface ToolsResult {
  * Handles server connectivity testing and tool/resource discovery
  */
 class McpServerTester {
-  static isRecord(value: unknown): value is UnknownRecord {
-    return typeof value === 'object' && value !== null;
-  }
-
   /**
    * Test MCP server connectivity and functionality
    * @param serverId - Server ID to test
@@ -51,14 +48,14 @@ class McpServerTester {
 
       if (response.ok) {
         const data: unknown = await response.json();
-        if (McpServerTester.isRecord(data) && 'testResult' in data) {
+        if (isRecord(data) && 'testResult' in data) {
           return data.testResult as TestResult;
         }
         return McpServerTester.getDefaultTestResult('Invalid test server response');
       } else {
         const errorBody: unknown = await response.json();
         const message =
-          McpServerTester.isRecord(errorBody) && typeof errorBody.error === 'string'
+          isRecord(errorBody) && typeof errorBody.error === 'string'
             ? errorBody.error
             : 'Failed to test server';
         throw new Error(message);
@@ -86,14 +83,14 @@ class McpServerTester {
 
       if (response.ok) {
         const data: unknown = await response.json();
-        if (McpServerTester.isRecord(data) && 'toolsResult' in data) {
+        if (isRecord(data) && 'toolsResult' in data) {
           return data.toolsResult as ToolsResult;
         }
         return McpServerTester.getDefaultToolsResult();
       } else {
         const errorBody: unknown = await response.json();
         const message =
-          McpServerTester.isRecord(errorBody) && typeof errorBody.error === 'string'
+          isRecord(errorBody) && typeof errorBody.error === 'string'
             ? errorBody.error
             : 'Failed to discover tools';
         throw new Error(message);

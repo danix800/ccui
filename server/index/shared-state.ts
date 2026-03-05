@@ -8,6 +8,7 @@
 import { WebSocket } from 'ws';
 
 import { safeParseWsEvent } from '@shared/models/ws/validators.js';
+import { isPlainRecord } from '@shared/utils/record.js';
 
 import {
   toWsEventFromClaude,
@@ -15,7 +16,6 @@ import {
   toWsEventFromCursor,
 } from '../ws/adapters/index.js';
 
-import type { UnknownRecord } from '../utils/unknown-record.js';
 import type { WsEvent } from '@shared/models/ws/events.js';
 import type { FSWatcher } from 'chokidar';
 import type { Express } from 'express';
@@ -130,10 +130,6 @@ export function generateLoadId(): string {
   return Date.now().toString(36) + Math.random().toString(36).substr(2);
 }
 
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 // Broadcast message to all connected clients
 export function broadcastToClients(message: unknown): void {
   // Handle both string and object messages
@@ -152,7 +148,7 @@ export function broadcastToClients(message: unknown): void {
   const maybeContract = safeParseWsEvent(data);
   if (maybeContract.success) {
     contractEvents = [maybeContract.data];
-  } else if (isRecord(data) && typeof data.type === 'string') {
+  } else if (isPlainRecord(data) && typeof data.type === 'string') {
     const type = data.type;
     if (type.startsWith('claude-')) {
       contractEvents = toWsEventFromClaude(data);

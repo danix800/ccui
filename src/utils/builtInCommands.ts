@@ -3,7 +3,7 @@
  * Processes results from built-in slash commands
  */
 
-import type { UnknownRecord } from '../types/unknown-record';
+import { isRecord } from '@shared/utils/record.js';
 
 /**
  * Chat message interface
@@ -101,9 +101,6 @@ interface RewindData {
 export function handleBuiltInCommand(result: CommandResult, handlers: CommandHandlers): void {
   const { action, data } = result;
   const { setChatMessages, setSessionMessages, onFileOpen, onShowSettings } = handlers;
-
-  const isRecord = (value: unknown): value is UnknownRecord =>
-    typeof value === 'object' && value !== null;
 
   const isStringArray = (value: unknown): value is string[] =>
     Array.isArray(value) && value.every((item) => typeof item === 'string');

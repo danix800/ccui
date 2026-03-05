@@ -3,8 +3,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { getClaudePermissionSuggestion as getMessagePermissionSuggestion } from '../utils/messageUtils';
 import { safeLocalStorage } from '../utils/storageManager';
 
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 import type { PermissionRequest } from '../types/messageHandlers';
-import type { UnknownRecord } from '../types/unknown-record';
 import type { WsCommand } from '@shared/models';
 
 const CLAUDE_SETTINGS_KEY = 'claude-settings';

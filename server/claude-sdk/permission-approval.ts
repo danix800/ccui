@@ -6,6 +6,8 @@ import * as crypto from 'crypto';
 import { promises as fs } from 'fs';
 import * as path from 'path';
 
+import { isPlainRecord } from '@shared/utils/record';
+
 // Type definitions
 export interface WaitForApprovalOptions {
   timeoutMs?: number;
@@ -286,9 +288,6 @@ async function waitForFileBasedApproval(
  * introduced to stay consistent with the UI's "Allow rule" format.
  */
 function matchesToolPermission(entry: string, toolName: string, input: unknown): boolean {
-  const isRecord = (value: unknown): value is { [K in string]: unknown } =>
-    typeof value === 'object' && value !== null && !Array.isArray(value);
-
   if (!entry || !toolName) {
     return false;
   }
@@ -304,7 +303,7 @@ function matchesToolPermission(entry: string, toolName: string, input: unknown):
 
     if (typeof input === 'string') {
       command = input.trim();
-    } else if (isRecord(input) && typeof input.command === 'string') {
+    } else if (isPlainRecord(input) && typeof input.command === 'string') {
       command = input.command.trim();
     }
 

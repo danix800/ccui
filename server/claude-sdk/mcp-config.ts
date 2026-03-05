@@ -6,7 +6,7 @@ import { promises as fs } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import type { UnknownRecord } from '../utils/unknown-record.js';
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 
 // Type definitions
 export interface MCPServerConfig {

@@ -3,11 +3,9 @@
  * Helps protect active chat sessions from interference during WebSocket updates
  */
 
-import type { UnknownRecord } from '../types/unknown-record';
-import type { ProjectViewModel, SessionListItem } from '@shared/models';
+import { isRecord } from '@shared/utils/record';
 
-const isRecord = (value: unknown): value is UnknownRecord =>
-  typeof value === 'object' && value !== null;
+import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 /**
  * Update decision interface

@@ -4,7 +4,7 @@ import { api } from '../../../utils/api';
 
 import { TasksSettingsContext, type TasksSettingsContextType } from './useTasksSettings';
 
-import type { UnknownRecord } from '../../../types/unknown-record';
+import type { UnknownRecord } from '../../../../shared/models/core/common.js';
 import type { ReactNode } from 'react';
 
 interface TasksSettingsContextProps {

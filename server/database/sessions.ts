@@ -1,7 +1,7 @@
 import { db } from './connection.js';
 
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 import type { PermissionPolicy } from '../domain/session/permission-policy.js';
-import type { UnknownRecord } from '../utils/unknown-record.js';
 
 // Session metadata record interface (DB row)
 export interface DbSessionMetadataRow {

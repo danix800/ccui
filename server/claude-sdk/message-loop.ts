@@ -3,6 +3,8 @@
  * Handles both persistent and regular query iteration
  */
 
+import { isPlainRecord } from '../../shared/utils/record.js';
+
 import { transformMessage, extractTokenBudget } from './message-handling.js';
 import { resetQueryTimeout } from './persistent-queries.js';
 import { addSession, updateSessionStatus, scheduleSessionRemoval } from './session-management.js';
@@ -11,7 +13,7 @@ import type { ClaudeOptions, MessageWriter } from './core.js';
 import type { ResultMessage } from './message-handling.js';
 import type { PersistentQueryWrapper } from './persistent-queries.js';
 import type { QueryInstance } from './session-management.js';
-import type { UnknownRecord } from '../utils/unknown-record.js';
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 import type { WebSocket } from 'ws';
 
 // Combined writer type that accepts both WebSocket and MessageWriter
@@ -84,16 +86,12 @@ type SDKMessage = {
   type?: string;
 } & UnknownRecord;
 
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function isResultMessage(value: unknown): value is ResultMessage {
-  if (!isRecord(value)) return false;
+  if (!isPlainRecord(value)) return false;
   if (typeof value.type !== 'string') return false;
   const modelUsage = (value as { modelUsage?: unknown }).modelUsage;
   if (modelUsage === undefined) return true;
-  return isRecord(modelUsage);
+  return isPlainRecord(modelUsage);
 }
 
 export interface QueryCompletionParams {

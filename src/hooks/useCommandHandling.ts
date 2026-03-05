@@ -5,8 +5,8 @@ import { authenticatedFetch } from '../utils/api';
 import { handleBuiltInCommand } from '../utils/builtInCommands';
 import { safeLocalStorage } from '../utils/storageManager';
 
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 import type { UiMessage } from '../types/ui-message';
-import type { UnknownRecord } from '../types/unknown-record';
 import type { CommandResult as BuiltInCommandResult } from '../utils/builtInCommands';
 import type { TokenBudget } from '@/features/chat/types';
 import type { ProjectViewModel } from '@shared/models';

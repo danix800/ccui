@@ -20,7 +20,7 @@ import { getCursorSessions } from './cursor-sessions.js';
 import type { ClaudeProviderSessionMeta } from './claude-sessions.js';
 import type { CodexProviderSessionMeta } from './codex-sessions.js';
 import type { CursorProviderSessionMeta } from './cursor-sessions.js';
-import type { UnknownRecord } from '../utils/unknown-record.js';
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 
 // ======================= Interfaces ========================
 

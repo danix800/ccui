@@ -1,9 +1,6 @@
-import type { UnknownRecord } from '../../utils/unknown-record.js';
-import type { Response } from 'express';
+import { isPlainRecord } from '../../../shared/utils/record.js';
 
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+import type { Response } from 'express';
 
 // Types for message data
 interface MessageData {
@@ -86,7 +83,7 @@ export class ResponseCollector {
 
   send(data: unknown): void {
     const message: string | MessageData =
-      typeof data === 'string' ? data : isRecord(data) ? (data as MessageData) : String(data);
+      typeof data === 'string' ? data : isPlainRecord(data) ? (data as MessageData) : String(data);
 
     // Store ALL messages for now - we'll filter when returning
     this.messages.push(message);
@@ -141,7 +138,7 @@ export class ResponseCollector {
           // Only include claude-response messages with assistant type
           if (
             parsed.type === 'claude-response' &&
-            isRecord(parsed.data) &&
+            isPlainRecord(parsed.data) &&
             parsed.data.type === 'assistant'
           ) {
             assistantMessages.push(parsed.data);
@@ -177,10 +174,10 @@ export class ResponseCollector {
       }
 
       // Extract usage from claude-response messages
-      if (data && data.type === 'claude-response' && isRecord(data.data)) {
+      if (data && data.type === 'claude-response' && isPlainRecord(data.data)) {
         const msgData = data.data;
         const message = msgData.message;
-        if (isRecord(message) && isRecord(message.usage)) {
+        if (isPlainRecord(message) && isPlainRecord(message.usage)) {
           const usage = message.usage;
           totalInput += typeof usage.input_tokens === 'number' ? usage.input_tokens : 0;
           totalOutput += typeof usage.output_tokens === 'number' ? usage.output_tokens : 0;

@@ -4,18 +4,14 @@ import path from 'path';
 
 import { Octokit } from '@octokit/rest';
 
+import { isPlainRecord } from '../../../shared/utils/record.js';
+
 import { normalizeGitHubUrl, parseGitHubUrl } from './shared.js';
-
-import type { UnknownRecord } from '../../utils/unknown-record.js';
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   if (typeof error === 'string') return error;
-  if (isRecord(error) && typeof error.message === 'string') return error.message;
+  if (isPlainRecord(error) && typeof error.message === 'string') return error.message;
   try {
     return JSON.stringify(error);
   } catch {
@@ -24,7 +20,7 @@ function getErrorMessage(error: unknown): string {
 }
 
 function getErrorStatus(error: unknown): number | undefined {
-  if (!isRecord(error)) return undefined;
+  if (!isPlainRecord(error)) return undefined;
   const status = error.status;
   return typeof status === 'number' ? status : undefined;
 }

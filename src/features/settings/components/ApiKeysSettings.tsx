@@ -1,13 +1,14 @@
 import { Key, Copy, Check, Github } from 'lucide-react';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+
+import { isRecord } from '@shared/utils/record';
 
 import { Button } from '../../../components/ui/button';
 import { authenticatedFetch } from '../../../utils/api';
 
 import { KeyManagementSection } from './KeyManagementSection';
 
-import type { UnknownRecord } from '../../../types/unknown-record';
 import type { APIKeyViewModel, UserCredentialViewModel } from '@shared/models/core/settings';
 
 type CreateApiKeyResult = {
@@ -40,9 +41,6 @@ type KeyConfig = {
   onKeyCreated?: (result: unknown) => void;
   form: unknown;
 };
-
-const isRecord = (value: unknown): value is UnknownRecord =>
-  typeof value === 'object' && value !== null;
 
 const extractCreateApiKeyResult = (result: unknown): CreateApiKeyResult | null => {
   if (!isRecord(result)) return null;

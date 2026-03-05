@@ -4,6 +4,8 @@ import path from 'path';
 import express from 'express';
 import { WebSocket } from 'ws';
 
+import { isPlainRecord } from '@shared/utils/record.js';
+
 import {
   queryClaudeSDK,
   abortClaudeSDKSession,
@@ -13,13 +15,9 @@ import {
 } from '../../claude-sdk.js';
 import { sessionMetadataDb } from '../../database/db.js';
 
-import type { UnknownRecord } from '../../utils/unknown-record.js';
+import type { UnknownRecord } from '../../../shared/models/core/common.js';
 import type { Request, Response, Router } from 'express';
 import type { WebSocketServer } from 'ws';
-
-function isUnknownRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 interface SessionsDependencies {
   ptySessionsMap: Map<string, unknown>;
@@ -75,7 +73,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
   }> {
     const sessions = [];
     for (const [key, session] of ptySessionsMap) {
-      const sessionRecord: UnknownRecord = isUnknownRecord(session) ? session : {};
+      const sessionRecord: UnknownRecord = isPlainRecord(session) ? session : {};
       sessions.push({
         key,
         projectPath: sessionRecord.projectPath,
@@ -219,12 +217,12 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
 
         const minimalWriter = {
           send: (data: unknown): void => {
-            const type = isUnknownRecord(data) ? data.type : undefined;
+            const type = isPlainRecord(data) ? data.type : undefined;
 
             // Capture session ID from session-created event
             if (
               (type === 'session-created' || type === 'session.created') &&
-              isUnknownRecord(data) &&
+              isPlainRecord(data) &&
               typeof data.sessionId === 'string'
             ) {
               console.log('[MCP Internal] Session created:', data.sessionId);
@@ -239,7 +237,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
             // Log errors
             if (
               (type === 'claude-error' || type === 'error') &&
-              isUnknownRecord(data) &&
+              isPlainRecord(data) &&
               typeof data.error === 'string'
             ) {
               console.error('[MCP Internal] Error from query:', data.error);
@@ -250,7 +248,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
               }
             }
             // Track when we get responses
-            if (type === 'claude-response' && isUnknownRecord(data)) {
+            if (type === 'claude-response' && isPlainRecord(data)) {
               // Also try to get sessionId from response
               if (typeof data.sessionId === 'string' && !capturedSessionId) {
                 capturedSessionId = data.sessionId;

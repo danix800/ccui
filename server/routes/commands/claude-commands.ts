@@ -9,7 +9,7 @@ import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS } from '../../../shared/mode
 
 import { scanCommandsDirectory } from './file-commands.js';
 
-import type { UnknownRecord } from '../../utils/unknown-record.js';
+import type { UnknownRecord } from '../../../shared/models/core/common.js';
 import type { Request, Response } from 'express';
 
 const __filename = fileURLToPath(import.meta.url);

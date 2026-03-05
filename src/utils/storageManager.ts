@@ -37,7 +37,9 @@ export interface StorageConfig {
   CLEANUP_PRIORITY: Record<string, number>;
 }
 
-import type { UnknownRecord } from '../types/unknown-record';
+import { isRecord } from '@shared/utils/record.js';
+
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 
 // Storage keys configuration
 const STORAGE_CONFIG: StorageConfig = {
@@ -292,8 +294,6 @@ export const storageManager = {
       localStorage.setItem(key, serialized);
       return true;
     } catch (error) {
-      const isRecord = (value: unknown): value is UnknownRecord =>
-        typeof value === 'object' && value !== null;
       const name = isRecord(error) && typeof error.name === 'string' ? error.name : null;
 
       if (name === 'QuotaExceededError') {
@@ -326,8 +326,6 @@ export const storageManager = {
       localStorage.setItem(key, value);
       return true;
     } catch (error) {
-      const isRecord = (value: unknown): value is UnknownRecord =>
-        typeof value === 'object' && value !== null;
       const name = isRecord(error) && typeof error.name === 'string' ? error.name : null;
       if (name === 'QuotaExceededError') {
         performCleanup(500000);

@@ -3,7 +3,7 @@ import { orchestrationTasksDb } from '../database/orchestration.js';
 import { BaseRepository } from './base.js';
 
 import type { QueryOptions } from './base.js';
-import type { UnknownRecord } from '../utils/unknown-record.js';
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 
 // Orchestration task-related types
 export type TaskStatus = 'pending' | 'in_progress' | 'completed' | 'failed' | 'cancelled';

@@ -11,7 +11,7 @@ import { parseJsonOrNull } from '../utils/jsonUtils';
 
 import { safeLocalStorage } from './storageManager';
 
-import type { UnknownRecord } from '../types/unknown-record';
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 
 export const CLAUDE_SETTINGS_KEY = 'claude-settings';
 

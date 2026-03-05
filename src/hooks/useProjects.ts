@@ -10,13 +10,14 @@ import {
   type SessionListItem,
 } from '@shared/models';
 
+import { isPlainRecord } from '../../shared/utils/record.js';
 import { api, authenticatedFetch } from '../utils/api';
 import { createProjectFilter } from '../utils/projectFilter';
 import { isUpdateAdditive, hasActiveSession } from '../utils/projectUpdateStrategy';
 
 import { useLoadingProgress } from './useAppUtilities';
 
-import type { UnknownRecord } from '../types/unknown-record';
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 import type { Dispatch, SetStateAction } from 'react';
 
 // Legacy type aliases for components that haven't been migrated yet
@@ -40,10 +41,6 @@ interface PanelData {
 }
 
 type TFunction = (key: string, fallback?: string) => string;
-
-function isUnknownRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /**
  * Custom hook for managing projects state and operations
@@ -446,7 +443,7 @@ export const useProjectCreation = () => {
       const raw: unknown = await response.json();
 
       if (!response.ok) {
-        const maybe: UnknownRecord = isUnknownRecord(raw) ? raw : {};
+        const maybe: UnknownRecord = isPlainRecord(raw) ? raw : {};
         throw new Error(
           (typeof maybe.details === 'string' ? maybe.details : undefined) ||
             (typeof maybe.error === 'string' ? maybe.error : undefined) ||

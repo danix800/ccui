@@ -10,19 +10,15 @@ import path from 'path';
 
 import fetch from 'node-fetch';
 
+import { isRecord } from '../../shared/utils/record.js';
 import { authenticateToken } from '../middleware/auth.js';
 
-import type { UnknownRecord } from '../utils/unknown-record.js';
 import type { Request, Response, Express } from 'express';
 import type { FileFilterCallback as MulterFileFilterCallback } from 'multer';
 
 type OpenAIConstructor = new (opts: { apiKey: string }) => {
   chat: { completions: { create: (args: unknown) => Promise<unknown> } };
 };
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null;
-}
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;

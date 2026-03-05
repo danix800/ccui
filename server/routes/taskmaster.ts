@@ -20,8 +20,8 @@ import prdRoutes from './taskmaster/prd-routes.js';
 import templateRoutes from './taskmaster/template-routes.js';
 
 import type { TaskMasterDetection } from './taskmaster/detection.js';
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 import type { DiscoveredProject } from '../projects/index.js';
-import type { UnknownRecord } from '../utils/unknown-record.js';
 import type { Request, Response, NextFunction } from 'express';
 
 const router = express.Router();

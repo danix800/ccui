@@ -3,7 +3,7 @@ import { messageIndexDb, type IndexStatus } from '../database/sessions.js';
 import { BaseRepository } from './base.js';
 
 import type { QueryOptions } from './base.js';
-import type { UnknownRecord } from '../utils/unknown-record.js';
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 
 // Message-related types
 export interface MessageIndexEntry {

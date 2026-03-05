@@ -10,7 +10,7 @@ import ImportModeSelector from './ImportModeSelector';
 import ScopeSelector from './ScopeSelector';
 import TransportSpecificConfig from './TransportSpecificConfig';
 
-import type { UnknownRecord } from '../../../types/unknown-record';
+import type { UnknownRecord } from '../../../../shared/models/core/common.js';
 import type { MCPServerSettings, ProjectViewModel } from '@shared/models';
 
 type McpServerConfig = {

@@ -7,6 +7,7 @@
 
 import { safeParseWsCommand } from '@shared/models/ws/commands.js';
 
+import { isRecord } from '../../shared/utils/record.js';
 import {
   queryClaudeSDK,
   abortClaudeSDKSession,
@@ -31,13 +32,9 @@ import appSessionService from '../services/app-session-service.js';
 import { getConnectedClients } from './shared-state.js';
 import { WebSocketWriter } from './ws-connection-manager.js';
 
-import type { UnknownRecord } from '../utils/unknown-record.js';
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 import type { WsCommand } from '@shared/models/ws/commands.js';
 import type { WebSocket } from 'ws';
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null;
-}
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;

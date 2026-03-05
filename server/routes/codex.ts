@@ -5,19 +5,16 @@ import path from 'path';
 import TOML from '@iarna/toml';
 import express from 'express';
 
+import { isRecord } from '../../shared/utils/record.js';
 import { getCodexSessions, getCodexSessionMessages, deleteCodexSession } from '../projects.js';
 import { CodexOutputParser } from '../services/codexOutputParser.js';
 import { CodexCLIWrapper } from '../utils/codexCLIWrapper.js';
 
-import type { UnknownRecord } from '../utils/unknown-record.js';
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 import type { CodexProviderSessionMetaDto } from '@shared/models/api/provider-sessions.js';
 import type { Request, Response } from 'express';
 
 const router = express.Router();
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null;
-}
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;

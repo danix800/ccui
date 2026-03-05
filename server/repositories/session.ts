@@ -1,3 +1,5 @@
+import { isPlainRecord } from '@shared/utils/record.js';
+
 import { sessionMetadataDb } from '../database/sessions.js';
 
 import { BaseRepository } from './base.js';
@@ -5,20 +7,15 @@ import { BaseRepository } from './base.js';
 import type { QueryOptions } from './base.js';
 import type { DbSessionMetadataWithPolicy } from '../database/sessions.js';
 import type { PermissionPolicy } from '../domain/session/permission-policy.js';
-import type { UnknownRecord } from '../utils/unknown-record.js';
 
 type SessionMetadata = DbSessionMetadataWithPolicy;
-
-function isUnknownRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function normalizePermissionPolicy(policy: unknown): PermissionPolicy | null | undefined {
   if (policy === null || policy === undefined) {
     return policy;
   }
 
-  if (!isUnknownRecord(policy)) {
+  if (!isPlainRecord(policy)) {
     return null;
   }
 

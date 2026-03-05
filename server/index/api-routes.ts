@@ -12,6 +12,7 @@ import { fileURLToPath } from 'url';
 import mime from 'mime-types';
 
 // Route imports
+import { isRecord } from '../../shared/utils/record.js';
 import { getActiveClaudeSDKSessions, acknowledgeSessionCompletion } from '../claude-sdk.js';
 import { messageIndexDb } from '../database/sessions.js';
 import { validateApiKey, authenticateToken } from '../middleware/auth.js';
@@ -54,7 +55,7 @@ import { getFileTree } from './file-tree.js';
 import { broadcastProgress } from './projects-watcher.js';
 import { getPtySessionsMap, getWss, generateLoadId, setCurrentLoadId } from './shared-state.js';
 
-import type { UnknownRecord } from '../utils/unknown-record.js';
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 import type { Application, Request, Response } from 'express';
 import type { Readable } from 'stream';
 import type { Server as WebSocketServer } from 'ws';
@@ -117,10 +118,6 @@ interface ProjectRequest extends Request {
 interface BrowseFilesystemResponse {
   path: string;
   suggestions: DirectorySuggestion[];
-}
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null;
 }
 
 function getErrorMessage(error: unknown): string {

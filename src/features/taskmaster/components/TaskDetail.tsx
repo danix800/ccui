@@ -8,7 +8,7 @@ import { api } from '../../../utils/api';
 import { cn } from '../../../utils/twUtils';
 import { useTaskMaster } from '../contexts/useTaskMaster';
 
-import type { UnknownRecord } from '../../../types/unknown-record';
+import type { UnknownRecord } from '../../../../shared/models/core/common.js';
 import type { TaskMasterTask, TaskMasterTaskStatus } from '../types';
 
 type EditedTask = {

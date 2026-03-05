@@ -10,6 +10,8 @@ import os from 'os';
 import pty from 'node-pty';
 import { WebSocket } from 'ws';
 
+import { isRecord } from '../../shared/utils/record.js';
+
 import { SESSION_STATUS } from './config.js';
 import { getPtySessionsMap, getPtySessionTimeout } from './shared-state.js';
 import {
@@ -21,17 +23,12 @@ import {
 } from './ws-shell-utils.js';
 
 import type { PtySessionInfo } from './shared-state.js';
-import type { UnknownRecord } from '../utils/unknown-record.js';
 import type { IPty } from 'node-pty';
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   if (typeof error === 'string') return error;
   return 'Unknown error';
-}
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === 'object' && value !== null;
 }
 
 function isShellSession(value: unknown): value is ShellSession {

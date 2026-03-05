@@ -1,6 +1,7 @@
 import React, { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isRecord } from '../../../../shared/utils/record.js';
 import ClaudeLogo from '../../../components/ClaudeLogo';
 import CodexLogo from '../../../components/CodexLogo';
 import CursorLogo from '../../../components/CursorLogo';
@@ -26,11 +27,7 @@ import {
 import UserMessage from './UserMessage';
 
 import type { PreviewImageArg } from './UserMessage';
-import type { UnknownRecord } from '../../../types/unknown-record';
-
-function isUnknownRecord(value: unknown): value is UnknownRecord {
-  return Boolean(value) && typeof value === 'object';
-}
+import type { UnknownRecord } from '../../../../shared/models/core/common.js';
 
 type BashToolInput = {
   command: string;
@@ -38,7 +35,7 @@ type BashToolInput = {
 };
 
 function getBashToolInput(value: unknown): BashToolInput | null {
-  if (!isUnknownRecord(value) || typeof value.command !== 'string') return null;
+  if (!isRecord(value) || typeof value.command !== 'string') return null;
   return {
     command: value.command,
     description: typeof value.description === 'string' ? value.description : undefined,
@@ -137,9 +134,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
     const { t } = useTranslation('chat');
 
     // Hooks must be called unconditionally - before any early returns
-    const messageForPermissions: UseMessagePermissionsArgs[0] = isUnknownRecord(message)
-      ? message
-      : {};
+    const messageForPermissions: UseMessagePermissionsArgs[0] = isRecord(message) ? message : {};
     const { permissionSuggestion, permissionGrantState, handlePermissionGrant } =
       useMessagePermissions(messageForPermissions, provider ?? '');
     const { messageRef } = useToolAutoExpansion(
@@ -324,13 +319,13 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
     ): JSX.Element | null => {
       if (!toolResult) return null;
 
-      const toolResultRecord = isUnknownRecord(toolResult) ? toolResult : null;
+      const toolResultRecord = isRecord(toolResult) ? toolResult : null;
       const isError = toolResultRecord?.isError === true;
       const content =
         toolResultRecord && typeof toolResultRecord.content === 'string'
           ? toolResultRecord.content
           : String(toolResultRecord?.content ?? '');
-      const permSuggestionRecord = isUnknownRecord(permSuggestion) ? permSuggestion : null;
+      const permSuggestionRecord = isRecord(permSuggestion) ? permSuggestion : null;
 
       return (
         <div
@@ -739,7 +734,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
       const searchToolMessage: React.ComponentProps<typeof SearchTool>['message'] = {
         toolName: typeof message.toolName === 'string' ? message.toolName : undefined,
         toolInput: typeof message.toolInput === 'string' ? message.toolInput : undefined,
-        toolResult: isUnknownRecord(message.toolResult)
+        toolResult: isRecord(message.toolResult)
           ? {
               isError: message.toolResult.isError === true,
               content:

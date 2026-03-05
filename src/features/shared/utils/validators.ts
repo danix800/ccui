@@ -2,10 +2,9 @@
  * Common validation utilities used across features
  */
 
-import type { UnknownRecord } from '../../../types/unknown-record';
+import { isRecord } from '@shared/utils/record.js';
 
-const isRecord = (value: unknown): value is UnknownRecord =>
-  value !== null && typeof value === 'object';
+import type { UnknownRecord } from '../../../../shared/models/core/common.js';
 
 /**
  * Validation result interface

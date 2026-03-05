@@ -12,7 +12,7 @@ import CodexProvider from './codex/index.js';
 import CursorProvider from './cursor/index.js';
 
 import type { BaseProvider, ProviderCapabilities } from './base-provider.js';
-import type { UnknownRecord } from '../utils/unknown-record.js';
+import type { UnknownRecord } from '../../shared/models/core/common.js';
 
 /**
  * Provider constructor interface
