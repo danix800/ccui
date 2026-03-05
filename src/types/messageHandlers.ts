@@ -105,6 +105,7 @@ export interface MessageHandlerDeps {
   onNavigateToSession?: (sessionId: string) => void;
   onReplaceTemporarySession?: (tempSessionId: string, realSessionId: string) => void;
   onProjectsUpdated?: (data: ProjectsUpdatedPayload) => void;
+  // Legacy UI view-model derived from `WsEvent` (`type: 'system.progress'`) in the contract handler.
   setLoadingProgress?: (progress: LoadingProgress | null) => void;
   setExternalMessageUpdate?: (updater: (prev: number) => number) => void;
   updateProjectsFromWebSocket?: (

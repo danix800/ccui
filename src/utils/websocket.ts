@@ -1,9 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 
-import { safeParseWsEvent } from '@shared/models';
-
-// Types
-import type { WsCommand, WsEvent } from '@shared/models';
+import { safeParseWsEvent, type WsCommand, type WsEvent } from '@shared/models';
 
 export type InboundWsEventWithMeta = WsEvent & { _receivedAt: number };
 
@@ -15,6 +12,7 @@ export interface ExtendedWebSocket extends WebSocket {
 export interface UseWebSocketReturn {
   ws: WebSocket | null;
   sendMessage: (message: WsCommand) => void;
+  // Inbound app-level WebSocket events (validated via `safeParseWsEvent`).
   messages: InboundWsEventWithMeta[];
   isConnected: boolean;
 }

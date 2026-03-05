@@ -577,6 +577,8 @@ function handleSystemProgress(
   const loadingProgress = {
     type: 'loading_progress' as const, // Keep legacy type for compatibility
     loadId: event.loadId || '',
+    progress: event.progress,
+    step: event.step,
     current: event.current || 0,
     total: event.total || 100,
     phase: event.phase || 'loading',

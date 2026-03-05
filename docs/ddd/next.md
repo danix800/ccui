@@ -64,15 +64,15 @@ npm run check
 
 来源：`docs/ddd/REFACTOR-AUDIT-2026-03-05.md` 的“可执行修复清单”。
 
-1. `src/utils/websocket.ts`
+1. ✅ `src/utils/websocket.ts`（已完成，待统一提交）
    - 目标：继续收敛 WS inbound 类型命名与 import 一致性（避免与 terminal WS / outbound 概念混淆）。
    - 验证：`npx prettier --write src/utils/websocket.ts && npm run check`
 
-2. `src/types/messageHandlers.ts`
+2. ✅ `src/types/messageHandlers.ts`（已完成，待统一提交）
    - 目标：让 `LoadingProgress` 的结构与 `WsSystemProgressEventSchema` 语义对齐，legacy 适配集中在单点（例如 contract handler）。
    - 验证：`npx prettier --write src/types/messageHandlers.ts && npm run check`
 
-3. `src/types/components.d.ts`
+3. ✅ `src/types/components.d.ts`（已完成，待统一提交）
    - 目标：持续守住职责边界：只包含组件 props/组件相关类型；避免新增 `@shared/models` 的薄别名与再导出（防止第二入口回潮）。
    - 验证：`npx prettier --write src/types/components.d.ts && npm run check`
 

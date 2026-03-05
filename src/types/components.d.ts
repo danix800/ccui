@@ -18,9 +18,8 @@
 // SHARED VIEW-MODEL TYPES (IMPORT ONLY)
 // ============================================================================
 
-import type { UnknownRecord } from './unknown-record';
 import type { TFunction } from '../utils/sidebarUtils';
-import type { ProjectViewModel, SessionListItem } from '@shared/models';
+import type { ProjectViewModel, SessionListItem, UnknownRecord } from '@shared/models';
 
 /**
  * ============================================================================

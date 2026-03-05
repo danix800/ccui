@@ -7,7 +7,12 @@ export interface LoadingProgress {
   loadId?: string;
   message?: string;
   phase?: string;
+  step?: string;
+  progress?: number;
   current: number;
   total: number;
+  /**
+   * @deprecated Use `step` instead.
+   */
   currentProject?: string;
 }
