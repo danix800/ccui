@@ -6,6 +6,7 @@
  */
 
 import type { LoadingProgress } from './loading-progress';
+import type { AppChatMessage } from './ui-message';
 import type { RawMessage } from '../utils/messageConverter';
 import type { InboundWsEventWithMeta } from '../utils/websocket';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
@@ -13,28 +14,6 @@ import type { ProjectViewModel, SessionListItem } from '@shared/models';
 export interface ProjectsUpdatedPayload {
   projects?: ProjectViewModel[];
   changedFile?: string;
-}
-
-// ============================================================================
-// Chat Message Types
-// ============================================================================
-
-/**
- * Chat message structure used in the UI
- */
-export interface ChatMessage {
-  type: 'user' | 'assistant' | 'error' | 'system';
-  content: string;
-  timestamp: Date;
-  clientMessageId?: string;
-  isToolUse?: boolean;
-  isThinking?: boolean;
-  isStreaming?: boolean;
-  toolName?: string;
-  toolInput?: string;
-  toolResult?: string | null;
-  toolId?: string;
-  exitCode?: number;
 }
 
 /**
@@ -67,7 +46,7 @@ export interface PermissionRequest {
  */
 export interface MessageHandlerDeps {
   // State setters
-  setChatMessages: (updater: (prev: ChatMessage[]) => ChatMessage[]) => void;
+  setChatMessages: (updater: (prev: AppChatMessage[]) => AppChatMessage[]) => void;
   setIsLoading: (loading: boolean) => void;
   setCanAbortSession: (canAbort: boolean) => void;
   setClaudeStatus: (status: string | null) => void;
@@ -86,7 +65,7 @@ export interface MessageHandlerDeps {
   activeViewSessionId: string | null;
   isLoading: boolean;
   autoReloadOnExternal: boolean;
-  chatMessages: ChatMessage[];
+  chatMessages: AppChatMessage[];
   selectedProject: ProjectViewModel | null;
   provider: 'claude' | 'cursor' | 'codex';
   activeSessions?: Set<string>;

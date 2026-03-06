@@ -5,14 +5,12 @@
 
 import { isRecord } from '@shared/utils/record.js';
 
+import type { UiMessage } from '../types/ui-message';
+
 /**
  * Chat message interface
  */
-export interface ChatMessage {
-  role: 'user' | 'assistant' | 'system';
-  content: string;
-  timestamp: number;
-}
+export type ChatMessage = Pick<UiMessage, 'role' | 'content'> & { timestamp: number };
 
 /**
  * Command result interface

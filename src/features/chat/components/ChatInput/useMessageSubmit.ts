@@ -3,19 +3,12 @@ import { useCallback } from 'react';
 import { authenticatedFetch } from '../../../../utils/api';
 
 import type { AttachedImageItem } from '../../../../hooks/useImageOperations';
+import type { AppChatMessage } from '../../../../types/ui-message';
 import type { ProjectViewModel, SessionListItem, WsCommand } from '@shared/models';
 
 interface ThinkingMode {
   id: string;
   prefix?: string;
-}
-
-interface ChatMessage {
-  type: 'user' | 'error';
-  content: string;
-  images?: Array<{ url: string; filename: string }>;
-  timestamp: Date;
-  clientMessageId?: string;
 }
 
 interface ToolsSettings {
@@ -45,7 +38,7 @@ interface UseMessageSubmitParams {
   provider: 'cursor' | 'codex' | 'claude';
   thinkingModes: ThinkingMode[];
   thinkingMode: string;
-  setChatMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
+  setChatMessages: React.Dispatch<React.SetStateAction<AppChatMessage[]>>;
   scrollToBottom: () => void;
   onSessionActive?: (
     sessionId: string,
@@ -161,7 +154,7 @@ export function useMessageSubmit({
         }
       }
 
-      const userMessage: ChatMessage = {
+      const userMessage: AppChatMessage = {
         type: 'user',
         content: input,
         images: uploadedImages,

@@ -1,9 +1,12 @@
 import type { UnknownRecord } from '../../shared/models/core/common.js';
+import type { ChatMessage as SharedChatMessage } from '@shared/models';
+
+type SharedUiRole = Extract<SharedChatMessage['role'], 'user' | 'assistant' | 'system'>;
 
 // UI-specific Message type (different from domain `Message` in `@shared/models/core/*`).
 export interface UiMessage {
   id?: string;
-  role: 'user' | 'assistant' | 'system';
+  role: SharedUiRole;
   content: string;
   timestamp?: string;
   sessionId?: string;
@@ -12,4 +15,23 @@ export interface UiMessage {
   type?: string;
   isToolUse?: boolean;
   extra?: UnknownRecord;
+}
+
+export type AppChatMessageType = SharedUiRole | 'error';
+
+export interface AppChatMessage {
+  id?: string;
+  type: AppChatMessageType;
+  content: string;
+  timestamp: Date;
+  clientMessageId?: string;
+  isToolUse?: boolean;
+  isThinking?: boolean;
+  isStreaming?: boolean;
+  toolName?: string;
+  toolInput?: string;
+  toolResult?: string | null;
+  toolId?: string;
+  exitCode?: number;
+  images?: Array<{ url: string; filename: string }>;
 }

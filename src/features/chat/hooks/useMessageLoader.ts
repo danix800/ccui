@@ -114,14 +114,14 @@ export function useMessageLoader(
           const newOffset = loadMore ? currentOffset + data.messages.length : data.messages.length;
           messagesOffsetRef.current = newOffset;
           setMessagesOffset(newOffset);
-          return data.messages as never;
+          return data.messages;
         } else {
           // Backward compatibility for non-paginated response
           const messages = data.messages;
           setHasMoreMessages(false);
           setTotalMessages(messages.length);
           messagesOffsetRef.current = 0;
-          return messages as never;
+          return messages;
         }
       } catch (error) {
         console.error('Error loading session messages:', error);
@@ -169,7 +169,7 @@ export function useMessageLoader(
 
         // Use the extracted converter
         const converted = convertCursorMessages(projectPath, blobs);
-        return converted as never;
+        return converted as unknown as RawMessage[];
       } catch (e) {
         console.error('Error loading Cursor session messages:', e);
         return [];

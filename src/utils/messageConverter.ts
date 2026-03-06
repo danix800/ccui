@@ -11,7 +11,7 @@
 
 import { decodeHtmlEntities } from './htmlUtils';
 
-import type { MessageRole, ContentBlock } from '@shared/models';
+import type { MessageRole, SessionMessageDto } from '@shared/models';
 
 function unescapeWithMathProtection(text: string): string {
   if (!text || typeof text !== 'string') return text;
@@ -42,20 +42,13 @@ function unescapeWithMathProtection(text: string): string {
 }
 
 // Types for message conversion
-export interface RawMessage {
-  timestamp?: string;
-  type?: string;
+export type RawMessage = Omit<SessionMessageDto, 'message'> & {
   message?: {
     role: MessageRole | string;
-    content: string | ContentBlock[];
+    content: string | NonNullable<SessionMessageDto['message']>['content'];
   };
-  toolName?: string;
-  toolInput?: unknown;
-  toolCallId?: string;
-  output?: string;
-  toolUseResult?: unknown;
   _extractedBase64Images?: Base64Image[];
-}
+};
 
 export interface Base64Image {
   type: 'base64';

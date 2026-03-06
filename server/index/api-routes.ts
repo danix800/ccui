@@ -12,6 +12,8 @@ import { fileURLToPath } from 'url';
 import mime from 'mime-types';
 
 // Route imports
+import { SessionMessageDtoSchema, SessionMessagesResponseDtoSchema } from '@shared/models';
+
 import { isRecord } from '../../shared/utils/record.js';
 import { getActiveClaudeSDKSessions, acknowledgeSessionCompletion } from '../claude-sdk.js';
 import { messageIndexDb } from '../database/sessions.js';
@@ -56,6 +58,7 @@ import { broadcastProgress } from './projects-watcher.js';
 import { getPtySessionsMap, getWss, generateLoadId, setCurrentLoadId } from './shared-state.js';
 
 import type { UnknownRecord } from '../../shared/models/core/common.js';
+import type { SessionMessageDto, SessionMessagesResponseDto } from '@shared/models';
 import type { Application, Request, Response } from 'express';
 import type { Readable } from 'stream';
 import type { Server as WebSocketServer } from 'ws';
@@ -211,10 +214,11 @@ function mergeAppAndProviderMessages(
 }
 
 interface SessionMessagesResponse {
-  messages: unknown[];
+  messages: SessionMessageDto[];
+  hasMore?: boolean;
   total?: number;
-  limit?: number;
-  offset?: number;
+  limit?: number | null;
+  offset?: number | null;
 }
 
 function toIsoStringOrUndefined(value: unknown): string | undefined {
@@ -284,6 +288,40 @@ function toSessionMessageDto(raw: unknown): {
     output: typeof obj.output === 'string' ? obj.output : undefined,
     toolUseResult: obj.toolUseResult,
   };
+}
+
+function toValidatedSessionMessageDto(raw: unknown): SessionMessageDto {
+  const candidate = toSessionMessageDto(raw);
+  const parsed = SessionMessageDtoSchema.safeParse(candidate);
+  if (!parsed.success) {
+    console.warn('[API] Invalid session message DTO candidate', {
+      issues: parsed.error.issues.slice(0, 5),
+      candidateType: typeof raw,
+      messageType: candidate.type,
+    });
+    return {};
+  }
+  return parsed.data;
+}
+
+function sendSessionMessagesResponse(res: Response, payload: SessionMessagesResponse): void {
+  const candidate: SessionMessagesResponseDto = {
+    messages: payload.messages,
+    ...(typeof payload.hasMore === 'boolean' ? { hasMore: payload.hasMore } : {}),
+    ...(typeof payload.total === 'number' ? { total: payload.total } : {}),
+    ...(typeof payload.offset === 'number' ? { offset: payload.offset } : {}),
+    ...(typeof payload.limit === 'number' ? { limit: payload.limit } : {}),
+  };
+  const parsed = SessionMessagesResponseDtoSchema.safeParse(candidate);
+  if (!parsed.success) {
+    console.error('[API] Invalid session messages response DTO', {
+      issues: parsed.error.issues.slice(0, 5),
+      messageCount: payload.messages.length,
+    });
+    res.json({ messages: [] } as SessionMessagesResponseDto);
+    return;
+  }
+  res.json(parsed.data);
 }
 
 // InternalApiRouterOptions - kept for documentation/reference but unused
@@ -539,16 +577,16 @@ export function mountRoutes(app: Application, _PORT: number): void {
             timestamp: msg.created_at,
             session_id: sessionId,
           }));
-          const appDtoMessages = appMessages.map(toSessionMessageDto);
+          const appDtoMessages = appMessages.map(toValidatedSessionMessageDto);
 
           if (!providerSessionId) {
-            res.json({
+            sendSessionMessagesResponse(res, {
               messages: appDtoMessages,
               total: appMessageResult.total,
               hasMore: appMessageResult.hasMore,
               offset: appMessageResult.offset,
               limit: appMessageResult.limit,
-            } as SessionMessagesResponse);
+            });
             return;
           }
 
@@ -568,15 +606,15 @@ export function mountRoutes(app: Application, _PORT: number): void {
             : [];
 
           const mergedMessages = mergeAppAndProviderMessages(appMessages, providerMessages);
-          const dtoMessages = mergedMessages.map(toSessionMessageDto);
+          const dtoMessages = mergedMessages.map(toValidatedSessionMessageDto);
 
-          res.json({
+          sendSessionMessagesResponse(res, {
             messages: dtoMessages,
             total: Math.max(providerResult.total || 0, mergedMessages.length),
             hasMore: providerResult.hasMore || false,
             offset: providerResult.offset,
             limit: providerResult.limit,
-          } as SessionMessagesResponse);
+          });
           return;
         }
 
@@ -590,16 +628,18 @@ export function mountRoutes(app: Application, _PORT: number): void {
         // Handle both old and new response formats
         if (Array.isArray(result)) {
           // Backward compatibility: no pagination parameters were provided
-          res.json({ messages: result.map(toSessionMessageDto) } as SessionMessagesResponse);
+          sendSessionMessagesResponse(res, {
+            messages: result.map(toValidatedSessionMessageDto),
+          });
         } else if (isRecord(result)) {
           // New format with pagination info
           const messages = Array.isArray(result.messages) ? result.messages : [];
-          res.json({
+          sendSessionMessagesResponse(res, {
             ...result,
-            messages: messages.map(toSessionMessageDto),
-          } as SessionMessagesResponse);
+            messages: messages.map(toValidatedSessionMessageDto),
+          });
         } else {
-          res.json({ messages: [] } as SessionMessagesResponse);
+          sendSessionMessagesResponse(res, { messages: [] });
         }
       } catch (error: unknown) {
         res.status(500).json({ error: getErrorMessage(error) });

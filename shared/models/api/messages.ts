@@ -6,12 +6,22 @@ import { ContentBlockSchema } from '../core/message.js';
 // SESSION MESSAGES DTOs (API boundaries)
 // ============================================================================
 
-const ToolResultContentPartSchema = z
+export const ToolResultTextPartSchema = z
+  .object({
+    type: z.literal('text'),
+    text: z.string(),
+  })
+  .catchall(z.unknown());
+
+export const ToolResultContentPartSchema = z
   .object({
     type: z.string(),
     text: z.string().optional(),
   })
   .catchall(z.unknown());
+
+export type ToolResultTextPart = z.infer<typeof ToolResultTextPartSchema>;
+export type ToolResultContentPart = z.infer<typeof ToolResultContentPartSchema>;
 
 const ContentBlockDtoSchema = ContentBlockSchema.extend({
   // Anthropic tool_result blocks may return structured content arrays
