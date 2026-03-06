@@ -1,268 +1,342 @@
-# Cline CLI / OpenCode Provider 集成调研（可实施方案）
+# Cline CLI / OpenCode Provider 集成调研（DDD 后复核版）
 
-更新时间：2026-02-12  
-调研范围：本机源码仓库 `~/Sources/cline`、`~/Sources/opencode`，以及当前项目后端 provider/WS 架构。
+更新时间：2026-03-06  
+状态：设计完成，暂不实现  
+调研范围：
 
----
-
-## 0. 背景与结论摘要
-
-当前项目后端在“Provider 抽象层”已具备扩展点（`BaseProvider` + factory），但**真正的实时对话执行链路仍是硬编码分发**（WebSocket/Agent API 侧按 provider 分支调用不同实现）。因此引入新 provider 的工作量主要在：
-
-1. 运行时（spawn/SDK/协议）接入 + WS 事件归一化；
-2. 会话/历史（list/get messages）接入到现有 Sessions/Projects 体系（如需要）；
-3. 权限/工具执行的安全模型对齐（是否支持“人审”）。
-
-### 推荐结论（按性价比）
-
-- **Cline：优先走 ACP（Agent Client Protocol）模式**，因为它天然支持通过协议向 client 发起 permission request 并等待回应；最适合对齐本项目现有的“Allow/Deny 权限弹窗”体验。
-- **OpenCode：优先走 `opencode run --format json` 的 JSONL 事件流**实现运行时，历史用 `opencode session list --format json` + `opencode export <sessionID>`；交互式权限在 OpenCode 的 `run` 命令路径里默认会“自动拒绝 permission.asked”，更适合先做“只读/受限 agent”或走其 ACP 子系统（需要进一步评估其 ACP 实现是否具备与本项目 UI 对齐的权限交互能力）。
+- 当前仓库（DDD/contract-first 重构后）
+- OpenCode CLI 现状（本机 `opencode` 1.2.19 实测）
+- 旧文档（2026-02-12）有效性复核
 
 ---
 
-## 1. 本项目现有后端接入点（必须改的地方）
+## 0. 结论摘要（先看这个）
 
-### 1.1 Provider 抽象层（可复用）
+旧文档**部分失效、部分依然有效**。
 
-- Provider interface/抽象：`/Users/dingfei/Sources/claudecodeui/.worktrees/refactoring/server/providers/base-provider.ts`
-- Provider factory/注册表：`/Users/dingfei/Sources/claudecodeui/.worktrees/refactoring/server/providers/index.ts`
+### 0.1 仍然有效的判断
 
-### 1.2 实时对话运行时（当前是硬编码）
+1. 新增 provider 仍需接入运行时（spawn/SDK）并在 `ws-chat-handler` 加分支。
+2. OpenCode 的 `run --format json` 仍是最低成本的 MVP 入口。
+3. OpenCode 在 `run` 路径下遇到权限请求会 auto-reject，不适合首版做人审 Allow/Deny。
 
-WebSocket chat 入口按 `type` 分发（claude/cursor/codex）：
+### 0.2 已失效/需修正的判断
 
-- `/Users/dingfei/Sources/claudecodeui/.worktrees/refactoring/server/index/ws-chat-handler.ts`
+1. “前端主要按 `claude-* / cursor-* / codex-*` 路由”已失效。  
+   当前前端 WebSocket 入站已切到统一契约 `WsEvent`。
+2. 新 provider 的主要阻塞已从“前端消息处理器”变为“shared provider 枚举和 schema 尚写死三项”。
+3. 运行时不应再新增 provider-specific 出站事件，应该直接落到 contract event。
 
-Agent API（HTTP SSE/非流式）也按 provider 分支调用：
+### 0.3 现在是否可做 Opencode provider
 
-- `/Users/dingfei/Sources/claudecodeui/.worktrees/refactoring/server/routes/agent/agent-endpoint.ts`
-
-结论：新增 provider（cline/opencode）必须至少新增：
-
-- `ws-chat-handler.ts` 的新 `*-command` 消息类型分支；
-- 对应运行时 wrapper（spawn/协议/SDK）；
-- 前端发消息类型与 ProviderSelector 扩展（若要 UI 可选）。
-
----
-
-## 2. Cline CLI 调研
-
-仓库位置：`/Users/dingfei/Sources/cline`
-
-### 2.1 CLI 可用模式
-
-#### A) ACP 模式（推荐用于本项目集成）
-
-- 入口：`cline --acp`（CLI 主入口在 `/Users/dingfei/Sources/cline/cli/src/index.ts`）
-- ACP 模式入口：`/Users/dingfei/Sources/cline/cli/src/acp/index.ts`
-- ACP agent wrapper：`/Users/dingfei/Sources/cline/cli/src/acp/AcpAgent.ts`
-
-关键点：
-
-- ACP 模式将 stdout 预留给 JSON-RPC/NDJSON 协议，日志重定向到 stderr（避免污染协议流）。
-- permission 通过 ACP connection 的 `requestPermission()` 发给 client（`AcpAgent.ts` 中已 wiring）。
-
-#### B) Plain text / JSON 输出模式（适合脚本化，但不如 ACP 完整）
-
-- `cline task <prompt> --json`：输出 JSON lines（plain-text-task 会对消息进行 `process.stdout.write(JSON.stringify(message)+"\n")`）
-  - 见 `--json` flag：`/Users/dingfei/Sources/cline/cli/src/index.ts`
-  - 具体输出：`/Users/dingfei/Sources/cline/cli/src/utils/plain-text-task.ts`
-
-注意：该模式更像“把内部消息 dump 出来”，但权限交互/会话协议能力不如 ACP 清晰。
-
-### 2.2 会话/历史
-
-- `cline history`：从 `StateManager` 的 `taskHistory` 读取并展示（Ink UI），见 `listHistory()`：
-  - `/Users/dingfei/Sources/cline/cli/src/index.ts`
-
-结论：若你想把 Cline 的“历史任务”纳入本项目的 Sessions 列表，需要：
-
-- 明确 Cline taskId 与工作目录映射；
-- 通过 Cline ACP 的 loadSession 能力（若可用）或直接读取其持久化状态目录（需要进一步确认其存储路径/结构是否稳定、是否适合依赖）。
+可以。  
+推荐方案：**先做 OpenCode（run/json）MVP，定位为受限执行模式**，按 contract-first 接入，不先做 ACP。
 
 ---
 
-## 3. OpenCode 调研
+## 1. 重构后架构现状（与旧文档差异）
 
-仓库位置：`/Users/dingfei/Sources/opencode`
+### 1.1 WebSocket 已 contract-first
 
-### 3.1 CLI 运行时与事件流
+关键事实：
 
-OpenCode 的 `opencode` 命令实际会转发到平台二进制（node wrapper）：
+- 前端入站在边界使用 `safeParseWsEvent` 解析并只消费 `WsEvent`：`src/utils/websocket.ts`
+- 前端核心消息处理走 `handleWsEvent`：`src/handlers/messageHandlers/contractEventHandler.ts`
+- 服务端 `WebSocketWriter` 会把旧 provider 事件适配成 contract：`server/index/ws-connection-manager.ts`
+- provider 适配层：`server/ws/adapters/index.ts`
 
-- `/Users/dingfei/Sources/opencode/packages/opencode/bin/opencode`
+影响：
 
-#### A) `opencode run`（推荐：JSONL 事件流）
+- 新 provider 首选直接发 `WsEvent`，避免继续扩散 `*-response` 旧格式。
 
-- 命令：`opencode run [message..] --format json [--session <id> | --continue]`
-- 实现：`/Users/dingfei/Sources/opencode/packages/opencode/src/cli/cmd/run.ts`
+### 1.2 运行时入口仍是分支分发
 
-关键点：
+`server/index/ws-chat-handler.ts` 仍按 command type 分发（claude/cursor/codex），新增 provider 依然需要加分支。
 
-- `--format json` 时，会逐行输出 JSON（JSONL），形如：
-  - `{ type, timestamp, sessionID, ...data }`
-- 输出的事件类型包含（至少）：
-  - `tool_use`（tool 完成时，输出 `part`）
-  - `step_start` / `step_finish`
-  - `text`（part.type === "text" 且 end）
-  - `reasoning`（需 `--thinking`）
-  - `error`
-- `sessionID` 在 emit 时会带出，因此 **在本项目 WS 侧可以直接把 OpenCode sessionID 当作 sessionId**。
+### 1.3 provider 枚举仍广泛写死
 
-#### B) 权限与安全模型（集成风险点）
+以下位置目前只允许 `claude|cursor|codex`：
 
-`run.ts` 中遇到 `permission.asked` 时会打印并自动 reject：
+- `shared/models/ws/events.ts`
+- `shared/models/core/session.ts`
+- `shared/models/core/settings.ts`
+- `shared/modelConstants.ts`
+- 多处 server/src 的 provider normalize 与 union 类型
 
-- `permission requested ...; auto-rejecting`
-- 并调用 `sdk.permission.reply({ reply: "reject" })`
-
-结论：如果希望本项目 UI“人审允许”OpenCode 的 tool 执行，`opencode run` 这条路径不适合直接做（除非你改 OpenCode 或切换到其 ACP 子系统）。
-
-### 3.2 会话/历史能力
-
-OpenCode 已暴露多条可脚本化命令：
-
-- `opencode session list --format json`：列出 sessions
-  - `/Users/dingfei/Sources/opencode/packages/opencode/src/cli/cmd/session.ts`
-- `opencode export <sessionID>`：导出完整 session + messages/parts（JSON）
-  - `/Users/dingfei/Sources/opencode/packages/opencode/src/cli/cmd/export.ts`
-- `opencode import <file|url>`：可回灌（如果未来需要迁移/同步）
-  - `/Users/dingfei/Sources/opencode/packages/opencode/src/cli/cmd/import.ts`
-
-结论：将 OpenCode 历史接入本项目 Sessions UI 的成本相对可控（list + export 即可）。
-
-### 3.3 OpenCode 的 ACP 子系统（备选）
-
-OpenCode 也实现了 ACP server：
-
-- 命令：`opencode acp [--cwd ...]`
-- 实现：`/Users/dingfei/Sources/opencode/packages/opencode/src/cli/cmd/acp.ts`
-- 说明：`/Users/dingfei/Sources/opencode/packages/opencode/src/acp/README.md`
-
-README 明确指出当前限制：
-
-- Streaming responses（未实现）
-- Tool call reporting（不完整）
-- Session persistence（load 恢复不完整）
-
-结论：如果你追求“交互式权限/可控工具”，ACP 可能是方向，但需要额外验证其能力是否足够支撑 UI 体验（尤其 streaming + tool progress + permission loop）。
+这也是新 provider 接入的第一道门槛。
 
 ---
 
-## 4. 可实施集成方案（按阶段）
+## 2. OpenCode 现状复核（本机实测）
 
-下面方案默认目标：在本项目 UI 中新增 provider：`cline`、`opencode`，支持“实时对话 + abort + status”，并尽量复用现有消息渲染（当前前端主要按 `claude-*/cursor-*/codex-*` 前缀路由）。
+本机命令验证：
 
-### 4.1 Phase 1：Cline（ACP）最小可用集成（推荐先做）
+- `opencode --version` => `1.2.19`
+- `opencode run "..." --format json` 会输出 JSONL 事件，包含 `sessionID`
+- `opencode run --help` 支持 `--session` / `--continue` / `--model` / `--dir`
+- `opencode session list --format json` 可列会话
+- `opencode export <sessionID>` 可导出完整消息和 parts
 
-目标：
+### 2.1 JSONL 事件特征
 
-- 能从 UI 发送消息、接收流式输出；
-- 能弹 permission request 并 allow/deny；
-- 能 abort；
-- sessionId 可追踪（ACP newSession 返回）。
+常见事件（实测出现）：
 
-后端任务拆解：
+- `step_start`
+- `text`
+- `tool_use`（`part.type=tool`, `callID`, `tool`, `state`）
+- `step_finish`
 
-1. 新增 `server/cline-acp.ts`（建议新文件）
-   - spawn：`cline --acp`（cwd = projectPath）
-   - 建立 ACP stdio NDJSON 通道
-   - 实现 ACP client：至少 handle
-     - initialize / newSession / prompt / cancel
-     - requestPermission：转为本项目 WS `*-permission-request`
-     - sessionUpdate：转为本项目 WS streaming 事件（建议映射到既有的 `claude-response` delta 结构，降低前端改动）
-2. `server/index/ws-chat-handler.ts`
-   - 新增消息类型 `cline-command`
-   - 新增 `abort-session` 分支支持 provider=cline（复用现有 `session-aborted` 回包格式）
-   - 新增 `check-session-status` 支持 provider=cline
-3. 若需要 Agent API（HTTP）支持 cline：`server/routes/agent/agent-endpoint.ts` 增加 provider 分支
+### 2.2 权限行为
 
-前端任务拆解：
+写文件测试触发：
 
-1. Provider selector 支持 `cline`
-2. `useMessageSubmit` 里增加 `cline-command` message type + options（cwd/projectPath/sessionId/resume 等）
-3. permission UI：
-   - 复用现有 `claude-permission-request/response` 机制，或新增 `cline-permission-request/response`
-   - 后端做协议映射（allow/deny → ACP requestPermissionResponse）
+- stderr 输出：`permission requested ...; auto-rejecting`
+- 对应 tool 结果进入 error（拒绝执行）
 
-风险点/验证点：
+结论：
 
-- ACP 的 sessionUpdate 到 UI 的映射规则需要明确（文本 chunk、工具调用、结束信号）。
-
-### 4.2 Phase 1：OpenCode（`run --format json`）最小可用集成（建议先做“受限/只读”）
-
-目标：
-
-- UI 发送消息后，能看到 OpenCode 的 text/step/tool 事件流；
-- 能 abort（尽量用 SIGTERM/kill 子进程）；
-- sessionId 作为 OpenCode sessionID（来自 JSONL 事件）；
-- 暂不做交互式 permission allow（因为 `permission.asked` 默认 auto-reject）。
-
-后端任务拆解：
-
-1. 新增 `server/opencode-cli.ts`
-   - spawn：`opencode run --format json ...`
-   - 逐行 parse JSONL，并映射为本项目 WS 事件
-   - 维护 `activeOpencodeProcesses` map：用于 abort/status
-2. `server/index/ws-chat-handler.ts`
-   - 增加 `opencode-command` 分支
-   - `abort-session` / `check-session-status` 增加 provider=opencode 分支
-
-前端任务拆解：
-
-1. Provider selector 支持 `opencode`
-2. `useMessageSubmit` 增加 `opencode-command`
-3. 消息渲染：
-   - 推荐把 OpenCode 文本事件映射成 `claude-response`（与 Cursor 的做法一致），避免大改 messageHandlers
-
-风险点/验证点：
-
-- 新 session 的获取：`opencode run` 本身会创建 session，但 UI 需要稳定知道 sessionId
-  - 建议实现时：**等第一条 JSONL 输出拿到 `sessionID` 后发送 `session-created`**，并把后续事件都挂在该 sessionId 下。
-
-### 4.3 Phase 2：会话/历史接入（可选，按产品需要）
-
-#### OpenCode 历史（推荐优先做，接口成熟）
-
-- sessions list：`opencode session list --format json`
-- messages：`opencode export <sessionID>`（完整 parts）
-
-落地建议：
-
-- 后端增加 REST API：`GET /api/opencode/sessions?projectPath=...`、`GET /api/opencode/sessions/:id/messages`
-- 或统一进现有 `session-service/message-service`（需要把 provider 枚举、前端类型从 `'claude'|'cursor'|'codex'` 扩展）。
-
-#### Cline 历史（需进一步确认存储/稳定性）
-
-现有 CLI `cline history` 是 Ink UI 读 `StateManager` 的 `taskHistory`。如果要程序化：
-
-- 方案 A：优先用 ACP 的 loadSession（如果可用且能恢复足够信息）
-- 方案 B：直接读 Cline data dir（需要确认路径、结构、版本兼容风险）
-
-### 4.4 Phase 3：权限/工具执行的统一体验（高成本项）
-
-- Cline（ACP）：可做“人审允许”→ 完整对齐
-- OpenCode（run）：默认 auto-reject permission.asked
-  - 选项 1：接受 OpenCode 自身规则（配置一个“safe agent”禁用危险 tool）
-  - 选项 2：切换 OpenCode ACP（但当前 README 指出 streaming/tool reporting/persistence 不完整，需要补齐或接受降级）
-  - 选项 3：改 OpenCode（不建议作为集成前置）
+- `run` 路径适合做受限模式 MVP。
+- 不适合首版做人审交互权限闭环。
 
 ---
 
-## 5. 工期预估（粗略）
+## 3. 旧文档有效性判定（逐条）
 
-以“工程可交付”为准（含基础日志、错误处理、最小 UI）：
+### 3.1 “新增 provider 要改 ws-chat-handler”
 
-- Cline ACP MVP（跑对话/流式/权限弹窗/abort/status）：3–6 人日
-- OpenCode run MVP（流式/abort/status，受限/只读）：2–4 人日
-- OpenCode 历史（list + export 接入 UI）：4–8 人日
-- Cline 历史（程序化列出/恢复）：4–10+ 人日（取决于 ACP loadSession/存储稳定性）
-- “OpenCode 也做人审权限”对齐：不建议承诺；需二次调研其 ACP 能力或计划改 upstream
+结论：仍有效。
+
+### 3.2 “前端可通过映射 `claude-response` 降低改动”
+
+结论：已过时。
+
+应改为：
+
+- 直接产出 `WsEvent`，前端无需 provider-specific handler。
+
+### 3.3 “Provider 抽象层可复用”
+
+结论：部分有效。
+
+说明：
+
+- `server/providers/base-provider.ts` 与 factory 在会话/消息 API 层可复用。
+- 但实时 chat 主链路当前主要仍在 ws handler + runtime wrapper，并非仅靠 provider 抽象层自动接入。
+
+### 3.4 “OpenCode 历史可通过 list/export 接入”
+
+结论：仍有效，且可行性高。
 
 ---
 
-## 6. 未决问题（进入实施前需确认）
+## 4. 完整实现方案（暂不实施，作为设计基线）
 
-1. UI 侧 provider 是否允许出现更多枚举值（当前大量地方写死 `'claude'|'cursor'|'codex'`），是否接受一次性扩展为 string union + feature flag。
-2. OpenCode 的“安全策略”目标是什么：只读/受限能否满足需求？是否必须支持写文件/跑命令？
-3. 是否需要把 cline/opencode 的会话历史纳入现有 Projects/Sessions 侧栏，还是只做“当前会话运行时”即可。
+本方案目标：
+
+- 新增 provider：`opencode`
+- 支持：实时对话、abort、status、active session 可见
+- 与现有 app-session 映射兼容
+- 不引入 provider-specific 前端路由
+
+### 4.1 Phase A：契约与类型层先扩容（必须先做）
+
+#### A1. shared contract 扩 provider 枚举
+
+修改点：
+
+- `shared/models/ws/events.ts`
+- `shared/models/core/session.ts`
+- `shared/models/core/settings.ts`
+- `shared/modelConstants.ts`（`ModelSystem`）
+
+统一新增 `opencode`。
+
+#### A2. WS command 扩展
+
+在 `shared/models/ws/commands.ts` 新增：
+
+- `WsOpencodeCommandSchema`
+- `type: 'opencode-command'`
+- options 至少包含：`cwd|projectPath|sessionId|appSessionId|clientMessageId|model?`
+
+#### A3. server/src 侧 provider normalize 扩展
+
+涉及：
+
+- `server/services/app-session-service.ts`
+- `server/services/session-service.ts`
+- `server/adapters/session-list-item.ts`
+- 以及所有 `normalizeProvider/isModelSystem` 类函数
+
+### 4.2 Phase B：运行时接入（OpenCode CLI Wrapper）
+
+新增文件建议：`server/opencode-cli.ts`
+
+职责：
+
+1. 进程管理
+
+- `spawn('opencode', ['run', ..., '--format', 'json'])`
+- `cwd` 使用项目路径
+- 维护 `activeOpencodeProcesses: Map<providerSessionId, ChildProcess>`
+
+2. JSONL 解析
+
+- stdout 按行切分
+- 非 JSON 行忽略或 debug 记录
+- stderr 作为诊断日志（不直接透传给 UI）
+
+3. 事件映射（OpenCode -> WsEvent）
+
+- 首次拿到 `sessionID`：发送 `session.created`
+- `step_start`：发送 `session.status` (`isProcessing=true`)
+- `text`：发送 `chat.message`（`role='assistant'`）
+- `tool_use`：
+  - 发送 `chat.tool_call`（从 `callID/tool/input` 构造）
+  - 发送 `chat.tool_result`（从 `state.output/error/status` 构造）
+- `step_finish`：
+  - 发送 `session.status` (`isProcessing=false`)
+  - 可选发送 `token.budget`（若可稳定提取 tokens）
+- 进程异常/退出：发送 `error` + `session.status(false)`
+
+4. 运行控制 API
+
+- `runOpencode(...)`
+- `abortOpencodeSession(sessionId)`
+- `isOpencodeSessionActive(sessionId)`
+- `getActiveOpencodeSessions()`
+
+### 4.3 Phase C：ws-chat-handler 接线
+
+修改：`server/index/ws-chat-handler.ts`
+
+新增：
+
+1. `case 'opencode-command'`
+
+- 复用 app-session 逻辑：
+  - `ensureAppSession`
+  - `recordUserMessage`
+  - app/provider session 绑定
+
+2. `abort-session` 分支支持 `provider=opencode`
+
+3. `check-session-status` 支持 `provider=opencode`
+
+4. `get-active-sessions` 合并 opencode 活跃会话
+
+额外建议：
+
+- 对 `abort/check` 增加 appSessionId -> providerSessionId 解析，避免 ID 混用导致状态误判。
+
+### 4.4 Phase D：前端最小接入
+
+#### D1. Provider 选择与状态
+
+- `src/features/chat/components/ProviderSelector.tsx` 增加 `opencode`
+- `src/hooks/useProviderState.ts` 的 `isModelSystem` 扩 opencode
+- localStorage 键可新增 `opencode-model`（可选）
+
+#### D2. 发送命令
+
+- `src/features/chat/components/ChatInput/useMessageSubmit.ts`
+  - provider union 加 `opencode`
+  - 新增 `sendMessage({ type: 'opencode-command', ... })`
+
+#### D3. 消息渲染
+
+- 不新增 provider-specific handler。
+- 继续复用 `WsEvent` 路由即可。
+
+### 4.5 Phase E：历史会话接入（可选）
+
+可选两种路径：
+
+1. 快速路径
+
+- 新增 REST：
+  - `GET /api/opencode/sessions?projectPath=...`
+  - `GET /api/opencode/sessions/:id/messages`
+- 数据源分别调用 `opencode session list --format json` 与 `opencode export`
+
+2. 统一路径（推荐长期）
+
+- 接入 `project discovery -> sessionService -> messageService` 现有聚合链路
+- 让 `ProjectListItem.sessions` 原生包含 opencode 会话
+
+### 4.6 Phase F：权限体验策略
+
+首版策略：
+
+- 采用 OpenCode `run` 默认 auto-reject 行为
+- 产品文案标注为“受限执行模式”
+
+后续增强（不作为首发前置）：
+
+- 评估 OpenCode ACP 是否满足 streaming/tool report/persistence 要求
+- 若不满足，考虑 upstream 协作而非本仓库 fork 改造
+
+---
+
+## 5. 里程碑与验收标准
+
+### M1：命令可发、消息可看
+
+- `opencode-command` 可发送
+- 能收到 `chat.message` 与 `session.status`
+- `npm run check` 通过
+
+### M2：会话生命周期完整
+
+- `session.created` 稳定
+- abort 生效
+- active sessions 包含 opencode
+
+### M3：app-session 映射可靠
+
+- 新会话可绑定 providerSessionId
+- 刷新后可继续会话（通过 `sessionStorage providerSessionId:*` + 后端绑定）
+
+### M4（可选）：历史接入
+
+- 可查看历史 sessions
+- 可加载历史 messages
+
+---
+
+## 6. 风险与对应策略
+
+1. provider 枚举写死范围大，易漏改。
+
+- 策略：先做类型层全局编译修复，再接 runtime。
+
+2. OpenCode JSONL 事件形状未来可能变化。
+
+- 策略：引入样本回放测试（golden fixtures）覆盖 text/tool/error/finish。
+
+3. 权限 auto-reject 导致“看起来像失败”。
+
+- 策略：UI/文档明确“受限模式”，避免误解为 bug。
+
+4. appSessionId 与 providerSessionId 映射在 abort/check 路径可能不一致。
+
+- 策略：在 ws-chat-handler 统一做映射转换。
+
+---
+
+## 7. 粗略工期（仅供排期）
+
+- Phase A（shared+类型扩展）：0.5–1.5 人日
+- Phase B/C（runtime + ws 接线）：1.5–3 人日
+- Phase D（前端最小接入）：1–2 人日
+- Phase E（历史接入）：2–5 人日
+
+MVP（不含历史）：约 3–6 人日。
+
+---
+
+## 8. 本轮决定（2026-03-06）
+
+1. 旧文档保留，但以本复核版为准。
+2. 方案已确认可行，当前仅沉淀设计，不立即实现。
+3. 实施优先级建议：OpenCode MVP（run/json）> 历史接入 > ACP 权限增强。
