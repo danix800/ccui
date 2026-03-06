@@ -175,7 +175,10 @@ function toMessageComponentMessageFromUnknown(value: unknown): MessageComponentM
           ? new Date(timestampCandidate).toISOString()
           : new Date().toISOString();
 
+  // Preserve all message metadata from converters (isToolUse/toolName/toolInput/toolResult/etc.)
+  // while normalizing core fields used by ChatInterface rendering.
   return {
+    ...value,
     type,
     role: typeof roleCandidate === 'string' ? roleCandidate : undefined,
     content,

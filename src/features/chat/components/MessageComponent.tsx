@@ -494,6 +494,19 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
       const toolNameStr = typeof toolName === 'string' ? toolName : '';
       const toolInputStr = typeof toolInput === 'string' ? toolInput : '';
       const toolResultObj = toolResult as { isError?: boolean; content?: string } | undefined;
+      const shouldHideSuccessResult =
+        Boolean(toolResultObj) &&
+        toolResultObj?.isError !== true &&
+        [
+          'Edit',
+          'ApplyPatch',
+          'str_replace_based_edit_tool',
+          'str_replace_editor',
+          'Write',
+          'write_file',
+          'create_file',
+          'Bash',
+        ].includes(toolNameStr);
 
       // Parse tool input if it's a JSON string
       let input;
@@ -686,7 +699,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
 
           {/* Tool result/error card with permission suggestion */}
           {toolResultObj &&
-            toolResultObj.isError &&
+            !shouldHideSuccessResult &&
             renderToolResultCard(toolResultObj, toolId ?? '', permissionSuggestion)}
         </div>
       );
