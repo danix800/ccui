@@ -3,8 +3,8 @@ import { homedir } from 'os';
 import path from 'path';
 import { createInterface } from 'readline';
 
-import { messageIndexDb, db } from '../database/db.js';
-import { logger, c } from '../utils/logger.js';
+import { messageIndexDb, db } from '@server/database/db';
+import { logger, c } from '@server/utils/logger';
 
 interface MessageData {
   id: string;

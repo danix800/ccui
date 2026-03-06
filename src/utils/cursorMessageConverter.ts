@@ -3,10 +3,9 @@
  * Converts Cursor session messages to Claude Code chat format
  */
 
+import { decodeHtmlEntities } from '@/utils/htmlUtils';
+import { createToolMessage, mapToolName } from '@/utils/toolMessageFormatter';
 import { isRecord } from '@shared/utils/record';
-
-import { decodeHtmlEntities } from './htmlUtils';
-import { createToolMessage, mapToolName } from './toolMessageFormatter';
 
 /**
  * Cursor blob interface

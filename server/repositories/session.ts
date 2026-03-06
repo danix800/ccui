@@ -1,12 +1,10 @@
-import { isPlainRecord } from '@shared/utils/record.js';
+import { sessionMetadataDb } from '@server/database/sessions';
+import { BaseRepository } from '@server/repositories/base';
+import { isPlainRecord } from '@shared/utils/record';
 
-import { sessionMetadataDb } from '../database/sessions.js';
-
-import { BaseRepository } from './base.js';
-
-import type { QueryOptions } from './base.js';
-import type { DbSessionMetadataWithPolicy } from '../database/sessions.js';
-import type { PermissionPolicy } from '../domain/session/permission-policy.js';
+import type { DbSessionMetadataWithPolicy } from '@server/database/sessions';
+import type { PermissionPolicy } from '@server/domain/session/permission-policy';
+import type { QueryOptions } from '@server/repositories/base';
 
 type SessionMetadata = DbSessionMetadataWithPolicy;
 

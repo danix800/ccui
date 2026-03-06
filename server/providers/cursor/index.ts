@@ -14,7 +14,7 @@ import path from 'path';
 import { open } from 'sqlite';
 import sqlite3 from 'sqlite3';
 
-import { isRecord } from '../../../shared/utils/record.js';
+import { BaseProvider } from '@server/providers/base-provider';
 import {
   calculateCwdId,
   getCursorChatsPath,
@@ -23,10 +23,9 @@ import {
   getCursorMcpPath,
   parseHexJson,
   normalizeTimestamp,
-} from '../../routes/cursor/utils.js';
-import { BaseProvider } from '../base-provider.js';
+} from '@server/routes/cursor/utils';
+import { isRecord } from '@shared/utils/record';
 
-import type { UnknownRecord } from '../../../shared/models/core/common.js';
 import type {
   ProviderSession,
   SessionStatus,
@@ -41,7 +40,8 @@ import type {
   MessageQueryOptions,
   MessagesResponse,
   ResumeSessionOptions,
-} from '../base-provider.js';
+} from '@server/providers/base-provider';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;

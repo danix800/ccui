@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { PermissionModeSchema } from './settings.js';
+import { PermissionModeSchema } from '@shared/models/core/settings';
 
 // ============================================================================
 // ENUMS

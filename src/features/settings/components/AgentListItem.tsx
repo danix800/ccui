@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
 
-import ClaudeLogo from '../../../components/ClaudeLogo';
-import CodexLogo from '../../../components/CodexLogo';
-import CursorLogo from '../../../components/CursorLogo';
+import ClaudeLogo from '@/components/ClaudeLogo';
+import CodexLogo from '@/components/CodexLogo';
+import CursorLogo from '@/components/CursorLogo';
 
 interface AuthStatus {
   authenticated: boolean;

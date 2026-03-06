@@ -1,7 +1,7 @@
 import { cva } from 'class-variance-authority';
 import * as React from 'react';
 
-import { cn } from '../../utils/twUtils';
+import { cn } from '@/utils/twUtils';
 
 interface badgeProps {
   className?: string;

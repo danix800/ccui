@@ -2,16 +2,15 @@ import { X } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Button } from '../../../components/ui/button';
-import { Input } from '../../../components/ui/input';
-import useJsonConfigValidator from '../hooks/useJsonConfigValidator';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import ImportModeSelector from '@/features/settings/components/ImportModeSelector';
+import ScopeSelector from '@/features/settings/components/ScopeSelector';
+import TransportSpecificConfig from '@/features/settings/components/TransportSpecificConfig';
+import useJsonConfigValidator from '@/features/settings/hooks/useJsonConfigValidator';
 
-import ImportModeSelector from './ImportModeSelector';
-import ScopeSelector from './ScopeSelector';
-import TransportSpecificConfig from './TransportSpecificConfig';
-
-import type { UnknownRecord } from '../../../../shared/models/core/common.js';
 import type { MCPServerSettings, ProjectViewModel } from '@shared/models';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 type McpServerConfig = {
   command?: string;

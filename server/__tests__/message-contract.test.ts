@@ -2,7 +2,7 @@ import {
   SessionMessagesResponseDtoSchema,
   SessionMessageDtoSchema,
   ToolResultContentPartSchema,
-} from '../../shared/models/index.js';
+} from '@shared/models/index';
 
 describe('Session Message DTO contract', () => {
   it('accepts plain string message content', () => {

@@ -5,10 +5,10 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import ClaudeLogo from './ClaudeLogo';
-import CodexLogo from './CodexLogo';
-import CursorLogo from './CursorLogo';
-import Tooltip from './Tooltip';
+import ClaudeLogo from '@/components/ClaudeLogo';
+import CodexLogo from '@/components/CodexLogo';
+import CursorLogo from '@/components/CursorLogo';
+import Tooltip from '@/components/Tooltip';
 
 type SelectedProject = {
   displayName?: string;

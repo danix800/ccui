@@ -4,17 +4,16 @@ import { EditorView } from '@codemirror/view';
 import CodeMirror from '@uiw/react-codemirror';
 import React, { useState, useRef } from 'react';
 
-import OverwriteConfirmModal from '../../../components/OverwriteConfirmModal';
-import { useKeyboardShortcuts } from '../../../hooks/useKeyboardShortcuts';
-import { useMarkdownRenderer } from '../../../hooks/useMarkdownRenderer';
-import { cn } from '../../../utils/twUtils';
-import { usePRDEditor, usePRDFileOperations } from '../hooks/usePRDOperations';
+import OverwriteConfirmModal from '@/components/OverwriteConfirmModal';
+import GenerateTasksModal from '@/features/taskmaster/components/GenerateTasksModal';
+import PRDEditorFooter from '@/features/taskmaster/components/PRDEditorFooter';
+import PRDEditorHeader from '@/features/taskmaster/components/PRDEditorHeader';
+import { usePRDEditor, usePRDFileOperations } from '@/features/taskmaster/hooks/usePRDOperations';
+import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { useMarkdownRenderer } from '@/hooks/useMarkdownRenderer';
+import { cn } from '@/utils/twUtils';
 
-import GenerateTasksModal from './GenerateTasksModal';
-import PRDEditorFooter from './PRDEditorFooter';
-import PRDEditorHeader from './PRDEditorHeader';
-
-import type { PRDFile } from '../types';
+import type { PRDFile } from '@/features/taskmaster/types';
 import type { ProjectViewModel } from '@shared/models';
 import type { ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import type { LegacyRef } from 'react';

@@ -2,9 +2,9 @@
  * Common validation utilities used across features
  */
 
-import { isRecord } from '@shared/utils/record.js';
+import { isRecord } from '@shared/utils/record';
 
-import type { UnknownRecord } from '../../../../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 /**
  * Validation result interface

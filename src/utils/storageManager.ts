@@ -37,9 +37,9 @@ export interface StorageConfig {
   CLEANUP_PRIORITY: Record<string, number>;
 }
 
-import { isRecord } from '@shared/utils/record.js';
+import { isRecord } from '@shared/utils/record';
 
-import type { UnknownRecord } from '../../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 // Storage keys configuration
 const STORAGE_CONFIG: StorageConfig = {

@@ -10,7 +10,7 @@ import os from 'os';
 import path from 'path';
 import readline from 'readline';
 
-import { isPlainRecord } from '@shared/utils/record.js';
+import { isPlainRecord } from '@shared/utils/record';
 
 // ======================= Interfaces ========================
 

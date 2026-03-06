@@ -3,7 +3,7 @@ import { promises as fs } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import { isPlainRecord } from '@shared/utils/record.js';
+import { isPlainRecord } from '@shared/utils/record';
 
 // Configure allowed workspace root (defaults to user's home directory)
 export const WORKSPACES_ROOT: string = process.env.WORKSPACES_ROOT || os.homedir();
@@ -212,7 +212,7 @@ export async function getGithubTokenById(
   tokenId: number,
   userId: number
 ): Promise<GitHubToken | null> {
-  const { db } = await import('../../database/db.js');
+  const { db } = await import('@server/database/db');
 
   const credential = db
     .prepare(

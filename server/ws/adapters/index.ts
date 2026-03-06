@@ -1,9 +1,8 @@
-import { safeParseWsEvent } from '@shared/models/ws/validators.js';
+import { safeParseWsEvent } from '@shared/models/ws/validators';
+import { isPlainRecord } from '@shared/utils/record';
 
-import { isPlainRecord } from '../../../shared/utils/record.js';
-
-import type { UnknownRecord } from '../../../shared/models/core/common.js';
-import type { WsEvent } from '@shared/models/ws/events.js';
+import type { UnknownRecord } from '@shared/models/core/common';
+import type { WsEvent } from '@shared/models/ws/events';
 
 function getStringField(record: UnknownRecord, key: string): string | undefined {
   const value = record[key];

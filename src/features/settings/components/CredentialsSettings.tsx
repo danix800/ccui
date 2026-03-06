@@ -2,15 +2,14 @@ import { Key, Github } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { version } from '../../../../package.json';
-import { useVersionCheck } from '../../../hooks/useAppUtilities';
-import { authenticatedFetch } from '../../../utils/api';
-
-import ApiKeyForm from './ApiKeyForm';
-import CredentialSection from './CredentialSection';
-import GitHubCredentialForm from './GitHubCredentialForm';
-import NewApiKeyAlert from './NewApiKeyAlert';
-import VersionInfo from './VersionInfo';
+import ApiKeyForm from '@/features/settings/components/ApiKeyForm';
+import CredentialSection from '@/features/settings/components/CredentialSection';
+import GitHubCredentialForm from '@/features/settings/components/GitHubCredentialForm';
+import NewApiKeyAlert from '@/features/settings/components/NewApiKeyAlert';
+import VersionInfo from '@/features/settings/components/VersionInfo';
+import { useVersionCheck } from '@/hooks/useAppUtilities';
+import { authenticatedFetch } from '@/utils/api';
+import { version } from '@root/package.json';
 
 import type { APIKeyViewModel, UserCredentialViewModel } from '@shared/models/core/settings';
 

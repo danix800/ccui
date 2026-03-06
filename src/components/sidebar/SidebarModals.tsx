@@ -1,13 +1,12 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 
-import ProjectCreationWizard from '../ProjectCreationWizard';
-
-import CopyToast from './CopyToast';
-import DeleteAllSessionsConfirmationModal from './DeleteAllSessionsConfirmationModal';
-import DeleteConfirmationModal from './DeleteConfirmationModal';
-import ProjectContextMenu from './ProjectContextMenu';
-import SessionDeleteConfirmationModal from './SessionDeleteConfirmationModal';
+import ProjectCreationWizard from '@/components/ProjectCreationWizard';
+import CopyToast from '@/components/sidebar/CopyToast';
+import DeleteAllSessionsConfirmationModal from '@/components/sidebar/DeleteAllSessionsConfirmationModal';
+import DeleteConfirmationModal from '@/components/sidebar/DeleteConfirmationModal';
+import ProjectContextMenu from '@/components/sidebar/ProjectContextMenu';
+import SessionDeleteConfirmationModal from '@/components/sidebar/SessionDeleteConfirmationModal';
 
 import type {
   ContextMenuState,

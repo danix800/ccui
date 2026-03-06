@@ -2,7 +2,7 @@ import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 
-import { CURSOR_MODELS } from '../../../shared/modelConstants.js';
+import { CURSOR_MODELS } from '@shared/modelConstants';
 
 import type { Request, Response } from 'express';
 

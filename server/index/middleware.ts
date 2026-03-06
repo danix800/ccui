@@ -11,7 +11,7 @@ import { fileURLToPath } from 'url';
 import cors from 'cors';
 import express from 'express';
 
-import { setApp, setServer, getApp, getServer } from './shared-state.js';
+import { setApp, setServer, getApp, getServer } from '@server/index/shared-state';
 
 import type { Express, Response } from 'express';
 import type { Server as HttpServer } from 'http';

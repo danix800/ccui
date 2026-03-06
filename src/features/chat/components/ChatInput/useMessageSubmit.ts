@@ -1,9 +1,9 @@
 import { useCallback } from 'react';
 
-import { authenticatedFetch } from '../../../../utils/api';
+import { authenticatedFetch } from '@/utils/api';
 
-import type { AttachedImageItem } from '../../../../hooks/useImageOperations';
-import type { AppChatMessage } from '../../../../types/ui-message';
+import type { AttachedImageItem } from '@/hooks/useImageOperations';
+import type { AppChatMessage } from '@/types/ui-message';
 import type { ProjectViewModel, SessionListItem, WsCommand } from '@shared/models';
 
 interface ThinkingMode {

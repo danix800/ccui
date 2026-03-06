@@ -10,11 +10,10 @@ import path from 'path';
 
 import express from 'express';
 
-import { extractProjectDirectory } from '../../projects.js';
+import { extractProjectDirectory } from '@server/projects';
+import { getAvailableTemplates } from '@server/routes/taskmaster/templates';
 
-import { getAvailableTemplates } from './templates.js';
-
-import type { PrdTemplate } from './templates.js';
+import type { PrdTemplate } from '@server/routes/taskmaster/templates';
 import type { Request, Response } from 'express';
 
 const router = express.Router();

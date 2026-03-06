@@ -2,10 +2,9 @@ import { Moon, Sun } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import LanguageSelector from '../../../components/LanguageSelector';
-import { useTheme } from '../../../contexts/useTheme';
-
-import DarkModeToggle from './DarkModeToggle';
+import LanguageSelector from '@/components/LanguageSelector';
+import { useTheme } from '@/contexts/useTheme';
+import DarkModeToggle from '@/features/settings/components/DarkModeToggle';
 
 const AppearanceSettings = () => {
   const { t } = useTranslation('settings');

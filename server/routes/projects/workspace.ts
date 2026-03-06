@@ -3,12 +3,15 @@ import * as path from 'path';
 
 import * as express from 'express';
 
-import { addProjectManually } from '../../projects.js';
-import projectService from '../../services/project-service.js';
+import { addProjectManually } from '@server/projects';
+import {
+  validateWorkspacePath,
+  cloneGitHubRepository,
+  getGithubTokenById,
+} from '@server/routes/projects/utils';
+import projectService from '@server/services/project-service';
 
-import { validateWorkspacePath, cloneGitHubRepository, getGithubTokenById } from './utils.js';
-
-import type { ProjectListItem } from '@shared/models/index.js';
+import type { ProjectListItem } from '@shared/models/index';
 import type { Request, Response, RequestHandler } from 'express';
 
 const router: express.Router = express.Router();

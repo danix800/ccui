@@ -11,7 +11,6 @@
  * @module providers/claude
  */
 
-import { isPlainRecord } from '../../../shared/utils/record.js';
 import {
   queryClaudeSDK,
   abortClaudeSDKSession,
@@ -22,11 +21,11 @@ import {
   setSessionSummary,
   removeSession,
   getSessionPermissionPolicy,
-} from '../../claude-sdk/index.js';
-import { BaseProvider } from '../base-provider.js';
+} from '@server/claude-sdk/index';
+import { BaseProvider } from '@server/providers/base-provider';
+import { isPlainRecord } from '@shared/utils/record';
 
-import type { UnknownRecord } from '../../../shared/models/core/common.js';
-import type { ClaudeOptions } from '../../claude-sdk/index.js';
+import type { ClaudeOptions } from '@server/claude-sdk/index';
 import type {
   ProviderSession,
   SessionStatus,
@@ -42,7 +41,8 @@ import type {
   ResumeSessionOptions,
   WebSocketWriter,
   PermissionPolicy,
-} from '../base-provider.js';
+} from '@server/providers/base-provider';
+import type { UnknownRecord } from '@shared/models/core/common';
 import type { WebSocketServer } from 'ws';
 
 function getErrorMessage(error: unknown): string {

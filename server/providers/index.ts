@@ -7,12 +7,12 @@
  * @module providers
  */
 
-import ClaudeProvider from './claude/index.js';
-import CodexProvider from './codex/index.js';
-import CursorProvider from './cursor/index.js';
+import ClaudeProvider from '@server/providers/claude/index';
+import CodexProvider from '@server/providers/codex/index';
+import CursorProvider from '@server/providers/cursor/index';
 
-import type { BaseProvider, ProviderCapabilities } from './base-provider.js';
-import type { UnknownRecord } from '../../shared/models/core/common.js';
+import type { BaseProvider, ProviderCapabilities } from '@server/providers/base-provider';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 /**
  * Provider constructor interface

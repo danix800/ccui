@@ -2,7 +2,7 @@
  * Message handling and transformation utilities
  */
 
-import type { ImageContentBlock } from './stream-handler.js';
+import type { ImageContentBlock } from '@server/claude-sdk/stream-handler';
 
 // Type definitions
 export interface SDKUserMessage {

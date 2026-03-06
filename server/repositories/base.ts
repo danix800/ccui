@@ -5,7 +5,7 @@
  * All specific repositories should extend this class and implement the abstract methods.
  */
 
-import type { UnknownRecord } from '../../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 export type QueryOptions = {
   limit?: number;

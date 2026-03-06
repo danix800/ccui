@@ -1,21 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
 
-import LoginModal from '../../../components/LoginModal';
-import { useAuthStatus } from '../../../hooks/useAuthStatus';
-import { useCodeEditorSettings } from '../../../hooks/useCodeEditor';
-import { useMcpServers, useCodexMcp, useCursorMcp } from '../../../hooks/useMcpServers';
-import GitSettings from '../../git/components/GitSettings';
-import TasksSettings from '../../taskmaster/components/TasksSettings';
-import { useSettingsPersistence } from '../hooks/useSettings';
-
-import AgentsTab from './AgentsTab';
-import AppearanceTab from './AppearanceTab';
-import CodexMcpServerFormModal from './CodexMcpServerFormModal';
-import CredentialsSettings from './CredentialsSettings';
-import McpServerFormModal from './McpServerFormModal';
-import SettingsFooter from './SettingsFooter';
-import SettingsHeader from './SettingsHeader';
-import TabNavigation from './TabNavigation';
+import LoginModal from '@/components/LoginModal';
+import GitSettings from '@/features/git/components/GitSettings';
+import AgentsTab from '@/features/settings/components/AgentsTab';
+import AppearanceTab from '@/features/settings/components/AppearanceTab';
+import CodexMcpServerFormModal from '@/features/settings/components/CodexMcpServerFormModal';
+import CredentialsSettings from '@/features/settings/components/CredentialsSettings';
+import McpServerFormModal from '@/features/settings/components/McpServerFormModal';
+import SettingsFooter from '@/features/settings/components/SettingsFooter';
+import SettingsHeader from '@/features/settings/components/SettingsHeader';
+import TabNavigation from '@/features/settings/components/TabNavigation';
+import { useSettingsPersistence } from '@/features/settings/hooks/useSettings';
+import TasksSettings from '@/features/taskmaster/components/TasksSettings';
+import { useAuthStatus } from '@/hooks/useAuthStatus';
+import { useCodeEditorSettings } from '@/hooks/useCodeEditor';
+import { useMcpServers, useCodexMcp, useCursorMcp } from '@/hooks/useMcpServers';
 
 import type { MCPServerSettings as DomainMcpServer, ProjectViewModel } from '@shared/models';
 

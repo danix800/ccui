@@ -1,30 +1,30 @@
 import React from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 
-import CollapsedSidebar from './components/CollapsedSidebar';
-import GlobalSearch from './components/GlobalSearch';
-import MainContent from './components/MainContent';
-import MobileNav from './components/MobileNav';
-import MobileSidebarOverlay from './components/MobileSidebarOverlay';
-import Sidebar from './components/Sidebar';
-import { VersionUpgradeModal } from './components/VersionUpgradeModal';
-import { useWebSocketContext } from './contexts/useWebSocketContext';
-import { useAppWebSocket } from './features/chat/hooks/useAppWebSocket';
-import { useSessionHandlers } from './features/chat/hooks/useSessionHandlers';
-import { useSessions, useSessionStatusPolling } from './features/chat/hooks/useSessions';
-import QuickSettingsPanel from './features/settings/components/QuickSettingsPanel';
-import Settings from './features/settings/components/Settings';
-import { useSettings } from './features/settings/hooks/useSettings';
-import { useAppUIState } from './hooks/useAppUIState';
+import CollapsedSidebar from '@/components/CollapsedSidebar';
+import GlobalSearch from '@/components/GlobalSearch';
+import MainContent from '@/components/MainContent';
+import MobileNav from '@/components/MobileNav';
+import MobileSidebarOverlay from '@/components/MobileSidebarOverlay';
+import Sidebar from '@/components/Sidebar';
+import { VersionUpgradeModal } from '@/components/VersionUpgradeModal';
+import { useWebSocketContext } from '@/contexts/useWebSocketContext';
+import { useAppWebSocket } from '@/features/chat/hooks/useAppWebSocket';
+import { useSessionHandlers } from '@/features/chat/hooks/useSessionHandlers';
+import { useSessions, useSessionStatusPolling } from '@/features/chat/hooks/useSessions';
+import QuickSettingsPanel from '@/features/settings/components/QuickSettingsPanel';
+import Settings from '@/features/settings/components/Settings';
+import { useSettings } from '@/features/settings/hooks/useSettings';
+import { useAppUIState } from '@/hooks/useAppUIState';
 import useDocumentTitle, {
   useVersionCheck,
   useBrowserNotification,
   useDeviceDetection,
-} from './hooks/useAppUtilities';
-import { useGlobalKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
-import { useMainContentProps } from './hooks/useMainContentProps';
-import { useProjects } from './hooks/useProjects';
-import { useURLManagement } from './hooks/useURLManagement';
+} from '@/hooks/useAppUtilities';
+import { useGlobalKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { useMainContentProps } from '@/hooks/useMainContentProps';
+import { useProjects } from '@/hooks/useProjects';
+import { useURLManagement } from '@/hooks/useURLManagement';
 
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 

@@ -1,8 +1,8 @@
 import { useCallback } from 'react';
 
-import { api } from '../utils/api';
+import { api } from '@/utils/api';
 
-import type { DeleteMultiSessionsConfirmation, SessionDeleteConfirmation } from '../types/hooks';
+import type { DeleteMultiSessionsConfirmation, SessionDeleteConfirmation } from '@/types/hooks';
 import type { Dispatch, SetStateAction } from 'react';
 
 interface UseDeleteConfirmationProps {

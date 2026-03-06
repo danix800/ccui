@@ -14,19 +14,19 @@ import LanguageDetector from 'i18next-browser-languagedetector';
 import { initReactI18next } from 'react-i18next';
 
 // Import translation resources
-import { languages } from './languages.js';
-import enAuth from './locales/en/auth.json';
-import enChat from './locales/en/chat.json';
-import enCodeEditor from './locales/en/codeEditor.json';
-import enCommon from './locales/en/common.json';
-import enSettings from './locales/en/settings.json';
-import enSidebar from './locales/en/sidebar.json';
-import zhAuth from './locales/zh-CN/auth.json';
-import zhChat from './locales/zh-CN/chat.json';
-import zhCodeEditor from './locales/zh-CN/codeEditor.json';
-import zhCommon from './locales/zh-CN/common.json';
-import zhSettings from './locales/zh-CN/settings.json';
-import zhSidebar from './locales/zh-CN/sidebar.json';
+import { languages } from '@/i18n/languages';
+import enAuth from '@/i18n/locales/en/auth.json';
+import enChat from '@/i18n/locales/en/chat.json';
+import enCodeEditor from '@/i18n/locales/en/codeEditor.json';
+import enCommon from '@/i18n/locales/en/common.json';
+import enSettings from '@/i18n/locales/en/settings.json';
+import enSidebar from '@/i18n/locales/en/sidebar.json';
+import zhAuth from '@/i18n/locales/zh-CN/auth.json';
+import zhChat from '@/i18n/locales/zh-CN/chat.json';
+import zhCodeEditor from '@/i18n/locales/zh-CN/codeEditor.json';
+import zhCommon from '@/i18n/locales/zh-CN/common.json';
+import zhSettings from '@/i18n/locales/zh-CN/settings.json';
+import zhSidebar from '@/i18n/locales/zh-CN/sidebar.json';
 
 // Import supported languages configuration
 

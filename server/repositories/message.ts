@@ -1,9 +1,8 @@
-import { messageIndexDb, type IndexStatus } from '../database/sessions.js';
+import { messageIndexDb, type IndexStatus } from '@server/database/sessions';
+import { BaseRepository } from '@server/repositories/base';
 
-import { BaseRepository } from './base.js';
-
-import type { QueryOptions } from './base.js';
-import type { UnknownRecord } from '../../shared/models/core/common.js';
+import type { QueryOptions } from '@server/repositories/base';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 // Message-related types
 export interface MessageIndexEntry {

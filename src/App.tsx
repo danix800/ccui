@@ -21,14 +21,14 @@
 import { I18nextProvider } from 'react-i18next';
 import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
 
-import AppContent from './AppContent';
-import ProtectedRoute from './components/ProtectedRoute';
-import { AuthProvider } from './contexts/AuthContext';
-import { ThemeProvider } from './contexts/ThemeContext';
-import { WebSocketProvider } from './contexts/WebSocketContext';
-import { TaskMasterProvider } from './features/taskmaster/contexts/TaskMasterContext';
-import { TasksSettingsProvider } from './features/taskmaster/contexts/TasksSettingsContext';
-import i18n from './i18n/config.js';
+import AppContent from '@/AppContent';
+import ProtectedRoute from '@/components/ProtectedRoute';
+import { AuthProvider } from '@/contexts/AuthContext';
+import { ThemeProvider } from '@/contexts/ThemeContext';
+import { WebSocketProvider } from '@/contexts/WebSocketContext';
+import { TaskMasterProvider } from '@/features/taskmaster/contexts/TaskMasterContext';
+import { TasksSettingsProvider } from '@/features/taskmaster/contexts/TasksSettingsContext';
+import i18n from '@/i18n/config';
 
 // Global interface extensions
 declare global {

@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { cn } from '../utils/twUtils';
+import { cn } from '@/utils/twUtils';
 
 interface SessionStatusIndicatorProps {
   className?: string;

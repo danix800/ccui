@@ -13,11 +13,11 @@ import {
 } from 'lucide-react';
 import React from 'react';
 
-import TaskIndicator from '../../../features/taskmaster/components/TaskIndicator';
-import { cn } from '../../../utils/twUtils';
-import SessionStatusIndicator from '../../SessionStatusIndicator';
+import SessionStatusIndicator from '@/components/SessionStatusIndicator';
+import TaskIndicator from '@/features/taskmaster/components/TaskIndicator';
+import { cn } from '@/utils/twUtils';
 
-import type { TFunction } from '../../../utils/sidebarUtils';
+import type { TFunction } from '@/utils/sidebarUtils';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface MobileProjectHeaderProps {

@@ -2,12 +2,10 @@ import { Key, Copy, Check, Github } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { Button } from '@/components/ui/button';
+import { KeyManagementSection } from '@/features/settings/components/KeyManagementSection';
+import { authenticatedFetch } from '@/utils/api';
 import { isRecord } from '@shared/utils/record';
-
-import { Button } from '../../../components/ui/button';
-import { authenticatedFetch } from '../../../utils/api';
-
-import { KeyManagementSection } from './KeyManagementSection';
 
 import type { APIKeyViewModel, UserCredentialViewModel } from '@shared/models/core/settings';
 

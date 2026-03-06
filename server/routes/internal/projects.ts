@@ -7,7 +7,7 @@ import {
   deleteSession,
   deleteProject,
   addProjectManually,
-} from '../../projects.js';
+} from '@server/projects';
 
 import type { Request, Response, Router } from 'express';
 

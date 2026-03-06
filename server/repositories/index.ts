@@ -6,11 +6,11 @@
  */
 
 // Import all repository implementations
-import { BaseRepository } from './base.js';
-import masterMessagesRepository from './master-messages.js';
-import messageRepository from './message.js';
-import orchestrationRepository from './orchestration.js';
-import sessionRepository from './session.js';
+import { BaseRepository } from '@server/repositories/base';
+import masterMessagesRepository from '@server/repositories/master-messages';
+import messageRepository from '@server/repositories/message';
+import orchestrationRepository from '@server/repositories/orchestration';
+import sessionRepository from '@server/repositories/session';
 
 // Export base class for extending
 export { BaseRepository };

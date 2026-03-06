@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import type { TFunction } from '../../../utils/sidebarUtils';
+import type { TFunction } from '@/utils/sidebarUtils';
 import type { ProjectViewModel } from '@shared/models';
 
 // AI Master project path marker

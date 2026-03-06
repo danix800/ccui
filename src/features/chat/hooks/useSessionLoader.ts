@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react';
 
-import { SessionStatusChecker } from '../../../utils/SessionStatusChecker';
+import { SessionStatusChecker } from '@/utils/SessionStatusChecker';
 
-import type { RawMessage } from '../../../utils/messageConverter';
-import type { StatusWebSocket } from '../../../utils/SessionStatusChecker';
-import type { PendingViewSession, TokenBudget } from '../types';
+import type { PendingViewSession, TokenBudget } from '@/features/chat/types';
+import type { RawMessage } from '@/utils/messageConverter';
+import type { StatusWebSocket } from '@/utils/SessionStatusChecker';
 import type { WsCommand, ProjectViewModel, SessionListItem } from '@shared/models';
 import type { MutableRefObject } from 'react';
 

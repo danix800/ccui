@@ -18,18 +18,18 @@ interface ProjectCreationWizardProps {
 // Extracted components
 
 // Extracted hooks
-import { useGithubTokens } from '../features/git/hooks/useGithubTokens';
-import { useFolderBrowser } from '../hooks/useFileOperations';
-import { usePathSuggestions } from '../hooks/usePathSuggestions';
-import { useProjectCreation } from '../hooks/useProjects';
-import { useWizardState } from '../hooks/useWizardState';
 
-import ConfirmationStep from './ProjectWizard/ConfirmationStep';
-import FolderBrowserModal from './ProjectWizard/FolderBrowserModal';
-import ProgressIndicator from './ProjectWizard/ProgressIndicator';
-import WorkspaceConfiguration from './ProjectWizard/WorkspaceConfiguration';
-import WorkspaceTypeSelection from './ProjectWizard/WorkspaceTypeSelection';
-import { Button } from './ui/button';
+import ConfirmationStep from '@/components/ProjectWizard/ConfirmationStep';
+import FolderBrowserModal from '@/components/ProjectWizard/FolderBrowserModal';
+import ProgressIndicator from '@/components/ProjectWizard/ProgressIndicator';
+import WorkspaceConfiguration from '@/components/ProjectWizard/WorkspaceConfiguration';
+import WorkspaceTypeSelection from '@/components/ProjectWizard/WorkspaceTypeSelection';
+import { Button } from '@/components/ui/button';
+import { useGithubTokens } from '@/features/git/hooks/useGithubTokens';
+import { useFolderBrowser } from '@/hooks/useFileOperations';
+import { usePathSuggestions } from '@/hooks/usePathSuggestions';
+import { useProjectCreation } from '@/hooks/useProjects';
+import { useWizardState } from '@/hooks/useWizardState';
 
 export interface PathSuggestion {
   name: string;

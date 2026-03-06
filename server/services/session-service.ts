@@ -7,22 +7,21 @@
  * @module services/session-service
  */
 
-import { toSessionListItem } from '../adapters/session-list-item.js';
-import { sessionMetadataDb } from '../database/sessions.js';
+import { toSessionListItem } from '@server/adapters/session-list-item';
+import { sessionMetadataDb } from '@server/database/sessions';
 import {
   getSessions as getClaudeSessions,
   deleteSession as deleteClaudeSession,
   deleteAllSessions as deleteAllClaudeSessions,
-} from '../projects/claude-sessions.js';
-import { getCodexSessions, deleteCodexSession } from '../projects/codex-sessions.js';
-import { getCursorSessions } from '../projects/cursor-sessions.js';
-import { extractProjectDirectory } from '../projects/index.js';
-import { getProvider, listProviders } from '../providers/index.js';
+} from '@server/projects/claude-sessions';
+import { getCodexSessions, deleteCodexSession } from '@server/projects/codex-sessions';
+import { getCursorSessions } from '@server/projects/cursor-sessions';
+import { extractProjectDirectory } from '@server/projects/index';
+import { getProvider, listProviders } from '@server/providers/index';
+import appSessionService from '@server/services/app-session-service';
 
-import appSessionService from './app-session-service.js';
-
-import type { DbSessionMetadataWithPolicy } from '../database/sessions.js';
-import type { ClaudeProviderSessionMeta } from '../projects/claude-sessions.js';
+import type { DbSessionMetadataWithPolicy } from '@server/database/sessions';
+import type { ClaudeProviderSessionMeta } from '@server/projects/claude-sessions';
 import type {
   PermissionPolicy,
   CreateSessionOptions,
@@ -31,9 +30,9 @@ import type {
   MessageOptions as ProviderMessageOptions,
   ResumeSessionOptions as ProviderResumeSessionOptions,
   SendMessageResponse,
-} from '../providers/base-provider.js';
-import type { SessionDetailDto, SessionListResultDto } from '@shared/models/api/session.js';
-import type { SessionProvider } from '@shared/models/internal.js';
+} from '@server/providers/base-provider';
+import type { SessionDetailDto, SessionListResultDto } from '@shared/models/api/session';
+import type { SessionProvider } from '@shared/models/internal';
 
 function normalizeSessionProvider(value: unknown): SessionProvider | undefined {
   if (value === 'claude' || value === 'cursor' || value === 'codex') return value;

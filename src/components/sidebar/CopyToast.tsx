@@ -1,7 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 
-import type { CopyToastState } from '../../types/hooks';
+import type { CopyToastState } from '@/types/hooks';
 
 interface CopyToastProps {
   copyToast?: CopyToastState | null;

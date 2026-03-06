@@ -7,11 +7,11 @@
  * @module services
  */
 
-import { CodexOutputParser } from './codexOutputParser.js';
-import indexer from './indexer.js';
-import messageService, { MessageService } from './message-service.js';
-import projectService, { ProjectService } from './project-service.js';
-import sessionService, { SessionService } from './session-service.js';
+import { CodexOutputParser } from '@server/services/codexOutputParser';
+import indexer from '@server/services/indexer';
+import messageService, { MessageService } from '@server/services/message-service';
+import projectService, { ProjectService } from '@server/services/project-service';
+import sessionService, { SessionService } from '@server/services/session-service';
 
 type ServiceName = 'session' | 'project' | 'message' | 'indexer';
 

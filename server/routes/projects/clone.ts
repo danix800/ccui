@@ -4,13 +4,16 @@ import * as path from 'path';
 
 import * as express from 'express';
 
-import { isPlainRecord } from '../../../shared/utils/record.js';
-import { addProjectManually } from '../../projects.js';
-import projectService from '../../services/project-service.js';
+import { addProjectManually } from '@server/projects';
+import {
+  validateWorkspacePath,
+  getGithubTokenById,
+  sanitizeGitError,
+} from '@server/routes/projects/utils';
+import projectService from '@server/services/project-service';
+import { isPlainRecord } from '@shared/utils/record';
 
-import { validateWorkspacePath, getGithubTokenById, sanitizeGitError } from './utils.js';
-
-import type { ProjectListItem } from '@shared/models/index.js';
+import type { ProjectListItem } from '@shared/models/index';
 import type { Request, Response, RequestHandler } from 'express';
 
 const router: express.Router = express.Router();

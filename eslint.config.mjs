@@ -53,10 +53,7 @@ export default tseslint.config(
       'react-hooks/exhaustive-deps': 'warn',
 
       // React refresh (for HMR)
-      'react-refresh/only-export-components': [
-        'warn',
-        { allowConstantExport: true },
-      ],
+      'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
     },
   },
 
@@ -132,6 +129,30 @@ export default tseslint.config(
 
       // Prevent duplicate imports
       'import/no-duplicates': 'warn',
+
+      // Enforce alias-based internal imports (no ./ or ../)
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['./*', '../*'],
+              message:
+                'Use alias imports (`@/`, `@server/`, `@shared/`, `@root/`) instead of relative paths.',
+            },
+          ],
+        },
+      ],
+
+      // Guard dynamic imports as well (no relative import())
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "ImportExpression[source.type='Literal'][source.value=/^\\.{1,2}\\//]",
+          message:
+            'Use alias imports (`@/`, `@server/`, `@shared/`, `@root/`) instead of relative paths.',
+        },
+      ],
 
       // Disable rules that conflict with TypeScript
       'no-undef': 'off', // TypeScript handles this

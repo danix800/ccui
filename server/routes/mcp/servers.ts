@@ -1,8 +1,8 @@
 import * as express from 'express';
 
-import { isPlainRecord } from '@shared/utils/record.js';
+import { isPlainRecord } from '@shared/utils/record';
 
-import type { UnknownRecord } from '../../../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 import type { ChildProcess, SpawnOptions } from 'child_process';
 import type { Request, Response } from 'express';
 

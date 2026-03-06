@@ -4,17 +4,16 @@
 
 import React from 'react';
 
-import GitPanel from '../features/git/components/GitPanel';
-import TaskList from '../features/taskmaster/components/TaskList';
+import ErrorBoundary from '@/components/ErrorBoundary';
+import FileTree from '@/components/FileTree';
+import SplitSessionView from '@/components/SplitSessionView';
+import StandaloneShell from '@/components/StandaloneShell';
+import GitPanel from '@/features/git/components/GitPanel';
+import TaskList from '@/features/taskmaster/components/TaskList';
 
-import ErrorBoundary from './ErrorBoundary';
-import FileTree from './FileTree';
-import SplitSessionView from './SplitSessionView';
-import StandaloneShell from './StandaloneShell';
-
-import type { InboundWsEventWithMeta } from '../utils/websocket';
 import type { PRDFile, Task } from '@/features/taskmaster/types';
 import type { DiffInfo } from '@/hooks/useCodeEditor';
+import type { InboundWsEventWithMeta } from '@/utils/websocket';
 import type { SessionListItem, WsCommand, ProjectViewModel } from '@shared/models';
 
 interface ContentPanelsProps {

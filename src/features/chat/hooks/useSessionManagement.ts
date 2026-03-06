@@ -1,8 +1,7 @@
+import { api } from '@/utils/api';
 import { SessionListResultDtoSchema } from '@shared/models';
 
-import { api } from '../../../utils/api';
-
-import type { SessionStatus } from './useSessions';
+import type { SessionStatus } from '@/features/chat/hooks/useSessions';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface SessionDeleteConfirmation {

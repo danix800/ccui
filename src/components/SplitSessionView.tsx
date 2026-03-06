@@ -11,18 +11,17 @@
 
 import React, { useRef, memo } from 'react';
 
-import ChatInterface from '../features/chat/components/ChatInterface';
-import { usePanelManagement } from '../hooks/usePanelManagement';
-import { useProjectSessionSync } from '../hooks/useProjects';
-import { useSplitViewState } from '../hooks/useSplitViewState';
+import ErrorBoundary from '@/components/ErrorBoundary';
+import SessionPanel from '@/components/split-view/SessionPanel';
+import SplitViewSidebar from '@/components/split-view/SplitViewSidebar';
+import SplitViewToolbar from '@/components/split-view/SplitViewToolbar';
+import ChatInterface from '@/features/chat/components/ChatInterface';
+import { usePanelManagement } from '@/hooks/usePanelManagement';
+import { useProjectSessionSync } from '@/hooks/useProjects';
+import { useSplitViewState } from '@/hooks/useSplitViewState';
 
-import ErrorBoundary from './ErrorBoundary';
-import SessionPanel from './split-view/SessionPanel';
-import SplitViewSidebar from './split-view/SplitViewSidebar';
-import SplitViewToolbar from './split-view/SplitViewToolbar';
-
-import type { InboundWsEventWithMeta } from '../utils/websocket';
 import type { DiffInfo } from '@/hooks/useCodeEditor';
+import type { InboundWsEventWithMeta } from '@/utils/websocket';
 import type { WsCommand, ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface SplitSessionViewProps {

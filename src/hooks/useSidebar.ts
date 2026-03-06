@@ -5,7 +5,6 @@
 
 import { useState, useEffect } from 'react';
 
-import type { LoadingProgress } from '../types/loading-progress';
 import type { SessionStatus } from '@/features/chat/hooks/useSessions';
 import type {
   ContextMenuState,
@@ -14,6 +13,7 @@ import type {
   ReleaseInfo,
   SessionDeleteConfirmation,
 } from '@/types/hooks';
+import type { LoadingProgress } from '@/types/loading-progress';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 import type { Dispatch, SetStateAction } from 'react';
 

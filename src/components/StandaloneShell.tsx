@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 
-import Shell from './Shell';
+import Shell from '@/components/Shell';
 
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 

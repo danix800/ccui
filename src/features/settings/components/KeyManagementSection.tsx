@@ -1,12 +1,11 @@
 import { Plus, Trash2 } from 'lucide-react';
 import React, { useState } from 'react';
 
-import { Button } from '../../../components/ui/button';
-import { useKeyManagement } from '../hooks/useKeyManagement';
+import { Button } from '@/components/ui/button';
+import { KeyCreationForm } from '@/features/settings/components/KeyCreationForm';
+import { useKeyManagement } from '@/features/settings/hooks/useKeyManagement';
 
-import { KeyCreationForm } from './KeyCreationForm';
-
-import type { UnknownRecord } from '../../../../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 import type { LucideIcon } from 'lucide-react';
 
 type KeyItem = {

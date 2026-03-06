@@ -1,5 +1,5 @@
-import type { UnknownRecord } from '../../shared/models/core/common.js';
 import type { ChatMessage as SharedChatMessage } from '@shared/models';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 type SharedUiRole = Extract<SharedChatMessage['role'], 'user' | 'assistant' | 'system'>;
 

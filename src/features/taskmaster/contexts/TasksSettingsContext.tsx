@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 
-import { api } from '../../../utils/api';
+import {
+  TasksSettingsContext,
+  type TasksSettingsContextType,
+} from '@/features/taskmaster/contexts/useTasksSettings';
+import { api } from '@/utils/api';
 
-import { TasksSettingsContext, type TasksSettingsContextType } from './useTasksSettings';
-
-import type { UnknownRecord } from '../../../../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 import type { ReactNode } from 'react';
 
 interface TasksSettingsContextProps {

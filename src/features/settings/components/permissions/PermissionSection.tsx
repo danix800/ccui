@@ -1,9 +1,9 @@
 import { Shield, AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { QuickAddButtons } from './QuickAddButtons';
-import { ToolInputSection } from './ToolInputSection';
-import { ToolList } from './ToolList';
+import { QuickAddButtons } from '@/features/settings/components/permissions/QuickAddButtons';
+import { ToolInputSection } from '@/features/settings/components/permissions/ToolInputSection';
+import { ToolList } from '@/features/settings/components/permissions/ToolList';
 
 interface PermissionSectionProps {
   // 'allowed' or 'blocked'

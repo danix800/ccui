@@ -1,7 +1,7 @@
 import { CheckCircle } from 'lucide-react';
 import React from 'react';
 
-import { cn } from '../utils/twUtils';
+import { cn } from '@/utils/twUtils';
 
 interface ProgressStep {
   id: number;

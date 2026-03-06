@@ -1,8 +1,8 @@
 import { X, FolderOpen, Eye, EyeOff, Plus, FolderPlus, Loader2 } from 'lucide-react';
 import React from 'react';
 
-import { Button } from '../ui/button';
-import { Input } from '../ui/input';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 interface FolderSuggestion {
   name: string;

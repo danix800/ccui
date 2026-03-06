@@ -1,6 +1,6 @@
 import express from 'express';
 
-import { getActualProjectPath, validateGitRepository, execAsync } from './shared.js';
+import { getActualProjectPath, validateGitRepository, execAsync } from '@server/routes/git/shared';
 
 import type { Request, Response } from 'express';
 

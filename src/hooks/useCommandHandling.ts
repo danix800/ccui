@@ -1,15 +1,15 @@
 import Fuse from 'fuse.js';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 
-import { authenticatedFetch } from '../utils/api';
-import { handleBuiltInCommand } from '../utils/builtInCommands';
-import { safeLocalStorage } from '../utils/storageManager';
+import { authenticatedFetch } from '@/utils/api';
+import { handleBuiltInCommand } from '@/utils/builtInCommands';
+import { safeLocalStorage } from '@/utils/storageManager';
 
-import type { UnknownRecord } from '../../shared/models/core/common.js';
-import type { UiMessage } from '../types/ui-message';
-import type { CommandResult as BuiltInCommandResult } from '../utils/builtInCommands';
 import type { TokenBudget } from '@/features/chat/types';
+import type { UiMessage } from '@/types/ui-message';
+import type { CommandResult as BuiltInCommandResult } from '@/utils/builtInCommands';
 import type { ProjectViewModel } from '@shared/models';
+import type { UnknownRecord } from '@shared/models/core/common';
 import type { Dispatch, SetStateAction, MutableRefObject, RefObject } from 'react';
 
 interface Command {

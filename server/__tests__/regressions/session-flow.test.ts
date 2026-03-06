@@ -1,9 +1,9 @@
 import { jest } from '@jest/globals';
 
-import { createMessageHandler } from '../../../src/handlers/messageHandlers';
-import { hasActiveSession, isUpdateAdditive } from '../../../src/utils/projectUpdateStrategy';
+import { createMessageHandler } from '@/handlers/messageHandlers';
+import { hasActiveSession, isUpdateAdditive } from '@/utils/projectUpdateStrategy';
 
-import type { MessageHandlerDeps } from '../../../src/types/messageHandlers';
+import type { MessageHandlerDeps } from '@/types/messageHandlers';
 
 function createSessionStorageMock() {
   const store = new Map<string, string>();

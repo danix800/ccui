@@ -3,7 +3,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { promisify } from 'util';
 
-import { extractProjectDirectory } from '../../projects.js';
+import { extractProjectDirectory } from '@server/projects';
 
 const execAsync = promisify(exec);
 

@@ -1,7 +1,7 @@
 import { List, Settings, Terminal, Plus, FileText } from 'lucide-react';
 import React from 'react';
 
-import { cn } from '../../../utils/twUtils';
+import { cn } from '@/utils/twUtils';
 
 interface TaskMasterSetupBannerProps {
   className?: string;

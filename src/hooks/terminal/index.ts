@@ -1,1 +1,1 @@
-export { useTerminal, useTerminalConnection, useTerminalSetup } from './useTerminal';
+export { useTerminal, useTerminalConnection, useTerminalSetup } from '@/hooks/terminal/useTerminal';

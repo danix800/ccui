@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 
-import { useAuth } from '../contexts/useAuth';
-
-import ClaudeLogo from './ClaudeLogo';
+import ClaudeLogo from '@/components/ClaudeLogo';
+import { useAuth } from '@/contexts/useAuth';
 
 const SetupForm = () => {
   const [username, setUsername] = useState<string>('');

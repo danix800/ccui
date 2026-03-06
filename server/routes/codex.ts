@@ -5,14 +5,14 @@ import path from 'path';
 import TOML from '@iarna/toml';
 import express from 'express';
 
-import { isRecord } from '../../shared/utils/record.js';
-import { getCodexSessions, getCodexSessionMessages, deleteCodexSession } from '../projects.js';
-import appSessionService from '../services/app-session-service.js';
-import { CodexOutputParser } from '../services/codexOutputParser.js';
-import { CodexCLIWrapper } from '../utils/codexCLIWrapper.js';
+import { getCodexSessions, getCodexSessionMessages, deleteCodexSession } from '@server/projects';
+import appSessionService from '@server/services/app-session-service';
+import { CodexOutputParser } from '@server/services/codexOutputParser';
+import { CodexCLIWrapper } from '@server/utils/codexCLIWrapper';
+import { isRecord } from '@shared/utils/record';
 
-import type { UnknownRecord } from '../../shared/models/core/common.js';
-import type { CodexProviderSessionMetaDto } from '@shared/models/api/provider-sessions.js';
+import type { CodexProviderSessionMetaDto } from '@shared/models/api/provider-sessions';
+import type { UnknownRecord } from '@shared/models/core/common';
 import type { Request, Response } from 'express';
 
 const router = express.Router();

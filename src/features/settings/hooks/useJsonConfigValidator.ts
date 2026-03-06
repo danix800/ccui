@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { validateMcpConfig } from '../../shared';
+import { validateMcpConfig } from '@/features/shared';
 
 interface UseJsonConfigValidatorReturn {
   jsonValidationError: string;

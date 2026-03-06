@@ -20,10 +20,10 @@ export interface ProviderCapabilities {
   readOnly: boolean; // Sessions are read-only (no message sending)
 }
 
-export type { PermissionPolicy } from '../domain/session/permission-policy.js';
+export type { PermissionPolicy } from '@server/domain/session/permission-policy';
 
-import type { UnknownRecord } from '../../shared/models/core/common.js';
-import type { PermissionPolicy } from '../domain/session/permission-policy.js';
+import type { PermissionPolicy } from '@server/domain/session/permission-policy';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 /**
  * Session status enumeration

@@ -1,6 +1,5 @@
+import { api } from '@/utils/api';
 import { isRecord } from '@shared/utils/record';
-
-import { api } from './api';
 
 /**
  * Status change callback type

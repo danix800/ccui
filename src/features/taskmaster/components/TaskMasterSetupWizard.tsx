@@ -1,12 +1,12 @@
 import { AlertCircle } from 'lucide-react';
 import React from 'react';
 
-import ProgressBar from '../../../components/ProgressBar';
-import StepContent from '../../../components/StepContent';
-import WizardFooter from '../../../components/WizardFooter';
-import WizardHeader from '../../../components/WizardHeader';
-import { cn } from '../../../utils/twUtils';
-import { useTaskMasterSetup } from '../hooks/useTaskOperations';
+import ProgressBar from '@/components/ProgressBar';
+import StepContent from '@/components/StepContent';
+import WizardFooter from '@/components/WizardFooter';
+import WizardHeader from '@/components/WizardHeader';
+import { useTaskMasterSetup } from '@/features/taskmaster/hooks/useTaskOperations';
+import { cn } from '@/utils/twUtils';
 
 import type { ProjectViewModel } from '@shared/models';
 

@@ -1,11 +1,11 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import Sidebar from './Sidebar';
+import Sidebar from '@/components/Sidebar';
 
-import type { LoadingProgress } from '../types/loading-progress';
 import type { SessionStatus } from '@/features/chat/hooks/useSessions';
 import type { ReleaseInfo } from '@/types/hooks';
+import type { LoadingProgress } from '@/types/loading-progress';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface MobileSidebarOverlayProps {

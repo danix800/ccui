@@ -8,7 +8,7 @@
 
 import express from 'express';
 
-import { detectTaskMasterMCPServer, getAllMCPServers } from '../utils/mcp-detector.js';
+import { detectTaskMasterMCPServer, getAllMCPServers } from '@server/utils/mcp-detector';
 
 import type { Request, Response } from 'express';
 

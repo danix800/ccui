@@ -1,12 +1,11 @@
-import { masterMessagesDb } from '../database/master-messages.js';
+import { masterMessagesDb } from '@server/database/master-messages';
+import { BaseRepository } from '@server/repositories/base';
 
-import { BaseRepository } from './base.js';
-
-import type { QueryOptions } from './base.js';
 import type {
   MasterMessageWithParsedDetails,
   MessageStats as DbMessageStats,
-} from '../database/master-messages.js';
+} from '@server/database/master-messages';
+import type { QueryOptions } from '@server/repositories/base';
 
 // Use the database types directly but extend with additional fields needed by repository
 export interface MasterMessage extends MasterMessageWithParsedDetails {

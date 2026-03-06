@@ -5,11 +5,11 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 
-import { api } from '../../../utils/api';
-import { useTaskMaster } from '../contexts/useTaskMaster';
-import { useTasksSettings } from '../contexts/useTasksSettings';
+import { useTaskMaster } from '@/features/taskmaster/contexts/useTaskMaster';
+import { useTasksSettings } from '@/features/taskmaster/contexts/useTasksSettings';
+import { api } from '@/utils/api';
 
-import type { Task, TaskMasterPriority, TaskMasterTaskStatus } from '../types';
+import type { Task, TaskMasterPriority, TaskMasterTaskStatus } from '@/features/taskmaster/types';
 import type { ProjectViewModel } from '@shared/models';
 
 // ============================================================================

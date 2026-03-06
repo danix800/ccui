@@ -5,7 +5,7 @@
  * These types define the data structures for tasks, filtering, and configuration.
  */
 
-import type { UnknownRecord } from '../../../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 /**
  * TaskMaster task status

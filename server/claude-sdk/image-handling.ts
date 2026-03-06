@@ -5,9 +5,9 @@
 import { promises as fs } from 'fs';
 import * as path from 'path';
 
-import { getProjectStoragePath } from './utilities.js';
+import { getProjectStoragePath } from '@server/claude-sdk/utilities';
 
-import type { ImageContentBlock } from './stream-handler.js';
+import type { ImageContentBlock } from '@server/claude-sdk/stream-handler';
 
 // Type definitions
 export interface ImageData {

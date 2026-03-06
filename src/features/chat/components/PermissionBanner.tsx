@@ -1,9 +1,9 @@
 import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { UnknownRecord } from '../../../../shared/models/core/common.js';
-import type { PermissionRequest } from '../../../types/messageHandlers';
+import type { PermissionRequest } from '@/types/messageHandlers';
 import type { SessionListItem } from '@shared/models';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 /** Provider type */
 type Provider = 'claude' | 'cursor' | 'codex';

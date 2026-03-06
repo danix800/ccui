@@ -8,8 +8,8 @@ import os from 'os';
 
 import { WebSocket } from 'ws';
 
-import { SESSION_STATUS } from './config.js';
-import { detectSessionStatus, broadcastSessionStatus } from './ws-connection-manager.js';
+import { SESSION_STATUS } from '@server/index/config';
+import { detectSessionStatus, broadcastSessionStatus } from '@server/index/ws-connection-manager';
 
 import type { IPty } from 'node-pty';
 

@@ -16,6 +16,7 @@ export default defineConfig(({ command: _command, mode }) => {
     resolve: {
       alias: {
         '@': resolve(__dirname, './src'),
+        '@root': resolve(__dirname, '.'),
         '@shared': resolve(__dirname, './shared'),
       },
     },

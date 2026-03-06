@@ -1,11 +1,10 @@
+import { authenticatedFetch } from '@/utils/api';
 import {
   CodexSessionsListResponseSchema,
   CursorSessionsListResponseSchema,
   type CodexProviderSessionMetaDto,
   type CursorProviderSessionMetaDto,
 } from '@shared/models';
-
-import { authenticatedFetch } from './api';
 
 export async function fetchCodexSessionsList(
   projectPath: string

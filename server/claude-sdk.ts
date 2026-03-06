@@ -14,4 +14,4 @@
  */
 
 // Re-export all functions from the modular components
-export * from './claude-sdk/index.js';
+export * from '@server/claude-sdk/index';

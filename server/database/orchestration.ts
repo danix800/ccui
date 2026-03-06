@@ -1,8 +1,7 @@
-import { TaskDatabaseRowSchema, toOrchestrationTaskFromDB } from '@shared/models/core/task.js';
+import { db } from '@server/database/connection';
+import { TaskDatabaseRowSchema, toOrchestrationTaskFromDB } from '@shared/models/core/task';
 
-import { db } from './connection.js';
-
-import type { OrchestrationTask, TaskMetadata } from '@shared/models/core/task.js';
+import type { OrchestrationTask, TaskMetadata } from '@shared/models/core/task';
 
 // Orchestration task record interface (legacy compatibility)
 interface LegacyOrchestrationTask {

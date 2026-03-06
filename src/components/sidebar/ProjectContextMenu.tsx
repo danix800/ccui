@@ -3,9 +3,9 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
-import { cn } from '../../utils/twUtils';
+import { cn } from '@/utils/twUtils';
 
-import type { ContextMenuState } from '../../types/hooks';
+import type { ContextMenuState } from '@/types/hooks';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface ProjectContextMenuProps {

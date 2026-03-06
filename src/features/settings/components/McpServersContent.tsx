@@ -1,4 +1,4 @@
-import McpServerList from './McpServerList';
+import McpServerList from '@/features/settings/components/McpServerList';
 
 import type { ComponentProps } from 'react';
 

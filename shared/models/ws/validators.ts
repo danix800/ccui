@@ -9,7 +9,7 @@ import {
   WsProjectsUpdatedEventSchema,
   WsTokenBudgetEventSchema,
   WsErrorEventSchema,
-} from './events.js';
+} from '@shared/models/ws/events';
 
 // ============================================================================
 // RUNTIME VALIDATION

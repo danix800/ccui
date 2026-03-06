@@ -1,8 +1,7 @@
 import React from 'react';
 
-import { useWebSocket } from '../utils/websocket';
-
-import { WebSocketContext } from './useWebSocketContext';
+import { WebSocketContext } from '@/contexts/useWebSocketContext';
+import { useWebSocket } from '@/utils/websocket';
 
 import type { ReactNode } from 'react';
 

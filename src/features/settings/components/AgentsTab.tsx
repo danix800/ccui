@@ -1,11 +1,11 @@
 import { useTranslation } from 'react-i18next';
 
-import AccountContent from './AccountContent';
-import AgentListItem from './AgentListItem';
-import McpServersContent from './McpServersContent';
-import PermissionsContent from './PermissionsContent';
+import AccountContent from '@/features/settings/components/AccountContent';
+import AgentListItem from '@/features/settings/components/AgentListItem';
+import McpServersContent from '@/features/settings/components/McpServersContent';
+import PermissionsContent from '@/features/settings/components/PermissionsContent';
 
-import type { McpServersContentProps } from './McpServersContent';
+import type { McpServersContentProps } from '@/features/settings/components/McpServersContent';
 import type { MCPServerSettings } from '@shared/models';
 
 interface AuthStatus {

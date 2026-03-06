@@ -18,7 +18,7 @@
 // SHARED VIEW-MODEL TYPES (IMPORT ONLY)
 // ============================================================================
 
-import type { TFunction } from '../utils/sidebarUtils';
+import type { TFunction } from '@/utils/sidebarUtils';
 import type { ProjectViewModel, SessionListItem, UnknownRecord } from '@shared/models';
 
 /**

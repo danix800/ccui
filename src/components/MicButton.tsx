@@ -1,7 +1,7 @@
 import { Mic, Loader2, Brain } from 'lucide-react';
 import React, { useState, useEffect, useRef } from 'react';
 
-import { transcribeWithWhisper } from '../utils/whisper';
+import { transcribeWithWhisper } from '@/utils/whisper';
 
 type RecordingState = 'idle' | 'recording' | 'transcribing' | 'processing';
 

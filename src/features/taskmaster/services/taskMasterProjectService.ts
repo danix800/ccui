@@ -1,6 +1,6 @@
-import { api } from '../../../utils/api';
+import { api } from '@/utils/api';
 
-import type { MCPServerStatus } from '../contexts/TaskMasterContext';
+import type { MCPServerStatus } from '@/features/taskmaster/contexts/TaskMasterContext';
 import type { ProjectViewModel, User } from '@shared/models';
 
 /**

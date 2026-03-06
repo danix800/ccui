@@ -6,15 +6,15 @@
 import Fuse from 'fuse.js';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 
-import { safeLocalStorage } from '../utils/storageManager';
+import { safeLocalStorage } from '@/utils/storageManager';
 
-import type { UnknownRecord } from '../../shared/models/core/common.js';
 import type {
   ContextMenuState,
   CopyToastState,
   DeleteMultiSessionsConfirmation,
-} from '../types/hooks';
+} from '@/types/hooks';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
+import type { UnknownRecord } from '@shared/models/core/common';
 import type { RefObject, Dispatch, SetStateAction, CSSProperties } from 'react';
 
 interface MenuPosition {

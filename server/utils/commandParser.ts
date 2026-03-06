@@ -6,7 +6,7 @@ import { promisify } from 'util';
 import matter from 'gray-matter';
 import { parse as parseShellCommand } from 'shell-quote';
 
-import type { UnknownRecord } from '../../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 import type { ParseEntry } from 'shell-quote';
 
 const execFileAsync = promisify(execFile);

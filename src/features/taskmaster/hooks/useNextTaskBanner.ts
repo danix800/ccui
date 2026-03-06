@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { api } from '../../../utils/api';
+import { api } from '@/utils/api';
 
 import type { ProjectViewModel } from '@shared/models';
 

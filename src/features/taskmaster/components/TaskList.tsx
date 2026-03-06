@@ -14,19 +14,18 @@ import {
 } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 
-import { api } from '../../../utils/api';
-import { cn } from '../../../utils/twUtils';
-import { useTaskMaster } from '../contexts/useTaskMaster';
-import { useTaskFiltering } from '../hooks/useTaskOperations';
-
-import CreateTaskModal from './CreateTaskModal';
-import TaskCard from './TaskCard';
+import CreateTaskModal from '@/features/taskmaster/components/CreateTaskModal';
+import TaskCard from '@/features/taskmaster/components/TaskCard';
 import {
   TaskMasterNotConfigured,
   TaskMasterGettingStarted,
   TaskMasterSetupModal,
   TaskMasterHelpGuide,
-} from './TaskList/index';
+} from '@/features/taskmaster/components/TaskList/index';
+import { useTaskMaster } from '@/features/taskmaster/contexts/useTaskMaster';
+import { useTaskFiltering } from '@/features/taskmaster/hooks/useTaskOperations';
+import { api } from '@/utils/api';
+import { cn } from '@/utils/twUtils';
 
 import type {
   Task,
@@ -36,7 +35,7 @@ import type {
   ViewMode,
   PRDFile,
   TaskMasterTaskStatus,
-} from '../types';
+} from '@/features/taskmaster/types';
 import type { ProjectViewModel } from '@shared/models';
 
 interface TaskListProps {

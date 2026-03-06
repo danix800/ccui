@@ -8,9 +8,9 @@
 
 import express from 'express';
 
-import analysisRouter from './analysis.js';
-import stepsRouter from './steps.js';
-import tasksRouter from './tasks.js';
+import analysisRouter from '@server/routes/taskmaster/analysis';
+import stepsRouter from '@server/routes/taskmaster/steps';
+import tasksRouter from '@server/routes/taskmaster/tasks';
 
 const router = express.Router();
 

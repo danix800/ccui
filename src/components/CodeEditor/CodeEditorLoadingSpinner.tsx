@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { FileItem } from '../CodeEditor';
+import type { FileItem } from '@/components/CodeEditor';
 
 interface CodeEditorLoadingSpinnerProps {
   file?: FileItem;

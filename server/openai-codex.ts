@@ -15,10 +15,10 @@
 
 import { Codex } from '@openai/codex-sdk';
 
-import { transformCodexEvent } from './utils/codexEventTransformer.js';
-import { mapPermissionModeToCodexOptions } from './utils/permissionModeMapper.js';
+import { transformCodexEvent } from '@server/utils/codexEventTransformer';
+import { mapPermissionModeToCodexOptions } from '@server/utils/permissionModeMapper';
 
-import type { UnknownRecord } from '../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 // Types
 interface CodexOptions {

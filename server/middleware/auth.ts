@@ -1,8 +1,8 @@
 import jwt from 'jsonwebtoken';
 
-import { userDb } from '../database/db.js';
+import { userDb } from '@server/database/db';
 
-import type { User } from '../database/db.js';
+import type { User } from '@server/database/db';
 import type { Request, Response, NextFunction } from 'express';
 
 // Extend Express Request type to include user property

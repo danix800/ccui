@@ -3,19 +3,22 @@ import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 
-import { CODEX_MODELS } from '../../../shared/modelConstants.js';
-import { isPlainRecord } from '../../../shared/utils/record.js';
-import { queryClaudeSDK } from '../../claude-sdk.js';
-import { spawnCursor } from '../../cursor-cli.js';
-import { githubTokensDb } from '../../database/db.js';
-import { queryCodex } from '../../openai-codex.js';
-import { addProjectManually } from '../../projects.js';
+import { queryClaudeSDK } from '@server/claude-sdk';
+import { spawnCursor } from '@server/cursor-cli';
+import { githubTokensDb } from '@server/database/db';
+import { queryCodex } from '@server/openai-codex';
+import { addProjectManually } from '@server/projects';
+import { cloneGitHubRepo, handleGitHubWorkflow } from '@server/routes/agent/github-ops';
+import {
+  validateBranchName,
+  autogenerateBranchName,
+  cleanupProject,
+} from '@server/routes/agent/shared';
+import { SSEStreamWriter, ResponseCollector } from '@server/routes/agent/stream-handlers';
+import { CODEX_MODELS } from '@shared/modelConstants';
+import { isPlainRecord } from '@shared/utils/record';
 
-import { cloneGitHubRepo, handleGitHubWorkflow } from './github-ops.js';
-import { validateBranchName, autogenerateBranchName, cleanupProject } from './shared.js';
-import { SSEStreamWriter, ResponseCollector } from './stream-handlers.js';
-
-import type { MessageWriter } from '../../claude-sdk.js';
+import type { MessageWriter } from '@server/claude-sdk';
 import type { Request, Response } from 'express';
 
 // Types for request body

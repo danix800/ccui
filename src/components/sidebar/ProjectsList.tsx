@@ -1,11 +1,11 @@
 import React from 'react';
 
-import EmptyStates from '../sidebar/EmptyStates';
-import LoadingState from '../sidebar/LoadingState';
-import ProjectItem from '../sidebar/ProjectItem';
-import { ScrollArea } from '../ui/scroll-area';
+import EmptyStates from '@/components/sidebar/EmptyStates';
+import LoadingState from '@/components/sidebar/LoadingState';
+import ProjectItem from '@/components/sidebar/ProjectItem';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
-import type { LoadingProgress } from '../../types/loading-progress';
+import type { LoadingProgress } from '@/types/loading-progress';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface ActiveSessionStatus {

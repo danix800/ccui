@@ -10,18 +10,20 @@
 
 import express from 'express';
 
-import { extractProjectDirectory, getProjects } from '../projects.js';
-import { detectTaskMasterMCPServer } from '../utils/mcp-detector.js';
-
-import { checkTaskMasterInstallation, detectTaskMasterFolder } from './taskmaster/detection.js';
+import { extractProjectDirectory, getProjects } from '@server/projects';
+import {
+  checkTaskMasterInstallation,
+  detectTaskMasterFolder,
+} from '@server/routes/taskmaster/detection';
 // Import sub-routers
-import taskRoutes from './taskmaster/index.js';
-import prdRoutes from './taskmaster/prd-routes.js';
-import templateRoutes from './taskmaster/template-routes.js';
+import taskRoutes from '@server/routes/taskmaster/index';
+import prdRoutes from '@server/routes/taskmaster/prd-routes';
+import templateRoutes from '@server/routes/taskmaster/template-routes';
+import { detectTaskMasterMCPServer } from '@server/utils/mcp-detector';
 
-import type { TaskMasterDetection } from './taskmaster/detection.js';
-import type { UnknownRecord } from '../../shared/models/core/common.js';
-import type { DiscoveredProject } from '../projects/index.js';
+import type { DiscoveredProject } from '@server/projects/index';
+import type { TaskMasterDetection } from '@server/routes/taskmaster/detection';
+import type { UnknownRecord } from '@shared/models/core/common';
 import type { Request, Response, NextFunction } from 'express';
 
 const router = express.Router();

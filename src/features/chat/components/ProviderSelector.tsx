@@ -1,11 +1,11 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS } from '../../../../shared/modelConstants';
-import ClaudeLogo from '../../../components/ClaudeLogo.jsx';
-import CodexLogo from '../../../components/CodexLogo.jsx';
-import CursorLogo from '../../../components/CursorLogo';
-import NextTaskBanner from '../../taskmaster/components/NextTaskBanner';
+import ClaudeLogo from '@/components/ClaudeLogo.jsx';
+import CodexLogo from '@/components/CodexLogo.jsx';
+import CursorLogo from '@/components/CursorLogo';
+import NextTaskBanner from '@/features/taskmaster/components/NextTaskBanner';
+import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS } from '@shared/modelConstants';
 
 /** Provider type - local definition to avoid import issues */
 type ProviderType = 'claude' | 'cursor' | 'codex';

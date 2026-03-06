@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 
-import { cn } from '../utils/twUtils';
+import { cn } from '@/utils/twUtils';
 
 interface TooltipProps {
   children: React.ReactNode;

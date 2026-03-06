@@ -22,31 +22,31 @@ import {
   ensureAIMasterWorkspace,
   removePermissionHook,
   setupPermissionHook,
-} from './index/ai-master.js';
-import { mountCatchAllRoute, mountRoutes } from './index/api-routes.js';
+} from '@server/index/ai-master';
+import { mountCatchAllRoute, mountRoutes } from '@server/index/api-routes';
 import {
   AI_MASTER_WORKSPACE,
   SESSION_STATUS,
   findAvailablePort,
   getInitialPort,
   loadEnv,
-} from './index/config.js';
-import { mountFileOperationRoutes } from './index/file-operations.js';
-import { getFileTree, permToRwx } from './index/file-tree.js';
-import { createExpressApp, setupStaticFiles } from './index/middleware.js';
+} from '@server/index/config';
+import { mountFileOperationRoutes } from '@server/index/file-operations';
+import { getFileTree, permToRwx } from '@server/index/file-tree';
+import { createExpressApp, setupStaticFiles } from '@server/index/middleware';
 import {
   broadcastProgress,
   generateLoadId,
   setupProjectsWatcher,
-} from './index/projects-watcher.js';
-import { setupShutdownHandlers, startServer } from './index/server-lifecycle.js';
-import { getApp, getPtySessionsMap, getServer, getWss } from './index/shared-state.js';
+} from '@server/index/projects-watcher';
+import { setupShutdownHandlers, startServer } from '@server/index/server-lifecycle';
+import { getApp, getPtySessionsMap, getServer, getWss } from '@server/index/shared-state';
 import {
   WebSocketWriter,
   broadcastSessionStatus,
   createWebSocketServer,
   detectSessionStatus,
-} from './index/websocket-handler.js';
+} from '@server/index/websocket-handler';
 
 import type { Express } from 'express';
 import type { Server } from 'http';
@@ -60,7 +60,7 @@ const initialPort: number = getInitialPort();
 const PORT: number = await findAvailablePort(initialPort);
 
 if (PORT !== initialPort) {
-  const { c } = await import('./utils/logger.js');
+  const { c } = await import('@server/utils/logger');
   console.log(
     `${c.info('[INFO]')} Using port ${PORT} (initial port ${initialPort} was unavailable)`
   );

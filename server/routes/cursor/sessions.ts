@@ -6,9 +6,9 @@ import path from 'path';
 import { open } from 'sqlite';
 import sqlite3 from 'sqlite3';
 
-import { isRecord } from '@shared/utils/record.js';
+import { isRecord } from '@shared/utils/record';
 
-import type { UnknownRecord } from '../../../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 import type { Request, Response } from 'express';
 import type { Database } from 'sqlite';
 

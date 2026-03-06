@@ -10,8 +10,8 @@ import path from 'path';
 
 import fetch from 'node-fetch';
 
-import { isRecord } from '../../shared/utils/record.js';
-import { authenticateToken } from '../middleware/auth.js';
+import { authenticateToken } from '@server/middleware/auth';
+import { isRecord } from '@shared/utils/record';
 
 import type { Request, Response, Express } from 'express';
 import type { FileFilterCallback as MulterFileFilterCallback } from 'multer';

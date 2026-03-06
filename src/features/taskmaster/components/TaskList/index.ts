@@ -3,5 +3,5 @@ export {
   TaskMasterNotConfigured,
   TaskMasterGettingStarted,
   TaskMasterSetupModal,
-} from './TaskMasterEmptyStates';
-export { TaskMasterHelpGuide } from './TaskMasterHelpGuide';
+} from '@/features/taskmaster/components/TaskList/TaskMasterEmptyStates';
+export { TaskMasterHelpGuide } from '@/features/taskmaster/components/TaskList/TaskMasterHelpGuide';

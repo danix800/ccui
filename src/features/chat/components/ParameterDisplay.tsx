@@ -4,9 +4,9 @@ import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 
-import { markdownComponents } from '../../../utils/markdownComponents.jsx';
+import { markdownComponents } from '@/utils/markdownComponents.jsx';
 
-import type { UnknownRecord } from '../../../../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 import type { Components } from 'react-markdown';
 
 interface RawParameterDisplayProps {

@@ -1,16 +1,15 @@
 import { useState, useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 
-import { isRecord } from '@shared/utils/record';
-
+import { authenticatedFetch } from '@/utils/api';
 import {
   CLAUDE_MODELS,
   CURSOR_MODELS,
   CODEX_MODELS,
   type ModelSystem,
-} from '../../shared/modelConstants';
-import { authenticatedFetch } from '../utils/api';
+} from '@shared/modelConstants';
+import { isRecord } from '@shared/utils/record';
 
-import type { PermissionRequest } from '../types/messageHandlers';
+import type { PermissionRequest } from '@/types/messageHandlers';
 import type { SessionListItem } from '@shared/models';
 
 interface UseProviderStateReturn {

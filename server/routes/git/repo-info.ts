@@ -8,7 +8,7 @@ import {
   validateGitRepository,
   stripDiffHeaders,
   execAsync,
-} from './shared.js';
+} from '@server/routes/git/shared';
 
 import type { Request, Response } from 'express';
 

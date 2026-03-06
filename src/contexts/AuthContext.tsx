@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 
-import { api } from '../utils/api';
-
-import { AuthContext, type AuthContextType } from './useAuth';
+import { AuthContext, type AuthContextType } from '@/contexts/useAuth';
+import { api } from '@/utils/api';
 
 import type { User } from '@shared/models';
 import type { ReactNode } from 'react';

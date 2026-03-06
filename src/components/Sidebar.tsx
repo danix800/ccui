@@ -1,31 +1,30 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useSessionManagement } from '../features/chat/hooks/useSessionManagement';
-import { useTaskMaster } from '../features/taskmaster/contexts/useTaskMaster';
-import { useTasksSettings } from '../features/taskmaster/contexts/useTasksSettings';
-import { useDeleteConfirmation } from '../hooks/useDeleteConfirmation';
-import { useContextMenu } from '../hooks/useMenuOperations';
-import { useStarredProjects, useProjectManagement } from '../hooks/useProjects';
-import { useSidebarState } from '../hooks/useSidebar';
+import ActionButtons from '@/components/sidebar/ActionButtons';
+import ProjectsList from '@/components/sidebar/ProjectsList';
+import SearchFilter from '@/components/sidebar/SearchFilter';
+import SidebarHeader from '@/components/sidebar/SidebarHeader';
+import SidebarModals from '@/components/sidebar/SidebarModals';
+import SidebarSettings from '@/components/sidebar/SidebarSettings';
+import VersionUpdateNotification from '@/components/sidebar/VersionUpdateNotification';
+import { useSessionManagement } from '@/features/chat/hooks/useSessionManagement';
+import { useTaskMaster } from '@/features/taskmaster/contexts/useTaskMaster';
+import { useTasksSettings } from '@/features/taskmaster/contexts/useTasksSettings';
+import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation';
+import { useContextMenu } from '@/hooks/useMenuOperations';
+import { useStarredProjects, useProjectManagement } from '@/hooks/useProjects';
+import { useSidebarState } from '@/hooks/useSidebar';
 import {
   getAllSessions,
   sortProjects,
   filterProjects,
   createTouchHandler,
-} from '../utils/sidebarUtils';
+} from '@/utils/sidebarUtils';
 
-import ActionButtons from './sidebar/ActionButtons';
-import ProjectsList from './sidebar/ProjectsList';
-import SearchFilter from './sidebar/SearchFilter';
-import SidebarHeader from './sidebar/SidebarHeader';
-import SidebarModals from './sidebar/SidebarModals';
-import SidebarSettings from './sidebar/SidebarSettings';
-import VersionUpdateNotification from './sidebar/VersionUpdateNotification';
-
-import type { LoadingProgress } from '../types/loading-progress';
 import type { SessionStatus } from '@/features/chat/hooks/useSessions';
 import type { ReleaseInfo } from '@/types/hooks';
+import type { LoadingProgress } from '@/types/loading-progress';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface SidebarProps {

@@ -1,12 +1,12 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS } from '../../../../shared/modelConstants';
-import ClaudeLogo from '../../../components/ClaudeLogo.jsx';
-import CodexLogo from '../../../components/CodexLogo.jsx';
-import CursorLogo from '../../../components/CursorLogo';
-import NextTaskBanner from '../../taskmaster/components/NextTaskBanner';
-import { useTasksSettings } from '../../taskmaster/contexts/useTasksSettings';
+import ClaudeLogo from '@/components/ClaudeLogo.jsx';
+import CodexLogo from '@/components/CodexLogo.jsx';
+import CursorLogo from '@/components/CursorLogo';
+import NextTaskBanner from '@/features/taskmaster/components/NextTaskBanner';
+import { useTasksSettings } from '@/features/taskmaster/contexts/useTasksSettings';
+import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS } from '@shared/modelConstants';
 
 import type { SessionListItem } from '@shared/models';
 

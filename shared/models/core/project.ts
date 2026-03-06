@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { SessionListItemSchema } from './session';
+import { SessionListItemSchema } from '@shared/models/core/session';
 
 // ============================================================================
 // PROJECT - Core Domain Model (legacy, not the API boundary)

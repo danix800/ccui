@@ -1,6 +1,6 @@
 import express from 'express';
 
-import { masterMessagesDb } from '../../database/db.js';
+import { masterMessagesDb } from '@server/database/db';
 
 import type { Request, Response, Router } from 'express';
 

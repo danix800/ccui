@@ -1,5 +1,5 @@
 // Import the modular internal API router
-import createInternalApiRouter from './internal/index.js';
+import createInternalApiRouter from '@server/routes/internal/index';
 
 // Re-export the router factory for backward compatibility
 export default createInternalApiRouter;

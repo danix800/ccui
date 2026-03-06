@@ -5,11 +5,11 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 
-import { version } from '../../package.json';
+import { version } from '@root/package.json';
 
-import type { ReleaseInfo } from '../types/hooks';
-import type { LoadingProgress } from '../types/loading-progress';
 import type { SessionStatus } from '@/features/chat/hooks/useSessions';
+import type { ReleaseInfo } from '@/types/hooks';
+import type { LoadingProgress } from '@/types/loading-progress';
 import type { SessionListItem } from '@shared/models';
 
 // SessionListItem status constants (matching backend)

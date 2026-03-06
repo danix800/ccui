@@ -3,9 +3,9 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
-import { Button } from '../ui/button';
+import { Button } from '@/components/ui/button';
 
-import type { DeleteMultiSessionsConfirmation } from '../../types/hooks';
+import type { DeleteMultiSessionsConfirmation } from '@/types/hooks';
 
 interface DeleteAllSessionsConfirmationModalProps {
   deleteAllSessionsConfirmation?: DeleteMultiSessionsConfirmation | null;

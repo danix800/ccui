@@ -4,9 +4,8 @@ import path from 'path';
 
 import { Octokit } from '@octokit/rest';
 
-import { isPlainRecord } from '../../../shared/utils/record.js';
-
-import { normalizeGitHubUrl, parseGitHubUrl } from './shared.js';
+import { normalizeGitHubUrl, parseGitHubUrl } from '@server/routes/agent/shared';
+import { isPlainRecord } from '@shared/utils/record';
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;

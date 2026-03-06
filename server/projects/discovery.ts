@@ -12,15 +12,15 @@ import readline from 'readline';
 
 import { z } from 'zod';
 
-import { getSessions } from './claude-sessions.js';
-import { getCodexSessions } from './codex-sessions.js';
-import { loadProjectConfig, projectDirectoryCache } from './config.js';
-import { getCursorSessions } from './cursor-sessions.js';
+import { getSessions } from '@server/projects/claude-sessions';
+import { getCodexSessions } from '@server/projects/codex-sessions';
+import { loadProjectConfig, projectDirectoryCache } from '@server/projects/config';
+import { getCursorSessions } from '@server/projects/cursor-sessions';
 
-import type { ClaudeProviderSessionMeta } from './claude-sessions.js';
-import type { CodexProviderSessionMeta } from './codex-sessions.js';
-import type { CursorProviderSessionMeta } from './cursor-sessions.js';
-import type { UnknownRecord } from '../../shared/models/core/common.js';
+import type { ClaudeProviderSessionMeta } from '@server/projects/claude-sessions';
+import type { CodexProviderSessionMeta } from '@server/projects/codex-sessions';
+import type { CursorProviderSessionMeta } from '@server/projects/cursor-sessions';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 // ======================= Interfaces ========================
 

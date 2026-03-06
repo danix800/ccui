@@ -2,7 +2,7 @@
  * Session management functions
  */
 
-import type { PermissionPolicy } from './core.js';
+import type { PermissionPolicy } from '@server/claude-sdk/core';
 
 // Type definitions
 export interface QueryInstance {

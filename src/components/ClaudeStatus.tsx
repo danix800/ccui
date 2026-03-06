@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 
-import { cn } from '../utils/twUtils';
+import { cn } from '@/utils/twUtils';
 
 interface ClaudeStatusProps {
   status?: {

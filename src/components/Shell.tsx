@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useMemo } from 'react';
 import '@xterm/xterm/css/xterm.css';
 import { useTranslation } from 'react-i18next';
 
-import { useTerminal } from '../hooks/terminal/useTerminal';
+import { useTerminal } from '@/hooks/terminal/useTerminal';
 
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 

@@ -1,8 +1,8 @@
 import React from 'react';
 
-import ClaudeLogo from '../../../components/ClaudeLogo.jsx';
-import CodexLogo from '../../../components/CodexLogo.jsx';
-import CursorLogo from '../../../components/CursorLogo';
+import ClaudeLogo from '@/components/ClaudeLogo.jsx';
+import CodexLogo from '@/components/CodexLogo.jsx';
+import CursorLogo from '@/components/CursorLogo';
 
 /**
  * ThinkingIndicator - Shows animated "thinking" state when Claude/Cursor/Codex is processing

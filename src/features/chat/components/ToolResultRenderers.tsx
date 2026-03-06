@@ -4,10 +4,14 @@ import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 
-import TodoList from '../../../components/TodoList';
-import { DetailsCollapsible } from '../../shared';
-
-import ToolResultCard, { SuccessIcon, FileIcon, QuestionIcon, FileButton } from './ToolResultCard';
+import TodoList from '@/components/TodoList';
+import ToolResultCard, {
+  SuccessIcon,
+  FileIcon,
+  QuestionIcon,
+  FileButton,
+} from '@/features/chat/components/ToolResultCard';
+import { DetailsCollapsible } from '@/features/shared';
 
 import type { ProjectViewModel } from '@shared/models';
 

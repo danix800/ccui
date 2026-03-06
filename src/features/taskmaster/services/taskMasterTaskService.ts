@@ -1,12 +1,12 @@
-import { api } from '../../../utils/api';
+import { api } from '@/utils/api';
 
-import type { TaskMasterTask as Task } from '../types';
+import type { TaskMasterTask as Task } from '@/features/taskmaster/types';
 import type { ProjectViewModel, User } from '@shared/models';
 
 /**
  * Re-export TaskMasterTask from types for backward compatibility
  */
-export type { TaskMasterTask } from '../types';
+export type { TaskMasterTask } from '@/features/taskmaster/types';
 
 /**
  * Options for fetchTasks method

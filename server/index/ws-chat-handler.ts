@@ -5,35 +5,33 @@
  * Processes commands, manages sessions, and handles permission requests.
  */
 
-import { safeParseWsCommand } from '@shared/models/ws/commands.js';
-
-import { isRecord } from '../../shared/utils/record.js';
 import {
   queryClaudeSDK,
   abortClaudeSDKSession,
   isClaudeSDKSessionActive,
   getActiveClaudeSDKSessions,
   resolveToolApproval,
-} from '../claude-sdk.js';
+} from '@server/claude-sdk';
 import {
   spawnCursor,
   abortCursorSession,
   isCursorSessionActive,
   getActiveCursorSessions,
-} from '../cursor-cli.js';
+} from '@server/cursor-cli';
+import { getConnectedClients } from '@server/index/shared-state';
+import { WebSocketWriter } from '@server/index/ws-connection-manager';
 import {
   queryCodex,
   abortCodexSession,
   isCodexSessionActive,
   getActiveCodexSessions,
-} from '../openai-codex.js';
-import appSessionService from '../services/app-session-service.js';
+} from '@server/openai-codex';
+import appSessionService from '@server/services/app-session-service';
+import { safeParseWsCommand } from '@shared/models/ws/commands';
+import { isRecord } from '@shared/utils/record';
 
-import { getConnectedClients } from './shared-state.js';
-import { WebSocketWriter } from './ws-connection-manager.js';
-
-import type { UnknownRecord } from '../../shared/models/core/common.js';
-import type { WsCommand } from '@shared/models/ws/commands.js';
+import type { UnknownRecord } from '@shared/models/core/common';
+import type { WsCommand } from '@shared/models/ws/commands';
 import type { WebSocket } from 'ws';
 
 function getErrorMessage(error: unknown): string {

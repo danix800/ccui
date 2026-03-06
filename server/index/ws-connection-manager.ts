@@ -7,22 +7,20 @@
 
 import { WebSocketServer, WebSocket } from 'ws';
 
-import { safeParseWsEvent } from '@shared/models/ws/validators.js';
-
-import { isPlainRecord as isRecord } from '../../shared/utils/record.js';
-import { authenticateWebSocket } from '../middleware/auth.js';
+import { SESSION_STATUS } from '@server/index/config';
+import { getConnectedClients, getPtySessionsMap, getWss, setWss } from '@server/index/shared-state';
+import { authenticateWebSocket } from '@server/middleware/auth';
 import {
   toWsEventFromClaude,
   toWsEventFromCursor,
   toWsEventFromCodex,
   toWsEventFromGeneric,
-} from '../ws/adapters/index.js';
+} from '@server/ws/adapters/index';
+import { safeParseWsEvent } from '@shared/models/ws/validators';
+import { isPlainRecord as isRecord } from '@shared/utils/record';
 
-import { SESSION_STATUS } from './config.js';
-import { getConnectedClients, getPtySessionsMap, getWss, setWss } from './shared-state.js';
-
-import type { UnknownRecord } from '../../shared/models/core/common.js';
-import type { WsEvent } from '@shared/models/ws/events.js';
+import type { UnknownRecord } from '@shared/models/core/common';
+import type { WsEvent } from '@shared/models/ws/events';
 import type { Server as HttpServer, IncomingMessage } from 'http';
 
 function asRecord(value: unknown): UnknownRecord | null {

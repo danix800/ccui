@@ -2,13 +2,13 @@ import { Settings2 } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import AppearanceSettings from './AppearanceSettings';
-import DraggableHandle from './DraggableHandle';
-import InputSettings from './InputSettings';
-import NotificationSettings from './NotificationSettings';
-import ToolDisplaySettings from './ToolDisplaySettings';
-import ViewSettings from './ViewSettings';
-import WhisperSettings from './WhisperSettings';
+import AppearanceSettings from '@/features/settings/components/AppearanceSettings';
+import DraggableHandle from '@/features/settings/components/DraggableHandle';
+import InputSettings from '@/features/settings/components/InputSettings';
+import NotificationSettings from '@/features/settings/components/NotificationSettings';
+import ToolDisplaySettings from '@/features/settings/components/ToolDisplaySettings';
+import ViewSettings from '@/features/settings/components/ViewSettings';
+import WhisperSettings from '@/features/settings/components/WhisperSettings';
 
 interface QuickSettingsPanelProps {
   autoExpandTools?: boolean;

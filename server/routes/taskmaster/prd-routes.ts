@@ -10,10 +10,9 @@ import path from 'path';
 
 import express from 'express';
 
-import { extractProjectDirectory } from '../../projects.js';
-import { broadcastTaskMasterTasksUpdate } from '../../utils/taskmaster-websocket.js';
-
-import { executeTaskMasterCommand } from './cli-utils.js';
+import { extractProjectDirectory } from '@server/projects';
+import { executeTaskMasterCommand } from '@server/routes/taskmaster/cli-utils';
+import { broadcastTaskMasterTasksUpdate } from '@server/utils/taskmaster-websocket';
 
 import type { Request, Response } from 'express';
 

@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 
-import { useSettingsPersistence } from '../hooks/useSettings';
-
-import PermissionsContent from './PermissionsContent';
+import PermissionsContent from '@/features/settings/components/PermissionsContent';
+import { useSettingsPersistence } from '@/features/settings/hooks/useSettings';
 
 interface PermissionSettings {
   claude: {

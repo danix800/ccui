@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 
-import { authenticatedFetch } from '../../../utils/api';
+import { authenticatedFetch } from '@/utils/api';
 
 import type { DiffInfo } from '@/hooks/useCodeEditor';
 import type { ProjectViewModel } from '@shared/models';

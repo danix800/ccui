@@ -5,11 +5,10 @@ import path from 'path';
 import express from 'express';
 import matter from 'gray-matter';
 
-import { isPlainRecord } from '../../../shared/utils/record.js';
+import { builtInHandlers } from '@server/routes/commands/claude-commands';
+import { isPlainRecord } from '@shared/utils/record';
 
-import { builtInHandlers } from './claude-commands.js';
-
-import type { UnknownRecord } from '../../../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 import type { Request, Response } from 'express';
 
 const router = express.Router();

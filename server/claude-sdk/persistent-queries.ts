@@ -3,9 +3,9 @@
  * Based on claude-code-acp-local-repo implementation
  */
 
-import type { SDKOptions } from './core.js';
-import type { Pushable } from './utilities.js';
 import type { Query, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { SDKOptions } from '@server/claude-sdk/core';
+import type { Pushable } from '@server/claude-sdk/utilities';
 
 // Type definitions
 export interface PersistentQueryWrapper {

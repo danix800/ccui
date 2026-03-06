@@ -12,4 +12,4 @@
  * - ./agent/stream-handlers.js - SSE and response collection classes
  */
 
-export { default } from './agent/index.js';
+export { default } from '@server/routes/agent/index';

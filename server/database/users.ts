@@ -1,4 +1,4 @@
-import { db } from './connection.js';
+import { db } from '@server/database/connection';
 
 // User record interface
 interface User {

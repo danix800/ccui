@@ -1,7 +1,7 @@
 import { History, RefreshCw } from 'lucide-react';
 import React from 'react';
 
-import CommitHistoryItem from '../../features/git/components/CommitHistoryItem';
+import CommitHistoryItem from '@/features/git/components/CommitHistoryItem';
 
 export interface Commit {
   hash: string;

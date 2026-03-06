@@ -1,9 +1,9 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import ClaudeStatus from '../../../components/ClaudeStatus';
-import ThinkingModeSelector from '../../../components/ThinkingModeSelector';
-import TokenUsagePie from '../../../components/TokenUsagePie';
+import ClaudeStatus from '@/components/ClaudeStatus';
+import ThinkingModeSelector from '@/components/ThinkingModeSelector';
+import TokenUsagePie from '@/components/TokenUsagePie';
 
 import type { SessionListItem, WsCommand } from '@shared/models';
 

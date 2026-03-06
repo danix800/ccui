@@ -6,10 +6,10 @@
 
 import crypto from 'crypto';
 
-import { messageIndexDb } from '../database/sessions.js';
-import appSessionRepository from '../repositories/app-session.js';
+import { messageIndexDb } from '@server/database/sessions';
+import appSessionRepository from '@server/repositories/app-session';
 
-import type { DbAppSessionRow } from '../database/app-sessions.js';
+import type { DbAppSessionRow } from '@server/database/app-sessions';
 
 interface AppSessionCreateInput {
   appSessionId?: string;

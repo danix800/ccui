@@ -7,16 +7,16 @@
  * @module services/message-service
  */
 
-import { isPlainRecord } from '../../shared/utils/record.js';
-import { messageIndexDb } from '../database/sessions.js';
-import { getSessionMessages as getClaudeMessages } from '../projects/claude-sessions.js';
-import { getCodexSessionMessages } from '../projects/codex-sessions.js';
-import { getProvider } from '../providers/index.js';
+import { messageIndexDb } from '@server/database/sessions';
+import { getSessionMessages as getClaudeMessages } from '@server/projects/claude-sessions';
+import { getCodexSessionMessages } from '@server/projects/codex-sessions';
+import { getProvider } from '@server/providers/index';
+import { isPlainRecord } from '@shared/utils/record';
 
 import type {
   DbMessage as IndexedMessage,
   SearchResult as IndexedSearchResult,
-} from '../database/sessions.js';
+} from '@server/database/sessions';
 
 function toServiceMessage(value: unknown): ServiceMessage {
   if (isPlainRecord(value)) return value as ServiceMessage;

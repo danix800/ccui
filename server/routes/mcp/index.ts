@@ -1,7 +1,7 @@
 import * as express from 'express';
 
-import configRouter from './config.js';
-import serversRouter from './servers.js';
+import configRouter from '@server/routes/mcp/config';
+import serversRouter from '@server/routes/mcp/servers';
 
 const router = express.Router();
 

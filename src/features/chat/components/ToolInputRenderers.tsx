@@ -1,17 +1,20 @@
 import React from 'react';
 
-import CopyButton from '../../../components/shared/CopyButton';
-import TodoList from '../../../components/TodoList';
-
-import { createEditFileHandler, createWriteFileHandler, parseToolInput } from './FileHandlerUtils';
-import { RawParameterDisplay, MarkdownDisplay } from './ParameterDisplay';
+import CopyButton from '@/components/shared/CopyButton';
+import TodoList from '@/components/TodoList';
+import {
+  createEditFileHandler,
+  createWriteFileHandler,
+  parseToolInput,
+} from '@/features/chat/components/FileHandlerUtils';
+import { RawParameterDisplay, MarkdownDisplay } from '@/features/chat/components/ParameterDisplay';
 import {
   ToolInputCard,
   FileDisplayCard,
   DiffDisplay,
   ToolSummary,
   FileButton,
-} from './ToolInputCard';
+} from '@/features/chat/components/ToolInputCard';
 
 import type { DiffInfo } from '@/hooks/useCodeEditor';
 import type { ProjectViewModel } from '@shared/models';

@@ -10,8 +10,6 @@ import path from 'path';
 
 import { WebSocket } from 'ws';
 
-import { getProjects, clearProjectsCaches } from '../projects.js';
-
 import {
   getProjectsWatcher,
   setProjectsWatcher,
@@ -22,9 +20,10 @@ import {
   getCurrentLoadId,
   setCurrentLoadId,
   generateLoadId,
-} from './shared-state.js';
+} from '@server/index/shared-state';
+import { getProjects, clearProjectsCaches } from '@server/projects';
 
-import type { DiscoveredProject } from '../projects/index.js';
+import type { DiscoveredProject } from '@server/projects/index';
 import type { FSWatcher } from 'chokidar';
 
 interface ProgressInfo {

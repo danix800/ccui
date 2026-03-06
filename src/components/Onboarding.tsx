@@ -1,16 +1,15 @@
 import { GitBranch, LogIn } from 'lucide-react';
 import React, { useState } from 'react';
 
-import { useAuth } from '../contexts/useAuth';
-import useGitConfig from '../features/git/hooks/useGitConfig';
-import useAuthStatus from '../hooks/useAuthStatus';
-import { authenticatedFetch } from '../utils/api';
-
-import LoginModal from './LoginModal';
-import ConnectAgentsStep from './onboarding/ConnectAgentsStep';
-import GitConfigStep from './onboarding/GitConfigStep';
-import NavigationButtons from './onboarding/NavigationButtons';
-import ProgressSteps from './onboarding/ProgressSteps';
+import LoginModal from '@/components/LoginModal';
+import ConnectAgentsStep from '@/components/onboarding/ConnectAgentsStep';
+import GitConfigStep from '@/components/onboarding/GitConfigStep';
+import NavigationButtons from '@/components/onboarding/NavigationButtons';
+import ProgressSteps from '@/components/onboarding/ProgressSteps';
+import { useAuth } from '@/contexts/useAuth';
+import useGitConfig from '@/features/git/hooks/useGitConfig';
+import useAuthStatus from '@/hooks/useAuthStatus';
+import { authenticatedFetch } from '@/utils/api';
 
 import type { ProjectViewModel } from '@shared/models';
 

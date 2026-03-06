@@ -1,11 +1,11 @@
 import { LogIn } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import ClaudeLogo from '../../../components/ClaudeLogo';
-import CodexLogo from '../../../components/CodexLogo';
-import CursorLogo from '../../../components/CursorLogo';
-import { Badge } from '../../../components/ui/badge';
-import { Button } from '../../../components/ui/button';
+import ClaudeLogo from '@/components/ClaudeLogo';
+import CodexLogo from '@/components/CodexLogo';
+import CursorLogo from '@/components/CursorLogo';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 
 interface AuthStatus {
   authenticated: boolean;

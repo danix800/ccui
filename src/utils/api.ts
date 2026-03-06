@@ -1,6 +1,6 @@
 // Utility function for authenticated API calls
 
-import type { UnknownRecord } from '../../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 export interface FetchOptions extends RequestInit {
   headers?: Record<string, string>;

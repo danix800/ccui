@@ -1,14 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
-import { useAuth } from '../../../contexts/useAuth';
-import { useWebSocketContext } from '../../../contexts/useWebSocketContext';
-import { useTaskMasterWebSocket } from '../hooks/useTaskMasterWebSocket';
-import { TaskMasterProjectService } from '../services/taskMasterProjectService';
-import { TaskMasterTaskService } from '../services/taskMasterTaskService';
+import { useAuth } from '@/contexts/useAuth';
+import { useWebSocketContext } from '@/contexts/useWebSocketContext';
+import { TaskMasterContext } from '@/features/taskmaster/contexts/useTaskMaster';
+import { useTaskMasterWebSocket } from '@/features/taskmaster/hooks/useTaskMasterWebSocket';
+import { TaskMasterProjectService } from '@/features/taskmaster/services/taskMasterProjectService';
+import { TaskMasterTaskService } from '@/features/taskmaster/services/taskMasterTaskService';
 
-import { TaskMasterContext } from './useTaskMaster';
-
-import type { TaskMasterTask } from '../services/taskMasterTaskService';
+import type { TaskMasterTask } from '@/features/taskmaster/services/taskMasterTaskService';
 import type { ProjectViewModel } from '@shared/models';
 import type { ProjectTaskMasterInfo } from '@shared/models/core/project';
 import type { ReactNode } from 'react';

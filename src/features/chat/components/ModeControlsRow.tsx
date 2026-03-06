@@ -1,10 +1,10 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import ThinkingModeSelector from '../../../components/ThinkingModeSelector';
-import TokenUsagePie from '../../../components/TokenUsagePie';
+import ThinkingModeSelector from '@/components/ThinkingModeSelector';
+import TokenUsagePie from '@/components/TokenUsagePie';
 
-import type { TokenBudget } from '../types';
+import type { TokenBudget } from '@/features/chat/types';
 
 /** Provider type */
 type Provider = 'claude' | 'cursor' | 'codex';

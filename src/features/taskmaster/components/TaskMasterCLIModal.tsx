@@ -1,7 +1,7 @@
 import { Terminal, X } from 'lucide-react';
 import React from 'react';
 
-import Shell from '../../../components/Shell';
+import Shell from '@/components/Shell';
 
 import type { ProjectViewModel } from '@shared/models';
 

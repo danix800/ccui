@@ -1,9 +1,9 @@
 import { Copy, Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { Button } from '../../../components/ui/button';
+import { Button } from '@/components/ui/button';
 
-import type { CreateApiKeyResult } from './CredentialsSettings';
+import type { CreateApiKeyResult } from '@/features/settings/components/CredentialsSettings';
 
 interface NewApiKeyAlertProps {
   copiedKey?: string | number | null;

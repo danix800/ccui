@@ -11,4 +11,4 @@
  */
 
 // Re-export the modular router
-export { default } from './cursor/index.js';
+export { default } from '@server/routes/cursor/index';

@@ -1,4 +1,4 @@
-import { db } from './connection.js';
+import { db } from '@server/database/connection';
 
 // Master message record interface
 interface MasterMessage {

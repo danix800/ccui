@@ -1,10 +1,9 @@
 import crypto from 'crypto';
 
-import { toAPIKeyFromDB } from '@shared/models/core/settings.js';
+import { db } from '@server/database/connection';
+import { toAPIKeyFromDB } from '@shared/models/core/settings';
 
-import { db } from './connection.js';
-
-import type { APIKeyDatabaseRow, APIKey } from '@shared/models/core/settings.js';
+import type { APIKeyDatabaseRow, APIKey } from '@shared/models/core/settings';
 
 // Run result from better-sqlite3
 interface RunResult {

@@ -3,7 +3,7 @@
  * Handles typed WsEvent messages using the new contract schema
  */
 
-import type { MessageHandlerDeps, TokenBudget } from '../../types/messageHandlers';
+import type { MessageHandlerDeps, TokenBudget } from '@/types/messageHandlers';
 import type { WsEvent } from '@shared/models';
 
 /**

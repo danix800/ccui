@@ -1,9 +1,9 @@
 import { Folder, FolderOpen, File, FileText, FileCode } from 'lucide-react';
 import React from 'react';
 
-import { isImageFile, formatFileSize, formatRelativeTime } from '../../utils/fileUtils';
-import { cn } from '../../utils/twUtils';
-import { Button } from '../ui/button';
+import { Button } from '@/components/ui/button';
+import { isImageFile, formatFileSize, formatRelativeTime } from '@/utils/fileUtils';
+import { cn } from '@/utils/twUtils';
 
 import type { ProjectViewModel } from '@shared/models';
 

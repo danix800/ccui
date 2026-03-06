@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { authenticatedFetch } from '../../../utils/api';
+import { authenticatedFetch } from '@/utils/api';
 
 interface KeyData {
   name: string;

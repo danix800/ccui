@@ -1,10 +1,10 @@
 import express from 'express';
 
-import createAiMasterRouter from './ai-master.js';
-import createMessagesRouter from './messages.js';
-import createOrchestrationRouter from './orchestration.js';
-import createProjectsRouter from './projects.js';
-import createSessionsRouter from './sessions.js';
+import createAiMasterRouter from '@server/routes/internal/ai-master';
+import createMessagesRouter from '@server/routes/internal/messages';
+import createOrchestrationRouter from '@server/routes/internal/orchestration';
+import createProjectsRouter from '@server/routes/internal/projects';
+import createSessionsRouter from '@server/routes/internal/sessions';
 
 import type { Request, Response, NextFunction, Router } from 'express';
 

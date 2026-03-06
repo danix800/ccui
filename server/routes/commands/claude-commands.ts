@@ -5,11 +5,10 @@ import { fileURLToPath } from 'url';
 
 import express from 'express';
 
-import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS } from '../../../shared/modelConstants.js';
+import { scanCommandsDirectory } from '@server/routes/commands/file-commands';
+import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS } from '@shared/modelConstants';
 
-import { scanCommandsDirectory } from './file-commands.js';
-
-import type { UnknownRecord } from '../../../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 import type { Request, Response } from 'express';
 
 const __filename = fileURLToPath(import.meta.url);

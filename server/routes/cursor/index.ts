@@ -7,8 +7,8 @@ import {
   addMcpServer,
   removeMcpServer,
   addMcpServerJson,
-} from './config.js';
-import { getSessions, getSession } from './sessions.js';
+} from '@server/routes/cursor/config';
+import { getSessions, getSession } from '@server/routes/cursor/sessions';
 
 const router = express.Router();
 

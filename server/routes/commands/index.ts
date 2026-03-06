@@ -1,12 +1,12 @@
 import express from 'express';
 
-import claudeCommands from './claude-commands.js';
-import fileCommands from './file-commands.js';
-import systemCommands from './system-commands.js';
+import claudeCommands from '@server/routes/commands/claude-commands';
+import fileCommands from '@server/routes/commands/file-commands';
+import systemCommands from '@server/routes/commands/system-commands';
 
 // Re-export utilities and constants for backward compatibility
-export { scanCommandsDirectory } from './file-commands.js';
-export { builtInCommands, builtInHandlers } from './claude-commands.js';
+export { scanCommandsDirectory } from '@server/routes/commands/file-commands';
+export { builtInCommands, builtInHandlers } from '@server/routes/commands/claude-commands';
 
 const router = express.Router();
 

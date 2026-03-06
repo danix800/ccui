@@ -2,8 +2,8 @@ import { Edit3, Trash2, Terminal, Globe, Zap, Server } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Badge } from '../../../components/ui/badge';
-import { Button } from '../../../components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 
 import type { MCPServerSettings } from '@shared/models';
 

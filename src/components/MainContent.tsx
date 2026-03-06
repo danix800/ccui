@@ -13,15 +13,14 @@
 
 import React, { useEffect } from 'react';
 
-import { useTaskState } from '../features/taskmaster/hooks/useTaskOperations';
-import { useEditorState } from '../hooks/useEditorState';
-import { useTerminalState } from '../hooks/useTerminalState';
-
-import ContentPanels from './ContentPanels';
-import EmptyProjectScreen from './EmptyProjectScreen';
-import LoadingScreen from './LoadingScreen';
-import ModalsAndOverlays from './ModalsAndOverlays';
-import TabNavigation from './TabNavigation';
+import ContentPanels from '@/components/ContentPanels';
+import EmptyProjectScreen from '@/components/EmptyProjectScreen';
+import LoadingScreen from '@/components/LoadingScreen';
+import ModalsAndOverlays from '@/components/ModalsAndOverlays';
+import TabNavigation from '@/components/TabNavigation';
+import { useTaskState } from '@/features/taskmaster/hooks/useTaskOperations';
+import { useEditorState } from '@/hooks/useEditorState';
+import { useTerminalState } from '@/hooks/useTerminalState';
 
 import type { DiffInfo } from '@/hooks/useCodeEditor';
 import type { InboundWsEventWithMeta } from '@/utils/websocket';

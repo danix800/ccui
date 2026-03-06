@@ -17,7 +17,7 @@ import os from 'os';
 import path, { dirname } from 'path';
 import { fileURLToPath } from 'url';
 
-import { c } from './utils/logger.js';
+import { c } from '@server/utils/logger';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -282,7 +282,7 @@ async function startServer(): Promise<void> {
   checkForUpdates(true);
 
   // Import and run the server
-  await import('./index.js');
+  await import('@server/index');
 }
 
 // Parse CLI arguments

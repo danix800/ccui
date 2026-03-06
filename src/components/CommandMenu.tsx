@@ -1,10 +1,10 @@
 import React, { useRef } from 'react';
 
-import useKeyboardNavigation from '../hooks/useKeyboardNavigation';
-import useMenuPositioning from '../hooks/useMenuOperations';
-import { processCommands, namespaceLabels, namespaceIcons } from '../utils/commandGrouper';
+import useKeyboardNavigation from '@/hooks/useKeyboardNavigation';
+import useMenuPositioning from '@/hooks/useMenuOperations';
+import { processCommands, namespaceLabels, namespaceIcons } from '@/utils/commandGrouper';
 
-import type { Command } from '../utils/commandGrouper';
+import type { Command } from '@/utils/commandGrouper';
 import type { CSSProperties } from 'react';
 
 interface CommandWithIndex extends Command {

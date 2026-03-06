@@ -1,9 +1,8 @@
 import { X, Minimize2, Maximize2, Terminal } from 'lucide-react';
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 
-import { useDraggable, useResizable } from '../hooks/useDraggable';
-
-import StandaloneShell from './StandaloneShell';
+import StandaloneShell from '@/components/StandaloneShell';
+import { useDraggable, useResizable } from '@/hooks/useDraggable';
 
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 import type { CSSProperties } from 'react';

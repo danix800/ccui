@@ -10,14 +10,17 @@ import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 
-import { getSessions } from './claude-sessions.js';
-import { getCodexSessions, deleteCodexSession } from './codex-sessions.js';
-import { loadProjectConfig, saveProjectConfig } from './config.js';
-import { extractProjectDirectory, generateDisplayName } from './discovery.js';
+import { getSessions } from '@server/projects/claude-sessions';
+import { getCodexSessions, deleteCodexSession } from '@server/projects/codex-sessions';
+import { loadProjectConfig, saveProjectConfig } from '@server/projects/config';
+import { extractProjectDirectory, generateDisplayName } from '@server/projects/discovery';
 
-import type { ClaudeProviderSessionMeta, ClaudeProviderSessionsResult } from './claude-sessions.js';
-import type { CodexProviderSessionMeta } from './codex-sessions.js';
-import type { CursorProviderSessionMeta } from './cursor-sessions.js';
+import type {
+  ClaudeProviderSessionMeta,
+  ClaudeProviderSessionsResult,
+} from '@server/projects/claude-sessions';
+import type { CodexProviderSessionMeta } from '@server/projects/codex-sessions';
+import type { CursorProviderSessionMeta } from '@server/projects/cursor-sessions';
 
 // ======================= Interfaces ========================
 

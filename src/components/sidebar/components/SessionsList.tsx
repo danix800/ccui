@@ -1,12 +1,11 @@
 import { Plus, ChevronDown } from 'lucide-react';
 import React from 'react';
 
-import { Button } from '../../ui/button';
+import SessionItem from '@/components/sidebar/components/SessionItem';
+import { Button } from '@/components/ui/button';
 
-import SessionItem from './SessionItem';
-
-import type { SessionData } from '../../../types/hooks';
-import type { TFunction } from '../../../utils/sidebarUtils';
+import type { SessionData } from '@/types/hooks';
+import type { TFunction } from '@/utils/sidebarUtils';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface ActiveSessionStatus {

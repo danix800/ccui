@@ -1,21 +1,19 @@
 import React, { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { isRecord } from '../../../../shared/utils/record.js';
-import ClaudeLogo from '../../../components/ClaudeLogo';
-import CodexLogo from '../../../components/CodexLogo';
-import CursorLogo from '../../../components/CursorLogo';
-import CopyButton from '../../../components/shared/CopyButton';
-import { useMessagePermissions } from '../../../hooks/usePermissions';
-import { useToolAutoExpansion } from '../../../hooks/useToolAutoExpansion';
-import { shouldGroupMessages } from '../../../utils/messageGrouping';
-import { useMessageContentRenderer } from '../hooks/useMessageContentRenderer.jsx';
-
-import InteractivePrompt from './InteractivePrompt';
-import MessageTimestamp from './MessageTimestamp';
-import SearchTool from './SearchTool';
-import { renderReadTool, renderTodoWriteTool, renderTodoReadTool } from './SimpleToolRenderers';
-import ThinkingMessage from './ThinkingMessage';
+import ClaudeLogo from '@/components/ClaudeLogo';
+import CodexLogo from '@/components/CodexLogo';
+import CursorLogo from '@/components/CursorLogo';
+import CopyButton from '@/components/shared/CopyButton';
+import InteractivePrompt from '@/features/chat/components/InteractivePrompt';
+import MessageTimestamp from '@/features/chat/components/MessageTimestamp';
+import SearchTool from '@/features/chat/components/SearchTool';
+import {
+  renderReadTool,
+  renderTodoWriteTool,
+  renderTodoReadTool,
+} from '@/features/chat/components/SimpleToolRenderers';
+import ThinkingMessage from '@/features/chat/components/ThinkingMessage';
 import {
   renderEditToolInput,
   renderWriteToolInput,
@@ -23,11 +21,16 @@ import {
   renderReadToolInput,
   renderExitPlanModeInput,
   renderGenericToolInput,
-} from './ToolInputRenderers';
-import UserMessage from './UserMessage';
+} from '@/features/chat/components/ToolInputRenderers';
+import UserMessage from '@/features/chat/components/UserMessage';
+import { useMessageContentRenderer } from '@/features/chat/hooks/useMessageContentRenderer.jsx';
+import { useMessagePermissions } from '@/hooks/usePermissions';
+import { useToolAutoExpansion } from '@/hooks/useToolAutoExpansion';
+import { shouldGroupMessages } from '@/utils/messageGrouping';
+import { isRecord } from '@shared/utils/record';
 
-import type { PreviewImageArg } from './UserMessage';
-import type { UnknownRecord } from '../../../../shared/models/core/common.js';
+import type { PreviewImageArg } from '@/features/chat/components/UserMessage';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 type BashToolInput = {
   command: string;

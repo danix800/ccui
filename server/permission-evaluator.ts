@@ -12,8 +12,8 @@
  */
 
 // Types for permission evaluation
-import type { PermissionPolicy } from './domain/session/permission-policy.js';
-import type { UnknownRecord } from '../shared/models/core/common.js';
+import type { PermissionPolicy } from '@server/domain/session/permission-policy';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 export type ToolInput = {
   command?: string;

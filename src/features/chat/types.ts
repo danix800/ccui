@@ -3,7 +3,6 @@
  * Provides typed interfaces for chat components and hooks
  */
 
-import type { UnknownRecord } from '../../../shared/models/core/common.js';
 import type {
   Message,
   SessionListItem,
@@ -14,6 +13,7 @@ import type {
   StreamingThinking,
   WsEvent,
 } from '@shared/models';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 // Token budget for AI sessions
 export type TokenBudget =

@@ -13,7 +13,7 @@ export {
   type ToolSettings,
   type PermissionPolicy,
   type MessageWriter,
-} from './core.js';
+} from '@server/claude-sdk/core';
 
 // Tool execution and permission handling
 export {
@@ -23,7 +23,7 @@ export {
   type CanUseToolCallbackParams,
   type CanUseToolResult,
   type PermissionDecision,
-} from './tool-executor.js';
+} from '@server/claude-sdk/tool-executor';
 
 // Message processing loops
 export {
@@ -36,7 +36,7 @@ export {
   type MessageLoopResult,
   type QueryCompletionParams,
   type QueryErrorParams,
-} from './message-loop.js';
+} from '@server/claude-sdk/message-loop';
 
 // Stream handling and query creation
 export {
@@ -50,7 +50,7 @@ export {
   type PersistentQueryResult,
   type CompletionEventParams,
   type ErrorEventParams,
-} from './stream-handler.js';
+} from '@server/claude-sdk/stream-handler';
 
 // Session management
 export {
@@ -67,7 +67,7 @@ export {
   getActiveClaudeSDKSessions,
   type SessionData,
   type ActiveSessionInfo,
-} from './session-management.js';
+} from '@server/claude-sdk/session-management';
 
 // Persistent queries for browser MCPs
 export {
@@ -79,7 +79,7 @@ export {
   getPersistentQueryStats,
   type PersistentQueryWrapper,
   type PersistentQueryStats,
-} from './persistent-queries.js';
+} from '@server/claude-sdk/persistent-queries';
 
 // Permission approval system
 export {
@@ -94,7 +94,7 @@ export {
   type ApprovalDecision,
   type FileDecision,
   type FilePermissionRequest,
-} from './permission-approval.js';
+} from '@server/claude-sdk/permission-approval';
 
 // Message handling and transformation
 export {
@@ -105,7 +105,7 @@ export {
   type TokenBudget,
   type ModelUsageData,
   type ResultMessage,
-} from './message-handling.js';
+} from '@server/claude-sdk/message-handling';
 
 // MCP configuration
 export {
@@ -116,7 +116,7 @@ export {
   type MCPServers,
   type ClaudeConfig,
   type ProjectMCPConfig,
-} from './mcp-config.js';
+} from '@server/claude-sdk/mcp-config';
 
 // Image handling
 export {
@@ -124,7 +124,12 @@ export {
   cleanupTempFiles,
   type ImageData,
   type ImageResult,
-} from './image-handling.js';
+} from '@server/claude-sdk/image-handling';
 
 // Utilities
-export { Pushable, getProjectHash, getProjectStoragePath, createRequestId } from './utilities.js';
+export {
+  Pushable,
+  getProjectHash,
+  getProjectStoragePath,
+  createRequestId,
+} from '@server/claude-sdk/utilities';

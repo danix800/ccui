@@ -8,15 +8,14 @@
 
 import { useState, useRef, useMemo } from 'react';
 
+import { useMessageLoader } from '@/features/chat/hooks/useMessageLoader';
 import {
   convertSessionMessages,
   type ConvertedMessage,
   type RawMessage,
-} from '../../../utils/messageConverter';
+} from '@/utils/messageConverter';
 
-import { useMessageLoader } from './useMessageLoader';
-
-import type { TokenBudget } from '../types';
+import type { TokenBudget } from '@/features/chat/types';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 
 interface UseSessionMessagesReturn {

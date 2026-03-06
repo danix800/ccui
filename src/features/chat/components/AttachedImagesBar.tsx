@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import ImageAttachment from './ImageAttachment';
+import ImageAttachment from '@/features/chat/components/ImageAttachment';
 
 /** Attached image item */
 interface AttachedImage {

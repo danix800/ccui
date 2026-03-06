@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 
-import { ThemeContext, type ThemeContextType } from './useTheme';
+import { ThemeContext, type ThemeContextType } from '@/contexts/useTheme';
 
 import type { ReactNode } from 'react';
 

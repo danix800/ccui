@@ -1,6 +1,6 @@
-import type { DbAppSessionRow } from '../database/app-sessions.js';
-import type { SessionListItem } from '@shared/models/index.js';
-import type { SessionProvider } from '@shared/models/internal.js';
+import type { DbAppSessionRow } from '@server/database/app-sessions';
+import type { SessionListItem } from '@shared/models/index';
+import type { SessionProvider } from '@shared/models/internal';
 
 type ProviderSessionMetadata = {
   provider?: SessionProvider | null;

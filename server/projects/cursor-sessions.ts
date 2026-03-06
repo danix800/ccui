@@ -13,7 +13,7 @@ import path from 'path';
 import { open } from 'sqlite';
 import sqlite3 from 'sqlite3';
 
-import type { UnknownRecord } from '../../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 import type { Database } from 'sqlite';
 
 // ======================= Interfaces ========================

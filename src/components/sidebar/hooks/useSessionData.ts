@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // Type definitions
-import type { SessionData } from '../../../types/hooks';
+import type { SessionData } from '@/types/hooks';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface ActiveSession {

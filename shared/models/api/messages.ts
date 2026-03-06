@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { ContentBlockSchema } from '../core/message.js';
+import { ContentBlockSchema } from '@shared/models/core/message.js';
 
 // ============================================================================
 // SESSION MESSAGES DTOs (API boundaries)

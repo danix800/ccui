@@ -4,7 +4,7 @@ import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 
-import { markdownComponents } from '../../../utils/markdownComponents.jsx';
+import { markdownComponents } from '@/utils/markdownComponents.jsx';
 
 import type { Components } from 'react-markdown';
 

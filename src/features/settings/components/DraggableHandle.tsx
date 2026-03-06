@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, GripVertical } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useDragHandle } from '../../../hooks/useDraggable';
+import { useDragHandle } from '@/hooks/useDraggable';
 
 interface DraggableHandleProps {
   isMobile?: boolean;

@@ -13,6 +13,6 @@
  *
  * All endpoints maintain backward compatibility via re-exports.
  */
-import gitRouter from './git/index.js';
+import gitRouter from '@server/routes/git/index';
 
 export default gitRouter;

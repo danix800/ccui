@@ -11,7 +11,7 @@
 import { Languages } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { languages } from '../i18n/languages';
+import { languages } from '@/i18n/languages';
 
 interface LanguageSelectorProps {
   compact?: boolean;

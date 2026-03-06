@@ -1,7 +1,7 @@
 import express from 'express';
 
-import { handleAgentRequest } from './agent-endpoint.js';
-import { validateExternalApiKey } from './shared.js';
+import { handleAgentRequest } from '@server/routes/agent/agent-endpoint';
+import { validateExternalApiKey } from '@server/routes/agent/shared';
 
 import type { RequestHandler } from 'express';
 

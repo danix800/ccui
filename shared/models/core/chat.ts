@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
-import { ContentBlockSchema } from './message.js';
+import { ContentBlockSchema } from '@shared/models/core/message';
 
-import type { Message, ContentBlock } from './message.js';
+import type { Message, ContentBlock } from '@shared/models/core/message';
 
 // ============================================================================
 // STREAMING STATE

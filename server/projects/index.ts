@@ -7,9 +7,13 @@
  */
 
 // Configuration functions
-export { clearProjectDirectoryCache, loadProjectConfig, saveProjectConfig } from './config.js';
+export {
+  clearProjectDirectoryCache,
+  loadProjectConfig,
+  saveProjectConfig,
+} from '@server/projects/config';
 
-export type { ProjectConfig } from './config.js';
+export type { ProjectConfig } from '@server/projects/config';
 
 // Project discovery functions
 export {
@@ -18,7 +22,7 @@ export {
   extractProjectDirectory,
   getProjects,
   clearDisplayNameCache,
-} from './discovery.js';
+} from '@server/projects/discovery';
 
 export type {
   TaskMasterDetectionResult,
@@ -27,12 +31,17 @@ export type {
   ProgressInfo,
   ProgressCallback,
   TaskMasterInfo,
-} from './discovery.js';
+} from '@server/projects/discovery';
 
 // Project management functions
-export { addProjectManually, renameProject, isProjectEmpty, deleteProject } from './management.js';
+export {
+  addProjectManually,
+  renameProject,
+  isProjectEmpty,
+  deleteProject,
+} from '@server/projects/management';
 
-export type { AddProjectResult } from './management.js';
+export type { AddProjectResult } from '@server/projects/management';
 
 // Claude sessions functions
 export {
@@ -42,7 +51,7 @@ export {
   deleteSession,
   deleteAllSessions,
   clearSessionSummaryCache,
-} from './claude-sessions.js';
+} from '@server/projects/claude-sessions';
 
 export type {
   ClaudeProviderSessionMeta,
@@ -50,12 +59,12 @@ export type {
   ClaudeProviderSessionEntry,
   ClaudeProviderSessionMessagesResult,
   ClaudeParseJsonlSessionsResult,
-} from './claude-sessions.js';
+} from '@server/projects/claude-sessions';
 
 // Cursor sessions functions
-export { getCursorSessions } from './cursor-sessions.js';
+export { getCursorSessions } from '@server/projects/cursor-sessions';
 
-export type { CursorProviderSessionMeta } from './cursor-sessions.js';
+export type { CursorProviderSessionMeta } from '@server/projects/cursor-sessions';
 
 // Codex sessions functions
 export {
@@ -63,7 +72,7 @@ export {
   parseCodexSessionFile,
   getCodexSessionMessages,
   deleteCodexSession,
-} from './codex-sessions.js';
+} from '@server/projects/codex-sessions';
 
 export type {
   CodexProviderSessionMeta,
@@ -72,11 +81,11 @@ export type {
   CodexMessagesResult,
   CodexTokenUsage,
   CodexSessionOptions,
-} from './codex-sessions.js';
+} from '@server/projects/codex-sessions';
 
-import { clearSessionSummaryCache } from './claude-sessions.js';
-import { clearProjectDirectoryCache } from './config.js';
-import { clearDisplayNameCache } from './discovery.js';
+import { clearSessionSummaryCache } from '@server/projects/claude-sessions';
+import { clearProjectDirectoryCache } from '@server/projects/config';
+import { clearDisplayNameCache } from '@server/projects/discovery';
 
 function clearProjectsCaches(): void {
   clearProjectDirectoryCache();

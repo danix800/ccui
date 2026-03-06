@@ -4,18 +4,17 @@ import path from 'path';
 import express from 'express';
 import { WebSocket } from 'ws';
 
-import { isPlainRecord } from '@shared/utils/record.js';
-
 import {
   queryClaudeSDK,
   abortClaudeSDKSession,
   getActiveClaudeSDKSessions,
   setSessionSummary,
   getSessionPermissionPolicy,
-} from '../../claude-sdk.js';
-import { sessionMetadataDb } from '../../database/db.js';
+} from '@server/claude-sdk';
+import { sessionMetadataDb } from '@server/database/db';
+import { isPlainRecord } from '@shared/utils/record';
 
-import type { UnknownRecord } from '../../../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 import type { Request, Response, Router } from 'express';
 import type { WebSocketServer } from 'ws';
 

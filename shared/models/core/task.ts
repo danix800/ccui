@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { PrioritySchema } from './message.js';
+import { PrioritySchema } from '@shared/models/core/message';
 
 // ============================================================================
 // ENUMS

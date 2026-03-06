@@ -2,7 +2,7 @@ import { Download, Save, Maximize2, Minimize2, X } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { FileItem } from '../CodeEditor';
+import type { FileItem } from '@/components/CodeEditor';
 
 interface CodeEditorHeaderProps {
   file?: FileItem;

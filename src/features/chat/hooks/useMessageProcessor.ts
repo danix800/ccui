@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
 
-import { handleWsEvent } from '../../../handlers/messageHandlers/contractEventHandler';
+import { handleWsEvent } from '@/handlers/messageHandlers/contractEventHandler';
 
-import type { MessageHandlerDeps } from '../../../types/messageHandlers';
-import type { FetchOptions } from '../../../utils/api';
-import type { RawMessage } from '../../../utils/messageConverter';
-import type { InboundWsEventWithMeta } from '../../../utils/websocket';
-import type { PendingViewSession, SafeJsonResult } from '../types';
+import type { PendingViewSession, SafeJsonResult } from '@/features/chat/types';
+import type { MessageHandlerDeps } from '@/types/messageHandlers';
+import type { FetchOptions } from '@/utils/api';
+import type { RawMessage } from '@/utils/messageConverter';
+import type { InboundWsEventWithMeta } from '@/utils/websocket';
 import type { SessionListItem } from '@shared/models';
 import type { MutableRefObject, RefObject } from 'react';
 

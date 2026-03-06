@@ -11,10 +11,10 @@ import {
 } from 'lucide-react';
 import React from 'react';
 
-import Tooltip from '../../../components/Tooltip';
-import { cn } from '../../../utils/twUtils';
+import Tooltip from '@/components/Tooltip';
+import { cn } from '@/utils/twUtils';
 
-import type { Task, TaskMasterTaskStatus, TaskMasterPriority } from '../types';
+import type { Task, TaskMasterTaskStatus, TaskMasterPriority } from '@/features/taskmaster/types';
 
 interface TaskCardProps {
   className?: string;

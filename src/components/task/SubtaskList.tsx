@@ -1,7 +1,7 @@
 import { CheckCircle, Circle, AlertCircle, Pause, Clock, X } from 'lucide-react';
 import React from 'react';
 
-import { cn } from '../../utils/twUtils';
+import { cn } from '@/utils/twUtils';
 
 import type { TaskMasterTask } from '@/features/taskmaster/types';
 

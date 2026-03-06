@@ -1,7 +1,7 @@
 import { CheckCircle, Settings, X, AlertCircle } from 'lucide-react';
 import React from 'react';
 
-import { cn } from '../../../utils/twUtils';
+import { cn } from '@/utils/twUtils';
 
 interface TaskIndicatorProps {
   className?: string;

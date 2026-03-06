@@ -2,13 +2,13 @@
 // This file maintains backward compatibility by re-exporting all functions from sub-modules
 
 // Import and re-export connection and initialization
-export { db, initializeDatabase } from './connection.js';
+export { db, initializeDatabase } from '@server/database/connection';
 
 // Import and re-export all database modules
-export { userDb } from './users.js';
-export type { User } from './users.js';
-export { apiKeysDb } from './api-keys.js';
-export { credentialsDb, githubTokensDb } from './credentials.js';
-export { sessionMetadataDb, messageIndexDb } from './sessions.js';
-export { masterMessagesDb } from './master-messages.js';
-export { orchestrationTasksDb } from './orchestration.js';
+export { userDb } from '@server/database/users';
+export type { User } from '@server/database/users';
+export { apiKeysDb } from '@server/database/api-keys';
+export { credentialsDb, githubTokensDb } from '@server/database/credentials';
+export { sessionMetadataDb, messageIndexDb } from '@server/database/sessions';
+export { masterMessagesDb } from '@server/database/master-messages';
+export { orchestrationTasksDb } from '@server/database/orchestration';

@@ -1,8 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import ThinkingModeSelector from '../../../components/ThinkingModeSelector';
-import TokenUsagePie from '../../../components/TokenUsagePie';
+import ThinkingModeSelector from '@/components/ThinkingModeSelector';
+import TokenUsagePie from '@/components/TokenUsagePie';
 
 interface StatusBarControlsProps {
   variant?: string; // 'dark' for active status bar, 'light' for idle bar

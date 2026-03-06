@@ -1,4 +1,4 @@
-import { userDb, apiKeysDb } from '../../database/db.js';
+import { userDb, apiKeysDb } from '@server/database/db';
 
 import type { Request, Response, NextFunction } from 'express';
 

@@ -1,7 +1,7 @@
 import React, { memo } from 'react';
 
-import ProjectSelector from './ProjectSelector';
-import SessionSelector from './SessionSelector';
+import ProjectSelector from '@/components/split-view/ProjectSelector';
+import SessionSelector from '@/components/split-view/SessionSelector';
 
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 

@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import { cn } from '../../utils/twUtils';
+import { cn } from '@/utils/twUtils';
 
 interface ScrollAreaProps extends React.HTMLAttributes<HTMLDivElement> {
   children?: React.ReactNode;

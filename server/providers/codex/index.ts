@@ -20,10 +20,9 @@ import {
   getCodexSessionMessages,
   deleteCodexSession,
   parseCodexSessionFile,
-} from '../../projects/codex-sessions.js';
-import { BaseProvider } from '../base-provider.js';
+} from '@server/projects/codex-sessions';
+import { BaseProvider } from '@server/providers/base-provider';
 
-import type { UnknownRecord } from '../../../shared/models/core/common.js';
 import type {
   ProviderSession,
   SessionStatus,
@@ -37,7 +36,8 @@ import type {
   MessageQueryOptions,
   MessagesResponse,
   ResumeSessionOptions,
-} from '../base-provider.js';
+} from '@server/providers/base-provider';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;

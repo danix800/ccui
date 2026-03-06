@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
 
-import SubtaskList from '../../../components/task/SubtaskList';
-import TaskContent from '../../../components/task/TaskContent';
-import TaskHeader from '../../../components/task/TaskHeader';
-import TaskMetadata from '../../../components/task/TaskMetadata';
-import { api } from '../../../utils/api';
-import { cn } from '../../../utils/twUtils';
-import { useTaskMaster } from '../contexts/useTaskMaster';
+import SubtaskList from '@/components/task/SubtaskList';
+import TaskContent from '@/components/task/TaskContent';
+import TaskHeader from '@/components/task/TaskHeader';
+import TaskMetadata from '@/components/task/TaskMetadata';
+import { useTaskMaster } from '@/features/taskmaster/contexts/useTaskMaster';
+import { api } from '@/utils/api';
+import { cn } from '@/utils/twUtils';
 
-import type { UnknownRecord } from '../../../../shared/models/core/common.js';
-import type { TaskMasterTask, TaskMasterTaskStatus } from '../types';
+import type { TaskMasterTask, TaskMasterTaskStatus } from '@/features/taskmaster/types';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 type EditedTask = {
   id?: number | string;

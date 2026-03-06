@@ -6,7 +6,7 @@
  * Extracted from openai-codex.js to separate concerns.
  */
 
-import type { UnknownRecord } from '../../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 // SDK Event Types
 interface SDKEvent {

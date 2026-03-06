@@ -3,17 +3,20 @@
  * Handles both persistent and regular query iteration
  */
 
-import { isPlainRecord } from '../../shared/utils/record.js';
+import { transformMessage, extractTokenBudget } from '@server/claude-sdk/message-handling';
+import { resetQueryTimeout } from '@server/claude-sdk/persistent-queries';
+import {
+  addSession,
+  updateSessionStatus,
+  scheduleSessionRemoval,
+} from '@server/claude-sdk/session-management';
+import { isPlainRecord } from '@shared/utils/record';
 
-import { transformMessage, extractTokenBudget } from './message-handling.js';
-import { resetQueryTimeout } from './persistent-queries.js';
-import { addSession, updateSessionStatus, scheduleSessionRemoval } from './session-management.js';
-
-import type { ClaudeOptions, MessageWriter } from './core.js';
-import type { ResultMessage } from './message-handling.js';
-import type { PersistentQueryWrapper } from './persistent-queries.js';
-import type { QueryInstance } from './session-management.js';
-import type { UnknownRecord } from '../../shared/models/core/common.js';
+import type { ClaudeOptions, MessageWriter } from '@server/claude-sdk/core';
+import type { ResultMessage } from '@server/claude-sdk/message-handling';
+import type { PersistentQueryWrapper } from '@server/claude-sdk/persistent-queries';
+import type { QueryInstance } from '@server/claude-sdk/session-management';
+import type { UnknownRecord } from '@shared/models/core/common';
 import type { WebSocket } from 'ws';
 
 // Combined writer type that accepts both WebSocket and MessageWriter

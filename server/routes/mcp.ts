@@ -1,2 +1,2 @@
 // Re-export modular MCP routes
-export { default } from './mcp/index.js';
+export { default } from '@server/routes/mcp/index';

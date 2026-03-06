@@ -1,10 +1,10 @@
 import express from 'express';
 
-import branchesRouter from './branches.js';
-import commitsRouter from './commits.js';
-import fileOpsRouter from './file-ops.js';
-import remotesRouter from './remotes.js';
-import repoInfoRouter from './repo-info.js';
+import branchesRouter from '@server/routes/git/branches';
+import commitsRouter from '@server/routes/git/commits';
+import fileOpsRouter from '@server/routes/git/file-ops';
+import remotesRouter from '@server/routes/git/remotes';
+import repoInfoRouter from '@server/routes/git/repo-info';
 
 const router = express.Router();
 

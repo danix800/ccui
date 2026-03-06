@@ -19,40 +19,42 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { isRecord } from '../../../../shared/utils/record.js';
-import ClaudeStatus from '../../../components/ClaudeStatus';
-import { useCommandHandling } from '../../../hooks/useCommandHandling';
-import { useFileMentions } from '../../../hooks/useFileMentions';
-import { useFileManagement } from '../../../hooks/useFileOperations';
-import { useImageTracking } from '../../../hooks/useImageOperations';
-import { usePermissionHandling } from '../../../hooks/usePermissions';
-import { useProviderState } from '../../../hooks/useProviderState';
-import { authenticatedFetch } from '../../../utils/api';
-import { calculateDiff } from '../../../utils/diffUtils';
-import { decodeHtmlEntities } from '../../../utils/htmlUtils';
-import { safeJsonParse } from '../../../utils/jsonUtils';
-import { safeLocalStorage } from '../../../utils/storageManager';
-import { useChatScroll, useTextareaEffects } from '../hooks/useChatScroll';
-import { useMessageProcessor } from '../hooks/useMessageProcessor';
-import { useSessionActions } from '../hooks/useSessionActions';
-import { useSessionLoader, useExternalMessageUpdates } from '../hooks/useSessionLoader';
-import { useSessionMessages } from '../hooks/useSessionMessages';
+import ClaudeStatus from '@/components/ClaudeStatus';
+import ChatInput from '@/features/chat/components/ChatInput';
+import EmptyStateView from '@/features/chat/components/EmptyStateView';
+import IdleSessionBar from '@/features/chat/components/IdleSessionBar';
+import ImagePreviewModal from '@/features/chat/components/ImagePreviewModal';
+import MessageComponent from '@/features/chat/components/MessageComponent';
+import ModeControlsRow from '@/features/chat/components/ModeControlsRow';
+import PaginationIndicators from '@/features/chat/components/PaginationIndicators';
+import PermissionBanner from '@/features/chat/components/PermissionBanner';
+import StatusBarControls from '@/features/chat/components/StatusBarControls';
+import ThinkingIndicator from '@/features/chat/components/ThinkingIndicator';
+import { useChatScroll, useTextareaEffects } from '@/features/chat/hooks/useChatScroll';
+import { useMessageProcessor } from '@/features/chat/hooks/useMessageProcessor';
+import { useSessionActions } from '@/features/chat/hooks/useSessionActions';
+import {
+  useExternalMessageUpdates,
+  useSessionLoader,
+} from '@/features/chat/hooks/useSessionLoader';
+import { useSessionMessages } from '@/features/chat/hooks/useSessionMessages';
+import { useCommandHandling } from '@/hooks/useCommandHandling';
+import { useFileMentions } from '@/hooks/useFileMentions';
+import { useFileManagement } from '@/hooks/useFileOperations';
+import { useImageTracking } from '@/hooks/useImageOperations';
+import { usePermissionHandling } from '@/hooks/usePermissions';
+import { useProviderState } from '@/hooks/useProviderState';
+import { authenticatedFetch } from '@/utils/api';
+import { calculateDiff } from '@/utils/diffUtils';
+import { decodeHtmlEntities } from '@/utils/htmlUtils';
+import { safeJsonParse } from '@/utils/jsonUtils';
+import { safeLocalStorage } from '@/utils/storageManager';
+import { isRecord } from '@shared/utils/record';
 
-import ChatInput from './ChatInput';
-import EmptyStateView from './EmptyStateView';
-import IdleSessionBar from './IdleSessionBar';
-import ImagePreviewModal from './ImagePreviewModal';
-import MessageComponent from './MessageComponent';
-import ModeControlsRow from './ModeControlsRow';
-import PaginationIndicators from './PaginationIndicators';
-import PermissionBanner from './PermissionBanner';
-import StatusBarControls from './StatusBarControls';
-import ThinkingIndicator from './ThinkingIndicator';
-
-import type { ChatMessage as BuiltInChatMessage } from '../../../utils/builtInCommands';
-import type { InboundWsEventWithMeta } from '../../../utils/websocket';
-import type { PendingViewSession, TokenBudget } from '../types';
+import type { PendingViewSession, TokenBudget } from '@/features/chat/types';
 import type { DiffInfo } from '@/hooks/useCodeEditor';
+import type { ChatMessage as BuiltInChatMessage } from '@/utils/builtInCommands';
+import type { InboundWsEventWithMeta } from '@/utils/websocket';
 import type { WsCommand, ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface ChatInterfaceProps {

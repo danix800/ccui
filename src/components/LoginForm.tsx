@@ -2,7 +2,7 @@ import { MessageSquare } from 'lucide-react';
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useAuth } from '../contexts/useAuth';
+import { useAuth } from '@/contexts/useAuth';
 
 const LoginForm = () => {
   const { t } = useTranslation('auth');

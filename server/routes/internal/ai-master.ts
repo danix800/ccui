@@ -1,11 +1,10 @@
 import express from 'express';
 
-import { isPlainRecord } from '@shared/utils/record.js';
+import { queryClaudeSDK } from '@server/claude-sdk';
+import { isPlainRecord } from '@shared/utils/record';
 
-import { queryClaudeSDK } from '../../claude-sdk.js';
-
-import type { UnknownRecord } from '../../../shared/models/core/common.js';
-import type { ClaudeOptions, MessageWriter } from '../../claude-sdk.js';
+import type { ClaudeOptions, MessageWriter } from '@server/claude-sdk';
+import type { UnknownRecord } from '@shared/models/core/common';
 import type { Request, Response, Router } from 'express';
 
 function getErrorMessage(error: unknown): string {

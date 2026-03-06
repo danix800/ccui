@@ -3,11 +3,10 @@
  * Handles creation and formatting of tool messages for different tool types
  */
 
+import { parsePatch } from '@/utils/patchParser';
 import { isRecord } from '@shared/utils/record';
 
-import { parsePatch } from './patchParser';
-
-import type { UnknownRecord } from '../../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 /**
  * Tool call part from Cursor

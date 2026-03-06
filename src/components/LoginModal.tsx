@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 
-import StandaloneShell from './StandaloneShell';
+import StandaloneShell from '@/components/StandaloneShell';
 
 import type { ProjectViewModel } from '@shared/models';
 

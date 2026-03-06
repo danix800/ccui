@@ -1,21 +1,20 @@
 import React, { useCallback, useRef, useState, useEffect } from 'react';
 
-import CommandMenu from '../../../../components/CommandMenu';
-import { useFileMentions } from '../../../../hooks/useFileMentions';
-import { useImageAttachments } from '../../../../hooks/useImageOperations';
-import { authenticatedFetch } from '../../../../utils/api';
-import { useChatInputCommands } from '../../hooks/useChatInputCommands';
-import AttachedImagesBar from '../AttachedImagesBar';
-import FileDropdown from '../FileDropdown';
-import InputControls from '../InputControls';
+import CommandMenu from '@/components/CommandMenu';
+import AttachedImagesBar from '@/features/chat/components/AttachedImagesBar';
+import TextareaWithHighlight from '@/features/chat/components/ChatInput/TextareaWithHighlight';
+import { useKeyboardHandlers } from '@/features/chat/components/ChatInput/useKeyboardHandlers';
+import { useMessageSubmit } from '@/features/chat/components/ChatInput/useMessageSubmit';
+import { useSelectionHandlers } from '@/features/chat/components/ChatInput/useSelectionHandlers';
+import FileDropdown from '@/features/chat/components/FileDropdown';
+import InputControls from '@/features/chat/components/InputControls';
+import { useChatInputCommands } from '@/features/chat/hooks/useChatInputCommands';
+import { useFileMentions } from '@/hooks/useFileMentions';
+import { useImageAttachments } from '@/hooks/useImageOperations';
+import { authenticatedFetch } from '@/utils/api';
 
-import TextareaWithHighlight from './TextareaWithHighlight';
-import { useKeyboardHandlers } from './useKeyboardHandlers';
-import { useMessageSubmit } from './useMessageSubmit';
-import { useSelectionHandlers } from './useSelectionHandlers';
-
-import type { AppChatMessage } from '../../../../types/ui-message';
-import type { TokenBudget } from '../../types';
+import type { TokenBudget } from '@/features/chat/types';
+import type { AppChatMessage } from '@/types/ui-message';
 import type { Command } from '@/utils/commandGrouper';
 import type { ProjectViewModel, SessionListItem, WsCommand } from '@shared/models';
 

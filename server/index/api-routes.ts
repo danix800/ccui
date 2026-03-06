@@ -12,49 +12,12 @@ import { fileURLToPath } from 'url';
 import mime from 'mime-types';
 
 // Route imports
-import { SessionMessageDtoSchema, SessionMessagesResponseDtoSchema } from '@shared/models';
 
-import { isRecord } from '../../shared/utils/record.js';
-import { getActiveClaudeSDKSessions, acknowledgeSessionCompletion } from '../claude-sdk.js';
-import { messageIndexDb } from '../database/sessions.js';
-import { validateApiKey, authenticateToken } from '../middleware/auth.js';
-import {
-  getSessionMessages,
-  renameProject,
-  deleteSession,
-  deleteAllSessions,
-  deleteProject,
-  addProjectManually,
-  extractProjectDirectory,
-} from '../projects.js';
-import appSessionRepository from '../repositories/app-session.js';
-import agentRoutes from '../routes/agent.js';
-import authRoutes from '../routes/auth.js';
-import cliAuthRoutes from '../routes/cli-auth.js';
-import codexRoutes from '../routes/codex.js';
-import commandsRoutes from '../routes/commands.js';
-import cursorRoutes from '../routes/cursor.js';
-import gitRoutes from '../routes/git.js';
-import internalApiRoutes from '../routes/internal-api.js';
-import mcpUtilsRoutes from '../routes/mcp-utils.js';
-import mcpRoutes from '../routes/mcp.js';
-import projectsRoutes, { WORKSPACES_ROOT, validateWorkspacePath } from '../routes/projects.js';
-import searchRoutes from '../routes/search.js';
-import settingsRoutes from '../routes/settings.js';
-import systemRoutes from '../routes/system.js';
-import taskmasterRoutes from '../routes/taskmaster.js';
-import userRoutes from '../routes/user.js';
-import appSessionService from '../services/app-session-service.js';
-import messageService from '../services/message-service.js';
-import projectService from '../services/project-service.js';
-import sessionService from '../services/session-service.js';
-
-// Project imports
-
-// Local imports
-import { SESSION_STATUS, AI_MASTER_WORKSPACE } from './config.js';
-import { getFileTree } from './file-tree.js';
-import { broadcastProgress } from './projects-watcher.js';
+import { getActiveClaudeSDKSessions, acknowledgeSessionCompletion } from '@server/claude-sdk';
+import { messageIndexDb } from '@server/database/sessions';
+import { SESSION_STATUS, AI_MASTER_WORKSPACE } from '@server/index/config';
+import { getFileTree } from '@server/index/file-tree';
+import { broadcastProgress } from '@server/index/projects-watcher';
 import {
   getPtySessionsMap,
   getWss,
@@ -63,10 +26,43 @@ import {
   getPendingGetProjectsPromise,
   setPendingGetProjectsPromise,
   setIsGetProjectsRunning,
-} from './shared-state.js';
+} from '@server/index/shared-state';
+import { validateApiKey, authenticateToken } from '@server/middleware/auth';
+import {
+  getSessionMessages,
+  renameProject,
+  deleteSession,
+  deleteAllSessions,
+  deleteProject,
+  addProjectManually,
+  extractProjectDirectory,
+} from '@server/projects';
+import appSessionRepository from '@server/repositories/app-session';
+import agentRoutes from '@server/routes/agent';
+import authRoutes from '@server/routes/auth';
+import cliAuthRoutes from '@server/routes/cli-auth';
+import codexRoutes from '@server/routes/codex';
+import commandsRoutes from '@server/routes/commands';
+import cursorRoutes from '@server/routes/cursor';
+import gitRoutes from '@server/routes/git';
+import internalApiRoutes from '@server/routes/internal-api';
+import mcpRoutes from '@server/routes/mcp';
+import mcpUtilsRoutes from '@server/routes/mcp-utils';
+import projectsRoutes, { WORKSPACES_ROOT, validateWorkspacePath } from '@server/routes/projects';
+import searchRoutes from '@server/routes/search';
+import settingsRoutes from '@server/routes/settings';
+import systemRoutes from '@server/routes/system';
+import taskmasterRoutes from '@server/routes/taskmaster';
+import userRoutes from '@server/routes/user';
+import appSessionService from '@server/services/app-session-service';
+import messageService from '@server/services/message-service';
+import projectService from '@server/services/project-service';
+import sessionService from '@server/services/session-service';
+import { SessionMessageDtoSchema, SessionMessagesResponseDtoSchema } from '@shared/models';
+import { isRecord } from '@shared/utils/record';
 
-import type { UnknownRecord } from '../../shared/models/core/common.js';
 import type { SessionMessageDto, SessionMessagesResponseDto } from '@shared/models';
+import type { UnknownRecord } from '@shared/models/core/common';
 import type { Application, Request, Response } from 'express';
 import type { Readable } from 'stream';
 import type { Server as WebSocketServer } from 'ws';

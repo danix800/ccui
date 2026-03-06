@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { useTheme } from '../../../contexts/useTheme';
+import { useTheme } from '@/contexts/useTheme';
 
 function DarkModeToggle() {
   const { isDarkMode, toggleDarkMode } = useTheme();

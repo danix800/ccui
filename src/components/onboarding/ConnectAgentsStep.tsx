@@ -1,8 +1,7 @@
 import React, { forwardRef } from 'react';
 
-import { useTheme } from '../../contexts/useTheme';
-
-import AgentCard from './AgentCard';
+import AgentCard from '@/components/onboarding/AgentCard';
+import { useTheme } from '@/contexts/useTheme';
 
 import type { LucideIcon, LucideProps } from 'lucide-react';
 

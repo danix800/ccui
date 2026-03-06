@@ -1,10 +1,10 @@
 import bcrypt from 'bcrypt';
 import express from 'express';
 
-import { userDb, db } from '../database/db.js';
-import { generateToken, authenticateToken } from '../middleware/auth.js';
+import { userDb, db } from '@server/database/db';
+import { generateToken, authenticateToken } from '@server/middleware/auth';
 
-import type { UnknownRecord } from '../../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 import type { Request, Response } from 'express';
 
 const router = express.Router();

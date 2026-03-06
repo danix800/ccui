@@ -6,7 +6,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useDropzone } from 'react-dropzone';
 
-import type { DiffInfo } from './useCodeEditor';
+import type { DiffInfo } from '@/hooks/useCodeEditor';
 import type { SessionListItem } from '@shared/models';
 
 // ============================================================

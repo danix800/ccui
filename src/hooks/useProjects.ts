@@ -1,6 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useLoadingProgress } from '@/hooks/useAppUtilities';
+import { api, authenticatedFetch } from '@/utils/api';
+import { createProjectFilter } from '@/utils/projectFilter';
+import { isUpdateAdditive, hasActiveSession } from '@/utils/projectUpdateStrategy';
 import {
   AiMasterWorkspaceInfoSchema,
   CloneProgressEventSchema,
@@ -9,15 +13,9 @@ import {
   type ProjectListItem,
   type SessionListItem,
 } from '@shared/models';
+import { isPlainRecord } from '@shared/utils/record';
 
-import { isPlainRecord } from '../../shared/utils/record.js';
-import { api, authenticatedFetch } from '../utils/api';
-import { createProjectFilter } from '../utils/projectFilter';
-import { isUpdateAdditive, hasActiveSession } from '../utils/projectUpdateStrategy';
-
-import { useLoadingProgress } from './useAppUtilities';
-
-import type { UnknownRecord } from '../../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 import type { Dispatch, SetStateAction } from 'react';
 
 // Legacy type aliases for components that haven't been migrated yet

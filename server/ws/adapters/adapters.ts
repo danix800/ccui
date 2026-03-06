@@ -12,4 +12,4 @@
  */
 
 // Re-export all adapter functions for easy import
-export * from './index.js';
+export * from '@server/ws/adapters/index';

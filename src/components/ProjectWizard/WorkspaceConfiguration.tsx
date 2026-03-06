@@ -2,12 +2,11 @@ import { FolderOpen, Loader2 } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Button } from '../ui/button';
-import { Input } from '../ui/input';
+import TokenSelectionTabs from '@/components/ProjectWizard/TokenSelectionTabs';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
-import TokenSelectionTabs from './TokenSelectionTabs';
-
-import type { PathSuggestion } from '../ProjectCreationWizard';
+import type { PathSuggestion } from '@/components/ProjectCreationWizard';
 
 interface GithubTokenOption {
   credential_name?: string;

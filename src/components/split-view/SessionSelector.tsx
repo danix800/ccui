@@ -1,9 +1,9 @@
 import React, { useState, useRef, useEffect, memo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import ClaudeLogo from '../ClaudeLogo';
-import CodexLogo from '../CodexLogo';
-import CursorLogo from '../CursorLogo';
+import ClaudeLogo from '@/components/ClaudeLogo';
+import CodexLogo from '@/components/CodexLogo';
+import CursorLogo from '@/components/CursorLogo';
 
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 

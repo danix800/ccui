@@ -3,9 +3,9 @@
  * Processes results from built-in slash commands
  */
 
-import { isRecord } from '@shared/utils/record.js';
+import { isRecord } from '@shared/utils/record';
 
-import type { UiMessage } from '../types/ui-message';
+import type { UiMessage } from '@/types/ui-message';
 
 /**
  * Chat message interface

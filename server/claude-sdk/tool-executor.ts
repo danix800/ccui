@@ -3,19 +3,18 @@
  * Handles canUseTool callbacks and permission evaluation
  */
 
-import { evaluator as permissionEvaluator } from '../permission-evaluator.js';
-
 import {
   waitForToolApproval,
   generateFileRequestId,
   waitForFileBasedApproval,
   matchesToolPermission,
-} from './permission-approval.js';
-import { updateSessionStatus } from './session-management.js';
-import { createRequestId } from './utilities.js';
+} from '@server/claude-sdk/permission-approval';
+import { updateSessionStatus } from '@server/claude-sdk/session-management';
+import { createRequestId } from '@server/claude-sdk/utilities';
+import { evaluator as permissionEvaluator } from '@server/permission-evaluator';
 
-import type { ClaudeOptions, SDKOptions, MessageWriter } from './core.js';
-import type { ToolInput } from '../permission-evaluator.js';
+import type { ClaudeOptions, SDKOptions, MessageWriter } from '@server/claude-sdk/core';
+import type { ToolInput } from '@server/permission-evaluator';
 import type { WebSocket } from 'ws';
 
 // Combined writer type that accepts both WebSocket and MessageWriter

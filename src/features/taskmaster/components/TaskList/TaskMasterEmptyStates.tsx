@@ -1,11 +1,11 @@
 import { Settings, Terminal, FileText, Plus } from 'lucide-react';
 import React from 'react';
 
-import Shell from '../../../../components/Shell';
-import { api } from '../../../../utils/api';
-import { cn } from '../../../../utils/twUtils';
+import Shell from '@/components/Shell';
+import { api } from '@/utils/api';
+import { cn } from '@/utils/twUtils';
 
-import type { PRDFile } from '../../types';
+import type { PRDFile } from '@/features/taskmaster/types';
 import type { ProjectViewModel } from '@shared/models';
 
 interface TaskMasterNotConfiguredProps {

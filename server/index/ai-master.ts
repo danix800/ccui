@@ -8,9 +8,8 @@ import { promises as fsPromises } from 'fs';
 import path, { dirname } from 'path';
 import { fileURLToPath } from 'url';
 
-import { c } from '../utils/logger.js';
-
-import { AI_MASTER_WORKSPACE } from './config.js';
+import { AI_MASTER_WORKSPACE } from '@server/index/config';
+import { c } from '@server/utils/logger';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);

@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-import type { InboundWsEventWithMeta } from '../utils/websocket';
+import type { InboundWsEventWithMeta } from '@/utils/websocket';
 import type { WsCommand } from '@shared/models';
 
 interface WebSocketContextType {

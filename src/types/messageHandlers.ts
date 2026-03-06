@@ -5,10 +5,10 @@
  * The runtime WebSocket boundary is validated into the WsEvent contract in `src/utils/websocket.ts`.
  */
 
-import type { LoadingProgress } from './loading-progress';
-import type { AppChatMessage } from './ui-message';
-import type { RawMessage } from '../utils/messageConverter';
-import type { InboundWsEventWithMeta } from '../utils/websocket';
+import type { LoadingProgress } from '@/types/loading-progress';
+import type { AppChatMessage } from '@/types/ui-message';
+import type { RawMessage } from '@/utils/messageConverter';
+import type { InboundWsEventWithMeta } from '@/utils/websocket';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 export interface ProjectsUpdatedPayload {

@@ -1,15 +1,15 @@
 import { Clock, Trash2, Edit2, Check, X } from 'lucide-react';
 import React from 'react';
 
-import { cn } from '../../../utils/twUtils';
-import ClaudeLogo from '../../ClaudeLogo';
-import CodexLogo from '../../CodexLogo';
-import CursorLogo from '../../CursorLogo';
-import { Badge } from '../../ui/badge';
-import { Button } from '../../ui/button';
+import ClaudeLogo from '@/components/ClaudeLogo';
+import CodexLogo from '@/components/CodexLogo';
+import CursorLogo from '@/components/CursorLogo';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/utils/twUtils';
 
-import type { SessionData } from '../../../types/hooks';
-import type { TFunction } from '../../../utils/sidebarUtils';
+import type { SessionData } from '@/types/hooks';
+import type { TFunction } from '@/utils/sidebarUtils';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface SessionItemProps {

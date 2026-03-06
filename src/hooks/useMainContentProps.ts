@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import type { InboundWsEventWithMeta } from '../utils/websocket';
+import type { InboundWsEventWithMeta } from '@/utils/websocket';
 import type { SessionListItem, WsCommand, ProjectViewModel } from '@shared/models';
 
 interface MainContentPropsData {

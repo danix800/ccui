@@ -11,11 +11,11 @@ import {
 } from 'lucide-react';
 import React from 'react';
 
-import { cn } from '../../../utils/twUtils';
-import SessionStatusIndicator from '../../SessionStatusIndicator';
-import { Button } from '../../ui/button';
+import SessionStatusIndicator from '@/components/SessionStatusIndicator';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/utils/twUtils';
 
-import type { TFunction } from '../../../utils/sidebarUtils';
+import type { TFunction } from '@/utils/sidebarUtils';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface DesktopProjectHeaderProps {

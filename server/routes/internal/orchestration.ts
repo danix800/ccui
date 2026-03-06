@@ -1,6 +1,6 @@
 import express from 'express';
 
-import { orchestrationTasksDb } from '../../database/db.js';
+import { orchestrationTasksDb } from '@server/database/db';
 
 import type { Request, Response, Router } from 'express';
 

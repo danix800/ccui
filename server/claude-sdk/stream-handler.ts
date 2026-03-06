@@ -5,17 +5,17 @@
 
 import { query } from '@anthropic-ai/claude-agent-sdk';
 
-import { textToSDKUserMessage } from './message-handling.js';
+import { textToSDKUserMessage } from '@server/claude-sdk/message-handling';
 import {
   getPersistentQuery,
   createPersistentQuery,
   resetQueryTimeout,
-} from './persistent-queries.js';
-import { Pushable } from './utilities.js';
+} from '@server/claude-sdk/persistent-queries';
+import { Pushable } from '@server/claude-sdk/utilities';
 
-import type { ClaudeOptions, SDKOptions, MessageWriter } from './core.js';
-import type { PersistentQueryWrapper } from './persistent-queries.js';
 import type { Options, Query, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { ClaudeOptions, SDKOptions, MessageWriter } from '@server/claude-sdk/core';
+import type { PersistentQueryWrapper } from '@server/claude-sdk/persistent-queries';
 import type { WebSocket } from 'ws';
 
 // Type definitions

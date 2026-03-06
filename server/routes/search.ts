@@ -1,7 +1,7 @@
 import express from 'express';
 
-import { messageIndexDb } from '../database/db.js';
-import indexer from '../services/indexer.js';
+import { messageIndexDb } from '@server/database/db';
+import indexer from '@server/services/indexer';
 
 import type { Request, Response } from 'express';
 

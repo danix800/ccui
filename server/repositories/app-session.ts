@@ -1,9 +1,8 @@
-import { appSessionDb } from '../database/app-sessions.js';
+import { appSessionDb } from '@server/database/app-sessions';
+import { BaseRepository } from '@server/repositories/base';
 
-import { BaseRepository } from './base.js';
-
-import type { QueryOptions } from './base.js';
-import type { DbAppSessionRow } from '../database/app-sessions.js';
+import type { DbAppSessionRow } from '@server/database/app-sessions';
+import type { QueryOptions } from '@server/repositories/base';
 
 export interface AppSessionCreateData {
   appSessionId: string;

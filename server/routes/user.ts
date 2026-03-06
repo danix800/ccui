@@ -3,9 +3,9 @@ import { promisify } from 'util';
 
 import express from 'express';
 
-import { userDb } from '../database/db.js';
-import { authenticateToken } from '../middleware/auth.js';
-import { getSystemGitConfig } from '../utils/gitConfig.js';
+import { userDb } from '@server/database/db';
+import { authenticateToken } from '@server/middleware/auth';
+import { getSystemGitConfig } from '@server/utils/gitConfig';
 
 import type { Request, Response, RequestHandler } from 'express';
 

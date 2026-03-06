@@ -7,8 +7,8 @@
  * @module services/project-service
  */
 
-import { toProjectListItem } from '../adapters/project-list-item.js';
-import { toSessionListItem } from '../adapters/session-list-item.js';
+import { toProjectListItem } from '@server/adapters/project-list-item';
+import { toSessionListItem } from '@server/adapters/session-list-item';
 import {
   getProjects as getProjectsData,
   addProjectManually as addProject,
@@ -17,14 +17,13 @@ import {
   isProjectEmpty,
   type DiscoveredProject,
   type ProgressCallback,
-} from '../projects/index.js';
+} from '@server/projects/index';
+import appSessionService from '@server/services/app-session-service';
+import sessionService from '@server/services/session-service';
 
-import appSessionService from './app-session-service.js';
-import sessionService from './session-service.js';
-
-import type { DbAppSessionRow } from '../database/app-sessions.js';
-import type { ProjectListItem, SessionListResultDto } from '@shared/models/index.js';
-import type { SessionProvider } from '@shared/models/internal.js';
+import type { DbAppSessionRow } from '@server/database/app-sessions';
+import type { ProjectListItem, SessionListResultDto } from '@shared/models/index';
+import type { SessionProvider } from '@shared/models/internal';
 
 interface ListProjectsOptions {
   refresh?: boolean;

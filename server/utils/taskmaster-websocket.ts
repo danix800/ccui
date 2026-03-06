@@ -8,7 +8,7 @@
 
 import { WebSocket } from 'ws';
 
-import type { UnknownRecord } from '../../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 // Type definitions
 interface WebSocketServer {

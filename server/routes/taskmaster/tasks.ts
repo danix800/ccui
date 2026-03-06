@@ -10,14 +10,15 @@ import path from 'path';
 
 import express from 'express';
 
-import { TaskMasterTaskSchema, toViewModelFromTaskMaster } from '@shared/models/core/task.js';
+import { extractProjectDirectory } from '@server/projects';
+import {
+  executeTaskMasterCommand,
+  executeTaskMasterDirect,
+} from '@server/routes/taskmaster/cli-utils';
+import { broadcastTaskMasterTasksUpdate } from '@server/utils/taskmaster-websocket';
+import { TaskMasterTaskSchema, toViewModelFromTaskMaster } from '@shared/models/core/task';
 
-import { extractProjectDirectory } from '../../projects.js';
-import { broadcastTaskMasterTasksUpdate } from '../../utils/taskmaster-websocket.js';
-
-import { executeTaskMasterCommand, executeTaskMasterDirect } from './cli-utils.js';
-
-import type { TaskViewModel, TaskMetadata } from '@shared/models/core/task.js';
+import type { TaskViewModel, TaskMetadata } from '@shared/models/core/task';
 import type { Request, Response } from 'express';
 
 const router = express.Router();
@@ -500,7 +501,7 @@ router.post('/init/:projectName', async (req: Request, res: Response): Promise<v
       // Broadcast TaskMaster project update via WebSocket
       if (req.app.locals.wss) {
         const { broadcastTaskMasterProjectUpdate } =
-          await import('../../utils/taskmaster-websocket.js');
+          await import('@server/utils/taskmaster-websocket');
         broadcastTaskMasterProjectUpdate(req.app.locals.wss, projectName, {
           hasTaskmaster: true,
           status: 'initialized',

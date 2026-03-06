@@ -3,11 +3,10 @@ import path from 'path';
 
 import express from 'express';
 
-import { isRecord } from '../../../shared/utils/record.js';
-import { queryClaudeSDK } from '../../claude-sdk.js';
-import { spawnCursor } from '../../cursor-cli.js';
-
-import { getActualProjectPath, validateGitRepository, execAsync } from './shared.js';
+import { queryClaudeSDK } from '@server/claude-sdk';
+import { spawnCursor } from '@server/cursor-cli';
+import { getActualProjectPath, validateGitRepository, execAsync } from '@server/routes/git/shared';
+import { isRecord } from '@shared/utils/record';
 
 import type { Request, Response } from 'express';
 

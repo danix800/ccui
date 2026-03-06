@@ -4,7 +4,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 
-import type { DiffInfo } from './useCodeEditor';
+import type { DiffInfo } from '@/hooks/useCodeEditor';
 import type { ProjectViewModel } from '@shared/models';
 import type { MutableRefObject } from 'react';
 

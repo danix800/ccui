@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import React from 'react';
 
-import DiffViewer from './DiffViewer';
+import DiffViewer from '@/features/git/components/DiffViewer';
 
 import type { Commit } from '@/components/git/GitHistoryView';
 

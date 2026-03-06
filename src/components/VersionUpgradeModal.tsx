@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { authenticatedFetch } from '../utils/api';
+import { authenticatedFetch } from '@/utils/api';
 
-import type { ReleaseInfo } from '../types/hooks';
+import type { ReleaseInfo } from '@/types/hooks';
 import type { SetStateAction } from 'react';
 
 interface VersionUpgradeModalProps {

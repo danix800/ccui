@@ -3,38 +3,37 @@
  * This module orchestrates the other modules for Claude SDK integration
  */
 
-import { CLAUDE_MODELS } from '../../shared/modelConstants.js';
-
-import { handleImages, cleanupTempFiles } from './image-handling.js';
-import { loadMcpConfig, hasBrowserMCP } from './mcp-config.js';
+import { handleImages, cleanupTempFiles } from '@server/claude-sdk/image-handling';
+import { loadMcpConfig, hasBrowserMCP } from '@server/claude-sdk/mcp-config';
 import {
   runPersistentMessageLoop,
   runRegularMessageLoop,
   handleQueryCompletion,
   handleQueryError,
-} from './message-loop.js';
+} from '@server/claude-sdk/message-loop';
 import {
   addSession,
   getSession,
   scheduleSessionRemoval,
   type QueryInstance,
-} from './session-management.js';
+} from '@server/claude-sdk/session-management';
 import {
   createRegularQuery,
   createPersistentQuerySession,
   sendCompletionEvent,
   sendErrorEvent,
-} from './stream-handler.js';
+} from '@server/claude-sdk/stream-handler';
 import {
   isAIMasterSession,
   getAIMasterOrchestrationTools,
   createCanUseToolCallback,
-} from './tool-executor.js';
+} from '@server/claude-sdk/tool-executor';
+import { CLAUDE_MODELS } from '@shared/modelConstants';
 
-import type { ImageData } from './image-handling.js';
-import type { PersistentQueryWrapper } from './index.js';
-import type { MessageLoopResult } from './message-loop.js';
-import type { PermissionPolicy } from '../domain/session/permission-policy.js';
+import type { ImageData } from '@server/claude-sdk/image-handling';
+import type { PersistentQueryWrapper } from '@server/claude-sdk/index';
+import type { MessageLoopResult } from '@server/claude-sdk/message-loop';
+import type { PermissionPolicy } from '@server/domain/session/permission-policy';
 import type { WebSocket } from 'ws';
 
 function getErrorMessage(error: unknown): string {
@@ -50,7 +49,7 @@ export interface ToolSettings {
   skipPermissions?: boolean;
 }
 
-export type { PermissionPolicy } from '../domain/session/permission-policy.js';
+export type { PermissionPolicy } from '@server/domain/session/permission-policy';
 
 export interface ClaudeOptions {
   sessionId?: string;

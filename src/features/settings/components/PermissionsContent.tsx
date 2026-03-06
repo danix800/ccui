@@ -1,13 +1,12 @@
 import { Shield } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { commonClaudeTools, commonCursorCommands } from '../../../constants/permissionTools';
-import { usePermissionManagement } from '../../../hooks/usePermissions';
-
-import { HelpSection } from './permissions/HelpSection';
-import { PermissionModeCard } from './permissions/PermissionModeCard';
-import { PermissionSection } from './permissions/PermissionSection';
-import { SkipPermissionsSection } from './permissions/SkipPermissionsSection';
+import { commonClaudeTools, commonCursorCommands } from '@/constants/permissionTools';
+import { HelpSection } from '@/features/settings/components/permissions/HelpSection';
+import { PermissionModeCard } from '@/features/settings/components/permissions/PermissionModeCard';
+import { PermissionSection } from '@/features/settings/components/permissions/PermissionSection';
+import { SkipPermissionsSection } from '@/features/settings/components/permissions/SkipPermissionsSection';
+import { usePermissionManagement } from '@/hooks/usePermissions';
 
 interface PermissionsContentProps {
   agent?: string;

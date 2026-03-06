@@ -1,9 +1,8 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { api } from '@/utils/api';
 import { SessionListResultDtoSchema, ActiveSessionsResponseSchema } from '@shared/models';
-
-import { api } from '../../../utils/api';
 
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 

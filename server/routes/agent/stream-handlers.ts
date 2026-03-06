@@ -1,4 +1,4 @@
-import { isPlainRecord } from '../../../shared/utils/record.js';
+import { isPlainRecord } from '@shared/utils/record';
 
 import type { Response } from 'express';
 

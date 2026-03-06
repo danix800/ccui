@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 
-import { useWebSocketContext } from '../../../contexts/useWebSocketContext';
-import { createMessageHandler } from '../../../handlers/messageHandlers';
+import { useWebSocketContext } from '@/contexts/useWebSocketContext';
+import { createMessageHandler } from '@/handlers/messageHandlers';
 
-import type { LoadingProgress } from '../../../types/loading-progress';
+import type { LoadingProgress } from '@/types/loading-progress';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 import type React from 'react';
 import type { SetStateAction } from 'react';

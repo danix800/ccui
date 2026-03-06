@@ -2,7 +2,7 @@ import { Search, X, Loader2, FileText, MessageSquare, AlertCircle } from 'lucide
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import SearchResultItem from './SearchResultItem';
+import SearchResultItem from '@/components/SearchResultItem';
 
 interface GlobalSearchProps {
   isOpen?: boolean;

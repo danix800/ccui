@@ -1,10 +1,10 @@
 import React from 'react';
 
-import CopyButton from '../../../components/shared/CopyButton';
-import LazyImage from '../../../components/shared/LazyImage';
+import CopyButton from '@/components/shared/CopyButton';
+import LazyImage from '@/components/shared/LazyImage';
 
-import type { UnknownRecord } from '../../../../shared/models/core/common.js';
 import type { ProjectViewModel } from '@shared/models';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 /** Image data for display */
 interface ImageData {

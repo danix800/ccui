@@ -9,7 +9,7 @@
  * - Handling special message types (AI Master, skill content, thinking)
  */
 
-import { decodeHtmlEntities } from './htmlUtils';
+import { decodeHtmlEntities } from '@/utils/htmlUtils';
 
 import type { MessageRole, SessionMessageDto } from '@shared/models';
 

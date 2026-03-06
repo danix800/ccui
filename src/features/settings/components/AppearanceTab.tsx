@@ -1,8 +1,8 @@
 import { Moon, Sun } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import LanguageSelector from '../../../components/LanguageSelector';
-import { useTheme } from '../../../contexts/useTheme';
+import LanguageSelector from '@/components/LanguageSelector';
+import { useTheme } from '@/contexts/useTheme';
 
 interface AppearanceTabProps {
   codeEditorFontSize?: number;

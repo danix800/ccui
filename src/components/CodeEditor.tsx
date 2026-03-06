@@ -25,20 +25,20 @@ interface CodeEditorProps {
 }
 
 // Import extracted hooks
+import CodeEditorFooter from '@/components/CodeEditor/CodeEditorFooter';
+import CodeEditorHeader from '@/components/CodeEditor/CodeEditorHeader';
+import CodeEditorLoadingSpinner from '@/components/CodeEditor/CodeEditorLoadingSpinner';
+import CodeEditorStyles from '@/components/CodeEditor/CodeEditorStyles';
 import {
   useCodeEditorSettings,
   useCodeEditorExtensions,
   useCodeEditorToolbar,
-} from '../hooks/useCodeEditor';
-import { useFileContent } from '../hooks/useFileOperations';
-import { useCodeEditorKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
-import { api } from '../utils/api';
+} from '@/hooks/useCodeEditor';
+import { useFileContent } from '@/hooks/useFileOperations';
+import { useCodeEditorKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { api } from '@/utils/api';
 
 // Import extracted components
-import CodeEditorFooter from './CodeEditor/CodeEditorFooter';
-import CodeEditorHeader from './CodeEditor/CodeEditorHeader';
-import CodeEditorLoadingSpinner from './CodeEditor/CodeEditorLoadingSpinner';
-import CodeEditorStyles from './CodeEditor/CodeEditorStyles';
 
 import type { ReactCodeMirrorRef } from '@uiw/react-codemirror';
 

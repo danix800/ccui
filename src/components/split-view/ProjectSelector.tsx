@@ -1,9 +1,8 @@
 import React, { useState, useRef, useEffect, memo } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { authenticatedFetch } from '@/utils/api';
 import { AiMasterWorkspaceInfoSchema } from '@shared/models';
-
-import { authenticatedFetch } from '../../utils/api';
 
 import type { ProjectViewModel } from '@shared/models';
 

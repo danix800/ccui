@@ -8,15 +8,14 @@ import fs from 'fs';
 import path, { dirname } from 'path';
 import { fileURLToPath } from 'url';
 
-import { closeAllPersistentQueries } from '../claude-sdk.js';
-import { initializeDatabase } from '../database/db.js';
-import indexer from '../services/indexer.js';
-import { c } from '../utils/logger.js';
-
-import { ensureAIMasterWorkspace, loadAIMasterTemplate } from './ai-master.js';
-import { getServerDir } from './config.js';
-import { setupProjectsWatcher } from './projects-watcher.js';
-import { getServer } from './shared-state.js';
+import { closeAllPersistentQueries } from '@server/claude-sdk';
+import { initializeDatabase } from '@server/database/db';
+import { ensureAIMasterWorkspace, loadAIMasterTemplate } from '@server/index/ai-master';
+import { getServerDir } from '@server/index/config';
+import { setupProjectsWatcher } from '@server/index/projects-watcher';
+import { getServer } from '@server/index/shared-state';
+import indexer from '@server/services/indexer';
+import { c } from '@server/utils/logger';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);

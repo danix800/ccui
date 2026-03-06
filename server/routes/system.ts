@@ -3,7 +3,7 @@ import path from 'path';
 
 import express from 'express';
 
-import { authenticateToken } from '../middleware/auth.js';
+import { authenticateToken } from '@server/middleware/auth';
 
 import type { ChildProcess } from 'child_process';
 import type { Request, Response, RequestHandler } from 'express';

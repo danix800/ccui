@@ -1,6 +1,6 @@
 import React from 'react';
 
-import type { UiMessage } from '../../../types/ui-message';
+import type { UiMessage } from '@/types/ui-message';
 
 type CopyButtonComponent = React.ComponentType<{
   text?: unknown;

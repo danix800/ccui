@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { ProjectListItemSchema } from '../core/project.js';
+import { ProjectListItemSchema } from '@shared/models/core/project';
 
 // ============================================================================
 // PROJECTS / WORKSPACE ENDPOINT DTOs

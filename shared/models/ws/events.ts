@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
-import { TaskMasterStatusSchema } from '../core/common.js';
-import { ProjectListItemSchema, ProjectTaskMasterInfoSchema } from '../core/project.js';
-import { TaskMasterTaskSchema } from '../core/task.js';
+import { TaskMasterStatusSchema } from '@shared/models/core/common';
+import { ProjectListItemSchema, ProjectTaskMasterInfoSchema } from '@shared/models/core/project';
+import { TaskMasterTaskSchema } from '@shared/models/core/task';
 
 // ============================================================================
 // BASE EVENT

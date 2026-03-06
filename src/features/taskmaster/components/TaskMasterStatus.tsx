@@ -1,8 +1,7 @@
 import React from 'react';
 
-import { useTaskMaster } from '../contexts/useTaskMaster';
-
-import TaskIndicator from './TaskIndicator';
+import TaskIndicator from '@/features/taskmaster/components/TaskIndicator';
+import { useTaskMaster } from '@/features/taskmaster/contexts/useTaskMaster';
 
 const TaskMasterStatus = () => {
   const { currentProject, projectTaskMaster, mcpServerStatus, isLoading, isLoadingMCP, error } =

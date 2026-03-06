@@ -4,13 +4,12 @@
 
 import React from 'react';
 
-import { isRecord } from '../../shared/utils/record.js';
-import PRDEditor from '../features/taskmaster/components/PRDEditor';
-import TaskDetail from '../features/taskmaster/components/TaskDetail';
-
-import CodeEditor from './CodeEditor';
-import FloatingTerminal from './FloatingTerminal';
-import ImageViewer from './ImageViewer';
+import CodeEditor from '@/components/CodeEditor';
+import FloatingTerminal from '@/components/FloatingTerminal';
+import ImageViewer from '@/components/ImageViewer';
+import PRDEditor from '@/features/taskmaster/components/PRDEditor';
+import TaskDetail from '@/features/taskmaster/components/TaskDetail';
+import { isRecord } from '@shared/utils/record';
 
 function getPath(value: unknown): string | undefined {
   if (!isRecord(value)) return undefined;

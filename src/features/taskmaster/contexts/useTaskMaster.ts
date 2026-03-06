@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-import type { TaskMasterContextType } from './TaskMasterContext';
+import type { TaskMasterContextType } from '@/features/taskmaster/contexts/TaskMasterContext';
 
 export const TaskMasterContext = createContext<TaskMasterContextType>({
   projects: [],

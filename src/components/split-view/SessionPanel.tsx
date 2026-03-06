@@ -1,12 +1,11 @@
 import React from 'react';
 
-import ChatInterface from '../../features/chat/components/ChatInterface';
-import ErrorBoundary from '../ErrorBoundary';
+import ErrorBoundary from '@/components/ErrorBoundary';
+import PanelHeader from '@/components/split-view/PanelHeader';
+import ChatInterface from '@/features/chat/components/ChatInterface';
 
-import PanelHeader from './PanelHeader';
-
-import type { InboundWsEventWithMeta } from '../../utils/websocket';
 import type { DiffInfo } from '@/hooks/useCodeEditor';
+import type { InboundWsEventWithMeta } from '@/utils/websocket';
 import type { WsCommand, ProjectViewModel, SessionListItem } from '@shared/models';
 
 type PanelData = {

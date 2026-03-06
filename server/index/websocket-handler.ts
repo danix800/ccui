@@ -15,18 +15,18 @@ export {
   broadcastSessionStatus,
   WebSocketWriter,
   createWebSocketServer as createWebSocketServerBase,
-} from './ws-connection-manager.js';
+} from '@server/index/ws-connection-manager';
 
 // Re-export chat handler
-export { handleChatConnection } from './ws-chat-handler.js';
+export { handleChatConnection } from '@server/index/ws-chat-handler';
 
 // Re-export shell handler
-export { handleShellConnection } from './ws-shell-handler.js';
+export { handleShellConnection } from '@server/index/ws-shell-handler';
 
 // Import handlers for the main createWebSocketServer function
-import { handleChatConnection } from './ws-chat-handler.js';
-import { createWebSocketServer as createWebSocketServerBase } from './ws-connection-manager.js';
-import { handleShellConnection } from './ws-shell-handler.js';
+import { handleChatConnection } from '@server/index/ws-chat-handler';
+import { createWebSocketServer as createWebSocketServerBase } from '@server/index/ws-connection-manager';
+import { handleShellConnection } from '@server/index/ws-shell-handler';
 
 import type { Server as HttpServer } from 'http';
 import type { WebSocketServer } from 'ws';

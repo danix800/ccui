@@ -1,4 +1,4 @@
-import type { UnknownRecord } from '../models/core/common';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 export function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null;

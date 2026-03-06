@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import React from 'react';
 
-import { copyMCPConfig, getMCPConfigText } from '../utils/mcpConfigHelpers';
+import { copyMCPConfig, getMCPConfigText } from '@/utils/mcpConfigHelpers';
 
 interface SetupData {
   projectRoot: string;

@@ -10,19 +10,18 @@ import os from 'os';
 import pty from 'node-pty';
 import { WebSocket } from 'ws';
 
-import { isRecord } from '../../shared/utils/record.js';
-
-import { SESSION_STATUS } from './config.js';
-import { getPtySessionsMap, getPtySessionTimeout } from './shared-state.js';
+import { SESSION_STATUS } from '@server/index/config';
+import { getPtySessionsMap, getPtySessionTimeout } from '@server/index/shared-state';
 import {
   prepareShellCommand,
   type ShellSession,
   setupShellProcessHandlers,
   handleShellInput,
   handleShellResize,
-} from './ws-shell-utils.js';
+} from '@server/index/ws-shell-utils';
+import { isRecord } from '@shared/utils/record';
 
-import type { PtySessionInfo } from './shared-state.js';
+import type { PtySessionInfo } from '@server/index/shared-state';
 import type { IPty } from 'node-pty';
 
 function getErrorMessage(error: unknown): string {

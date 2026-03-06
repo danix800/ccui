@@ -9,16 +9,15 @@
 
 import { useCallback } from 'react';
 
+import { api, authenticatedFetch } from '@/utils/api';
+import { convertCursorMessages } from '@/utils/cursorMessageConverter';
 import {
   CursorSessionDetailResponseSchema,
   SessionMessagesResponseDtoSchema,
 } from '@shared/models';
 
-import { api, authenticatedFetch } from '../../../utils/api';
-import { convertCursorMessages } from '../../../utils/cursorMessageConverter';
-
-import type { RawMessage } from '../../../utils/messageConverter';
-import type { TokenBudget } from '../types';
+import type { TokenBudget } from '@/features/chat/types';
+import type { RawMessage } from '@/utils/messageConverter';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 
 const MESSAGES_PER_PAGE = 100;

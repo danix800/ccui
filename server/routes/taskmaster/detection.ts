@@ -9,7 +9,7 @@ import { spawn } from 'child_process';
 import fs, { promises as fsPromises } from 'fs';
 import path from 'path';
 
-import { isPlainRecord } from '@shared/utils/record.js';
+import { isPlainRecord } from '@shared/utils/record';
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;

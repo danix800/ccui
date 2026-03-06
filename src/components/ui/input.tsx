@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import { cn } from '../../utils/twUtils';
+import { cn } from '@/utils/twUtils';
 
 const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   ({ className, type, ...props }, ref) => {

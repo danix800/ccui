@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { authenticatedFetch } from '../../utils/api';
+import { authenticatedFetch } from '@/utils/api';
 
 import type { PreviewImageArg } from '@/features/chat/components/UserMessage';
 

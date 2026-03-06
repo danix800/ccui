@@ -7,16 +7,15 @@
 
 import { WebSocket } from 'ws';
 
-import { safeParseWsEvent } from '@shared/models/ws/validators.js';
-import { isPlainRecord } from '@shared/utils/record.js';
-
 import {
   toWsEventFromClaude,
   toWsEventFromCodex,
   toWsEventFromCursor,
-} from '../ws/adapters/index.js';
+} from '@server/ws/adapters/index';
+import { safeParseWsEvent } from '@shared/models/ws/validators';
+import { isPlainRecord } from '@shared/utils/record';
 
-import type { WsEvent } from '@shared/models/ws/events.js';
+import type { WsEvent } from '@shared/models/ws/events';
 import type { FSWatcher } from 'chokidar';
 import type { Express } from 'express';
 import type { Server as HttpServer } from 'http';

@@ -3,10 +3,10 @@
  * Routes messages using the WsEvent contract
  */
 
-import { handleWsEvent } from './contractEventHandler';
+import { handleWsEvent } from '@/handlers/messageHandlers/contractEventHandler';
 
-import type { MessageHandlerDeps, MessageRouter } from '../../types/messageHandlers';
-import type { InboundWsEventWithMeta } from '../../utils/websocket';
+import type { MessageHandlerDeps, MessageRouter } from '@/types/messageHandlers';
+import type { InboundWsEventWithMeta } from '@/utils/websocket';
 
 /**
  * Creates a message handler with all required dependencies

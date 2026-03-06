@@ -1,13 +1,12 @@
 import { Plus, Server } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { Button } from '../../../components/ui/button';
+import { Button } from '@/components/ui/button';
+import McpServerCard from '@/features/settings/components/McpServerCard';
 
-import McpServerCard from './McpServerCard';
-
-import type { McpServer } from './McpServerCard';
-import type { UnknownRecord } from '../../../../shared/models/core/common.js';
+import type { McpServer } from '@/features/settings/components/McpServerCard';
 import type { MCPServerSettings } from '@shared/models';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 // Convert MCPServerSettings to the legacy format expected by McpServerCard
 function toMcpServerFormat(server: MCPServerSettings): McpServer {

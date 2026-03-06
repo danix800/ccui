@@ -4,8 +4,8 @@ import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 
-import { markdownComponents } from '../../../utils/markdownComponents.jsx';
-import { formatUsageLimitText } from '../../../utils/messageUtils';
+import { markdownComponents } from '@/utils/markdownComponents.jsx';
+import { formatUsageLimitText } from '@/utils/messageUtils';
 
 import type { Components } from 'react-markdown';
 

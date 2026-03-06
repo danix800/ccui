@@ -14,4 +14,4 @@ export {
   scanCommandsDirectory,
   builtInCommands,
   builtInHandlers,
-} from './commands/index.js';
+} from '@server/routes/commands/index';

@@ -1,6 +1,6 @@
 import React from 'react';
 
-import CodeBlock from '../features/chat/components/CodeBlock';
+import CodeBlock from '@/features/chat/components/CodeBlock';
 
 /**
  * Markdown component props types

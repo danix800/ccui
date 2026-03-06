@@ -1,8 +1,7 @@
 import express from 'express';
 
-import { toAPIKeyViewModel } from '@shared/models/core/settings.js';
-
-import { apiKeysDb, credentialsDb } from '../database/db.js';
+import { apiKeysDb, credentialsDb } from '@server/database/db';
+import { toAPIKeyViewModel } from '@shared/models/core/settings';
 
 import type { Request, Response } from 'express';
 

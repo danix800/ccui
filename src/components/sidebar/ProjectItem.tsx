@@ -1,13 +1,12 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { cn } from '../../utils/twUtils';
-
-import DesktopProjectHeader from './components/DesktopProjectHeader';
-import MobileProjectHeader from './components/MobileProjectHeader';
-import SessionsList from './components/SessionsList';
-import { useProjectDisplay, formatTimeAgo } from './hooks/useProjectDisplay';
-import { useSessionData } from './hooks/useSessionData';
+import DesktopProjectHeader from '@/components/sidebar/components/DesktopProjectHeader';
+import MobileProjectHeader from '@/components/sidebar/components/MobileProjectHeader';
+import SessionsList from '@/components/sidebar/components/SessionsList';
+import { useProjectDisplay, formatTimeAgo } from '@/components/sidebar/hooks/useProjectDisplay';
+import { useSessionData } from '@/components/sidebar/hooks/useSessionData';
+import { cn } from '@/utils/twUtils';
 
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 

@@ -205,6 +205,7 @@ Multiple worktrees may be running dev servers simultaneously. Bulk operations li
 ## Code Style
 
 - Use ES modules (import/export)
+- Internal imports must use aliases: `@/`, `@server/`, `@shared/`, `@root/` (do not use `./` or `../`)
 - Async/await for asynchronous operations
 - Meaningful variable and function names
 - Keep functions focused and small

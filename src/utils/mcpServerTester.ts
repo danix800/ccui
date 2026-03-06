@@ -1,7 +1,7 @@
-import { isRecord } from '../../shared/utils/record.js';
-import { authenticatedFetch } from '../utils/api';
+import { authenticatedFetch } from '@/utils/api';
+import { isRecord } from '@shared/utils/record';
 
-import type { UnknownRecord } from '../../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 /**
  * Test result interface

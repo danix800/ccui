@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 
-import { authenticatedFetch, api } from '../../../utils/api';
-import { PRDFileLoader } from '../../../utils/PRDFileLoader';
+import { authenticatedFetch, api } from '@/utils/api';
+import { PRDFileLoader } from '@/utils/PRDFileLoader';
 
-import type { PRDFile } from '../types';
+import type { PRDFile } from '@/features/taskmaster/types';
 import type { ProjectViewModel } from '@shared/models';
 
 // Default PRD template

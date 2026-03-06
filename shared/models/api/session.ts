@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { SessionListItemSchema, SessionProviderSchema } from '../core/session.js';
+import { SessionListItemSchema, SessionProviderSchema } from '@shared/models/core/session';
 
 // ============================================================================
 // SESSION DTOs (server/service boundaries)

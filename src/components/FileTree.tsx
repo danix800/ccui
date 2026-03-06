@@ -2,16 +2,15 @@ import { Folder, List, TableProperties, Eye, Search, X } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useFileTreeData, useFileTreeViewMode, useFileSearch } from '../hooks/useFileOperations';
+import CodeEditor from '@/components/CodeEditor';
+import { FileTreeRenderers } from '@/components/FileTree/FileTreeRenderers';
+import ImageViewer from '@/components/ImageViewer';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { useFileTreeData, useFileTreeViewMode, useFileSearch } from '@/hooks/useFileOperations';
 
-import CodeEditor from './CodeEditor';
-import { FileTreeRenderers } from './FileTree/FileTreeRenderers';
-import ImageViewer from './ImageViewer';
-import { Button } from './ui/button';
-import { Input } from './ui/input';
-import { ScrollArea } from './ui/scroll-area';
-
-import type { FileItem } from './CodeEditor';
+import type { FileItem } from '@/components/CodeEditor';
 import type { ProjectViewModel } from '@shared/models';
 
 interface FileTreeProps {

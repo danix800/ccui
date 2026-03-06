@@ -4,9 +4,9 @@ import { fileURLToPath } from 'url';
 
 import Database from 'better-sqlite3';
 
-import { c } from '../utils/logger.js';
+import { c } from '@server/utils/logger';
 
-import type { UnknownRecord } from '../../shared/models/core/common.js';
+import type { UnknownRecord } from '@shared/models/core/common';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
