@@ -138,8 +138,8 @@ function AppContent(): JSX.Element {
     additionalSessions,
   });
 
-  // SessionListItem status polling
-  useSessionStatusPolling({ setSessionStatuses });
+  // SessionListItem status polling (delay until initial project load completes)
+  useSessionStatusPolling({ setSessionStatuses, enabled: !isLoadingProjects });
 
   // Global keyboard shortcuts
   useGlobalKeyboardShortcuts({ setShowGlobalSearch: setShowGlobalSearch });

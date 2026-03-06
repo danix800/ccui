@@ -17,6 +17,7 @@ export {
   generateDisplayName,
   extractProjectDirectory,
   getProjects,
+  clearDisplayNameCache,
 } from './discovery.js';
 
 export type {
@@ -40,6 +41,7 @@ export {
   getSessionMessages,
   deleteSession,
   deleteAllSessions,
+  clearSessionSummaryCache,
 } from './claude-sessions.js';
 
 export type {
@@ -71,3 +73,15 @@ export type {
   CodexTokenUsage,
   CodexSessionOptions,
 } from './codex-sessions.js';
+
+import { clearSessionSummaryCache } from './claude-sessions.js';
+import { clearProjectDirectoryCache } from './config.js';
+import { clearDisplayNameCache } from './discovery.js';
+
+function clearProjectsCaches(): void {
+  clearProjectDirectoryCache();
+  clearDisplayNameCache();
+  clearSessionSummaryCache();
+}
+
+export { clearProjectsCaches };

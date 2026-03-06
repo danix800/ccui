@@ -55,7 +55,15 @@ import sessionService from '../services/session-service.js';
 import { SESSION_STATUS, AI_MASTER_WORKSPACE } from './config.js';
 import { getFileTree } from './file-tree.js';
 import { broadcastProgress } from './projects-watcher.js';
-import { getPtySessionsMap, getWss, generateLoadId, setCurrentLoadId } from './shared-state.js';
+import {
+  getPtySessionsMap,
+  getWss,
+  generateLoadId,
+  setCurrentLoadId,
+  getPendingGetProjectsPromise,
+  setPendingGetProjectsPromise,
+  setIsGetProjectsRunning,
+} from './shared-state.js';
 
 import type { UnknownRecord } from '../../shared/models/core/common.js';
 import type { SessionMessageDto, SessionMessagesResponseDto } from '@shared/models';
@@ -500,12 +508,21 @@ export function mountRoutes(app: Application, _PORT: number): void {
   // API Routes (protected)
   app.get('/api/projects', authenticateToken, async (req: Request, res: Response) => {
     try {
+      const pending =
+        getPendingGetProjectsPromise<Awaited<ReturnType<typeof projectService.listProjects>>>();
+      if (pending) {
+        const projects = await pending;
+        res.json(projects);
+        return;
+      }
+
       // Generate new load ID for this operation
       const newLoadId = generateLoadId();
       setCurrentLoadId(newLoadId);
 
-      const projects = await projectService.listProjects({
-        refresh: true,
+      setIsGetProjectsRunning(true);
+      const loadPromise = projectService.listProjects({
+        refresh: false,
         progressCallback: (progress: unknown) => {
           if (!isRecord(progress)) return;
           const maybeProgress = {
@@ -523,9 +540,14 @@ export function mountRoutes(app: Application, _PORT: number): void {
           });
         },
       });
+      setPendingGetProjectsPromise(loadPromise);
+      const projects = await loadPromise;
       res.json(projects);
     } catch (error: unknown) {
       res.status(500).json({ error: getErrorMessage(error) });
+    } finally {
+      setPendingGetProjectsPromise(null);
+      setIsGetProjectsRunning(false);
     }
   });
 

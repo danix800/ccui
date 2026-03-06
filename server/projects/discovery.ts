@@ -129,6 +129,12 @@ const TaskMasterTasksTaggedSchema = z.record(
     .passthrough()
 );
 
+const displayNameCache = new Map<string, string>();
+
+function clearDisplayNameCache(): void {
+  displayNameCache.clear();
+}
+
 // ======================= Functions ========================
 
 // Import TaskMaster detection functions
@@ -286,8 +292,16 @@ async function generateDisplayName(
   projectName: string,
   actualProjectDir: string | null = null
 ): Promise<string> {
+  const cacheKey = `${projectName}:${actualProjectDir || ''}`;
+  const cached = displayNameCache.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
   // Use actual project directory if provided, otherwise decode from project name
   const projectPath = actualProjectDir || projectName.replace(/-/g, '/');
+
+  let result: string | null = null;
 
   // Try to read package.json from the project path
   try {
@@ -297,20 +311,25 @@ async function generateDisplayName(
 
     // Return the name from package.json if it exists
     if (packageJson.name) {
-      return packageJson.name;
+      result = packageJson.name;
     }
   } catch (_error) {
     // Fall back to path-based naming if package.json doesn't exist or can't be read
   }
 
-  // If it starts with /, it's an absolute path
-  if (projectPath.startsWith('/')) {
-    const parts = projectPath.split('/').filter(Boolean);
-    // Return only the last folder name
-    return parts[parts.length - 1] || projectPath;
+  if (!result) {
+    // If it starts with /, it's an absolute path
+    if (projectPath.startsWith('/')) {
+      const parts = projectPath.split('/').filter(Boolean);
+      // Return only the last folder name
+      result = parts[parts.length - 1] || projectPath;
+    } else {
+      result = projectPath;
+    }
   }
 
-  return projectPath;
+  displayNameCache.set(cacheKey, result);
+  return result;
 }
 
 // Extract the actual project directory from JSONL sessions (with caching)
@@ -477,9 +496,45 @@ async function getProjects(
       // Extract actual project directory from JSONL sessions
       const actualProjectDir = await extractProjectDirectory(entry.name);
 
-      // Get display name from config or generate one
+      const [autoDisplayName, sessionResult, cursorSessions, codexSessions, taskMasterResult] =
+        await Promise.all([
+          generateDisplayName(entry.name, actualProjectDir),
+          getSessions(entry.name, 5, 0).catch((error) => {
+            console.warn(
+              `Could not load sessions for project ${entry.name}:`,
+              (error as Error).message
+            );
+            return { sessions: [], hasMore: false, total: 0 };
+          }),
+          getCursorSessions(actualProjectDir).catch((error) => {
+            console.warn(
+              `Could not load Cursor sessions for project ${entry.name}:`,
+              (error as Error).message
+            );
+            return [];
+          }),
+          getCodexSessions(actualProjectDir).catch((error) => {
+            console.warn(
+              `Could not load Codex sessions for project ${entry.name}:`,
+              (error as Error).message
+            );
+            return [];
+          }),
+          detectTaskMasterFolder(actualProjectDir).catch((error) => {
+            console.warn(
+              `Could not detect TaskMaster for project ${entry.name}:`,
+              (error as Error).message
+            );
+            return {
+              hasTaskmaster: false,
+              hasEssentialFiles: false,
+              metadata: null,
+            } as TaskMasterDetectionResult;
+          }),
+        ]);
+
+      // Get display name from config or generated
       const customName = config[entry.name]?.displayName;
-      const autoDisplayName = await generateDisplayName(entry.name, actualProjectDir);
       const fullPath = actualProjectDir;
 
       const project: DiscoveredProject = {
@@ -488,55 +543,14 @@ async function getProjects(
         displayName: customName || autoDisplayName,
         fullPath: fullPath,
         isCustomName: !!customName,
-        sessions: [],
-        cursorSessions: [],
-        codexSessions: [],
-        taskmaster: {
-          hasTaskmaster: false,
-          hasEssentialFiles: false,
-          metadata: null,
-          status: 'not-configured',
-        },
-      };
-
-      // Try to get sessions for this project (just first 5 for performance)
-      try {
-        const sessionResult = await getSessions(entry.name, 5, 0);
-        project.sessions = sessionResult.sessions || [];
-        project.sessionMeta = {
+        sessions: sessionResult.sessions || [],
+        sessionMeta: {
           hasMore: sessionResult.hasMore,
           total: sessionResult.total,
-        };
-      } catch (e) {
-        console.warn(`Could not load sessions for project ${entry.name}:`, (e as Error).message);
-      }
-
-      // Also fetch Cursor sessions for this project
-      try {
-        project.cursorSessions = await getCursorSessions(actualProjectDir);
-      } catch (e) {
-        console.warn(
-          `Could not load Cursor sessions for project ${entry.name}:`,
-          (e as Error).message
-        );
-        project.cursorSessions = [];
-      }
-
-      // Also fetch Codex sessions for this project
-      try {
-        project.codexSessions = await getCodexSessions(actualProjectDir);
-      } catch (e) {
-        console.warn(
-          `Could not load Codex sessions for project ${entry.name}:`,
-          (e as Error).message
-        );
-        project.codexSessions = [];
-      }
-
-      // Add TaskMaster detection
-      try {
-        const taskMasterResult = await detectTaskMasterFolder(actualProjectDir);
-        project.taskmaster = {
+        },
+        cursorSessions,
+        codexSessions,
+        taskmaster: {
           hasTaskmaster: taskMasterResult.hasTaskmaster,
           hasEssentialFiles: taskMasterResult.hasEssentialFiles || false,
           metadata: taskMasterResult.metadata || null,
@@ -544,19 +558,8 @@ async function getProjects(
             taskMasterResult.hasTaskmaster && taskMasterResult.hasEssentialFiles
               ? 'configured'
               : 'not-configured',
-        };
-      } catch (e) {
-        console.warn(
-          `Could not detect TaskMaster for project ${entry.name}:`,
-          (e as Error).message
-        );
-        project.taskmaster = {
-          hasTaskmaster: false,
-          hasEssentialFiles: false,
-          metadata: null,
-          status: 'error',
-        };
-      }
+        },
+      };
 
       projects.push(project);
     }
@@ -606,75 +609,60 @@ async function getProjects(
         continue; // Skip because this path's project already exists
       }
 
+      const [displayName, cursorSessions, codexSessions, taskMasterResult] = await Promise.all([
+        projectConfig.displayName
+          ? Promise.resolve(projectConfig.displayName)
+          : generateDisplayName(projectName, actualProjectDir),
+        getCursorSessions(actualProjectDir).catch((error) => {
+          console.warn(
+            `Could not load Cursor sessions for manual project ${projectName}:`,
+            (error as Error).message
+          );
+          return [];
+        }),
+        getCodexSessions(actualProjectDir).catch((error) => {
+          console.warn(
+            `Could not load Codex sessions for manual project ${projectName}:`,
+            (error as Error).message
+          );
+          return [];
+        }),
+        detectTaskMasterFolder(actualProjectDir).catch((error) => {
+          console.warn(
+            `TaskMaster detection failed for manual project ${projectName}:`,
+            (error as Error).message
+          );
+          return {
+            hasTaskmaster: false,
+            hasEssentialFiles: false,
+            metadata: null,
+          } as TaskMasterDetectionResult;
+        }),
+      ]);
+
+      let taskMasterStatus: 'not-configured' | 'taskmaster-only' | 'error' = 'not-configured';
+      if (taskMasterResult.hasTaskmaster && taskMasterResult.hasEssentialFiles) {
+        taskMasterStatus = 'taskmaster-only';
+      }
+
       const project: DiscoveredProject = {
         name: projectName,
         path: actualProjectDir,
-        displayName:
-          projectConfig.displayName || (await generateDisplayName(projectName, actualProjectDir)),
+        displayName,
         fullPath: actualProjectDir,
         isCustomName: !!projectConfig.displayName,
         isManuallyAdded: true,
         sessions: [],
-        cursorSessions: [],
-        codexSessions: [],
+        cursorSessions,
+        codexSessions,
         sessionMeta: { hasMore: false, total: 0 },
         taskmaster: {
-          hasTaskmaster: false,
-          hasEssentialFiles: false,
-          metadata: null,
-          status: 'not-configured',
-        },
-      };
-
-      // Try to fetch Cursor sessions for manual projects too
-      try {
-        project.cursorSessions = await getCursorSessions(actualProjectDir);
-      } catch (e) {
-        console.warn(
-          `Could not load Cursor sessions for manual project ${projectName}:`,
-          (e as Error).message
-        );
-      }
-
-      // Try to fetch Codex sessions for manual projects too
-      try {
-        project.codexSessions = await getCodexSessions(actualProjectDir);
-      } catch (e) {
-        console.warn(
-          `Could not load Codex sessions for manual project ${projectName}:`,
-          (e as Error).message
-        );
-      }
-
-      // Add TaskMaster detection for manual projects
-      try {
-        const taskMasterResult = await detectTaskMasterFolder(actualProjectDir);
-
-        // Determine TaskMaster status
-        let taskMasterStatus: 'not-configured' | 'taskmaster-only' | 'error' = 'not-configured';
-        if (taskMasterResult.hasTaskmaster && taskMasterResult.hasEssentialFiles) {
-          taskMasterStatus = 'taskmaster-only'; // We don't check MCP for manual projects in bulk
-        }
-
-        project.taskmaster = {
           status: taskMasterStatus,
           hasTaskmaster: taskMasterResult.hasTaskmaster,
           hasEssentialFiles: taskMasterResult.hasEssentialFiles || false,
           metadata: taskMasterResult.metadata || null,
-        };
-      } catch (error) {
-        console.warn(
-          `TaskMaster detection failed for manual project ${projectName}:`,
-          (error as Error).message
-        );
-        project.taskmaster = {
-          status: 'error',
-          hasTaskmaster: false,
-          hasEssentialFiles: false,
-          metadata: null,
-          error: (error as Error).message,
-        };
-      }
+        },
+      };
 
       projects.push(project);
       existingPaths.add(path.resolve(actualProjectDir));
@@ -721,7 +709,13 @@ async function getProjects(
   return Array.from(uniqueProjects.values());
 }
 
-export { detectTaskMasterFolder, generateDisplayName, extractProjectDirectory, getProjects };
+export {
+  detectTaskMasterFolder,
+  generateDisplayName,
+  extractProjectDirectory,
+  getProjects,
+  clearDisplayNameCache,
+};
 
 export type {
   TaskMasterDetectionResult,

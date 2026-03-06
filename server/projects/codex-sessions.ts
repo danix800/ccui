@@ -101,6 +101,81 @@ interface CodexMessagesUnpaginated {
   tokenUsage?: CodexTokenUsage | null;
 }
 
+interface IndexedCodexSession extends CodexSessionMeta {
+  filePath: string;
+}
+
+let codexSessionsCache: IndexedCodexSession[] | null = null;
+let codexSessionsCacheTime = 0;
+const CODEX_CACHE_TTL = 5 * 60 * 1000;
+
+async function getCodexSessionIndex(): Promise<IndexedCodexSession[]> {
+  const now = Date.now();
+  if (codexSessionsCache && now - codexSessionsCacheTime < CODEX_CACHE_TTL) {
+    return codexSessionsCache;
+  }
+
+  const codexSessionsDir = path.join(os.homedir(), '.codex', 'sessions');
+
+  try {
+    await fs.access(codexSessionsDir);
+  } catch (_error) {
+    codexSessionsCache = [];
+    codexSessionsCacheTime = now;
+    return [];
+  }
+
+  const findJsonlFiles = async (dir: string): Promise<string[]> => {
+    const files: string[] = [];
+    try {
+      const entries = await fs.readdir(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          files.push(...(await findJsonlFiles(fullPath)));
+        } else if (entry.name.endsWith('.jsonl')) {
+          files.push(fullPath);
+        }
+      }
+    } catch (_error) {
+      // Skip directories we can't read
+    }
+    return files;
+  };
+
+  const jsonlFiles = await findJsonlFiles(codexSessionsDir);
+  const indexedSessions: IndexedCodexSession[] = [];
+  const batchSize = 10;
+
+  for (let i = 0; i < jsonlFiles.length; i += batchSize) {
+    const batch = jsonlFiles.slice(i, i + batchSize);
+    const parsedBatch = await Promise.all(
+      batch.map(async (filePath) => {
+        try {
+          const sessionData = await parseCodexSessionFile(filePath);
+          if (!sessionData) return null;
+          return { ...sessionData, filePath };
+        } catch (_error) {
+          return null;
+        }
+      })
+    );
+
+    indexedSessions.push(
+      ...parsedBatch.filter((item): item is IndexedCodexSession => item !== null)
+    );
+  }
+
+  codexSessionsCache = indexedSessions;
+  codexSessionsCacheTime = now;
+  return indexedSessions;
+}
+
+function invalidateCodexSessionsCache(): void {
+  codexSessionsCache = null;
+  codexSessionsCacheTime = 0;
+}
+
 // ======================= Functions ========================
 
 // Fetch Codex sessions for a given project path
@@ -110,72 +185,29 @@ async function getCodexSessions(
 ): Promise<CodexProviderSessionMeta[]> {
   const { limit = 5 } = options;
   try {
-    const codexSessionsDir = path.join(os.homedir(), '.codex', 'sessions');
-    const sessions: CodexProviderSessionMeta[] = [];
+    const indexedSessions = await getCodexSessionIndex();
+    const cleanProjectPath = projectPath.startsWith('\\\\?\\') ? projectPath.slice(4) : projectPath;
 
-    // Check if the directory exists
-    try {
-      await fs.access(codexSessionsDir);
-    } catch (_error) {
-      // No Codex sessions directory
-      return [];
-    }
-
-    // Recursively find all .jsonl files in the sessions directory
-    const findJsonlFiles = async (dir: string): Promise<string[]> => {
-      const files: string[] = [];
-      try {
-        const entries = await fs.readdir(dir, { withFileTypes: true });
-        for (const entry of entries) {
-          const fullPath = path.join(dir, entry.name);
-          if (entry.isDirectory()) {
-            files.push(...(await findJsonlFiles(fullPath)));
-          } else if (entry.name.endsWith('.jsonl')) {
-            files.push(fullPath);
-          }
-        }
-      } catch (_error) {
-        // Skip directories we can't read
-      }
-      return files;
-    };
-
-    const jsonlFiles = await findJsonlFiles(codexSessionsDir);
-
-    // Process each file to find sessions matching the project path
-    for (const filePath of jsonlFiles) {
-      try {
-        const sessionData = await parseCodexSessionFile(filePath);
-
-        // Check if this session matches the project path
-        // Handle Windows long paths with \\?\ prefix
-        const sessionCwd = sessionData?.cwd || '';
+    const sessions = indexedSessions
+      .filter((sessionData) => {
+        const sessionCwd = sessionData.cwd || '';
         const cleanSessionCwd = sessionCwd.startsWith('\\\\?\\') ? sessionCwd.slice(4) : sessionCwd;
-        const cleanProjectPath = projectPath.startsWith('\\\\?\\')
-          ? projectPath.slice(4)
-          : projectPath;
-
-        if (
-          sessionData &&
-          (sessionData.cwd === projectPath ||
-            cleanSessionCwd === cleanProjectPath ||
-            path.relative(cleanSessionCwd, cleanProjectPath) === '')
-        ) {
-          sessions.push({
-            id: sessionData.id,
-            summary: sessionData.summary || 'Codex Session',
-            messageCount: sessionData.messageCount || 0,
-            lastActivity: sessionData.timestamp ? new Date(sessionData.timestamp) : new Date(),
-            cwd: sessionData.cwd,
-            model: sessionData.model,
-            filePath: filePath,
-            provider: 'codex',
-          });
-        }
-      } catch (error) {
-        console.warn(`Could not parse Codex session file ${filePath}:`, (error as Error).message);
-      }
-    }
+        return (
+          sessionData.cwd === projectPath ||
+          cleanSessionCwd === cleanProjectPath ||
+          path.relative(cleanSessionCwd, cleanProjectPath) === ''
+        );
+      })
+      .map((sessionData) => ({
+        id: sessionData.id,
+        summary: sessionData.summary || 'Codex Session',
+        messageCount: sessionData.messageCount || 0,
+        lastActivity: sessionData.timestamp ? new Date(sessionData.timestamp) : new Date(),
+        cwd: sessionData.cwd,
+        model: sessionData.model,
+        filePath: sessionData.filePath,
+        provider: 'codex' as const,
+      }));
 
     // Sort sessions by last activity (newest first)
     sessions.sort(
@@ -201,11 +233,14 @@ async function parseCodexSessionFile(filePath: string): Promise<CodexSessionMeta
 
     let sessionMeta: CodexSessionMeta | null = null;
     let lastTimestamp: string | null = null;
-    let lastUserMessage: string | null = null;
+    let firstUserMessage: string | null = null;
     let messageCount = 0;
+    let linesRead = 0;
+    const maxLines = 100;
 
     for await (const line of rl) {
       if (line.trim()) {
+        linesRead++;
         try {
           const entry: CodexSessionEntry = JSON.parse(line);
 
@@ -225,11 +260,11 @@ async function parseCodexSessionFile(filePath: string): Promise<CodexSessionMeta
             };
           }
 
-          // Count messages and extract user messages for summary
+          // Count messages and extract first user message for summary
           if (entry.type === 'event_msg' && entry.payload?.type === 'user_message') {
             messageCount++;
-            if (entry.payload.message) {
-              lastUserMessage = entry.payload.message;
+            if (!firstUserMessage && entry.payload.message) {
+              firstUserMessage = entry.payload.message;
             }
           }
 
@@ -239,6 +274,12 @@ async function parseCodexSessionFile(filePath: string): Promise<CodexSessionMeta
             entry.payload.role === 'assistant'
           ) {
             messageCount++;
+          }
+
+          if (sessionMeta && firstUserMessage && linesRead >= maxLines) {
+            rl.close();
+            fileStream.destroy();
+            break;
           }
         } catch (_parseError) {
           // Skip malformed lines
@@ -250,10 +291,10 @@ async function parseCodexSessionFile(filePath: string): Promise<CodexSessionMeta
       return {
         ...sessionMeta,
         timestamp: lastTimestamp || sessionMeta.timestamp,
-        summary: lastUserMessage
-          ? lastUserMessage.length > 50
-            ? lastUserMessage.substring(0, 50) + '...'
-            : lastUserMessage
+        summary: firstUserMessage
+          ? firstUserMessage.length > 50
+            ? firstUserMessage.substring(0, 50) + '...'
+            : firstUserMessage
           : 'Codex Session',
         messageCount,
       };
@@ -550,6 +591,7 @@ async function deleteCodexSession(sessionId: string): Promise<boolean> {
       const sessionData = await parseCodexSessionFile(filePath);
       if (sessionData && sessionData.id === sessionId) {
         await fs.unlink(filePath);
+        invalidateCodexSessionsCache();
         return true;
       }
     }

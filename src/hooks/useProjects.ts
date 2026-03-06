@@ -57,6 +57,10 @@ export const useProjects = () => {
   // Ref to store current AI Master workspace path for filtering
   const currentAIMasterPathRef = useRef<string | null>(null);
 
+  // Track loading state and coalesce concurrent fetches
+  const isLoadingProjectsRef = useRef<boolean>(true);
+  const fetchProjectsPromiseRef = useRef<Promise<ProjectListItem[]> | null>(null);
+
   // Ref to access current projects without creating callback dependency
   // This prevents infinite loop when updateProjectsFromWebSocket is used in useEffect
   const projectsRef = useRef<Project[]>(projects);
@@ -64,130 +68,160 @@ export const useProjects = () => {
     projectsRef.current = projects;
   }, [projects]);
 
-  const fetchProjects = useCallback(async () => {
-    try {
-      setIsLoadingProjects(true);
-      const response = await api.projects();
-      const raw: unknown = await response.json();
-      const parsed = ProjectListItemSchema.array().safeParse(raw);
-      if (!parsed.success) {
-        console.error('Invalid projects response:', parsed.error);
-        return;
-      }
+  const fetchProjects = useCallback(async (): Promise<ProjectListItem[]> => {
+    if (fetchProjectsPromiseRef.current) {
+      return fetchProjectsPromiseRef.current;
+    }
 
-      let data: ProjectListItem[] = parsed.data;
-
-      // Get current server's AI Master workspace path
+    const loadPromise = (async (): Promise<ProjectListItem[]> => {
       try {
-        const aiMasterResponse = await authenticatedFetch('/api/ai-master/workspace');
-        if (aiMasterResponse.ok) {
-          const aiMasterRaw: unknown = await aiMasterResponse.json();
-          const aiMasterParsed = AiMasterWorkspaceInfoSchema.safeParse(aiMasterRaw);
-          if (aiMasterParsed.success) {
-            currentAIMasterPathRef.current = aiMasterParsed.data.workspacePath;
-          } else {
-            console.error('Invalid AI Master workspace response:', aiMasterParsed.error);
+        setIsLoadingProjects(true);
+        isLoadingProjectsRef.current = true;
+        const response = await api.projects();
+        const raw: unknown = await response.json();
+        const parsed = ProjectListItemSchema.array().safeParse(raw);
+        if (!parsed.success) {
+          console.error('Invalid projects response:', parsed.error);
+          return [];
+        }
+
+        let data: ProjectListItem[] = parsed.data;
+
+        // Get current server's AI Master workspace path
+        try {
+          const aiMasterResponse = await authenticatedFetch('/api/ai-master/workspace');
+          if (aiMasterResponse.ok) {
+            const aiMasterRaw: unknown = await aiMasterResponse.json();
+            const aiMasterParsed = AiMasterWorkspaceInfoSchema.safeParse(aiMasterRaw);
+            if (aiMasterParsed.success) {
+              currentAIMasterPathRef.current = aiMasterParsed.data.workspacePath;
+            } else {
+              console.error('Invalid AI Master workspace response:', aiMasterParsed.error);
+            }
+          }
+        } catch (_error) {
+          // AI Master workspace not ready yet - this is expected on first load
+        }
+
+        const currentAIMasterPath = currentAIMasterPathRef.current;
+        const projectFilter = createProjectFilter(currentAIMasterPath);
+
+        // Filter AI Master projects and add virtual entry if needed
+        data = projectFilter.filterAIMasterProjects(data);
+        if (currentAIMasterPath && !projectFilter.hasCurrentAIMaster(data)) {
+          const virtualAIMaster = projectFilter.createVirtualAIMaster();
+          if (virtualAIMaster) {
+            data.unshift(virtualAIMaster);
           }
         }
+
+        // Optimize to preserve object references when data hasn't changed
+        setProjects((prevProjects: ProjectListItem[]) => {
+          // If no previous projects, just set the new data
+          if (prevProjects.length === 0) {
+            return data;
+          }
+
+          // Check if the projects data has actually changed
+          const hasChanges =
+            data.some((newProject: ProjectListItem, index: number) => {
+              const prevProject = prevProjects[index];
+              if (!prevProject) return true;
+
+              // Compare key properties that would affect UI
+              return (
+                newProject.name !== prevProject.name ||
+                newProject.displayName !== prevProject.displayName ||
+                newProject.path !== prevProject.path ||
+                JSON.stringify(newProject.sessionMeta) !==
+                  JSON.stringify(prevProject.sessionMeta) ||
+                JSON.stringify(newProject.sessions) !== JSON.stringify(prevProject.sessions)
+              );
+            }) || data.length !== prevProjects.length;
+
+          // Only update if there are actual changes
+          return hasChanges ? data : prevProjects;
+        });
+
+        return data;
       } catch (_error) {
-        // AI Master workspace not ready yet - this is expected on first load
+        console.error('Error fetching projects:', _error);
+        return [];
+      } finally {
+        setIsLoadingProjects(false);
+        isLoadingProjectsRef.current = false;
+        fetchProjectsPromiseRef.current = null;
       }
+    })();
 
-      const currentAIMasterPath = currentAIMasterPathRef.current;
-      const projectFilter = createProjectFilter(currentAIMasterPath);
-
-      // Filter AI Master projects and add virtual entry if needed
-      data = projectFilter.filterAIMasterProjects(data);
-      if (currentAIMasterPath && !projectFilter.hasCurrentAIMaster(data)) {
-        const virtualAIMaster = projectFilter.createVirtualAIMaster();
-        if (virtualAIMaster) {
-          data.unshift(virtualAIMaster);
-        }
-      }
-
-      // Optimize to preserve object references when data hasn't changed
-      setProjects((prevProjects: ProjectListItem[]) => {
-        // If no previous projects, just set the new data
-        if (prevProjects.length === 0) {
-          return data;
-        }
-
-        // Check if the projects data has actually changed
-        const hasChanges =
-          data.some((newProject: ProjectListItem, index: number) => {
-            const prevProject = prevProjects[index];
-            if (!prevProject) return true;
-
-            // Compare key properties that would affect UI
-            return (
-              newProject.name !== prevProject.name ||
-              newProject.displayName !== prevProject.displayName ||
-              newProject.path !== prevProject.path ||
-              JSON.stringify(newProject.sessionMeta) !== JSON.stringify(prevProject.sessionMeta) ||
-              JSON.stringify(newProject.sessions) !== JSON.stringify(prevProject.sessions)
-            );
-          }) || data.length !== prevProjects.length;
-
-        // Only update if there are actual changes
-        return hasChanges ? data : prevProjects;
-      });
-
-      // Don't auto-select any project - user should choose manually
-    } catch (_error) {
-      console.error('Error fetching projects:', _error);
-    } finally {
-      setIsLoadingProjects(false);
-    }
+    fetchProjectsPromiseRef.current = loadPromise;
+    return loadPromise;
   }, []);
 
-  const refreshProjects = useCallback(async () => {
-    try {
-      const response = await api.projects();
-      const raw: unknown = await response.json();
-      const parsed = ProjectListItemSchema.array().safeParse(raw);
-      if (!parsed.success) {
-        console.error('Invalid projects response:', parsed.error);
-        return [];
-      }
-
-      let freshProjects: ProjectListItem[] = parsed.data;
-
-      // Apply AI Master filtering (same as fetchProjects)
-      const currentAIMasterPath = currentAIMasterPathRef.current;
-      const projectFilter = createProjectFilter(currentAIMasterPath);
-      freshProjects = projectFilter.filterAIMasterProjects(freshProjects);
-
-      // Add virtual AI Master if needed
-      if (currentAIMasterPath && !projectFilter.hasCurrentAIMaster(freshProjects)) {
-        const virtualAIMaster = projectFilter.createVirtualAIMaster();
-        if (virtualAIMaster) {
-          freshProjects.unshift(virtualAIMaster);
-        }
-      }
-
-      setProjects((prevProjects: ProjectListItem[]) => {
-        const hasChanges =
-          freshProjects.some((newProject: ProjectListItem, index: number) => {
-            const prevProject = prevProjects[index];
-            if (!prevProject) return true;
-
-            return (
-              newProject.name !== prevProject.name ||
-              newProject.displayName !== prevProject.displayName ||
-              newProject.path !== prevProject.path ||
-              JSON.stringify(newProject.sessionMeta) !== JSON.stringify(prevProject.sessionMeta) ||
-              JSON.stringify(newProject.sessions) !== JSON.stringify(prevProject.sessions)
-            );
-          }) || freshProjects.length !== prevProjects.length;
-
-        return hasChanges ? freshProjects : prevProjects;
-      });
-
-      return freshProjects;
-    } catch (_error) {
-      console.error('Error refreshing projects:', _error);
-      return [];
+  const refreshProjects = useCallback(async (): Promise<ProjectListItem[]> => {
+    if (fetchProjectsPromiseRef.current) {
+      return fetchProjectsPromiseRef.current;
     }
+
+    const refreshPromise = (async (): Promise<ProjectListItem[]> => {
+      try {
+        setIsLoadingProjects(true);
+        isLoadingProjectsRef.current = true;
+        const response = await api.projects();
+        const raw: unknown = await response.json();
+        const parsed = ProjectListItemSchema.array().safeParse(raw);
+        if (!parsed.success) {
+          console.error('Invalid projects response:', parsed.error);
+          return [];
+        }
+
+        let freshProjects: ProjectListItem[] = parsed.data;
+
+        // Apply AI Master filtering (same as fetchProjects)
+        const currentAIMasterPath = currentAIMasterPathRef.current;
+        const projectFilter = createProjectFilter(currentAIMasterPath);
+        freshProjects = projectFilter.filterAIMasterProjects(freshProjects);
+
+        // Add virtual AI Master if needed
+        if (currentAIMasterPath && !projectFilter.hasCurrentAIMaster(freshProjects)) {
+          const virtualAIMaster = projectFilter.createVirtualAIMaster();
+          if (virtualAIMaster) {
+            freshProjects.unshift(virtualAIMaster);
+          }
+        }
+
+        setProjects((prevProjects: ProjectListItem[]) => {
+          const hasChanges =
+            freshProjects.some((newProject: ProjectListItem, index: number) => {
+              const prevProject = prevProjects[index];
+              if (!prevProject) return true;
+
+              return (
+                newProject.name !== prevProject.name ||
+                newProject.displayName !== prevProject.displayName ||
+                newProject.path !== prevProject.path ||
+                JSON.stringify(newProject.sessionMeta) !==
+                  JSON.stringify(prevProject.sessionMeta) ||
+                JSON.stringify(newProject.sessions) !== JSON.stringify(prevProject.sessions)
+              );
+            }) || freshProjects.length !== prevProjects.length;
+
+          return hasChanges ? freshProjects : prevProjects;
+        });
+
+        return freshProjects;
+      } catch (_error) {
+        console.error('Error refreshing projects:', _error);
+        return [];
+      } finally {
+        setIsLoadingProjects(false);
+        isLoadingProjectsRef.current = false;
+        fetchProjectsPromiseRef.current = null;
+      }
+    })();
+
+    fetchProjectsPromiseRef.current = refreshPromise;
+    return refreshPromise;
   }, []);
 
   const deleteProject = useCallback((projectName: string) => {
@@ -203,6 +237,10 @@ export const useProjects = () => {
       selectedSession: Session | null,
       activeSessions: Set<string>
     ): UpdateResult => {
+      if (isLoadingProjectsRef.current) {
+        return { shouldUpdate: false };
+      }
+
       // Session Protection: Allow additions but prevent changes during active conversations
       const hasActive = hasActiveSession(selectedSession, activeSessions);
 

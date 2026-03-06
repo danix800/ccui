@@ -74,6 +74,18 @@ interface SessionGroup {
   allSessions: ClaudeProviderSessionMeta[];
 }
 
+interface SessionSummaryCacheEntry {
+  data: ClaudeProviderSessionsResult;
+  time: number;
+}
+
+const sessionSummaryCache = new Map<string, SessionSummaryCacheEntry>();
+const SESSION_CACHE_TTL = 2 * 60 * 1000;
+
+function clearSessionSummaryCache(): void {
+  sessionSummaryCache.clear();
+}
+
 // ======================= Functions ========================
 
 async function getSessions(
@@ -81,6 +93,13 @@ async function getSessions(
   limit: number = 5,
   offset: number = 0
 ): Promise<ClaudeProviderSessionsResult> {
+  if (limit === 5 && offset === 0) {
+    const cached = sessionSummaryCache.get(projectName);
+    if (cached && Date.now() - cached.time < SESSION_CACHE_TTL) {
+      return cached.data;
+    }
+  }
+
   const projectDir = path.join(os.homedir(), '.claude', 'projects', projectName);
 
   try {
@@ -201,13 +220,19 @@ async function getSessions(
     const paginatedSessions = visibleSessions.slice(offset, offset + limit);
     const hasMore = offset + limit < total;
 
-    return {
+    const result = {
       sessions: paginatedSessions,
       hasMore,
       total,
       offset,
       limit,
     };
+
+    if (limit === 5 && offset === 0) {
+      sessionSummaryCache.set(projectName, { data: result, time: Date.now() });
+    }
+
+    return result;
   } catch (error) {
     console.error(`Error reading sessions for project ${projectName}:`, error);
     return { sessions: [], hasMore: false, total: 0 };
@@ -503,6 +528,7 @@ async function deleteSession(projectName: string, sessionId: string): Promise<bo
           // Write back the filtered content
           await fs.writeFile(jsonlFile, filteredLines.join('\n') + '\n');
         }
+        clearSessionSummaryCache();
         return true;
       }
     }
@@ -512,6 +538,7 @@ async function deleteSession(projectName: string, sessionId: string): Promise<bo
     try {
       await fs.access(directFile);
       await fs.unlink(directFile);
+      clearSessionSummaryCache();
       return true;
     } catch {
       // File doesn't exist either
@@ -538,6 +565,8 @@ async function deleteAllSessions(projectName: string): Promise<boolean> {
       await fs.unlink(jsonlFile);
     }
 
+    clearSessionSummaryCache();
+
     return true;
   } catch (error) {
     console.error(`Error deleting all sessions from project ${projectName}:`, error);
@@ -545,7 +574,14 @@ async function deleteAllSessions(projectName: string): Promise<boolean> {
   }
 }
 
-export { getSessions, parseJsonlSessions, getSessionMessages, deleteSession, deleteAllSessions };
+export {
+  getSessions,
+  parseJsonlSessions,
+  getSessionMessages,
+  deleteSession,
+  deleteAllSessions,
+  clearSessionSummaryCache,
+};
 
 export type {
   ClaudeProviderSessionEntry,

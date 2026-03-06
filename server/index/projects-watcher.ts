@@ -10,13 +10,14 @@ import path from 'path';
 
 import { WebSocket } from 'ws';
 
-import { getProjects, clearProjectDirectoryCache } from '../projects.js';
+import { getProjects, clearProjectsCaches } from '../projects.js';
 
 import {
   getProjectsWatcher,
   setProjectsWatcher,
   getConnectedClients,
   getIsGetProjectsRunning,
+  getPendingGetProjectsPromise,
   setIsGetProjectsRunning,
   getCurrentLoadId,
   setCurrentLoadId,
@@ -31,13 +32,6 @@ interface ProgressInfo {
   step: string;
   total?: number;
   current?: number;
-}
-
-interface DiscoveryProgressInfo {
-  phase: 'loading' | 'complete';
-  current: number;
-  total: number;
-  currentProject?: string;
 }
 
 /**
@@ -106,38 +100,23 @@ export async function setupProjectsWatcher(): Promise<void> {
     const debouncedUpdate = async (eventType: string, filePath: string): Promise<void> => {
       clearTimeout(debounceTimer);
       debounceTimer = setTimeout(async () => {
-        // Prevent reentrant calls
-        if (getIsGetProjectsRunning()) {
+        // Prevent reentrant calls and avoid duplicate loads while API request is in-flight
+        if (getIsGetProjectsRunning() || getPendingGetProjectsPromise()) {
           return;
         }
 
         try {
           setIsGetProjectsRunning(true);
 
-          // Clear project directory cache when files change
-          clearProjectDirectoryCache();
+          // Clear discovery/session caches when files change
+          clearProjectsCaches();
 
           // Generate new load ID for this operation
           const newLoadId = generateLoadId();
           setCurrentLoadId(newLoadId);
 
-          // Get updated projects list
-          const progressCallback = (progress: DiscoveryProgressInfo): void => {
-            const percent =
-              progress.total > 0 ? Math.round((progress.current / progress.total) * 100) : 0;
-            const step =
-              progress.phase === 'loading'
-                ? `Loading projects${progress.currentProject ? `: ${progress.currentProject}` : ''}`
-                : 'Project loading complete';
-            broadcastProgress({
-              progress: percent,
-              step,
-              total: progress.total,
-              current: progress.current,
-            });
-          };
-
-          const updatedProjects: DiscoveredProject[] = await getProjects(progressCallback);
+          // Get updated projects list (skip progress broadcast for watcher-triggered refreshes)
+          const updatedProjects: DiscoveredProject[] = await getProjects(null);
 
           // Notify all connected clients about the project changes
           const connectedClients = getConnectedClients();

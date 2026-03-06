@@ -414,6 +414,7 @@ export const useSessions = (
 
 interface UseSessionStatusPollingProps {
   setSessionStatuses: React.Dispatch<React.SetStateAction<Record<string, SessionStatus>>>;
+  enabled?: boolean;
 }
 
 /**
@@ -422,6 +423,7 @@ interface UseSessionStatusPollingProps {
  */
 export function useSessionStatusPolling({
   setSessionStatuses,
+  enabled = true,
 }: UseSessionStatusPollingProps): void {
   const toOptionalIso = (value: unknown): string | undefined => {
     if (typeof value === 'string') return value;
@@ -430,6 +432,10 @@ export function useSessionStatusPolling({
   };
 
   useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+
     const fetchSessionStatuses = async () => {
       try {
         const response = await api.activeSessions();
@@ -488,5 +494,5 @@ export function useSessionStatusPolling({
     const interval = setInterval(fetchSessionStatuses, 2000);
 
     return () => clearInterval(interval);
-  }, [setSessionStatuses]);
+  }, [enabled, setSessionStatuses]);
 }

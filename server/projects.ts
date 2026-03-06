@@ -20,6 +20,7 @@
 export {
   // Configuration functions
   clearProjectDirectoryCache,
+  clearProjectsCaches,
   loadProjectConfig,
   saveProjectConfig,
 

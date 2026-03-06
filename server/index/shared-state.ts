@@ -45,6 +45,9 @@ const connectedClients = new Set<WebSocket>();
 // Flag to prevent reentrant calls during project loading
 let isGetProjectsRunning = false;
 
+// Shared in-flight promise to coalesce concurrent project loads
+let pendingGetProjectsPromise: Promise<unknown> | null = null;
+
 // Unique ID for current loading operation
 let currentLoadId: string | null = null;
 
@@ -83,6 +86,14 @@ export function getIsGetProjectsRunning(): boolean {
 
 export function setIsGetProjectsRunning(value: boolean): void {
   isGetProjectsRunning = value;
+}
+
+export function getPendingGetProjectsPromise<T = unknown>(): Promise<T> | null {
+  return pendingGetProjectsPromise as Promise<T> | null;
+}
+
+export function setPendingGetProjectsPromise<T = unknown>(promise: Promise<T> | null): void {
+  pendingGetProjectsPromise = promise;
 }
 
 export function getCurrentLoadId(): string | null {
