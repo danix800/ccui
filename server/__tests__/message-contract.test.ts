@@ -81,6 +81,30 @@ describe('Session Message DTO contract', () => {
     expect(parsed.success).toBe(true);
   });
 
+  it('accepts provider-specific assistant content block types', () => {
+    const parsed = SessionMessageDtoSchema.safeParse({
+      id: 'msg-5',
+      type: 'assistant',
+      timestamp: new Date().toISOString(),
+      message: {
+        role: 'assistant',
+        content: [
+          {
+            type: 'thinking',
+            thinking: 'internal summary',
+            signature: 'sig_abc123',
+          },
+          {
+            type: 'text',
+            text: 'visible response',
+          },
+        ],
+      },
+    });
+
+    expect(parsed.success).toBe(true);
+  });
+
   it('rejects tool_result part without type discriminator', () => {
     const parsed = ToolResultContentPartSchema.safeParse({
       text: 'missing type',

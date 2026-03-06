@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-import { ContentBlockSchema } from '@shared/models/core/message.js';
-
 // ============================================================================
 // SESSION MESSAGES DTOs (API boundaries)
 // ============================================================================
@@ -23,11 +21,30 @@ export const ToolResultContentPartSchema = z
 export type ToolResultTextPart = z.infer<typeof ToolResultTextPartSchema>;
 export type ToolResultContentPart = z.infer<typeof ToolResultContentPartSchema>;
 
-const ContentBlockDtoSchema = ContentBlockSchema.extend({
-  // Anthropic tool_result blocks may return structured content arrays
-  // (e.g. [{ type: 'text', text: '...' }]) instead of plain strings.
-  content: z.union([z.string(), z.array(ToolResultContentPartSchema)]).optional(),
-}).passthrough();
+const ContentBlockDtoSchema = z
+  .object({
+    // Keep `type` open for provider-specific blocks such as
+    // `thinking`, `redacted_thinking`, and newer tool/event payloads.
+    type: z.string(),
+    text: z.string().optional(),
+    tool_use_id: z.string().optional(),
+    id: z.string().optional(),
+    name: z.string().optional(),
+    input: z.record(z.string(), z.unknown()).optional(),
+    is_error: z.boolean().optional(),
+    source: z
+      .object({
+        type: z.string().optional(),
+        media_type: z.string().optional(),
+        data: z.string().optional(),
+      })
+      .catchall(z.unknown())
+      .optional(),
+    // Anthropic tool_result blocks may return structured content arrays
+    // (e.g. [{ type: 'text', text: '...' }]) instead of plain strings.
+    content: z.union([z.string(), z.array(ToolResultContentPartSchema)]).optional(),
+  })
+  .catchall(z.unknown());
 
 const SessionMessageInnerSchema = z
   .object({
