@@ -110,6 +110,14 @@ export const api = {
     }
     const queryString = params.toString();
 
+    // App-session IDs must use unified project endpoint so backend can resolve
+    // provider_session_id and merge indexed/provider messages correctly.
+    if (sessionId.startsWith('app-')) {
+      return authenticatedFetch(
+        `/api/projects/${projectName}/sessions/${sessionId}/messages${queryString ? `?${queryString}` : ''}`
+      );
+    }
+
     // Route to the correct endpoint based on provider
     let url: string;
     if (provider === 'codex') {

@@ -7,6 +7,7 @@ import express from 'express';
 
 import { isRecord } from '../../shared/utils/record.js';
 import { getCodexSessions, getCodexSessionMessages, deleteCodexSession } from '../projects.js';
+import appSessionService from '../services/app-session-service.js';
 import { CodexOutputParser } from '../services/codexOutputParser.js';
 import { CodexCLIWrapper } from '../utils/codexCLIWrapper.js';
 
@@ -164,8 +165,16 @@ router.get(
       const { sessionId } = req.params;
       const { limit, offset } = req.query;
 
+      let effectiveSessionId = sessionId;
+      if (sessionId.startsWith('app-')) {
+        const appSession = await appSessionService.getAppSessionById(sessionId);
+        if (appSession?.provider_session_id) {
+          effectiveSessionId = appSession.provider_session_id;
+        }
+      }
+
       const result = await getCodexSessionMessages(
-        sessionId,
+        effectiveSessionId,
         limit ? parseInt(limit, 10) : null,
         offset ? parseInt(offset, 10) : 0
       );

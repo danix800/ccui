@@ -314,28 +314,34 @@ async function getCodexSessionMessages(
   offset: number = 0
 ): Promise<CodexMessagesResult | CodexMessagesUnpaginated> {
   try {
-    const codexSessionsDir = path.join(os.homedir(), '.codex', 'sessions');
+    // Fast path: resolve file path by indexed session id
+    const indexedSessions = await getCodexSessionIndex();
+    const indexedMatch = indexedSessions.find((session) => session.id === sessionId);
+    let sessionFilePath = indexedMatch?.filePath ?? null;
 
-    // Find the session file by searching for the session ID
-    const findSessionFile = async (dir: string): Promise<string | null> => {
-      try {
-        const entries = await fs.readdir(dir, { withFileTypes: true });
-        for (const entry of entries) {
-          const fullPath = path.join(dir, entry.name);
-          if (entry.isDirectory()) {
-            const found = await findSessionFile(fullPath);
-            if (found) return found;
-          } else if (entry.name.includes(sessionId) && entry.name.endsWith('.jsonl')) {
-            return fullPath;
+    // Fallback for legacy/edge cases: filename-based lookup
+    if (!sessionFilePath) {
+      const codexSessionsDir = path.join(os.homedir(), '.codex', 'sessions');
+      const findSessionFile = async (dir: string): Promise<string | null> => {
+        try {
+          const entries = await fs.readdir(dir, { withFileTypes: true });
+          for (const entry of entries) {
+            const fullPath = path.join(dir, entry.name);
+            if (entry.isDirectory()) {
+              const found = await findSessionFile(fullPath);
+              if (found) return found;
+            } else if (entry.name.includes(sessionId) && entry.name.endsWith('.jsonl')) {
+              return fullPath;
+            }
           }
+        } catch (_error) {
+          // Skip directories we can't read
         }
-      } catch (_error) {
-        // Skip directories we can't read
-      }
-      return null;
-    };
+        return null;
+      };
 
-    const sessionFilePath = await findSessionFile(codexSessionsDir);
+      sessionFilePath = await findSessionFile(codexSessionsDir);
+    }
 
     if (!sessionFilePath) {
       console.warn(`Codex session file not found for session ${sessionId}`);
