@@ -147,11 +147,6 @@ class ProjectService {
           })),
         ];
 
-        const providerMetaById = new Map<string, ProviderSessionMeta>();
-        for (const s of providerSessions) {
-          providerMetaById.set(s.providerSessionId, s);
-        }
-
         const appSessions: DbAppSessionRow[] = await appSessionService.getAppSessionsByProject(
           project.path
         );
@@ -182,42 +177,45 @@ class ProjectService {
           appByProviderSessionId.set(providerSession.providerSessionId, created);
         }
 
-        // Show only a small initial slice in project list; load more is handled by
-        // the dedicated sessions endpoint and sidebar "Show more" action.
-        const initialAppSessions = [...appSessions]
+        // Build initial sidebar sessions from provider discovery results to keep
+        // parity with filesystem-backed sources, then map them onto app-session IDs.
+        // This avoids depending on historical app_sessions rows, which may be stale
+        // or incomplete compared to provider session indexes.
+        const initialProviderSessions = [...providerSessions]
           .sort((a, b) => {
-            const aTime = new Date(a.last_activity).getTime();
-            const bTime = new Date(b.last_activity).getTime();
+            const aTime = new Date(a.lastActivity ?? 0).getTime();
+            const bTime = new Date(b.lastActivity ?? 0).getTime();
             const safeATime = Number.isFinite(aTime) ? aTime : 0;
             const safeBTime = Number.isFinite(bTime) ? bTime : 0;
             return safeBTime - safeATime;
           })
           .slice(0, ProjectService.INITIAL_PROJECT_SESSIONS_LIMIT);
 
-        // Map: DbAppSessionRow (+ optional provider metadata) -> SessionListItem
-        const items = initialAppSessions.map((appSession) => {
-          const providerMeta =
-            appSession.provider_session_id && providerMetaById.has(appSession.provider_session_id)
-              ? providerMetaById.get(appSession.provider_session_id)!
-              : null;
+        // Map: provider session -> SessionListItem (using corresponding app session row)
+        const items = initialProviderSessions.map((providerSession) => {
+          const appSession = appByProviderSessionId.get(providerSession.providerSessionId);
+          if (!appSession) {
+            return null;
+          }
 
           return toSessionListItem({
             appSession,
-            providerSession: providerMeta
-              ? {
-                  provider: providerMeta.provider,
-                  summary: providerMeta.summary ?? null,
-                  lastActivity: providerMeta.lastActivity ?? null,
-                  messageCount: providerMeta.messageCount ?? null,
-                }
-              : null,
+            providerSession: {
+              provider: providerSession.provider,
+              summary: providerSession.summary ?? null,
+              lastActivity: providerSession.lastActivity ?? null,
+              messageCount: providerSession.messageCount ?? null,
+            },
             projectName: project.name,
           });
         });
+        const compactItems = items.filter(
+          (item): item is NonNullable<typeof item> => item !== null
+        );
 
         return toProjectListItem({
           discoveredProject: project as DiscoveredProject,
-          sessions: items,
+          sessions: compactItems,
           appSessions,
         });
       })

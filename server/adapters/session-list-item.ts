@@ -47,12 +47,12 @@ export function toSessionListItem(input: {
     new Date(0).toISOString();
 
   const summary =
+    providerSession?.summary ??
     appSession.summary ??
     appSession.title ??
-    providerSession?.summary ??
     (provider === 'cursor' ? 'Untitled Session' : 'New Session');
 
-  const messageCount = appSession.message_count ?? providerSession?.messageCount ?? 0;
+  const messageCount = providerSession?.messageCount ?? appSession.message_count ?? 0;
 
   return {
     id: appSession.app_session_id,

@@ -94,9 +94,23 @@ class AppSessionService {
   ): Promise<DbAppSessionRow> {
     const existing = await appSessionRepository.findByProviderSessionId(input.providerSessionId);
     if (existing?.app_session_id) {
+      const nextLastActivity = input.lastActivity ?? existing.last_activity ?? null;
+      const nextSummary = input.summary ?? existing.summary ?? null;
+      const nextMessageCount = input.messageCount ?? existing.message_count ?? 0;
+
+      await appSessionRepository.update(existing.app_session_id, {
+        provider: input.provider,
+        summary: nextSummary,
+        title: input.title ?? existing.title ?? null,
+        message_count: nextMessageCount,
+        last_activity: nextLastActivity,
+      } as Partial<DbAppSessionRow>);
+
+      const refreshed = await appSessionRepository.findById(existing.app_session_id);
+      const row = refreshed ?? existing;
       this.providerToApp.set(input.providerSessionId, existing.app_session_id);
       this.appToProvider.set(existing.app_session_id, input.providerSessionId);
-      return existing;
+      return row;
     }
 
     const created = await appSessionRepository.create({
