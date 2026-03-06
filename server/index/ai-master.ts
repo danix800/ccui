@@ -15,11 +15,13 @@ import { AI_MASTER_WORKSPACE } from './config.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-// AI Master CLAUDE.md path
+// AI Master template paths
 const AI_MASTER_CLAUDE_MD_PATH = path.join(__dirname, '..', 'templates', 'ai-master-claude.md');
+const AI_MASTER_AGENT_MD_PATH = path.join(__dirname, '..', 'templates', 'ai-master-agent.md');
 
-// Load AI Master CLAUDE.md content
+// Load AI Master instruction content
 let AI_MASTER_CLAUDE_MD = '';
+let AI_MASTER_AGENT_MD = '';
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -56,18 +58,29 @@ interface HookSettings {
 }
 
 /**
- * Load the AI Master CLAUDE.md template
+ * Load AI Master CLAUDE.md + AGENT.md templates
  */
 export async function loadAIMasterTemplate(): Promise<string> {
   try {
-    AI_MASTER_CLAUDE_MD = await fsPromises.readFile(AI_MASTER_CLAUDE_MD_PATH, 'utf8');
+    [AI_MASTER_CLAUDE_MD, AI_MASTER_AGENT_MD] = await Promise.all([
+      fsPromises.readFile(AI_MASTER_CLAUDE_MD_PATH, 'utf8'),
+      fsPromises.readFile(AI_MASTER_AGENT_MD_PATH, 'utf8'),
+    ]);
   } catch (_error) {
-    console.error('[ERROR] Failed to read AI Master CLAUDE.md template:', _error);
-    // Fallback to a minimal version if template file is missing
-    AI_MASTER_CLAUDE_MD = `# AI Master
+    console.error('[ERROR] Failed to read AI Master template:', _error);
+    // Fallback to a minimal version if template files are missing
+    AI_MASTER_CLAUDE_MD = `# AI Master - Agent Entry
+
+This file is kept as a compatibility entry point for tools or agents that auto-load \`CLAUDE.md\`.
+
+@AGENT.md
+`;
+    AI_MASTER_AGENT_MD = `# AI Master
 
 You are **AI Master**, the orchestration layer for Claude Code UI.
-Please check the template file at: ${AI_MASTER_CLAUDE_MD_PATH}
+Please check template files at:
+- ${AI_MASTER_CLAUDE_MD_PATH}
+- ${AI_MASTER_AGENT_MD_PATH}
 `;
   }
   return AI_MASTER_CLAUDE_MD;
@@ -108,10 +121,13 @@ When AI Master creates test sessions, it should use this directory as the projec
       await loadAIMasterTemplate();
     }
 
-    // Always overwrite CLAUDE.md to ensure latest configuration
+    // Always overwrite CLAUDE.md + AGENT.md to ensure latest configuration
     const claudeMdPath = path.join(AI_MASTER_WORKSPACE, 'CLAUDE.md');
+    const agentMdPath = path.join(AI_MASTER_WORKSPACE, 'AGENT.md');
     await fsPromises.writeFile(claudeMdPath, AI_MASTER_CLAUDE_MD, 'utf8');
+    await fsPromises.writeFile(agentMdPath, AI_MASTER_AGENT_MD, 'utf8');
     console.log(`${c.ok('[OK]')} AI Master CLAUDE.md updated`);
+    console.log(`${c.ok('[OK]')} AI Master AGENT.md updated`);
 
     // Always overwrite .mcp.json to ensure correct paths and ports
     const mcpJsonPath = path.join(AI_MASTER_WORKSPACE, '.mcp.json');

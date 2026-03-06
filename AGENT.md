@@ -1,0 +1,441 @@
+# Claude Code UI - Project Guidelines
+
+## Project Overview
+
+Claude Code UI is a web-based interface for Claude Code CLI, enabling multi-session management, AI-driven orchestration, and parallel development workflows.
+
+## Tech Stack
+
+- **Frontend**: React 18 + Vite + TailwindCSS
+- **Backend**: Node.js + Express + WebSocket
+- **Database**: SQLite (better-sqlite3)
+- **AI Integration**: @anthropic-ai/claude-agent-sdk
+
+## Development Commands
+
+```bash
+npm run dev        # Start dev server (auto port allocation)
+npm run dev:start  # Same as above
+npm run dev:stop   # Stop dev server
+npm run dev:status # Show server status
+npm run build      # Build for production
+npm run start      # Build and start production server
+```
+
+### Worktree Commands
+
+```bash
+npm run worktree:create <name>    # Create worktree + install deps
+npm run worktree:list             # List all worktrees
+npm run worktree:remove <name>    # Remove a worktree
+```
+
+### Logging
+
+Server logs output to stdout only. To save logs to file for debugging:
+
+```bash
+# Run in foreground with log file
+npm run dev:start 2>&1 | tee logs/server.log
+
+# Run in background with log file
+npm run dev:start > logs/server.log 2>&1 &
+```
+
+Log levels used in backend:
+
+- `[DEBUG]` - Debug information
+- `[INFO]` - General information (cyan)
+- `[OK]` - Success messages (green)
+- `[WARN]` - Warnings (yellow)
+- `[ERROR]` - Errors
+- `[TIP]` - Tips (blue)
+
+---
+
+## Worktree Parallel Development Guidelines
+
+This project supports multiple git worktrees for parallel development. Each worktree can run its own dev server on different ports.
+
+**IMPORTANT**: `.worktrees/` is already configured in `.gitignore`. Do NOT run `git check-ignore` to verify - it returns false for non-existent paths, which is misleading. Trust this configuration.
+
+### Directory Structure
+
+```
+project-root/
+├── .worktrees/           # Git worktrees directory (gitignored)
+│   ├── feature-auth/     # Worktree for auth feature
+│   └── fix-bug-123/      # Worktree for bug fix
+├── .dev-server.json      # Current worktree's server state (gitignored)
+└── .claude-code-ui/      # Project-level AI Master config (gitignored)
+```
+
+### Creating a Worktree (Recommended)
+
+Use the automated script:
+
+```bash
+npm run worktree:create fix-bug-123
+# This will:
+# 1. Create .worktrees/fix-bug-123
+# 2. Create branch feature/fix-bug-123
+# 3. Run npm install
+# 4. Show next steps
+
+cd .worktrees/fix-bug-123
+npm run dev
+```
+
+### Creating a Worktree (Manual)
+
+```bash
+mkdir -p .worktrees
+git worktree add .worktrees/feature-name -b feature/feature-name
+cd .worktrees/feature-name
+npm install
+npm run dev
+```
+
+### Removing a Worktree
+
+**WARNING for AI sessions**: If your Claude Code session is running FROM WITHIN the worktree directory, you MUST switch to the main project directory BEFORE removing the worktree. Otherwise, your working directory will be deleted and subsequent commands will fail with "path does not exist" errors.
+
+```bash
+# 1. Stop dev server while still in the worktree
+npm run dev:stop
+
+# 2. Switch to main project directory (use absolute path!)
+cd /path/to/main/project
+
+# 3. Remove worktree and branch
+npm run worktree:remove <name>
+git branch -d feature/<name>
+```
+
+### Merging Worktree Back to Main
+
+**IMPORTANT**: Use rebase to maintain linear history. Do NOT use regular merge.
+
+```bash
+# 1. In the worktree, rebase onto latest main
+cd .worktrees/<name>
+git rebase main
+
+# 2. Go back to main directory
+cd ../..  # or the main project root
+
+# 3. Fast-forward merge (will fail if not rebased)
+git merge --ff-only feature/<name>
+
+# 4. Clean up worktree and branch
+npm run worktree:remove <name>
+git branch -d feature/<name>
+```
+
+**Why rebase?** Regular `git merge` creates unnecessary merge commits that make the history look forked even when it's actually linear. Using `rebase` + `--ff-only` keeps the git history clean and readable.
+
+### Server State File
+
+Each worktree maintains a `.dev-server.json` file containing:
+
+```json
+{
+  "server": {
+    "pid": 12345,
+    "port": 3001,
+    "startedAt": "2026-01-28T10:30:00Z",
+    "worktree": "feature-auth"
+  },
+  "client": {
+    "pid": 12346,
+    "port": 5174
+  }
+}
+```
+
+**Always read this file before any server operation.**
+
+---
+
+## CRITICAL: Process Management Rules
+
+### PROHIBITED Operations
+
+1. **NO bulk process killing**
+
+   ```bash
+   # NEVER use these commands:
+   pkill node
+   killall node
+   kill $(pgrep -f 'server/index.js')
+   kill $(pgrep -f 'vite')
+   ```
+
+2. **NO port guessing** - Always read actual port from `.dev-server.json`
+
+3. **NO PID guessing** - Only operate on PIDs recorded in `.dev-server.json`
+
+### REQUIRED Procedures
+
+1. **Before any server operation**, run:
+
+   ```bash
+   npm run dev:status
+   # or read .dev-server.json directly
+   ```
+
+2. **To stop server**, only use:
+
+   ```bash
+   npm run dev:stop
+   ```
+
+3. **To restart**, always stop first then start:
+   ```bash
+   npm run dev:stop
+   npm run dev:start
+   ```
+
+### Why These Rules Matter
+
+Multiple worktrees may be running dev servers simultaneously. Bulk operations like `pkill node` will kill processes in ALL worktrees, disrupting parallel development work.
+
+---
+
+## Code Style
+
+- Use ES modules (import/export)
+- Async/await for asynchronous operations
+- Meaningful variable and function names
+- Keep functions focused and small
+
+---
+
+## Code Quality Requirements
+
+This project enforces code quality through automated tooling. **All new code must pass these checks before committing.**
+
+### Quality Commands
+
+```bash
+npm run typecheck     # TypeScript type checking
+npm run lint          # ESLint static analysis
+npm run lint:fix      # ESLint with auto-fix
+npm run format        # Prettier formatting (auto-fix)
+npm run format:check  # Prettier check only
+npm run check         # Run all checks (typecheck + lint + format:check)
+```
+
+### Pre-commit Hooks
+
+Git hooks are configured via Husky + lint-staged. On every commit:
+
+- `*.ts`, `*.tsx` files: ESLint fix + Prettier format
+- `*.json`, `*.md`, `*.yml` files: Prettier format
+- **Full TypeScript type checking** runs after lint-staged
+
+### Before Every Commit
+
+**MANDATORY**: Run the full check before committing any code changes:
+
+```bash
+npm run check
+```
+
+This command runs:
+
+1. `npm run typecheck` - TypeScript type checking
+2. `npm run lint` - ESLint checks
+3. `npm run format:check` - Prettier formatting check
+
+### Verification Checklist
+
+Before committing, verify:
+
+- [ ] `npm run check` passes with zero errors
+- [ ] If fixing warnings, ensure no variables are accidentally removed that are actually used
+- [ ] For hook/component changes, test the frontend to verify no runtime errors
+
+### Common Pitfalls
+
+1. **Unused variables cleanup**: When removing unused variables, verify they're TRULY unused - some may be:
+   - Destructured but used implicitly (e.g., in JSX spreads)
+   - Referenced in closures
+   - Part of state management patterns
+
+2. **Type annotations**: Adding types should not change runtime behavior. If `any` is removed, ensure the replacement type is correct.
+
+3. **ESLint auto-fix**: Some fixes can change behavior. Review auto-fixes before committing.
+
+### TypeScript Requirements
+
+- **Avoid `any` type** - Use proper types or `unknown` with type guards
+- **Handle null/undefined** - Use optional chaining (`?.`) and nullish coalescing (`??`)
+- **Type function parameters** - All function parameters must have explicit types
+- **Use domain types** - Import types from `types/domain.d.ts` for core entities
+
+Example:
+
+```typescript
+// Bad
+function processData(data: any) { ... }
+
+// Good
+import { SessionMetadata } from '../types/domain';
+function processData(data: SessionMetadata): ProcessResult { ... }
+```
+
+### ESLint Rules
+
+Key rules enforced:
+
+- `no-explicit-any`: warn (will become error)
+- `no-unused-vars`: error (use `_` prefix for intentionally unused)
+- `react-hooks/rules-of-hooks`: error
+- `react-hooks/exhaustive-deps`: warn
+- `prefer-const`: warn
+- `no-var`: error
+
+### Before Submitting Code
+
+1. Run `npm run check` to verify all quality gates pass
+2. Fix any ESLint errors (warnings are acceptable for now)
+3. Ensure new code follows TypeScript best practices
+4. If adding new dependencies, add corresponding `@types/*` if needed
+
+### Known Technical Debt
+
+The codebase has existing type errors (~3000+) from the JavaScript to TypeScript migration. These are being fixed incrementally. New code should NOT add to this debt.
+
+See `docs/quality/plan.md` for the full quality improvement roadmap.
+
+---
+
+## Testing Guidelines
+
+### Test Credentials
+
+For development testing, always use these credentials:
+
+- **Username**: `test`
+- **Password**: `test1234`
+
+This ensures consistent testing across sessions. The account persists in the local database.
+
+### Test Session Location
+
+**IMPORTANT**: All test sessions must be created in the **git main worktree's** (project root) `.claude-code-ui/test-sessions` directory. The "main worktree" is the original repository root (`/Users/dingfei/Sources/claudecodeui`), NOT any secondary worktree under `.worktrees/`.
+
+- **Project path**: `/Users/dingfei/Sources/claudecodeui/.claude-code-ui/test-sessions`
+- Do **NOT** create test sessions in:
+  - The main project directory itself (without `.claude-code-ui/test-sessions`)
+  - Any secondary worktree directory (`.worktrees/*`)
+  - A worktree's own `.claude-code-ui/` directory
+- This ensures test sessions are centralized and don't interfere with worktree development
+
+### Frontend / E2E Testing
+
+YOU **MUST USE** the `agent-browser` skill for frontend and E2E testing. This skill automates browser interactions for testing UI changes, verifying functionality, and capturing screenshots.
+
+**CRITICAL: agent-browser Session Management**
+
+**MANDATORY**: Once you decide on a session name, you MUST use `--session <session-name>` for ALL subsequent agent-browser commands in that testing workflow. This is not optional.
+
+1. **Always use isolated browser sessions** with naming convention:
+   - Format: `<branch-name>-<session-intent>`
+   - Example: `main-test-login-flow`, `feature-auth-verify-signup`
+   - This prevents session conflicts between parallel development tasks
+
+2. **Session lifecycle - STRICT adherence required**:
+
+   ```bash
+   # Step 1: Open browser and navigate to URL WITH session name
+   agent-browser open http://localhost:5173 --session my-test-session
+
+   # Step 2: ALL subsequent commands MUST include the same session
+   agent-browser click "#login-btn" --session my-test-session
+   agent-browser screenshot --session my-test-session
+
+   # Step 3: ALWAYS close the session when done
+   agent-browser close --session my-test-session
+   ```
+
+3. **PROHIBITED behaviors**:
+   - Do NOT omit `--session` after the initial open (this creates a new default session)
+   - Do NOT switch session names mid-workflow
+   - Do NOT forget to close the session at the end
+   - Do NOT assume the session persists automatically between commands
+
+4. **Always close browser instances after use** to prevent instance leaks:
+
+   ```bash
+   # At the end of testing, always close the specific session:
+   agent-browser close --session <session-name>
+   # Example:
+   agent-browser close --session main-test-login-flow
+   ```
+
+   - Leaked instances consume system resources
+   - Multiple leaked instances can cause port conflicts and unexpected behavior
+   - If unsure whether instances are leaked, check with `ps aux | grep -i playwright`
+
+### Natural Language E2E Tests
+
+For natural language-based E2E testing with visual regression support, see `nl-tests/README.md`.
+
+**Quick Commands** (say these to AI Agent):
+
+| Command                       | Description                                        |
+| ----------------------------- | -------------------------------------------------- |
+| `测试 [组件名]`               | Run functional tests (fast, no screenshots)        |
+| `测试 [组件名]，包含视觉回归` | Functional tests + compare to baseline screenshots |
+| `更新 [组件名] 的视觉基线`    | Update baseline screenshots (no functional tests)  |
+| `生成 [组件路径] 的测试脚本`  | Analyze component and generate .test.md            |
+
+**Directory Structure**:
+
+```
+nl-tests/
+├── scripts/          # Test scripts (.test.md files)
+├── baselines/        # Visual regression baselines (committed to git)
+├── tools/            # visual-diff.js and other utilities
+└── README.md         # Full documentation
+```
+
+---
+
+## File Organization
+
+```
+server/           # Backend code
+├── index.js      # Main server entry
+├── routes/       # API routes
+├── database/     # Database operations
+└── middleware/   # Express middleware
+
+src/              # Frontend code
+├── components/   # React components
+├── hooks/        # Custom React hooks
+├── utils/        # Utility functions
+└── pages/        # Page components
+
+scripts/          # Development scripts
+└── dev-manager.js # Dev server management
+```
+
+---
+
+## AI Master Configuration
+
+AI Master's `CLAUDE.md` and `AGENT.md` are **dynamically generated** on server startup. Do NOT edit `.claude-code-ui/ai-master/CLAUDE.md` or `.claude-code-ui/ai-master/AGENT.md` directly.
+
+### How to Modify AI Master CLAUDE.md
+
+Edit these template files:
+
+- `server/templates/ai-master-claude.md` (entry file, imports `@AGENT.md`)
+- `server/templates/ai-master-agent.md` (full AI Master guidelines)
+
+The workspace files are generated by `server/index/ai-master.ts` during startup.
+
+Changes take effect after server restart (`npm run dev:stop && npm run dev:start`).
