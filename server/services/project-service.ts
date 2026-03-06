@@ -76,6 +76,7 @@ interface CacheEntry {
 class ProjectService {
   private projectCache: Map<string, CacheEntry>;
   private cacheTimeout: number;
+  private static readonly INITIAL_PROJECT_SESSIONS_LIMIT = 5;
 
   constructor() {
     // Cache for project data with TTL
@@ -181,8 +182,20 @@ class ProjectService {
           appByProviderSessionId.set(providerSession.providerSessionId, created);
         }
 
+        // Show only a small initial slice in project list; load more is handled by
+        // the dedicated sessions endpoint and sidebar "Show more" action.
+        const initialAppSessions = [...appSessions]
+          .sort((a, b) => {
+            const aTime = new Date(a.last_activity).getTime();
+            const bTime = new Date(b.last_activity).getTime();
+            const safeATime = Number.isFinite(aTime) ? aTime : 0;
+            const safeBTime = Number.isFinite(bTime) ? bTime : 0;
+            return safeBTime - safeATime;
+          })
+          .slice(0, ProjectService.INITIAL_PROJECT_SESSIONS_LIMIT);
+
         // Map: DbAppSessionRow (+ optional provider metadata) -> SessionListItem
-        const items = appSessions.map((appSession) => {
+        const items = initialAppSessions.map((appSession) => {
           const providerMeta =
             appSession.provider_session_id && providerMetaById.has(appSession.provider_session_id)
               ? providerMetaById.get(appSession.provider_session_id)!
@@ -201,10 +214,6 @@ class ProjectService {
             projectName: project.name,
           });
         });
-
-        items.sort(
-          (a, b) => new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime()
-        );
 
         return toProjectListItem({
           discoveredProject: project as DiscoveredProject,
