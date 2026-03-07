@@ -623,7 +623,13 @@ export function mountRoutes(app: Application, _PORT: number): void {
               })
             : [];
 
-          const mergedMessages = mergeAppAndProviderMessages(appMessages, providerMessages);
+          // Prefer provider messages when available. App-indexed messages are a
+          // local cache/echo and can duplicate provider history for app-session
+          // backed sessions.
+          const useProviderOnly = providerMessages.length > 0;
+          const mergedMessages = useProviderOnly
+            ? providerMessages
+            : mergeAppAndProviderMessages(appMessages, providerMessages);
           const dtoMessages = mergedMessages.map(toValidatedSessionMessageDto);
 
           sendSessionMessagesResponse(res, {

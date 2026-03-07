@@ -322,8 +322,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     NonNullable<React.ComponentProps<typeof PermissionBanner>['pendingPermissionRequests']>
   >([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  // Track the number of processed WebSocket messages to handle batched updates
-  const processedMessagesCountRef = useRef<number>(0);
+  // Track the number of processed WebSocket messages to handle batched updates.
+  // Initialize from current backlog to avoid replaying historical events into
+  // freshly loaded session history.
+  const processedMessagesCountRef = useRef<number>(messages.length);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const inputContainerRef = useRef<HTMLDivElement>(null);
   // Streaming throttle buffers

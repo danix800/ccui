@@ -138,6 +138,10 @@ export function useMessageProcessor<
 
   // Main message processing effect
   useEffect(() => {
+    if (processedMessagesCountRef.current > messages.length) {
+      processedMessagesCountRef.current = messages.length;
+    }
+
     // Handle WebSocket messages - process all new messages since last update
     // This fixes the issue where batched React state updates would cause messages to be skipped
     const startIndex = processedMessagesCountRef.current;
