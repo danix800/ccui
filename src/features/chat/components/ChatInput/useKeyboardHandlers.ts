@@ -104,7 +104,7 @@ export function useKeyboardHandlers({
       if (e.key === 'Tab' && !showFileDropdown && !showCommandMenu) {
         e.preventDefault();
         const modes =
-          provider === 'codex'
+          provider === 'codex' || provider === 'opencode'
             ? ['default', 'acceptEdits', 'bypassPermissions']
             : ['default', 'acceptEdits', 'bypassPermissions', 'plan'];
         const currentIndex = modes.indexOf(permissionMode);

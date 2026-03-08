@@ -33,11 +33,11 @@ export const CLAUDE_MODELS: ModelConfig = {
     { value: 'sonnet', label: 'Sonnet' },
     { value: 'haiku', label: 'Haiku' },
     { value: 'opusplan', label: 'Opus Plan' },
-    { value: 'sonnet[1m]', label: 'Sonnet [1M]' }
+    { value: 'sonnet[1m]', label: 'Sonnet [1M]' },
   ],
 
   // Default model - can be overridden by CLAUDE_DEFAULT_MODEL env var on server
-  DEFAULT: 'claude-opus-4-5-20251101'
+  DEFAULT: 'claude-opus-4-5-20251101',
 } as const;
 
 /**
@@ -61,10 +61,10 @@ export const CURSOR_MODELS: ModelConfig = {
     { value: 'gpt-5.1-codex-max', label: 'GPT-5.1 Codex Max' },
     { value: 'gpt-5.1-codex-max-high', label: 'GPT-5.1 Codex Max High' },
     { value: 'opus-4.1', label: 'Claude 4.1 Opus' },
-    { value: 'grok', label: 'Grok' }
+    { value: 'grok', label: 'Grok' },
   ],
 
-  DEFAULT: 'gpt-5'
+  DEFAULT: 'gpt-5',
 } as const;
 
 /**
@@ -75,21 +75,30 @@ export const CODEX_MODELS: ModelConfig = {
     { value: 'gpt-5.2', label: 'GPT-5.2' },
     { value: 'gpt-5.1-codex-max', label: 'GPT-5.1 Codex Max' },
     { value: 'o3', label: 'O3' },
-    { value: 'o4-mini', label: 'O4-mini' }
+    { value: 'o4-mini', label: 'O4-mini' },
   ],
 
-  DEFAULT: 'gpt-5.2'
+  DEFAULT: 'gpt-5.2',
+} as const;
+
+/**
+ * OpenCode Models
+ */
+export const OPENCODE_MODELS: ModelConfig = {
+  OPTIONS: [{ value: '', label: 'CLI Default' }],
+  DEFAULT: '',
 } as const;
 
 /**
  * Type for all available model systems
  */
-export type ModelSystem = 'claude' | 'cursor' | 'codex';
+export type ModelSystem = 'claude' | 'cursor' | 'codex' | 'opencode';
 
 /**
  * Union type for all possible model values
  */
-export type ClaudeModelValue = typeof CLAUDE_MODELS.OPTIONS[number]['value'];
-export type CursorModelValue = typeof CURSOR_MODELS.OPTIONS[number]['value'];
-export type CodexModelValue = typeof CODEX_MODELS.OPTIONS[number]['value'];
-export type ModelValue = ClaudeModelValue | CursorModelValue | CodexModelValue;
+export type ClaudeModelValue = (typeof CLAUDE_MODELS.OPTIONS)[number]['value'];
+export type CursorModelValue = (typeof CURSOR_MODELS.OPTIONS)[number]['value'];
+export type CodexModelValue = (typeof CODEX_MODELS.OPTIONS)[number]['value'];
+export type OpencodeModelValue = (typeof OPENCODE_MODELS.OPTIONS)[number]['value'];
+export type ModelValue = ClaudeModelValue | CursorModelValue | CodexModelValue | OpencodeModelValue;

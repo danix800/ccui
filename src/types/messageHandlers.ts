@@ -67,7 +67,7 @@ export interface MessageHandlerDeps {
   autoReloadOnExternal: boolean;
   chatMessages: AppChatMessage[];
   selectedProject: ProjectViewModel | null;
-  provider: 'claude' | 'cursor' | 'codex';
+  provider: 'claude' | 'cursor' | 'codex' | 'opencode';
   activeSessions?: Set<string>;
   selectedSession?: SessionListItem | null;
 

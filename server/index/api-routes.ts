@@ -110,6 +110,7 @@ interface ProjectRequest extends Request {
   query: {
     limit?: string;
     offset?: string;
+    provider?: string;
     force?: string;
     filePath?: string;
     path?: string;
@@ -552,11 +553,11 @@ export function mountRoutes(app: Application, _PORT: number): void {
     authenticateToken,
     async (req: ProjectRequest, res: Response) => {
       try {
-        const { limit = '5', offset = '0' } = req.query;
+        const { limit = '5', offset = '0', provider = 'all' } = req.query;
         const result = await sessionService.listSessions(req.params.projectName, {
           limit: parseInt(limit, 10),
           offset: parseInt(offset, 10),
-          provider: 'claude',
+          provider: typeof provider === 'string' ? provider : 'all',
         });
         res.json(result);
       } catch (error: unknown) {

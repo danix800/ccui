@@ -5,6 +5,7 @@ import {
   CLAUDE_MODELS,
   CURSOR_MODELS,
   CODEX_MODELS,
+  OPENCODE_MODELS,
   type ModelSystem,
 } from '@shared/modelConstants';
 import { isRecord } from '@shared/utils/record';
@@ -17,10 +18,12 @@ interface UseProviderStateReturn {
   cursorModel: string;
   claudeModel: string;
   codexModel: string;
+  opencodeModel: string;
   setProvider: (provider: string) => void;
   setCursorModel: (model: string) => void;
   setClaudeModel: (model: string) => void;
   setCodexModel: (model: string) => void;
+  setOpencodeModel: (model: string) => void;
 }
 
 export type SessionWithProvider = {
@@ -28,7 +31,7 @@ export type SessionWithProvider = {
 };
 
 function isModelSystem(value: unknown): value is ModelSystem {
-  return value === 'claude' || value === 'cursor' || value === 'codex';
+  return value === 'claude' || value === 'cursor' || value === 'codex' || value === 'opencode';
 }
 
 function getCursorConfigModelId(value: unknown): string | null {
@@ -69,6 +72,10 @@ export function useProviderState<TPermissionRequest = PermissionRequest>(
 
   const [codexModel, setCodexModel] = useState<string>(() => {
     return localStorage.getItem('codex-model') ?? CODEX_MODELS.DEFAULT;
+  });
+
+  const [opencodeModel, setOpencodeModel] = useState<string>(() => {
+    return localStorage.getItem('opencode-model') ?? OPENCODE_MODELS.DEFAULT;
   });
 
   // Track provider transitions so we only clear approvals when provider truly changes.
@@ -136,14 +143,21 @@ export function useProviderState<TPermissionRequest = PermissionRequest>(
     localStorage.setItem('codex-model', newModel);
   };
 
+  const updateOpencodeModel = (newModel: string): void => {
+    setOpencodeModel(newModel);
+    localStorage.setItem('opencode-model', newModel);
+  };
+
   return {
     provider,
     cursorModel,
     claudeModel,
     codexModel,
+    opencodeModel,
     setProvider: updateProvider,
     setCursorModel: updateCursorModel,
     setClaudeModel: updateClaudeModel,
     setCodexModel: updateCodexModel,
+    setOpencodeModel: updateOpencodeModel,
   };
 }

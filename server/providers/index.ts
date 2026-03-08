@@ -10,6 +10,7 @@
 import ClaudeProvider from '@server/providers/claude/index';
 import CodexProvider from '@server/providers/codex/index';
 import CursorProvider from '@server/providers/cursor/index';
+import OpencodeProvider from '@server/providers/opencode/index';
 
 import type { BaseProvider, ProviderCapabilities } from '@server/providers/base-provider';
 import type { UnknownRecord } from '@shared/models/core/common';
@@ -28,6 +29,7 @@ const providers: Record<string, ProviderConstructor> = {
   claude: ClaudeProvider,
   cursor: CursorProvider,
   codex: CodexProvider,
+  opencode: OpencodeProvider,
 };
 
 /**

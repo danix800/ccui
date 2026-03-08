@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import ClaudeLogo from '@/components/ClaudeLogo';
 import CodexLogo from '@/components/CodexLogo';
 import CursorLogo from '@/components/CursorLogo';
+import OpencodeLogo from '@/components/OpencodeLogo';
 import Tooltip from '@/components/Tooltip';
 
 type SelectedProject = {
@@ -77,6 +78,8 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
                 <CursorLogo className="w-4 h-4" />
               ) : selectedSession.provider === 'codex' ? (
                 <CodexLogo className="w-4 h-4" />
+              ) : selectedSession.provider === 'opencode' ? (
+                <OpencodeLogo className="w-4 h-4" />
               ) : (
                 <ClaudeLogo className="w-4 h-4" />
               )}

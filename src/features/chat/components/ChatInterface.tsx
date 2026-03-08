@@ -376,10 +376,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     cursorModel,
     claudeModel,
     codexModel,
+    opencodeModel,
     setProvider,
     setCursorModel,
     setClaudeModel,
     setCodexModel,
+    setOpencodeModel,
   } = useProviderState(selectedSession, setPendingPermissionRequests);
 
   const setChatMessagesForCommands: UseCommandHandlingArgs[8] = (value) => {
@@ -779,6 +781,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               setCursorModel={setCursorModel}
               codexModel={codexModel}
               setCodexModel={setCodexModel}
+              opencodeModel={opencodeModel}
+              setOpencodeModel={setOpencodeModel}
               textareaRef={textareaRef}
               setInput={setInput}
               onShowAllTasks={onShowAllTasks}
@@ -982,6 +986,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             cursorModel={cursorModel}
             codexModel={codexModel}
             claudeModel={claudeModel}
+            opencodeModel={opencodeModel}
             tokenBudget={tokenUsage}
             permissionMode={permissionMode}
             setPermissionMode={setPermissionMode}

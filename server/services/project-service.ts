@@ -18,6 +18,7 @@ import {
   type DiscoveredProject,
   type ProgressCallback,
 } from '@server/projects/index';
+import { getOpencodeSessionMessageCount } from '@server/projects/opencode-sessions';
 import appSessionService from '@server/services/app-session-service';
 import sessionService from '@server/services/session-service';
 
@@ -145,6 +146,13 @@ class ProjectService {
             messageCount: s.messageCount ?? 0,
             lastActivity: s.lastActivity ?? null,
           })),
+          ...(project.opencodeSessions || []).map((s) => ({
+            provider: 'opencode' as const,
+            providerSessionId: s.id,
+            summary: s.summary ?? null,
+            messageCount: s.messageCount ?? 0,
+            lastActivity: s.lastActivity ?? null,
+          })),
         ];
 
         const appSessions: DbAppSessionRow[] = await appSessionService.getAppSessionsByProject(
@@ -181,7 +189,7 @@ class ProjectService {
         // parity with filesystem-backed sources, then map them onto app-session IDs.
         // This avoids depending on historical app_sessions rows, which may be stale
         // or incomplete compared to provider session indexes.
-        const initialProviderSessions = [...providerSessions]
+        let initialProviderSessions = [...providerSessions]
           .sort((a, b) => {
             const aTime = new Date(a.lastActivity ?? 0).getTime();
             const bTime = new Date(b.lastActivity ?? 0).getTime();
@@ -190,6 +198,20 @@ class ProjectService {
             return safeBTime - safeATime;
           })
           .slice(0, ProjectService.INITIAL_PROJECT_SESSIONS_LIMIT);
+
+        // Only enrich message counts for the sessions that are actually rendered.
+        initialProviderSessions = await Promise.all(
+          initialProviderSessions.map(async (session) => {
+            if (session.provider !== 'opencode') return session;
+            if ((session.messageCount ?? 0) > 0) return session;
+
+            const count = await getOpencodeSessionMessageCount(session.providerSessionId);
+            return {
+              ...session,
+              messageCount: count,
+            };
+          })
+        );
 
         // Map: provider session -> SessionListItem (using corresponding app session row)
         const items = initialProviderSessions.map((providerSession) => {

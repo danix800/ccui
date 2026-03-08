@@ -1,6 +1,7 @@
 export interface SessionData {
   isCursorSession: boolean;
   isCodexSession: boolean;
+  isOpencodeSession: boolean;
   sessionDate: Date;
   sessionName: string;
   sessionTime: string;

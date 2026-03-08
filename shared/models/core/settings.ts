@@ -10,7 +10,7 @@ export type Theme = z.infer<typeof ThemeSchema>;
 export const PermissionModeSchema = z.enum(['strict', 'normal', 'bypass_all']);
 export type PermissionMode = z.infer<typeof PermissionModeSchema>;
 
-export const ProviderTypeSchema = z.enum(['claude', 'cursor', 'codex']);
+export const ProviderTypeSchema = z.enum(['claude', 'cursor', 'codex', 'opencode']);
 export type ProviderType = z.infer<typeof ProviderTypeSchema>;
 
 export const CredentialTypeSchema = z.enum([

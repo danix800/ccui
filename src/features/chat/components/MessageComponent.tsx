@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import ClaudeLogo from '@/components/ClaudeLogo';
 import CodexLogo from '@/components/CodexLogo';
 import CursorLogo from '@/components/CursorLogo';
+import OpencodeLogo from '@/components/OpencodeLogo';
 import CopyButton from '@/components/shared/CopyButton';
 import InteractivePrompt from '@/features/chat/components/InteractivePrompt';
 import MessageTimestamp from '@/features/chat/components/MessageTimestamp';
@@ -781,12 +782,22 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
               <div className="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm flex-shrink-0 p-1">
                 {isAssistant && provider === 'cursor' && <CursorLogo className="w-full h-full" />}
                 {isAssistant && provider === 'codex' && <CodexLogo className="w-full h-full" />}
-                {isAssistant && provider !== 'cursor' && provider !== 'codex' && (
-                  <ClaudeLogo className="w-full h-full" />
+                {isAssistant && provider === 'opencode' && (
+                  <OpencodeLogo className="w-full h-full" />
                 )}
+                {isAssistant &&
+                  provider !== 'cursor' &&
+                  provider !== 'codex' &&
+                  provider !== 'opencode' && <ClaudeLogo className="w-full h-full" />}
               </div>
               <div className="text-sm font-medium text-gray-900 dark:text-white">
-                {provider === 'cursor' ? 'Cursor' : provider === 'codex' ? 'Codex' : 'Claude'}
+                {provider === 'cursor'
+                  ? 'Cursor'
+                  : provider === 'codex'
+                    ? 'Codex'
+                    : provider === 'opencode'
+                      ? 'OpenCode'
+                      : 'Claude'}
               </div>
             </div>
           )}

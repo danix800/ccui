@@ -4,6 +4,7 @@ import React from 'react';
 import ClaudeLogo from '@/components/ClaudeLogo';
 import CodexLogo from '@/components/CodexLogo';
 import CursorLogo from '@/components/CursorLogo';
+import OpencodeLogo from '@/components/OpencodeLogo';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/utils/twUtils';
@@ -59,6 +60,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
   const {
     isCursorSession,
     isCodexSession,
+    isOpencodeSession,
     sessionName,
     sessionTime,
     sessionStatus,
@@ -131,6 +133,8 @@ const SessionItem: React.FC<SessionItemProps> = ({
                 <CursorLogo className="w-3 h-3" />
               ) : isCodexSession ? (
                 <CodexLogo className="w-3 h-3" />
+              ) : isOpencodeSession ? (
+                <OpencodeLogo className="w-3 h-3" />
               ) : (
                 <ClaudeLogo className="w-3 h-3" />
               )}
@@ -147,15 +151,6 @@ const SessionItem: React.FC<SessionItemProps> = ({
                     {messageCount}
                   </Badge>
                 )}
-                <span className="ml-1 opacity-70">
-                  {isCursorSession ? (
-                    <CursorLogo className="w-3 h-3" />
-                  ) : isCodexSession ? (
-                    <CodexLogo className="w-3 h-3" />
-                  ) : (
-                    <ClaudeLogo className="w-3 h-3" />
-                  )}
-                </span>
               </div>
             </div>
             {!isCursorSession && (
@@ -193,6 +188,8 @@ const SessionItem: React.FC<SessionItemProps> = ({
               <CursorLogo className="w-3 h-3 mt-0.5 flex-shrink-0" />
             ) : isCodexSession ? (
               <CodexLogo className="w-3 h-3 mt-0.5 flex-shrink-0" />
+            ) : isOpencodeSession ? (
+              <OpencodeLogo className="w-3 h-3 mt-0.5 flex-shrink-0" />
             ) : (
               <ClaudeLogo className="w-3 h-3 mt-0.5 flex-shrink-0" />
             )}
@@ -211,15 +208,6 @@ const SessionItem: React.FC<SessionItemProps> = ({
                     {messageCount}
                   </Badge>
                 )}
-                <span className="ml-1 opacity-70 group-hover:opacity-0 transition-opacity">
-                  {isCursorSession ? (
-                    <CursorLogo className="w-3 h-3" />
-                  ) : isCodexSession ? (
-                    <CodexLogo className="w-3 h-3" />
-                  ) : (
-                    <ClaudeLogo className="w-3 h-3" />
-                  )}
-                </span>
               </div>
             </div>
           </div>

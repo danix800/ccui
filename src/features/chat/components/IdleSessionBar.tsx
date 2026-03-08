@@ -8,7 +8,7 @@ import type { TokenBudget } from '@/features/chat/types';
 import type { SessionListItem } from '@shared/models';
 
 /** Provider type */
-type Provider = 'claude' | 'cursor' | 'codex';
+type Provider = 'claude' | 'cursor' | 'codex' | 'opencode';
 
 /** Slash command */
 interface SlashCommand {

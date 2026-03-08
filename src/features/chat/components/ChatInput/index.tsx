@@ -19,7 +19,7 @@ import type { Command } from '@/utils/commandGrouper';
 import type { ProjectViewModel, SessionListItem, WsCommand } from '@shared/models';
 
 /** Provider type for chat sessions */
-type Provider = 'claude' | 'cursor' | 'codex';
+type Provider = 'claude' | 'cursor' | 'codex' | 'opencode';
 
 interface PendingViewSession {
   sessionId: string | null;
@@ -71,6 +71,7 @@ interface ChatInputProps {
   cursorModel: string;
   codexModel: string;
   claudeModel: string;
+  opencodeModel: string;
   tokenBudget?: TokenBudget;
   permissionMode: string;
   setPermissionMode: React.Dispatch<React.SetStateAction<string>>;
@@ -101,6 +102,7 @@ function ChatInput({
   cursorModel,
   codexModel,
   claudeModel,
+  opencodeModel,
   permissionMode,
   setPermissionMode,
   sendByCtrlEnter,
@@ -171,6 +173,7 @@ function ChatInput({
     cursorModel,
     codexModel,
     claudeModel,
+    opencodeModel,
     permissionMode,
     setInput,
     setIsLoading,

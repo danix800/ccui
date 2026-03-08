@@ -28,14 +28,14 @@ interface SafeLocalStorage {
 
 type SendMessageOptions = Extract<
   WsCommand,
-  { type: 'cursor-command' | 'codex-command' | 'claude-command' }
+  { type: 'cursor-command' | 'codex-command' | 'claude-command' | 'opencode-command' }
 >;
 
 interface UseMessageSubmitParams {
   selectedProject: ProjectViewModel | null;
   selectedSession: SessionListItem | null;
   currentSessionId: string | null;
-  provider: 'cursor' | 'codex' | 'claude';
+  provider: 'cursor' | 'codex' | 'claude' | 'opencode';
   thinkingModes: ThinkingMode[];
   thinkingMode: string;
   setChatMessages: React.Dispatch<React.SetStateAction<AppChatMessage[]>>;
@@ -49,6 +49,7 @@ interface UseMessageSubmitParams {
   cursorModel: string;
   codexModel: string;
   claudeModel: string;
+  opencodeModel: string;
   permissionMode: string;
   setInput: React.Dispatch<React.SetStateAction<string>>;
   setIsLoading: React.Dispatch<React.SetStateAction<boolean>>;
@@ -88,6 +89,7 @@ export function useMessageSubmit({
   cursorModel,
   codexModel,
   claudeModel,
+  opencodeModel,
   permissionMode,
   setInput,
   setIsLoading,
@@ -280,6 +282,19 @@ export function useMessageSubmit({
             clientMessageId: clientMessageId,
           },
         });
+      } else if (provider === 'opencode') {
+        sendMessage({
+          type: 'opencode-command',
+          command: messageContent,
+          options: {
+            projectPath: selectedProject.path,
+            cwd: selectedProject.path,
+            sessionId: providerSessionId,
+            model: opencodeModel || undefined,
+            appSessionId: appSessionId,
+            clientMessageId: clientMessageId,
+          },
+        });
       } else {
         sendMessage({
           type: 'claude-command',
@@ -325,6 +340,7 @@ export function useMessageSubmit({
       cursorModel,
       codexModel,
       claudeModel,
+      opencodeModel,
       permissionMode,
       setInput,
       setIsLoading,

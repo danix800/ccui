@@ -25,7 +25,7 @@ export type SessionStatus = z.infer<typeof SessionStatusSchema>;
 // PROVIDERS
 // ============================================================================
 
-export const SessionProviderSchema = z.enum(['claude', 'cursor', 'codex']);
+export const SessionProviderSchema = z.enum(['claude', 'cursor', 'codex', 'opencode']);
 
 export type SessionProvider = z.infer<typeof SessionProviderSchema>;
 

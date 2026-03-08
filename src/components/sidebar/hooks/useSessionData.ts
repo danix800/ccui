@@ -67,6 +67,7 @@ export const useSessionData = (
   const processSessionData = (session: SessionListItem): SessionData => {
     const isCursorSession = session.provider === 'cursor';
     const isCodexSession = session.provider === 'codex';
+    const isOpencodeSession = session.provider === 'opencode';
 
     const getSessionDate = (): Date => {
       return new Date(session.lastActivity);
@@ -75,6 +76,7 @@ export const useSessionData = (
     const getSessionName = (): string => {
       if (isCursorSession) return session.summary || t('projects.untitledSession');
       if (isCodexSession) return session.summary || t('projects.codexSession');
+      if (isOpencodeSession) return session.summary || t('projects.opencodeSession');
       return session.summary || t('projects.newSession');
     };
 
@@ -103,6 +105,7 @@ export const useSessionData = (
     return {
       isCursorSession,
       isCodexSession,
+      isOpencodeSession,
       sessionDate,
       sessionName,
       sessionTime,

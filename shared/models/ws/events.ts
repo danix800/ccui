@@ -50,14 +50,14 @@ export const WsChatToolResultEventSchema = WsBaseEventSchema.extend({
 
 export const WsSessionStatusEventSchema = WsBaseEventSchema.extend({
   type: z.literal('session.status'),
-  provider: z.enum(['claude', 'cursor', 'codex']),
+  provider: z.enum(['claude', 'cursor', 'codex', 'opencode']),
   isProcessing: z.boolean(),
 });
 
 export const WsSessionCreatedEventSchema = WsBaseEventSchema.extend({
   type: z.literal('session.created'),
   sessionId: z.string(),
-  provider: z.enum(['claude', 'cursor', 'codex']).optional(),
+  provider: z.enum(['claude', 'cursor', 'codex', 'opencode']).optional(),
   model: z.string().optional(),
   cwd: z.string().optional(),
   providerSessionId: z.string().optional(),
@@ -127,7 +127,7 @@ export const WsSessionsActiveEventSchema = WsBaseEventSchema.extend({
   type: z.literal('sessions.active'),
   sessions: z.array(
     z.object({
-      provider: z.enum(['claude', 'cursor', 'codex']),
+      provider: z.enum(['claude', 'cursor', 'codex', 'opencode']),
       sessionId: z.string(),
       status: z.string().optional(),
       startedAt: z.string().optional(),
@@ -179,7 +179,7 @@ export const WsSystemProgressEventSchema = WsBaseEventSchema.extend({
 
 export const WsPermissionRequestEventSchema = WsBaseEventSchema.extend({
   type: z.literal('permission.request'),
-  provider: z.enum(['claude', 'cursor', 'codex']).optional(),
+  provider: z.enum(['claude', 'cursor', 'codex', 'opencode']).optional(),
   requestId: z.string(),
   toolName: z.string(),
   input: z.unknown(),
@@ -188,28 +188,28 @@ export const WsPermissionRequestEventSchema = WsBaseEventSchema.extend({
 
 export const WsPermissionCancelledEventSchema = WsBaseEventSchema.extend({
   type: z.literal('permission.cancelled'),
-  provider: z.enum(['claude', 'cursor', 'codex']).optional(),
+  provider: z.enum(['claude', 'cursor', 'codex', 'opencode']).optional(),
   requestId: z.string(),
   reason: z.string().optional(),
 });
 
 export const WsPermissionAutoAllowedEventSchema = WsBaseEventSchema.extend({
   type: z.literal('permission.auto_allowed'),
-  provider: z.enum(['claude', 'cursor', 'codex']).optional(),
+  provider: z.enum(['claude', 'cursor', 'codex', 'opencode']).optional(),
   toolName: z.string(),
   reason: z.string().optional(),
 });
 
 export const WsPermissionAutoDeniedEventSchema = WsBaseEventSchema.extend({
   type: z.literal('permission.auto_denied'),
-  provider: z.enum(['claude', 'cursor', 'codex']).optional(),
+  provider: z.enum(['claude', 'cursor', 'codex', 'opencode']).optional(),
   toolName: z.string(),
   reason: z.string().optional(),
 });
 
 export const WsPermissionTimeoutFallbackEventSchema = WsBaseEventSchema.extend({
   type: z.literal('permission.timeout_fallback'),
-  provider: z.enum(['claude', 'cursor', 'codex']).optional(),
+  provider: z.enum(['claude', 'cursor', 'codex', 'opencode']).optional(),
   originalRequestId: z.string(),
   toolName: z.string().optional(),
   message: z.string().optional(),

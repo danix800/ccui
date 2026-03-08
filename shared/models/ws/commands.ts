@@ -39,6 +39,17 @@ const CodexCommandOptionsSchema = z
   })
   .passthrough();
 
+const OpencodeCommandOptionsSchema = z
+  .object({
+    projectPath: z.string().optional(),
+    cwd: z.string().optional(),
+    sessionId: z.string().optional(),
+    model: z.string().optional(),
+    appSessionId: z.string().optional(),
+    clientMessageId: z.string().optional(),
+  })
+  .passthrough();
+
 export const WsClaudeCommandSchema = z
   .object({
     type: z.literal('claude-command'),
@@ -60,6 +71,14 @@ export const WsCodexCommandSchema = z
     type: z.literal('codex-command'),
     command: z.string().optional(),
     options: CodexCommandOptionsSchema.optional(),
+  })
+  .passthrough();
+
+export const WsOpencodeCommandSchema = z
+  .object({
+    type: z.literal('opencode-command'),
+    command: z.string().optional(),
+    options: OpencodeCommandOptionsSchema.optional(),
   })
   .passthrough();
 
@@ -120,6 +139,7 @@ export const WsCommandSchema = z.discriminatedUnion('type', [
   WsClaudeCommandSchema,
   WsCursorCommandSchema,
   WsCodexCommandSchema,
+  WsOpencodeCommandSchema,
   WsCursorResumeSchema,
   WsAbortSessionSchema,
   WsClaudePermissionResponseSchema,

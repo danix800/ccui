@@ -6,7 +6,7 @@ import type { SessionListItem } from '@shared/models';
 import type { UnknownRecord } from '@shared/models/core/common';
 
 /** Provider type */
-type Provider = 'claude' | 'cursor' | 'codex';
+type Provider = 'claude' | 'cursor' | 'codex' | 'opencode';
 
 interface PermissionBannerProps {
   currentSessionId?: string | null;

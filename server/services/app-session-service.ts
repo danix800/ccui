@@ -37,7 +37,7 @@ interface RecordMessageInput {
 interface EnsureForProviderInput {
   providerSessionId: string;
   projectPath: string;
-  provider: 'claude' | 'cursor' | 'codex';
+  provider: 'claude' | 'cursor' | 'codex' | 'opencode';
   title?: string | null;
   summary?: string | null;
   messageCount?: number | null;
@@ -172,6 +172,19 @@ class AppSessionService {
 
   getProviderSessionIdByAppSession(appSessionId: string): string | null {
     return this.appToProvider.get(appSessionId) ?? null;
+  }
+
+  async resolveProviderSessionIdByAppSession(appSessionId: string): Promise<string | null> {
+    const cached = this.getProviderSessionIdByAppSession(appSessionId);
+    if (cached) return cached;
+
+    const row = await appSessionRepository.findById(appSessionId);
+    const providerSessionId = row?.provider_session_id ?? null;
+    if (providerSessionId) {
+      this.providerToApp.set(providerSessionId, appSessionId);
+      this.appToProvider.set(appSessionId, providerSessionId);
+    }
+    return providerSessionId;
   }
 
   recordUserMessage(input: RecordMessageInput): boolean {

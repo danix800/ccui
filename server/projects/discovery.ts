@@ -16,10 +16,12 @@ import { getSessions } from '@server/projects/claude-sessions';
 import { getCodexSessions } from '@server/projects/codex-sessions';
 import { loadProjectConfig, projectDirectoryCache } from '@server/projects/config';
 import { getCursorSessions } from '@server/projects/cursor-sessions';
+import { getOpencodeSessions } from '@server/projects/opencode-sessions';
 
 import type { ClaudeProviderSessionMeta } from '@server/projects/claude-sessions';
 import type { CodexProviderSessionMeta } from '@server/projects/codex-sessions';
 import type { CursorProviderSessionMeta } from '@server/projects/cursor-sessions';
+import type { OpencodeProviderSessionMeta } from '@server/projects/opencode-sessions';
 import type { UnknownRecord } from '@shared/models/core/common';
 
 // ======================= Interfaces ========================
@@ -86,6 +88,7 @@ interface DiscoveredProject {
   sessionMeta?: SessionMeta;
   cursorSessions: CursorProviderSessionMeta[];
   codexSessions: CodexProviderSessionMeta[];
+  opencodeSessions: OpencodeProviderSessionMeta[];
   taskmaster: TaskMasterInfo;
 }
 
@@ -496,42 +499,55 @@ async function getProjects(
       // Extract actual project directory from JSONL sessions
       const actualProjectDir = await extractProjectDirectory(entry.name);
 
-      const [autoDisplayName, sessionResult, cursorSessions, codexSessions, taskMasterResult] =
-        await Promise.all([
-          generateDisplayName(entry.name, actualProjectDir),
-          getSessions(entry.name, 5, 0).catch((error) => {
-            console.warn(
-              `Could not load sessions for project ${entry.name}:`,
-              (error as Error).message
-            );
-            return { sessions: [], hasMore: false, total: 0 };
-          }),
-          getCursorSessions(actualProjectDir).catch((error) => {
-            console.warn(
-              `Could not load Cursor sessions for project ${entry.name}:`,
-              (error as Error).message
-            );
-            return [];
-          }),
-          getCodexSessions(actualProjectDir).catch((error) => {
-            console.warn(
-              `Could not load Codex sessions for project ${entry.name}:`,
-              (error as Error).message
-            );
-            return [];
-          }),
-          detectTaskMasterFolder(actualProjectDir).catch((error) => {
-            console.warn(
-              `Could not detect TaskMaster for project ${entry.name}:`,
-              (error as Error).message
-            );
-            return {
-              hasTaskmaster: false,
-              hasEssentialFiles: false,
-              metadata: null,
-            } as TaskMasterDetectionResult;
-          }),
-        ]);
+      const [
+        autoDisplayName,
+        sessionResult,
+        cursorSessions,
+        codexSessions,
+        opencodeSessions,
+        taskMasterResult,
+      ] = await Promise.all([
+        generateDisplayName(entry.name, actualProjectDir),
+        getSessions(entry.name, 5, 0).catch((error) => {
+          console.warn(
+            `Could not load sessions for project ${entry.name}:`,
+            (error as Error).message
+          );
+          return { sessions: [], hasMore: false, total: 0 };
+        }),
+        getCursorSessions(actualProjectDir).catch((error) => {
+          console.warn(
+            `Could not load Cursor sessions for project ${entry.name}:`,
+            (error as Error).message
+          );
+          return [];
+        }),
+        getCodexSessions(actualProjectDir).catch((error) => {
+          console.warn(
+            `Could not load Codex sessions for project ${entry.name}:`,
+            (error as Error).message
+          );
+          return [];
+        }),
+        getOpencodeSessions(actualProjectDir, { includeMessageCount: false }).catch((error) => {
+          console.warn(
+            `Could not load OpenCode sessions for project ${entry.name}:`,
+            (error as Error).message
+          );
+          return [];
+        }),
+        detectTaskMasterFolder(actualProjectDir).catch((error) => {
+          console.warn(
+            `Could not detect TaskMaster for project ${entry.name}:`,
+            (error as Error).message
+          );
+          return {
+            hasTaskmaster: false,
+            hasEssentialFiles: false,
+            metadata: null,
+          } as TaskMasterDetectionResult;
+        }),
+      ]);
 
       // Get display name from config or generated
       const customName = config[entry.name]?.displayName;
@@ -550,6 +566,7 @@ async function getProjects(
         },
         cursorSessions,
         codexSessions,
+        opencodeSessions,
         taskmaster: {
           hasTaskmaster: taskMasterResult.hasTaskmaster,
           hasEssentialFiles: taskMasterResult.hasEssentialFiles || false,
@@ -609,36 +626,44 @@ async function getProjects(
         continue; // Skip because this path's project already exists
       }
 
-      const [displayName, cursorSessions, codexSessions, taskMasterResult] = await Promise.all([
-        projectConfig.displayName
-          ? Promise.resolve(projectConfig.displayName)
-          : generateDisplayName(projectName, actualProjectDir),
-        getCursorSessions(actualProjectDir).catch((error) => {
-          console.warn(
-            `Could not load Cursor sessions for manual project ${projectName}:`,
-            (error as Error).message
-          );
-          return [];
-        }),
-        getCodexSessions(actualProjectDir).catch((error) => {
-          console.warn(
-            `Could not load Codex sessions for manual project ${projectName}:`,
-            (error as Error).message
-          );
-          return [];
-        }),
-        detectTaskMasterFolder(actualProjectDir).catch((error) => {
-          console.warn(
-            `TaskMaster detection failed for manual project ${projectName}:`,
-            (error as Error).message
-          );
-          return {
-            hasTaskmaster: false,
-            hasEssentialFiles: false,
-            metadata: null,
-          } as TaskMasterDetectionResult;
-        }),
-      ]);
+      const [displayName, cursorSessions, codexSessions, opencodeSessions, taskMasterResult] =
+        await Promise.all([
+          projectConfig.displayName
+            ? Promise.resolve(projectConfig.displayName)
+            : generateDisplayName(projectName, actualProjectDir),
+          getCursorSessions(actualProjectDir).catch((error) => {
+            console.warn(
+              `Could not load Cursor sessions for manual project ${projectName}:`,
+              (error as Error).message
+            );
+            return [];
+          }),
+          getCodexSessions(actualProjectDir).catch((error) => {
+            console.warn(
+              `Could not load Codex sessions for manual project ${projectName}:`,
+              (error as Error).message
+            );
+            return [];
+          }),
+          getOpencodeSessions(actualProjectDir, { includeMessageCount: false }).catch((error) => {
+            console.warn(
+              `Could not load OpenCode sessions for manual project ${projectName}:`,
+              (error as Error).message
+            );
+            return [];
+          }),
+          detectTaskMasterFolder(actualProjectDir).catch((error) => {
+            console.warn(
+              `TaskMaster detection failed for manual project ${projectName}:`,
+              (error as Error).message
+            );
+            return {
+              hasTaskmaster: false,
+              hasEssentialFiles: false,
+              metadata: null,
+            } as TaskMasterDetectionResult;
+          }),
+        ]);
 
       let taskMasterStatus: 'not-configured' | 'taskmaster-only' | 'error' = 'not-configured';
       if (taskMasterResult.hasTaskmaster && taskMasterResult.hasEssentialFiles) {
@@ -655,6 +680,7 @@ async function getProjects(
         sessions: [],
         cursorSessions,
         codexSessions,
+        opencodeSessions,
         sessionMeta: { hasMore: false, total: 0 },
         taskmaster: {
           status: taskMasterStatus,
@@ -691,11 +717,13 @@ async function getProjects(
       const existingSessionCount =
         (existing.sessions?.length || 0) +
         (existing.cursorSessions?.length || 0) +
-        (existing.codexSessions?.length || 0);
+        (existing.codexSessions?.length || 0) +
+        (existing.opencodeSessions?.length || 0);
       const newSessionCount =
         (project.sessions?.length || 0) +
         (project.cursorSessions?.length || 0) +
-        (project.codexSessions?.length || 0);
+        (project.codexSessions?.length || 0) +
+        (project.opencodeSessions?.length || 0);
 
       if (newSessionCount > existingSessionCount) {
         uniqueProjects.set(normalizedPath, project);

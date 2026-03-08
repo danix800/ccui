@@ -17,6 +17,10 @@ import {
 import { getCodexSessions, deleteCodexSession } from '@server/projects/codex-sessions';
 import { getCursorSessions } from '@server/projects/cursor-sessions';
 import { extractProjectDirectory } from '@server/projects/index';
+import {
+  getOpencodeSessionMessageCount,
+  getOpencodeSessions,
+} from '@server/projects/opencode-sessions';
 import { getProvider, listProviders } from '@server/providers/index';
 import appSessionService from '@server/services/app-session-service';
 
@@ -35,7 +39,9 @@ import type { SessionDetailDto, SessionListResultDto } from '@shared/models/api/
 import type { SessionProvider } from '@shared/models/internal';
 
 function normalizeSessionProvider(value: unknown): SessionProvider | undefined {
-  if (value === 'claude' || value === 'cursor' || value === 'codex') return value;
+  if (value === 'claude' || value === 'cursor' || value === 'codex' || value === 'opencode') {
+    return value;
+  }
   return undefined;
 }
 
@@ -296,6 +302,48 @@ class SessionService {
               summary: s.summary ?? null,
               lastActivity: s.lastActivity ?? null,
               messageCount: s.messageCount ?? 0,
+            },
+            projectName,
+          });
+        })
+      );
+      return {
+        sessions,
+        hasMore: offset + limit < total,
+        total,
+        offset,
+        limit,
+      };
+    }
+
+    if (provider === 'opencode') {
+      const projectPath = await extractProjectDirectory(projectName);
+      const opencodeSessions = await getOpencodeSessions(projectPath, {
+        limit: 0,
+        includeMessageCount: false,
+      });
+      const total = opencodeSessions.length;
+      const paginated = opencodeSessions.slice(offset, offset + limit);
+      const sessions = await Promise.all(
+        paginated.map(async (s) => {
+          const messageCount = await getOpencodeSessionMessageCount(s.id);
+          const lastActivity = s.lastActivity ? new Date(s.lastActivity).toISOString() : null;
+          const appSession = await appSessionService.ensureAppSessionForProviderSession({
+            providerSessionId: s.id,
+            projectPath,
+            provider: 'opencode',
+            summary: s.summary ?? null,
+            messageCount,
+            lastActivity,
+          });
+
+          return toSessionListItem({
+            appSession,
+            providerSession: {
+              provider: 'opencode' as SessionProvider,
+              summary: s.summary ?? null,
+              lastActivity: s.lastActivity ?? null,
+              messageCount,
             },
             projectName,
           });

@@ -26,6 +26,12 @@ import {
   isCodexSessionActive,
   getActiveCodexSessions,
 } from '@server/openai-codex';
+import {
+  runOpencode,
+  abortOpencodeSession,
+  isOpencodeSessionActive,
+  getActiveOpencodeSessions,
+} from '@server/opencode-cli';
 import appSessionService from '@server/services/app-session-service';
 import { safeParseWsCommand } from '@shared/models/ws/commands';
 import { isRecord } from '@shared/utils/record';
@@ -50,6 +56,8 @@ type ClaudeCommandData = Extract<WsCommand, { type: 'claude-command' }>;
 type CursorCommandData = Extract<WsCommand, { type: 'cursor-command' }>;
 
 type CodexCommandData = Extract<WsCommand, { type: 'codex-command' }>;
+
+type OpencodeCommandData = Extract<WsCommand, { type: 'opencode-command' }>;
 
 type CursorResumeData = Extract<WsCommand, { type: 'cursor-resume' }>;
 
@@ -117,6 +125,9 @@ export function handleChatConnection(ws: WebSocket): void {
         case 'codex-command':
           await handleCodexCommand(data, writer);
           break;
+        case 'opencode-command':
+          await handleOpencodeCommand(data, writer);
+          break;
         case 'cursor-resume':
           await handleCursorResume(data, writer);
           break;
@@ -130,7 +141,7 @@ export function handleChatConnection(ws: WebSocket): void {
           handleCursorAbort(data, writer);
           break;
         case 'check-session-status':
-          handleCheckSessionStatus(data, writer);
+          await handleCheckSessionStatus(data, writer);
           break;
         case 'get-active-sessions':
           handleGetActiveSessions(writer);
@@ -304,6 +315,63 @@ async function handleCodexCommand(data: CodexCommandData, writer: WebSocketWrite
   await queryCodex(data.command || '', options, wrappedWriter);
 }
 
+async function handleOpencodeCommand(
+  data: OpencodeCommandData,
+  writer: WebSocketWriter
+): Promise<void> {
+  console.log('[DEBUG] OpenCode message:', data.command || '[Continue/Resume]');
+  console.log('Project:', data.options?.projectPath || data.options?.cwd || 'Unknown');
+  console.log('Session:', data.options?.sessionId ? 'Resume' : 'New');
+  console.log('Model:', data.options?.model || 'default');
+
+  const options = (data.options ??= {});
+  const appSessionId = options.appSessionId;
+  const projectPath = options.projectPath || options.cwd;
+  const provider = 'opencode';
+
+  if (appSessionId && projectPath) {
+    await appSessionService.ensureAppSession({
+      appSessionId,
+      projectPath,
+      provider,
+    });
+  }
+
+  if (appSessionId && projectPath && data.command) {
+    appSessionService.recordUserMessage({
+      appSessionId,
+      projectPath,
+      role: 'user',
+      content: data.command,
+      messageId: options.clientMessageId,
+    });
+  }
+
+  if (appSessionId && !options.sessionId) {
+    const providerSessionId =
+      await appSessionService.resolveProviderSessionIdByAppSession(appSessionId);
+    if (providerSessionId) {
+      options.sessionId = providerSessionId;
+    }
+  }
+
+  const wrappedWriter = wrapWriterWithAppSession(writer, appSessionId, provider);
+  await runOpencode(data.command || '', options, wrappedWriter);
+}
+
+async function resolveProviderSessionId(sessionId: string): Promise<string> {
+  if (!sessionId.startsWith('app-')) return sessionId;
+  const providerSessionId = await appSessionService.resolveProviderSessionIdByAppSession(sessionId);
+  return providerSessionId || sessionId;
+}
+
+function resolveStatusProvider(provider: string): 'claude' | 'cursor' | 'codex' | 'opencode' {
+  if (provider === 'cursor' || provider === 'codex' || provider === 'opencode') {
+    return provider;
+  }
+  return 'claude';
+}
+
 function rewritePayloadSessionId(
   data: unknown,
   appSessionId: string,
@@ -431,21 +499,24 @@ async function handleCursorResume(data: CursorResumeData, writer: WebSocketWrite
 async function handleAbortSession(data: AbortSessionData, writer: WebSocketWriter): Promise<void> {
   console.log('[DEBUG] Abort session request:', data.sessionId);
   const provider = data.provider || 'claude';
+  const resolvedSessionId = await resolveProviderSessionId(data.sessionId);
   let success: boolean;
 
   if (provider === 'cursor') {
-    success = abortCursorSession(data.sessionId);
+    success = abortCursorSession(resolvedSessionId);
   } else if (provider === 'codex') {
-    success = abortCodexSession(data.sessionId);
+    success = abortCodexSession(resolvedSessionId);
+  } else if (provider === 'opencode') {
+    success = abortOpencodeSession(resolvedSessionId);
   } else {
     // Use Claude Agents SDK
-    success = await abortClaudeSDKSession(data.sessionId);
+    success = await abortClaudeSDKSession(resolvedSessionId);
   }
 
   writer.send({
     type: 'session.status',
     sessionId: data.sessionId,
-    provider: provider === 'cursor' || provider === 'codex' ? provider : 'claude',
+    provider: resolveStatusProvider(provider),
     isProcessing: false,
     timestamp: Date.now(),
   });
@@ -509,18 +580,24 @@ function handleCursorAbort(data: CursorAbortData, writer: WebSocketWriter): void
  * @param data - The message data
  * @param writer - The WebSocket writer
  */
-function handleCheckSessionStatus(data: CheckSessionStatusData, writer: WebSocketWriter): void {
+async function handleCheckSessionStatus(
+  data: CheckSessionStatusData,
+  writer: WebSocketWriter
+): Promise<void> {
   const provider = data.provider || 'claude';
   const sessionId = data.sessionId;
+  const resolvedSessionId = await resolveProviderSessionId(sessionId);
   let isActive: boolean;
 
   if (provider === 'cursor') {
-    isActive = isCursorSessionActive(sessionId);
+    isActive = isCursorSessionActive(resolvedSessionId);
   } else if (provider === 'codex') {
-    isActive = isCodexSessionActive(sessionId);
+    isActive = isCodexSessionActive(resolvedSessionId);
+  } else if (provider === 'opencode') {
+    isActive = isOpencodeSessionActive(resolvedSessionId);
   } else {
     // Use Claude Agents SDK
-    isActive = isClaudeSDKSessionActive(sessionId);
+    isActive = isClaudeSDKSessionActive(resolvedSessionId);
   }
 
   writer.send({
@@ -555,6 +632,14 @@ function handleGetActiveSessions(writer: WebSocketWriter): void {
       sessionId: session.id,
       status: session.status,
       startedAt: session.startedAt,
+    })),
+    ...getActiveOpencodeSessions().map((session) => ({
+      provider: 'opencode' as const,
+      sessionId: session.id,
+      status: session.status,
+      startedAt: session.startedAt,
+      projectPath: session.projectPath,
+      lastUserInput: session.lastUserInput,
     })),
   ];
   writer.send({

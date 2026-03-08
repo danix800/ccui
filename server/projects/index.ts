@@ -74,6 +74,12 @@ export {
   deleteCodexSession,
 } from '@server/projects/codex-sessions';
 
+export {
+  getOpencodeSessions,
+  getOpencodeSessionMessages,
+  deleteOpencodeSession,
+} from '@server/projects/opencode-sessions';
+
 export type {
   CodexProviderSessionMeta,
   CodexSessionMeta,
@@ -82,6 +88,12 @@ export type {
   CodexTokenUsage,
   CodexSessionOptions,
 } from '@server/projects/codex-sessions';
+
+export type {
+  OpencodeProviderSessionMeta,
+  OpencodeMessage,
+  OpencodeMessagesResult,
+} from '@server/projects/opencode-sessions';
 
 import { clearSessionSummaryCache } from '@server/projects/claude-sessions';
 import { clearProjectDirectoryCache } from '@server/projects/config';

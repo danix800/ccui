@@ -4,22 +4,30 @@ import { useTranslation } from 'react-i18next';
 import ClaudeLogo from '@/components/ClaudeLogo.jsx';
 import CodexLogo from '@/components/CodexLogo.jsx';
 import CursorLogo from '@/components/CursorLogo';
+import OpencodeLogo from '@/components/OpencodeLogo';
 import NextTaskBanner from '@/features/taskmaster/components/NextTaskBanner';
-import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS } from '@shared/modelConstants';
+import {
+  CLAUDE_MODELS,
+  CURSOR_MODELS,
+  CODEX_MODELS,
+  OPENCODE_MODELS,
+} from '@shared/modelConstants';
 
 /** Provider type - local definition to avoid import issues */
-type ProviderType = 'claude' | 'cursor' | 'codex';
+type ProviderType = 'claude' | 'cursor' | 'codex' | 'opencode';
 
 interface ProviderSelectorProps {
   claudeModel?: string;
   codexModel?: string;
   cursorModel?: string;
+  opencodeModel?: string;
   isTaskMasterInstalled?: boolean;
   onShowAllTasks?: () => void;
   provider?: ProviderType;
   setClaudeModel?: (model: string) => void;
   setCodexModel?: (model: string) => void;
   setCursorModel?: (model: string) => void;
+  setOpencodeModel?: (model: string) => void;
   setInput?: (input: string) => void;
   setProvider?: (provider: ProviderType) => void;
   tasksEnabled?: boolean;
@@ -33,6 +41,8 @@ const ProviderSelector: React.FC<ProviderSelectorProps> = ({
   setClaudeModel,
   cursorModel,
   setCursorModel,
+  opencodeModel,
+  setOpencodeModel,
   codexModel,
   setCodexModel,
   tasksEnabled,
@@ -174,6 +184,44 @@ const ProviderSelector: React.FC<ProviderSelectorProps> = ({
             </div>
           )}
         </button>
+
+        <button
+          onClick={() => handleProviderSelect('opencode')}
+          className={`group relative w-64 h-32 bg-white dark:bg-gray-800 rounded-xl border-2 transition-all duration-200 hover:scale-105 hover:shadow-xl ${
+            provider === 'opencode'
+              ? 'border-emerald-500 shadow-lg ring-2 ring-emerald-500/20'
+              : 'border-gray-200 dark:border-gray-700 hover:border-emerald-400'
+          }`}
+        >
+          <div className="flex flex-col items-center justify-center h-full gap-3">
+            <OpencodeLogo className="w-10 h-10" />
+            <div>
+              <p className="font-semibold text-gray-900 dark:text-white">OpenCode</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                {t('providerSelection.providerInfo.opencode')}
+              </p>
+            </div>
+          </div>
+          {provider === 'opencode' && (
+            <div className="absolute top-2 right-2">
+              <div className="w-5 h-5 bg-emerald-500 rounded-full flex items-center justify-center">
+                <svg
+                  className="w-3 h-3 text-white"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={3}
+                    d="M5 13l4 4L19 7"
+                  />
+                </svg>
+              </div>
+            </div>
+          )}
+        </button>
       </div>
 
       {/* Model Selection - Always reserve space to prevent jumping */}
@@ -215,6 +263,22 @@ const ProviderSelector: React.FC<ProviderSelectorProps> = ({
               </option>
             ))}
           </select>
+        ) : provider === 'opencode' ? (
+          <select
+            value={opencodeModel}
+            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
+              const newModel = e.target.value;
+              setOpencodeModel?.(newModel);
+              localStorage.setItem('opencode-model', newModel);
+            }}
+            className="pl-4 pr-10 py-2 text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 min-w-[140px]"
+          >
+            {OPENCODE_MODELS.OPTIONS.map(({ value, label }) => (
+              <option key={value || 'default'} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
         ) : (
           <select
             value={cursorModel}
@@ -242,7 +306,9 @@ const ProviderSelector: React.FC<ProviderSelectorProps> = ({
             ? t('providerSelection.readyPrompt.cursor', { model: cursorModel })
             : provider === 'codex'
               ? t('providerSelection.readyPrompt.codex', { model: codexModel })
-              : t('providerSelection.readyPrompt.default')}
+              : provider === 'opencode'
+                ? t('providerSelection.readyPrompt.opencode')
+                : t('providerSelection.readyPrompt.default')}
       </p>
 
       {/* Show NextTaskBanner when provider is selected and ready, only if TaskMaster is installed */}
