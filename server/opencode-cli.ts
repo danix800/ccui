@@ -73,22 +73,25 @@ function extractToolCall(event: unknown): {
   hasResult: boolean;
 } | null {
   if (!isRecord(event)) return null;
-  if (event.type !== 'tool_use' && !isRecord(event.part)) return null;
+  const part = isRecord(event.part) ? event.part : null;
+  const eventType = typeof event.type === 'string' ? event.type : '';
+  const partType = part && typeof part.type === 'string' ? part.type : '';
+  const isToolEvent = eventType === 'tool_use' || partType === 'tool';
+  if (!isToolEvent) return null;
 
-  const part = isRecord(event.part) ? event.part : event;
-  const state = isRecord(part.state) ? part.state : null;
+  const toolSource = part ?? event;
+  const state = isRecord(toolSource.state) ? toolSource.state : null;
   const toolCallId =
-    (typeof part.callID === 'string' && part.callID) ||
-    (typeof part.callId === 'string' && part.callId) ||
-    (typeof part.id === 'string' && part.id) ||
+    (typeof toolSource.callID === 'string' && toolSource.callID) ||
+    (typeof toolSource.callId === 'string' && toolSource.callId) ||
     '';
 
   const toolName =
-    (typeof part.tool === 'string' && part.tool) ||
-    (typeof part.name === 'string' && part.name) ||
+    (typeof toolSource.tool === 'string' && toolSource.tool) ||
+    (typeof toolSource.name === 'string' && toolSource.name) ||
     'UnknownTool';
 
-  const input = part.input ?? null;
+  const input = toolSource.input ?? null;
   const output = state?.output ?? state?.error ?? null;
   const status = typeof state?.status === 'string' ? state.status : '';
   const isError = Boolean(state?.error) || status === 'error' || status === 'failed';
