@@ -26,6 +26,18 @@ interface UseProviderStateReturn {
   setOpencodeModel: (model: string) => void;
 }
 
+function getValidStoredModel(
+  storageKey: string,
+  config: { OPTIONS: { value: string }[]; DEFAULT: string }
+): string {
+  const stored = localStorage.getItem(storageKey);
+  if (!stored) return config.DEFAULT;
+  const validValues = new Set(config.OPTIONS.map((option) => option.value));
+  if (validValues.has(stored)) return stored;
+  localStorage.setItem(storageKey, config.DEFAULT);
+  return config.DEFAULT;
+}
+
 export type SessionWithProvider = {
   provider?: ModelSystem;
 };
@@ -63,19 +75,19 @@ export function useProviderState<TPermissionRequest = PermissionRequest>(
   });
 
   const [cursorModel, setCursorModel] = useState<string>(() => {
-    return localStorage.getItem('cursor-model') ?? CURSOR_MODELS.DEFAULT;
+    return getValidStoredModel('cursor-model', CURSOR_MODELS);
   });
 
   const [claudeModel, setClaudeModel] = useState<string>(() => {
-    return localStorage.getItem('claude-model') ?? CLAUDE_MODELS.DEFAULT;
+    return getValidStoredModel('claude-model', CLAUDE_MODELS);
   });
 
   const [codexModel, setCodexModel] = useState<string>(() => {
-    return localStorage.getItem('codex-model') ?? CODEX_MODELS.DEFAULT;
+    return getValidStoredModel('codex-model', CODEX_MODELS);
   });
 
   const [opencodeModel, setOpencodeModel] = useState<string>(() => {
-    return localStorage.getItem('opencode-model') ?? OPENCODE_MODELS.DEFAULT;
+    return getValidStoredModel('opencode-model', OPENCODE_MODELS);
   });
 
   // Track provider transitions so we only clear approvals when provider truly changes.

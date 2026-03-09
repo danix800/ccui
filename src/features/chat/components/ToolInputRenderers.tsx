@@ -189,17 +189,23 @@ export function renderReadToolInput(
   onFileOpen?: (filePath: string) => void
 ): React.ReactNode {
   const input = parseToolInput(message.toolInput);
-  if (!input || !input.file_path) {
+  const filePath =
+    typeof input?.file_path === 'string'
+      ? input.file_path
+      : typeof (input as { filePath?: unknown })?.filePath === 'string'
+        ? ((input as { filePath: string }).filePath as string)
+        : undefined;
+  if (!input || !filePath) {
     return renderGenericToolInput(message, false);
   }
 
-  const filename = input.file_path.split('/').pop();
+  const filename = filePath.split('/').pop();
 
   return (
     <div className="mt-2 text-sm text-blue-700 dark:text-blue-300">
       Read{' '}
       <button
-        onClick={() => onFileOpen && input.file_path && onFileOpen(input.file_path)}
+        onClick={() => onFileOpen && onFileOpen(filePath)}
         className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 underline font-mono"
       >
         {filename}

@@ -32,6 +32,7 @@ import {
   isOpencodeSessionActive,
   getActiveOpencodeSessions,
 } from '@server/opencode-cli';
+import { invalidateOpencodeSessionCache } from '@server/projects/opencode-sessions';
 import appSessionService from '@server/services/app-session-service';
 import { safeParseWsCommand } from '@shared/models/ws/commands';
 import { isRecord } from '@shared/utils/record';
@@ -353,6 +354,14 @@ async function handleOpencodeCommand(
     if (providerSessionId) {
       options.sessionId = providerSessionId;
     }
+  }
+
+  if (typeof options.model !== 'string' || options.model.trim().length === 0) {
+    options.model = 'openai/gpt-5.3-codex';
+  }
+
+  if (typeof options.sessionId === 'string' && options.sessionId) {
+    invalidateOpencodeSessionCache(options.sessionId);
   }
 
   const wrappedWriter = wrapWriterWithAppSession(writer, appSessionId, provider);

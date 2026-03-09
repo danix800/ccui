@@ -283,6 +283,8 @@ export function useMessageSubmit({
           },
         });
       } else if (provider === 'opencode') {
+        const selectedModel =
+          opencodeModel && opencodeModel.trim() ? opencodeModel : 'openai/gpt-5.3-codex';
         sendMessage({
           type: 'opencode-command',
           command: messageContent,
@@ -290,7 +292,7 @@ export function useMessageSubmit({
             projectPath: selectedProject.path,
             cwd: selectedProject.path,
             sessionId: providerSessionId,
-            model: opencodeModel || undefined,
+            model: selectedModel,
             appSessionId: appSessionId,
             clientMessageId: clientMessageId,
           },

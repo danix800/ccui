@@ -17,10 +17,7 @@ import {
 import { getCodexSessions, deleteCodexSession } from '@server/projects/codex-sessions';
 import { getCursorSessions } from '@server/projects/cursor-sessions';
 import { extractProjectDirectory } from '@server/projects/index';
-import {
-  getOpencodeSessionMessageCount,
-  getOpencodeSessions,
-} from '@server/projects/opencode-sessions';
+import { getOpencodeSessions } from '@server/projects/opencode-sessions';
 import { getProvider, listProviders } from '@server/providers/index';
 import appSessionService from '@server/services/app-session-service';
 
@@ -326,16 +323,17 @@ class SessionService {
       const paginated = opencodeSessions.slice(offset, offset + limit);
       const sessions = await Promise.all(
         paginated.map(async (s) => {
-          const messageCount = await getOpencodeSessionMessageCount(s.id);
+          const discoveredCount = s.messageCount ?? 0;
           const lastActivity = s.lastActivity ? new Date(s.lastActivity).toISOString() : null;
           const appSession = await appSessionService.ensureAppSessionForProviderSession({
             providerSessionId: s.id,
             projectPath,
             provider: 'opencode',
             summary: s.summary ?? null,
-            messageCount,
+            messageCount: discoveredCount,
             lastActivity,
           });
+          const messageCount = Math.max(discoveredCount, appSession.message_count ?? 0);
 
           return toSessionListItem({
             appSession,

@@ -1,5 +1,8 @@
 import { spawn } from 'child_process';
+import os from 'os';
 import path from 'path';
+
+import Database from 'better-sqlite3';
 
 import { isRecord } from '@shared/utils/record';
 
@@ -53,6 +56,13 @@ type OpencodeExportResult = {
 
 type OpencodeExportMessage = NonNullable<OpencodeExportResult['messages']>[number];
 
+type ToolPartPayload = {
+  input?: unknown;
+  output?: unknown;
+  error?: unknown;
+  status?: string;
+};
+
 export interface OpencodeMessage {
   type: 'user' | 'assistant' | 'tool_use' | 'tool_result';
   timestamp?: string;
@@ -77,6 +87,10 @@ export interface OpencodeMessagesResult {
 const messageCountCache = new Map<string, { count: number; ts: number }>();
 const MESSAGE_COUNT_CACHE_TTL = 60 * 1000;
 const SESSIONS_CACHE_TTL = 30 * 1000;
+const EXPORT_MESSAGES_CACHE_TTL = 5 * 60 * 1000;
+const EXPORT_MESSAGES_CACHE_MAX = 4;
+const PARSED_MESSAGES_CACHE_TTL = 45 * 1000;
+const PARSED_MESSAGES_CACHE_MAX = 4;
 
 type OpencodeSessionListEntry = {
   id: string;
@@ -86,6 +100,346 @@ type OpencodeSessionListEntry = {
 };
 
 let sessionsListCache: { entries: OpencodeSessionListEntry[]; ts: number } | null = null;
+const exportMessagesCache = new Map<string, { messages: OpencodeExportMessage[]; ts: number }>();
+const parsedMessagesCache = new Map<
+  string,
+  {
+    messages: OpencodeMessage[];
+    ts: number;
+    totalMessages: number;
+    lastMessageTime: number;
+  }
+>();
+const OPENCODE_DB_PATH = path.join(os.homedir(), '.local/share/opencode/opencode.db');
+
+function runOpencodeLocalDbQuery<T extends Record<string, unknown>>(
+  sql: string,
+  params: unknown[] = []
+): T[] {
+  let db: Database.Database | null = null;
+  try {
+    db = new Database(OPENCODE_DB_PATH, { readonly: true });
+    return db.prepare(sql).all(...params) as T[];
+  } catch (error) {
+    console.warn('[OpenCode] local db query failed:', error);
+    return [];
+  } finally {
+    db?.close();
+  }
+}
+
+function getCachedParsedMessages(
+  sessionId: string,
+  stats: { totalMessages: number; lastMessageTime: number }
+): OpencodeMessage[] | null {
+  const cached = parsedMessagesCache.get(sessionId);
+  if (!cached) return null;
+  if (Date.now() - cached.ts >= PARSED_MESSAGES_CACHE_TTL) {
+    parsedMessagesCache.delete(sessionId);
+    return null;
+  }
+  if (
+    cached.totalMessages !== stats.totalMessages ||
+    cached.lastMessageTime !== stats.lastMessageTime
+  ) {
+    parsedMessagesCache.delete(sessionId);
+    return null;
+  }
+
+  parsedMessagesCache.delete(sessionId);
+  parsedMessagesCache.set(sessionId, cached);
+  return cached.messages;
+}
+
+function setCachedParsedMessages(
+  sessionId: string,
+  messages: OpencodeMessage[],
+  stats: { totalMessages: number; lastMessageTime: number }
+): void {
+  parsedMessagesCache.delete(sessionId);
+  parsedMessagesCache.set(sessionId, {
+    messages,
+    ts: Date.now(),
+    totalMessages: stats.totalMessages,
+    lastMessageTime: stats.lastMessageTime,
+  });
+
+  while (parsedMessagesCache.size > PARSED_MESSAGES_CACHE_MAX) {
+    const oldestKey = parsedMessagesCache.keys().next().value;
+    if (!oldestKey) break;
+    parsedMessagesCache.delete(oldestKey);
+  }
+}
+
+function parsePossiblyJson(value: string | undefined): unknown {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+
+  const first = trimmed[0];
+  const looksJsonLike =
+    first === '{' ||
+    first === '[' ||
+    first === '"' ||
+    trimmed === 'null' ||
+    trimmed === 'true' ||
+    trimmed === 'false' ||
+    first === '-' ||
+    (first >= '0' && first <= '9');
+
+  if (!looksJsonLike) return value;
+  try {
+    return JSON.parse(trimmed) as unknown;
+  } catch {
+    return value;
+  }
+}
+
+function toToolPayloadString(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (value === undefined || value === null) return '';
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+function normalizeToolName(name: string): string {
+  const normalized = name.trim().toLowerCase();
+  switch (normalized) {
+    case 'bash':
+      return 'Bash';
+    case 'read':
+      return 'Read';
+    case 'write':
+      return 'Write';
+    case 'edit':
+      return 'Edit';
+    case 'grep':
+      return 'Grep';
+    case 'glob':
+      return 'Glob';
+    case 'task':
+      return 'Task';
+    case 'question':
+      return 'Question';
+    case 'webfetch':
+      return 'WebFetch';
+    default:
+      return name;
+  }
+}
+
+async function getOpencodeSessionMessagesFromDb(sessionId: string): Promise<OpencodeMessage[]> {
+  const statsRows = runOpencodeLocalDbQuery<{
+    totalMessages?: number;
+    lastMessageTime?: number;
+  }>(
+    `select count(*) as totalMessages, coalesce(max(time_created), 0) as lastMessageTime from message where session_id=? and json_extract(data, '$.role') in ('user','assistant')`,
+    [sessionId]
+  );
+  const totalMessages =
+    typeof statsRows[0]?.totalMessages === 'number' ? statsRows[0].totalMessages : 0;
+  const lastMessageTime =
+    typeof statsRows[0]?.lastMessageTime === 'number' ? statsRows[0].lastMessageTime : 0;
+
+  const cached = getCachedParsedMessages(sessionId, { totalMessages, lastMessageTime });
+  if (cached) return cached;
+
+  const messageRows = runOpencodeLocalDbQuery<{
+    id?: string;
+    timeCreated?: number;
+    role?: string;
+    rowid?: number;
+  }>(
+    `select rowid as rowid, id as id, time_created as timeCreated, json_extract(data, '$.role') as role from message where session_id=? order by time_created asc, rowid asc`,
+    [sessionId]
+  );
+
+  const partRows = runOpencodeLocalDbQuery<{
+    messageId?: string;
+    type?: string;
+    text?: string;
+    tool?: string;
+    callID?: string;
+    rowid?: number;
+    stateInput?: string;
+    metadataInput?: string;
+    stateOutput?: string;
+    stateError?: string;
+    stateStatus?: string;
+  }>(
+    `select rowid as rowid, message_id as messageId, json_extract(data, '$.type') as type, substr(json_extract(data, '$.text'), 1, 20000) as text, json_extract(data, '$.tool') as tool, json_extract(data, '$.callID') as callID, substr(json_extract(data, '$.state.input'), 1, 20000) as stateInput, substr(json_extract(data, '$.metadata.input'), 1, 20000) as metadataInput, substr(json_extract(data, '$.state.output'), 1, 20000) as stateOutput, substr(json_extract(data, '$.state.error'), 1, 20000) as stateError, json_extract(data, '$.state.status') as stateStatus from part where session_id=? and json_extract(data, '$.type') in ('text','reasoning','tool') order by time_created asc, rowid asc`,
+    [sessionId]
+  );
+
+  const partsByMessage = new Map<
+    string,
+    Array<{
+      type: string;
+      text?: string;
+      tool?: string;
+      callID?: string;
+      payload?: ToolPartPayload;
+    }>
+  >();
+  for (const row of partRows) {
+    if (typeof row.messageId !== 'string' || typeof row.type !== 'string') continue;
+    const existing = partsByMessage.get(row.messageId) ?? [];
+    existing.push({
+      type: row.type,
+      text: typeof row.text === 'string' ? row.text : undefined,
+      tool: typeof row.tool === 'string' ? row.tool : undefined,
+      callID: typeof row.callID === 'string' ? row.callID : undefined,
+      payload:
+        row.type === 'tool'
+          ? {
+              input: parsePossiblyJson(row.stateInput) ?? parsePossiblyJson(row.metadataInput),
+              output: parsePossiblyJson(row.stateOutput),
+              error: parsePossiblyJson(row.stateError),
+              status: typeof row.stateStatus === 'string' ? row.stateStatus : undefined,
+            }
+          : undefined,
+    });
+    partsByMessage.set(row.messageId, existing);
+  }
+
+  const parsedMessages: OpencodeMessage[] = [];
+
+  for (const row of messageRows) {
+    if (typeof row.id !== 'string') continue;
+    const role = row.role;
+    const timestamp =
+      typeof row.timeCreated === 'number' ? new Date(row.timeCreated).toISOString() : undefined;
+    const parts = partsByMessage.get(row.id) ?? [];
+
+    if (role === 'assistant') {
+      let pendingTextParts: string[] = [];
+      const flushAssistantText = (): void => {
+        const textContent = pendingTextParts.join('\n').trim();
+        if (!textContent) return;
+        parsedMessages.push({
+          type: 'assistant',
+          timestamp,
+          message: { role: 'assistant', content: textContent },
+        });
+        pendingTextParts = [];
+      };
+
+      for (const part of parts) {
+        if (part.type === 'text' || part.type === 'reasoning') {
+          const text = part.text ?? '';
+          if (text) pendingTextParts.push(text);
+          continue;
+        }
+
+        if (part.type === 'tool') {
+          flushAssistantText();
+
+          const toolName = normalizeToolName(part.tool ?? 'tool');
+          const toolCallId = part.callID;
+          const toolInput = toToolPayloadString(part.payload?.input);
+
+          parsedMessages.push({
+            type: 'tool_use',
+            timestamp,
+            toolName,
+            toolCallId,
+            toolInput,
+          });
+
+          const toolOutputValue = part.payload?.error ?? part.payload?.output;
+          const toolOutput = toToolPayloadString(toolOutputValue);
+          const hasToolResult = toolOutput.trim().length > 0;
+
+          if (!hasToolResult) {
+            continue;
+          }
+
+          parsedMessages.push({
+            type: 'tool_result',
+            timestamp,
+            toolCallId,
+            output: toolOutput,
+          });
+        }
+      }
+
+      flushAssistantText();
+      continue;
+    }
+
+    if (role === 'user') {
+      const textContent = parts
+        .filter((part) => part.type === 'text' || part.type === 'reasoning')
+        .map((part) => part.text ?? '')
+        .filter(Boolean)
+        .join('\n')
+        .trim();
+      if (!textContent) continue;
+
+      parsedMessages.push({
+        type: 'user',
+        timestamp,
+        message: { role: 'user', content: textContent },
+      });
+    }
+  }
+
+  setCachedParsedMessages(sessionId, parsedMessages, { totalMessages, lastMessageTime });
+  return parsedMessages;
+}
+
+function getCachedExportMessages(sessionId: string): OpencodeExportMessage[] | null {
+  const cached = exportMessagesCache.get(sessionId);
+  if (!cached) return null;
+  if (Date.now() - cached.ts >= EXPORT_MESSAGES_CACHE_TTL) {
+    exportMessagesCache.delete(sessionId);
+    return null;
+  }
+
+  // Mark as recently used.
+  exportMessagesCache.delete(sessionId);
+  exportMessagesCache.set(sessionId, cached);
+  return cached.messages;
+}
+
+function setCachedExportMessages(sessionId: string, messages: OpencodeExportMessage[]): void {
+  exportMessagesCache.delete(sessionId);
+  exportMessagesCache.set(sessionId, { messages, ts: Date.now() });
+
+  while (exportMessagesCache.size > EXPORT_MESSAGES_CACHE_MAX) {
+    const oldestKey = exportMessagesCache.keys().next().value;
+    if (!oldestKey) break;
+    exportMessagesCache.delete(oldestKey);
+  }
+}
+
+async function getExportMessages(sessionId: string): Promise<OpencodeExportMessage[]> {
+  const cached = getCachedExportMessages(sessionId);
+  if (cached) return cached;
+
+  let best: OpencodeExportMessage[] = [];
+  const attempts = 2;
+
+  for (let i = 0; i < attempts; i += 1) {
+    const output = await runOpencode(['export', sessionId], 60000);
+    const parsed = parseExportMessages(output);
+
+    if (parsed.messages.length > best.length) {
+      best = parsed.messages;
+    }
+
+    if (parsed.complete) {
+      best = parsed.messages;
+      break;
+    }
+  }
+
+  setCachedExportMessages(sessionId, best);
+  return best;
+}
 
 function normalizePath(value: string): string {
   return path.resolve(value);
@@ -95,16 +449,6 @@ function pathsMatch(a: string, b: string): boolean {
   const aa = normalizePath(a);
   const bb = normalizePath(b);
   return aa === bb || path.relative(aa, bb) === '' || path.relative(bb, aa) === '';
-}
-
-function jsonStringify(value: unknown): string {
-  if (typeof value === 'string') return value;
-  if (value === undefined || value === null) return '';
-  try {
-    return JSON.stringify(value);
-  } catch {
-    return String(value);
-  }
 }
 
 function extractJsonPayload(raw: string): string {
@@ -192,6 +536,24 @@ function extractExportMessages(raw: string): OpencodeExportMessage[] {
   }
 
   return messages;
+}
+
+function parseExportMessages(raw: string): {
+  messages: OpencodeExportMessage[];
+  complete: boolean;
+} {
+  try {
+    const parsed = JSON.parse(extractJsonPayload(raw)) as OpencodeExportResult;
+    return {
+      messages: Array.isArray(parsed.messages) ? parsed.messages : [],
+      complete: true,
+    };
+  } catch {
+    return {
+      messages: extractExportMessages(raw),
+      complete: false,
+    };
+  }
 }
 
 function runOpencode(args: string[], timeoutMs = 30000): Promise<string> {
@@ -299,8 +661,13 @@ export async function getOpencodeSessionMessageCount(sessionId: string): Promise
   }
 
   try {
-    const output = await runOpencode(['export', sessionId], 60000);
-    const count = extractExportMessages(output).length;
+    const rows = runOpencodeLocalDbQuery<{ count?: number }>(
+      `select count(*) as count from message where session_id=? and json_extract(data, '$.role') in ('user','assistant')`,
+      [sessionId]
+    );
+    const dbCount = rows[0]?.count;
+    const count =
+      typeof dbCount === 'number' ? dbCount : (await getExportMessages(sessionId)).length;
     messageCountCache.set(sessionId, { count, ts: now });
     return count;
   } catch (error) {
@@ -316,68 +683,52 @@ export async function getOpencodeSessionMessages(
   offset = 0
 ): Promise<OpencodeMessagesResult> {
   try {
-    const output = await runOpencode(['export', sessionId], 60000);
-    const rawMessages = extractExportMessages(output);
-    const messages: OpencodeMessage[] = [];
-
-    for (const rawMessage of rawMessages) {
-      const role = rawMessage.info?.role;
-      const ts = rawMessage.info?.time?.created;
-      const timestamp = typeof ts === 'number' ? new Date(ts).toISOString() : undefined;
-      const parts = Array.isArray(rawMessage.parts) ? rawMessage.parts : [];
-
-      const textContent = parts
-        .filter((part) => part?.type === 'text' || part?.type === 'reasoning')
-        .map((part) => (typeof part?.text === 'string' ? part.text : ''))
-        .filter(Boolean)
-        .join('\n')
-        .trim();
-
-      if ((role === 'user' || role === 'assistant') && textContent) {
-        messages.push({
-          type: role,
-          timestamp,
-          message: {
-            role,
-            content: textContent,
-          },
-        });
-      }
-
-      for (const part of parts) {
-        if (part?.type !== 'tool') continue;
-        const toolName = typeof part.tool === 'string' ? part.tool : 'tool';
-        const toolCallId = typeof part.callID === 'string' ? part.callID : undefined;
-        const toolInput = part.state?.input ?? part.metadata?.input;
-        const toolOutput = part.state?.output ?? part.state?.error;
-
-        messages.push({
-          type: 'tool_use',
-          timestamp,
-          toolName,
-          toolCallId,
-          toolInput: jsonStringify(toolInput),
-        });
-
-        messages.push({
-          type: 'tool_result',
-          timestamp,
-          toolCallId,
-          output: jsonStringify(toolOutput),
-        });
-      }
+    let messages = await getOpencodeSessionMessagesFromDb(sessionId);
+    if (messages.length === 0) {
+      // Fallback for unexpected DB schema/runtime failures.
+      const rawMessages = await getExportMessages(sessionId);
+      messages = rawMessages
+        .map((rawMessage) => {
+          const role = rawMessage.info?.role;
+          const ts = rawMessage.info?.time?.created;
+          const timestamp = typeof ts === 'number' ? new Date(ts).toISOString() : undefined;
+          const parts = Array.isArray(rawMessage.parts) ? rawMessage.parts : [];
+          const text = parts
+            .filter((part) => part?.type === 'text' || part?.type === 'reasoning')
+            .map((part) => (typeof part?.text === 'string' ? part.text : ''))
+            .filter(Boolean)
+            .join('\n')
+            .trim();
+          if ((role === 'assistant' || role === 'user') && text) {
+            return {
+              type: role,
+              timestamp,
+              message: { role, content: text },
+            } as OpencodeMessage;
+          }
+          return null;
+        })
+        .filter((m): m is OpencodeMessage => m !== null);
     }
 
     const total = messages.length;
-    const start = Math.max(0, offset);
-    const end = limit === null ? total : start + limit;
-    const paged = messages.slice(start, end);
+    const safeOffset = Math.max(0, offset);
+
+    let paged = messages;
+    let hasMore = false;
+
+    if (limit !== null) {
+      const startIndex = Math.max(0, total - safeOffset - limit);
+      const endIndex = total - safeOffset;
+      paged = messages.slice(startIndex, endIndex);
+      hasMore = startIndex > 0;
+    }
 
     return {
       messages: paged,
       total,
-      hasMore: end < total,
-      offset: start,
+      hasMore,
+      offset: safeOffset,
       limit: limit ?? undefined,
     };
   } catch (error) {
@@ -392,8 +743,14 @@ export async function getOpencodeSessionMessages(
   }
 }
 
+export function invalidateOpencodeSessionCache(sessionId: string): void {
+  messageCountCache.delete(sessionId);
+  exportMessagesCache.delete(sessionId);
+  parsedMessagesCache.delete(sessionId);
+  sessionsListCache = null;
+}
+
 export async function deleteOpencodeSession(sessionId: string): Promise<void> {
   await runOpencode(['session', 'delete', sessionId], 20000);
-  messageCountCache.delete(sessionId);
-  sessionsListCache = null;
+  invalidateOpencodeSessionCache(sessionId);
 }

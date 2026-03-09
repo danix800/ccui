@@ -96,7 +96,14 @@ class AppSessionService {
     if (existing?.app_session_id) {
       const nextLastActivity = input.lastActivity ?? existing.last_activity ?? null;
       const nextSummary = input.summary ?? existing.summary ?? null;
-      const nextMessageCount = input.messageCount ?? existing.message_count ?? 0;
+      let nextMessageCount = input.messageCount ?? existing.message_count ?? 0;
+      if (
+        input.provider === 'opencode' &&
+        input.messageCount === 0 &&
+        (existing.message_count ?? 0) > 0
+      ) {
+        nextMessageCount = existing.message_count ?? 0;
+      }
 
       await appSessionRepository.update(existing.app_session_id, {
         provider: input.provider,

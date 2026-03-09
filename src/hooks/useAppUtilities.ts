@@ -158,6 +158,13 @@ export const useVersionCheck = (owner: string, repo: string) => {
   const [releaseInfo, setReleaseInfo] = useState<ReleaseInfo | null>(null);
 
   useEffect(() => {
+    if (import.meta.env.DEV) {
+      setUpdateAvailable(false);
+      setLatestVersion(null);
+      setReleaseInfo(null);
+      return;
+    }
+
     const checkVersion = async () => {
       try {
         const response = await fetch(
@@ -182,7 +189,7 @@ export const useVersionCheck = (owner: string, repo: string) => {
           setReleaseInfo(null);
         }
       } catch (error) {
-        console.error('Version check failed:', error);
+        console.warn('Version check skipped:', error);
         setUpdateAvailable(false);
         setLatestVersion(null);
         setReleaseInfo(null);

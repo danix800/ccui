@@ -617,9 +617,16 @@ export function mountRoutes(app: Application, _PORT: number): void {
             provider: appSession.provider || 'claude',
           });
 
-          const providerMessages = Array.isArray(providerResult.messages)
+          if (typeof providerResult.total === 'number' && providerResult.total >= 0) {
+            void appSessionRepository.update(sessionId!, {
+              message_count: providerResult.total,
+              last_activity: new Date().toISOString(),
+            });
+          }
+
+          const providerMessages: UnknownRecord[] = Array.isArray(providerResult.messages)
             ? providerResult.messages.map((msg) => {
-                const base = isRecord(msg) ? msg : {};
+                const base: UnknownRecord = isRecord(msg) ? msg : {};
                 return { ...base, session_id: sessionId };
               })
             : [];

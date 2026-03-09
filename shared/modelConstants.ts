@@ -85,8 +85,12 @@ export const CODEX_MODELS: ModelConfig = {
  * OpenCode Models
  */
 export const OPENCODE_MODELS: ModelConfig = {
-  OPTIONS: [{ value: '', label: 'CLI Default' }],
-  DEFAULT: '',
+  OPTIONS: [
+    { value: 'openai/gpt-5.3-codex', label: 'GPT-5.3 Codex' },
+    { value: 'openai/gpt-5.3-codex-spark', label: 'GPT-5.3 Codex Spark' },
+    { value: '', label: 'CLI Default' },
+  ],
+  DEFAULT: 'openai/gpt-5.3-codex',
 } as const;
 
 /**

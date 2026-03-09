@@ -7,6 +7,7 @@ interface ToolObject {
   name?: string;
   input?: {
     file_path?: string;
+    filePath?: string;
     todos?: Array<{
       content: string;
       status: 'pending' | 'in_progress' | 'completed';
@@ -48,10 +49,17 @@ export function renderReadTool(
   _selectedProject?: SelectedProject | null,
   _t?: TranslationFunction
 ): JSX.Element {
+  const getReadFilePath = (value: ToolObject['input'] | null): string | null => {
+    if (!value) return null;
+    if (typeof value.file_path === 'string' && value.file_path) return value.file_path;
+    if (typeof value.filePath === 'string' && value.filePath) return value.filePath;
+    return null;
+  };
+
   // Handle both formats: tool.input (parsed object) or tool.toolInput (JSON string)
   let input = null;
 
-  if (tool.input?.file_path) {
+  if (tool.input) {
     // New format: input is already parsed
     input = tool.input;
   } else if (tool.toolInput) {
@@ -63,8 +71,9 @@ export function renderReadTool(
     }
   }
 
-  if (input?.file_path) {
-    const filename = input.file_path.split('/').pop();
+  const filePath = getReadFilePath(input);
+  if (filePath) {
+    const filename = filePath.split('/').pop();
     return (
       <div className="bg-gray-50/50 dark:bg-gray-800/30 border-l-2 border-gray-400 dark:border-gray-500 pl-3 py-2 my-2">
         <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
@@ -83,7 +92,7 @@ export function renderReadTool(
           </svg>
           <span className="font-medium">Read</span>
           <button
-            onClick={() => onFileOpen && onFileOpen(input.file_path)}
+            onClick={() => onFileOpen && onFileOpen(filePath)}
             className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-mono transition-colors"
           >
             {filename}
