@@ -4,8 +4,6 @@ import path from 'path';
 
 import Database from 'better-sqlite3';
 
-import { isRecord } from '@shared/utils/record';
-
 interface OpencodeSessionOptions {
   limit?: number;
   includeMessageCount?: boolean;
@@ -99,7 +97,7 @@ type OpencodeSessionListEntry = {
   updated: number;
 };
 
-let sessionsListCache: { entries: OpencodeSessionListEntry[]; ts: number } | null = null;
+const sessionsListCache = new Map<string, { entries: OpencodeSessionListEntry[]; ts: number }>();
 const exportMessagesCache = new Map<string, { messages: OpencodeExportMessage[]; ts: number }>();
 const parsedMessagesCache = new Map<
   string,
@@ -556,10 +554,15 @@ function parseExportMessages(raw: string): {
   }
 }
 
-function runOpencode(args: string[], timeoutMs = 30000): Promise<string> {
+function runOpencode(
+  args: string[],
+  timeoutMs = 30000,
+  options: { cwd?: string } = {}
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn('opencode', args, {
       env: { ...process.env },
+      cwd: options.cwd,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
 
@@ -603,25 +606,37 @@ export async function getOpencodeSessions(
 
   try {
     const now = Date.now();
-    let indexed = sessionsListCache;
+    const cacheKey = normalizePath(projectPath);
+    let indexed = sessionsListCache.get(cacheKey) ?? null;
     if (!indexed || now - indexed.ts >= SESSIONS_CACHE_TTL) {
-      const output = await runOpencode(['session', 'list', '--format', 'json']);
-      const parsed = JSON.parse(extractJsonPayload(output)) as unknown;
-      if (!Array.isArray(parsed)) return [];
+      const normalizedProjectPath = normalizePath(projectPath);
+      const projectPrefix = `${normalizedProjectPath}${path.sep}%`;
+      const rows = runOpencodeLocalDbQuery<{
+        id?: string;
+        directory?: string;
+        title?: string;
+        timeUpdated?: number;
+      }>(
+        `select id as id, directory as directory, title as title, time_updated as timeUpdated
+         from session
+         where time_archived is null
+           and (directory = ? or directory like ? or ? like directory || '/%')
+         order by time_updated desc`,
+        [normalizedProjectPath, projectPrefix, normalizedProjectPath]
+      );
 
-      const entries = parsed
-        .filter((entry): entry is Record<string, unknown> => isRecord(entry))
-        .map((entry) => {
-          const id = typeof entry.id === 'string' ? entry.id : '';
-          const directory = typeof entry.directory === 'string' ? entry.directory : '';
-          const title = typeof entry.title === 'string' ? entry.title : 'OpenCode Session';
-          const updated = typeof entry.updated === 'number' ? entry.updated : Date.now();
+      const entries = rows
+        .map((row) => {
+          const id = typeof row.id === 'string' ? row.id : '';
+          const directory = typeof row.directory === 'string' ? row.directory : '';
+          const title = typeof row.title === 'string' ? row.title : 'OpenCode Session';
+          const updated = typeof row.timeUpdated === 'number' ? row.timeUpdated : Date.now();
           return { id, directory, title, updated };
         })
         .filter((entry) => Boolean(entry.id && entry.directory));
 
       indexed = { entries, ts: now };
-      sessionsListCache = indexed;
+      sessionsListCache.set(cacheKey, indexed);
     }
 
     const sessions = indexed.entries
@@ -747,7 +762,7 @@ export function invalidateOpencodeSessionCache(sessionId: string): void {
   messageCountCache.delete(sessionId);
   exportMessagesCache.delete(sessionId);
   parsedMessagesCache.delete(sessionId);
-  sessionsListCache = null;
+  sessionsListCache.clear();
 }
 
 export async function deleteOpencodeSession(sessionId: string): Promise<void> {
