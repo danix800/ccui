@@ -57,6 +57,8 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
 }) => {
   const { t } = useTranslation('chat');
   const { tasksEnabled, isTaskMasterInstalled } = useTasksSettings();
+  const providerCardClass =
+    'group relative w-72 sm:w-64 h-32 bg-white dark:bg-gray-800 rounded-xl border-2 ring-2 ring-transparent transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl';
 
   return (
     <div className="flex items-center justify-center h-full">
@@ -77,9 +79,9 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
                 // Focus input after selection
                 setTimeout(() => textareaRef.current?.focus(), 100);
               }}
-              className={`group relative w-full max-w-xs h-32 bg-white dark:bg-gray-800 rounded-xl border-2 transition-all duration-200 hover:scale-105 hover:shadow-xl ${
+              className={`${providerCardClass} ${
                 provider === 'claude'
-                  ? 'border-blue-500 shadow-lg ring-2 ring-blue-500/20'
+                  ? 'border-blue-500 shadow-lg ring-blue-500/20'
                   : 'border-gray-200 dark:border-gray-700 hover:border-blue-400'
               }`}
             >
@@ -120,9 +122,9 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
                 // Focus input after selection
                 setTimeout(() => textareaRef.current?.focus(), 100);
               }}
-              className={`group relative w-full max-w-xs h-32 bg-white dark:bg-gray-800 rounded-xl border-2 transition-all duration-200 hover:scale-105 hover:shadow-xl ${
+              className={`${providerCardClass} ${
                 provider === 'cursor'
-                  ? 'border-purple-500 shadow-lg ring-2 ring-purple-500/20'
+                  ? 'border-purple-500 shadow-lg ring-purple-500/20'
                   : 'border-gray-200 dark:border-gray-700 hover:border-purple-400'
               }`}
             >
@@ -163,9 +165,9 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
                 // Focus input after selection
                 setTimeout(() => textareaRef.current?.focus(), 100);
               }}
-              className={`group relative w-full max-w-xs h-32 bg-white dark:bg-gray-800 rounded-xl border-2 transition-all duration-200 hover:scale-105 hover:shadow-xl ${
+              className={`${providerCardClass} ${
                 provider === 'codex'
-                  ? 'border-gray-800 dark:border-gray-300 shadow-lg ring-2 ring-gray-800/20 dark:ring-gray-300/20'
+                  ? 'border-gray-800 dark:border-gray-300 shadow-lg ring-gray-800/20 dark:ring-gray-300/20'
                   : 'border-gray-200 dark:border-gray-700 hover:border-gray-500 dark:hover:border-gray-400'
               }`}
             >
@@ -205,9 +207,9 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
                 setProvider('opencode');
                 setTimeout(() => textareaRef.current?.focus(), 100);
               }}
-              className={`group relative w-full max-w-xs h-32 bg-white dark:bg-gray-800 rounded-xl border-2 transition-all duration-200 hover:scale-105 hover:shadow-xl ${
+              className={`${providerCardClass} ${
                 provider === 'opencode'
-                  ? 'border-emerald-500 shadow-lg ring-2 ring-emerald-500/20'
+                  ? 'border-emerald-500 shadow-lg ring-emerald-500/20'
                   : 'border-gray-200 dark:border-gray-700 hover:border-emerald-400'
               }`}
             >
