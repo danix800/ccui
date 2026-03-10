@@ -73,7 +73,7 @@ interface ActiveSessionInfo {
   projectPath: string;
   sessionId: string;
   status: string;
-  lastActivity: Date | string;
+  lastActivity: number;
   exitCode?: number | null;
   lastUserInput?: string | null;
   source?: string;
@@ -236,6 +236,19 @@ function toIsoStringOrUndefined(value: unknown): string | undefined {
   return undefined;
 }
 
+function toTimestampMsOrNow(value: unknown): number {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (value instanceof Date) {
+    const ms = value.getTime();
+    if (Number.isFinite(ms)) return ms;
+  }
+  if (typeof value === 'string') {
+    const ms = Date.parse(value);
+    if (Number.isFinite(ms)) return ms;
+  }
+  return Date.now();
+}
+
 function toSessionMessageDto(raw: unknown): {
   id?: string;
   timestamp?: string;
@@ -359,7 +372,7 @@ function getActiveSessions(): ActiveSessionInfo[] {
     const projectPath = typeof sessionInfo.projectPath === 'string' ? sessionInfo.projectPath : '';
     const sessionId = typeof sessionInfo.sessionId === 'string' ? sessionInfo.sessionId : '';
     const exitCode = typeof sessionInfo.exitCode === 'number' ? sessionInfo.exitCode : null;
-    const lastActivity = new Date(sessionInfo.lastActivity);
+    const lastActivity = toTimestampMsOrNow(sessionInfo.lastActivity);
     sessions.push({
       key,
       projectPath,
@@ -476,7 +489,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
       projectPath: session.projectPath ?? '',
       sessionId: session.sessionId,
       status: session.status,
-      lastActivity: toIsoStringOrUndefined(session.startTime) ?? new Date().toISOString(),
+      lastActivity: toTimestampMsOrNow(session.startTime),
       lastUserInput: session.lastUserInput || null,
       source: 'sdk',
     }));
