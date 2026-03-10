@@ -205,8 +205,146 @@ class SessionService {
   ): Promise<SessionListResultDto> {
     const { limit = 20, offset = 0, provider = 'all' } = options;
 
+    const toIsoString = (value: unknown): string | null => {
+      if (!value) return null;
+      if (value instanceof Date) {
+        const ms = value.getTime();
+        return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+      }
+      if (typeof value === 'string') {
+        const d = new Date(value);
+        return Number.isFinite(d.getTime()) ? d.toISOString() : null;
+      }
+      if (typeof value === 'number') {
+        return Number.isFinite(value) ? new Date(value).toISOString() : null;
+      }
+      return null;
+    };
+
+    if (provider === 'all') {
+      const projectPath = await extractProjectDirectory(projectName);
+      const [claudeResult, cursorSessions, codexSessions, opencodeSessions] = await Promise.all([
+        getClaudeSessions(projectName, 100000, 0),
+        getCursorSessions(projectPath),
+        getCodexSessions(projectPath, { limit: 0 }),
+        getOpencodeSessions(projectPath, { limit: 0, includeMessageCount: false }),
+      ]);
+
+      const [claudeItems, cursorItems, codexItems, opencodeItems] = await Promise.all([
+        Promise.all(
+          claudeResult.sessions.map(async (s: ClaudeProviderSessionMeta) => {
+            const appSession = await appSessionService.ensureAppSessionForProviderSession({
+              providerSessionId: s.id,
+              projectPath,
+              provider: 'claude',
+              summary: s.summary ?? null,
+              messageCount: s.messageCount ?? 0,
+              lastActivity: toIsoString(s.lastActivity),
+            });
+
+            return toSessionListItem({
+              appSession,
+              providerSession: {
+                provider: 'claude' as SessionProvider,
+                summary: s.summary ?? null,
+                lastActivity: s.lastActivity ?? null,
+                messageCount: s.messageCount ?? 0,
+              },
+              projectName,
+            });
+          })
+        ),
+        Promise.all(
+          cursorSessions.map(async (s) => {
+            const appSession = await appSessionService.ensureAppSessionForProviderSession({
+              providerSessionId: s.id,
+              projectPath,
+              provider: 'cursor',
+              title: s.name ?? null,
+              summary: s.name ?? null,
+              messageCount: s.messageCount ?? 0,
+              lastActivity: toIsoString(s.lastActivity),
+            });
+
+            return toSessionListItem({
+              appSession,
+              providerSession: {
+                provider: 'cursor' as SessionProvider,
+                summary: s.name ?? null,
+                lastActivity: s.lastActivity ?? null,
+                messageCount: s.messageCount ?? 0,
+              },
+              projectName,
+            });
+          })
+        ),
+        Promise.all(
+          codexSessions.map(async (s) => {
+            const appSession = await appSessionService.ensureAppSessionForProviderSession({
+              providerSessionId: s.id,
+              projectPath,
+              provider: 'codex',
+              summary: s.summary ?? null,
+              messageCount: s.messageCount ?? 0,
+              lastActivity: toIsoString(s.lastActivity),
+            });
+
+            return toSessionListItem({
+              appSession,
+              providerSession: {
+                provider: 'codex' as SessionProvider,
+                summary: s.summary ?? null,
+                lastActivity: s.lastActivity ?? null,
+                messageCount: s.messageCount ?? 0,
+              },
+              projectName,
+            });
+          })
+        ),
+        Promise.all(
+          opencodeSessions.map(async (s) => {
+            const discoveredCount = s.messageCount ?? 0;
+            const appSession = await appSessionService.ensureAppSessionForProviderSession({
+              providerSessionId: s.id,
+              projectPath,
+              provider: 'opencode',
+              summary: s.summary ?? null,
+              messageCount: discoveredCount,
+              lastActivity: toIsoString(s.lastActivity),
+            });
+            const messageCount = Math.max(discoveredCount, appSession.message_count ?? 0);
+
+            return toSessionListItem({
+              appSession,
+              providerSession: {
+                provider: 'opencode' as SessionProvider,
+                summary: s.summary ?? null,
+                lastActivity: s.lastActivity ?? null,
+                messageCount,
+              },
+              projectName,
+            });
+          })
+        ),
+      ]);
+
+      const allSessions = [...claudeItems, ...cursorItems, ...codexItems, ...opencodeItems].sort(
+        (a, b) => new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime()
+      );
+
+      const total = allSessions.length;
+      const paginated = allSessions.slice(offset, offset + limit);
+      return {
+        sessions: paginated,
+        hasMore: offset + limit < total,
+        total,
+        offset,
+        limit,
+      };
+    }
+
     // Get sessions from the appropriate source
-    if (provider === 'all' || provider === 'claude') {
+    if (provider === 'claude') {
       const claudeResult = await getClaudeSessions(projectName, limit, offset);
 
       const projectPath = await extractProjectDirectory(projectName);
