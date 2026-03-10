@@ -143,6 +143,28 @@ function handleChatMessage(
 ): void {
   const { setChatMessages, setStreamingMessage, setIsLoading, setCanAbortSession } = deps;
 
+  const isDuplicateRecentMessage = (
+    messages: Array<{
+      type: string;
+      content: string;
+      timestamp: Date;
+      isStreaming?: boolean;
+      isToolUse?: boolean;
+    }>,
+    role: 'user' | 'assistant',
+    content: string,
+    eventTime: number
+  ): boolean => {
+    const targetType = role === 'assistant' ? 'assistant' : 'user';
+    const recent = messages.slice(-20);
+    return recent.some((msg) => {
+      if (msg.type !== targetType) return false;
+      if (msg.isStreaming || msg.isToolUse) return false;
+      if (msg.content !== content) return false;
+      return Math.abs(msg.timestamp.getTime() - eventTime) < 5000;
+    });
+  };
+
   // Add complete message to chat
   setChatMessages((prev) => {
     const updated = [...prev];
@@ -157,14 +179,16 @@ function handleChatMessage(
 
     // De-dupe broadcast user messages (multi-panel sync can echo to sender)
     if (event.role === 'user') {
-      const lastMessage = updated[updated.length - 1];
       const eventTime = typeof event.timestamp === 'number' ? event.timestamp : Date.now();
-      if (
-        lastMessage &&
-        lastMessage.type === 'user' &&
-        lastMessage.content === event.content &&
-        Math.abs(lastMessage.timestamp.getTime() - eventTime) < 5000
-      ) {
+      if (isDuplicateRecentMessage(updated, 'user', event.content, eventTime)) {
+        return updated;
+      }
+    }
+
+    // De-dupe broadcast assistant messages (multiple WS clients can echo back)
+    if (event.role === 'assistant') {
+      const eventTime = typeof event.timestamp === 'number' ? event.timestamp : Date.now();
+      if (isDuplicateRecentMessage(updated, 'assistant', event.content, eventTime)) {
         return updated;
       }
     }

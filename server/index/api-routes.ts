@@ -213,9 +213,35 @@ function mergeAppAndProviderMessages(
   });
 
   const combined = [...providerMessages, ...dedupedAppMessages];
-  return combined.sort((a, b) => {
+  const sorted = combined.sort((a, b) => {
     return getMessageTimestampMs(a) - getMessageTimestampMs(b);
   });
+
+  // Final defensive pass: remove near-identical duplicate messages.
+  // This guards against occasional replay/echo races where the same
+  // user+assistant pair can be appended twice around refresh/reconnect.
+  const result: unknown[] = [];
+  const recent: Array<{ role: string; content: string; ts: number }> = [];
+
+  for (const msg of sorted) {
+    const entry = normalizeMessageForDedup(msg);
+    if (!entry) {
+      result.push(msg);
+      continue;
+    }
+
+    const isDuplicate = recent.some(
+      (r) =>
+        r.role === entry.role && r.content === entry.content && Math.abs(r.ts - entry.ts) < 5000
+    );
+    if (isDuplicate) continue;
+
+    result.push(msg);
+    recent.push(entry);
+    if (recent.length > 20) recent.shift();
+  }
+
+  return result;
 }
 
 interface SessionMessagesResponse {
