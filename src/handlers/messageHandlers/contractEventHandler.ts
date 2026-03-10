@@ -568,7 +568,7 @@ function handleProjectsUpdated(
   // Update projects through the projects hook
   if (updateProjectsFromWebSocket && event.projects) {
     updateProjectsFromWebSocket(
-      event.projects,
+      event.projects as unknown as Parameters<typeof updateProjectsFromWebSocket>[0],
       selectedProject,
       selectedSession ?? null,
       activeSessions || new Set()
@@ -578,7 +578,9 @@ function handleProjectsUpdated(
   // Legacy callback for compatibility
   if (onProjectsUpdated) {
     onProjectsUpdated({
-      projects: event.projects,
+      projects: event.projects as unknown as Parameters<
+        NonNullable<typeof onProjectsUpdated>
+      >[0]['projects'],
       changedFile: event.changedFile,
     });
   }

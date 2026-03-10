@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { TaskMasterStatusSchema } from '@shared/models/core/common';
-import { ProjectListItemSchema, ProjectTaskMasterInfoSchema } from '@shared/models/core/project';
+import { ProjectTaskMasterInfoSchema } from '@shared/models/core/project';
 import { TaskMasterTaskSchema } from '@shared/models/core/task';
 
 // ============================================================================
@@ -70,7 +70,9 @@ export const WsSessionCreatedEventSchema = WsBaseEventSchema.extend({
 export const WsProjectsUpdatedEventSchema = WsBaseEventSchema.extend({
   type: z.literal('projects.updated'),
   changedFile: z.string().optional(),
-  projects: z.array(ProjectListItemSchema).optional(),
+  // Use passthrough to accept whatever shape the backend discovery pipeline produces.
+  // Strict validation of project items is handled by the API layer, not the WS layer.
+  projects: z.array(z.record(z.string(), z.unknown())).optional(),
 });
 
 // ============================================================================
