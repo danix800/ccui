@@ -62,7 +62,7 @@ type ToolPartPayload = {
 };
 
 export interface OpencodeMessage {
-  type: 'user' | 'assistant' | 'tool_use' | 'tool_result';
+  type: 'user' | 'assistant' | 'thinking' | 'tool_use' | 'tool_result';
   timestamp?: string;
   message?: {
     role: string;
@@ -326,9 +326,21 @@ async function getOpencodeSessionMessagesFromDb(sessionId: string): Promise<Open
       };
 
       for (const part of parts) {
-        if (part.type === 'text' || part.type === 'reasoning') {
+        if (part.type === 'text') {
           const text = part.text ?? '';
           if (text) pendingTextParts.push(text);
+          continue;
+        }
+
+        if (part.type === 'reasoning') {
+          const reasoning = (part.text ?? '').trim();
+          if (reasoning) {
+            parsedMessages.push({
+              type: 'thinking',
+              timestamp,
+              message: { role: 'assistant', content: reasoning },
+            });
+          }
           continue;
         }
 
@@ -370,7 +382,7 @@ async function getOpencodeSessionMessagesFromDb(sessionId: string): Promise<Open
 
     if (role === 'user') {
       const textContent = parts
-        .filter((part) => part.type === 'text' || part.type === 'reasoning')
+        .filter((part) => part.type === 'text')
         .map((part) => part.text ?? '')
         .filter(Boolean)
         .join('\n')
@@ -702,28 +714,63 @@ export async function getOpencodeSessionMessages(
     if (messages.length === 0) {
       // Fallback for unexpected DB schema/runtime failures.
       const rawMessages = await getExportMessages(sessionId);
-      messages = rawMessages
-        .map((rawMessage) => {
-          const role = rawMessage.info?.role;
-          const ts = rawMessage.info?.time?.created;
-          const timestamp = typeof ts === 'number' ? new Date(ts).toISOString() : undefined;
-          const parts = Array.isArray(rawMessage.parts) ? rawMessage.parts : [];
+      messages = rawMessages.flatMap((rawMessage) => {
+        const role = rawMessage.info?.role;
+        const ts = rawMessage.info?.time?.created;
+        const timestamp = typeof ts === 'number' ? new Date(ts).toISOString() : undefined;
+        const parts = Array.isArray(rawMessage.parts) ? rawMessage.parts : [];
+
+        if (role === 'user') {
           const text = parts
-            .filter((part) => part?.type === 'text' || part?.type === 'reasoning')
+            .filter((part) => part?.type === 'text')
             .map((part) => (typeof part?.text === 'string' ? part.text : ''))
             .filter(Boolean)
             .join('\n')
             .trim();
-          if ((role === 'assistant' || role === 'user') && text) {
-            return {
-              type: role,
+          if (!text) return [];
+          return [
+            {
+              type: 'user',
               timestamp,
-              message: { role, content: text },
-            } as OpencodeMessage;
+              message: { role: 'user', content: text },
+            } as OpencodeMessage,
+          ];
+        }
+
+        if (role === 'assistant') {
+          const thinking = parts
+            .filter((part) => part?.type === 'reasoning')
+            .map((part) => (typeof part?.text === 'string' ? part.text : ''))
+            .filter(Boolean)
+            .join('\n')
+            .trim();
+          const text = parts
+            .filter((part) => part?.type === 'text')
+            .map((part) => (typeof part?.text === 'string' ? part.text : ''))
+            .filter(Boolean)
+            .join('\n')
+            .trim();
+
+          const out: OpencodeMessage[] = [];
+          if (thinking) {
+            out.push({
+              type: 'thinking',
+              timestamp,
+              message: { role: 'assistant', content: thinking },
+            });
           }
-          return null;
-        })
-        .filter((m): m is OpencodeMessage => m !== null);
+          if (text) {
+            out.push({
+              type: 'assistant',
+              timestamp,
+              message: { role: 'assistant', content: text },
+            });
+          }
+          return out;
+        }
+
+        return [];
+      });
     }
 
     const total = messages.length;

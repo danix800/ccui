@@ -723,10 +723,53 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   // Show messages with pagination support
   const visibleMessages = useMemo(() => {
     const usedPagination = totalMessages > MESSAGES_PER_PAGE;
-    if (hasMoreMessages || usedPagination || chatMessages.length <= visibleMessageCount) {
-      return chatMessages;
+    const source =
+      hasMoreMessages || usedPagination || chatMessages.length <= visibleMessageCount
+        ? chatMessages
+        : chatMessages.slice(-visibleMessageCount);
+
+    // Defensive dedupe at render layer for occasional replay races after refresh.
+    // Keep first occurrence and drop near-identical duplicates.
+    const deduped: typeof source = [];
+    const recent = new Set<string>();
+
+    for (const msg of source) {
+      const ts = msg.timestamp instanceof Date ? msg.timestamp.getTime() : Date.now();
+      const content = typeof msg.content === 'string' ? msg.content : '';
+      const key = [
+        msg.type,
+        msg.isThinking ? 'thinking' : 'normal',
+        msg.isToolUse ? `tool:${msg.toolId ?? ''}` : '',
+        content,
+        Math.floor(ts / 5000),
+      ].join('|');
+
+      if (recent.has(key)) {
+        continue;
+      }
+
+      deduped.push(msg);
+      recent.add(key);
+      if (recent.size > 200) {
+        // Keep memory bounded in long chats.
+        recent.clear();
+        for (const kept of deduped.slice(-50)) {
+          const keptTs = kept.timestamp instanceof Date ? kept.timestamp.getTime() : Date.now();
+          const keptContent = typeof kept.content === 'string' ? kept.content : '';
+          recent.add(
+            [
+              kept.type,
+              kept.isThinking ? 'thinking' : 'normal',
+              kept.isToolUse ? `tool:${kept.toolId ?? ''}` : '',
+              keptContent,
+              Math.floor(keptTs / 5000),
+            ].join('|')
+          );
+        }
+      }
     }
-    return chatMessages.slice(-visibleMessageCount);
+
+    return deduped;
   }, [chatMessages, visibleMessageCount, hasMoreMessages, totalMessages]);
 
   // Load earlier messages by increasing the visible message count

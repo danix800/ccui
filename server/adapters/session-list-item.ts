@@ -48,11 +48,15 @@ export function toSessionListItem(input: {
     toIsoString(appSession.created_at) ??
     new Date(0).toISOString();
 
+  const appSummary = appSession.summary ?? appSession.title ?? null;
+  const providerSummary = providerSession?.summary ?? null;
+
   const summary =
-    providerSession?.summary ??
-    appSession.summary ??
-    appSession.title ??
-    (provider === 'cursor' ? 'Untitled Session' : 'New Session');
+    provider === 'opencode'
+      ? (appSummary ?? providerSummary ?? 'New Session')
+      : (providerSummary ??
+        appSummary ??
+        (provider === 'cursor' ? 'Untitled Session' : 'New Session'));
 
   const messageCount = providerSession?.messageCount ?? appSession.message_count ?? 0;
 

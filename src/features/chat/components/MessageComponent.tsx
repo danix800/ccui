@@ -739,12 +739,8 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
       return <InteractivePrompt message={interactivePromptMessage} />;
     }
 
-    if (message?.isThinking && showThinking) {
-      const thinkingMessage: React.ComponentProps<typeof ThinkingMessage>['message'] = {
-        role: 'assistant',
-        content: String(message.content ?? ''),
-      };
-      return <ThinkingMessage message={thinkingMessage} provider={provider} />;
+    if (message?.isThinking && !showThinking) {
+      return null;
     }
 
     if (message?.isSearch) {
@@ -767,6 +763,8 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
     const isAssistant = message?.type === 'assistant' || message?.role === 'assistant';
     const isError = message?.isError === true;
     const isToolUse = message?.isToolUse === true;
+    const isThinking = message?.isThinking === true;
+    const isConsecutiveThinking = Boolean(prevMessage?.isThinking && isThinking);
     // Use message.type for CSS class to match baseline - tool results should still use 'assistant' class
     const messageType = isError ? 'error' : message?.type;
 
@@ -774,7 +772,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
       <div
         ref={messageRef}
         data-role={message?.type}
-        className={`chat-message ${messageType} ${isGrouped ? 'grouped' : ''} px-3 sm:px-0`}
+        className={`chat-message ${messageType} ${isGrouped ? 'grouped' : ''} px-3 sm:px-0 ${isConsecutiveThinking ? '-mt-2 sm:-mt-3' : ''}`}
       >
         <div className="w-full group">
           {!isGrouped && (
@@ -831,14 +829,23 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
             {!isError &&
               !isToolUse &&
               Boolean(message?.content) &&
-              (renderMessageContent() as React.ReactNode)}
+              (message?.isThinking ? (
+                <ThinkingMessage
+                  message={{ role: 'assistant', content: String(message.content ?? '') }}
+                  provider={provider}
+                />
+              ) : (
+                (renderMessageContent() as React.ReactNode)
+              ))}
 
             {/* Timestamp and copy button - aligned right, copy button shows on hover */}
-            <MessageTimestamp
-              message={message as React.ComponentProps<typeof MessageTimestamp>['message']}
-              isGrouped={isGrouped}
-              CopyButton={CopyButton}
-            />
+            {!isThinking && (
+              <MessageTimestamp
+                message={message as React.ComponentProps<typeof MessageTimestamp>['message']}
+                isGrouped={isGrouped}
+                CopyButton={CopyButton}
+              />
+            )}
           </div>
         </div>
       </div>

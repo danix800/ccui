@@ -23,6 +23,26 @@ const ThinkingMessage: React.FC<ThinkingMessageProps> = ({
   message,
   provider: _provider,
 }: ThinkingMessageProps) => {
+  const normalizePreview = (line: string): string => {
+    return line
+      .replace(/^[-*+]>?\s*/, '')
+      .replace(/^#{1,6}\s*/, '')
+      .replace(/\*\*(.*?)\*\*/g, '$1')
+      .replace(/__(.*?)__/g, '$1')
+      .replace(/\*([^*]+)\*/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/[*_]+/g, '')
+      .replace(/^\*+|\*+$/g, '')
+      .trim();
+  };
+
+  const content = String(message?.content || '');
+  const firstLine = content
+    .split('\n')
+    .map((line) => line.trim())
+    .find((line) => line.length > 0);
+  const preview = firstLine ? normalizePreview(firstLine).slice(0, 120) : '...';
+
   return (
     <div className="text-sm text-gray-700 dark:text-gray-300">
       <details className="group">
@@ -35,7 +55,7 @@ const ThinkingMessage: React.FC<ThinkingMessageProps> = ({
           >
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
           </svg>
-          <span>💭 Thinking...</span>
+          <span className="italic">Thinking: {preview}</span>
         </summary>
         <div className="mt-2 pl-4 border-l-2 border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 text-sm">
           <div className="prose prose-sm max-w-none dark:prose-invert prose-gray">
@@ -44,7 +64,7 @@ const ThinkingMessage: React.FC<ThinkingMessageProps> = ({
               rehypePlugins={[rehypeKatex]}
               components={markdownComponents as Components}
             >
-              {String(message?.content || '')}
+              {content}
             </ReactMarkdown>
           </div>
         </div>

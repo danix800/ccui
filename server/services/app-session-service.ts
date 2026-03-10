@@ -95,7 +95,15 @@ class AppSessionService {
     const existing = await appSessionRepository.findByProviderSessionId(input.providerSessionId);
     if (existing?.app_session_id) {
       const nextLastActivity = input.lastActivity ?? existing.last_activity ?? null;
-      const nextSummary = input.summary ?? existing.summary ?? null;
+      const isGeneratedOpencodeSummary =
+        input.provider === 'opencode' &&
+        typeof input.summary === 'string' &&
+        /^New session -\s*\d{4}-\d{2}-\d{2}T/.test(input.summary);
+
+      const nextSummary =
+        isGeneratedOpencodeSummary && existing.summary
+          ? existing.summary
+          : (input.summary ?? existing.summary ?? null);
       let nextMessageCount = input.messageCount ?? existing.message_count ?? 0;
       if (
         input.provider === 'opencode' &&
