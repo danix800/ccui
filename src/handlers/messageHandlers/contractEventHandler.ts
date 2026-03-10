@@ -526,6 +526,7 @@ function handleProjectsUpdated(
     onProjectsUpdated,
     updateProjectsFromWebSocket,
     setExternalMessageUpdate,
+    isLoading,
     selectedSession,
     selectedProject,
     activeSessions,
@@ -541,12 +542,22 @@ function handleProjectsUpdated(
       const filename = changedFileParts[changedFileParts.length - 1];
       const changedSessionId = filename.replace('.jsonl', '');
 
-      // Check if this is the currently-selected session
-      const sessionId = selectedSession?.id;
-      if (changedSessionId === sessionId) {
-        const isSessionActive = activeSessions?.has(sessionId) ?? false;
+      // Check if this is the currently-selected session.
+      // changedSessionId comes from Claude JSONL filename (provider session id),
+      // while the UI session id can be app_session_id.
+      const currentAppSessionId = selectedSession?.id;
+      const candidateIds = [
+        selectedSession?.id,
+        selectedSession?.session_id,
+        selectedSession?.provider_session_id,
+      ].filter((id): id is string => typeof id === 'string' && id.length > 0);
 
-        if (!isSessionActive && setExternalMessageUpdate) {
+      if (candidateIds.includes(changedSessionId)) {
+        const isSessionActive =
+          (typeof currentAppSessionId === 'string' && activeSessions?.has(currentAppSessionId)) ??
+          false;
+
+        if ((!isSessionActive || !isLoading) && setExternalMessageUpdate) {
           // Session is not active - safe to reload messages
           setExternalMessageUpdate((prev) => prev + 1);
         }

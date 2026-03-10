@@ -28,14 +28,15 @@ export const useAppWebSocket = (
 ): { loadingProgress: null } => {
   const { messages } = useWebSocketContext();
 
-  const processedCountRef = useRef<number>(0);
+  const lastProcessedMarkerRef = useRef<number>(0);
 
   useEffect(() => {
-    const startIndex = processedCountRef.current;
-    const newMessages = messages.slice(startIndex);
+    const lastSeenMarker = lastProcessedMarkerRef.current;
+    const newMessages = messages.filter((message) => message._receivedAt > lastSeenMarker);
     if (newMessages.length === 0) return;
 
-    processedCountRef.current = messages.length;
+    lastProcessedMarkerRef.current =
+      newMessages[newMessages.length - 1]?._receivedAt ?? lastSeenMarker;
 
     const handler = createMessageHandler({
       // No-op setters for chat-specific UI (this hook is global)

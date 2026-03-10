@@ -19,6 +19,7 @@ export interface UseWebSocketReturn {
 
 // Global WebSocket connection instance
 let globalWebSocketConnection: ExtendedWebSocket | null = null;
+let wsEventSequence = 0;
 
 type WebSocketDebugEntry =
   | {
@@ -262,7 +263,11 @@ export function useWebSocket(): UseWebSocketReturn {
             return;
           }
 
-          const data: InboundWsEventWithMeta = { ...contractResult.data, _receivedAt: Date.now() };
+          wsEventSequence += 1;
+          const data: InboundWsEventWithMeta = {
+            ...contractResult.data,
+            _receivedAt: wsEventSequence,
+          };
           setMessages((prev) => cullMessages([...prev, data]));
         } catch (error) {
           recordWsDebugEntry({

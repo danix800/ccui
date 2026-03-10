@@ -138,21 +138,18 @@ export function useMessageProcessor<
 
   // Main message processing effect
   useEffect(() => {
-    if (processedMessagesCountRef.current > messages.length) {
-      processedMessagesCountRef.current = messages.length;
-    }
-
-    // Handle WebSocket messages - process all new messages since last update
-    // This fixes the issue where batched React state updates would cause messages to be skipped
-    const startIndex = processedMessagesCountRef.current;
-    const newMessages = messages.slice(startIndex);
+    // Track by monotonic `_receivedAt` marker instead of array length.
+    // Message arrays are capped; once capped, length may stop increasing.
+    const lastSeenMarker = processedMessagesCountRef.current;
+    const newMessages = messages.filter((message) => message._receivedAt > lastSeenMarker);
 
     if (newMessages.length === 0) {
       return;
     }
 
-    // Update the processed count
-    processedMessagesCountRef.current = messages.length;
+    // Update marker to latest processed event.
+    processedMessagesCountRef.current =
+      newMessages[newMessages.length - 1]?._receivedAt ?? lastSeenMarker;
 
     const handleBackgroundLifecycle = (sessionId: string) => {
       if (!sessionId) return;

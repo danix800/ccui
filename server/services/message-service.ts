@@ -23,6 +23,10 @@ function toServiceMessage(value: unknown): ServiceMessage {
   return { content: String(value) };
 }
 
+function encodeClaudeProjectNameFromPath(projectPath: string): string {
+  return projectPath.replace(/[\\/.\s~_]/g, '-');
+}
+
 interface MessageOptions {
   projectName: string;
   projectPath?: string;
@@ -151,7 +155,18 @@ class MessageService {
     let result: unknown;
 
     if (provider === 'claude') {
-      result = await getClaudeMessages(projectName, sessionId, limit, offset);
+      const normalizedProjectPath =
+        typeof projectPath === 'string'
+          ? projectPath
+              .replace(/^\\\\\?\\/, '')
+              .replace(/\\/g, '/')
+              .replace(/\/+$/, '')
+          : null;
+      const claudeProjectName = normalizedProjectPath
+        ? encodeClaudeProjectNameFromPath(normalizedProjectPath)
+        : projectName;
+
+      result = await getClaudeMessages(claudeProjectName, sessionId, limit, offset);
     } else if (provider === 'codex') {
       // getCodexSessionMessages takes (sessionId, limit, offset)
       result = await getCodexSessionMessages(sessionId, limit, offset);
