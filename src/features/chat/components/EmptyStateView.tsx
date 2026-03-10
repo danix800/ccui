@@ -69,7 +69,7 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
             {t('providerSelection.description')}
           </p>
 
-          <div className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 justify-items-center mb-8">
             {/* Claude Button */}
             <button
               onClick={() => {
@@ -77,7 +77,7 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
                 // Focus input after selection
                 setTimeout(() => textareaRef.current?.focus(), 100);
               }}
-              className={`group relative w-64 h-32 bg-white dark:bg-gray-800 rounded-xl border-2 transition-all duration-200 hover:scale-105 hover:shadow-xl ${
+              className={`group relative w-full max-w-xs h-32 bg-white dark:bg-gray-800 rounded-xl border-2 transition-all duration-200 hover:scale-105 hover:shadow-xl ${
                 provider === 'claude'
                   ? 'border-blue-500 shadow-lg ring-2 ring-blue-500/20'
                   : 'border-gray-200 dark:border-gray-700 hover:border-blue-400'
@@ -120,7 +120,7 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
                 // Focus input after selection
                 setTimeout(() => textareaRef.current?.focus(), 100);
               }}
-              className={`group relative w-64 h-32 bg-white dark:bg-gray-800 rounded-xl border-2 transition-all duration-200 hover:scale-105 hover:shadow-xl ${
+              className={`group relative w-full max-w-xs h-32 bg-white dark:bg-gray-800 rounded-xl border-2 transition-all duration-200 hover:scale-105 hover:shadow-xl ${
                 provider === 'cursor'
                   ? 'border-purple-500 shadow-lg ring-2 ring-purple-500/20'
                   : 'border-gray-200 dark:border-gray-700 hover:border-purple-400'
@@ -163,7 +163,7 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
                 // Focus input after selection
                 setTimeout(() => textareaRef.current?.focus(), 100);
               }}
-              className={`group relative w-64 h-32 bg-white dark:bg-gray-800 rounded-xl border-2 transition-all duration-200 hover:scale-105 hover:shadow-xl ${
+              className={`group relative w-full max-w-xs h-32 bg-white dark:bg-gray-800 rounded-xl border-2 transition-all duration-200 hover:scale-105 hover:shadow-xl ${
                 provider === 'codex'
                   ? 'border-gray-800 dark:border-gray-300 shadow-lg ring-2 ring-gray-800/20 dark:ring-gray-300/20'
                   : 'border-gray-200 dark:border-gray-700 hover:border-gray-500 dark:hover:border-gray-400'
@@ -205,7 +205,7 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
                 setProvider('opencode');
                 setTimeout(() => textareaRef.current?.focus(), 100);
               }}
-              className={`group relative w-64 h-32 bg-white dark:bg-gray-800 rounded-xl border-2 transition-all duration-200 hover:scale-105 hover:shadow-xl ${
+              className={`group relative w-full max-w-xs h-32 bg-white dark:bg-gray-800 rounded-xl border-2 transition-all duration-200 hover:scale-105 hover:shadow-xl ${
                 provider === 'opencode'
                   ? 'border-emerald-500 shadow-lg ring-2 ring-emerald-500/20'
                   : 'border-gray-200 dark:border-gray-700 hover:border-emerald-400'
