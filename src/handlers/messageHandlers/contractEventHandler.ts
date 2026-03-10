@@ -143,11 +143,29 @@ function handleChatMessage(
 ): void {
   const { setChatMessages, setStreamingMessage, setIsLoading, setCanAbortSession } = deps;
 
+  const toEpochMs = (value: unknown): number | null => {
+    if (value instanceof Date) {
+      const ms = value.getTime();
+      return Number.isFinite(ms) ? ms : null;
+    }
+
+    if (typeof value === 'number') {
+      return Number.isFinite(value) ? value : null;
+    }
+
+    if (typeof value === 'string') {
+      const ms = Date.parse(value);
+      return Number.isFinite(ms) ? ms : null;
+    }
+
+    return null;
+  };
+
   const isDuplicateRecentMessage = (
     messages: Array<{
       type: string;
       content: string;
-      timestamp: Date;
+      timestamp: Date | string | number;
       isStreaming?: boolean;
       isToolUse?: boolean;
     }>,
@@ -161,7 +179,9 @@ function handleChatMessage(
       if (msg.type !== targetType) return false;
       if (msg.isStreaming || msg.isToolUse) return false;
       if (msg.content !== content) return false;
-      return Math.abs(msg.timestamp.getTime() - eventTime) < 5000;
+      const msgTime = toEpochMs(msg.timestamp);
+      if (msgTime === null) return false;
+      return Math.abs(msgTime - eventTime) < 5000;
     });
   };
 
@@ -179,7 +199,7 @@ function handleChatMessage(
 
     // De-dupe broadcast user messages (multi-panel sync can echo to sender)
     if (event.role === 'user') {
-      const eventTime = typeof event.timestamp === 'number' ? event.timestamp : Date.now();
+      const eventTime = toEpochMs(event.timestamp) ?? Date.now();
       if (isDuplicateRecentMessage(updated, 'user', event.content, eventTime)) {
         return updated;
       }
@@ -187,7 +207,7 @@ function handleChatMessage(
 
     // De-dupe broadcast assistant messages (multiple WS clients can echo back)
     if (event.role === 'assistant') {
-      const eventTime = typeof event.timestamp === 'number' ? event.timestamp : Date.now();
+      const eventTime = toEpochMs(event.timestamp) ?? Date.now();
       if (isDuplicateRecentMessage(updated, 'assistant', event.content, eventTime)) {
         return updated;
       }
