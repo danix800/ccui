@@ -21,9 +21,9 @@ import {
   setCurrentLoadId,
   generateLoadId,
 } from '@server/index/shared-state';
-import { getProjects, clearProjectsCaches } from '@server/projects';
+import { clearProjectsCaches } from '@server/projects';
+import projectService from '@server/services/project-service';
 
-import type { DiscoveredProject } from '@server/projects/index';
 import type { FSWatcher } from 'chokidar';
 
 interface ProgressInfo {
@@ -114,8 +114,12 @@ export async function setupProjectsWatcher(): Promise<void> {
           const newLoadId = generateLoadId();
           setCurrentLoadId(newLoadId);
 
-          // Get updated projects list (skip progress broadcast for watcher-triggered refreshes)
-          const updatedProjects: DiscoveredProject[] = await getProjects(null);
+          // Get updated projects list via ProjectService so that sessions are
+          // mapped to app-session IDs (same path as GET /api/projects).
+          // Using the raw getProjects() here would send provider UUIDs as
+          // session IDs, causing the frontend to lose track of the selected
+          // session and jump the URL from /session/app-* to /session/{uuid}.
+          const updatedProjects = await projectService.listProjects({ refresh: true });
 
           // Notify all connected clients about the project changes
           const connectedClients = getConnectedClients();
