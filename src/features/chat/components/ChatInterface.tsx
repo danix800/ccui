@@ -734,7 +734,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     const recent = new Set<string>();
 
     for (const msg of source) {
-      const ts = msg.timestamp instanceof Date ? msg.timestamp.getTime() : Date.now();
+      const ts =
+        msg.timestamp instanceof Date
+          ? msg.timestamp.getTime()
+          : typeof msg.timestamp === 'string'
+            ? new Date(msg.timestamp).getTime() || Date.now()
+            : Date.now();
       const content = typeof msg.content === 'string' ? msg.content : '';
       const key = [
         msg.type,
@@ -754,7 +759,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         // Keep memory bounded in long chats.
         recent.clear();
         for (const kept of deduped.slice(-50)) {
-          const keptTs = kept.timestamp instanceof Date ? kept.timestamp.getTime() : Date.now();
+          const keptTs =
+            kept.timestamp instanceof Date
+              ? kept.timestamp.getTime()
+              : typeof kept.timestamp === 'string'
+                ? new Date(kept.timestamp).getTime() || Date.now()
+                : Date.now();
           const keptContent = typeof kept.content === 'string' ? kept.content : '';
           recent.add(
             [

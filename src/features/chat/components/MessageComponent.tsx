@@ -661,9 +661,6 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                 <span className="font-semibold text-gray-900 dark:text-white text-sm">
                   {toolNameStr}
                 </span>
-                <span className="text-xs text-gray-500 dark:text-gray-400 font-mono">
-                  {toolId ?? ''}
-                </span>
               </div>
             </div>
             {onShowSettings && (

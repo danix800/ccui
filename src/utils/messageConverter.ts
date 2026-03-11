@@ -84,6 +84,7 @@ export interface ConvertedMessage {
   toolName?: string;
   toolInput?: string;
   toolCallId?: string;
+  toolId?: string;
   toolResult?: ToolResultDisplay | null;
   toolError?: boolean;
   toolResultTimestamp?: Date;
@@ -188,6 +189,7 @@ export function convertSessionMessages(rawMessages: RawMessage[]): ConvertedMess
         toolName: msg.toolName,
         toolInput: msg.toolInput == null ? '' : stringifyUnknown(msg.toolInput),
         toolCallId: msg.toolCallId,
+        toolId: msg.toolCallId,
       });
     }
 
@@ -342,6 +344,8 @@ function processAssistantMessage(
           isToolUse: true,
           toolName: part.name,
           toolInput: stringifyUnknown(part.input),
+          toolCallId: part.id,
+          toolId: part.id,
           toolResult: toolResult
             ? {
                 content:
