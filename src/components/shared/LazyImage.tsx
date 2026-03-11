@@ -131,7 +131,7 @@ const LazyImage: React.FC<LazyImageProps> = ({
       src={imageUrl || undefined}
       alt={alt}
       className={`rounded-lg max-w-full h-auto cursor-pointer hover:opacity-90 transition-opacity ${className}`}
-      onClick={() => onPreviewImage?.()}
+      onClick={() => onPreviewImage?.({ src: imageUrl ?? '', alt })}
     />
   );
 };

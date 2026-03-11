@@ -132,7 +132,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
     showThinking,
     selectedProject,
     provider,
-    onRegisterImage: _onRegisterImage,
+    onRegisterImage,
     onPreviewImage,
   }) => {
     const { t } = useTranslation('chat');
@@ -524,8 +524,13 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
 
       // Handle simple tool renderers that don't need the card wrapper
       if (toolNameStr === 'Read' || toolNameStr === 'read_file') {
+        // Register image paths for navigation (mirrors v1-baseline behavior)
+        const filePath = input?.file_path || input?.filePath;
+        if (typeof filePath === 'string' && onRegisterImage) {
+          onRegisterImage(filePath);
+        }
         const onFileOpenForReadTool: RenderReadToolArgs[2] = onFileOpen
-          ? (filePath) => onFileOpen(filePath)
+          ? (fp) => onFileOpen(fp)
           : undefined;
         return renderReadTool(
           { name: toolNameStr, input, output: toolResultObj },
