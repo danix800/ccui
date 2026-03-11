@@ -37,7 +37,7 @@ export const CLAUDE_MODELS: ModelConfig = {
   ],
 
   // Default model - can be overridden by CLAUDE_DEFAULT_MODEL env var on server
-  DEFAULT: 'claude-opus-4-5-20251101',
+  DEFAULT: 'claude-opus-4-6',
 } as const;
 
 /**
