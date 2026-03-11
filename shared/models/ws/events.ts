@@ -21,6 +21,7 @@ export const WsChatDeltaEventSchema = WsBaseEventSchema.extend({
   type: z.literal('chat.delta'),
   kind: z.enum(['message', 'thinking']),
   delta: z.string(),
+  parentToolUseId: z.string().optional(),
 });
 
 export const WsChatMessageEventSchema = WsBaseEventSchema.extend({
@@ -28,6 +29,7 @@ export const WsChatMessageEventSchema = WsBaseEventSchema.extend({
   role: z.enum(['user', 'assistant', 'system']),
   content: z.string(),
   clientMessageId: z.string().optional(),
+  parentToolUseId: z.string().optional(),
 });
 
 export const WsChatToolCallEventSchema = WsBaseEventSchema.extend({
@@ -35,6 +37,7 @@ export const WsChatToolCallEventSchema = WsBaseEventSchema.extend({
   toolCallId: z.string(),
   toolName: z.string(),
   input: z.unknown(),
+  parentToolUseId: z.string().optional(),
 });
 
 export const WsChatToolResultEventSchema = WsBaseEventSchema.extend({
@@ -42,6 +45,7 @@ export const WsChatToolResultEventSchema = WsBaseEventSchema.extend({
   toolCallId: z.string(),
   output: z.unknown(),
   isError: z.boolean(),
+  parentToolUseId: z.string().optional(),
 });
 
 // ============================================================================

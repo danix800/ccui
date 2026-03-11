@@ -34,4 +34,6 @@ export interface AppChatMessage {
   toolId?: string;
   exitCode?: number;
   images?: Array<{ url: string; filename: string }>;
+  parentToolUseId?: string;
+  childMessages?: AppChatMessage[];
 }

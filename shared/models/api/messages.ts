@@ -70,6 +70,8 @@ export const SessionMessageDtoSchema = z
     toolCallId: z.string().optional(),
     output: z.string().optional(),
     toolUseResult: z.unknown().optional(),
+    parentToolUseId: z.string().optional(),
+    agentId: z.string().optional(),
   })
   .strict();
 

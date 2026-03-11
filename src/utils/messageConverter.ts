@@ -93,6 +93,11 @@ export interface ConvertedMessage {
   isFromAIMaster?: boolean;
   imagePaths?: ImagePath[];
   base64Images?: Base64Image[];
+  parentToolUseId?: string;
+  childMessages?: ConvertedMessage[];
+  agentId?: string;
+  /** Structured tool result data (contains agentId for Task tools) */
+  toolUseResult?: unknown;
 }
 
 export interface ExtractImageResult {
@@ -163,6 +168,34 @@ export function convertSessionMessages(rawMessages: RawMessage[]): ConvertedMess
   for (const msg of rawMessages) {
     // Handle user messages
     if (msg.message?.role === 'user' && msg.message?.content) {
+      // Agent sidechain user messages (e.g. Task prompt, tool results) should
+      // be grouped under their parent Task card, not shown in the main stream.
+      if (msg.agentId) {
+        // Still need to process tool_result blocks inside these user messages
+        // so they can be linked to tool_use cards within the agent's childMessages.
+        if (Array.isArray(msg.message.content)) {
+          for (const part of msg.message.content) {
+            if (
+              part.type === 'tool_result' &&
+              part.tool_use_id &&
+              typeof part.tool_use_id === 'string'
+            ) {
+              // Find matching tool_use in converted and attach result
+              for (let i = converted.length - 1; i >= 0; i--) {
+                if (converted[i].isToolUse && converted[i].toolCallId === part.tool_use_id) {
+                  converted[i].toolResult = {
+                    content: extractToolResultText(part.content),
+                    isError: part.is_error || false,
+                  };
+                  break;
+                }
+              }
+            }
+          }
+        }
+        continue; // Skip adding to main message list
+      }
+
       const processedUserMessage = processUserMessage(msg);
       if (processedUserMessage) {
         converted.push(processedUserMessage);
@@ -190,6 +223,8 @@ export function convertSessionMessages(rawMessages: RawMessage[]): ConvertedMess
         toolInput: msg.toolInput == null ? '' : stringifyUnknown(msg.toolInput),
         toolCallId: msg.toolCallId,
         toolId: msg.toolCallId,
+        parentToolUseId: msg.parentToolUseId,
+        agentId: msg.agentId,
       });
     }
 
@@ -205,12 +240,61 @@ export function convertSessionMessages(rawMessages: RawMessage[]): ConvertedMess
     }
   }
 
+  // Third pass: group child messages under their parent Task tool calls.
+  //
+  // Two grouping strategies (both apply):
+  // 1. parentToolUseId — real-time streaming: SDK messages carry parent_tool_use_id
+  // 2. agentId — history loading: agent JSONL entries carry agentId, and the Task
+  //    tool_result's toolUseResult.agentId links them to the Task card.
+  const grouped: ConvertedMessage[] = [];
+  const childByParentToolUseId = new Map<string, ConvertedMessage[]>();
+  const childByAgentId = new Map<string, ConvertedMessage[]>();
+
+  // Separate children from top-level messages
+  for (const msg of converted) {
+    if (msg.parentToolUseId) {
+      const existing = childByParentToolUseId.get(msg.parentToolUseId) || [];
+      existing.push(msg);
+      childByParentToolUseId.set(msg.parentToolUseId, existing);
+    } else if (msg.agentId) {
+      const existing = childByAgentId.get(msg.agentId) || [];
+      existing.push(msg);
+      childByAgentId.set(msg.agentId, existing);
+    } else {
+      grouped.push(msg);
+    }
+  }
+
+  // Attach children to their parent Task cards
+  for (const msg of grouped) {
+    if (msg.isToolUse && msg.toolId) {
+      // Strategy 1: match by parentToolUseId (real-time)
+      const byParent = childByParentToolUseId.get(msg.toolId);
+      if (byParent && byParent.length > 0) {
+        msg.childMessages = byParent;
+        continue;
+      }
+
+      // Strategy 2: match by agentId from toolUseResult (history)
+      const result = msg.toolUseResult;
+      if (result && typeof result === 'object' && 'agentId' in result) {
+        const taskAgentId = (result as { agentId?: string }).agentId;
+        if (taskAgentId) {
+          const byAgent = childByAgentId.get(taskAgentId);
+          if (byAgent && byAgent.length > 0) {
+            msg.childMessages = byAgent;
+          }
+        }
+      }
+    }
+  }
+
   // Add unique IDs to all messages for stable React keys
-  converted.forEach((msg, idx) => {
+  grouped.forEach((msg, idx) => {
     msg.id = `${msg.timestamp || idx}-${idx}`;
   });
 
-  return converted;
+  return grouped;
 }
 
 /**
@@ -319,6 +403,8 @@ function processAssistantMessage(
   toolResults: Map<string, ToolResult>
 ): ConvertedMessage[] {
   const converted: ConvertedMessage[] = [];
+  const parentToolUseId = msg.parentToolUseId;
+  const agentId = msg.agentId;
 
   if (Array.isArray(msg.message?.content)) {
     for (const part of msg.message.content) {
@@ -332,6 +418,8 @@ function processAssistantMessage(
           type: 'assistant',
           content: text,
           timestamp: msg.timestamp || new Date().toISOString(),
+          parentToolUseId,
+          agentId,
         });
       } else if (part.type === 'tool_use' && part.id && part.name) {
         // Get the corresponding tool result
@@ -358,6 +446,10 @@ function processAssistantMessage(
             : null,
           toolError: toolResult?.isError || false,
           toolResultTimestamp: toolResult?.timestamp || new Date(),
+          parentToolUseId,
+          agentId,
+          // Preserve toolUseResult so we can extract agentId for Task grouping
+          toolUseResult: toolResult?.toolUseResult,
         });
       }
     }
@@ -369,6 +461,8 @@ function processAssistantMessage(
       type: 'assistant',
       content: text,
       timestamp: msg.timestamp || new Date().toISOString(),
+      parentToolUseId,
+      agentId,
     });
   }
 
@@ -430,4 +524,34 @@ function extractImagePaths(content: string): ExtractImageResult {
   }
 
   return { displayContent, extractedImages };
+}
+
+/**
+ * Preserve `childMessages` from existing messages when reloading from JSONL.
+ *
+ * JSONL history does not persist `parent_tool_use_id`, so child messages
+ * collected during the real-time session are lost after a reload.  This helper
+ * transplants `childMessages` from the previous message list into newly
+ * converted messages by matching on `toolId`.
+ */
+export function mergeChildMessages(
+  newMessages: ConvertedMessage[],
+  prevMessages: ConvertedMessage[]
+): ConvertedMessage[] {
+  // Build a lookup: toolId -> childMessages from previous state
+  const childMap = new Map<string, ConvertedMessage[]>();
+  for (const msg of prevMessages) {
+    if (msg.isToolUse && msg.toolId && msg.childMessages && msg.childMessages.length > 0) {
+      childMap.set(msg.toolId, msg.childMessages);
+    }
+  }
+
+  if (childMap.size === 0) return newMessages;
+
+  return newMessages.map((msg) => {
+    if (msg.isToolUse && msg.toolId && childMap.has(msg.toolId) && !msg.childMessages) {
+      return { ...msg, childMessages: childMap.get(msg.toolId) };
+    }
+    return msg;
+  });
 }

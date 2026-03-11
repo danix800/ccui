@@ -519,6 +519,11 @@ interface UseExternalMessageUpdatesProps<TChatMessage> {
   scrollToBottom: () => void;
   setChatMessages: React.Dispatch<React.SetStateAction<TChatMessage[]>>;
   setSessionMessages: React.Dispatch<React.SetStateAction<RawMessage[]>>;
+  /** Optional callback to merge child data from previous messages into reloaded messages */
+  mergeWithPreviousMessages?: (
+    newMessages: TChatMessage[],
+    prevMessages: TChatMessage[]
+  ) => TChatMessage[];
 }
 
 /**
@@ -539,6 +544,7 @@ export function useExternalMessageUpdates<TChatMessage>({
   scrollToBottom,
   setChatMessages,
   setSessionMessages,
+  mergeWithPreviousMessages,
 }: UseExternalMessageUpdatesProps<TChatMessage>): void {
   useEffect(() => {
     if (externalMessageUpdate > 0 && selectedSession && selectedProject) {
@@ -566,7 +572,9 @@ export function useExternalMessageUpdates<TChatMessage>({
             }
 
             setSessionMessages([]);
-            setChatMessages(converted);
+            setChatMessages((prev) =>
+              mergeWithPreviousMessages ? mergeWithPreviousMessages(converted, prev) : converted
+            );
           } else {
             // Initialize pagination manager for this hook (inlined from useMessagePagination)
             const paginationManager = createPaginationManager({
@@ -604,7 +612,9 @@ export function useExternalMessageUpdates<TChatMessage>({
 
               setSessionMessages(messages);
               const converted = convertSessionMessages(messages);
-              setChatMessages(converted);
+              setChatMessages((prev) =>
+                mergeWithPreviousMessages ? mergeWithPreviousMessages(converted, prev) : converted
+              );
             }
 
             // Smart scroll behavior: only auto-scroll if user is near bottom
@@ -635,5 +645,6 @@ export function useExternalMessageUpdates<TChatMessage>({
     scrollToBottom,
     setChatMessages,
     setSessionMessages,
+    mergeWithPreviousMessages,
   ]);
 }

@@ -4,7 +4,20 @@
  */
 
 import type { MessageHandlerDeps, TokenBudget } from '@/types/messageHandlers';
+import type { AppChatMessage } from '@/types/ui-message';
 import type { WsEvent } from '@shared/models';
+
+// ---------------------------------------------------------------------------
+// Helpers for subagent (Task tool) child message nesting
+// ---------------------------------------------------------------------------
+
+/**
+ * Find the index of the parent Task tool-call message whose toolId matches
+ * the given parentToolUseId.
+ */
+function findParentTaskIndex(messages: AppChatMessage[], parentToolUseId: string): number {
+  return messages.findIndex((msg) => msg.isToolUse && msg.toolId === parentToolUseId);
+}
 
 /**
  * Handle typed WsEvent messages and update UI state accordingly
@@ -102,6 +115,44 @@ function handleChatDelta(event: WsEvent & { type: 'chat.delta' }, deps: MessageH
     // Update thinking state for current streaming message
     setStreamingThinking(event.delta);
   } else {
+    // If this delta belongs to a subagent, route it into the parent Task's childMessages
+    if (event.parentToolUseId) {
+      setChatMessages((prev) => {
+        const parentIdx = findParentTaskIndex(prev, event.parentToolUseId!);
+        if (parentIdx === -1) return prev; // Parent not found, skip
+
+        const updated = [...prev];
+        const parentMsg = { ...updated[parentIdx] };
+        const children = [...(parentMsg.childMessages || [])];
+
+        // Append to last streaming child message, or create a new one
+        const lastChild = children[children.length - 1];
+        if (
+          lastChild &&
+          lastChild.type === 'assistant' &&
+          lastChild.isStreaming &&
+          !lastChild.isToolUse
+        ) {
+          children[children.length - 1] = {
+            ...lastChild,
+            content: (lastChild.content || '') + event.delta,
+          };
+        } else {
+          children.push({
+            type: 'assistant',
+            content: event.delta,
+            timestamp: new Date(),
+            isStreaming: true,
+          });
+        }
+
+        parentMsg.childMessages = children;
+        updated[parentIdx] = parentMsg;
+        return updated;
+      });
+      return; // Do NOT add to main stream
+    }
+
     // Append delta to the streaming message content
     setChatMessages((prev) => {
       const updated = [...prev];
@@ -185,6 +236,46 @@ function handleChatMessage(
     });
   };
 
+  // If this message belongs to a subagent, nest it inside the parent Task's childMessages
+  if (event.parentToolUseId) {
+    setChatMessages((prev) => {
+      const parentIdx = findParentTaskIndex(prev, event.parentToolUseId!);
+      if (parentIdx === -1) return prev;
+
+      const updated = [...prev];
+      const parentMsg = { ...updated[parentIdx] };
+      const children = [...(parentMsg.childMessages || [])];
+
+      // Finalize any streaming child
+      const lastChild = children[children.length - 1];
+      if (
+        lastChild &&
+        lastChild.type === event.role &&
+        lastChild.isStreaming &&
+        !lastChild.isToolUse
+      ) {
+        children[children.length - 1] = {
+          ...lastChild,
+          content: event.content,
+          isStreaming: false,
+        };
+      } else {
+        children.push({
+          type:
+            event.role === 'assistant' ? 'assistant' : event.role === 'user' ? 'user' : 'system',
+          content: event.content,
+          timestamp: new Date(),
+          isStreaming: false,
+        });
+      }
+
+      parentMsg.childMessages = children;
+      updated[parentIdx] = parentMsg;
+      return updated;
+    });
+    return;
+  }
+
   // Add complete message to chat
   setChatMessages((prev) => {
     const updated = [...prev];
@@ -260,6 +351,39 @@ function handleToolCall(
 ): void {
   const { setChatMessages } = deps;
 
+  // If this tool call belongs to a subagent, nest it inside the parent Task's childMessages
+  if (event.parentToolUseId) {
+    setChatMessages((prev) => {
+      const parentIdx = findParentTaskIndex(prev, event.parentToolUseId!);
+      if (parentIdx === -1) return prev;
+
+      const updated = [...prev];
+      const parentMsg = { ...updated[parentIdx] };
+      const children = [...(parentMsg.childMessages || [])];
+
+      // Check if tool call already exists in children
+      const exists = children.some((msg) => msg.isToolUse && msg.toolId === event.toolCallId);
+      if (exists) return prev;
+
+      children.push({
+        type: 'assistant',
+        content: '',
+        timestamp: new Date(),
+        isToolUse: true,
+        toolName: event.toolName,
+        toolInput:
+          typeof event.input === 'string' ? event.input : JSON.stringify(event.input, null, 2),
+        toolId: event.toolCallId,
+        toolResult: null,
+      });
+
+      parentMsg.childMessages = children;
+      updated[parentIdx] = parentMsg;
+      return updated;
+    });
+    return;
+  }
+
   setChatMessages((prev) => {
     const updated = [...prev];
 
@@ -295,6 +419,30 @@ function handleToolResult(
   deps: MessageHandlerDeps
 ): void {
   const { setChatMessages } = deps;
+
+  // If this result belongs to a subagent tool, update it inside the parent Task's childMessages
+  if (event.parentToolUseId) {
+    setChatMessages((prev) => {
+      const parentIdx = findParentTaskIndex(prev, event.parentToolUseId!);
+      if (parentIdx === -1) return prev;
+
+      const updated = [...prev];
+      const parentMsg = { ...updated[parentIdx] };
+      parentMsg.childMessages = (parentMsg.childMessages || []).map((child) => {
+        if (child.isToolUse && child.toolId === event.toolCallId) {
+          return {
+            ...child,
+            toolResult:
+              typeof event.output === 'string' ? event.output : JSON.stringify(event.output),
+          };
+        }
+        return child;
+      });
+      updated[parentIdx] = parentMsg;
+      return updated;
+    });
+    return;
+  }
 
   setChatMessages((prev) =>
     prev.map((msg) => {

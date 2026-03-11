@@ -285,6 +285,8 @@ function toSessionMessageDto(raw: unknown): {
   toolCallId?: string;
   output?: string;
   toolUseResult?: unknown;
+  parentToolUseId?: string;
+  agentId?: string;
 } {
   const obj: UnknownRecord = isRecord(raw) ? raw : {};
 
@@ -331,6 +333,9 @@ function toSessionMessageDto(raw: unknown): {
     toolCallId: typeof obj.toolCallId === 'string' ? obj.toolCallId : undefined,
     output: typeof obj.output === 'string' ? obj.output : undefined,
     toolUseResult: obj.toolUseResult,
+    parentToolUseId:
+      typeof obj.parent_tool_use_id === 'string' ? obj.parent_tool_use_id : undefined,
+    agentId: typeof obj.agentId === 'string' ? obj.agentId : undefined,
   };
 }
 

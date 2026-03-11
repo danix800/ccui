@@ -253,10 +253,19 @@ export function renderGenericToolInput(
   message: ToolMessage,
   autoExpandTools: boolean
 ): React.ReactNode {
+  // Try to pretty-print JSON for readability
+  let displayInput = message.toolInput;
+  try {
+    const parsed = JSON.parse(message.toolInput);
+    displayInput = JSON.stringify(parsed, null, 2);
+  } catch {
+    // Not valid JSON, use as-is
+  }
+
   return (
     <ToolInputCard open={autoExpandTools} summary="View input parameters" className="group/params">
       <pre className="text-xs bg-gray-50 dark:bg-gray-800/50 border border-gray-200/60 dark:border-gray-700/60 p-3 rounded-lg whitespace-pre-wrap break-words overflow-hidden text-gray-700 dark:text-gray-300 font-mono">
-        {message.toolInput}
+        {displayInput}
       </pre>
     </ToolInputCard>
   );

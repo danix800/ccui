@@ -28,6 +28,9 @@ interface ClaudeProviderSessionEntry {
   cwd?: string;
   message?: SessionMessage;
   isApiErrorMessage?: boolean;
+  parent_tool_use_id?: string | null;
+  isSidechain?: boolean;
+  agentId?: string;
 }
 
 interface ClaudeProviderSessionMeta {
@@ -415,20 +418,23 @@ async function getSessionMessages(
 
   try {
     const files = await fs.readdir(projectDir);
-    // agent-*.jsonl files contain session start data at this point. This needs to be revisited
-    // periodically to make sure only accurate data is there and no new functionality is added there
-    const jsonlFiles = files.filter(
+    // Main session files (exclude agent-*.jsonl for session listing)
+    const mainJsonlFiles = files.filter(
       (file) => file.endsWith('.jsonl') && !file.startsWith('agent-')
     );
+    // Agent sidechain files (subagent/Task tool activity)
+    const agentJsonlFiles = files.filter(
+      (file) => file.endsWith('.jsonl') && file.startsWith('agent-')
+    );
 
-    if (jsonlFiles.length === 0) {
+    if (mainJsonlFiles.length === 0) {
       return { messages: [], total: 0, hasMore: false };
     }
 
     const messages: ClaudeProviderSessionEntry[] = [];
 
-    // Process all JSONL files to find messages for this session
-    for (const file of jsonlFiles) {
+    // Process main JSONL files to find messages for this session
+    for (const file of mainJsonlFiles) {
       const jsonlFile = path.join(projectDir, file);
       const fileStream = fsSync.createReadStream(jsonlFile);
       const rl = readline.createInterface({
@@ -445,6 +451,36 @@ async function getSessionMessages(
             }
           } catch (parseError) {
             console.warn('Error parsing line:', (parseError as Error).message);
+          }
+        }
+      }
+    }
+
+    // Also load agent sidechain messages (subagent/Task tool activity).
+    // Agent JSONL files share the same sessionId as the main session but contain
+    // the inner tool calls and results produced by Task subagents.
+    // We mark them with isSidechain=true so the frontend can nest them inside Task cards.
+    for (const file of agentJsonlFiles) {
+      const jsonlFile = path.join(projectDir, file);
+      const agentId = file.replace('agent-', '').replace('.jsonl', '');
+      const fileStream = fsSync.createReadStream(jsonlFile);
+      const rl = readline.createInterface({
+        input: fileStream,
+        crlfDelay: Infinity,
+      });
+
+      for await (const line of rl) {
+        if (line.trim()) {
+          try {
+            const entry: ClaudeProviderSessionEntry = JSON.parse(line);
+            if (entry.sessionId === sessionId && entry.isSidechain) {
+              // Ensure sidechain markers are present for DTO conversion
+              entry.isSidechain = true;
+              entry.agentId = entry.agentId || agentId;
+              messages.push(entry);
+            }
+          } catch (_parseError) {
+            // Skip malformed lines
           }
         }
       }

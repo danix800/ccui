@@ -14,6 +14,7 @@ import {
   renderTodoWriteTool,
   renderTodoReadTool,
 } from '@/features/chat/components/SimpleToolRenderers';
+import TaskSubagentMessages from '@/features/chat/components/TaskSubagentMessages';
 import ThinkingMessage from '@/features/chat/components/ThinkingMessage';
 import {
   renderEditToolInput,
@@ -60,6 +61,7 @@ interface MessageType {
   isSearch?: boolean;
   isSkillContent?: boolean;
   isToolUse?: boolean;
+  isStreaming?: boolean;
   toolName?: string;
   toolInput?: unknown;
   toolResult?: unknown;
@@ -69,6 +71,8 @@ interface MessageType {
     extra?: UnknownRecord;
   };
   extra?: UnknownRecord;
+  parentToolUseId?: string;
+  childMessages?: MessageType[];
 }
 
 interface MessageComponentProps {
@@ -627,6 +631,153 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
               </div>
             )}
           </details>
+        );
+      }
+
+      // Special case: Task tool — render with nested subagent messages
+      if (toolNameStr === 'Task') {
+        const isTaskRunning = !toolResultObj; // No result yet = still running
+
+        // Extract fields from input for the card header and prompt display
+        let taskDescription = '';
+        let taskSubagentType = '';
+        let taskModel = '';
+        let taskPrompt = '';
+        try {
+          if (isRecord(input)) {
+            if (typeof input.description === 'string') taskDescription = input.description;
+            if (typeof input.subagent_type === 'string') taskSubagentType = input.subagent_type;
+            if (typeof input.model === 'string') taskModel = input.model;
+            if (typeof input.prompt === 'string') taskPrompt = input.prompt;
+          }
+        } catch {
+          // ignore
+        }
+
+        // Build subtitle: "description - subagent_type:model"
+        const subtitleParts: string[] = [];
+        if (taskDescription) subtitleParts.push(taskDescription);
+        if (taskSubagentType || taskModel) {
+          subtitleParts.push([taskSubagentType, taskModel].filter(Boolean).join(':'));
+        }
+        const subtitle = subtitleParts.join(' - ');
+
+        return (
+          <div className="relative bg-gradient-to-br from-purple-50/50 to-indigo-50/50 dark:from-purple-950/20 dark:to-indigo-950/20 border border-purple-100/30 dark:border-purple-800/30 rounded-lg p-3 mb-2">
+            {/* Task header */}
+            <div className="relative flex items-center justify-between mb-2">
+              <div className="flex items-center gap-3">
+                <div className="relative w-8 h-8 bg-gradient-to-br from-purple-500 to-indigo-600 dark:from-purple-400 dark:to-indigo-500 rounded-lg flex items-center justify-center shadow-lg shadow-purple-500/20 dark:shadow-purple-400/20">
+                  <svg
+                    className="w-4 h-4 text-white"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"
+                    />
+                  </svg>
+                  {isTaskRunning && (
+                    <div className="absolute inset-0 rounded-lg bg-purple-500 dark:bg-purple-400 animate-pulse opacity-20"></div>
+                  )}
+                </div>
+                <div className="flex flex-col">
+                  <span className="font-semibold text-gray-900 dark:text-white text-sm">Task</span>
+                  {subtitle && (
+                    <span className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[400px]">
+                      {subtitle}
+                    </span>
+                  )}
+                </div>
+              </div>
+              {isTaskRunning && (
+                <span className="text-xs text-purple-500 dark:text-purple-400 animate-pulse">
+                  Running...
+                </span>
+              )}
+            </div>
+
+            {/* Prompt (collapsible) — shows only the prompt text, not the full JSON */}
+            {taskPrompt && (
+              <div className="relative">
+                <details>
+                  <summary className="cursor-pointer text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 py-1 select-none flex items-center gap-1.5">
+                    <svg
+                      className="w-4 h-4 transition-transform details-chevron flex-shrink-0"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M19 9l-7 7-7-7"
+                      />
+                    </svg>
+                    Prompt ({taskPrompt.length} chars)
+                  </summary>
+                  <pre className="mt-1 text-xs bg-gray-50 dark:bg-gray-800/50 border border-gray-200/60 dark:border-gray-700/60 p-3 rounded-lg whitespace-pre-wrap break-words overflow-hidden text-gray-700 dark:text-gray-300 font-mono max-h-[300px] overflow-y-auto">
+                    {taskPrompt}
+                  </pre>
+                </details>
+              </div>
+            )}
+
+            {/* Fallback: show generic input if no prompt could be extracted */}
+            {!taskPrompt && (
+              <div className="relative">
+                {renderToolContent(toolNameStr, input, toolResultObj, toolId ?? '', toolInputStr)}
+              </div>
+            )}
+
+            {/* Subagent messages area */}
+            {message.childMessages && message.childMessages.length > 0 && (
+              <TaskSubagentMessages
+                childMessages={message.childMessages}
+                isRunning={isTaskRunning}
+                autoExpandTools={autoExpandTools ?? false}
+              />
+            )}
+
+            {/* Tool result — same style as Prompt */}
+            {toolResultObj &&
+              (() => {
+                const resultRecord = isRecord(toolResultObj) ? toolResultObj : null;
+                const resultContent =
+                  resultRecord && typeof resultRecord.content === 'string'
+                    ? resultRecord.content
+                    : String(resultRecord?.content ?? '');
+                if (!resultContent) return null;
+                return (
+                  <details>
+                    <summary className="cursor-pointer text-sm text-green-700 dark:text-green-400 py-1 select-none flex items-center gap-1.5">
+                      <svg
+                        className="w-4 h-4 transition-transform details-chevron flex-shrink-0"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M19 9l-7 7-7-7"
+                        />
+                      </svg>
+                      Tool Result ({resultContent.length} chars)
+                    </summary>
+                    <pre className="mt-1 text-xs bg-gray-50 dark:bg-gray-800/50 border border-gray-200/60 dark:border-gray-700/60 p-3 rounded-lg whitespace-pre-wrap break-words overflow-hidden text-gray-700 dark:text-gray-300 font-mono max-h-[300px] overflow-y-auto">
+                      {resultContent}
+                    </pre>
+                  </details>
+                );
+              })()}
+          </div>
         );
       }
 

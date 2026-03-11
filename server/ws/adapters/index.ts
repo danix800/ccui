@@ -31,70 +31,175 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
       // Handle Claude streaming response
       const data = isPlainRecord(event.data) ? event.data : null;
 
+      // Extract parent_tool_use_id from SDK message envelope.
+      // For SDKPartialAssistantMessage / SDKAssistantMessage the field sits at the
+      // top-level of the SDK message object (i.e. data.parent_tool_use_id).
+      const parentToolUseId =
+        data && typeof data.parent_tool_use_id === 'string' ? data.parent_tool_use_id : undefined;
+
+      // For SDKPartialAssistantMessage, the SDK wraps stream events inside
+      // { type: 'stream_event', event: <RawMessageStreamEvent>, parent_tool_use_id, ... }.
+      // Unwrap: check the inner `data.event` if `data.type === 'stream_event'`.
+      const innerEvent =
+        data && data.type === 'stream_event' && isPlainRecord(data.event) ? data.event : null;
+
+      // For SDKAssistantMessage { type: 'assistant', message: { content: [...] }, parent_tool_use_id }
+      // we extract tool_use / text content blocks from message.content.
+      const assistantMessage =
+        data && data.type === 'assistant' && isPlainRecord(data.message) ? data.message : null;
+
+      // Determine the effective event payload:
+      // - If it's a stream_event wrapper, use the inner event
+      // - Otherwise use data directly (handles legacy / pre-processed messages)
+      const effective = innerEvent || data;
+
       if (
-        data &&
-        data.type === 'content_block_delta' &&
-        isPlainRecord(data.delta) &&
-        data.delta.type === 'text_delta' &&
-        typeof data.delta.text === 'string'
+        effective &&
+        effective.type === 'content_block_delta' &&
+        isPlainRecord(effective.delta) &&
+        effective.delta.type === 'text_delta' &&
+        typeof effective.delta.text === 'string'
       ) {
         // Text streaming delta
         events.push({
           type: 'chat.delta',
           kind: 'message',
-          delta: data.delta.text,
+          delta: effective.delta.text,
+          parentToolUseId,
           sessionId,
           timestamp,
         });
       } else if (
-        data &&
-        data.type === 'content_block_start' &&
-        isPlainRecord(data.content_block) &&
-        data.content_block.type === 'text'
+        effective &&
+        effective.type === 'content_block_start' &&
+        isPlainRecord(effective.content_block) &&
+        effective.content_block.type === 'text'
       ) {
         // Start of text content block - could be empty delta
         events.push({
           type: 'chat.delta',
           kind: 'message',
-          delta: typeof data.content_block.text === 'string' ? data.content_block.text : '',
+          delta:
+            typeof effective.content_block.text === 'string' ? effective.content_block.text : '',
+          parentToolUseId,
           sessionId,
           timestamp,
         });
       } else if (
-        data &&
-        data.type === 'content_block_delta' &&
-        isPlainRecord(data.delta) &&
-        data.delta.type === 'input_json_delta'
+        effective &&
+        effective.type === 'content_block_delta' &&
+        isPlainRecord(effective.delta) &&
+        effective.delta.type === 'input_json_delta'
       ) {
         // Tool call streaming (input being built)
         // For now, we'll handle this as a message delta
         events.push({
           type: 'chat.delta',
           kind: 'message',
-          delta: typeof data.delta.partial_json === 'string' ? data.delta.partial_json : '',
+          delta:
+            typeof effective.delta.partial_json === 'string' ? effective.delta.partial_json : '',
+          parentToolUseId,
           sessionId,
           timestamp,
         });
-      } else if (data && data.type === 'tool_use') {
-        // Tool call
+      } else if (effective && effective.type === 'tool_use') {
+        // Tool call (from inner stream event)
         events.push({
           type: 'chat.tool_call',
-          toolCallId: typeof data.id === 'string' ? data.id : '',
-          toolName: typeof data.name === 'string' ? data.name : 'UnknownTool',
-          input: data.input ?? null,
+          toolCallId: typeof effective.id === 'string' ? effective.id : '',
+          toolName: typeof effective.name === 'string' ? effective.name : 'UnknownTool',
+          input: effective.input ?? null,
+          parentToolUseId,
           sessionId,
           timestamp,
         });
-      } else if (data && data.type === 'tool_result') {
-        // Tool result
+      } else if (effective && effective.type === 'tool_result') {
+        // Tool result (from inner stream event)
         events.push({
           type: 'chat.tool_result',
-          toolCallId: typeof data.tool_use_id === 'string' ? data.tool_use_id : '',
-          output: data.content ?? null,
-          isError: Boolean(data.is_error),
+          toolCallId: typeof effective.tool_use_id === 'string' ? effective.tool_use_id : '',
+          output: effective.content ?? null,
+          isError: Boolean(effective.is_error),
+          parentToolUseId,
           sessionId,
           timestamp,
         });
+      }
+
+      // Handle SDKAssistantMessage: extract content blocks from message.content[]
+      // This handles complete assistant messages (type: 'assistant') which contain
+      // tool_use and text blocks in message.content array.
+      // NOTE: Only process when parentToolUseId is set (subagent messages).
+      // Main agent assistant messages are already handled via streaming (stream_event path above).
+      if (parentToolUseId && assistantMessage && Array.isArray(assistantMessage.content)) {
+        // Collect text from text blocks to emit as a single chat.message
+        const textParts: string[] = [];
+
+        for (const block of assistantMessage.content) {
+          if (!isPlainRecord(block)) continue;
+
+          if (block.type === 'text' && typeof block.text === 'string') {
+            textParts.push(block.text);
+          } else if (block.type === 'tool_use' && typeof block.id === 'string') {
+            events.push({
+              type: 'chat.tool_call',
+              toolCallId: block.id,
+              toolName: typeof block.name === 'string' ? block.name : 'UnknownTool',
+              input: block.input ?? null,
+              parentToolUseId,
+              sessionId,
+              timestamp,
+            });
+          } else if (block.type === 'tool_result' && typeof block.tool_use_id === 'string') {
+            events.push({
+              type: 'chat.tool_result',
+              toolCallId: block.tool_use_id,
+              output: block.content ?? null,
+              isError: Boolean(block.is_error),
+              parentToolUseId,
+              sessionId,
+              timestamp,
+            });
+          }
+        }
+
+        // Emit collected text as a chat.message event
+        if (textParts.length > 0) {
+          events.push({
+            type: 'chat.message',
+            role: 'assistant',
+            content: textParts.join('\n'),
+            parentToolUseId,
+            sessionId,
+            timestamp,
+          });
+        }
+      }
+
+      // Handle SDKUserMessage: extract tool_result blocks and text from user message content.
+      // These carry subagent tool results (type: 'user', message.content contains tool_result blocks).
+      // NOTE: Only process when parentToolUseId is set (subagent messages).
+      if (
+        parentToolUseId &&
+        data &&
+        data.type === 'user' &&
+        isPlainRecord(data.message) &&
+        Array.isArray(data.message.content)
+      ) {
+        for (const block of data.message.content) {
+          if (!isPlainRecord(block)) continue;
+          if (block.type === 'tool_result' && typeof block.tool_use_id === 'string') {
+            events.push({
+              type: 'chat.tool_result',
+              toolCallId: block.tool_use_id,
+              output: block.content ?? null,
+              isError: Boolean(block.is_error),
+              parentToolUseId,
+              sessionId,
+              timestamp,
+            });
+          }
+        }
       }
       break;
     }

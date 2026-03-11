@@ -48,6 +48,7 @@ import { authenticatedFetch } from '@/utils/api';
 import { calculateDiff } from '@/utils/diffUtils';
 import { decodeHtmlEntities } from '@/utils/htmlUtils';
 import { safeJsonParse } from '@/utils/jsonUtils';
+import { mergeChildMessages } from '@/utils/messageConverter';
 import { safeLocalStorage } from '@/utils/storageManager';
 import { isRecord } from '@shared/utils/record';
 
@@ -568,6 +569,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     scrollToBottom,
     setChatMessages,
     setSessionMessages,
+    mergeWithPreviousMessages: (newMsgs, prevMsgs) => {
+      // Preserve childMessages (subagent activity) collected during real-time streaming.
+      // JSONL history doesn't contain parent_tool_use_id, so childMessages would be lost on reload.
+      return mergeChildMessages(
+        newMsgs as Parameters<typeof mergeChildMessages>[0],
+        prevMsgs as Parameters<typeof mergeChildMessages>[1]
+      ) as MessageComponentMessage[];
+    },
   });
 
   // Message processor hook
