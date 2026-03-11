@@ -8,8 +8,6 @@ import { promises as fsPromises } from 'fs';
 import os from 'os';
 import path from 'path';
 
-import fetch from 'node-fetch';
-
 import { authenticateToken } from '@server/middleware/auth';
 import { isRecord } from '@shared/utils/record';
 
@@ -161,23 +159,21 @@ export function mountFileOperationRoutes(app: Express): void {
           }
 
           try {
-            // Create form data for OpenAI
-            const FormData = (await import('form-data')).default;
+            // Create form data for OpenAI using built-in FormData + Blob
             const formData = new FormData();
-            formData.append('file', req.file.buffer, {
-              filename: req.file.originalname,
-              contentType: req.file.mimetype,
+            const fileBlob = new Blob([new Uint8Array(req.file.buffer)], {
+              type: req.file.mimetype,
             });
+            formData.append('file', fileBlob, req.file.originalname);
             formData.append('model', 'whisper-1');
             formData.append('response_format', 'json');
             formData.append('language', 'en');
 
-            // Make request to OpenAI
+            // Make request to OpenAI using built-in fetch
             const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
               method: 'POST',
               headers: {
                 Authorization: `Bearer ${apiKey}`,
-                ...formData.getHeaders(),
               },
               body: formData,
             });
