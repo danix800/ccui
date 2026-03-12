@@ -51,7 +51,8 @@ const GitPanel: React.FC<GitPanelProps> = ({ selectedProject, isMobile, onFileOp
     if (activeView === 'history') {
       gitPanelOps.loadCommitHistory();
     }
-  }, [activeView, gitPanelOps]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeView]);
 
   // Remote operations
   const handlePull = async (): Promise<void> => {

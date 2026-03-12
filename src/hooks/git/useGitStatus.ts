@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 
 import type { ProjectViewModel } from '@shared/models';
 import type { Dispatch, SetStateAction } from 'react';
@@ -80,9 +80,15 @@ export function useGitStatus(
   const [expandedFiles, setExpandedFiles] = useState<Set<string>>(new Set());
   const [remoteStatus, setRemoteStatus] = useState<RemoteStatus | null>(null);
 
+  // Use a ref to hold gitOps to break the circular dependency chain.
+  // Without this, gitOps object reference changes on every render → invalidates
+  // fetchDiffForFile → invalidates loadGitData → triggers useEffect → infinite loop.
+  const gitOpsRef = useRef(gitOps);
+  gitOpsRef.current = gitOps;
+
   const fetchDiffForFile = useCallback(
     async (filePath: string): Promise<void> => {
-      const diff = await gitOps.fetchFileDiff(filePath);
+      const diff = await gitOpsRef.current.fetchFileDiff(filePath);
       if (diff) {
         setGitDiff((prev) => ({
           ...prev,
@@ -90,15 +96,16 @@ export function useGitStatus(
         }));
       }
     },
-    [gitOps]
+    [] // stable — reads gitOps via ref
   );
 
   // Centralized data loading function
   const loadGitData = useCallback(async (): Promise<void> => {
+    const ops = gitOpsRef.current;
     const [status, branchList, remoteInfo] = await Promise.all([
-      gitOps.fetchGitStatus(),
-      gitOps.fetchBranches(),
-      gitOps.fetchRemoteStatus(),
+      ops.fetchGitStatus(),
+      ops.fetchBranches(),
+      ops.fetchRemoteStatus(),
     ]);
 
     if (status) {
@@ -127,14 +134,17 @@ export function useGitStatus(
     const branchNames = branchList.map((b: Branch) => b.name);
     setBranches(branchNames);
     setRemoteStatus(remoteInfo);
-  }, [fetchDiffForFile, gitOps]);
+  }, [fetchDiffForFile]); // stable — fetchDiffForFile has no deps
 
-  // Load data when project changes
+  // Track selectedProject name to avoid re-triggering when the object reference changes
+  const projectName = selectedProject?.name ?? null;
+
+  // Load data when project or view changes
   useEffect(() => {
-    if (selectedProject) {
+    if (projectName) {
       loadGitData();
     }
-  }, [activeView, loadGitData, selectedProject]);
+  }, [activeView, loadGitData, projectName]);
 
   // File selection operations
   const toggleFileSelected = (filePath: string): void => {

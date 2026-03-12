@@ -14,7 +14,7 @@ import type { FileItem } from '@/components/CodeEditor';
 import type { ProjectViewModel } from '@shared/models';
 
 interface FileTreeProps {
-  selectedProject: ProjectViewModel;
+  selectedProject: ProjectViewModel | null;
 }
 
 const FileTree: React.FC<FileTreeProps> = ({ selectedProject }) => {
@@ -35,6 +35,15 @@ const FileTree: React.FC<FileTreeProps> = ({ selectedProject }) => {
       expandMatchingDirectories(filteredFiles, setExpandedDirs);
     }
   }, [filteredFiles, searchQuery, expandMatchingDirectories, setExpandedDirs]);
+
+  // Early return if no project selected
+  if (!selectedProject) {
+    return (
+      <div className="h-full flex items-center justify-center text-gray-500 dark:text-gray-400">
+        <p>Select a project to view files</p>
+      </div>
+    );
+  }
 
   if (loading) {
     return (

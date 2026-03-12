@@ -21,7 +21,7 @@ interface ContentPanelsProps {
   activeTab: string;
   shouldShowTasksTab?: boolean;
   projects: ProjectViewModel[];
-  selectedProject: ProjectViewModel;
+  selectedProject: ProjectViewModel | null;
   selectedSession: SessionListItem | null;
   ws: WebSocket | null;
   sendMessage: (message: WsCommand) => void;
