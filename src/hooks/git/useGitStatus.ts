@@ -26,15 +26,9 @@ interface RemoteStatus {
   upToDate?: boolean;
 }
 
-interface Branch {
-  name: string;
-  current: boolean;
-  remote?: string;
-}
-
 interface GitOperations {
   fetchGitStatus: () => Promise<GitStatus | null>;
-  fetchBranches: () => Promise<Branch[]>;
+  fetchBranches: () => Promise<string[]>;
   fetchRemoteStatus: () => Promise<RemoteStatus | null>;
   fetchFileDiff: (filePath: string) => Promise<string | null>;
 }
@@ -130,9 +124,7 @@ export function useGitStatus(
       }
     }
 
-    // Map Branch[] to string[] (just branch names)
-    const branchNames = branchList.map((b: Branch) => b.name);
-    setBranches(branchNames);
+    setBranches(branchList);
     setRemoteStatus(remoteInfo);
   }, [fetchDiffForFile]); // stable — fetchDiffForFile has no deps
 

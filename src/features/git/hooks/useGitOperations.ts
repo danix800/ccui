@@ -17,12 +17,6 @@ interface Commit {
   date: string;
 }
 
-interface Branch {
-  name: string;
-  current: boolean;
-  remote?: string;
-}
-
 interface ApiResponse {
   success?: boolean;
   error?: string;
@@ -35,7 +29,7 @@ interface CommitsResponse {
 
 interface BranchesResponse {
   error?: string;
-  branches?: Branch[];
+  branches?: string[];
 }
 
 interface DiffResponse {
@@ -83,7 +77,7 @@ interface UseGitOperationsReturn {
   ) => Promise<void>;
 
   // Branch operations
-  fetchBranches: () => Promise<Branch[]>;
+  fetchBranches: () => Promise<string[]>;
   switchBranch: (branchName: string) => Promise<boolean>;
   createBranch: (branchName: string) => Promise<boolean>;
 
@@ -260,7 +254,7 @@ export const useGitOperations = (
   // === Branch Operations ===
 
   // Fetch branches
-  const fetchBranches = useCallback(async (): Promise<Branch[]> => {
+  const fetchBranches = useCallback(async (): Promise<string[]> => {
     if (!selectedProject) return [];
 
     try {
