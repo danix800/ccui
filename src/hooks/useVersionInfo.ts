@@ -1,0 +1,32 @@
+import { useState, useEffect } from 'react';
+
+interface VersionInfo {
+  branch: string;
+  commitSha: string;
+  tag?: string;
+}
+
+export function useVersionInfo() {
+  const [versionInfo, setVersionInfo] = useState<VersionInfo | null>(null);
+  const [error, setError] = useState<Error | null>(null);
+
+  useEffect(() => {
+    const fetchVersion = async () => {
+      try {
+        const response = await fetch('/api/version');
+        if (!response.ok) {
+          throw new Error('Failed to fetch version info');
+        }
+        const data = await response.json();
+        setVersionInfo(data);
+      } catch (err) {
+        setError(err as Error);
+        console.error('Failed to fetch version info:', err);
+      }
+    };
+
+    fetchVersion();
+  }, []);
+
+  return { versionInfo, error };
+}

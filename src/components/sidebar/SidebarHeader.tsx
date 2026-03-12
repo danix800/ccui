@@ -3,6 +3,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/ui/button';
+import { useVersionInfo } from '@/hooks/useVersionInfo';
 
 import type { SetStateAction } from 'react';
 
@@ -26,6 +27,10 @@ const SidebarHeader: React.FC<SidebarHeaderProps> = ({
   setIsRefreshing,
 }) => {
   const { t } = useTranslation('sidebar');
+  const { versionInfo } = useVersionInfo();
+
+  // Format version string for display
+  const versionText = versionInfo ? `${versionInfo.branch}:${versionInfo.commitSha}` : '';
 
   return (
     <div className="md:p-4 md:border-b md:border-border">
@@ -34,25 +39,29 @@ const SidebarHeader: React.FC<SidebarHeaderProps> = ({
         {import.meta.env.VITE_IS_PLATFORM === 'true' ? (
           <a
             href="https://cloudcli.ai/dashboard"
-            className="flex items-center gap-3 hover:opacity-80 transition-opacity group"
+            className="flex min-w-0 items-center gap-3 hover:opacity-80 transition-opacity group"
             title={t('tooltips.viewEnvironments')}
           >
-            <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center shadow-sm group-hover:shadow-md transition-shadow">
+            <div className="w-8 h-8 shrink-0 bg-primary rounded-lg flex items-center justify-center shadow-sm group-hover:shadow-md transition-shadow">
               <MessageSquare className="w-4 h-4 text-primary-foreground" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h1 className="text-lg font-bold text-foreground">{t('app.title')}</h1>
-              <p className="text-sm text-muted-foreground">{t('app.subtitle')}</p>
+              <p className="text-[10px] font-mono text-muted-foreground/60 truncate">
+                {versionText || t('app.subtitle')}
+              </p>
             </div>
           </a>
         ) : (
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center shadow-sm">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="w-8 h-8 shrink-0 bg-primary rounded-lg flex items-center justify-center shadow-sm">
               <MessageSquare className="w-4 h-4 text-primary-foreground" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h1 className="text-lg font-bold text-foreground">{t('app.title')}</h1>
-              <p className="text-sm text-muted-foreground">{t('app.subtitle')}</p>
+              <p className="text-[10px] font-mono text-muted-foreground/60 truncate">
+                {versionText || t('app.subtitle')}
+              </p>
             </div>
           </div>
         )}
@@ -93,7 +102,12 @@ const SidebarHeader: React.FC<SidebarHeaderProps> = ({
               </div>
               <div>
                 <h1 className="text-lg font-semibold text-foreground">{t('app.title')}</h1>
-                <p className="text-sm text-muted-foreground">{t('projects.title')}</p>
+                <p className="text-sm text-muted-foreground">{t('app.subtitle')}</p>
+                {versionText && (
+                  <p className="text-[10px] font-mono text-muted-foreground/60 truncate">
+                    {versionText}
+                  </p>
+                )}
               </div>
             </a>
           ) : (
@@ -103,7 +117,12 @@ const SidebarHeader: React.FC<SidebarHeaderProps> = ({
               </div>
               <div>
                 <h1 className="text-lg font-semibold text-foreground">{t('app.title')}</h1>
-                <p className="text-sm text-muted-foreground">{t('projects.title')}</p>
+                <p className="text-sm text-muted-foreground">{t('app.subtitle')}</p>
+                {versionText && (
+                  <p className="text-[10px] font-mono text-muted-foreground/60 truncate">
+                    {versionText}
+                  </p>
+                )}
               </div>
             </div>
           )}

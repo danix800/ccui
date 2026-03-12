@@ -457,6 +457,9 @@ export function mountRoutes(app: Application, _PORT: number): void {
   // Authentication routes (public)
   app.use('/api/auth', authRoutes);
 
+  // System routes that need to be public (must be before protected routes)
+  app.use('/', systemRoutes);
+
   // Projects API Routes (protected)
   app.use('/api/projects', authenticateToken, projectsRoutes);
 
@@ -495,9 +498,6 @@ export function mountRoutes(app: Application, _PORT: number): void {
 
   // Agent API Routes (uses API key authentication)
   app.use('/api/agent', agentRoutes);
-
-  // System routes (health check is public, update is protected)
-  app.use('/', systemRoutes);
 
   // AI Master workspace info endpoint (protected)
   app.get('/api/ai-master/workspace', authenticateToken, (req: Request, res: Response) => {
