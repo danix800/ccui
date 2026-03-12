@@ -154,7 +154,21 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
       lastActivity: session.startTime,
       source: 'sdk',
     }));
-    res.json([...ptySessions, ...sdkSessions]);
+    const allSessions = [...ptySessions, ...sdkSessions];
+
+    // Build statuses map for compatibility
+    const statuses: Record<string, string> = {};
+    allSessions.forEach((session) => {
+      if (session.sessionId && typeof session.sessionId === 'string') {
+        statuses[session.sessionId] = String(session.status || 'idle');
+      }
+    });
+
+    // Return format matching ActiveSessionsResponseSchema
+    res.json({
+      sessions: allSessions,
+      statuses,
+    });
   });
 
   // Create a session and send initial message

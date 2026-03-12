@@ -225,10 +225,19 @@ function AppContent(): JSX.Element {
 
   // MainContent props organization
 
-  // Build sidebar session statuses from WebSocket-based Sets (app-session-xxx IDs)
-  // instead of the polling API which returns provider UUIDs that don't match sidebar IDs
+  // Build sidebar session statuses by merging two sources:
+  // 1. Polling API data (sessionStatuses) - tracks ALL active sessions across all projects
+  // 2. WebSocket-based Sets (activeSessions, processingSessions) - tracks sessions in current tab
+  // This ensures status indicators show on initial load (from polling) and update in real-time (from WebSocket)
   const sidebarSessionStatuses = useMemo(() => {
     const statuses: Record<string, SessionStatus> = {};
+
+    // Start with polling API data (all active sessions)
+    Object.entries(sessionStatuses).forEach(([id, status]) => {
+      statuses[id] = status;
+    });
+
+    // Overlay WebSocket-based Sets (higher priority for current tab)
     for (const id of processingSessions) {
       statuses[id] = { status: 'running' };
     }
@@ -237,8 +246,9 @@ function AppContent(): JSX.Element {
         statuses[id] = { status: 'running' };
       }
     }
+
     return statuses;
-  }, [activeSessions, processingSessions]);
+  }, [activeSessions, processingSessions, sessionStatuses]);
 
   return (
     <div className="fixed inset-0 flex bg-background">
