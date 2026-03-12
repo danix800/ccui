@@ -162,7 +162,7 @@ When adding new projects (`add_project`) without an explicitly specified path, u
 create_session({
   project_path: "/Users/dingfei/Sources/my-app",
   initial_message: "Implement user authentication",
-  model: "claude-opus-4-20250514",  // Complex task → Opus
+  model: "claude-opus-4-6",  // Complex task → Opus
   permission_mode: "bypass_all"       // Auto-approve safe operations
   // DO NOT use enable_permission_hook=true
 })
@@ -193,7 +193,7 @@ Let me know when you want a status update!"
 | ----------- | ---------------------------- | ---------------------------------------------- |
 | **Simple**  | `claude-haiku-4-5-20251001`  | Reading, formatting, simple searches           |
 | **Medium**  | `claude-sonnet-4-5-20250929` | Single-file edits, bug fixes, tests            |
-| **Complex** | `claude-opus-4-5-20251101`   | Multi-file changes, architecture, new features |
+| **Complex** | `claude-opus-4-6`            | Multi-file changes, architecture, new features |
 
 **Use Opus for**:
 
@@ -742,7 +742,7 @@ create_session({
 - You are working in a worktree, not the main project
 - Run \`npm run dev\` if you need to test the UI
 - When done, report completion via report_to_master`,
-  model: 'claude-opus-4-5-20251101', // Complex development
+  model: 'claude-opus-4-6', // Complex development
   permission_mode: 'bypass_all',
 });
 ```
