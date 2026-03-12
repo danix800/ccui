@@ -109,10 +109,12 @@ const ModeControlsRow: React.FC<ModeControlsRowProps> = ({
       )}
 
       {/* Token usage pie chart */}
-      <TokenUsagePie
-        used={tokenBudget?.used || 0}
-        total={tokenBudget?.total || parseInt(import.meta.env.VITE_CONTEXT_WINDOW) || 160000}
-      />
+      {tokenBudget && (
+        <TokenUsagePie
+          used={tokenBudget.used || 0}
+          total={tokenBudget.total || parseInt(import.meta.env.VITE_CONTEXT_WINDOW) || 160000}
+        />
+      )}
 
       {/* Slash commands button */}
       <button

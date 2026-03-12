@@ -705,7 +705,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     const fetchInitialTokenUsage = async () => {
       try {
         const encodedProjectName = encodeURIComponent(selectedProjectName);
-        const encodedSessionId = encodeURIComponent(selectedSession.id);
+        // Prefer provider_session_id (the real CLI session ID) for JSONL file lookup;
+        // fall back to app session ID (backend will resolve via database)
+        const sessionIdForApi = selectedSession.provider_session_id || selectedSession.id;
+        const encodedSessionId = encodeURIComponent(sessionIdForApi);
         const url = `/api/projects/${encodedProjectName}/sessions/${encodedSessionId}/token-usage`;
         const response = await authenticatedFetch(url);
         if (response.ok) {
@@ -720,7 +723,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     };
 
     fetchInitialTokenUsage();
-  }, [selectedProjectName, selectedSession?.id, selectedSession?.provider]);
+  }, [
+    selectedProjectName,
+    selectedSession?.id,
+    selectedSession?.provider,
+    selectedSession?.provider_session_id,
+  ]);
 
   // Memoized diff calculation to prevent recalculating on every render
   const createDiff = useMemo(() => {

@@ -8,6 +8,7 @@ import { promises as fsPromises } from 'fs';
 import os from 'os';
 import path from 'path';
 
+import { appSessionDb } from '@server/database/app-sessions';
 import { authenticateToken } from '@server/middleware/auth';
 import { isRecord } from '@shared/utils/record';
 
@@ -409,9 +410,17 @@ Agent instructions:`;
         const homeDir = os.homedir();
 
         // Allow only safe characters in sessionId
-        const safeSessionId = String(sessionId).replace(/[^a-zA-Z0-9._-]/g, '');
+        let safeSessionId = String(sessionId).replace(/[^a-zA-Z0-9._-]/g, '');
         if (!safeSessionId) {
           return res.status(400).json({ error: 'Invalid sessionId' });
+        }
+
+        // Resolve app-* session IDs to provider session IDs via database
+        if (safeSessionId.startsWith('app-')) {
+          const appSession = appSessionDb.getAppSession(safeSessionId);
+          if (appSession?.provider_session_id) {
+            safeSessionId = appSession.provider_session_id;
+          }
         }
 
         // Handle Cursor sessions - they use SQLite and don't have token usage info
