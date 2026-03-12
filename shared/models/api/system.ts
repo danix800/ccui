@@ -22,6 +22,7 @@ export const ActiveSessionItemSchema = z
     lastActivity: z.number().optional(),
     lastUserInput: z.string().nullable().optional(),
     source: z.string().optional(),
+    exitCode: z.number().nullable().optional(),
   })
   .strict();
 
