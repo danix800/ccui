@@ -89,10 +89,13 @@ export function useChatScroll({
   const continueAfterLoadRef = useRef<boolean>(false);
   const loadingTargetSessionIdRef = useRef<string | null>(null);
   const scrollPositionRef = useRef<ScrollPosition>({ height: 0, top: 0 });
+  const initialScrollDoneForSessionRef = useRef<string | null>(null);
 
-  // Reset user message navigation index when session changes
+  // Reset user message navigation index and initial scroll tracking when session changes
   useEffect(() => {
     currentUserMessageIndexRef.current = -1;
+    // Reset so the new session gets its initial scroll-to-bottom
+    initialScrollDoneForSessionRef.current = null;
   }, [selectedSession?.id]);
 
   const scrollToBottom = useCallback(() => {
@@ -312,6 +315,13 @@ export function useChatScroll({
 
     // Calculate new scroll position maintaining relative position
     const heightDiff = container.scrollHeight - height;
+
+    // If no height difference, the new messages haven't rendered yet.
+    // This happens when an intermediate render (e.g. isLoadingMoreMessages changing)
+    // fires before the actual message prepend render. Leave the ref intact so the
+    // next render can perform the restoration.
+    if (heightDiff <= 0) return;
+
     const newScrollTop = top + heightDiff;
 
     container.scrollTop = newScrollTop;
@@ -354,8 +364,15 @@ export function useChatScroll({
   }, [chatMessages.length, isUserScrolledUp, scrollToBottom, autoScrollToBottom]);
 
   // Scroll to bottom when messages first load after session switch
+  // Uses a ref to ensure we only scroll once per session, not on every
+  // chatMessages.length change (which also fires during pagination).
   useEffect(() => {
+    const sessionId = selectedSession?.id ?? null;
+    if (initialScrollDoneForSessionRef.current === sessionId) return;
+
     if (scrollContainerRef.current && chatMessages.length > 0 && !isLoadingSessionRef?.current) {
+      // Mark this session as having been scrolled to bottom
+      initialScrollDoneForSessionRef.current = sessionId;
       // Only scroll if we're not in the middle of loading a session
       // This prevents the "double scroll" effect during session switching
       // Reset scroll state when switching sessions
