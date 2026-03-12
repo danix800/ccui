@@ -10,6 +10,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { SESSION_STATUS } from '@server/index/config';
 import { getConnectedClients, getPtySessionsMap, getWss, setWss } from '@server/index/shared-state';
 import { authenticateWebSocket } from '@server/middleware/auth';
+import appSessionRepository from '@server/repositories/app-session';
 import {
   toWsEventFromClaude,
   toWsEventFromCursor,
@@ -241,19 +242,28 @@ export function detectSessionStatus(output: string, currentStatus: string): stri
 
 /**
  * Get active PTY sessions info for API/broadcast
- * @returns Array of session info objects
+ * @returns Array of session info objects with app_session_id instead of provider_session_id
  */
-export function getActiveSessions(): SessionInfo[] {
+export async function getActiveSessions(): Promise<SessionInfo[]> {
   const ptySessionsMap = getPtySessionsMap();
   const sessions: SessionInfo[] = [];
   for (const [key, sessionInfo] of ptySessionsMap) {
     const session = asRecord(sessionInfo);
     const projectPath = typeof session?.projectPath === 'string' ? session.projectPath : '';
-    const sessionId = typeof session?.sessionId === 'string' ? session.sessionId : '';
+    const providerSessionId = typeof session?.sessionId === 'string' ? session.sessionId : '';
     const status = typeof session?.status === 'string' ? session.status : 'idle';
     const lastActivity =
       typeof session?.lastActivity === 'number' ? session.lastActivity : Date.now();
     const exitCode = typeof session?.exitCode === 'number' ? session.exitCode : undefined;
+
+    // Convert provider_session_id to app_session_id
+    let sessionId = providerSessionId;
+    if (providerSessionId) {
+      const appSession = await appSessionRepository.findByProviderSessionId(providerSessionId);
+      if (appSession) {
+        sessionId = appSession.app_session_id;
+      }
+    }
 
     sessions.push({
       key,
@@ -270,11 +280,11 @@ export function getActiveSessions(): SessionInfo[] {
 /**
  * Broadcast session status to all connected WebSocket clients
  */
-export function broadcastSessionStatus(): void {
+export async function broadcastSessionStatus(): Promise<void> {
   const wss = getWss();
   if (!wss) return;
 
-  const sessions = getActiveSessions();
+  const sessions = await getActiveSessions();
   const contractEvent: WsEvent = {
     type: 'sessions.active',
     sessions: sessions

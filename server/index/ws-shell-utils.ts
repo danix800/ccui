@@ -162,8 +162,10 @@ export function setupShellProcessHandlers(
     const newStatus = detectSessionStatus(outputData, session.status);
     if (newStatus !== session.status) {
       session.status = newStatus;
-      // Broadcast status change to all connected clients
-      broadcastSessionStatus();
+      // Broadcast status change to all connected clients (fire-and-forget)
+      broadcastSessionStatus().catch((err) =>
+        console.error('[WS] Error broadcasting session status:', err)
+      );
     }
     session.lastActivity = Date.now();
 
@@ -256,8 +258,10 @@ export function setupShellProcessHandlers(
         clearTimeout(session.timeoutId);
       }
     }
-    // Broadcast before deleting
-    broadcastSessionStatus();
+    // Broadcast before deleting (fire-and-forget)
+    broadcastSessionStatus().catch((err) =>
+      console.error('[WS] Error broadcasting session status:', err)
+    );
     ptySessionsMap.delete(ptySessionKey);
   });
 }

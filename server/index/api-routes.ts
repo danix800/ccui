@@ -394,16 +394,27 @@ const __dirname = dirname(__filename);
 /**
  * Get active PTY sessions info for API/broadcast
  */
-function getActiveSessions(): ActiveSessionInfo[] {
+async function getActiveSessions(): Promise<ActiveSessionInfo[]> {
   const ptySessionsMap = getPtySessionsMap();
   const sessions: ActiveSessionInfo[] = [];
   for (const [key, sessionInfo] of ptySessionsMap) {
     const status =
       typeof sessionInfo.status === 'string' ? sessionInfo.status : SESSION_STATUS.IDLE;
     const projectPath = typeof sessionInfo.projectPath === 'string' ? sessionInfo.projectPath : '';
-    const sessionId = typeof sessionInfo.sessionId === 'string' ? sessionInfo.sessionId : '';
+    const providerSessionId =
+      typeof sessionInfo.sessionId === 'string' ? sessionInfo.sessionId : '';
     const exitCode = typeof sessionInfo.exitCode === 'number' ? sessionInfo.exitCode : null;
     const lastActivity = toTimestampMsOrNow(sessionInfo.lastActivity);
+
+    // Convert provider_session_id to app_session_id
+    let sessionId = providerSessionId;
+    if (providerSessionId) {
+      const appSession = await appSessionRepository.findByProviderSessionId(providerSessionId);
+      if (appSession) {
+        sessionId = appSession.app_session_id;
+      }
+    }
+
     sessions.push({
       key,
       projectPath,
@@ -509,29 +520,52 @@ export function mountRoutes(app: Application, _PORT: number): void {
   });
 
   // Active sessions API endpoint (protected)
-  app.get('/api/active-sessions', authenticateToken, (req: Request, res: Response) => {
-    // Get PTY sessions
-    const ptySessions = getActiveSessions();
+  app.get('/api/active-sessions', authenticateToken, async (req: Request, res: Response) => {
+    try {
+      // Get PTY sessions (now async)
+      const ptySessions = await getActiveSessions();
 
-    // Get SDK sessions (Claude chat sessions)
-    const sdkSessions = getActiveClaudeSDKSessions();
-    const formattedSdkSessions: ActiveSessionInfo[] = sdkSessions.map((session) => ({
-      key: `sdk_${session.sessionId}`,
-      projectPath: session.projectPath ?? '',
-      sessionId: session.sessionId,
-      status: session.status,
-      lastActivity: toTimestampMsOrNow(session.startTime),
-      lastUserInput: session.lastUserInput || null,
-      source: 'sdk',
-    }));
+      // Get SDK sessions (Claude chat sessions)
+      const sdkSessions = getActiveClaudeSDKSessions();
 
-    // Merge both session types
-    const allSessions = [...ptySessions, ...formattedSdkSessions];
+      // Convert SDK session IDs to app-session-xxx format
+      const formattedSdkSessions: ActiveSessionInfo[] = [];
+      for (const session of sdkSessions) {
+        let sessionId = session.sessionId;
 
-    res.json({
-      sessions: allSessions,
-      statuses: SESSION_STATUS,
-    });
+        // Convert provider_session_id to app_session_id
+        if (sessionId) {
+          const appSession = await appSessionRepository.findByProviderSessionId(sessionId);
+          if (appSession) {
+            sessionId = appSession.app_session_id;
+          }
+        }
+
+        formattedSdkSessions.push({
+          key: `sdk_${session.sessionId}`,
+          projectPath: session.projectPath ?? '',
+          sessionId: sessionId,
+          status: session.status,
+          lastActivity: toTimestampMsOrNow(session.startTime),
+          lastUserInput: session.lastUserInput || null,
+          source: 'sdk',
+        });
+      }
+
+      // Merge both session types
+      const allSessions = [...ptySessions, ...formattedSdkSessions];
+
+      res.json({
+        sessions: allSessions,
+        statuses: SESSION_STATUS,
+      });
+    } catch (error) {
+      console.error('[API] Error fetching active sessions:', error);
+      res.status(500).json({
+        error: 'Failed to fetch active sessions',
+        details: error instanceof Error ? error.message : String(error),
+      });
+    }
   });
 
   // Acknowledge a completed/failed session (removes it from active sessions)
