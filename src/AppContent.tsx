@@ -291,6 +291,13 @@ function AppContent(): JSX.Element {
                   isMobile={isMobile}
                   onToggleSidebar={() => setSidebarVisible(false)}
                   activeSessions={sidebarSessionStatuses}
+                  onAcknowledgeSession={(sessionId: string) => {
+                    setSessionStatuses((prev) => {
+                      const updated = { ...prev };
+                      delete updated[sessionId];
+                      return updated;
+                    });
+                  }}
                   additionalSessions={additionalSessions}
                   loadingSessions={loadingSessions}
                   initialSessionsLoaded={initialSessionsLoaded}
@@ -356,6 +363,13 @@ function AppContent(): JSX.Element {
           isMobile={isMobile}
           setSidebarVisible={setSidebarVisible}
           activeSessions={sidebarSessionStatuses}
+          onAcknowledgeSession={(sessionId: string) => {
+            setSessionStatuses((prev) => {
+              const updated = { ...prev };
+              delete updated[sessionId];
+              return updated;
+            });
+          }}
           additionalSessions={additionalSessions}
           loadingSessions={loadingSessions}
           initialSessionsLoaded={initialSessionsLoaded}

@@ -573,9 +573,12 @@ export function mountRoutes(app: Application, _PORT: number): void {
   app.post(
     '/api/sessions/:sessionId/acknowledge',
     authenticateToken,
-    (req: Request, res: Response) => {
+    async (req: Request, res: Response) => {
       const { sessionId } = req.params;
-      const removed = acknowledgeSessionCompletion(sessionId);
+      // Frontend sends app session ID, but activeSessions map is keyed by provider session ID
+      const providerSessionId =
+        await appSessionService.resolveProviderSessionIdByAppSession(sessionId);
+      const removed = acknowledgeSessionCompletion(providerSessionId ?? sessionId);
       res.json({ success: true, removed });
     }
   );

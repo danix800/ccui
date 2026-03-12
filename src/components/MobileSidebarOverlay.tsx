@@ -33,6 +33,7 @@ interface MobileSidebarOverlayProps {
   updateAvailable?: boolean;
   wsLoadingProgress?: LoadingProgress;
   activeSessions: Record<string, SessionStatus>;
+  onAcknowledgeSession?: (sessionId: string) => void;
   additionalSessions: Record<string, SessionListItem[]>;
   loadingSessions: Record<string, boolean>;
   initialSessionsLoaded: Record<string, boolean>;
@@ -69,6 +70,7 @@ const MobileSidebarOverlay: React.FC<MobileSidebarOverlayProps> = ({
   isMobile,
   setSidebarVisible,
   activeSessions,
+  onAcknowledgeSession,
   additionalSessions,
   loadingSessions,
   initialSessionsLoaded,
@@ -125,6 +127,7 @@ const MobileSidebarOverlay: React.FC<MobileSidebarOverlayProps> = ({
           isMobile={isMobile}
           onToggleSidebar={() => setSidebarVisible && setSidebarVisible(false)}
           activeSessions={activeSessions as Record<string, SessionStatus>}
+          onAcknowledgeSession={onAcknowledgeSession}
           additionalSessions={additionalSessions}
           loadingSessions={loadingSessions}
           initialSessionsLoaded={initialSessionsLoaded}

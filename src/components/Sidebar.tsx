@@ -49,6 +49,7 @@ interface SidebarProps {
   selectedSession?: SessionListItem | null;
   updateAvailable?: boolean;
   activeSessions?: Record<string, SessionStatus>;
+  onAcknowledgeSession?: (sessionId: string) => void;
   additionalSessions: Record<string, SessionListItem[]>;
   loadingSessions: Record<string, boolean>;
   initialSessionsLoaded: Record<string, boolean>;
@@ -78,6 +79,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   isMobile,
   onToggleSidebar,
   activeSessions,
+  onAcknowledgeSession,
   additionalSessions,
   loadingSessions,
   initialSessionsLoaded,
@@ -316,13 +318,19 @@ const Sidebar: React.FC<SidebarProps> = ({
           getAllSessions={getAllSessionsForProject}
           onToggleProject={projectManagement.toggleProject}
           onProjectSelect={handleProjectSelect}
-          onSessionClick={(session: SessionListItem, projectName: string) =>
+          onSessionClick={(session: SessionListItem, projectName: string) => {
+            // Optimistically remove completed/failed status before the API call
+            const sessionId = session.session_id || session.id;
+            const status = activeSessions?.[sessionId];
+            if (status && (status.status === 'completed' || status.status === 'failed')) {
+              onAcknowledgeSession?.(sessionId);
+            }
             sessionManagement.handleSessionClick(
               session,
               projectName,
               onSessionSelect || (() => {})
-            )
-          }
+            );
+          }}
           onEditingNameChange={sidebarState.setEditingName}
           onSaveProjectName={projectManagement.saveProjectName}
           onCancelEditing={projectManagement.cancelEditing}
