@@ -634,8 +634,8 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
         );
       }
 
-      // Special case: Task tool — render with nested subagent messages
-      if (toolNameStr === 'Task') {
+      // Special case: Task/Agent tool — render with nested subagent messages
+      if (toolNameStr === 'Task' || toolNameStr === 'Agent') {
         const isTaskRunning = !toolResultObj; // No result yet = still running
 
         // Extract fields from input for the card header and prompt display
@@ -686,7 +686,9 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                   )}
                 </div>
                 <div className="flex flex-col">
-                  <span className="font-semibold text-gray-900 dark:text-white text-sm">Task</span>
+                  <span className="font-semibold text-gray-900 dark:text-white text-sm">
+                    {toolNameStr}
+                  </span>
                   {subtitle && (
                     <span className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[400px]">
                       {subtitle}

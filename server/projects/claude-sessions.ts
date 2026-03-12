@@ -456,14 +456,41 @@ async function getSessionMessages(
       }
     }
 
-    // Also load agent sidechain messages (subagent/Task tool activity).
-    // Agent JSONL files share the same sessionId as the main session but contain
-    // the inner tool calls and results produced by Task subagents.
-    // We mark them with isSidechain=true so the frontend can nest them inside Task cards.
+    // Load agent sidechain messages from BOTH old and new formats:
+    // Old format: agent-{agentId}.jsonl in the same directory as the main JSONL
+    // New format: {sessionId}/subagents/agent-{agentId}.jsonl in a subdirectory
+    // Both contain inner tool calls/results produced by Task/Agent subagents.
+    // We mark them with isSidechain=true so the frontend can nest them inside Task/Agent cards.
+
+    // Collect all agent JSONL file paths to process
+    const agentFilesToProcess: Array<{ filePath: string; agentId: string }> = [];
+
+    // Old format: agent-*.jsonl in project directory
     for (const file of agentJsonlFiles) {
-      const jsonlFile = path.join(projectDir, file);
-      const agentId = file.replace('agent-', '').replace('.jsonl', '');
-      const fileStream = fsSync.createReadStream(jsonlFile);
+      agentFilesToProcess.push({
+        filePath: path.join(projectDir, file),
+        agentId: file.replace('agent-', '').replace('.jsonl', ''),
+      });
+    }
+
+    // New format: {sessionId}/subagents/agent-*.jsonl
+    const subagentsDir = path.join(projectDir, sessionId, 'subagents');
+    try {
+      const subagentFiles = await fs.readdir(subagentsDir);
+      for (const file of subagentFiles) {
+        if (file.startsWith('agent-') && file.endsWith('.jsonl')) {
+          agentFilesToProcess.push({
+            filePath: path.join(subagentsDir, file),
+            agentId: file.replace('agent-', '').replace('.jsonl', ''),
+          });
+        }
+      }
+    } catch {
+      // subagents directory doesn't exist — no new-format agents for this session
+    }
+
+    for (const { filePath, agentId } of agentFilesToProcess) {
+      const fileStream = fsSync.createReadStream(filePath);
       const rl = readline.createInterface({
         input: fileStream,
         crlfDelay: Infinity,
