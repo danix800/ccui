@@ -108,7 +108,12 @@
     "copyName": "Copy project name",
     "copyPath": "Copy project path",
     "deleteAllSessions": "Delete all sessions",
-    "delete": "Delete project"
+    "delete": "Delete project",
+    "sessionRename": "Rename",
+    "sessionDelete": "Delete",
+    "copyAppId": "Copy App ID",
+    "copyRawId": "Copy Raw ID",
+    "copied": "Copied!"
   },
   "version": {
     "updateAvailable": "Update available"

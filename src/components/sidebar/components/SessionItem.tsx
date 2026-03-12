@@ -1,5 +1,7 @@
-import { Clock, Trash2, Edit2, Check, X } from 'lucide-react';
-import React from 'react';
+import { Clock, Trash2, Edit2, Check, X, Copy } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import ReactDOM from 'react-dom';
+import { useTranslation } from 'react-i18next';
 
 import ClaudeLogo from '@/components/ClaudeLogo';
 import CodexLogo from '@/components/CodexLogo';
@@ -38,6 +40,11 @@ interface SessionItemProps {
   t: TFunction;
 }
 
+interface ContextMenuPosition {
+  x: number;
+  y: number;
+}
+
 const SessionItem: React.FC<SessionItemProps> = ({
   session,
   project,
@@ -57,6 +64,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
   onStartEditingSession,
   onCancelEditingSession,
 }) => {
+  const { t: tSidebar } = useTranslation('sidebar');
   const {
     isCursorSession,
     isCodexSession,
@@ -70,6 +78,147 @@ const SessionItem: React.FC<SessionItemProps> = ({
 
   const sessionId = session.id;
   const selectedSessionId = selectedSession?.id;
+
+  const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(null);
+  const [copiedItem, setCopiedItem] = useState<string | null>(null);
+
+  const closeContextMenu = useCallback(() => {
+    setContextMenu(null);
+    setCopiedItem(null);
+  }, []);
+
+  // Close context menu on outside click, another context menu, or Escape
+  useEffect(() => {
+    if (!contextMenu) return;
+
+    const handleClickOutside = () => closeContextMenu();
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeContextMenu();
+    };
+
+    document.addEventListener('click', handleClickOutside);
+    document.addEventListener('contextmenu', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('click', handleClickOutside);
+      document.removeEventListener('contextmenu', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [contextMenu, closeContextMenu]);
+
+  const handleContextMenu = useCallback(
+    (e: React.MouseEvent) => {
+      // Don't show context menu for Cursor sessions
+      if (isCursorSession) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setContextMenu({ x: e.clientX, y: e.clientY });
+    },
+    [isCursorSession]
+  );
+
+  const handleRename = useCallback(() => {
+    closeContextMenu();
+    onStartEditingSession(session);
+  }, [closeContextMenu, onStartEditingSession, session]);
+
+  const handleDelete = useCallback(() => {
+    closeContextMenu();
+    onDeleteSession(project.name, sessionId, sessionName, session.provider);
+  }, [closeContextMenu, onDeleteSession, project.name, sessionId, sessionName, session.provider]);
+
+  const handleCopyAppId = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(session.id);
+      setCopiedItem('appId');
+      setTimeout(() => {
+        closeContextMenu();
+      }, 800);
+    } catch (_error) {
+      console.error('Failed to copy:', _error);
+    }
+  }, [session.id, closeContextMenu]);
+
+  const handleCopyRawId = useCallback(async () => {
+    if (!session.provider_session_id) return;
+    try {
+      await navigator.clipboard.writeText(session.provider_session_id);
+      setCopiedItem('rawId');
+      setTimeout(() => {
+        closeContextMenu();
+      }, 800);
+    } catch (_error) {
+      console.error('Failed to copy:', _error);
+    }
+  }, [session.provider_session_id, closeContextMenu]);
+
+  const renderContextMenu = () => {
+    if (!contextMenu) return null;
+
+    const menuX = Math.min(contextMenu.x, window.innerWidth - 200);
+    const menuY = Math.min(contextMenu.y, window.innerHeight - 220);
+
+    return ReactDOM.createPortal(
+      <div
+        className="fixed bg-card border border-border rounded-lg shadow-xl py-1 z-50 min-w-[180px]"
+        style={{ left: menuX, top: menuY }}
+        onClick={(e) => e.stopPropagation()}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        {/* Rename */}
+        {!isCodexSession && (
+          <button
+            className="w-full px-3 py-2 text-sm text-left hover:bg-accent flex items-center gap-2"
+            onClick={handleRename}
+          >
+            <Edit2 className="w-4 h-4" />
+            {tSidebar('contextMenu.sessionRename')}
+          </button>
+        )}
+
+        {/* Delete */}
+        <button
+          className="w-full px-3 py-2 text-sm text-left hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400 flex items-center gap-2"
+          onClick={handleDelete}
+        >
+          <Trash2 className="w-4 h-4" />
+          {tSidebar('contextMenu.sessionDelete')}
+        </button>
+
+        {/* Separator */}
+        <div className="border-t border-border my-1" />
+
+        {/* Copy App ID */}
+        <button
+          className="w-full px-3 py-2 text-sm text-left hover:bg-accent flex items-center gap-2"
+          onClick={handleCopyAppId}
+        >
+          <Copy className="w-4 h-4" />
+          {copiedItem === 'appId'
+            ? tSidebar('contextMenu.copied')
+            : tSidebar('contextMenu.copyAppId')}
+        </button>
+
+        {/* Copy Raw ID */}
+        <button
+          className={cn(
+            'w-full px-3 py-2 text-sm text-left flex items-center gap-2',
+            session.provider_session_id
+              ? 'hover:bg-accent'
+              : 'text-muted-foreground/50 cursor-not-allowed'
+          )}
+          onClick={handleCopyRawId}
+          disabled={!session.provider_session_id}
+        >
+          <Copy className="w-4 h-4" />
+          {copiedItem === 'rawId'
+            ? tSidebar('contextMenu.copied')
+            : tSidebar('contextMenu.copyRawId')}
+        </button>
+      </div>,
+      document.body
+    );
+  };
 
   return (
     <div data-testid="session-item" className="group relative">
@@ -182,6 +331,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
           )}
           onClick={() => onSessionClick(session, project.name)}
           onTouchEnd={handleTouchClick(() => onSessionClick(session, project.name))}
+          onContextMenu={handleContextMenu}
         >
           <div className="flex items-start gap-2 min-w-0 w-full">
             {isCursorSession ? (
@@ -201,10 +351,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
                   {formatTimeAgo(sessionTime, currentTime, t)}
                 </span>
                 {messageCount > 0 && (
-                  <Badge
-                    variant="secondary"
-                    className="text-xs px-1 py-0 ml-auto group-hover:opacity-0 transition-opacity"
-                  >
+                  <Badge variant="secondary" className="text-xs px-1 py-0 ml-auto">
                     {messageCount}
                   </Badge>
                 )}
@@ -212,78 +359,53 @@ const SessionItem: React.FC<SessionItemProps> = ({
             </div>
           </div>
         </Button>
-        {!isCursorSession && (
-          <div className="absolute right-2 top-1/2 transform -translate-y-1/2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-all duration-200">
-            {editingSession === sessionId && !isCodexSession ? (
-              <>
-                <input
-                  type="text"
-                  value={editingSessionName || ''}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    onEditingSessionNameChange(e.target.value)
-                  }
-                  onKeyDown={(e) => {
-                    e.stopPropagation();
-                    if (e.key === 'Enter') {
-                      onUpdateSessionSummary(project.name, sessionId, editingSessionName || '');
-                    } else if (e.key === 'Escape') {
-                      onCancelEditingSession();
-                    }
-                  }}
-                  onClick={(e) => e.stopPropagation()}
-                  className="w-32 px-2 py-1 text-xs border border-border rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary"
-                  autoFocus
-                />
-                <button
-                  className="w-6 h-6 bg-green-50 hover:bg-green-100 dark:bg-green-900/20 dark:hover:bg-green-900/40 rounded flex items-center justify-center"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onUpdateSessionSummary(project.name, sessionId, editingSessionName || '');
-                  }}
-                  title={t('tooltips.save')}
-                >
-                  <Check className="w-3 h-3 text-green-600 dark:text-green-400" />
-                </button>
-                <button
-                  className="w-6 h-6 bg-gray-50 hover:bg-gray-100 dark:bg-gray-900/20 dark:hover:bg-gray-900/40 rounded flex items-center justify-center"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onCancelEditingSession();
-                  }}
-                  title={t('tooltips.cancel')}
-                >
-                  <X className="w-3 h-3 text-gray-600 dark:text-gray-400" />
-                </button>
-              </>
-            ) : (
-              <>
-                {!isCodexSession && (
-                  <button
-                    className="w-6 h-6 bg-gray-50 hover:bg-gray-100 dark:bg-gray-900/20 dark:hover:bg-gray-900/40 rounded flex items-center justify-center"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onStartEditingSession(session);
-                    }}
-                    title={t('tooltips.editSessionName')}
-                  >
-                    <Edit2 className="w-3 h-3 text-gray-600 dark:text-gray-400" />
-                  </button>
-                )}
-                <button
-                  className="w-6 h-6 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 rounded flex items-center justify-center"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDeleteSession(project.name, sessionId, sessionName, session.provider);
-                  }}
-                  title={t('tooltips.deleteSession')}
-                >
-                  <Trash2 className="w-3 h-3 text-red-600 dark:text-red-400" />
-                </button>
-              </>
-            )}
+        {/* Inline edit mode (triggered by context menu Rename) */}
+        {!isCursorSession && editingSession === sessionId && !isCodexSession && (
+          <div className="absolute right-2 top-1/2 transform -translate-y-1/2 flex items-center gap-1">
+            <input
+              type="text"
+              value={editingSessionName || ''}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                onEditingSessionNameChange(e.target.value)
+              }
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.key === 'Enter') {
+                  onUpdateSessionSummary(project.name, sessionId, editingSessionName || '');
+                } else if (e.key === 'Escape') {
+                  onCancelEditingSession();
+                }
+              }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-32 px-2 py-1 text-xs border border-border rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary"
+              autoFocus
+            />
+            <button
+              className="w-6 h-6 bg-green-50 hover:bg-green-100 dark:bg-green-900/20 dark:hover:bg-green-900/40 rounded flex items-center justify-center"
+              onClick={(e) => {
+                e.stopPropagation();
+                onUpdateSessionSummary(project.name, sessionId, editingSessionName || '');
+              }}
+              title={t('tooltips.save')}
+            >
+              <Check className="w-3 h-3 text-green-600 dark:text-green-400" />
+            </button>
+            <button
+              className="w-6 h-6 bg-gray-50 hover:bg-gray-100 dark:bg-gray-900/20 dark:hover:bg-gray-900/40 rounded flex items-center justify-center"
+              onClick={(e) => {
+                e.stopPropagation();
+                onCancelEditingSession();
+              }}
+              title={t('tooltips.cancel')}
+            >
+              <X className="w-3 h-3 text-gray-600 dark:text-gray-400" />
+            </button>
           </div>
         )}
       </div>
+
+      {/* Context Menu Portal */}
+      {renderContextMenu()}
     </div>
   );
 };

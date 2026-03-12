@@ -108,7 +108,12 @@
     "copyName": "复制项目名称",
     "copyPath": "复制项目路径",
     "deleteAllSessions": "删除所有会话",
-    "delete": "删除项目"
+    "delete": "删除项目",
+    "sessionRename": "重命名",
+    "sessionDelete": "删除",
+    "copyAppId": "复制会话 App ID",
+    "copyRawId": "复制会话 Raw ID",
+    "copied": "已复制！"
   },
   "version": {
     "updateAvailable": "有可用更新"
