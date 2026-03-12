@@ -1,5 +1,6 @@
 import { spawn } from 'child_process';
 
+import { writeOpencodeMcpConfig } from '@server/opencode-mcp-config';
 import { isRecord } from '@shared/utils/record';
 
 import type { ChildProcess } from 'child_process';
@@ -108,8 +109,22 @@ export async function runOpencode(
   options: OpencodeRunOptions = {},
   ws: WebSocketLike
 ): Promise<void> {
+  const workingDirectory = options.cwd || options.projectPath || process.cwd();
+
+  // Write MCP server configs to opencode.json before spawning
+  try {
+    const mcpCount = await writeOpencodeMcpConfig(workingDirectory);
+    if (mcpCount > 0) {
+      console.log(
+        `[OpenCode] Injected ${mcpCount} MCP server(s) for session in ${workingDirectory}`
+      );
+    }
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(`[OpenCode] Failed to write MCP config: ${message}`);
+  }
+
   return new Promise((resolve, reject) => {
-    const workingDirectory = options.cwd || options.projectPath || process.cwd();
     const args = ['run', command, '--format', 'json', '--dir', workingDirectory];
 
     if (options.sessionId) {

@@ -31,7 +31,7 @@ class OpencodeProvider extends BaseProvider {
     return {
       streaming: false,
       permissions: false,
-      mcpTools: false,
+      mcpTools: true,
       persistentQueries: false,
       configuration: false,
       readOnly: true,
