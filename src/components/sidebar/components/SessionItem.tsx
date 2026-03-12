@@ -80,11 +80,10 @@ const SessionItem: React.FC<SessionItemProps> = ({
   const selectedSessionId = selectedSession?.id;
 
   const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(null);
-  const [copiedItem, setCopiedItem] = useState<string | null>(null);
+  const [copyToast, setCopyToast] = useState<string | null>(null);
 
   const closeContextMenu = useCallback(() => {
     setContextMenu(null);
-    setCopiedItem(null);
   }, []);
 
   // Close context menu on outside click, another context menu, or Escape
@@ -130,27 +129,25 @@ const SessionItem: React.FC<SessionItemProps> = ({
   const handleCopyAppId = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(session.id);
-      setCopiedItem('appId');
-      setTimeout(() => {
-        closeContextMenu();
-      }, 800);
+      closeContextMenu();
+      setCopyToast(tSidebar('contextMenu.copied'));
+      setTimeout(() => setCopyToast(null), 2000);
     } catch (_error) {
       console.error('Failed to copy:', _error);
     }
-  }, [session.id, closeContextMenu]);
+  }, [session.id, closeContextMenu, tSidebar]);
 
   const handleCopyRawId = useCallback(async () => {
     if (!session.provider_session_id) return;
     try {
       await navigator.clipboard.writeText(session.provider_session_id);
-      setCopiedItem('rawId');
-      setTimeout(() => {
-        closeContextMenu();
-      }, 800);
+      closeContextMenu();
+      setCopyToast(tSidebar('contextMenu.copied'));
+      setTimeout(() => setCopyToast(null), 2000);
     } catch (_error) {
       console.error('Failed to copy:', _error);
     }
-  }, [session.provider_session_id, closeContextMenu]);
+  }, [session.provider_session_id, closeContextMenu, tSidebar]);
 
   const renderContextMenu = () => {
     if (!contextMenu) return null;
@@ -194,9 +191,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
           onClick={handleCopyAppId}
         >
           <Copy className="w-4 h-4" />
-          {copiedItem === 'appId'
-            ? tSidebar('contextMenu.copied')
-            : tSidebar('contextMenu.copyAppId')}
+          {tSidebar('contextMenu.copyAppId')}
         </button>
 
         {/* Copy Raw ID */}
@@ -211,9 +206,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
           disabled={!session.provider_session_id}
         >
           <Copy className="w-4 h-4" />
-          {copiedItem === 'rawId'
-            ? tSidebar('contextMenu.copied')
-            : tSidebar('contextMenu.copyRawId')}
+          {tSidebar('contextMenu.copyRawId')}
         </button>
       </div>,
       document.body
@@ -406,6 +399,15 @@ const SessionItem: React.FC<SessionItemProps> = ({
 
       {/* Context Menu Portal */}
       {renderContextMenu()}
+
+      {/* Copy Toast Portal */}
+      {copyToast &&
+        ReactDOM.createPortal(
+          <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 bg-foreground text-background px-4 py-2 rounded-lg shadow-lg text-sm z-50 animate-in fade-in slide-in-from-bottom-2">
+            {copyToast}
+          </div>,
+          document.body
+        )}
     </div>
   );
 };
