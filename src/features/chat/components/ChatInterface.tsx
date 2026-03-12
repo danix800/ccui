@@ -554,6 +554,18 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     setIsSystemSessionChange,
   });
 
+  const mergeWithPreviousMessages = useCallback(
+    (newMsgs: MessageComponentMessage[], prevMsgs: MessageComponentMessage[]) => {
+      // Preserve childMessages (subagent activity) collected during real-time streaming.
+      // JSONL history doesn't contain parent_tool_use_id, so childMessages would be lost on reload.
+      return mergeChildMessages(
+        newMsgs as Parameters<typeof mergeChildMessages>[0],
+        prevMsgs as Parameters<typeof mergeChildMessages>[1]
+      ) as MessageComponentMessage[];
+    },
+    []
+  );
+
   // External message updates hook
   useExternalMessageUpdates<MessageComponentMessage>({
     externalMessageUpdate,
@@ -569,14 +581,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     scrollToBottom,
     setChatMessages,
     setSessionMessages,
-    mergeWithPreviousMessages: (newMsgs, prevMsgs) => {
-      // Preserve childMessages (subagent activity) collected during real-time streaming.
-      // JSONL history doesn't contain parent_tool_use_id, so childMessages would be lost on reload.
-      return mergeChildMessages(
-        newMsgs as Parameters<typeof mergeChildMessages>[0],
-        prevMsgs as Parameters<typeof mergeChildMessages>[1]
-      ) as MessageComponentMessage[];
-    },
+    mergeWithPreviousMessages,
   });
 
   // Message processor hook
@@ -627,9 +632,15 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     setIsTextareaExpanded,
   });
 
-  // When the user navigates to a specific session, clear any pending "new session" marker
+  // When the user navigates to a *different* session, clear any pending "new session" marker.
+  // Do NOT clear if selectedSession matches the pending session (this means the pending
+  // session's placeholder just arrived from useURLManagement, not a user switch).
   useEffect(() => {
-    if (selectedSession?.id) {
+    if (
+      selectedSession?.id &&
+      pendingViewSessionRef.current &&
+      pendingViewSessionRef.current.sessionId !== selectedSession.id
+    ) {
       pendingViewSessionRef.current = null;
     }
   }, [selectedSession?.id]);

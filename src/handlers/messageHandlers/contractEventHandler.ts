@@ -169,6 +169,12 @@ function handleChatDelta(event: WsEvent & { type: 'chat.delta' }, deps: MessageH
         return updated;
       }
 
+      // Don't create a new streaming message for empty deltas — they come from
+      // content_block_start events and would produce phantom empty assistant blocks
+      if (!event.delta) {
+        return prev;
+      }
+
       // Otherwise, create a new streaming message
       updated.push({
         type: 'assistant',
@@ -536,7 +542,8 @@ function handleSessionCreated(
   })();
 
   const tempSessionId =
-    typeof currentSessionId === 'string' && currentSessionId.startsWith('new-session-')
+    typeof currentSessionId === 'string' &&
+    (currentSessionId.startsWith('new-session-') || currentSessionId.startsWith('app-'))
       ? currentSessionId
       : null;
 
@@ -557,7 +564,11 @@ function handleSessionCreated(
     sessionStorage.setItem('pendingSessionId', event.sessionId);
 
     try {
-      if (pendingViewSessionRef.current && !pendingViewSessionRef.current.sessionId) {
+      if (pendingViewSessionRef.current && typeof pendingViewSessionRef.current === 'object') {
+        // Always update the sessionId: the ref may already hold the optimistic `app-xxx`
+        // ID set by useMessageSubmit. Replace it with the real session ID so that
+        // useSessionLoader's early-return guard still matches after the URL navigates
+        // from /session/app-xxx to /session/<realId>.
         pendingViewSessionRef.current.sessionId = event.sessionId;
       }
     } catch (error) {

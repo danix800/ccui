@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 
 import CollapsedSidebar from '@/components/CollapsedSidebar';
@@ -11,7 +11,11 @@ import { VersionUpgradeModal } from '@/components/VersionUpgradeModal';
 import { useWebSocketContext } from '@/contexts/useWebSocketContext';
 import { useAppWebSocket } from '@/features/chat/hooks/useAppWebSocket';
 import { useSessionHandlers } from '@/features/chat/hooks/useSessionHandlers';
-import { useSessions, useSessionStatusPolling } from '@/features/chat/hooks/useSessions';
+import {
+  useSessions,
+  useSessionStatusPolling,
+  type SessionStatus,
+} from '@/features/chat/hooks/useSessions';
 import QuickSettingsPanel from '@/features/settings/components/QuickSettingsPanel';
 import Settings from '@/features/settings/components/Settings';
 import { useSettings } from '@/features/settings/hooks/useSettings';
@@ -221,6 +225,21 @@ function AppContent(): JSX.Element {
 
   // MainContent props organization
 
+  // Build sidebar session statuses from WebSocket-based Sets (app-session-xxx IDs)
+  // instead of the polling API which returns provider UUIDs that don't match sidebar IDs
+  const sidebarSessionStatuses = useMemo(() => {
+    const statuses: Record<string, SessionStatus> = {};
+    for (const id of processingSessions) {
+      statuses[id] = { status: 'running' };
+    }
+    for (const id of activeSessions) {
+      if (!statuses[id]) {
+        statuses[id] = { status: 'running' };
+      }
+    }
+    return statuses;
+  }, [activeSessions, processingSessions]);
+
   return (
     <div className="fixed inset-0 flex bg-background">
       <Outlet />
@@ -261,7 +280,7 @@ function AppContent(): JSX.Element {
                   isPWA={isPWA}
                   isMobile={isMobile}
                   onToggleSidebar={() => setSidebarVisible(false)}
-                  activeSessions={sessionStatuses}
+                  activeSessions={sidebarSessionStatuses}
                   additionalSessions={additionalSessions}
                   loadingSessions={loadingSessions}
                   initialSessionsLoaded={initialSessionsLoaded}
@@ -326,7 +345,7 @@ function AppContent(): JSX.Element {
           isPWA={isPWA}
           isMobile={isMobile}
           setSidebarVisible={setSidebarVisible}
-          activeSessions={sessionStatuses}
+          activeSessions={sidebarSessionStatuses}
           additionalSessions={additionalSessions}
           loadingSessions={loadingSessions}
           initialSessionsLoaded={initialSessionsLoaded}

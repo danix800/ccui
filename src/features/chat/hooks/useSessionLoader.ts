@@ -239,6 +239,19 @@ export function useSessionLoader<TChatMessage>({
         // Capture the target session ID at the start
         const targetSessionId = selectedSession.id;
 
+        // Skip loading for pending view sessions (just created via first message send).
+        // The user message is already in chatMessages from useMessageSubmit, and loading
+        // from the API with a temp `app-` ID would return empty results and overwrite it.
+        if (
+          pendingViewSessionRef.current &&
+          pendingViewSessionRef.current.sessionId === targetSessionId
+        ) {
+          setCurrentSessionId(targetSessionId);
+          loadingTargetSessionIdRef.current = targetSessionId;
+          isLoadingSessionRef.current = false;
+          return;
+        }
+
         // Check if we're already handling this session ID internally
         const isInternalSameSession = loadingTargetSessionIdRef.current === targetSessionId;
 
@@ -275,15 +288,15 @@ export function useSessionLoader<TChatMessage>({
             setSessionMessages((prev) => (prev.length === 0 ? prev : []));
             setClaudeStatus(null);
             setCanAbortSession(false);
+            // Reset loading state when switching sessions (unless the new session is processing)
+            // The restore effect will set it back to true if needed
+            setIsLoading(false);
           }
           // Reset pagination state when switching sessions
           paginationManager.resetPagination();
           // Reset token budget when switching sessions
           // It will update when user sends a message and receives new budget from WebSocket
           setTokenBudget(null);
-          // Reset loading state when switching sessions (unless the new session is processing)
-          // The restore effect will set it back to true if needed
-          setIsLoading(false);
 
           // Check if the session is currently processing on the backend
           SessionStatusChecker.checkSessionStatus(
@@ -418,13 +431,22 @@ export function useSessionLoader<TChatMessage>({
       // New session view (no selected session)
       // Two scenarios:
       // 1. User explicitly navigated to create a new session (should clear UI and reset currentSessionId)
-      // 2. A new session was just created via session-created message (should preserve messages)
+      // 2. A new session was just created via first message send (should preserve messages & loading)
       //
-      // We distinguish these by checking isSystemSessionChangeRef (not state):
+      // We distinguish these by checking isSystemSessionChangeRef (not state) and
+      // pendingViewSessionRef (set by useMessageSubmit before navigation):
       // - If ref is true, preserve everything (session-created just fired)
+      // - If pendingViewSession exists, a message was just submitted — preserve loading state
       // - If ref is false AND currentSessionId has a value, user navigated away
       // Using ref instead of state prevents race condition where state change
       // triggers useEffect re-run that clears messages prematurely
+
+      // If a message was just submitted and we're waiting for the session to be created,
+      // skip resetting state entirely. useURLManagement will set selectedSession shortly,
+      // and the pendingViewSession early-return above will handle it.
+      if (pendingViewSessionRef.current) {
+        return;
+      }
 
       if (!isSystemSessionChangeRef.current && currentSessionIdRef.current) {
         // User explicitly navigated away from an existing session to create a new one

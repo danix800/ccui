@@ -28,7 +28,7 @@ interface MainContentPropsData {
   processingSessions: Set<string>;
   // The actual function from useSessions takes just the real session ID
   onReplaceTemporarySession: (realSessionId: string) => void;
-  onNavigateToSession: (sessionId: string) => void;
+  onNavigateToSession: (projectId: string, sessionId: string) => void;
   onShowSettings: () => void;
   autoExpandTools: boolean;
   showRawParameters: boolean;
@@ -145,7 +145,7 @@ export function useMainContentProps({
     processingSessions,
     onReplaceTemporarySession: replaceTemporarySession,
     onNavigateToSession: useCallback(
-      (sessionId: string) => navigate(`/session/${sessionId}`),
+      (_projectId: string, sessionId: string) => navigate(`/session/${sessionId}`),
       [navigate]
     ),
     onShowSettings: useCallback(() => setShowSettings(true), [setShowSettings]),

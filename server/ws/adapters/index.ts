@@ -75,16 +75,22 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
         isPlainRecord(effective.content_block) &&
         effective.content_block.type === 'text'
       ) {
-        // Start of text content block - could be empty delta
-        events.push({
-          type: 'chat.delta',
-          kind: 'message',
-          delta:
-            typeof effective.content_block.text === 'string' ? effective.content_block.text : '',
-          parentToolUseId,
-          sessionId,
-          timestamp,
-        });
+        // Start of text content block — only emit if it carries initial text.
+        // Empty content_block_start events (text: '' or undefined) are common at
+        // the beginning of a turn and would create phantom empty assistant messages
+        // in the frontend, especially visible after a page refresh during processing.
+        const blockText =
+          typeof effective.content_block.text === 'string' ? effective.content_block.text : '';
+        if (blockText) {
+          events.push({
+            type: 'chat.delta',
+            kind: 'message',
+            delta: blockText,
+            parentToolUseId,
+            sessionId,
+            timestamp,
+          });
+        }
       } else if (
         effective &&
         effective.type === 'content_block_delta' &&
@@ -129,9 +135,9 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
       // Handle SDKAssistantMessage: extract content blocks from message.content[]
       // This handles complete assistant messages (type: 'assistant') which contain
       // tool_use and text blocks in message.content array.
-      // NOTE: Only process when parentToolUseId is set (subagent messages).
-      // Main agent assistant messages are already handled via streaming (stream_event path above).
-      if (parentToolUseId && assistantMessage && Array.isArray(assistantMessage.content)) {
+      // Since SDK 0.2.x no longer sends stream_event messages, this path handles
+      // both main agent and subagent assistant messages.
+      if (assistantMessage && Array.isArray(assistantMessage.content)) {
         // Collect text from text blocks to emit as a single chat.message
         const textParts: string[] = [];
 

@@ -124,8 +124,15 @@ export function useURLManagement({
         // Don't redirect to home, let the session load naturally
 
         // Try to handle newly created sessions that aren't in the projects list yet
-        const pendingSessionId = sessionStorage.getItem('pendingSessionId');
-        if (sessionId && (sessionId === pendingSessionId || sessionId.startsWith('new-session-'))) {
+        const pendingSessionId =
+          sessionStorage.getItem('pendingAppSessionId') ||
+          sessionStorage.getItem('pendingSessionId');
+        if (
+          sessionId &&
+          (sessionId === pendingSessionId ||
+            sessionId.startsWith('new-session-') ||
+            sessionId.startsWith('app-'))
+        ) {
           // It's a new session we just created or are creating
           // Construct a temporary session object to keep the UI stable
           if (!selectedSession || selectedSession.id !== sessionId) {
