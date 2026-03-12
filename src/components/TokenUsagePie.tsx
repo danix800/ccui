@@ -23,7 +23,10 @@ const TokenUsagePie: React.FC<TokenUsagePieProps> = ({ used, total }) => {
   };
 
   return (
-    <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
+    <div
+      className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400"
+      title={`${used.toLocaleString()} / ${total.toLocaleString()} tokens`}
+    >
       <svg width="24" height="24" viewBox="0 0 24 24" className="transform -rotate-90">
         {/* Background circle */}
         <circle
@@ -48,9 +51,7 @@ const TokenUsagePie: React.FC<TokenUsagePieProps> = ({ used, total }) => {
           strokeLinecap="round"
         />
       </svg>
-      <span title={`${used.toLocaleString()} / ${total.toLocaleString()} tokens`}>
-        {percentage.toFixed(1)}%
-      </span>
+      <span>{percentage.toFixed(1)}%</span>
     </div>
   );
 };
