@@ -11,6 +11,18 @@ import type { WsEvent } from '@shared/models';
 // Helpers for subagent (Task tool) child message nesting
 // ---------------------------------------------------------------------------
 
+// Track session IDs that have been aborted/stopped to prevent stale messages
+// from being rendered after the session status has been set to not-processing.
+const abortedSessionIds = new Set<string>();
+
+/**
+ * Check if an incoming event belongs to an aborted session.
+ * Events without a sessionId are let through (they may be global events).
+ */
+function isEventFromAbortedSession(event: WsEvent): boolean {
+  return typeof event.sessionId === 'string' && abortedSessionIds.has(event.sessionId);
+}
+
 /**
  * Find the index of the parent Task tool-call message whose toolId matches
  * the given parentToolUseId.
@@ -111,6 +123,9 @@ export function handleWsEvent(event: WsEvent, deps: MessageHandlerDeps): void {
 function handleChatDelta(event: WsEvent & { type: 'chat.delta' }, deps: MessageHandlerDeps): void {
   const { setChatMessages, setStreamingMessage, setStreamingThinking } = deps;
 
+  // Ignore messages from aborted sessions
+  if (isEventFromAbortedSession(event)) return;
+
   if (event.kind === 'thinking') {
     // Update thinking state for current streaming message
     setStreamingThinking(event.delta);
@@ -199,6 +214,9 @@ function handleChatMessage(
   deps: MessageHandlerDeps
 ): void {
   const { setChatMessages, setStreamingMessage, setIsLoading, setCanAbortSession } = deps;
+
+  // Ignore messages from aborted sessions
+  if (isEventFromAbortedSession(event)) return;
 
   const toEpochMs = (value: unknown): number | null => {
     if (value instanceof Date) {
@@ -357,6 +375,9 @@ function handleToolCall(
 ): void {
   const { setChatMessages } = deps;
 
+  // Ignore messages from aborted sessions
+  if (isEventFromAbortedSession(event)) return;
+
   // If this tool call belongs to a subagent, nest it inside the parent Task's childMessages
   if (event.parentToolUseId) {
     setChatMessages((prev) => {
@@ -426,6 +447,9 @@ function handleToolResult(
 ): void {
   const { setChatMessages } = deps;
 
+  // Ignore messages from aborted sessions
+  if (isEventFromAbortedSession(event)) return;
+
   // If this result belongs to a subagent tool, update it inside the parent Task's childMessages
   if (event.parentToolUseId) {
     setChatMessages((prev) => {
@@ -491,8 +515,15 @@ function handleSessionStatus(
   // Update provider-specific status
   setClaudeStatus(event.isProcessing ? 'processing' : null);
 
+  // When a session starts processing again, clear its aborted flag
+  if (event.isProcessing && event.sessionId) {
+    abortedSessionIds.delete(event.sessionId);
+  }
+
   if (!event.isProcessing) {
+    // Mark session as aborted so subsequent stale messages are ignored
     if (event.sessionId) {
+      abortedSessionIds.add(event.sessionId);
       onSessionNotProcessing?.(event.sessionId);
       onSessionInactive?.(event.sessionId);
       setPendingPermissionRequests((prev) =>

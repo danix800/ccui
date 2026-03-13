@@ -20,6 +20,7 @@ export interface SessionData {
   instance: QueryInstance;
   startTime: number;
   status: 'running' | 'waiting_input' | 'completed' | 'failed';
+  aborted: boolean;
   tempImagePaths: string[];
   tempDir: string | null;
   projectPath: string | null;
@@ -60,6 +61,7 @@ function addSession(
     instance: queryInstance,
     startTime: Date.now(),
     status: 'running',
+    aborted: false,
     tempImagePaths,
     tempDir,
     projectPath,
@@ -175,6 +177,24 @@ function getAllSessions(): string[] {
 }
 
 /**
+ * Checks if a session has been aborted
+ */
+function isSessionAborted(sessionId: string): boolean {
+  const session = activeSessions.get(sessionId);
+  return session?.aborted === true;
+}
+
+/**
+ * Marks a session as aborted to stop the message loop from sending further messages
+ */
+function markSessionAborted(sessionId: string): void {
+  const session = activeSessions.get(sessionId);
+  if (session) {
+    session.aborted = true;
+  }
+}
+
+/**
  * Checks if an SDK session is currently active
  */
 function isClaudeSDKSessionActive(sessionId: string): boolean {
@@ -212,5 +232,7 @@ export {
   getSessionPermissionPolicy,
   getAllSessions,
   isClaudeSDKSessionActive,
+  isSessionAborted,
+  markSessionAborted,
   getActiveClaudeSDKSessions,
 };

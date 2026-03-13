@@ -9,6 +9,7 @@ import {
   addSession,
   updateSessionStatus,
   scheduleSessionRemoval,
+  isSessionAborted,
 } from '@server/claude-sdk/session-management';
 import { isPlainRecord } from '@shared/utils/record';
 
@@ -237,6 +238,15 @@ function processMessage({
 
   const currentSessionId = sessionState.capturedSessionId || sessionId;
 
+  // Check if session has been aborted - stop sending messages to the frontend
+  if (currentSessionId && isSessionAborted(currentSessionId)) {
+    return {
+      capturedSessionId: sessionState.capturedSessionId,
+      sessionCreatedSent: sessionState.sessionCreatedSent,
+      shouldBreak: true,
+    };
+  }
+
   // Send transformed message
   sendTransformedMessage(
     ws as { send?: (data: unknown) => void },
@@ -374,6 +384,10 @@ export async function runRegularMessageLoop({
 
     currentCapturedSessionId = result.capturedSessionId;
     currentSessionCreatedSent = result.sessionCreatedSent;
+
+    if (result.shouldBreak) {
+      break;
+    }
   }
 
   return {

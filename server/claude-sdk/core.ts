@@ -14,6 +14,7 @@ import {
 import {
   addSession,
   getSession,
+  markSessionAborted,
   scheduleSessionRemoval,
   type QueryInstance,
 } from '@server/claude-sdk/session-management';
@@ -412,6 +413,10 @@ async function abortClaudeSDKSession(sessionId: string): Promise<boolean> {
 
   try {
     console.log(`Aborting SDK session: ${sessionId}`);
+
+    // Mark session as aborted BEFORE interrupt to prevent the message loop
+    // from sending any further messages to the frontend
+    markSessionAborted(sessionId);
 
     // Check if the query instance and transport are still available for writing
     // The transport may have already closed if the underlying process exited
