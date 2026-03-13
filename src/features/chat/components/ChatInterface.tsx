@@ -1029,16 +1029,15 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Floating Action Buttons - bottom right */}
-        <div className="absolute bottom-20 right-4 z-30 flex flex-col items-end gap-2">
-          {/* Terminal toggle */}
+        {/* Floating Action Button - Speed Dial */}
+        <div className="absolute bottom-20 right-4 z-30 group/fab flex flex-col-reverse items-end gap-2">
+          {/* Main trigger button */}
           <button
-            onClick={() => window.dispatchEvent(new Event('toggle-floating-terminal'))}
-            className="group flex items-center gap-2 rounded-full shadow-lg transition-all duration-200 bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 border border-gray-200 dark:border-gray-700 px-2 py-2 hover:px-3 hover:shadow-xl"
-            title="Toggle terminal"
+            className="w-10 h-10 rounded-full shadow-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:shadow-xl transition-all duration-200 flex items-center justify-center"
+            aria-label="Tools"
           >
             <svg
-              className="w-[18px] h-[18px]"
+              className="w-5 h-5 transition-transform duration-200 group-hover/fab:rotate-45"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -1047,52 +1046,64 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 strokeWidth={2}
-                d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                d="M12 4v16m8-8H4"
               />
             </svg>
-            <span className="text-xs font-medium whitespace-nowrap overflow-hidden transition-all duration-200 max-w-0 opacity-0 group-hover:max-w-20 group-hover:opacity-100">
-              Terminal
-            </span>
           </button>
 
-          {/* Outline toggle */}
-          <button
-            onClick={() => setShowOutline((v) => !v)}
-            className={`group flex items-center gap-2 rounded-full shadow-lg transition-all duration-200 ${
-              showOutline
-                ? 'bg-blue-500 text-white px-3 py-2'
-                : 'bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 border border-gray-200 dark:border-gray-700 px-2 py-2 hover:px-3 hover:shadow-xl'
-            }`}
-            title="Toggle outline (⌘⇧O)"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+          {/* Sub-buttons - hidden by default, shown on hover */}
+          <div className="flex flex-col items-end gap-2 transition-all duration-200 opacity-0 scale-95 translate-y-2 pointer-events-none group-hover/fab:opacity-100 group-hover/fab:scale-100 group-hover/fab:translate-y-0 group-hover/fab:pointer-events-auto">
+            {/* Terminal */}
+            <button
+              onClick={() => window.dispatchEvent(new Event('toggle-floating-terminal'))}
+              className="flex items-center gap-2 rounded-full shadow-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 pl-3 pr-2 py-1.5 transition-colors"
+              title="Toggle terminal"
             >
-              <line x1="8" y1="6" x2="21" y2="6" />
-              <line x1="8" y1="12" x2="21" y2="12" />
-              <line x1="8" y1="18" x2="21" y2="18" />
-              <line x1="3" y1="6" x2="3.01" y2="6" />
-              <line x1="3" y1="12" x2="3.01" y2="12" />
-              <line x1="3" y1="18" x2="3.01" y2="18" />
-            </svg>
-            <span
-              className={`text-xs font-medium whitespace-nowrap overflow-hidden transition-all duration-200 ${
+              <span className="text-xs font-medium whitespace-nowrap">Terminal</span>
+              <svg
+                className="w-4 h-4 flex-shrink-0"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                />
+              </svg>
+            </button>
+
+            {/* Outline */}
+            <button
+              onClick={() => setShowOutline((v) => !v)}
+              className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
                 showOutline
-                  ? 'max-w-20 opacity-100'
-                  : 'max-w-0 opacity-0 group-hover:max-w-20 group-hover:opacity-100'
+                  ? 'bg-blue-500 border-blue-500 text-white'
+                  : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
               }`}
+              title="Toggle outline (⌘⇧O)"
             >
-              Outline
-            </span>
-          </button>
+              <span className="text-xs font-medium whitespace-nowrap">Outline</span>
+              <svg
+                className="w-4 h-4 flex-shrink-0"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <line x1="8" y1="6" x2="21" y2="6" />
+                <line x1="8" y1="12" x2="21" y2="12" />
+                <line x1="8" y1="18" x2="21" y2="18" />
+                <line x1="3" y1="6" x2="3.01" y2="6" />
+                <line x1="3" y1="12" x2="3.01" y2="12" />
+                <line x1="3" y1="18" x2="3.01" y2="18" />
+              </svg>
+            </button>
+          </div>
         </div>
 
         {/* Input Area - Fixed Bottom */}
