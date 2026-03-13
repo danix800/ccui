@@ -136,6 +136,85 @@ describe('Regression: new session flow (v1-baseline alignment)', () => {
   });
 });
 
+describe('Regression: session.created must not hijack established app- sessions', () => {
+  test('session.created from another client (AI Master) does NOT navigate when viewing established app- session', () => {
+    // Simulate: user is viewing an existing session with an app- prefixed ID.
+    // AI Master creates a new session via MCP, which broadcasts session.created to all clients.
+    // The frontend should NOT navigate away from the user's current session.
+    const deps = createDeps({
+      currentSessionId: 'app-existing-session-uuid',
+      activeViewSessionId: 'app-existing-session-uuid',
+      pendingViewSessionRef: { current: null },
+      onNavigateToSession: jest.fn(),
+      onReplaceTemporarySession: jest.fn(),
+    });
+
+    const handler = createMessageHandler(deps);
+
+    handler({
+      type: 'session.created',
+      sessionId: 'app-new-session-from-ai-master',
+      timestamp: Date.now(),
+    } as any);
+
+    // The handler must NOT navigate to the new session
+    expect(deps.onNavigateToSession).not.toHaveBeenCalled();
+    // The handler must NOT change the current session ID
+    expect(deps.setCurrentSessionId).not.toHaveBeenCalled();
+    // The handler must NOT mark a system session change
+    expect(deps.setIsSystemSessionChange).not.toHaveBeenCalled();
+  });
+
+  test('session.created DOES navigate when current session is a new-session- temp ID', () => {
+    // This is the legitimate case: user just sent a first message, got a temp new-session- ID,
+    // and the backend responds with the real session ID.
+    const deps = createDeps({
+      currentSessionId: 'new-session-1',
+      pendingViewSessionRef: { current: { sessionId: 'new-session-1' } as any },
+      onNavigateToSession: jest.fn(),
+      onReplaceTemporarySession: jest.fn(),
+    });
+
+    const handler = createMessageHandler(deps);
+
+    handler({
+      type: 'session.created',
+      sessionId: 'real-session-uuid',
+      timestamp: Date.now(),
+    } as any);
+
+    // SHOULD navigate for new-session- temp IDs
+    expect(deps.onNavigateToSession).toHaveBeenCalledWith('real-session-uuid');
+    expect(deps.setCurrentSessionId).toHaveBeenCalledWith('real-session-uuid');
+  });
+
+  test('session.created DOES navigate when pendingAppSessionId matches event', () => {
+    // This is the legitimate case: user sent first message in new session,
+    // pendingAppSessionId was set in sessionStorage, and the backend confirms with same ID.
+    const deps = createDeps({
+      currentSessionId: 'app-pending-123',
+      pendingViewSessionRef: { current: { sessionId: 'app-pending-123' } as any },
+      onNavigateToSession: jest.fn(),
+      onReplaceTemporarySession: jest.fn(),
+    });
+
+    // Set pendingAppSessionId AFTER createDeps (which resets sessionStorage)
+    (globalThis as any).sessionStorage.setItem('pendingAppSessionId', 'app-pending-123');
+
+    const handler = createMessageHandler(deps);
+
+    handler({
+      type: 'session.created',
+      sessionId: 'app-pending-123',
+      providerSessionId: 'provider-uuid-abc',
+      timestamp: Date.now(),
+    } as any);
+
+    // SHOULD process since this client initiated this session
+    expect(deps.setCurrentSessionId).toHaveBeenCalledWith('app-pending-123');
+  });
+});
+
 describe('Regression: session protection additive updates', () => {
   test('isUpdateAdditive supports selectedSession.id (not only session_id)', () => {
     const currentProjects: any[] = [

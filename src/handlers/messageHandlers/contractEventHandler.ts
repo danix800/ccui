@@ -543,7 +543,8 @@ function handleSessionCreated(
 
   const tempSessionId =
     typeof currentSessionId === 'string' &&
-    (currentSessionId.startsWith('new-session-') || currentSessionId.startsWith('app-'))
+    (currentSessionId.startsWith('new-session-') ||
+      (currentSessionId.startsWith('app-') && pendingAppSessionId === currentSessionId))
       ? currentSessionId
       : null;
 
