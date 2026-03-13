@@ -45,6 +45,7 @@ import cliAuthRoutes from '@server/routes/cli-auth';
 import codexRoutes from '@server/routes/codex';
 import commandsRoutes from '@server/routes/commands';
 import cursorRoutes from '@server/routes/cursor';
+import debugRoutes from '@server/routes/debug';
 import gitRoutes from '@server/routes/git';
 import internalApiRoutes from '@server/routes/internal-api';
 import mcpRoutes from '@server/routes/mcp';
@@ -463,6 +464,9 @@ export function mountRoutes(app: Application, _PORT: number): void {
     wss: wss ?? undefined,
   });
   app.use('/api/internal', internalApiRouter);
+
+  // Debug routes (development only, no auth)
+  app.use('/api/debug', debugRoutes);
 
   // Optional API key validation (if configured)
   app.use('/api', validateApiKey);

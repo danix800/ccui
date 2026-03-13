@@ -121,6 +121,7 @@ temp/
 
 logs
 dev-debug.log
+.debug
 # Editor directories and files
 .idea
 .vscode
