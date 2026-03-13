@@ -6,6 +6,7 @@ import CodexLogo from '@/components/CodexLogo';
 import CursorLogo from '@/components/CursorLogo';
 import OpencodeLogo from '@/components/OpencodeLogo';
 import CopyButton from '@/components/shared/CopyButton';
+import AskUserQuestionTool from '@/features/chat/components/AskUserQuestionTool';
 import InteractivePrompt from '@/features/chat/components/InteractivePrompt';
 import MessageTimestamp from '@/features/chat/components/MessageTimestamp';
 import SearchTool from '@/features/chat/components/SearchTool';
@@ -32,6 +33,7 @@ import { shouldGroupMessages } from '@/utils/messageGrouping';
 import { isRecord } from '@shared/utils/record';
 
 import type { PreviewImageArg } from '@/features/chat/components/UserMessage';
+import type { PermissionRequest } from '@/types/messageHandlers';
 import type { UnknownRecord } from '@shared/models/core/common';
 
 type BashToolInput = {
@@ -86,9 +88,14 @@ interface MessageComponentProps {
   onGrantToolPermission?: Parameters<
     ReturnType<typeof useMessagePermissions>['handlePermissionGrant']
   >[0];
+  onPermissionDecision?: (
+    requestId: string,
+    decision: { allow: boolean; updatedInput?: unknown; message?: string }
+  ) => void;
   onPreviewImage?: (img?: PreviewImageArg) => void;
   onRegisterImage?: (path: string) => void;
   onShowSettings?: () => void;
+  pendingPermissionRequests?: PermissionRequest[];
   permissionGrantState?: unknown;
   permissionSuggestion?: unknown;
   prevMessage?: MessageType;
@@ -131,6 +138,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
     onFileOpen,
     onShowSettings,
     onGrantToolPermission,
+    onPermissionDecision,
     autoExpandTools,
     showRawParameters,
     showThinking,
@@ -138,6 +146,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
     provider,
     onRegisterImage,
     onPreviewImage,
+    pendingPermissionRequests,
   }) => {
     const { t } = useTranslation('chat');
 
@@ -547,6 +556,23 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
       }
       if (toolNameStr === 'TodoRead') {
         return renderTodoReadTool({ name: toolNameStr, input, output: toolResultObj }, t);
+      }
+
+      // Handle AskUserQuestion - interactive question component
+      if (toolNameStr === 'AskUserQuestion') {
+        // Find matching pending permission request for this tool call
+        const matchingRequest = (pendingPermissionRequests || []).find(
+          (req) => req.toolName === 'AskUserQuestion'
+        );
+
+        return (
+          <AskUserQuestionTool
+            toolInput={toolInputStr}
+            toolResult={toolResultObj}
+            pendingRequest={matchingRequest}
+            onAnswer={onPermissionDecision}
+          />
+        );
       }
 
       // Minimize Grep and Glob tools since they happen frequently

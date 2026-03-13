@@ -148,6 +148,32 @@ export function createCanUseToolCallback({
     // Debug log to track permission mode
     console.log(`[canUseTool] Tool: ${toolName}, permissionMode: ${sdkOptions.permissionMode}`);
 
+    // AskUserQuestion always requires interactive UI input from the user.
+    // Route it directly to the UI permission flow so the frontend can collect
+    // the user's answers and return them via updatedInput.
+    if (toolName === 'AskUserQuestion') {
+      console.log(`[canUseTool] AskUserQuestion detected - routing to UI for user input`);
+      const requestId = createRequestId();
+      const currentSessionId =
+        ws.getSessionId && typeof ws.getSessionId === 'function'
+          ? ws.getSessionId()
+          : getSessionId();
+
+      if (currentSessionId) {
+        updateSessionStatus(currentSessionId, 'waiting_input');
+      }
+
+      return handleUIPermission({
+        safeToolName: toolName,
+        input,
+        currentSessionId,
+        requestId,
+        sdkOptions,
+        ws,
+        context,
+      });
+    }
+
     // Bypass mode - allow all tools without checking
     if (sdkOptions.permissionMode === 'bypassPermissions') {
       console.log(`[canUseTool] BYPASS: ${toolName} - bypassPermissions mode active`);

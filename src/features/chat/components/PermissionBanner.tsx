@@ -142,14 +142,16 @@ const PermissionBanner: React.FC<PermissionBannerProps> = ({
   const pendingSessionId = pendingViewSessionRef?.current?.sessionId;
   const currentSessionRequests = (pendingPermissionRequests ?? []).filter(
     (req: PermissionRequest) =>
-      req.sessionId === currentViewSessionId ||
-      (!req.sessionId && !currentViewSessionId) ||
-      // Also show unscoped (sessionId=null) permission requests when we're actively loading
-      // This handles the race condition where permission request arrives before session ID is captured
-      (!req.sessionId && isLoading) ||
-      // Also show permission requests for the pending session (race condition: sessionId captured
-      // in pendingViewSessionRef but React state currentSessionId hasn't updated yet)
-      (pendingSessionId && req.sessionId === pendingSessionId)
+      // AskUserQuestion is rendered inline within the chat message, not in the permission banner
+      req.toolName !== 'AskUserQuestion' &&
+      (req.sessionId === currentViewSessionId ||
+        (!req.sessionId && !currentViewSessionId) ||
+        // Also show unscoped (sessionId=null) permission requests when we're actively loading
+        // This handles the race condition where permission request arrives before session ID is captured
+        (!req.sessionId && isLoading) ||
+        // Also show permission requests for the pending session (race condition: sessionId captured
+        // in pendingViewSessionRef but React state currentSessionId hasn't updated yet)
+        (pendingSessionId && req.sessionId === pendingSessionId))
   );
 
   if (currentSessionRequests.length === 0) {
