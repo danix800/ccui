@@ -48,6 +48,7 @@ export {
   getSessions,
   parseJsonlSessions,
   getSessionMessages,
+  getSessionOutline,
   deleteSession,
   deleteAllSessions,
   clearSessionSummaryCache,

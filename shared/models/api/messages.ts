@@ -120,3 +120,34 @@ export const CursorSessionDetailResponseSchema = z
   .strict();
 
 export type CursorSessionDetailResponse = z.infer<typeof CursorSessionDetailResponseSchema>;
+
+// ============================================================================
+// SESSION OUTLINE DTOs
+// ============================================================================
+
+export const OutlineDetailSchema = z.enum(['user_only', 'with_reply', 'with_all_text', 'full']);
+export type OutlineDetail = z.infer<typeof OutlineDetailSchema>;
+
+export const OutlineEntryDtoSchema = z.object({
+  id: z.string(),
+  content: z.string(),
+  role: z.enum(['user', 'assistant']),
+  timestamp: z.string(),
+  globalIndex: z.number(),
+  messageType: z.enum(['text', 'tool_use', 'tool_result', 'thinking']),
+  toolName: z.string().optional(),
+  // tree extension (reserved)
+  parentId: z.string().optional(),
+  branchId: z.string().optional(),
+  depth: z.number().optional(),
+});
+export type OutlineEntryDto = z.infer<typeof OutlineEntryDtoSchema>;
+
+export const OutlineResponseDtoSchema = z.object({
+  entries: z.array(OutlineEntryDtoSchema),
+  totalMessages: z.number(),
+  totalUserMessages: z.number(),
+  sessionId: z.string(),
+  detail: OutlineDetailSchema,
+});
+export type OutlineResponseDto = z.infer<typeof OutlineResponseDtoSchema>;

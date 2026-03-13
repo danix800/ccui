@@ -10,6 +10,12 @@ import os from 'os';
 import path from 'path';
 import readline from 'readline';
 
+import type {
+  OutlineDetail,
+  OutlineEntryDto,
+  OutlineResponseDto,
+} from '@shared/models/api/messages';
+
 // ======================= Interfaces ========================
 
 interface SessionMessage {
@@ -639,10 +645,226 @@ async function deleteAllSessions(projectName: string): Promise<boolean> {
   }
 }
 
+// ======================= Outline Helpers ========================
+
+function truncateToFirstSentence(text: string, maxLen = 80): string {
+  const cleaned = text.replace(/\n+/g, ' ').trim();
+  const sentenceEnd = cleaned.search(/[.。!！?？\n]/);
+  const end = sentenceEnd > 0 && sentenceEnd < maxLen ? sentenceEnd + 1 : maxLen;
+  const truncated = cleaned.slice(0, end);
+  return truncated.length < cleaned.length ? truncated.trimEnd() + '…' : truncated;
+}
+
+const SYSTEM_MESSAGE_PREFIXES = [
+  '<command-name>',
+  '<command-message>',
+  '<command-args>',
+  '<local-command-stdout>',
+  '<system-reminder>',
+  'Caveat:',
+  'This session is being continued from a previous',
+  '[Request interrupted',
+];
+
+const IMAGE_METADATA_RE = /^\[Image: original \d+x\d+/;
+
+function isSystemContent(text: string): boolean {
+  if (!text || text.length === 0) return true;
+  if (text === 'Continue from where you left off.') return true;
+  if (IMAGE_METADATA_RE.test(text)) return true;
+  return SYSTEM_MESSAGE_PREFIXES.some((prefix) => text.startsWith(prefix));
+}
+
+function extractTextContent(
+  content: string | Array<{ type: string; text?: string }>
+): string | null {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    for (const part of content) {
+      if (part.type === 'text' && part.text) return part.text;
+    }
+  }
+  return null;
+}
+
+function detectMessageType(entry: ClaudeProviderSessionEntry): {
+  messageType: 'text' | 'tool_use' | 'tool_result' | 'thinking';
+  toolName?: string;
+} {
+  if (entry.type === 'tool_use') {
+    // Tool name may be stored in the first content block's `name` field (not in the TS interface)
+    const firstBlock = Array.isArray(entry.message?.content) ? entry.message.content[0] : undefined;
+    const toolName =
+      firstBlock && typeof firstBlock === 'object' && 'name' in firstBlock
+        ? String((firstBlock as Record<string, unknown>).name)
+        : undefined;
+    return { messageType: 'tool_use', toolName };
+  }
+  if (entry.type === 'tool_result') return { messageType: 'tool_result' };
+  if (entry.type === 'thinking') return { messageType: 'thinking' };
+  return { messageType: 'text' };
+}
+
+// Get outline for a specific session
+async function getSessionOutline(
+  projectName: string,
+  sessionId: string,
+  detail: OutlineDetail = 'user_only'
+): Promise<OutlineResponseDto> {
+  const projectDir = path.join(os.homedir(), '.claude', 'projects', projectName);
+
+  const allEntries: Array<{
+    entry: ClaudeProviderSessionEntry;
+    idx: number;
+  }> = [];
+
+  try {
+    const files = await fs.readdir(projectDir);
+    const mainJsonlFiles = files.filter(
+      (file) => file.endsWith('.jsonl') && !file.startsWith('agent-')
+    );
+
+    let globalIdx = 0;
+
+    for (const file of mainJsonlFiles) {
+      const jsonlFile = path.join(projectDir, file);
+      const fileStream = fsSync.createReadStream(jsonlFile);
+      const rl = readline.createInterface({
+        input: fileStream,
+        crlfDelay: Infinity,
+      });
+
+      for await (const line of rl) {
+        if (line.trim()) {
+          try {
+            const entry: ClaudeProviderSessionEntry = JSON.parse(line);
+            if (entry.sessionId === sessionId) {
+              allEntries.push({ entry, idx: globalIdx });
+              globalIdx++;
+            }
+          } catch {
+            // Skip malformed lines
+          }
+        }
+      }
+    }
+  } catch (error) {
+    console.error(`Error reading outline for session ${sessionId}:`, error);
+    return {
+      entries: [],
+      totalMessages: 0,
+      totalUserMessages: 0,
+      sessionId,
+      detail,
+    };
+  }
+
+  // Sort by timestamp
+  allEntries.sort(
+    (a, b) =>
+      new Date(a.entry.timestamp || 0).getTime() - new Date(b.entry.timestamp || 0).getTime()
+  );
+
+  // Build candidate outline entries (skip sidechain and system messages)
+  const candidates: Array<OutlineEntryDto & { _role: string }> = [];
+  let totalMessages = 0;
+  let totalUserMessages = 0;
+
+  for (let i = 0; i < allEntries.length; i++) {
+    const { entry, idx } = allEntries[i];
+
+    // Skip sidechain messages
+    if (entry.isSidechain) continue;
+    // Skip entries without a message
+    if (!entry.message) continue;
+
+    const role = entry.message.role;
+    if (role !== 'user' && role !== 'assistant') continue;
+
+    totalMessages++;
+
+    const textContent = extractTextContent(entry.message.content);
+    if (!textContent) continue;
+    if (isSystemContent(textContent)) continue;
+
+    if (role === 'user') totalUserMessages++;
+
+    const { messageType, toolName } = detectMessageType(entry);
+    const id = `${entry.timestamp || idx}-${idx}`;
+
+    candidates.push({
+      _role: role,
+      id,
+      content: truncateToFirstSentence(textContent),
+      role: role as 'user' | 'assistant',
+      timestamp: entry.timestamp || '',
+      globalIndex: idx,
+      messageType,
+      ...(toolName ? { toolName } : {}),
+    });
+  }
+
+  // Filter based on detail level
+  let entries: OutlineEntryDto[];
+
+  switch (detail) {
+    case 'user_only':
+      entries = candidates.filter((c) => c.role === 'user' && c.messageType === 'text');
+      break;
+
+    case 'with_reply': {
+      // user messages + last assistant text message before each new user message
+      const result: OutlineEntryDto[] = [];
+      let lastAssistantText: (typeof candidates)[number] | null = null;
+      for (const c of candidates) {
+        if (c.role === 'assistant' && c.messageType === 'text') {
+          lastAssistantText = c;
+        } else if (c.role === 'user' && c.messageType === 'text') {
+          if (lastAssistantText) {
+            result.push(stripInternal(lastAssistantText));
+            lastAssistantText = null;
+          }
+          result.push(stripInternal(c));
+        }
+      }
+      entries = result;
+      break;
+    }
+
+    case 'with_all_text':
+      entries = candidates.filter((c) => c.messageType === 'text').map(stripInternal);
+      break;
+
+    case 'full':
+      entries = candidates.map(stripInternal);
+      break;
+
+    default:
+      entries = candidates
+        .filter((c) => c.role === 'user' && c.messageType === 'text')
+        .map(stripInternal);
+  }
+
+  return {
+    entries,
+    totalMessages,
+    totalUserMessages,
+    sessionId,
+    detail,
+  };
+}
+
+/** Strip internal _role field used during filtering */
+function stripInternal(c: OutlineEntryDto & { _role?: string }): OutlineEntryDto {
+  const { _role: _, ...rest } = c;
+  return rest;
+}
+
 export {
   getSessions,
   parseJsonlSessions,
   getSessionMessages,
+  getSessionOutline,
   deleteSession,
   deleteAllSessions,
   clearSessionSummaryCache,
