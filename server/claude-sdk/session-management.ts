@@ -99,12 +99,14 @@ function removeSession(sessionId: string): void {
 
 /**
  * Updates session status and schedules delayed removal
- * This allows the frontend to see the final status (completed/failed) before cleanup
+ * This allows the frontend to see the final status (completed/failed) before cleanup.
+ * Sessions are always auto-removed after `delayMs` (default 30s) to prevent
+ * indefinite accumulation in the activeSessions Map.
  */
 function scheduleSessionRemoval(
   sessionId: string,
   finalStatus: 'completed' | 'failed',
-  delayMs: number = 0,
+  delayMs: number = 30000,
   summary: string | null = null
 ): void {
   const session = activeSessions.get(sessionId);
@@ -114,16 +116,16 @@ function scheduleSessionRemoval(
     if (summary) {
       session.summary = summary;
     }
-    // If delayMs > 0, auto-remove after delay; otherwise wait for manual acknowledgment
-    if (delayMs > 0) {
-      setTimeout(() => {
-        // Only remove if status hasn't changed (e.g., session wasn't resumed)
-        const currentSession = activeSessions.get(sessionId);
-        if (currentSession && currentSession.status === finalStatus) {
-          removeSession(sessionId);
-        }
-      }, delayMs);
-    }
+    // Always schedule removal to prevent memory leaks.
+    // Use a minimum of 5s to ensure the frontend can read the final status.
+    const effectiveDelay = Math.max(delayMs, 5000);
+    setTimeout(() => {
+      // Only remove if status hasn't changed (e.g., session wasn't resumed)
+      const currentSession = activeSessions.get(sessionId);
+      if (currentSession && currentSession.status === finalStatus) {
+        removeSession(sessionId);
+      }
+    }, effectiveDelay);
   }
 }
 

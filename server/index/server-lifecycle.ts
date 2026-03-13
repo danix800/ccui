@@ -8,12 +8,21 @@ import fs from 'fs';
 import path, { dirname } from 'path';
 import { fileURLToPath } from 'url';
 
-import { closeAllPersistentQueries } from '@server/claude-sdk';
+import {
+  abortClaudeSDKSession,
+  closeAllPersistentQueries,
+  getAllSessions,
+} from '@server/claude-sdk';
 import { initializeDatabase } from '@server/database/db';
 import { ensureAIMasterWorkspace, loadAIMasterTemplate } from '@server/index/ai-master';
 import { getServerDir } from '@server/index/config';
 import { setupProjectsWatcher } from '@server/index/projects-watcher';
-import { getServer } from '@server/index/shared-state';
+import {
+  getServer,
+  getWss,
+  getProjectsWatcher,
+  getPtySessionsMap,
+} from '@server/index/shared-state';
 import indexer from '@server/services/indexer';
 import { c } from '@server/utils/logger';
 
@@ -86,21 +95,74 @@ export async function startServer(PORT: number): Promise<void> {
 }
 
 /**
+ * Perform comprehensive resource cleanup before exit.
+ * This prevents orphaned child processes and leaked handles.
+ */
+async function gracefulCleanup(): Promise<void> {
+  // 1. Stop periodic indexer
+  indexer.stop();
+
+  // 2. Close persistent browser MCP queries
+  await closeAllPersistentQueries();
+
+  // 3. Abort all active Claude SDK sessions (kills child processes)
+  const sessionIds = getAllSessions();
+  for (const sessionId of sessionIds) {
+    try {
+      await abortClaudeSDKSession(sessionId);
+    } catch (err) {
+      console.error(`[WARN] Error aborting session ${sessionId} during shutdown:`, err);
+    }
+  }
+
+  // 4. Kill PTY sessions and clear timeouts
+  const ptySessionsMap = getPtySessionsMap();
+  for (const [key, session] of ptySessionsMap) {
+    try {
+      if (session.timeoutId) clearTimeout(session.timeoutId);
+      if (session.pty) session.pty.kill();
+    } catch (err) {
+      console.error(`[WARN] Error cleaning PTY session ${key}:`, err);
+    }
+  }
+  ptySessionsMap.clear();
+
+  // 5. Close chokidar file watcher
+  const watcher = getProjectsWatcher();
+  if (watcher) {
+    try {
+      await watcher.close();
+    } catch {
+      // non-fatal
+    }
+  }
+
+  // 6. Close WebSocket server
+  const wss = getWss();
+  if (wss) {
+    wss.close();
+  }
+
+  // 7. Close HTTP server
+  const server = getServer();
+  if (server) {
+    server.close();
+  }
+}
+
+/**
  * Setup graceful shutdown handlers
  */
 export function setupShutdownHandlers(): void {
-  // Graceful shutdown handlers for cleaning up persistent browser MCP connections
   process.on('SIGINT', async () => {
     console.log('\n[INFO] Received SIGINT, cleaning up...');
-    indexer.stop();
-    await closeAllPersistentQueries();
+    await gracefulCleanup();
     process.exit(0);
   });
 
   process.on('SIGTERM', async () => {
     console.log('[INFO] Received SIGTERM, cleaning up...');
-    indexer.stop();
-    await closeAllPersistentQueries();
+    await gracefulCleanup();
     process.exit(0);
   });
 }

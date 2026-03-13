@@ -47,10 +47,25 @@ interface EnsureForProviderInput {
 class AppSessionService {
   private providerToApp: Map<string, string>;
   private appToProvider: Map<string, string>;
+  // Cap in-memory caches to prevent unbounded growth over long server uptime.
+  // Map iterates in insertion order, so we evict the oldest entries first.
+  private static readonly MAX_CACHE_SIZE = 2000;
 
   constructor() {
     this.providerToApp = new Map();
     this.appToProvider = new Map();
+  }
+
+  private evictOldCacheEntries(): void {
+    if (this.providerToApp.size <= AppSessionService.MAX_CACHE_SIZE) return;
+    const excess = this.providerToApp.size - AppSessionService.MAX_CACHE_SIZE;
+    let removed = 0;
+    for (const [providerKey, appKey] of this.providerToApp) {
+      if (removed >= excess) break;
+      this.providerToApp.delete(providerKey);
+      this.appToProvider.delete(appKey);
+      removed++;
+    }
   }
 
   generateAppSessionId(): string {
@@ -125,6 +140,7 @@ class AppSessionService {
       const row = refreshed ?? existing;
       this.providerToApp.set(input.providerSessionId, existing.app_session_id);
       this.appToProvider.set(existing.app_session_id, input.providerSessionId);
+      this.evictOldCacheEntries();
       return row;
     }
 
@@ -141,6 +157,7 @@ class AppSessionService {
 
     this.providerToApp.set(input.providerSessionId, created.app_session_id);
     this.appToProvider.set(created.app_session_id, input.providerSessionId);
+    this.evictOldCacheEntries();
 
     return created;
   }
@@ -156,6 +173,7 @@ class AppSessionService {
 
     this.providerToApp.set(providerSessionId, appSessionId);
     this.appToProvider.set(appSessionId, providerSessionId);
+    this.evictOldCacheEntries();
 
     return appSessionRepository.findById(appSessionId);
   }

@@ -406,6 +406,17 @@ export function useTerminal({
   }, []);
 
   // === Terminal Setup Helpers ===
+
+  // Ensure the WebSocket connection is closed on unmount to prevent leaks
+  useEffect(() => {
+    return () => {
+      if (ws.current) {
+        ws.current.close();
+        ws.current = null;
+      }
+    };
+  }, []);
+
   const setupHandlers = useCallback(() => {
     if (!terminal.current) return;
 
