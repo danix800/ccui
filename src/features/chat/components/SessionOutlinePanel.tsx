@@ -8,7 +8,6 @@ interface SessionOutlinePanelProps {
   detail: OutlineDetail;
   onDetailChange: (detail: OutlineDetail) => void;
   onNavigate: (messageId: string) => void;
-  onClose: () => void;
   isLoading?: boolean;
 }
 
@@ -25,7 +24,6 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   detail,
   onDetailChange,
   onNavigate,
-  onClose,
   isLoading,
 }) => {
   if (!visible) return null;
@@ -35,32 +33,17 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-gray-700">
         <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Outline</span>
-        <div className="flex items-center gap-2">
-          <select
-            value={detail}
-            onChange={(e) => onDetailChange(e.target.value as OutlineDetail)}
-            className="text-xs bg-transparent border border-gray-300 dark:border-gray-600 rounded px-1 py-0.5 text-gray-700 dark:text-gray-300"
-          >
-            {DETAIL_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
-          </button>
-        </div>
+        <select
+          value={detail}
+          onChange={(e) => onDetailChange(e.target.value as OutlineDetail)}
+          className="text-xs bg-transparent border border-gray-300 dark:border-gray-600 rounded px-1 py-0.5 text-gray-700 dark:text-gray-300"
+        >
+          {DETAIL_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
       </div>
 
       {/* Entry list */}

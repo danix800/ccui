@@ -979,7 +979,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             detail={outlineDetail}
             onDetailChange={setOutlineDetail}
             onNavigate={(id) => scrollToMessage(id)}
-            onClose={() => setShowOutline(false)}
             isLoading={isOutlineLoading}
           />
           {isLoadingSessionMessages && chatMessages.length === 0 ? (
