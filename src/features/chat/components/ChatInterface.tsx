@@ -28,6 +28,7 @@ import MessageComponent from '@/features/chat/components/MessageComponent';
 import ModeControlsRow from '@/features/chat/components/ModeControlsRow';
 import PaginationIndicators from '@/features/chat/components/PaginationIndicators';
 import PermissionBanner from '@/features/chat/components/PermissionBanner';
+import { SessionOutlinePanel } from '@/features/chat/components/SessionOutlinePanel';
 import StatusBarControls from '@/features/chat/components/StatusBarControls';
 import ThinkingIndicator from '@/features/chat/components/ThinkingIndicator';
 import { useChatScroll, useTextareaEffects } from '@/features/chat/hooks/useChatScroll';
@@ -38,6 +39,7 @@ import {
   useSessionLoader,
 } from '@/features/chat/hooks/useSessionLoader';
 import { useSessionMessages } from '@/features/chat/hooks/useSessionMessages';
+import { useSessionOutline } from '@/features/chat/hooks/useSessionOutline';
 import { useCommandHandling } from '@/hooks/useCommandHandling';
 import { useFileMentions } from '@/hooks/useFileMentions';
 import { useFileManagement } from '@/hooks/useFileOperations';
@@ -245,6 +247,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   );
   const [tokenBudget, setTokenBudget] = useState<TokenBudget>(null);
   const tokenUsage = useMemo(() => getTokenUsage(tokenBudget), [tokenBudget]);
+  const [showOutline, setShowOutline] = useState(false);
 
   // Use the extracted useSessionMessages hook
   const {
@@ -294,6 +297,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     navigateUserMessages: _navigateUserMessages,
     handleScroll,
     loadingTargetSessionIdRef,
+    scrollToMessage,
   } = useChatScroll({
     hasMoreMessages,
     isLoadingMoreMessages,
@@ -306,6 +310,19 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     autoScrollToBottom,
     isUserScrolledUp,
     isLoadingSessionRef,
+  });
+
+  // Session outline hook
+  const {
+    entries: outlineEntries,
+    detail: outlineDetail,
+    setDetail: setOutlineDetail,
+    isLoading: isOutlineLoading,
+  } = useSessionOutline({
+    projectName: selectedProject?.name ?? '',
+    sessionId: currentSessionId,
+    convertedMessages,
+    enabled: showOutline,
   });
 
   // Global image preview state for unified preview experience
@@ -632,6 +649,18 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     setIsTextareaExpanded,
   });
 
+  // Keyboard shortcut: Cmd/Ctrl+Shift+O to toggle outline panel
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === 'o') {
+        e.preventDefault();
+        setShowOutline((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, []);
+
   // When the user navigates to a *different* session, clear any pending "new session" marker.
   // Do NOT clear if selectedSession matches the pending session (this means the pending
   // session's placeholder just arrived from useURLManagement, not a user switch).
@@ -843,6 +872,42 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           onTouchMove={handleScroll}
           className="flex-1 overflow-y-auto overflow-x-hidden px-0 py-3 sm:p-4 space-y-3 sm:space-y-4 relative"
         >
+          {/* Outline toggle button */}
+          <button
+            onClick={() => setShowOutline((v) => !v)}
+            className="absolute top-2 right-2 z-30 p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500"
+            title="Toggle outline (\u2318\u21E7O)"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <line x1="8" y1="6" x2="21" y2="6" />
+              <line x1="8" y1="12" x2="21" y2="12" />
+              <line x1="8" y1="18" x2="21" y2="18" />
+              <line x1="3" y1="6" x2="3.01" y2="6" />
+              <line x1="3" y1="12" x2="3.01" y2="12" />
+              <line x1="3" y1="18" x2="3.01" y2="18" />
+            </svg>
+          </button>
+
+          {/* Session outline panel */}
+          <SessionOutlinePanel
+            visible={showOutline}
+            entries={outlineEntries}
+            detail={outlineDetail}
+            onDetailChange={setOutlineDetail}
+            onNavigate={(id) => scrollToMessage(id)}
+            onClose={() => setShowOutline(false)}
+            isLoading={isOutlineLoading}
+          />
           {isLoadingSessionMessages && chatMessages.length === 0 ? (
             <div className="text-center text-gray-500 dark:text-gray-400 mt-8">
               <div className="flex items-center justify-center space-x-2">
