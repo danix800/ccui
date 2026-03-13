@@ -356,7 +356,8 @@ function processUserMessage(msg: RawMessage): ConvertedMessage | null {
     content.startsWith('Caveat:') ||
     content.startsWith('This session is being continued from a previous') ||
     content.startsWith('[Request interrupted') ||
-    /^\[Image: original \d+x\d+/.test(content);
+    /^\[Image: original \d+x\d+/.test(content) ||
+    content === 'Continue from where you left off.';
 
   if (shouldSkip) {
     return null;

@@ -323,7 +323,8 @@ async function parseJsonlSessions(filePath: string): Promise<ClaudeParseJsonlSes
                   textContent.includes('{"subtasks":') || // Filter Task Master prompts
                   textContent.includes('CRITICAL: You MUST respond with ONLY a JSON') || // Filter Task Master system prompts
                   textContent === 'Warmup' || // Explicitly filter out "Warmup"
-                  /^\[Image: original \d+x\d+/.test(textContent)); // Filter image metadata from Read tool
+                  /^\[Image: original \d+x\d+/.test(textContent) || // Filter image metadata from Read tool
+                  textContent === 'Continue from where you left off.'); // Filter CLI resume prompt
 
               if (typeof textContent === 'string' && textContent.length > 0 && !isSystemMessage) {
                 session.lastUserMessage = textContent;
