@@ -123,6 +123,15 @@ const MainContent: React.FC<MainContentProps> = ({
     window.addEventListener('toggle-floating-terminal', handleTerminalToggle);
     return () => window.removeEventListener('toggle-floating-terminal', handleTerminalToggle);
   }, [handleTerminalToggle]);
+
+  // Broadcast terminal state changes so ChatInterface FAB stays in sync
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent('floating-terminal-state', {
+        detail: { visible: terminalState.showFloatingTerminal },
+      })
+    );
+  }, [terminalState.showFloatingTerminal]);
   const taskCurrentProject = taskState.currentProject;
   const setTaskCurrentProject = taskState.setCurrentProject;
 

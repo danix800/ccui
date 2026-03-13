@@ -252,15 +252,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     () => localStorage.getItem('floatingTerminalVisible') === 'true'
   );
 
-  // Sync terminal state when toggled externally (e.g. keyboard shortcut)
+  // Sync terminal state from MainContent (covers close button, keyboard shortcuts, etc.)
   useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === 'floatingTerminalVisible') {
-        setShowTerminal(e.newValue === 'true');
-      }
+    const onTerminalState = (e: Event) => {
+      const detail = (e as CustomEvent<{ visible: boolean }>).detail;
+      setShowTerminal(detail.visible);
     };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    window.addEventListener('floating-terminal-state', onTerminalState);
+    return () => window.removeEventListener('floating-terminal-state', onTerminalState);
   }, []);
 
   // Use the extracted useSessionMessages hook
@@ -1070,7 +1069,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             {/* Terminal */}
             <button
               onClick={() => {
-                setShowTerminal((v) => !v);
                 window.dispatchEvent(new Event('toggle-floating-terminal'));
               }}
               className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
