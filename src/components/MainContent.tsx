@@ -11,7 +11,7 @@
  * No session protection logic is implemented here - it's purely a props bridge.
  */
 
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect } from 'react';
 
 import ContentPanels from '@/components/ContentPanels';
 import EmptyProjectScreen from '@/components/EmptyProjectScreen';
@@ -113,6 +113,16 @@ const MainContent: React.FC<MainContentProps> = ({
   const editorState = useEditorState();
   const taskState = useTaskState();
   const terminalState = useTerminalState();
+
+  // Listen for terminal toggle events from FAB in ChatInterface
+  const handleTerminalToggle = useCallback(() => {
+    terminalState.setShowFloatingTerminal(!terminalState.showFloatingTerminal);
+  }, [terminalState]);
+
+  useEffect(() => {
+    window.addEventListener('toggle-floating-terminal', handleTerminalToggle);
+    return () => window.removeEventListener('toggle-floating-terminal', handleTerminalToggle);
+  }, [handleTerminalToggle]);
   const taskCurrentProject = taskState.currentProject;
   const setTaskCurrentProject = taskState.setCurrentProject;
 
@@ -167,8 +177,6 @@ const MainContent: React.FC<MainContentProps> = ({
             setActiveTab={setActiveTab}
             selectedSession={selectedSession}
             selectedProject={selectedProject}
-            showFloatingTerminal={terminalState.showFloatingTerminal}
-            setShowFloatingTerminal={terminalState.setShowFloatingTerminal}
             shouldShowTasksTab={taskState.shouldShowTasksTab}
             isSplitEnabled={isSplitEnabled}
             onSplitChange={onSplitChange}
