@@ -36,7 +36,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
         <select
           value={detail}
           onChange={(e) => onDetailChange(e.target.value as OutlineDetail)}
-          className="text-xs bg-transparent border border-gray-300 dark:border-gray-600 rounded px-1 py-0.5 text-gray-700 dark:text-gray-300"
+          className="text-xs bg-transparent border border-gray-300 dark:border-gray-600 rounded px-1.5 py-0.5 text-gray-700 dark:text-gray-300 min-w-[8rem]"
         >
           {DETAIL_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>

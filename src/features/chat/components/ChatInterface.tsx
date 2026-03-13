@@ -247,7 +247,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   );
   const [tokenBudget, setTokenBudget] = useState<TokenBudget>(null);
   const tokenUsage = useMemo(() => getTokenUsage(tokenBudget), [tokenBudget]);
-  const [showOutline, setShowOutline] = useState(false);
+  const [showOutline, setShowOutline] = useState(
+    () => localStorage.getItem('showOutline') === 'true'
+  );
+  useEffect(() => {
+    localStorage.setItem('showOutline', String(showOutline));
+  }, [showOutline]);
   const [showTerminal, setShowTerminal] = useState(
     () => localStorage.getItem('floatingTerminalVisible') === 'true'
   );
@@ -1078,7 +1083,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               }`}
               title="Toggle terminal"
             >
-              <span className="text-xs font-medium whitespace-nowrap">Terminal</span>
+              <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">Terminal</span>
               <svg
                 className="w-4 h-4 flex-shrink-0"
                 fill="none"
@@ -1104,7 +1109,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               }`}
               title="Toggle outline (⌘⇧O)"
             >
-              <span className="text-xs font-medium whitespace-nowrap">Outline</span>
+              <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">Outline</span>
               <svg
                 className="w-4 h-4 flex-shrink-0"
                 fill="none"

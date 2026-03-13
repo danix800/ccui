@@ -31,7 +31,13 @@ export function useSessionOutline({
   enabled = false,
 }: UseSessionOutlineOptions) {
   const [entries, setEntries] = useState<OutlineEntryDto[]>([]);
-  const [detail, setDetail] = useState<OutlineDetail>('user_only');
+  const [detail, setDetailState] = useState<OutlineDetail>(
+    () => (localStorage.getItem('outlineDetail') as OutlineDetail) || 'user_only'
+  );
+  const setDetail = useCallback((d: OutlineDetail) => {
+    setDetailState(d);
+    localStorage.setItem('outlineDetail', d);
+  }, []);
   const [isLoading, setIsLoading] = useState(false);
   const [lastFetchedMessageCount, setLastFetchedMessageCount] = useState(0);
 
