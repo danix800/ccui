@@ -864,7 +864,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           }
         `}
       </style>
-      <div className="h-full flex flex-col">
+      <div className="h-full flex flex-col relative">
         {/* Messages + Outline Row */}
         <div className="flex-1 flex min-h-0">
           {/* Messages Area - Scrollable Middle Section */}
@@ -874,32 +874,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             onTouchMove={handleScroll}
             className="flex-1 overflow-y-auto overflow-x-hidden px-0 py-3 sm:p-4 space-y-3 sm:space-y-4 relative"
           >
-            {/* Outline toggle button */}
-            <button
-              onClick={() => setShowOutline((v) => !v)}
-              className="absolute top-2 right-2 z-30 p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500"
-              title="Toggle outline (\u2318\u21E7O)"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <line x1="8" y1="6" x2="21" y2="6" />
-                <line x1="8" y1="12" x2="21" y2="12" />
-                <line x1="8" y1="18" x2="21" y2="18" />
-                <line x1="3" y1="6" x2="3.01" y2="6" />
-                <line x1="3" y1="12" x2="3.01" y2="12" />
-                <line x1="3" y1="18" x2="3.01" y2="18" />
-              </svg>
-            </button>
-
             {isLoadingSessionMessages && chatMessages.length === 0 ? (
               <div className="text-center text-gray-500 dark:text-gray-400 mt-8">
                 <div className="flex items-center justify-center space-x-2">
@@ -1054,6 +1028,45 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
           <div ref={messagesEndRef} />
         </div>
+
+        {/* Outline FAB - bottom right of chat area */}
+        <button
+          onClick={() => setShowOutline((v) => !v)}
+          className={`absolute bottom-20 right-4 z-30 group flex items-center gap-2 rounded-full shadow-lg transition-all duration-200 ${
+            showOutline
+              ? 'bg-blue-500 text-white px-3 py-2'
+              : 'bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 border border-gray-200 dark:border-gray-700 px-2 py-2 hover:px-3 hover:shadow-xl'
+          }`}
+          title="Toggle outline (⌘⇧O)"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <line x1="8" y1="6" x2="21" y2="6" />
+            <line x1="8" y1="12" x2="21" y2="12" />
+            <line x1="8" y1="18" x2="21" y2="18" />
+            <line x1="3" y1="6" x2="3.01" y2="6" />
+            <line x1="3" y1="12" x2="3.01" y2="12" />
+            <line x1="3" y1="18" x2="3.01" y2="18" />
+          </svg>
+          <span
+            className={`text-xs font-medium whitespace-nowrap overflow-hidden transition-all duration-200 ${
+              showOutline
+                ? 'max-w-20 opacity-100'
+                : 'max-w-0 opacity-0 group-hover:max-w-20 group-hover:opacity-100'
+            }`}
+          >
+            Outline
+          </span>
+        </button>
 
         {/* Input Area - Fixed Bottom */}
         <div
