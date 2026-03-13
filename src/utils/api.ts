@@ -129,6 +129,20 @@ export const api = {
     }
     return authenticatedFetch(url);
   },
+  sessionOutline: (
+    projectName: string,
+    sessionId: string,
+    detail: string = 'user_only'
+  ): Promise<Response> => {
+    const params = new URLSearchParams();
+    if (detail) params.set('detail', detail);
+    if (sessionId.startsWith('app-')) {
+      return authenticatedFetch(`/api/sessions/${sessionId}/outline?${params.toString()}`);
+    }
+    return authenticatedFetch(
+      `/api/projects/${projectName}/sessions/${sessionId}/outline?${params.toString()}`
+    );
+  },
   renameProject: (projectName: string, displayName: string): Promise<Response> =>
     authenticatedFetch(`/api/projects/${projectName}/rename`, {
       method: 'PUT',

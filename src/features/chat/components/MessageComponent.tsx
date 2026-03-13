@@ -899,6 +899,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
       return (
         <div
           ref={messageRef}
+          id={message.id ? `msg-${message.id}` : undefined}
           data-role={message.type}
           className={`chat-message ${message.type} ${isGrouped ? 'grouped' : ''} ${isSkillContent ? 'px-3 sm:px-0' : 'flex justify-end px-3 sm:px-0'}`}
         >
@@ -952,6 +953,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
     return (
       <div
         ref={messageRef}
+        id={message.id ? `msg-${message.id}` : undefined}
         data-role={message?.type}
         className={`chat-message ${messageType} ${isGrouped ? 'grouped' : ''} px-3 sm:px-0 ${isConsecutiveThinking ? '-mt-2 sm:-mt-3' : ''}`}
       >

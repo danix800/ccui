@@ -2,6 +2,19 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Outline highlight animation for scroll-to-message navigation */
+@keyframes outline-highlight {
+  0% {
+    background-color: rgba(59, 130, 246, 0.2);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+.outline-highlight {
+  animation: outline-highlight 2s ease-out;
+}
+
 /* Global spinner animation - defined early to ensure it loads */
 @keyframes spin {
   0% {

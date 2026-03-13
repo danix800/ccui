@@ -421,6 +421,16 @@ export function useChatScroll({
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
   }, [navigateUserMessages]);
 
+  const scrollToMessage = useCallback((messageId: string) => {
+    if (!scrollContainerRef.current) return;
+    const element = scrollContainerRef.current.querySelector(`#msg-${CSS.escape(messageId)}`);
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      element.classList.add('outline-highlight');
+      setTimeout(() => element.classList.remove('outline-highlight'), 2000);
+    }
+  }, []);
+
   return {
     scrollContainerRef,
     scrollToBottom,
@@ -429,6 +439,7 @@ export function useChatScroll({
     handleScroll,
     loadingTargetSessionIdRef,
     scrollPositionRef,
+    scrollToMessage,
   };
 }
 
