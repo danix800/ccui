@@ -121,7 +121,12 @@ async def get_active_sessions() -> str:
             )
 
             if response.status_code == 200:
-                sessions = response.json()
+                data = response.json()
+                # Support both old array format and new object format
+                if isinstance(data, list):
+                    sessions = data
+                else:
+                    sessions = data.get('sessions', [])
 
                 if not sessions:
                     return "No active sessions currently running."
@@ -129,9 +134,10 @@ async def get_active_sessions() -> str:
                 result = []
                 for s in sessions:
                     key = s.get('key', 'Unknown')
+                    session_id = s.get('sessionId', '')
                     status = s.get('status', 'Unknown')
                     project = s.get('projectPath', 'Unknown')
-                    result.append(f"- **{key}**\n  Status: {status}\n  Project: {project}")
+                    result.append(f"- **{key}**\n  Session ID: {session_id}\n  Status: {status}\n  Project: {project}")
 
                 return f"Active sessions ({len(sessions)}):\n\n" + "\n\n".join(result)
             else:

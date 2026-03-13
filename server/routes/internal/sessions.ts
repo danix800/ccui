@@ -12,11 +12,25 @@ import {
   getSessionPermissionPolicy,
 } from '@server/claude-sdk';
 import { sessionMetadataDb } from '@server/database/db';
+import appSessionService from '@server/services/app-session-service';
 import { isPlainRecord } from '@shared/utils/record';
 
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { Request, Response, Router } from 'express';
 import type { WebSocketServer } from 'ws';
+
+/**
+ * Resolve a session ID that may be in app-{uuid} format to the raw provider
+ * session ID expected by the Claude SDK.  If the input is already a raw UUID
+ * (i.e. does not start with "app-"), it is returned unchanged.
+ */
+async function resolveToProviderSessionId(sessionId: string): Promise<string> {
+  if (!sessionId.startsWith('app-')) {
+    return sessionId;
+  }
+  const providerSessionId = await appSessionService.resolveProviderSessionIdByAppSession(sessionId);
+  return providerSessionId ?? sessionId;
+}
 
 interface SessionsDependencies {
   ptySessionsMap: Map<string, unknown>;
@@ -412,7 +426,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
     localhostOnly,
     express.json(),
     async (req: Request, res: Response) => {
-      const { sessionId } = req.params;
+      const { sessionId: rawSessionId } = req.params;
       const { projectPath, message, permissionMode } = req.body;
 
       if (!projectPath || !message) {
@@ -420,6 +434,9 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
       }
 
       try {
+        // Resolve app-{uuid} to the raw provider session ID used by the SDK
+        const sessionId = await resolveToProviderSessionId(rawSessionId);
+
         // Create a minimal writer
         const minimalWriter = {
           send: (data: unknown): void => {
@@ -486,7 +503,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
 
         res.json({
           success: true,
-          sessionId: sessionId,
+          sessionId: rawSessionId,
           message: 'Message sent',
         });
       } catch (error) {
@@ -501,14 +518,15 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
     '/sessions/:sessionId/summary',
     localhostOnly,
     express.json(),
-    (req: Request, res: Response) => {
-      const { sessionId } = req.params;
+    async (req: Request, res: Response) => {
+      const { sessionId: rawSessionId } = req.params;
       const { summary } = req.body;
 
       if (!summary) {
         return res.status(400).json({ error: 'summary is required' });
       }
 
+      const sessionId = await resolveToProviderSessionId(rawSessionId);
       console.log('[Session Summary] Setting summary for session:', sessionId);
 
       const success = setSessionSummary(sessionId, summary);
@@ -522,13 +540,14 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
 
   // Abort a session
   router.post('/sessions/:sessionId/abort', localhostOnly, async (req: Request, res: Response) => {
-    const { sessionId } = req.params;
+    const { sessionId: rawSessionId } = req.params;
 
     try {
+      const sessionId = await resolveToProviderSessionId(rawSessionId);
       const success = await abortClaudeSDKSession(sessionId);
       res.json({
         success: success,
-        sessionId: sessionId,
+        sessionId: rawSessionId,
         message: success ? 'Session aborted' : 'Session not found or already completed',
       });
     } catch (error) {

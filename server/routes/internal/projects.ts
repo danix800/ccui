@@ -8,11 +8,24 @@ import {
   deleteProject,
   addProjectManually,
 } from '@server/projects';
+import appSessionService from '@server/services/app-session-service';
 
 import type { Request, Response, Router } from 'express';
 
 interface ProjectDependencies {
   localhostOnly: (req: Request, res: Response, next: express.NextFunction) => void;
+}
+
+/**
+ * Resolve a session ID that may be in app-{uuid} format to the raw provider
+ * session ID expected by the Claude provider JSONL files.
+ */
+async function resolveToProviderSessionId(sessionId: string): Promise<string> {
+  if (!sessionId.startsWith('app-')) {
+    return sessionId;
+  }
+  const providerSessionId = await appSessionService.resolveProviderSessionIdByAppSession(sessionId);
+  return providerSessionId ?? sessionId;
 }
 
 // Export a factory function that creates the router with dependencies
@@ -60,9 +73,10 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
     localhostOnly,
     async (req: Request, res: Response) => {
       try {
-        const { projectName, sessionId } = req.params;
+        const { projectName, sessionId: rawSessionId } = req.params;
         const limit = parseInt(req.query.limit as string) || null;
         const offset = parseInt(req.query.offset as string) || 0;
+        const sessionId = await resolveToProviderSessionId(rawSessionId);
         const messages = await getSessionMessages(projectName, sessionId, limit, offset);
         res.json(messages);
       } catch (error) {
@@ -77,14 +91,15 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
     '/projects/:projectName/sessions/:sessionId',
     localhostOnly,
     async (req: Request, res: Response) => {
-      const { projectName, sessionId } = req.params;
+      const { projectName, sessionId: rawSessionId } = req.params;
 
       try {
+        const sessionId = await resolveToProviderSessionId(rawSessionId);
         await deleteSession(projectName, sessionId);
         res.json({
           success: true,
           projectName,
-          sessionId,
+          sessionId: rawSessionId,
           message: 'Session deleted successfully',
         });
       } catch (error) {
