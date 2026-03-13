@@ -15,7 +15,7 @@ import {
   addSession,
   getSession,
   markSessionAborted,
-  scheduleSessionRemoval,
+  removeSession,
   type QueryInstance,
 } from '@server/claude-sdk/session-management';
 import {
@@ -29,6 +29,7 @@ import {
   getAIMasterOrchestrationTools,
   createCanUseToolCallback,
 } from '@server/claude-sdk/tool-executor';
+import appSessionRepository from '@server/repositories/app-session';
 import { CLAUDE_MODELS } from '@shared/modelConstants';
 
 import type { ImageData } from '@server/claude-sdk/image-handling';
@@ -54,6 +55,7 @@ export type { PermissionPolicy } from '@server/domain/session/permission-policy'
 
 export interface ClaudeOptions {
   sessionId?: string;
+  appSessionId?: string;
   cwd?: string;
   toolsSettings?: ToolSettings;
   permissionMode?: string;
@@ -287,9 +289,13 @@ async function queryClaudeSDK(
     }
 
     // Track the query instance for abort capability
-    if (capturedSessionId) {
+    // Register immediately with whichever ID is available so abort can always find it.
+    // For new sessions: appSessionId is available but provider sessionId is not yet known.
+    // For resumed sessions: both are available.
+    const earlySessionId = capturedSessionId || options.appSessionId;
+    if (earlySessionId) {
       addSession(
-        capturedSessionId,
+        earlySessionId,
         queryInstance as QueryInstance,
         tempImagePaths,
         tempDir,
@@ -414,54 +420,52 @@ async function abortClaudeSDKSession(sessionId: string): Promise<boolean> {
   try {
     console.log(`Aborting SDK session: ${sessionId}`);
 
-    // Mark session as aborted BEFORE interrupt to prevent the message loop
+    // Mark session as aborted BEFORE close to prevent the message loop
     // from sending any further messages to the frontend
     markSessionAborted(sessionId);
 
-    // Check if the query instance and transport are still available for writing
-    // The transport may have already closed if the underlying process exited
+    // Use query.close() to forcefully terminate the underlying process.
+    // Unlike interrupt() which only sends a control message, close()
+    // terminates the CLI subprocess and cleans up all resources.
     const query = session.instance;
-    const transport = query?.transport;
-
-    // Check transport readiness before attempting interrupt
-    // transport.ready is false if the transport was never started or has been closed
-    // transport.child?.killed or exitCode !== null means the process has terminated
-    const transportReady =
-      transport?.ready && !transport?.child?.killed && transport?.child?.exitCode === null;
-
-    if (!transportReady) {
-      console.log(
-        `Session ${sessionId} transport is no longer ready, cleaning up without interrupt`
-      );
-    } else {
-      // Call interrupt() on the query instance
-      try {
-        await query.interrupt();
-      } catch (interruptError: unknown) {
-        // Handle specific transport errors gracefully
-        // These occur when the process exits between our check and the interrupt call
-        const interruptMessage = getErrorMessage(interruptError);
-        if (
-          interruptMessage.includes('ProcessTransport is not ready') ||
-          interruptMessage.includes('Cannot write to terminated process') ||
-          interruptMessage.includes('Operation aborted')
-        ) {
-          console.log(
-            `Session ${sessionId} transport closed during abort, continuing with cleanup`
-          );
-        } else {
-          // Re-throw unexpected errors
-          throw interruptError;
-        }
+    try {
+      query.close();
+      console.log(`Session ${sessionId} closed successfully`);
+    } catch (closeError: unknown) {
+      const closeMessage = getErrorMessage(closeError);
+      // Process may have already exited
+      if (
+        closeMessage.includes('ProcessTransport is not ready') ||
+        closeMessage.includes('Cannot write to terminated process') ||
+        closeMessage.includes('already') ||
+        closeMessage.includes('closed')
+      ) {
+        console.log(`Session ${sessionId} already closed or process exited, continuing cleanup`);
+      } else {
+        console.warn(`Session ${sessionId} close error (non-fatal): ${closeMessage}`);
       }
+    }
+
+    // As a fallback, ensure the child process is killed if still alive
+    const transport = query?.transport;
+    if (transport?.child && !transport.child.killed && transport.child.exitCode === null) {
+      console.log(`Session ${sessionId} child process still alive after close, sending SIGTERM`);
+      transport.child.kill?.('SIGTERM');
     }
 
     // Clean up temporary image files
     await cleanupTempFiles(session.tempImagePaths, session.tempDir);
 
-    // Mark session as failed (aborted) and schedule delayed cleanup
-    // This allows frontend to see the final status before removal
-    scheduleSessionRemoval(sessionId, 'failed');
+    // Remove from in-memory active sessions so it no longer appears as "active"
+    // in sessions.active broadcasts and sidebar after refresh
+    removeSession(sessionId);
+
+    // Persist the aborted status to the database so it survives page refresh
+    try {
+      await appSessionRepository.update(sessionId, { status: 'aborted' });
+    } catch {
+      // sessionId might be provider session ID, not app session ID - non-fatal
+    }
 
     return true;
   } catch (error: unknown) {
@@ -469,7 +473,12 @@ async function abortClaudeSDKSession(sessionId: string): Promise<boolean> {
     // Even on error, try to clean up the session state
     try {
       await cleanupTempFiles(session.tempImagePaths, session.tempDir);
-      scheduleSessionRemoval(sessionId, 'failed');
+      removeSession(sessionId);
+      try {
+        await appSessionRepository.update(sessionId, { status: 'aborted' });
+      } catch {
+        // non-fatal
+      }
     } catch (cleanupError: unknown) {
       console.error(`Error during cleanup of session ${sessionId}:`, getErrorMessage(cleanupError));
     }

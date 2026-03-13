@@ -221,6 +221,7 @@ async function handleClaudeCommand(
   }
 
   // Use Claude Agents SDK
+  options.appSessionId = appSessionId || undefined;
   const wrappedWriter = wrapWriterWithAppSession(writer, appSessionId, provider);
   await queryClaudeSDK(data.command || '', options, wrappedWriter);
 }

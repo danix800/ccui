@@ -7,11 +7,13 @@ import type { PermissionPolicy } from '@server/claude-sdk/core';
 // Type definitions
 export interface QueryInstance {
   interrupt: () => Promise<void>;
+  close: () => void;
   transport?: {
     ready?: boolean;
     child?: {
       killed?: boolean;
       exitCode?: number | null;
+      kill?: (signal: string) => boolean;
     };
   };
 }
