@@ -355,7 +355,8 @@ function processUserMessage(msg: RawMessage): ConvertedMessage | null {
     content.startsWith('<system-reminder>') ||
     content.startsWith('Caveat:') ||
     content.startsWith('This session is being continued from a previous') ||
-    content.startsWith('[Request interrupted');
+    content.startsWith('[Request interrupted') ||
+    /^\[Image: original \d+x\d+/.test(content);
 
   if (shouldSkip) {
     return null;
