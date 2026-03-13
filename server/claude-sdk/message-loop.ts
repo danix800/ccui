@@ -7,6 +7,7 @@ import { transformMessage, extractTokenBudget } from '@server/claude-sdk/message
 import { resetQueryTimeout } from '@server/claude-sdk/persistent-queries';
 import {
   addSession,
+  removeSession,
   updateSessionStatus,
   scheduleSessionRemoval,
   isSessionAborted,
@@ -182,6 +183,14 @@ function handleSessionCapture({
     finalCommand,
     options.permissionPolicy || null
   );
+
+  // Remove the early-registered app-session-id entry now that the real
+  // provider session ID is known.  Without this, abort only removes the
+  // provider-uuid key and the stale app-xxx key keeps the session
+  // visible in getActiveClaudeSDKSessions() → sidebar blue dot.
+  if (options.appSessionId && options.appSessionId !== newCapturedSessionId) {
+    removeSession(options.appSessionId);
+  }
 
   if (ws.setSessionId && typeof ws.setSessionId === 'function') {
     ws.setSessionId(newCapturedSessionId);
