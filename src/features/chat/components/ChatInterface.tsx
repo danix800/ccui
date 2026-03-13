@@ -865,40 +865,114 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         `}
       </style>
       <div className="h-full flex flex-col">
-        {/* Messages Area - Scrollable Middle Section */}
-        <div
-          ref={scrollContainerRef}
-          onWheel={handleScroll}
-          onTouchMove={handleScroll}
-          className="flex-1 overflow-y-auto overflow-x-hidden px-0 py-3 sm:p-4 space-y-3 sm:space-y-4 relative"
-        >
-          {/* Outline toggle button */}
-          <button
-            onClick={() => setShowOutline((v) => !v)}
-            className="absolute top-2 right-2 z-30 p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500"
-            title="Toggle outline (\u2318\u21E7O)"
+        {/* Messages + Outline Row */}
+        <div className="flex-1 flex min-h-0">
+          {/* Messages Area - Scrollable Middle Section */}
+          <div
+            ref={scrollContainerRef}
+            onWheel={handleScroll}
+            onTouchMove={handleScroll}
+            className="flex-1 overflow-y-auto overflow-x-hidden px-0 py-3 sm:p-4 space-y-3 sm:space-y-4 relative"
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+            {/* Outline toggle button */}
+            <button
+              onClick={() => setShowOutline((v) => !v)}
+              className="absolute top-2 right-2 z-30 p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500"
+              title="Toggle outline (\u2318\u21E7O)"
             >
-              <line x1="8" y1="6" x2="21" y2="6" />
-              <line x1="8" y1="12" x2="21" y2="12" />
-              <line x1="8" y1="18" x2="21" y2="18" />
-              <line x1="3" y1="6" x2="3.01" y2="6" />
-              <line x1="3" y1="12" x2="3.01" y2="12" />
-              <line x1="3" y1="18" x2="3.01" y2="18" />
-            </svg>
-          </button>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <line x1="8" y1="6" x2="21" y2="6" />
+                <line x1="8" y1="12" x2="21" y2="12" />
+                <line x1="8" y1="18" x2="21" y2="18" />
+                <line x1="3" y1="6" x2="3.01" y2="6" />
+                <line x1="3" y1="12" x2="3.01" y2="12" />
+                <line x1="3" y1="18" x2="3.01" y2="18" />
+              </svg>
+            </button>
 
-          {/* Session outline panel */}
+            {isLoadingSessionMessages && chatMessages.length === 0 ? (
+              <div className="text-center text-gray-500 dark:text-gray-400 mt-8">
+                <div className="flex items-center justify-center space-x-2">
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-400"></div>
+                  <p>{t('session.loading.sessionMessages')}</p>
+                </div>
+              </div>
+            ) : chatMessages.length === 0 ? (
+              <EmptyStateView
+                selectedSession={selectedSession}
+                currentSessionId={currentSessionId}
+                provider={provider}
+                setProvider={setProvider}
+                claudeModel={claudeModel}
+                setClaudeModel={setClaudeModel}
+                cursorModel={cursorModel}
+                setCursorModel={setCursorModel}
+                codexModel={codexModel}
+                setCodexModel={setCodexModel}
+                opencodeModel={opencodeModel}
+                setOpencodeModel={setOpencodeModel}
+                textareaRef={textareaRef}
+                setInput={setInput}
+                onShowAllTasks={onShowAllTasks}
+              />
+            ) : (
+              <>
+                <PaginationIndicators
+                  isLoadingMoreMessages={isLoadingMoreMessages}
+                  hasMoreMessages={hasMoreMessages}
+                  totalMessages={totalMessages}
+                  sessionMessagesCount={sessionMessages.length}
+                  chatMessagesCount={chatMessages.length}
+                  visibleMessageCount={visibleMessageCount}
+                  onLoadEarlierMessages={loadEarlierMessages}
+                />
+
+                {visibleMessages.map((message, index) => {
+                  const prevMessage = index > 0 ? visibleMessages[index - 1] : null;
+
+                  return (
+                    <MessageComponent
+                      key={message.id || `msg-${index}`}
+                      message={message}
+                      index={index}
+                      prevMessage={prevMessage ?? undefined}
+                      createDiff={createDiff}
+                      onFileOpen={handleFileOpenWithImages}
+                      onShowSettings={onShowSettings}
+                      onGrantToolPermission={
+                        handleGrantToolPermission as React.ComponentProps<
+                          typeof MessageComponent
+                        >['onGrantToolPermission']
+                      }
+                      autoExpandTools={autoExpandTools}
+                      showRawParameters={showRawParameters}
+                      showThinking={showThinking}
+                      selectedProject={selectedProject}
+                      provider={provider}
+                      onRegisterImage={registerImagePath}
+                      onPreviewImage={setGlobalPreviewImage}
+                    />
+                  );
+                })}
+              </>
+            )}
+
+            {isLoading && <ThinkingIndicator />}
+
+            <div ref={messagesEndRef} />
+          </div>
+
+          {/* Session outline panel - side by side with messages */}
           <SessionOutlinePanel
             visible={showOutline}
             entries={outlineEntries}
