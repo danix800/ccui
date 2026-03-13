@@ -248,6 +248,20 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const [tokenBudget, setTokenBudget] = useState<TokenBudget>(null);
   const tokenUsage = useMemo(() => getTokenUsage(tokenBudget), [tokenBudget]);
   const [showOutline, setShowOutline] = useState(false);
+  const [showTerminal, setShowTerminal] = useState(
+    () => localStorage.getItem('floatingTerminalVisible') === 'true'
+  );
+
+  // Sync terminal state when toggled externally (e.g. keyboard shortcut)
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'floatingTerminalVisible') {
+        setShowTerminal(e.newValue === 'true');
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   // Use the extracted useSessionMessages hook
   const {
@@ -1055,8 +1069,15 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           <div className="flex flex-col items-end gap-2 transition-all duration-200 opacity-0 scale-95 translate-y-2 pointer-events-none group-hover/fab:opacity-100 group-hover/fab:scale-100 group-hover/fab:translate-y-0 group-hover/fab:pointer-events-auto">
             {/* Terminal */}
             <button
-              onClick={() => window.dispatchEvent(new Event('toggle-floating-terminal'))}
-              className="flex items-center gap-2 rounded-full shadow-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 pl-3 pr-2 py-1.5 transition-colors"
+              onClick={() => {
+                setShowTerminal((v) => !v);
+                window.dispatchEvent(new Event('toggle-floating-terminal'));
+              }}
+              className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
+                showTerminal
+                  ? 'bg-blue-500 border-blue-500 text-white'
+                  : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+              }`}
               title="Toggle terminal"
             >
               <span className="text-xs font-medium whitespace-nowrap">Terminal</span>
