@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 
 import CollapsedSidebar from '@/components/CollapsedSidebar';
+import MemoryDebugWindow from '@/components/debug/MemoryDebugWindow';
 import GlobalSearch from '@/components/GlobalSearch';
 import MainContent from '@/components/MainContent';
 import MobileNav from '@/components/MobileNav';
@@ -27,6 +28,7 @@ import useDocumentTitle, {
 } from '@/hooks/useAppUtilities';
 import { useGlobalKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { useMainContentProps } from '@/hooks/useMainContentProps';
+import { useMemoryDebugAvailable } from '@/hooks/useMemoryDebug';
 import { useProjects } from '@/hooks/useProjects';
 import { useURLManagement } from '@/hooks/useURLManagement';
 
@@ -147,6 +149,10 @@ function AppContent(): JSX.Element {
 
   // Global keyboard shortcuts
   useGlobalKeyboardShortcuts({ setShowGlobalSearch: setShowGlobalSearch });
+
+  // Memory debug panel (dev only)
+  const debugAvailable = useMemoryDebugAvailable();
+  const [showDebug, setShowDebug] = useState(false);
 
   // SessionListItem handlers
   const { handleProjectSelect, handleSessionSelect, handleNewSession, handleSessionDeleteWrapper } =
@@ -439,6 +445,40 @@ function AppContent(): JSX.Element {
 
       {/* Global Search Modal */}
       <GlobalSearch isOpen={showGlobalSearch} onClose={() => setShowGlobalSearch(false)} />
+
+      {/* Memory Debug FAB + Window (dev only) */}
+      {debugAvailable && (
+        <>
+          {!showDebug && (
+            <button
+              onClick={() => setShowDebug(true)}
+              title="Memory Debug"
+              style={{
+                position: 'fixed',
+                right: 20,
+                bottom: 20,
+                width: 40,
+                height: 40,
+                borderRadius: '50%',
+                background: '#1e1e1e',
+                border: '1px solid #3c3c3c',
+                color: '#007acc',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                zIndex: 99998,
+                boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
+                fontFamily: 'Menlo, Monaco, Consolas, monospace',
+                fontSize: 16,
+              }}
+            >
+              {'\u{1F41B}'}
+            </button>
+          )}
+          {showDebug && <MemoryDebugWindow onClose={() => setShowDebug(false)} />}
+        </>
+      )}
     </div>
   );
 }
