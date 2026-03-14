@@ -149,10 +149,13 @@ export function useChatScroll({
         }
 
         if (moreMessages.length > 0) {
-          pendingScrollRestoreRef.current = {
-            height: previousScrollHeight,
-            top: previousScrollTop,
-          };
+          // Skip scroll restoration when navigating from outline — we'll scroll to target
+          if (!isNavigatingRef.current) {
+            pendingScrollRestoreRef.current = {
+              height: previousScrollHeight,
+              top: previousScrollTop,
+            };
+          }
           // Prepend new messages to the existing ones
           setSessionMessages((prev) => [...moreMessages, ...prev]);
         }
@@ -341,6 +344,7 @@ export function useChatScroll({
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
+    if (isNavigatingRef.current) return;
     if (scrollContainerRef.current && chatMessages.length > 0) {
       if (autoScrollToBottom) {
         // If auto-scroll is enabled, always scroll to bottom unless user has manually scrolled up
@@ -421,15 +425,69 @@ export function useChatScroll({
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
   }, [navigateUserMessages]);
 
-  const scrollToMessage = useCallback((messageId: string) => {
-    if (!scrollContainerRef.current) return;
-    const element = scrollContainerRef.current.querySelector(`#msg-${CSS.escape(messageId)}`);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      element.classList.add('outline-highlight');
-      setTimeout(() => element.classList.remove('outline-highlight'), 2000);
-    }
-  }, []);
+  const scrollToMessage = useCallback(
+    async (messageId: string) => {
+      if (!scrollContainerRef.current) return;
+
+      const container = scrollContainerRef.current;
+
+      // Extract timestamp from the messageId (format: "timestamp-index")
+      // Used as fallback when exact ID match fails after loading more messages
+      const timestampMatch = messageId.match(/^(.+)-\d+$/);
+      const timestamp = timestampMatch?.[1] || '';
+
+      const findElement = (): Element | null => {
+        // Try exact ID match first
+        const exact = container.querySelector(`#msg-${CSS.escape(messageId)}`);
+        if (exact) return exact;
+
+        // Fallback: find by timestamp prefix (handles ID remapping mismatch)
+        if (timestamp) {
+          const allMsgs = container.querySelectorAll('[id^="msg-"]');
+          for (const el of allMsgs) {
+            const elId = el.id.replace('msg-', '');
+            if (elId.startsWith(timestamp)) return el;
+          }
+        }
+        return null;
+      };
+
+      isNavigatingRef.current = true;
+
+      // Try to find the element directly first
+      let element = findElement();
+
+      // If not found, load older messages until found or exhausted
+      if (!element) {
+        const MAX_LOAD_ATTEMPTS = 50;
+        for (let i = 0; i < MAX_LOAD_ATTEMPTS; i++) {
+          const loaded = await loadOlderMessages(container);
+          if (!loaded) break;
+
+          // Wait for React render cycle to complete (useLayoutEffect + paint)
+          await new Promise((r) => setTimeout(r, 50));
+
+          element = findElement();
+          if (element) break;
+        }
+      }
+
+      if (element) {
+        // Wait for any pending React effects to settle
+        await new Promise((r) => setTimeout(r, 50));
+        pendingScrollRestoreRef.current = null;
+        element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        element.classList.add('outline-highlight');
+        setTimeout(() => element!.classList.remove('outline-highlight'), 2000);
+      }
+
+      // Keep navigating flag on long enough to suppress any queued auto-scroll effects
+      setTimeout(() => {
+        isNavigatingRef.current = false;
+      }, 300);
+    },
+    [loadOlderMessages]
+  );
 
   return {
     scrollContainerRef,
