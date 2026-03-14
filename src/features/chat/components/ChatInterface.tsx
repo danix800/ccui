@@ -946,6 +946,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                           typeof MessageComponent
                         >['onGrantToolPermission']
                       }
+                      onPermissionDecision={handlePermissionDecision}
+                      pendingPermissionRequests={pendingPermissionRequests}
                       autoExpandTools={autoExpandTools}
                       showRawParameters={showRawParameters}
                       showThinking={showThinking}
