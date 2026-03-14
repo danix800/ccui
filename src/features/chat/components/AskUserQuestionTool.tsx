@@ -62,6 +62,57 @@ function parseInput(raw: string): AskUserQuestionInput | null {
   return null;
 }
 
+/**
+ * Try to extract per-question answers from the tool result content string.
+ * The AskUserQuestion tool result typically contains the user's answers in
+ * a structured format. We attempt multiple heuristics to recover them.
+ */
+function extractAnswersFromResult(
+  resultContent: string,
+  questions: Question[]
+): Record<string, string> {
+  const answers: Record<string, string> = {};
+
+  for (const q of questions) {
+    // Try to find "{question text}" followed by an answer in the result
+    // Common formats: "question: answer", "question → answer", etc.
+    const escaped = q.question.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const patterns = [
+      new RegExp(`${escaped}\\s*[:：→]\\s*(.+?)(?:\\n|$)`, 'i'),
+      new RegExp(`"${escaped}"\\s*[:：→]\\s*"?(.+?)"?(?:\\n|,|$)`, 'i'),
+    ];
+
+    for (const pattern of patterns) {
+      const match = resultContent.match(pattern);
+      if (match?.[1]) {
+        answers[q.question] = match[1].trim().replace(/^["']|["']$/g, '');
+        break;
+      }
+    }
+  }
+
+  // If we couldn't extract per-question answers, try to parse JSON from the content
+  if (Object.keys(answers).length === 0) {
+    try {
+      const jsonMatch = resultContent.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]);
+        if (parsed && typeof parsed === 'object') {
+          for (const q of questions) {
+            if (typeof parsed[q.question] === 'string') {
+              answers[q.question] = parsed[q.question];
+            }
+          }
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return answers;
+}
+
 // ---------------------------------------------------------------------------
 // Sub-components
 // ---------------------------------------------------------------------------
@@ -239,6 +290,8 @@ const AskUserQuestionTool: React.FC<AskUserQuestionToolProps> = ({
   const [selections, setSelections] = useState<Record<string, string[]>>({});
   const [otherTexts, setOtherTexts] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
+  // Persist the final answers after submit so they survive re-renders
+  const [submittedAnswers, setSubmittedAnswers] = useState<Record<string, string>>({});
 
   const handleSelect = useCallback((questionText: string, value: string, multiSelect: boolean) => {
     setSelections((prev) => {
@@ -286,6 +339,9 @@ const AskUserQuestionTool: React.FC<AskUserQuestionToolProps> = ({
       }
     }
 
+    // Save answers for display persistence
+    setSubmittedAnswers(answers);
+
     // Send the answer as a permission response with updatedInput
     onAnswer(pendingRequest.requestId, {
       allow: true,
@@ -307,11 +363,30 @@ const AskUserQuestionTool: React.FC<AskUserQuestionToolProps> = ({
     return true;
   });
 
-  // If we have a tool result, try to extract answers from it
-  const answeredInput = isAnswered && input.answers ? input : null;
+  // Resolve answers for display, with fallback chain:
+  // 1. submittedAnswers (from current session submit)
+  // 2. input.answers (if tool input already has answers, e.g. from updatedInput)
+  // 3. Extract from toolResult.content (for historical messages)
+  const resolveDisplayAnswers = (): Record<string, string> => {
+    // Current session: user just submitted
+    if (Object.keys(submittedAnswers).length > 0) {
+      return submittedAnswers;
+    }
 
-  // Try to parse answers from the tool result content if available
-  const displayAnswers: Record<string, string> = answeredInput?.answers || {};
+    // Input already contains answers (e.g. updatedInput was persisted)
+    if (input.answers && Object.keys(input.answers).length > 0) {
+      return input.answers;
+    }
+
+    // Historical: try to extract from tool result content
+    if (toolResult?.content && typeof toolResult.content === 'string') {
+      return extractAnswersFromResult(toolResult.content, input.questions);
+    }
+
+    return {};
+  };
+
+  const displayAnswers = resolveDisplayAnswers();
 
   return (
     <div className="relative bg-gradient-to-br from-amber-50/50 to-orange-50/50 dark:from-amber-950/20 dark:to-orange-950/20 border border-amber-100/30 dark:border-amber-800/30 rounded-lg p-4 mb-2">
@@ -347,13 +422,9 @@ const AskUserQuestionTool: React.FC<AskUserQuestionToolProps> = ({
         {input.questions.map((question, idx) => {
           const questionKey = question.question;
 
-          // For answered state (historical), show the answer
+          // For answered state (historical or just-submitted), show the answer
           if (isAnswered || submitted) {
-            const answer =
-              displayAnswers[questionKey] ||
-              (selections[questionKey] || [])
-                .map((v) => (v === '__other__' ? otherTexts[questionKey] || '' : v))
-                .join(', ');
+            const answer = displayAnswers[questionKey] || '';
 
             return (
               <div key={idx} className="space-y-2">
@@ -367,23 +438,31 @@ const AskUserQuestionTool: React.FC<AskUserQuestionToolProps> = ({
                     {question.question}
                   </p>
                 </div>
-                {answer && (
-                  <div className="ml-0 flex items-center gap-2">
-                    <svg
-                      className="w-4 h-4 text-green-500 flex-shrink-0"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2.5}
-                        d="M5 13l4 4L19 7"
-                      />
-                    </svg>
-                    <span className="text-sm text-gray-700 dark:text-gray-300 font-medium">
-                      {answer}
+                {answer ? (
+                  <div className="ml-0 px-3 py-2 rounded-lg bg-green-50 dark:bg-green-950/20 border border-green-200/60 dark:border-green-800/60">
+                    <div className="flex items-center gap-2">
+                      <svg
+                        className="w-4 h-4 text-green-500 flex-shrink-0"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2.5}
+                          d="M5 13l4 4L19 7"
+                        />
+                      </svg>
+                      <span className="text-sm text-green-800 dark:text-green-200 font-medium">
+                        {answer}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="ml-0 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200/60 dark:border-gray-700/60">
+                    <span className="text-xs text-gray-500 dark:text-gray-400 italic">
+                      Answer not available
                     </span>
                   </div>
                 )}
