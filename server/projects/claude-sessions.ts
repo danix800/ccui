@@ -661,9 +661,12 @@ const SYSTEM_MESSAGE_PREFIXES = [
   '<command-args>',
   '<local-command-stdout>',
   '<system-reminder>',
+  '<task-notification>',
   'Caveat:',
   'This session is being continued from a previous',
   '[Request interrupted',
+  'Base directory for this skill:',
+  'ARGUMENTS:',
 ];
 
 const IMAGE_METADATA_RE = /^\[Image: original \d+x\d+/;

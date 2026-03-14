@@ -1,21 +1,18 @@
 /**
- * useSessionOutline.ts - Hook for fetching and building session outline entries
+ * useSessionOutline.ts - Hook for fetching session outline from backend API
  *
- * Handles:
- * - Fetching outline from the API on mount and when detail level changes
- * - Appending new entries from real-time messages beyond the last fetch
+ * Fetches outline entries from the /outline endpoint, then remaps entry IDs
+ * to match the frontend convertedMessages so that scrollToMessage navigation
+ * works correctly with the DOM element IDs.
  */
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 
 import { api } from '@/utils/api';
+import { OutlineResponseDtoSchema } from '@shared/models/api/messages';
 
 import type { ConvertedMessage } from '@/utils/messageConverter';
-import type {
-  OutlineDetail,
-  OutlineEntryDto,
-  OutlineResponseDto,
-} from '@shared/models/api/messages';
+import type { OutlineDetail, OutlineEntryDto } from '@shared/models/api/messages';
 
 interface UseSessionOutlineOptions {
   projectName: string;
@@ -31,6 +28,7 @@ export function useSessionOutline({
   enabled = false,
 }: UseSessionOutlineOptions) {
   const [entries, setEntries] = useState<OutlineEntryDto[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
   const [detail, setDetailState] = useState<OutlineDetail>(
     () => (localStorage.getItem('outlineDetail') as OutlineDetail) || 'user_only'
   );
@@ -38,95 +36,120 @@ export function useSessionOutline({
     setDetailState(d);
     localStorage.setItem('outlineDetail', d);
   }, []);
-  const [isLoading, setIsLoading] = useState(false);
-  const [lastFetchedMessageCount, setLastFetchedMessageCount] = useState(0);
 
-  const fetchOutline = useCallback(async () => {
-    if (!sessionId || !projectName || !enabled) return;
-    setIsLoading(true);
-    try {
-      const response = await api.sessionOutline(projectName, sessionId, detail);
-      if (response.ok) {
-        const data: OutlineResponseDto = await response.json();
-        setEntries(data.entries);
-        setLastFetchedMessageCount(convertedMessages.length);
-      }
-    } catch (err) {
-      console.error('[outline] Failed to fetch outline:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [sessionId, projectName, detail, enabled, convertedMessages.length]);
+  // Keep a ref to convertedMessages so the remap step always uses latest
+  const convertedRef = useRef(convertedMessages);
+  convertedRef.current = convertedMessages;
+
+  // Raw (un-remapped) entries from the backend, used for re-remapping
+  const rawEntriesRef = useRef<OutlineEntryDto[]>([]);
 
   useEffect(() => {
-    fetchOutline();
-  }, [fetchOutline]);
+    if (!enabled || !projectName || !sessionId) {
+      setEntries([]);
+      return;
+    }
 
-  // Append new entries from real-time messages beyond what was fetched
-  const allEntries = useMemo(() => {
-    if (!enabled) return [];
-    const newMessages = convertedMessages.slice(lastFetchedMessageCount);
-    const newEntries = buildEntriesFromMessages(newMessages, detail, lastFetchedMessageCount);
-    return [...entries, ...newEntries];
-  }, [entries, convertedMessages, lastFetchedMessageCount, detail, enabled]);
+    let cancelled = false;
+
+    async function fetchOutline() {
+      setIsLoading(true);
+      try {
+        const res = await api.sessionOutline(projectName, sessionId!, detail);
+        if (cancelled) return;
+        if (!res.ok) {
+          console.error('[outline] Failed to fetch outline:', res.status);
+          setEntries([]);
+          return;
+        }
+        const raw = await res.json();
+        const parsed = OutlineResponseDtoSchema.safeParse(raw);
+        if (!parsed.success) {
+          console.error('[outline] Invalid response:', parsed.error);
+          setEntries([]);
+          return;
+        }
+
+        // Store raw entries and remap IDs to match frontend DOM element IDs
+        rawEntriesRef.current = parsed.data.entries;
+        const remapped = remapEntryIds(parsed.data.entries, convertedRef.current);
+        if (!cancelled) {
+          setEntries(remapped);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          console.error('[outline] Failed to fetch outline:', err);
+          setEntries([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    fetchOutline();
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, projectName, sessionId, detail]);
+
+  // Re-remap when convertedMessages change (e.g. new messages stream in)
+  useEffect(() => {
+    if (rawEntriesRef.current.length === 0 || convertedMessages.length === 0) return;
+    const remapped = remapEntryIds(rawEntriesRef.current, convertedMessages);
+    setEntries(remapped);
+  }, [convertedMessages]);
 
   return {
-    entries: allEntries,
+    entries,
     detail,
     setDetail,
     isLoading,
-    refetch: fetchOutline,
   };
 }
 
-function buildEntriesFromMessages(
-  messages: ConvertedMessage[],
-  detail: OutlineDetail,
-  baseIndex: number
+/**
+ * Remap backend outline entry IDs to frontend convertedMessage IDs.
+ *
+ * Backend IDs use JSONL global index; frontend IDs use grouped array index.
+ * We match by timestamp + role to find the corresponding convertedMessage,
+ * then use its ID so that scrollToMessage can find the DOM element.
+ */
+function remapEntryIds(
+  backendEntries: OutlineEntryDto[],
+  convertedMessages: ConvertedMessage[]
 ): OutlineEntryDto[] {
-  const result: OutlineEntryDto[] = [];
-  for (let i = 0; i < messages.length; i++) {
-    const msg = messages[i];
-    const globalIndex = baseIndex + i;
+  if (convertedMessages.length === 0) return backendEntries;
 
-    if (msg.type === 'user') {
-      result.push({
-        id: msg.id || `msg-${globalIndex}`,
-        content: truncateFirstSentence(msg.content),
-        role: 'user',
-        timestamp: msg.timestamp || '',
-        globalIndex,
-        messageType: 'text',
-      });
-    } else if (msg.type === 'assistant') {
-      if (detail === 'user_only') continue;
-
-      const messageType: OutlineEntryDto['messageType'] = msg.isToolUse
-        ? 'tool_use'
-        : msg.isThinking
-          ? 'thinking'
-          : 'text';
-
-      if (detail === 'with_all_text' && messageType !== 'text') continue;
-
-      result.push({
-        id: msg.id || `msg-${globalIndex}`,
-        content: msg.isToolUse ? msg.toolName || 'tool' : truncateFirstSentence(msg.content),
-        role: 'assistant',
-        timestamp: msg.timestamp || '',
-        globalIndex,
-        messageType,
-        toolName: msg.isToolUse ? msg.toolName : undefined,
-      });
+  // Build a lookup: timestamp+role -> convertedMessage.id
+  // Use a Map of arrays to handle multiple messages with the same timestamp+role
+  const lookup = new Map<string, string[]>();
+  for (const msg of convertedMessages) {
+    if (!msg.timestamp || !msg.id) continue;
+    const role = msg.type === 'user' ? 'user' : msg.type === 'assistant' ? 'assistant' : '';
+    if (!role) continue;
+    const key = `${msg.timestamp}|${role}`;
+    const arr = lookup.get(key);
+    if (arr) {
+      arr.push(msg.id);
+    } else {
+      lookup.set(key, [msg.id]);
     }
   }
-  return result;
-}
 
-function truncateFirstSentence(text: string, maxLen = 80): string {
-  const cleaned = text.replace(/\n+/g, ' ').trim();
-  const sentenceEnd = cleaned.search(/[.。!！?？\n]/);
-  const end = sentenceEnd > 0 && sentenceEnd < maxLen ? sentenceEnd + 1 : maxLen;
-  const truncated = cleaned.slice(0, end);
-  return truncated.length < cleaned.length ? truncated.trimEnd() + '\u2026' : truncated;
+  // Track which IDs we've used to handle multiple entries with same timestamp+role
+  const usedCounts = new Map<string, number>();
+
+  return backendEntries.map((entry) => {
+    const key = `${entry.timestamp}|${entry.role}`;
+    const ids = lookup.get(key);
+    if (!ids || ids.length === 0) return entry;
+
+    const usedIdx = usedCounts.get(key) || 0;
+    const domId = ids[Math.min(usedIdx, ids.length - 1)];
+    usedCounts.set(key, usedIdx + 1);
+
+    return { ...entry, id: domId };
+  });
 }

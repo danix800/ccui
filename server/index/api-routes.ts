@@ -37,6 +37,7 @@ import {
   addProjectManually,
   extractProjectDirectory,
 } from '@server/projects';
+import { getSessionOutline } from '@server/projects/claude-sessions';
 import appSessionRepository from '@server/repositories/app-session';
 import agentRoutes from '@server/routes/agent';
 import authRoutes from '@server/routes/auth';
@@ -62,6 +63,7 @@ import { SessionMessageDtoSchema, SessionMessagesResponseDtoSchema } from '@shar
 import { isRecord } from '@shared/utils/record';
 
 import type { SessionMessageDto, SessionMessagesResponseDto } from '@shared/models';
+import type { OutlineDetail } from '@shared/models/api/messages';
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { Application, Request, Response } from 'express';
 import type { Readable } from 'stream';
@@ -755,6 +757,38 @@ export function mountRoutes(app: Application, _PORT: number): void {
           sendSessionMessagesResponse(res, { messages: [] });
         }
       } catch (error: unknown) {
+        res.status(500).json({ error: getErrorMessage(error) });
+      }
+    }
+  );
+
+  // Get session outline
+  app.get(
+    '/api/projects/:projectName/sessions/:sessionId/outline',
+    authenticateToken,
+    async (req: ProjectRequest, res: Response) => {
+      try {
+        const { projectName, sessionId } = req.params;
+        const detail = ((req.query as Record<string, string>).detail as string) || 'user_only';
+
+        // Resolve app-session IDs to provider session IDs
+        let resolvedSessionId = sessionId!;
+        if (resolvedSessionId.startsWith('app-')) {
+          const providerSessionId =
+            await appSessionService.resolveProviderSessionIdByAppSession(resolvedSessionId);
+          if (providerSessionId) {
+            resolvedSessionId = providerSessionId;
+          }
+        }
+
+        const outline = await getSessionOutline(
+          projectName!,
+          resolvedSessionId,
+          detail as OutlineDetail
+        );
+        res.json(outline);
+      } catch (error: unknown) {
+        console.error('Error fetching session outline:', error);
         res.status(500).json({ error: getErrorMessage(error) });
       }
     }

@@ -136,9 +136,6 @@ export const api = {
   ): Promise<Response> => {
     const params = new URLSearchParams();
     if (detail) params.set('detail', detail);
-    if (sessionId.startsWith('app-')) {
-      return authenticatedFetch(`/api/sessions/${sessionId}/outline?${params.toString()}`);
-    }
     return authenticatedFetch(
       `/api/projects/${projectName}/sessions/${sessionId}/outline?${params.toString()}`
     );
