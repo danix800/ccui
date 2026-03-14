@@ -9,6 +9,8 @@ interface SessionOutlinePanelProps {
   onDetailChange: (detail: OutlineDetail) => void;
   onNavigate: (messageId: string) => void;
   isLoading?: boolean;
+  loadedCount?: number;
+  totalCount?: number;
 }
 
 const DETAIL_OPTIONS: { value: OutlineDetail; label: string }[] = [
@@ -25,6 +27,8 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   onDetailChange,
   onNavigate,
   isLoading,
+  loadedCount,
+  totalCount,
 }) => {
   if (!visible) return null;
 
@@ -33,6 +37,11 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-gray-700">
         <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Outline</span>
+        {totalCount != null && totalCount > 0 && (
+          <span className="text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">
+            {loadedCount ?? '?'}/{totalCount}
+          </span>
+        )}
         <select
           value={detail}
           onChange={(e) => onDetailChange(e.target.value as OutlineDetail)}
