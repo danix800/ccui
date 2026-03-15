@@ -31,7 +31,12 @@ interface AskUserQuestionToolProps {
   /** Raw JSON string of the tool input */
   toolInput: string;
   /** Raw tool result (present when already answered) */
-  toolResult?: { isError?: boolean; content?: string } | null;
+  toolResult?: {
+    isError?: boolean;
+    content?: string;
+    /** The updatedInput that was sent back through the permission flow (contains answers) */
+    toolUseResult?: AskUserQuestionInput | unknown;
+  } | null;
   /** Pending permission request matching this tool call (present when waiting for answer) */
   pendingRequest?: PermissionRequest;
   /** Callback to send the user's answer back through the permission flow */
@@ -284,6 +289,7 @@ const AskUserQuestionTool: React.FC<AskUserQuestionToolProps> = ({
 }) => {
   const input = parseInput(toolInput);
   const isAnswered = Boolean(toolResult);
+  const isError = Boolean(toolResult?.isError);
   const isWaiting = Boolean(pendingRequest) && !isAnswered;
 
   // State for selections: { [questionText]: string[] }
@@ -313,7 +319,7 @@ const AskUserQuestionTool: React.FC<AskUserQuestionToolProps> = ({
         if (current.includes(value)) {
           return { ...prev, [questionText]: current.filter((v) => v !== value) };
         }
-        return { ...prev, [questionText]: [...current.filter((v) => v !== '__other__'), value] };
+        return { ...prev, [questionText]: [...current, value] };
       }
 
       // Single select - replace
@@ -328,14 +334,29 @@ const AskUserQuestionTool: React.FC<AskUserQuestionToolProps> = ({
   const handleSubmit = useCallback(() => {
     if (!pendingRequest || !input || !onAnswer) return;
 
-    // Build answers map: { questionText: selectedOption }
+    // Build answers map: { questionText: selectedOption(s) }
     const answers: Record<string, string> = {};
     for (const question of input.questions) {
       const selected = selections[question.question] || [];
+      const parts: string[] = [];
+
+      // Collect regular option labels
+      for (const val of selected) {
+        if (val !== '__other__') {
+          parts.push(val);
+        }
+      }
+
+      // Append "Other" free-text if selected
       if (selected.includes('__other__')) {
-        answers[question.question] = otherTexts[question.question] || '';
-      } else if (selected.length > 0) {
-        answers[question.question] = selected.join(', ');
+        const otherText = (otherTexts[question.question] || '').trim();
+        if (otherText) {
+          parts.push(otherText);
+        }
+      }
+
+      if (parts.length > 0) {
+        answers[question.question] = parts.join(', ');
       }
     }
 
@@ -365,12 +386,21 @@ const AskUserQuestionTool: React.FC<AskUserQuestionToolProps> = ({
 
   // Resolve answers for display, with fallback chain:
   // 1. submittedAnswers (from current session submit)
-  // 2. input.answers (if tool input already has answers, e.g. from updatedInput)
-  // 3. Extract from toolResult.content (for historical messages)
+  // 2. toolResult.toolUseResult.answers (persisted updatedInput from permission flow)
+  // 3. input.answers (if tool input already has answers)
+  // 4. Extract from toolResult.content (text heuristic for other formats)
   const resolveDisplayAnswers = (): Record<string, string> => {
     // Current session: user just submitted
     if (Object.keys(submittedAnswers).length > 0) {
       return submittedAnswers;
+    }
+
+    // Check toolUseResult.answers (the updatedInput persisted by the backend)
+    if (toolResult?.toolUseResult && typeof toolResult.toolUseResult === 'object') {
+      const updatedInput = toolResult.toolUseResult as AskUserQuestionInput;
+      if (updatedInput.answers && Object.keys(updatedInput.answers).length > 0) {
+        return updatedInput.answers;
+      }
     }
 
     // Input already contains answers (e.g. updatedInput was persisted)
@@ -411,7 +441,12 @@ const AskUserQuestionTool: React.FC<AskUserQuestionToolProps> = ({
               Waiting for your answer...
             </span>
           )}
-          {(isAnswered || submitted) && (
+          {isError && (
+            <span className="text-xs text-red-500 dark:text-red-400">
+              {toolResult?.content || 'Error'}
+            </span>
+          )}
+          {(isAnswered || submitted) && !isError && (
             <span className="text-xs text-green-600 dark:text-green-400">Answered</span>
           )}
         </div>
@@ -459,7 +494,7 @@ const AskUserQuestionTool: React.FC<AskUserQuestionToolProps> = ({
                       </span>
                     </div>
                   </div>
-                ) : (
+                ) : isError ? null : (
                   <div className="ml-0 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200/60 dark:border-gray-700/60">
                     <span className="text-xs text-gray-500 dark:text-gray-400 italic">
                       Answer not available
