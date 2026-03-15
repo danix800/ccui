@@ -180,7 +180,8 @@ async function start() {
     PORT: String(initialServerPort),
     WORKTREE_NAME: worktreeName,
     WORKTREE_ID: worktreeId,
-    NODE_OPTIONS: nodeOptions
+    NODE_OPTIONS: nodeOptions,
+    CLAUDE_CODE_UI_DEV: 'true'
   };
 
   // Step 1: Start server first and wait for it to be ready

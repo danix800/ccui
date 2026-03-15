@@ -33,6 +33,8 @@ const router = express.Router();
 // ──────────────────────────────────────────────────────────────────────────────
 
 function isDevelopment(): boolean {
+  // When started via dev-manager, this env var is always set
+  if (process.env.CLAUDE_CODE_UI_DEV === 'true') return true;
   const distIndexPath = path.join(getServerDir(), '../dist/index.html');
   return !fs.existsSync(distIndexPath);
 }
