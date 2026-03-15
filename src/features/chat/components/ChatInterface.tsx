@@ -996,17 +996,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             aria-label="Tools"
           >
             <svg
-              className="w-5 h-5 transition-transform duration-200 group-hover/fab:rotate-45"
-              fill="none"
-              stroke="currentColor"
+              className="w-5 h-5 transition-transform duration-200"
+              fill="currentColor"
               viewBox="0 0 24 24"
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 4v16m8-8H4"
-              />
+              <circle cx={12} cy={5} r={2} />
+              <circle cx={12} cy={12} r={2} />
+              <circle cx={12} cy={19} r={2} />
             </svg>
           </button>
 
