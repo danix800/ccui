@@ -12,7 +12,7 @@
  * The server must be running before executing this script.
  */
 
-const http = require('http');
+import http from 'http';
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Configuration
