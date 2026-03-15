@@ -273,7 +273,10 @@ export function useStressTest() {
       } else if (scenario === 'ws-churn') {
         // Open and close 20 WebSocket connections
         const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const wsUrl = `${protocol}//${window.location.host}/ws`;
+        const token = localStorage.getItem('auth-token');
+        const wsUrl = token
+          ? `${protocol}//${window.location.host}/ws?token=${encodeURIComponent(token)}`
+          : `${protocol}//${window.location.host}/ws`;
         await Promise.all(
           Array.from(
             { length: 20 },
