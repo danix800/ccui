@@ -259,7 +259,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     () => localStorage.getItem('floatingTerminalVisible') === 'true'
   );
   const debugAvailable = useMemoryDebugAvailable();
-  const [showDebug, setShowDebug] = useState(false);
+  const [showDebug, setShowDebug] = useState(
+    () => localStorage.getItem('showMemoryDebug') === 'true'
+  );
+  useEffect(() => {
+    localStorage.setItem('showMemoryDebug', String(showDebug));
+  }, [showDebug]);
 
   // Sync terminal state from MainContent (covers close button, keyboard shortcuts, etc.)
   useEffect(() => {
