@@ -1,13 +1,5 @@
-import React from 'react';
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from 'recharts';
+import React, { useState, useEffect } from 'react';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 
 import { formatBytes, formatUptime } from '@/hooks/useMemoryDebug';
 
@@ -45,6 +37,32 @@ const chartData = (samples: MemorySample[]) =>
     'Heap Total': +(s.heapTotal / 1024 / 1024).toFixed(1),
   }));
 
+/**
+ * Measures a container element via callback ref + ResizeObserver.
+ * Using a callback ref (useState setter) ensures the effect re-runs
+ * when the DOM node mounts, even after a conditional render.
+ */
+function useContainerSize() {
+  const [node, setNode] = useState<HTMLDivElement | null>(null);
+  const [size, setSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
+
+  useEffect(() => {
+    if (!node) return;
+    const update = () => {
+      const { width, height } = node.getBoundingClientRect();
+      const w = Math.floor(width);
+      const h = Math.floor(height);
+      setSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(node);
+    return () => ro.disconnect();
+  }, [node]);
+
+  return { ref: setNode, ...size };
+}
+
 const MemoryTab: React.FC<MemoryTabProps> = ({
   snapshot,
   samples,
@@ -52,6 +70,8 @@ const MemoryTab: React.FC<MemoryTabProps> = ({
   setRefreshInterval,
   onRefresh,
 }) => {
+  const { ref: chartRef, width: chartW, height: chartH } = useContainerSize();
+
   if (!snapshot) {
     return <div style={{ padding: 16, color: '#808080' }}>Loading...</div>;
   }
@@ -70,9 +90,14 @@ const MemoryTab: React.FC<MemoryTabProps> = ({
       </div>
 
       {/* Chart */}
-      <div style={{ flex: 1, minHeight: 0 }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 4 }}>
+      <div ref={chartRef} style={{ flex: 1, minHeight: 150 }}>
+        {chartW > 0 && chartH > 0 && (
+          <LineChart
+            width={chartW}
+            height={chartH}
+            data={data}
+            margin={{ top: 4, right: 8, left: 0, bottom: 4 }}
+          >
             <CartesianGrid strokeDasharray="3 3" stroke="#3c3c3c" />
             <XAxis
               dataKey="time"
@@ -111,7 +136,7 @@ const MemoryTab: React.FC<MemoryTabProps> = ({
               strokeWidth={1.5}
             />
           </LineChart>
-        </ResponsiveContainer>
+        )}
       </div>
 
       {/* Controls */}
