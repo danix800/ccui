@@ -168,11 +168,19 @@ async function start() {
   console.log(`Starting server...\n`);
 
   // Prepare environment for server
+  // Include --expose-gc so the /api/debug/memory/gc endpoint can trigger GC
+  const existingNodeOptions = process.env.NODE_OPTIONS || '';
+  const exposeGcFlag = '--expose-gc';
+  const nodeOptions = existingNodeOptions.includes(exposeGcFlag)
+    ? existingNodeOptions
+    : `${existingNodeOptions} ${exposeGcFlag}`.trim();
+
   const serverEnv = {
     ...process.env,
     PORT: String(initialServerPort),
     WORKTREE_NAME: worktreeName,
-    WORKTREE_ID: worktreeId
+    WORKTREE_ID: worktreeId,
+    NODE_OPTIONS: nodeOptions
   };
 
   // Step 1: Start server first and wait for it to be ready
