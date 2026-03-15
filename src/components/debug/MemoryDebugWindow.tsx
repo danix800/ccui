@@ -12,6 +12,7 @@ import {
   useStressTest,
   formatBytes,
 } from '@/hooks/useMemoryDebug';
+import { bringToFront } from '@/utils/windowZIndex';
 
 type TabId = 'memory' | 'gc' | 'listeners' | 'stress';
 
@@ -66,6 +67,11 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
   const [tab, setTab] = useState<TabId>('memory');
   const [minimized, setMinimized] = useState(false);
   const [pos, setPos] = useState<WindowState>(loadState);
+  const [zIndex, setZIndex] = useState(() => bringToFront());
+
+  const handleFocus = useCallback(() => {
+    setZIndex(bringToFront());
+  }, []);
 
   // Hooks for data
   const { snapshot, samples, refreshInterval, setRefreshInterval, fetchMemory } =
@@ -168,7 +174,7 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
     fontFamily: 'Menlo, Monaco, Consolas, monospace',
     fontSize: 12,
     color: '#d4d4d4',
-    zIndex: 99999,
+    zIndex: zIndex,
     boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
     overflow: 'hidden',
     transition: minimized ? 'height 0.15s ease' : undefined,
@@ -188,7 +194,7 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
   };
 
   return (
-    <div style={containerStyle}>
+    <div style={containerStyle} onMouseDown={handleFocus}>
       {/* Title bar */}
       <div style={titleBarStyle} onMouseDown={onDragStart}>
         <Bug size={14} style={{ color: '#007acc', flexShrink: 0 }} />

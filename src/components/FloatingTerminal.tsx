@@ -3,6 +3,7 @@ import React, { useState, useCallback, useRef, useEffect } from 'react';
 
 import StandaloneShell from '@/components/StandaloneShell';
 import { useDraggable, useResizable } from '@/hooks/useDraggable';
+import { bringToFront } from '@/utils/windowZIndex';
 
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 import type { CSSProperties } from 'react';
@@ -50,6 +51,11 @@ const FloatingTerminal: React.FC<FloatingTerminalProps> = ({
   const [beforeMaximize, setBeforeMaximize] = useState<{ position: Position; size: Size } | null>(
     null
   );
+  const [zIndex, setZIndex] = useState(() => bringToFront());
+
+  const handleFocus = useCallback(() => {
+    setZIndex(bringToFront());
+  }, []);
 
   const terminalRef = useRef<HTMLDivElement>(null);
 
@@ -135,7 +141,7 @@ const FloatingTerminal: React.FC<FloatingTerminalProps> = ({
         left: 0,
         width: '100vw',
         height: '100vh',
-        zIndex: 1000,
+        zIndex: zIndex,
       }
     : {
         position: 'fixed',
@@ -143,13 +149,14 @@ const FloatingTerminal: React.FC<FloatingTerminalProps> = ({
         top: `${position.y}px`,
         width: `${size.width}px`,
         height: isMinimized ? 'auto' : `${size.height}px`,
-        zIndex: 1000,
+        zIndex: zIndex,
       };
 
   return (
     <div
       ref={terminalRef}
       style={windowStyle}
+      onMouseDown={handleFocus}
       className={`
         bg-gray-900 border border-gray-600 rounded-lg shadow-2xl
         flex flex-col overflow-hidden
