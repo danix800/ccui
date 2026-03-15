@@ -20,6 +20,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next';
 
 import ClaudeStatus from '@/components/ClaudeStatus';
+import MemoryDebugWindow from '@/components/debug/MemoryDebugWindow';
 import ChatInput from '@/features/chat/components/ChatInput';
 import EmptyStateView from '@/features/chat/components/EmptyStateView';
 import IdleSessionBar from '@/features/chat/components/IdleSessionBar';
@@ -44,6 +45,7 @@ import { useCommandHandling } from '@/hooks/useCommandHandling';
 import { useFileMentions } from '@/hooks/useFileMentions';
 import { useFileManagement } from '@/hooks/useFileOperations';
 import { useImageTracking } from '@/hooks/useImageOperations';
+import { useMemoryDebugAvailable } from '@/hooks/useMemoryDebug';
 import { usePermissionHandling } from '@/hooks/usePermissions';
 import { useProviderState } from '@/hooks/useProviderState';
 import { authenticatedFetch } from '@/utils/api';
@@ -256,6 +258,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const [showTerminal, setShowTerminal] = useState(
     () => localStorage.getItem('floatingTerminalVisible') === 'true'
   );
+  const debugAvailable = useMemoryDebugAvailable();
+  const [showDebug, setShowDebug] = useState(false);
 
   // Sync terminal state from MainContent (covers close button, keyboard shortcuts, etc.)
   useEffect(() => {
@@ -1059,8 +1063,42 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                 <line x1="3" y1="18" x2="3.01" y2="18" />
               </svg>
             </button>
+
+            {/* Memory Debug (dev only) */}
+            {debugAvailable && (
+              <button
+                onClick={() => setShowDebug((v) => !v)}
+                className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
+                  showDebug
+                    ? 'bg-blue-500 border-blue-500 text-white'
+                    : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                }`}
+                title="Memory Debug"
+              >
+                <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">Debug</span>
+                <svg
+                  className="w-4 h-4 flex-shrink-0"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M12 2a4 4 0 0 0-4 4v2H6a2 2 0 0 0-2 2v1h16v-1a2 2 0 0 0-2-2h-2V6a4 4 0 0 0-4-4z" />
+                  <path d="M4 13h16" />
+                  <path d="M4 17h16" />
+                  <path d="M8 21h8" />
+                  <path d="M2 10h2" />
+                  <path d="M20 10h2" />
+                </svg>
+              </button>
+            )}
           </div>
         </div>
+
+        {/* Memory Debug Window (dev only) */}
+        {showDebug && <MemoryDebugWindow onClose={() => setShowDebug(false)} />}
 
         {/* Input Area - Fixed Bottom */}
         <div
