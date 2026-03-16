@@ -27,7 +27,7 @@ export interface ChatMessageVM {
   toolName?: string;
   toolDisplayName?: string; // Human-readable tool name
   toolInput?: string; // JSON string for display
-  toolResult?: string | null;
+  toolResult?: string | { content: string; isError: boolean; toolUseResult?: unknown } | null;
   toolId?: string;
 
   // UI state

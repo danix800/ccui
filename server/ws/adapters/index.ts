@@ -182,11 +182,12 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
         }
       }
 
-      // Handle SDKUserMessage: extract tool_result blocks and text from user message content.
-      // These carry subagent tool results (type: 'user', message.content contains tool_result blocks).
-      // NOTE: Only process when parentToolUseId is set (subagent messages).
+      // Handle SDKUserMessage: extract tool_result blocks from user message content.
+      // This handles BOTH main session and subagent user messages.
+      // Main session user messages (parentToolUseId undefined) carry tool results
+      // for Agent/Task tools and other tools. Without this, tool results would only
+      // appear after a page refresh (loaded from JSONL).
       if (
-        parentToolUseId &&
         data &&
         data.type === 'user' &&
         isPlainRecord(data.message) &&

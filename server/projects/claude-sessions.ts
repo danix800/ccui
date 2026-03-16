@@ -539,28 +539,135 @@ async function getSessionMessages(
       }
     }
 
-    // Sort messages by timestamp
-    const sortedMessages = messages.sort(
+    // Separate main messages from sidechain (agent) messages.
+    // Sidechain messages must NOT be subject to pagination — they need to be
+    // included whenever their parent Task/Agent card is in the paginated window.
+    const mainMessages: ClaudeProviderSessionEntry[] = [];
+    const sidechainMessages: ClaudeProviderSessionEntry[] = [];
+
+    for (const msg of messages) {
+      if (msg.isSidechain) {
+        sidechainMessages.push(msg);
+      } else {
+        mainMessages.push(msg);
+      }
+    }
+
+    // Sort both arrays by timestamp
+    mainMessages.sort(
+      (a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime()
+    );
+    sidechainMessages.sort(
       (a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime()
     );
 
-    const total = sortedMessages.length;
+    const mainTotal = mainMessages.length;
 
     // If no limit is specified, return all messages (backward compatibility)
     if (limit === null) {
-      return sortedMessages;
+      // Merge and sort all messages together
+      const allMessages = [...mainMessages, ...sidechainMessages].sort(
+        (a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime()
+      );
+      return allMessages;
     }
 
-    // Apply pagination - for recent messages, we need to slice from the end
+    // Apply pagination ONLY to main messages
     // offset 0 should give us the most recent messages
-    const startIndex = Math.max(0, total - offset - limit);
-    const endIndex = total - offset;
-    const paginatedMessages = sortedMessages.slice(startIndex, endIndex);
+    const startIndex = Math.max(0, mainTotal - offset - limit);
+    const endIndex = mainTotal - offset;
+    const paginatedMain = mainMessages.slice(startIndex, endIndex);
     const hasMore = startIndex > 0;
+
+    // Always include ALL sidechain messages — the frontend conversion
+    // (convertSessionMessages third pass) handles grouping them under
+    // parent Task cards. Sidechain messages without a parent in the
+    // current page are harmlessly filtered out by the frontend.
+
+    // If sidechain messages exist, ensure their parent Agent/Task cards
+    // from the main messages are included even when outside the pagination
+    // window. Without the parent card, sidechain messages have no home.
+    // We need BOTH:
+    //   (a) the tool_result entry with toolUseResult.agentId (carries the link)
+    //   (b) the assistant entry containing the tool_use block (renders the card)
+    const extraParentMessages: ClaudeProviderSessionEntry[] = [];
+
+    if (sidechainMessages.length > 0) {
+      // Collect all agentIds referenced by sidechain messages
+      const sidechainAgentIds = new Set<string>();
+      for (const msg of sidechainMessages) {
+        if (msg.agentId) sidechainAgentIds.add(msg.agentId);
+      }
+
+      // Build a set of UUIDs already in the paginated window for dedup
+      const paginatedUuids = new Set(paginatedMain.map((m) => m.uuid).filter(Boolean));
+
+      // Messages outside the current pagination window
+      const outsideWindow = [...mainMessages.slice(0, startIndex), ...mainMessages.slice(endIndex)];
+
+      // Pass 1: find tool_result entries with toolUseResult.agentId matching sidechain
+      const parentAssistantUuids = new Set<string>();
+      for (const msg of outsideWindow) {
+        if (paginatedUuids.has(msg.uuid)) continue;
+        const tur = msg.toolUseResult;
+        if (
+          tur &&
+          typeof tur === 'object' &&
+          'agentId' in (tur as Record<string, unknown>) &&
+          typeof (tur as Record<string, unknown>).agentId === 'string' &&
+          sidechainAgentIds.has((tur as Record<string, unknown>).agentId as string)
+        ) {
+          extraParentMessages.push(msg);
+          paginatedUuids.add(msg.uuid);
+          // parentUuid on a tool_result points to the assistant message
+          if (msg.parentUuid) parentAssistantUuids.add(msg.parentUuid);
+        }
+      }
+
+      // Pass 2: find the assistant messages that issued the Agent/Task tool_use.
+      // Identified by uuid matching a collected parentUuid, OR by containing
+      // an Agent/Task tool_use block whose tool_use_id matches a tool_result
+      // parent_tool_use_id.
+      if (parentAssistantUuids.size > 0) {
+        for (const msg of outsideWindow) {
+          if (paginatedUuids.has(msg.uuid)) continue;
+          if (msg.uuid && parentAssistantUuids.has(msg.uuid)) {
+            extraParentMessages.push(msg);
+            paginatedUuids.add(msg.uuid);
+          }
+        }
+      }
+
+      // Fallback: if parentUuid wasn't available, also scan for assistant
+      // messages with Agent/Task tool_use blocks. This is broader but ensures
+      // we catch them even when parentUuid isn't set.
+      if (parentAssistantUuids.size === 0 && extraParentMessages.length > 0) {
+        // We found tool_results but couldn't trace to assistant messages.
+        // Include assistant messages that have Agent/Task tool_use content.
+        for (const msg of outsideWindow) {
+          if (paginatedUuids.has(msg.uuid)) continue;
+          if (msg.message?.role !== 'assistant') continue;
+          const content = msg.message?.content;
+          if (!Array.isArray(content)) continue;
+          const hasAgentToolUse = content.some(
+            (block: { type?: string; name?: string }) =>
+              block.type === 'tool_use' && (block.name === 'Agent' || block.name === 'Task')
+          );
+          if (hasAgentToolUse) {
+            extraParentMessages.push(msg);
+            paginatedUuids.add(msg.uuid);
+          }
+        }
+      }
+    }
+
+    const paginatedMessages = [...paginatedMain, ...extraParentMessages, ...sidechainMessages].sort(
+      (a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime()
+    );
 
     return {
       messages: paginatedMessages,
-      total,
+      total: mainTotal + sidechainMessages.length,
       hasMore,
       offset,
       limit,

@@ -12,6 +12,7 @@ import {
   scheduleSessionRemoval,
   isSessionAborted,
 } from '@server/claude-sdk/session-management';
+import { registerActiveAgent, deregisterSession } from '@server/claude-sdk/sidechain-poller';
 import { isPlainRecord } from '@shared/utils/record';
 
 import type { ClaudeOptions, MessageWriter } from '@server/claude-sdk/core';
@@ -231,6 +232,15 @@ function processMessage({
 }: ProcessMessageParams): ProcessMessageResult {
   const msg = message as SDKMessage;
 
+  // Register sidechain poller when we detect a subagent message
+  {
+    const ptui = typeof msg.parent_tool_use_id === 'string' ? msg.parent_tool_use_id : null;
+    const sid = capturedSessionId || sessionId;
+    if (ptui && sid && options.cwd) {
+      registerActiveAgent(sid, ptui, options.cwd, ws as { send?: (data: unknown) => void });
+    }
+  }
+
   // Handle session capture
   const sessionState = handleSessionCapture({
     message,
@@ -416,6 +426,10 @@ export function handleQueryCompletion({
   sessionId,
   options,
 }: QueryCompletionParams): void {
+  // Stop sidechain pollers for this session
+  const sid = capturedSessionId || sessionId;
+  if (sid) deregisterSession(sid);
+
   if (isPersistent && persistentWrapper) {
     // For persistent queries, don't cleanup - just reset timeout
     console.log(`🔒 Keeping persistent Query alive for browser MCP`);
@@ -444,6 +458,10 @@ export function handleQueryError({
   sessionId,
   options,
 }: QueryErrorParams): void {
+  // Stop sidechain pollers for this session
+  const sid = capturedSessionId || sessionId;
+  if (sid) deregisterSession(sid);
+
   if (isPersistent) {
     // For persistent queries, keep them alive even after error
     console.log(`🔒 Error occurred, but keeping persistent Query alive for browser MCP`);

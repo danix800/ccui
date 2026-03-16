@@ -242,11 +242,13 @@ export function convertSessionMessages(rawMessages: RawMessage[]): ConvertedMess
 
   // Third pass: group child messages under their parent Task tool calls.
   //
-  // Three grouping strategies (applied in order):
+  // Four grouping strategies (applied in order):
   // 1. parentToolUseId — real-time streaming: SDK messages carry parent_tool_use_id
   // 2. agentId — history loading: agent JSONL entries carry agentId, and the Task
   //    tool_result's toolUseResult.agentId links them to the Task card.
   // 3. toolResult.toolUseResult.agentId — fallback: check nested toolResult field
+  // 4. Heuristic — running agent after page refresh: match orphaned sidechain
+  //    messages to Agent/Task tool_use cards that have no toolResult yet
   const grouped: ConvertedMessage[] = [];
   const childByParentToolUseId = new Map<string, ConvertedMessage[]>();
   const childByAgentId = new Map<string, ConvertedMessage[]>();
@@ -299,6 +301,82 @@ export function convertSessionMessages(rawMessages: RawMessage[]): ConvertedMess
           if (byAgent && byAgent.length > 0) {
             msg.childMessages = byAgent;
           }
+        }
+      }
+    }
+  }
+
+  // Strategy 4: Heuristic matching for running agents after page refresh.
+  // When an agent is still running, its tool_result doesn't exist yet so
+  // strategies 2 & 3 can't link sidechain messages to the parent card.
+  // Match remaining orphaned sidechain groups (in childByAgentId) to
+  // Agent/Task tool_use cards that have no childMessages and no toolResult.
+  const remainingAgentGroups = [...childByAgentId.entries()].filter(([agentId]) => {
+    // Only keep groups not already consumed by strategies 2/3
+    for (const msg of grouped) {
+      if (msg.childMessages) {
+        const linkedAgentId =
+          (msg.toolUseResult &&
+            typeof msg.toolUseResult === 'object' &&
+            'agentId' in msg.toolUseResult &&
+            (msg.toolUseResult as { agentId?: string }).agentId) ||
+          (msg.toolResult?.toolUseResult &&
+            typeof msg.toolResult.toolUseResult === 'object' &&
+            'agentId' in msg.toolResult.toolUseResult &&
+            (msg.toolResult.toolUseResult as { agentId?: string }).agentId);
+        if (linkedAgentId === agentId) return false;
+      }
+    }
+    return true;
+  });
+
+  if (remainingAgentGroups.length > 0) {
+    // Find unmatched Agent/Task tool_use cards (no children, no result = still running)
+    const AGENT_TOOL_NAMES = new Set(['Agent', 'Task', 'agent', 'task']);
+    const unmatchedParents = grouped.filter(
+      (msg) =>
+        msg.isToolUse &&
+        msg.toolName &&
+        AGENT_TOOL_NAMES.has(msg.toolName) &&
+        !msg.childMessages &&
+        !msg.toolResult
+    );
+
+    if (unmatchedParents.length === 1 && remainingAgentGroups.length === 1) {
+      // Simple case: single running agent → direct match
+      unmatchedParents[0].childMessages = remainingAgentGroups[0][1];
+    } else if (unmatchedParents.length > 0 && remainingAgentGroups.length > 0) {
+      // Multiple running agents: match by timestamp proximity.
+      // Sort orphan groups by their earliest message timestamp.
+      const sortedOrphans = remainingAgentGroups
+        .map(([, children]) => ({
+          children,
+          earliest: Math.min(...children.map((c) => new Date(c.timestamp || 0).getTime())),
+        }))
+        .sort((a, b) => a.earliest - b.earliest);
+
+      // Sort parents by timestamp
+      const sortedParents = unmatchedParents
+        .map((msg) => ({
+          msg,
+          time: new Date(msg.timestamp || 0).getTime(),
+        }))
+        .sort((a, b) => a.time - b.time);
+
+      // Greedily assign each orphan group to the closest preceding parent
+      const usedParents = new Set<number>();
+      for (const orphan of sortedOrphans) {
+        let bestIdx = -1;
+        for (let i = sortedParents.length - 1; i >= 0; i--) {
+          if (usedParents.has(i)) continue;
+          if (sortedParents[i].time <= orphan.earliest) {
+            bestIdx = i;
+            break;
+          }
+        }
+        if (bestIdx >= 0) {
+          sortedParents[bestIdx].msg.childMessages = orphan.children;
+          usedParents.add(bestIdx);
         }
       }
     }

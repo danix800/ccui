@@ -30,7 +30,7 @@ export interface AppChatMessage {
   isStreaming?: boolean;
   toolName?: string;
   toolInput?: string;
-  toolResult?: string | null;
+  toolResult?: string | { content: string; isError: boolean; toolUseResult?: unknown } | null;
   toolId?: string;
   exitCode?: number;
   images?: Array<{ url: string; filename: string }>;

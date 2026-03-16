@@ -8,7 +8,35 @@ import type { AppChatMessage } from '@/types/ui-message';
 import type { WsEvent } from '@shared/models';
 
 // ---------------------------------------------------------------------------
-// Helpers for subagent (Task tool) child message nesting
+// Helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Extract human-readable text from a tool_result content value.
+ * The SDK may deliver `output` as a plain string **or** as an array of
+ * `{ type: "text", text: "..." }` blocks.  This mirrors the logic in
+ * `extractToolResultText` (messageConverter.ts) so that real-time display
+ * matches the post-refresh display.
+ */
+function extractOutputText(output: unknown): string {
+  if (typeof output === 'string') return output;
+  if (Array.isArray(output)) {
+    const parts: string[] = [];
+    for (const item of output) {
+      if (item && typeof item === 'object' && 'text' in item) {
+        const text = (item as { text?: unknown }).text;
+        if (typeof text === 'string' && text.length > 0) parts.push(text);
+      }
+    }
+    if (parts.length > 0) return parts.join('\n');
+  }
+  try {
+    return JSON.stringify(output);
+  } catch {
+    return String(output);
+  }
+}
+
 // ---------------------------------------------------------------------------
 
 // Track session IDs that have been aborted/stopped to prevent stale messages
@@ -284,13 +312,23 @@ function handleChatMessage(
           isStreaming: false,
         };
       } else {
-        children.push({
-          type:
-            event.role === 'assistant' ? 'assistant' : event.role === 'user' ? 'user' : 'system',
-          content: event.content,
-          timestamp: new Date(),
-          isStreaming: false,
-        });
+        // De-dupe: both SDK streaming and sidechain poller may deliver the
+        // same assistant text for a subagent.  Skip if an identical
+        // non-streaming child already exists.
+        const childType =
+          event.role === 'assistant' ? 'assistant' : event.role === 'user' ? 'user' : 'system';
+        const isDup = children.some(
+          (c) =>
+            c.type === childType && !c.isStreaming && !c.isToolUse && c.content === event.content
+        );
+        if (!isDup) {
+          children.push({
+            type: childType,
+            content: event.content,
+            timestamp: new Date(),
+            isStreaming: false,
+          });
+        }
       }
 
       parentMsg.childMessages = children;
@@ -462,8 +500,10 @@ function handleToolResult(
         if (child.isToolUse && child.toolId === event.toolCallId) {
           return {
             ...child,
-            toolResult:
-              typeof event.output === 'string' ? event.output : JSON.stringify(event.output),
+            toolResult: {
+              content: extractOutputText(event.output),
+              isError: event.isError || false,
+            },
           };
         }
         return child;
@@ -479,8 +519,10 @@ function handleToolResult(
       if (msg.isToolUse && msg.toolId === event.toolCallId) {
         return {
           ...msg,
-          toolResult:
-            typeof event.output === 'string' ? event.output : JSON.stringify(event.output),
+          toolResult: {
+            content: extractOutputText(event.output),
+            isError: event.isError || false,
+          },
         };
       }
       return msg;
