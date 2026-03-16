@@ -37,6 +37,8 @@ interface ClaudeProviderSessionEntry {
   parent_tool_use_id?: string | null;
   isSidechain?: boolean;
   agentId?: string;
+  /** Structured tool result data (e.g. for Task/Agent tools, contains agentId) */
+  toolUseResult?: unknown;
 }
 
 interface ClaudeProviderSessionMeta {
@@ -470,14 +472,22 @@ async function getSessionMessages(
     // Both contain inner tool calls/results produced by Task/Agent subagents.
     // We mark them with isSidechain=true so the frontend can nest them inside Task/Agent cards.
 
-    // Collect all agent JSONL file paths to process
-    const agentFilesToProcess: Array<{ filePath: string; agentId: string }> = [];
+    // Collect all agent JSONL file paths to process.
+    // `fromSubagentsDir` indicates the file comes from the new-format
+    // {sessionId}/subagents/ directory, so we can be more permissive with
+    // entry filtering (the path already confirms session ownership).
+    const agentFilesToProcess: Array<{
+      filePath: string;
+      agentId: string;
+      fromSubagentsDir: boolean;
+    }> = [];
 
     // Old format: agent-*.jsonl in project directory
     for (const file of agentJsonlFiles) {
       agentFilesToProcess.push({
         filePath: path.join(projectDir, file),
         agentId: file.replace('agent-', '').replace('.jsonl', ''),
+        fromSubagentsDir: false,
       });
     }
 
@@ -490,6 +500,7 @@ async function getSessionMessages(
           agentFilesToProcess.push({
             filePath: path.join(subagentsDir, file),
             agentId: file.replace('agent-', '').replace('.jsonl', ''),
+            fromSubagentsDir: true,
           });
         }
       }
@@ -497,7 +508,7 @@ async function getSessionMessages(
       // subagents directory doesn't exist — no new-format agents for this session
     }
 
-    for (const { filePath, agentId } of agentFilesToProcess) {
+    for (const { filePath, agentId, fromSubagentsDir } of agentFilesToProcess) {
       const fileStream = fsSync.createReadStream(filePath);
       const rl = readline.createInterface({
         input: fileStream,
@@ -508,7 +519,14 @@ async function getSessionMessages(
         if (line.trim()) {
           try {
             const entry: ClaudeProviderSessionEntry = JSON.parse(line);
-            if (entry.sessionId === sessionId && entry.isSidechain) {
+            // For files from {sessionId}/subagents/, the path already confirms
+            // they belong to this session — accept entries even if isSidechain
+            // or sessionId are missing (older CLI versions may omit them).
+            const belongsToSession = fromSubagentsDir
+              ? !entry.sessionId || entry.sessionId === sessionId
+              : entry.sessionId === sessionId && entry.isSidechain;
+
+            if (belongsToSession) {
               // Ensure sidechain markers are present for DTO conversion
               entry.isSidechain = true;
               entry.agentId = entry.agentId || agentId;

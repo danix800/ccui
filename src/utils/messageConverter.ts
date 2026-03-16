@@ -242,10 +242,11 @@ export function convertSessionMessages(rawMessages: RawMessage[]): ConvertedMess
 
   // Third pass: group child messages under their parent Task tool calls.
   //
-  // Two grouping strategies (both apply):
+  // Three grouping strategies (applied in order):
   // 1. parentToolUseId — real-time streaming: SDK messages carry parent_tool_use_id
   // 2. agentId — history loading: agent JSONL entries carry agentId, and the Task
   //    tool_result's toolUseResult.agentId links them to the Task card.
+  // 3. toolResult.toolUseResult.agentId — fallback: check nested toolResult field
   const grouped: ConvertedMessage[] = [];
   const childByParentToolUseId = new Map<string, ConvertedMessage[]>();
   const childByAgentId = new Map<string, ConvertedMessage[]>();
@@ -275,10 +276,24 @@ export function convertSessionMessages(rawMessages: RawMessage[]): ConvertedMess
         continue;
       }
 
-      // Strategy 2: match by agentId from toolUseResult (history)
+      // Strategy 2: match by agentId from top-level toolUseResult (history)
       const result = msg.toolUseResult;
       if (result && typeof result === 'object' && 'agentId' in result) {
         const taskAgentId = (result as { agentId?: string }).agentId;
+        if (taskAgentId) {
+          const byAgent = childByAgentId.get(taskAgentId);
+          if (byAgent && byAgent.length > 0) {
+            msg.childMessages = byAgent;
+            continue;
+          }
+        }
+      }
+
+      // Strategy 3: match by agentId from nested toolResult.toolUseResult (fallback)
+      // The toolUseResult might only be inside the toolResult display object
+      const nestedResult = msg.toolResult?.toolUseResult;
+      if (nestedResult && typeof nestedResult === 'object' && 'agentId' in nestedResult) {
+        const taskAgentId = (nestedResult as { agentId?: string }).agentId;
         if (taskAgentId) {
           const byAgent = childByAgentId.get(taskAgentId);
           if (byAgent && byAgent.length > 0) {
@@ -482,7 +497,13 @@ function linkToolResult(converted: ConvertedMessage[], msg: RawMessage): void {
         converted[i].toolResult = {
           content: msg.output || '',
           isError: false,
+          // Preserve toolUseResult for Task/Agent agentId linking
+          toolUseResult: msg.toolUseResult,
         };
+        // Also set top-level toolUseResult for third-pass grouping
+        if (msg.toolUseResult && !converted[i].toolUseResult) {
+          converted[i].toolUseResult = msg.toolUseResult;
+        }
         break;
       }
     }
