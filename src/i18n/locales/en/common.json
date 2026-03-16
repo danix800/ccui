@@ -24,7 +24,8 @@
     "files": "Files",
     "git": "Source Control",
     "tasks": "Tasks",
-    "archives": "Archives"
+    "archives": "Archives",
+    "spilt": "Split"
   },
   "status": {
     "loading": "Loading...",
