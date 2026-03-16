@@ -241,10 +241,9 @@ CREATE VIRTUAL TABLE IF NOT EXISTS archived_messages_fts USING fts5(
 -- Triggers to keep archived FTS in sync
 CREATE TRIGGER IF NOT EXISTS archived_messages_ai AFTER INSERT ON archived_messages BEGIN
     INSERT INTO archived_messages_fts(rowid, session_id, message_id, role, content)
-    VALUES (new.id, new.session_id, new.message_id, new.role, new.content);
+    VALUES (new.id, COALESCE(new.session_id, ''), COALESCE(new.message_id, ''), COALESCE(new.role, ''), COALESCE(new.content, ''));
 END;
 
 CREATE TRIGGER IF NOT EXISTS archived_messages_ad AFTER DELETE ON archived_messages BEGIN
-    INSERT INTO archived_messages_fts(archived_messages_fts, rowid, session_id, message_id, role, content)
-    VALUES('delete', old.id, old.session_id, old.message_id, old.role, old.content);
+    DELETE FROM archived_messages_fts WHERE rowid = old.id;
 END;

@@ -72,6 +72,18 @@ import type { Readable } from 'stream';
 import type { Server as WebSocketServer } from 'ws';
 
 // Types and Interfaces
+
+/**
+ * Derive an archive title from session messages when no explicit title exists.
+ * Uses the first human/user message, truncated to 100 chars.
+ */
+function deriveArchiveTitle(messages: Array<{ role?: string; content?: string }>): string | null {
+  const firstUserMsg = messages.find((m) => m.role === 'human' || m.role === 'user');
+  if (!firstUserMsg?.content) return null;
+  const text = firstUserMsg.content.trim().replace(/\n+/g, ' ');
+  return text.length > 100 ? text.slice(0, 97) + '...' : text;
+}
+
 interface ActiveSessionInfo {
   key: string;
   projectPath: string;
@@ -843,7 +855,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
             sessionId: providerSessionIdForArchive,
             projectPath: appSessionForArchive?.project_path || projectName!.replace(/-/g, '/'),
             provider: appSessionForArchive?.provider || 'claude',
-            title: appSessionForArchive?.title || null,
+            title: appSessionForArchive?.title || deriveArchiveTitle(indexedMessages) || null,
             summary: appSessionForArchive?.summary || null,
             model: metadata?.model || null,
             messageCount: appSessionForArchive?.message_count || indexedMessages.length,
@@ -945,7 +957,12 @@ export function mountRoutes(app: Application, _PORT: number): void {
         // --- Archive all sessions before project delete ---
         if (force) {
           try {
-            const projectPath = projectName!.replace(/-/g, '/');
+            let projectPath: string;
+            try {
+              projectPath = await extractProjectDirectory(projectName!);
+            } catch {
+              projectPath = projectName!.replace(/-/g, '/');
+            }
             const sessions = await appSessionRepository.findByProject(projectPath);
 
             for (const session of sessions) {
@@ -963,7 +980,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
                   sessionId: providerSessionId,
                   projectPath: session.project_path,
                   provider: session.provider || 'claude',
-                  title: session.title || null,
+                  title: session.title || deriveArchiveTitle(indexedMessages) || null,
                   summary: session.summary || null,
                   model: metadata?.model || null,
                   messageCount: session.message_count || indexedMessages.length,

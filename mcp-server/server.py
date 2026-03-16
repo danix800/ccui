@@ -1406,9 +1406,9 @@ async def list_archived_sessions(
                 title = s.get("title") or "Untitled"
                 project = s.get("project_name") or "Unknown"
                 branch = s.get("branch_name") or ""
-                archived_at = s.get("archived_at", "")[:10]
+                archived_at = (s.get("archived_at") or "")[:10]
                 branch_info = f" [{branch}]" if branch else ""
-                lines.append(f"- **{title}** (ID: {s['original_session_id'][:8]}...)")
+                lines.append(f"- **{title}** (ID: {s['original_session_id']})")
                 lines.append(f"  Project: {project}{branch_info} | Archived: {archived_at}")
                 lines.append(f"  Messages: {s.get('message_count', 0)}")
             return "\n".join(lines)
@@ -1451,14 +1451,14 @@ async def get_archived_session(
                 f"# {session.get('title') or 'Untitled Session'}",
                 f"Project: {session.get('project_name')} | Branch: {session.get('branch_name') or 'N/A'}",
                 f"Model: {session.get('model') or 'N/A'} | Messages: {data.get('total', 0)}",
-                f"Created: {session.get('created_at', '')[:19]} | Archived: {session.get('archived_at', '')[:19]}",
+                f"Created: {(session.get('created_at') or '')[:19]} | Archived: {(session.get('archived_at') or '')[:19]}",
                 f"\n---\n",
             ]
 
             for msg in messages:
                 role = msg.get("role", "unknown")
-                content = msg.get("content", "")
-                if len(content) > 500:
+                content = msg.get("content") or ""
+                if content and len(content) > 500:
                     content = content[:500] + "..."
                 lines.append(f"**{role}**: {content}\n")
 
@@ -1507,9 +1507,9 @@ async def search_archives(
             lines = [f"Search results for '{query}' ({len(results)} matches):\n"]
             for r in results:
                 session_title = r.get("session_title") or "Untitled"
-                lines.append(f"- **{session_title}** (session: {r['session_id'][:8]}...)")
-                lines.append(f"  {r.get('snippet', r.get('content', '')[:100])}")
-                lines.append(f"  Archived: {r.get('archived_at', '')[:10]}")
+                lines.append(f"- **{session_title}** (session: {r['session_id']})")
+                lines.append(f"  {r.get('snippet') or (r.get('content') or '')[:100]}")
+                lines.append(f"  Archived: {(r.get('archived_at') or '')[:10]}")
             return "\n".join(lines)
     except Exception as e:
         return f"Error: {str(e)}"

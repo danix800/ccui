@@ -288,13 +288,38 @@ const runMigrations = (): void => {
 
         CREATE TRIGGER IF NOT EXISTS archived_messages_ai AFTER INSERT ON archived_messages BEGIN
           INSERT INTO archived_messages_fts(rowid, session_id, message_id, role, content)
-          VALUES (new.id, new.session_id, new.message_id, new.role, new.content);
+          VALUES (new.id, COALESCE(new.session_id, ''), COALESCE(new.message_id, ''), COALESCE(new.role, ''), COALESCE(new.content, ''));
         END;
 
         CREATE TRIGGER IF NOT EXISTS archived_messages_ad AFTER DELETE ON archived_messages BEGIN
-          INSERT INTO archived_messages_fts(archived_messages_fts, rowid, session_id, message_id, role, content)
-          VALUES('delete', old.id, old.session_id, old.message_id, old.role, old.content);
+          DELETE FROM archived_messages_fts WHERE rowid = old.id;
         END;
+      `);
+    }
+
+    // Migration: Fix FTS delete trigger (standalone FTS5 uses regular DELETE, not INSERT...'delete')
+    // Also rebuild the FTS index so existing data uses COALESCE'd values
+    {
+      db.exec(`
+        DROP TRIGGER IF EXISTS archived_messages_ai;
+        DROP TRIGGER IF EXISTS archived_messages_ad;
+
+        CREATE TRIGGER archived_messages_ai AFTER INSERT ON archived_messages BEGIN
+          INSERT INTO archived_messages_fts(rowid, session_id, message_id, role, content)
+          VALUES (new.id, COALESCE(new.session_id, ''), COALESCE(new.message_id, ''), COALESCE(new.role, ''), COALESCE(new.content, ''));
+        END;
+
+        CREATE TRIGGER archived_messages_ad AFTER DELETE ON archived_messages BEGIN
+          DELETE FROM archived_messages_fts WHERE rowid = old.id;
+        END;
+      `);
+
+      // Rebuild FTS: clear and re-populate with COALESCE'd values
+      db.exec(`DELETE FROM archived_messages_fts`);
+      db.exec(`
+        INSERT INTO archived_messages_fts(rowid, session_id, message_id, role, content)
+        SELECT id, COALESCE(session_id, ''), COALESCE(message_id, ''), COALESCE(role, ''), COALESCE(content, '')
+        FROM archived_messages
       `);
     }
 

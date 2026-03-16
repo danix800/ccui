@@ -18,6 +18,7 @@
  * - server-lifecycle.js: Server startup/shutdown
  */
 
+import { archiveDb } from '@server/database/archive';
 import {
   ensureAIMasterWorkspace,
   removePermissionHook,
@@ -94,8 +95,12 @@ setupShutdownHandlers();
 // Start the server
 startServer(PORT);
 
-// Start archive cleanup scheduler
+// Start archive cleanup scheduler and backfill any null titles
 startArchiveCleanup();
+const backfilled = archiveDb.backfillTitles();
+if (backfilled > 0) {
+  console.log(`[Archive] Backfilled titles for ${backfilled} archived session(s)`);
+}
 
 // Re-export for backward compatibility and testing
 export {

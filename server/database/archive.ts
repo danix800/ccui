@@ -278,6 +278,40 @@ export const archiveDb = {
   },
 
   /**
+   * Backfill null titles with the first user/human message content.
+   * Returns number of sessions updated.
+   */
+  backfillTitles: (): number => {
+    const untitled = db
+      .prepare(`SELECT original_session_id FROM archived_sessions WHERE title IS NULL`)
+      .all() as { original_session_id: string }[];
+
+    let updated = 0;
+    const updateStmt = db.prepare(
+      `UPDATE archived_sessions SET title = ? WHERE original_session_id = ?`
+    );
+
+    for (const row of untitled) {
+      const firstMsg = db
+        .prepare(
+          `SELECT content FROM archived_messages
+           WHERE session_id = ? AND (role = 'human' OR role = 'user') AND content IS NOT NULL
+           ORDER BY created_at ASC LIMIT 1`
+        )
+        .get(row.original_session_id) as { content: string } | undefined;
+
+      if (firstMsg?.content) {
+        const text = firstMsg.content.trim().replace(/\n+/g, ' ');
+        const title = text.length > 100 ? text.slice(0, 97) + '...' : text;
+        updateStmt.run(title, row.original_session_id);
+        updated++;
+      }
+    }
+
+    return updated;
+  },
+
+  /**
    * Clean up archived sessions older than retentionDays.
    * If retentionDays is 0, skip cleanup (permanent retention).
    */
