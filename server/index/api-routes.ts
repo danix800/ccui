@@ -1395,6 +1395,92 @@ export function mountRoutes(app: Application, _PORT: number): void {
       }
     }
   );
+
+  // ========================
+  // Archive API Routes
+  // ========================
+
+  // List archived sessions
+  app.get('/api/archives/sessions', authenticateToken, (req: Request, res: Response) => {
+    try {
+      const projectPath = req.query.project_path as string | undefined;
+      const limit = parseInt(req.query.limit as string) || 20;
+      const offset = parseInt(req.query.offset as string) || 0;
+
+      const { sessions, total } = archiveDb.listArchivedSessions({
+        projectPath,
+        limit,
+        offset,
+      });
+
+      res.json({ sessions, total, limit, offset, hasMore: offset + limit < total });
+    } catch (err: unknown) {
+      const error = err as Error;
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get archived session detail with messages
+  app.get('/api/archives/sessions/:sessionId', authenticateToken, (req: Request, res: Response) => {
+    try {
+      const { sessionId } = req.params;
+      const limit = parseInt(req.query.limit as string) || 50;
+      const offset = parseInt(req.query.offset as string) || 0;
+
+      const session = archiveDb.getArchivedSession(sessionId);
+      if (!session) {
+        return res.status(404).json({ error: 'Archived session not found' });
+      }
+
+      const { messages, total, hasMore } = archiveDb.getArchivedMessages(sessionId, {
+        limit,
+        offset,
+      });
+
+      res.json({ session, messages, total, limit, offset, hasMore });
+    } catch (err: unknown) {
+      const error = err as Error;
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Search archived messages
+  app.get('/api/archives/search', authenticateToken, (req: Request, res: Response) => {
+    try {
+      const query = req.query.q as string;
+      if (!query) {
+        return res.status(400).json({ error: 'Query parameter "q" is required' });
+      }
+
+      const projectPath = req.query.project_path as string | undefined;
+      const limit = parseInt(req.query.limit as string) || 100;
+
+      const results = archiveDb.searchArchives(query, { projectPath, limit });
+      res.json({ results, total: results.length });
+    } catch (err: unknown) {
+      const error = err as Error;
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Permanently delete archived session
+  app.delete(
+    '/api/archives/sessions/:sessionId',
+    authenticateToken,
+    (req: Request, res: Response) => {
+      try {
+        const { sessionId } = req.params;
+        const deleted = archiveDb.deleteArchivedSession(sessionId);
+        if (!deleted) {
+          return res.status(404).json({ error: 'Archived session not found' });
+        }
+        res.json({ success: true });
+      } catch (err: unknown) {
+        const error = err as Error;
+        res.status(500).json({ error: error.message });
+      }
+    }
+  );
 }
 
 /**
