@@ -1016,7 +1016,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         </div>
 
         {/* Floating Action Button - Speed Dial */}
-        <div className="absolute bottom-20 right-4 z-30 group/fab flex flex-col-reverse items-end gap-2">
+        <div className="absolute bottom-20 right-4 z-30 group/fab">
           {/* Main trigger button */}
           <button
             className="w-10 h-10 rounded-full shadow-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:shadow-xl transition-all duration-200 flex items-center justify-center"
@@ -1033,8 +1033,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             </svg>
           </button>
 
-          {/* Sub-buttons - hidden by default, shown on hover */}
-          <div className="flex flex-col items-end gap-2 transition-all duration-200 opacity-0 scale-95 translate-y-2 pointer-events-none group-hover/fab:opacity-100 group-hover/fab:scale-100 group-hover/fab:translate-y-0 group-hover/fab:pointer-events-auto">
+          {/* Sub-buttons - hidden by default, shown on hover of FAB button */}
+          <div className="absolute bottom-full right-0 mb-2 flex flex-col items-end gap-2 transition-all duration-200 opacity-0 scale-95 translate-y-2 pointer-events-none group-hover/fab:opacity-100 group-hover/fab:scale-100 group-hover/fab:translate-y-0 group-hover/fab:pointer-events-auto">
             {/* Terminal */}
             <button
               onClick={() => {
