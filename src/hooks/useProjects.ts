@@ -264,6 +264,15 @@ export const useProjects = () => {
       const currentAIMasterPath = currentAIMasterPathRef.current;
       const projectFilter = createProjectFilter(currentAIMasterPath);
       const filteredUpdatedProjects = projectFilter.filterAIMasterProjects(updatedProjects);
+
+      // Add virtual AI Master if needed (same as fetchProjects/refreshProjects)
+      if (currentAIMasterPath && !projectFilter.hasCurrentAIMaster(filteredUpdatedProjects)) {
+        const virtualAIMaster = projectFilter.createVirtualAIMaster();
+        if (virtualAIMaster) {
+          filteredUpdatedProjects.unshift(virtualAIMaster);
+        }
+      }
+
       setProjects(filteredUpdatedProjects);
 
       return { shouldUpdate: true, projects: filteredUpdatedProjects };
