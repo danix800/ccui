@@ -158,9 +158,10 @@ const MobileProjectHeader: React.FC<MobileProjectHeaderProps> = ({
                   <p className="text-xs text-muted-foreground">
                     {(() => {
                       const sessionCount = getAllSessions(project).length;
-                      const hasMore = project.sessionMeta?.hasMore !== false;
-                      const count =
-                        hasMore && sessionCount >= 5 ? `${sessionCount}+` : sessionCount.toString();
+                      const totalCount = project.sessionMeta?.totalCount;
+                      const count = (
+                        totalCount && totalCount > sessionCount ? totalCount : sessionCount
+                      ).toString();
                       return `${count} session${count === '1' ? '' : 's'}`;
                     })()}
                   </p>

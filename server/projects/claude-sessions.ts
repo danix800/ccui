@@ -152,8 +152,11 @@ async function getSessions(
 
       allEntries.push(...result.entries);
 
-      // Early exit optimization for large projects
+      // Early exit optimization for paginated requests (not the initial cached load,
+      // which needs an accurate total count for the sidebar display)
+      const isInitialLoad = limit === 5 && offset === 0;
       if (
+        !isInitialLoad &&
         allSessions.size >= (limit + offset) * 2 &&
         allEntries.length >= Math.min(3, filesWithStats.length)
       ) {

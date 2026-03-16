@@ -131,8 +131,8 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
               <div className="text-xs text-muted-foreground">
                 {(() => {
                   const sessionCount = getAllSessions(project).length;
-                  const hasMore = project.sessionMeta?.hasMore !== false;
-                  return hasMore && sessionCount >= 5 ? `${sessionCount}+` : sessionCount;
+                  const totalCount = project.sessionMeta?.totalCount;
+                  return totalCount && totalCount > sessionCount ? totalCount : sessionCount;
                 })()}
                 {project.path !== project.displayName && (
                   <span className="ml-1 opacity-60" title={project.path}>
