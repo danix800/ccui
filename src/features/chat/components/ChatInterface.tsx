@@ -895,7 +895,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       </style>
       <div className="h-full flex flex-col relative">
         {/* Messages + Outline Row */}
-        <div className="flex-1 flex min-h-0">
+        <div className="flex-1 flex min-h-0 relative">
           {/* Messages Area - Scrollable Middle Section */}
           <div
             ref={scrollContainerRef}
@@ -977,6 +977,30 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
             <div ref={messagesEndRef} />
           </div>
+
+          {/* Scroll to latest button */}
+          {isUserScrolledUp && chatMessages.length > 0 && (
+            <button
+              onClick={() => {
+                scrollToBottom();
+                setIsUserScrolledUp(false);
+              }}
+              className="absolute bottom-4 right-4 z-20 w-9 h-9 rounded-full shadow-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:shadow-xl transition-all duration-200 flex items-center justify-center"
+              aria-label="Scroll to latest message"
+            >
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M12 5v14M19 12l-7 7-7-7" />
+              </svg>
+            </button>
+          )}
 
           {/* Session outline panel - side by side with messages */}
           <SessionOutlinePanel
