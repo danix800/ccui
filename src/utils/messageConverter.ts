@@ -124,20 +124,13 @@ function extractToolResultText(content: unknown): string {
     return '';
   }
 
-  const textParts: string[] = [];
-  for (const item of content) {
-    if (item && typeof item === 'object') {
-      const text = (item as { text?: unknown }).text;
-      if (typeof text === 'string' && text.length > 0) {
-        textParts.push(text);
-      }
-    }
+  // Pretty-print the content array so structured data (agentId, usage, etc.)
+  // remains readable — consistent with real-time display formatting.
+  try {
+    return JSON.stringify(content, null, 2);
+  } catch {
+    return String(content);
   }
-
-  if (textParts.length > 0) {
-    return textParts.join('\n');
-  }
-  return stringifyUnknown(content);
 }
 
 /**
