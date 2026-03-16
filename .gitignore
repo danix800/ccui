@@ -144,3 +144,7 @@ test-results/
 # Test files
 test.db
 .test-server-state.json
+
+# Git diff/patch
+*.diff
+*.patch
