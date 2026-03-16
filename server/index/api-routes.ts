@@ -941,6 +941,67 @@ export function mountRoutes(app: Application, _PORT: number): void {
       try {
         const { projectName } = req.params;
         const force = req.query.force === 'true';
+
+        // --- Archive all sessions before project delete ---
+        if (force) {
+          try {
+            const projectPath = projectName!.replace(/-/g, '/');
+            const sessions = await appSessionRepository.findByProject(projectPath);
+
+            for (const session of sessions) {
+              const providerSessionId = session.provider_session_id || session.app_session_id;
+              try {
+                const { messages: indexedMessages } = messageIndexDb.getMessagesBySession(
+                  providerSessionId,
+                  {
+                    limit: null,
+                  }
+                );
+                const metadata = sessionMetadataDb.getSessionMetadata(providerSessionId);
+
+                archiveDb.archiveSession({
+                  sessionId: providerSessionId,
+                  projectPath: session.project_path,
+                  provider: session.provider || 'claude',
+                  title: session.title || null,
+                  summary: session.summary || null,
+                  model: metadata?.model || null,
+                  messageCount: session.message_count || indexedMessages.length,
+                  createdAt: session.created_at || null,
+                  lastActivity: session.last_activity || null,
+                  messages: indexedMessages.map((m) => ({
+                    message_id: m.message_id,
+                    role: m.role,
+                    content: m.content,
+                    created_at: m.created_at,
+                  })),
+                });
+              } catch (archiveErr: unknown) {
+                const sqliteErr = archiveErr as {
+                  code?: string;
+                  message?: string;
+                };
+                if (sqliteErr.code !== 'SQLITE_CONSTRAINT_UNIQUE') {
+                  console.error(
+                    `[Archive] Failed to archive session ${providerSessionId}:`,
+                    archiveErr
+                  );
+                  return res.status(500).json({
+                    error: `Failed to archive session ${providerSessionId}. Project was NOT deleted.`,
+                    details: sqliteErr.message,
+                  });
+                }
+              }
+            }
+          } catch (listErr) {
+            console.error('[Archive] Failed to list sessions for archiving:', listErr);
+            return res.status(500).json({
+              error: 'Failed to list sessions for archiving. Project was NOT deleted.',
+            });
+          }
+        }
+        // --- End archive ---
+
         await deleteProject(projectName, force);
         res.json({ success: true });
       } catch (error: unknown) {
