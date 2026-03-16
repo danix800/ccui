@@ -250,7 +250,7 @@ describe('Internal API (Localhost Only)', () => {
           .send({
             projectPath: testProjectPath,
             initialMessage: 'Hello from internal API test',
-            model: 'claude-sonnet-4-20250514',
+            model: 'claude-sonnet-4-6',
             permissionMode: 'auto_safe',
           });
 

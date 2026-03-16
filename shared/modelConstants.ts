@@ -24,7 +24,7 @@ export interface ModelConfig {
  *
  * Note: Claude uses two different formats:
  * - SDK format ('sonnet', 'opus') - used by the UI and claude-sdk.js
- * - API format ('claude-sonnet-4.5') - used by slash commands for display
+ * - API format ('claude-sonnet-4.6') - used by slash commands for display
  */
 export const CLAUDE_MODELS: ModelConfig = {
   // Models in SDK format (what the actual SDK accepts)
@@ -53,9 +53,9 @@ export const CURSOR_MODELS: ModelConfig = {
     { value: 'gpt-5.1-high', label: 'GPT-5.1 High' },
     { value: 'composer-1', label: 'Composer 1' },
     { value: 'auto', label: 'Auto' },
-    { value: 'sonnet-4.5', label: 'Claude 4.5 Sonnet' },
-    { value: 'sonnet-4.5-thinking', label: 'Claude 4.5 Sonnet (Thinking)' },
-    { value: 'opus-4.5', label: 'Claude 4.5 Opus' },
+    { value: 'sonnet-4.6', label: 'Claude 4.6 Sonnet' },
+    { value: 'sonnet-4.6-thinking', label: 'Claude 4.6 Sonnet (Thinking)' },
+    { value: 'opus-4.6', label: 'Claude 4.6 Opus' },
     { value: 'gpt-5.1-codex', label: 'GPT-5.1 Codex' },
     { value: 'gpt-5.1-codex-high', label: 'GPT-5.1 Codex High' },
     { value: 'gpt-5.1-codex-max', label: 'GPT-5.1 Codex Max' },
