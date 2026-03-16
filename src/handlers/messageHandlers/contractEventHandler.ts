@@ -113,8 +113,11 @@ export function handleWsEvent(event: WsEvent, deps: MessageHandlerDeps): void {
       break;
 
     case 'permission.auto_allowed':
-    case 'permission.auto_denied':
       // Informational-only; UI does not currently render these.
+      break;
+
+    case 'permission.auto_denied':
+      handlePermissionAutoDenied(event, deps);
       break;
 
     case 'error':
@@ -717,6 +720,35 @@ function handlePermissionTimeoutFallback(
   setPendingPermissionRequests((prev) =>
     prev.filter((req) => req.requestId !== event.originalRequestId)
   );
+}
+
+/**
+ * Handle permission auto-denied events (e.g. from opencode restricted execution mode).
+ * Injects a visible system message so users understand why a tool was rejected.
+ */
+function handlePermissionAutoDenied(
+  event: WsEvent & { type: 'permission.auto_denied' },
+  deps: MessageHandlerDeps
+): void {
+  const { setChatMessages, activeViewSessionId } = deps;
+
+  // Only show for the currently viewed session
+  if (event.sessionId && activeViewSessionId && event.sessionId !== activeViewSessionId) {
+    return;
+  }
+
+  const toolName = event.toolName || 'UnknownTool';
+  const reason = event.reason || 'Permission auto-denied by provider';
+  const content = `Permission auto-denied for tool **${toolName}**: ${reason}`;
+
+  setChatMessages((prev) => [
+    ...prev,
+    {
+      type: 'system',
+      content,
+      timestamp: new Date(),
+    },
+  ]);
 }
 
 /**

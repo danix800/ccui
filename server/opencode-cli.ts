@@ -1,6 +1,14 @@
 import { spawn } from 'child_process';
 
 import { writeOpencodeMcpConfig } from '@server/opencode-mcp-config';
+import {
+  connectSSE,
+  createServeSession,
+  ensureServeInstance,
+  prepareMcpConfig,
+  releaseServeInstance,
+  sendServeMessage,
+} from '@server/opencode-serve';
 import { isRecord } from '@shared/utils/record';
 
 import type { ChildProcess } from 'child_process';
@@ -245,6 +253,21 @@ export async function runOpencode(
         }
 
         if (toolCall.hasResult) {
+          // Detect permission rejection from the tool result error output.
+          // OpenCode auto-rejects permissions in `run` mode, producing an
+          // error like "The user rejected permission to use this specific tool call."
+          const outputStr = typeof toolCall.output === 'string' ? toolCall.output : '';
+          if (toolCall.isError && /rejected permission|permission.*denied/i.test(outputStr)) {
+            sendMessage(ws, {
+              type: 'permission.auto_denied',
+              provider: 'opencode',
+              toolName: toolCall.toolName,
+              reason: `OpenCode auto-rejected permission for ${toolCall.toolName}. OpenCode sessions run in restricted mode and cannot prompt for interactive permission approval.`,
+              sessionId: currentSessionId,
+              timestamp: Date.now(),
+            });
+          }
+
           sendMessage(ws, {
             type: 'chat.tool_result',
             toolCallId: toolCall.toolCallId,
@@ -301,8 +324,40 @@ export async function runOpencode(
       }
     });
 
+    let stderrBuffer = '';
     opencodeProcess.stderr?.on('data', (chunk: Buffer) => {
-      console.warn('[OpenCode] stderr:', chunk.toString().trim());
+      stderrBuffer += chunk.toString();
+
+      while (true) {
+        const newlineIndex = stderrBuffer.indexOf('\n');
+        if (newlineIndex < 0) break;
+
+        const line = stderrBuffer.slice(0, newlineIndex).trim();
+        stderrBuffer = stderrBuffer.slice(newlineIndex + 1);
+
+        if (!line) continue;
+
+        console.warn('[OpenCode] stderr:', line);
+
+        // Detect permission auto-rejection messages from opencode CLI.
+        // Format: "permission requested <description>; auto-rejecting"
+        const permMatch = line.match(/permission requested\s+(.+?);\s*auto-rejecting/i);
+        if (permMatch) {
+          const description = permMatch[1].trim();
+          // Try to extract tool name from the description (e.g., "Bash(ls)")
+          const toolMatch = description.match(/^(\w+)/);
+          const toolName = toolMatch ? toolMatch[1] : 'UnknownTool';
+
+          sendMessage(ws, {
+            type: 'permission.auto_denied',
+            provider: 'opencode',
+            toolName,
+            reason: `OpenCode auto-rejected: ${description}`,
+            sessionId: currentSessionId,
+            timestamp: Date.now(),
+          });
+        }
+      }
     });
 
     opencodeProcess.on('close', (code: number | null) => {
@@ -409,4 +464,89 @@ export function getActiveOpencodeSessions(): Array<{
   }
 
   return sessions;
+}
+
+// ---------------------------------------------------------------------------
+// Serve-mode runner (interactive permissions via opencode serve HTTP API)
+// ---------------------------------------------------------------------------
+
+/**
+ * Run an opencode command using `opencode serve` instead of `opencode run`.
+ * This enables interactive permission handling: when a tool requires
+ * permission, the UI shows a dialog and the user can approve or deny.
+ */
+export async function runOpencodeServe(
+  command: string,
+  options: OpencodeRunOptions = {},
+  ws: WebSocketLike,
+  appSessionId?: string
+): Promise<void> {
+  const workingDirectory = options.cwd || options.projectPath || process.cwd();
+
+  // Prepare MCP config before starting the serve instance.
+  await prepareMcpConfig(workingDirectory);
+
+  const inst = await ensureServeInstance(workingDirectory);
+
+  try {
+    // Create or resume a session on the serve instance.
+    let opencodeSessionId = options.sessionId || '';
+    if (!opencodeSessionId) {
+      const result = await createServeSession(workingDirectory);
+      opencodeSessionId = result.sessionId;
+    }
+
+    const effectiveAppSessionId = appSessionId || opencodeSessionId;
+
+    // Notify the frontend that the session was created.
+    ws.send({
+      type: 'session.created',
+      provider: 'opencode',
+      sessionId: effectiveAppSessionId,
+      providerSessionId: opencodeSessionId,
+      model: options.model,
+      cwd: workingDirectory,
+      timestamp: Date.now(),
+    });
+
+    if (typeof ws.setSessionId === 'function') {
+      ws.setSessionId(opencodeSessionId);
+    }
+
+    // Track the session.
+    activeOpencodeSessions.set(effectiveAppSessionId, {
+      status: 'running',
+      startedAt: new Date().toISOString(),
+      projectPath: workingDirectory,
+      lastUserInput: command,
+    });
+
+    // Connect SSE for real-time event forwarding (permission.asked, tool calls, etc.)
+    connectSSE(inst, opencodeSessionId, effectiveAppSessionId, ws);
+
+    // Signal processing started.
+    ws.send({
+      type: 'session.status',
+      provider: 'opencode',
+      isProcessing: true,
+      sessionId: effectiveAppSessionId,
+      timestamp: Date.now(),
+    });
+
+    // Send the user's message to the serve instance.
+    await sendServeMessage(inst, opencodeSessionId, command, options.model);
+
+    // The SSE stream will handle all subsequent events (deltas, tool calls,
+    // permission requests, status changes). This function returns immediately
+    // after sending the message — the session continues asynchronously via SSE.
+  } catch (error: unknown) {
+    releaseServeInstance(workingDirectory);
+    const message = error instanceof Error ? error.message : String(error);
+    ws.send({
+      type: 'error',
+      error: `OpenCode serve error: ${message}`,
+      timestamp: Date.now(),
+    });
+    throw error;
+  }
 }

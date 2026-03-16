@@ -28,10 +28,12 @@ import {
 } from '@server/openai-codex';
 import {
   runOpencode,
+  runOpencodeServe,
   abortOpencodeSession,
   isOpencodeSessionActive,
   getActiveOpencodeSessions,
 } from '@server/opencode-cli';
+import { replyToPermission as replyToOpencodePermission } from '@server/opencode-serve';
 import { invalidateOpencodeSessionCache } from '@server/projects/opencode-sessions';
 import appSessionService from '@server/services/app-session-service';
 import { safeParseWsCommand } from '@shared/models/ws/commands';
@@ -366,7 +368,16 @@ async function handleOpencodeCommand(
   }
 
   const wrappedWriter = wrapWriterWithAppSession(writer, appSessionId, provider);
-  await runOpencode(data.command || '', options, wrappedWriter);
+
+  // Use serve mode for interactive permission support.
+  // Falls back to `run` mode if serve startup fails.
+  try {
+    await runOpencodeServe(data.command || '', options, wrappedWriter, appSessionId);
+  } catch (serveError: unknown) {
+    const msg = serveError instanceof Error ? serveError.message : String(serveError);
+    console.warn('[OpenCode] Serve mode failed, falling back to run mode. Error:', msg);
+    await runOpencode(data.command || '', options, wrappedWriter);
+  }
 }
 
 async function resolveProviderSessionId(sessionId: string): Promise<string> {
@@ -550,6 +561,19 @@ function handlePermissionResponse(data: PermissionResponseData): void {
   // This does not persist permissions; it only resolves the in-flight request,
   // introduced so the SDK can resume once the user clicks Allow/Deny.
   if (data.requestId) {
+    // OpenCode serve permission requests use 'per_' prefix.
+    if (data.requestId.startsWith('per_')) {
+      const reply = data.allow ? 'once' : 'reject';
+      const rememberEntry = typeof data.rememberEntry === 'string' ? data.rememberEntry : undefined;
+      const finalReply = data.allow && rememberEntry ? 'always' : reply;
+      void replyToOpencodePermission(
+        data.requestId,
+        finalReply as 'once' | 'always' | 'reject',
+        typeof data.message === 'string' ? data.message : undefined
+      );
+      return;
+    }
+
     resolveToolApproval(data.requestId, {
       allow: Boolean(data.allow),
       updatedInput: data.updatedInput,
