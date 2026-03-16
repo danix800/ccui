@@ -237,9 +237,15 @@ function AppContent(): JSX.Element {
       statuses[id] = status;
     });
 
-    // Overlay WebSocket-based Sets (higher priority for current tab)
+    // Overlay WebSocket-based Sets for sessions not yet reported by polling.
+    // Only set 'running' if polling hasn't already provided a more specific active status
+    // (e.g., 'waiting_input'), since processingSessions only knows a session is active,
+    // not its specific status.
     for (const id of processingSessions) {
-      statuses[id] = { status: 'running' };
+      const existing = statuses[id];
+      if (!existing || existing.status === 'idle') {
+        statuses[id] = { status: 'running' };
+      }
     }
     for (const id of activeSessions) {
       if (!statuses[id]) {

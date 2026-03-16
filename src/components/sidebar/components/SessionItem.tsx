@@ -234,6 +234,9 @@ const SessionItem: React.FC<SessionItemProps> = ({
             {sessionStatus === 'running' && (
               <div className="bg-blue-400 h-2 inset-0 opacity-75 rounded-full absolute animate-ping" />
             )}
+            {sessionStatus === 'waiting_input' && (
+              <div className="bg-amber-400 h-2 inset-0 opacity-75 rounded-full absolute animate-ping" />
+            )}
           </div>
         </div>
       )}
