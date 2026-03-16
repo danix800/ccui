@@ -47,6 +47,7 @@ import {
   createWebSocketServer,
   detectSessionStatus,
 } from '@server/index/websocket-handler';
+import { startArchiveCleanup } from '@server/services/archive-cleanup';
 
 import type { Express } from 'express';
 import type { Server } from 'http';
@@ -92,6 +93,9 @@ setupShutdownHandlers();
 
 // Start the server
 startServer(PORT);
+
+// Start archive cleanup scheduler
+startArchiveCleanup();
 
 // Re-export for backward compatibility and testing
 export {
