@@ -14,7 +14,8 @@ import mime from 'mime-types';
 // Route imports
 
 import { getActiveClaudeSDKSessions, acknowledgeSessionCompletion } from '@server/claude-sdk';
-import { messageIndexDb } from '@server/database/sessions';
+import { archiveDb } from '@server/database/archive';
+import { messageIndexDb, sessionMetadataDb } from '@server/database/sessions';
 import { SESSION_STATUS, AI_MASTER_WORKSPACE } from '@server/index/config';
 import { getFileTree } from '@server/index/file-tree';
 import { broadcastProgress } from '@server/index/projects-watcher';
@@ -824,6 +825,48 @@ export function mountRoutes(app: Application, _PORT: number): void {
       try {
         const { projectName, sessionId } = req.params;
         console.log(`[API] Deleting session: ${sessionId} from project: ${projectName}`);
+
+        // --- Archive before delete ---
+        try {
+          const appSessionForArchive = await appSessionService.getAppSessionById(sessionId!);
+          const providerSessionIdForArchive =
+            appSessionForArchive?.provider_session_id || sessionId!;
+
+          const { messages: indexedMessages } = messageIndexDb.getMessagesBySession(
+            providerSessionIdForArchive,
+            { limit: null }
+          );
+
+          const metadata = sessionMetadataDb.getSessionMetadata(providerSessionIdForArchive);
+
+          archiveDb.archiveSession({
+            sessionId: providerSessionIdForArchive,
+            projectPath: appSessionForArchive?.project_path || projectName!.replace(/-/g, '/'),
+            provider: appSessionForArchive?.provider || 'claude',
+            title: appSessionForArchive?.title || null,
+            summary: appSessionForArchive?.summary || null,
+            model: metadata?.model || null,
+            messageCount: appSessionForArchive?.message_count || indexedMessages.length,
+            createdAt: appSessionForArchive?.created_at || null,
+            lastActivity: appSessionForArchive?.last_activity || null,
+            messages: indexedMessages.map((m) => ({
+              message_id: m.message_id,
+              role: m.role,
+              content: m.content,
+              created_at: m.created_at,
+            })),
+          });
+        } catch (archiveErr: unknown) {
+          const sqliteErr = archiveErr as { code?: string; message?: string };
+          if (sqliteErr.code !== 'SQLITE_CONSTRAINT_UNIQUE') {
+            console.error('[Archive] Failed to archive session:', archiveErr);
+            return res.status(500).json({
+              error: 'Failed to archive session before deletion. Session was NOT deleted.',
+              details: sqliteErr.message,
+            });
+          }
+        }
+        // --- End archive ---
 
         // App-session aware deletion:
         // The UI uses `appSessionId` (`app-*`) as the canonical session identifier.
