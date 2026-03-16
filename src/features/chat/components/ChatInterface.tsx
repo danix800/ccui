@@ -1034,7 +1034,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           </button>
 
           {/* Sub-buttons - hidden by default, shown on hover of FAB button */}
-          <div className="absolute bottom-full right-0 mb-2 flex flex-col items-end gap-2 transition-all duration-200 opacity-0 scale-95 translate-y-2 pointer-events-none group-hover/fab:opacity-100 group-hover/fab:scale-100 group-hover/fab:translate-y-0 group-hover/fab:pointer-events-auto">
+          <div className="absolute bottom-full right-0 pb-2 flex flex-col items-end gap-2 transition-all duration-200 opacity-0 scale-95 translate-y-2 pointer-events-none group-hover/fab:opacity-100 group-hover/fab:scale-100 group-hover/fab:translate-y-0 group-hover/fab:pointer-events-auto">
             {/* Terminal */}
             <button
               onClick={() => {
