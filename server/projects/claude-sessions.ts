@@ -245,6 +245,9 @@ async function getSessions(
 
     return result;
   } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return { sessions: [], hasMore: false, total: 0 };
+    }
     console.error(`Error reading sessions for project ${projectName}:`, error);
     return { sessions: [], hasMore: false, total: 0 };
   }
@@ -877,7 +880,9 @@ async function getSessionOutline(
       }
     }
   } catch (error) {
-    console.error(`Error reading outline for session ${sessionId}:`, error);
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      console.error(`Error reading outline for session ${sessionId}:`, error);
+    }
     return {
       entries: [],
       totalMessages: 0,
