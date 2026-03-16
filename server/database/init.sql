@@ -193,3 +193,58 @@ CREATE TABLE IF NOT EXISTS index_status (
 
 CREATE INDEX IF NOT EXISTS idx_index_status_project ON index_status(project_path);
 CREATE INDEX IF NOT EXISTS idx_index_status_status ON index_status(status);
+
+-- Archived session metadata
+CREATE TABLE IF NOT EXISTS archived_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    original_session_id TEXT NOT NULL,
+    project_path TEXT NOT NULL,
+    project_name TEXT,
+    branch_name TEXT,
+    provider TEXT DEFAULT 'claude',
+    title TEXT,
+    summary TEXT,
+    model TEXT,
+    message_count INTEGER DEFAULT 0,
+    created_at DATETIME,
+    last_activity DATETIME,
+    archived_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(original_session_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_archived_sessions_project ON archived_sessions(project_path);
+CREATE INDEX IF NOT EXISTS idx_archived_sessions_archived_at ON archived_sessions(archived_at);
+
+-- Archived message content
+CREATE TABLE IF NOT EXISTS archived_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,
+    message_id TEXT,
+    role TEXT,
+    content TEXT,
+    tool_calls TEXT,
+    created_at DATETIME,
+    FOREIGN KEY (session_id) REFERENCES archived_sessions(original_session_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_archived_messages_session ON archived_messages(session_id);
+
+-- Full-text search for archived messages
+CREATE VIRTUAL TABLE IF NOT EXISTS archived_messages_fts USING fts5(
+    session_id UNINDEXED,
+    message_id UNINDEXED,
+    role UNINDEXED,
+    content,
+    tokenize = 'porter'
+);
+
+-- Triggers to keep archived FTS in sync
+CREATE TRIGGER IF NOT EXISTS archived_messages_ai AFTER INSERT ON archived_messages BEGIN
+    INSERT INTO archived_messages_fts(rowid, session_id, message_id, role, content)
+    VALUES (new.id, new.session_id, new.message_id, new.role, new.content);
+END;
+
+CREATE TRIGGER IF NOT EXISTS archived_messages_ad AFTER DELETE ON archived_messages BEGIN
+    INSERT INTO archived_messages_fts(archived_messages_fts, rowid, session_id, message_id, role, content)
+    VALUES('delete', old.id, old.session_id, old.message_id, old.role, old.content);
+END;
