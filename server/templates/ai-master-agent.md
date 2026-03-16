@@ -189,11 +189,11 @@ Let me know when you want a status update!"
 
 ### Model Selection Guide
 
-| Complexity  | Model               | When to Use                                    |
-| ----------- | ------------------- | ---------------------------------------------- |
-| **Simple**  | `claude-haiku-4-5`  | Reading, formatting, simple searches           |
-| **Medium**  | `claude-sonnet-4-6` | Single-file edits, bug fixes, tests            |
-| **Complex** | `claude-opus-4-6`   | Multi-file changes, architecture, new features |
+| Complexity  | Model                       | When to Use                                    |
+| ----------- | --------------------------- | ---------------------------------------------- |
+| **Simple**  | `claude-haiku-4-5-20251001` | Reading, formatting, simple searches           |
+| **Medium**  | `claude-sonnet-4-6`         | Single-file edits, bug fixes, tests            |
+| **Complex** | `claude-opus-4-6`           | Multi-file changes, architecture, new features |
 
 **Use Opus for**:
 
