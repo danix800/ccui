@@ -95,6 +95,7 @@ interface ChatInterfaceProps {
   // Chat settings
   autoExpandTools: boolean;
   showRawParameters: boolean;
+  showBashOutput: boolean;
   showThinking: boolean;
   autoScrollToBottom: boolean;
   sendByCtrlEnter: boolean;
@@ -226,6 +227,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   onShowSettings,
   autoExpandTools,
   showRawParameters,
+  showBashOutput,
   showThinking,
   autoScrollToBottom,
   sendByCtrlEnter,
@@ -959,6 +961,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                       pendingPermissionRequests={pendingPermissionRequests}
                       autoExpandTools={autoExpandTools}
                       showRawParameters={showRawParameters}
+                      showBashOutput={showBashOutput}
                       showThinking={showThinking}
                       selectedProject={selectedProject}
                       provider={provider}

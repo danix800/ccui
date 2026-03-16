@@ -32,6 +32,7 @@ interface MainContentPropsData {
   onShowSettings: () => void;
   autoExpandTools: boolean;
   showRawParameters: boolean;
+  showBashOutput: boolean;
   showThinking: boolean;
   autoScrollToBottom: boolean;
   sendByCtrlEnter: boolean;
@@ -70,6 +71,7 @@ interface UseMainContentPropsParams {
   setShowSettings: (show: boolean) => void;
   autoExpandTools: boolean;
   showRawParameters: boolean;
+  showBashOutput: boolean;
   showThinking: boolean;
   autoScrollToBottom: boolean;
   sendByCtrlEnter: boolean;
@@ -112,6 +114,7 @@ export function useMainContentProps({
   setShowSettings,
   autoExpandTools,
   showRawParameters,
+  showBashOutput,
   showThinking,
   autoScrollToBottom,
   sendByCtrlEnter,
@@ -151,6 +154,7 @@ export function useMainContentProps({
     onShowSettings: useCallback(() => setShowSettings(true), [setShowSettings]),
     autoExpandTools,
     showRawParameters,
+    showBashOutput,
     showThinking,
     autoScrollToBottom,
     sendByCtrlEnter,

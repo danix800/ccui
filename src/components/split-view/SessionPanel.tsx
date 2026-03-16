@@ -46,6 +46,7 @@ interface SessionPanelProps {
   // Chat settings
   autoExpandTools: boolean;
   showRawParameters: boolean;
+  showBashOutput: boolean;
   showThinking: boolean;
   autoScrollToBottom: boolean;
   sendByCtrlEnter: boolean;
@@ -81,6 +82,7 @@ const SessionPanel: React.FC<SessionPanelProps> = ({
   onShowSettings,
   autoExpandTools,
   showRawParameters,
+  showBashOutput,
   showThinking,
   autoScrollToBottom,
   sendByCtrlEnter,
@@ -118,6 +120,7 @@ const SessionPanel: React.FC<SessionPanelProps> = ({
             onShowSettings={onShowSettings}
             autoExpandTools={autoExpandTools}
             showRawParameters={showRawParameters}
+            showBashOutput={showBashOutput}
             showThinking={showThinking}
             autoScrollToBottom={autoScrollToBottom}
             sendByCtrlEnter={sendByCtrlEnter}

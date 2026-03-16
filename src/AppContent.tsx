@@ -107,6 +107,8 @@ function AppContent(): JSX.Element {
     setAutoExpandTools,
     showRawParameters,
     setShowRawParameters,
+    showBashOutput,
+    setShowBashOutput,
     showThinking,
     setShowThinking,
     autoScrollToBottom,
@@ -189,6 +191,7 @@ function AppContent(): JSX.Element {
     setShowSettings,
     autoExpandTools,
     showRawParameters,
+    showBashOutput,
     showThinking,
     autoScrollToBottom,
     sendByCtrlEnter,
@@ -408,6 +411,8 @@ function AppContent(): JSX.Element {
           onAutoExpandChange={(show) => setAutoExpandTools(show)}
           showRawParameters={showRawParameters}
           onShowRawParametersChange={(show) => setShowRawParameters(show)}
+          showBashOutput={showBashOutput}
+          onShowBashOutputChange={(show) => setShowBashOutput(show)}
           showThinking={showThinking}
           onShowThinkingChange={(show) => setShowThinking(show)}
           autoScrollToBottom={autoScrollToBottom}

@@ -103,6 +103,7 @@ interface MessageComponentProps {
   renderMessageContent?: () => unknown;
   selectedProject?: Parameters<typeof renderEditToolInput>[3];
   showRawParameters?: boolean;
+  showBashOutput?: boolean;
   showThinking?: boolean;
   t?: unknown;
 }
@@ -141,6 +142,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
     onPermissionDecision,
     autoExpandTools,
     showRawParameters,
+    showBashOutput,
     showThinking,
     selectedProject,
     provider,
@@ -511,19 +513,20 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
       const toolNameStr = typeof toolName === 'string' ? toolName : '';
       const toolInputStr = typeof toolInput === 'string' ? toolInput : '';
       const toolResultObj = toolResult as { isError?: boolean; content?: string } | undefined;
+      const hiddenToolNames = [
+        'Edit',
+        'ApplyPatch',
+        'str_replace_based_edit_tool',
+        'str_replace_editor',
+        'Write',
+        'write_file',
+        'create_file',
+        ...(showBashOutput ? [] : ['Bash']),
+      ];
       const shouldHideSuccessResult =
         Boolean(toolResultObj) &&
         toolResultObj?.isError !== true &&
-        [
-          'Edit',
-          'ApplyPatch',
-          'str_replace_based_edit_tool',
-          'str_replace_editor',
-          'Write',
-          'write_file',
-          'create_file',
-          'Bash',
-        ].includes(toolNameStr);
+        hiddenToolNames.includes(toolNameStr);
 
       // Parse tool input if it's a JSON string
       let input;

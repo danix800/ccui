@@ -10,6 +10,8 @@ interface UseQuickSettingsPanelPropsParams {
   setAutoExpandTools: (expand: boolean) => void;
   showRawParameters: boolean;
   setShowRawParameters: (show: boolean) => void;
+  showBashOutput: boolean;
+  setShowBashOutput: (show: boolean) => void;
   showThinking: boolean;
   setShowThinking: (show: boolean) => void;
   autoScrollToBottom: boolean;
@@ -30,6 +32,8 @@ interface QuickSettingsPanelProps {
   onAutoExpandChange: (expand: boolean) => void;
   showRawParameters: boolean;
   onShowRawParametersChange: (show: boolean) => void;
+  showBashOutput: boolean;
+  onShowBashOutputChange: (show: boolean) => void;
   showThinking: boolean;
   onShowThinkingChange: (show: boolean) => void;
   autoScrollToBottom: boolean;
@@ -54,6 +58,8 @@ export function useQuickSettingsPanelProps({
   setAutoExpandTools,
   showRawParameters,
   setShowRawParameters,
+  showBashOutput,
+  setShowBashOutput,
   showThinking,
   setShowThinking,
   autoScrollToBottom,
@@ -73,6 +79,8 @@ export function useQuickSettingsPanelProps({
     onAutoExpandChange: setAutoExpandTools,
     showRawParameters,
     onShowRawParametersChange: setShowRawParameters,
+    showBashOutput,
+    onShowBashOutputChange: setShowBashOutput,
     showThinking,
     onShowThinkingChange: setShowThinking,
     autoScrollToBottom,

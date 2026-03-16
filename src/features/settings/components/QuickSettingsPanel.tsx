@@ -23,10 +23,12 @@ interface QuickSettingsPanelProps {
   onRequestNotificationPermission?: () => void;
   onSendByCtrlEnterChange?: (send: boolean) => void;
   onShowRawParametersChange?: (show: boolean) => void;
+  onShowBashOutputChange?: (show: boolean) => void;
   onShowThinkingChange?: (show: boolean) => void;
   onToggle: (isOpen: boolean) => void;
   sendByCtrlEnter?: boolean;
   showRawParameters?: boolean;
+  showBashOutput?: boolean;
   showThinking?: boolean;
 }
 
@@ -37,6 +39,8 @@ const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({
   onAutoExpandChange,
   showRawParameters,
   onShowRawParametersChange,
+  showBashOutput,
+  onShowBashOutputChange,
   showThinking,
   onShowThinkingChange,
   autoScrollToBottom,
@@ -95,6 +99,8 @@ const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({
               onAutoExpandChange={onAutoExpandChange}
               showRawParameters={showRawParameters}
               onShowRawParametersChange={onShowRawParametersChange}
+              showBashOutput={showBashOutput}
+              onShowBashOutputChange={onShowBashOutputChange}
               showThinking={showThinking}
               onShowThinkingChange={onShowThinkingChange}
             />

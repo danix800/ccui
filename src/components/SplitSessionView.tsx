@@ -60,6 +60,7 @@ interface SplitSessionViewProps {
   // Chat settings
   autoExpandTools: boolean;
   showRawParameters: boolean;
+  showBashOutput: boolean;
   showThinking: boolean;
   autoScrollToBottom: boolean;
   sendByCtrlEnter: boolean;
@@ -104,6 +105,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
   onShowSettings,
   autoExpandTools,
   showRawParameters,
+  showBashOutput,
   showThinking,
   autoScrollToBottom,
   sendByCtrlEnter,
@@ -192,6 +194,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
               onShowSettings={onShowSettings}
               autoExpandTools={autoExpandTools}
               showRawParameters={showRawParameters}
+              showBashOutput={showBashOutput}
               showThinking={showThinking}
               autoScrollToBottom={autoScrollToBottom}
               sendByCtrlEnter={sendByCtrlEnter}
@@ -262,6 +265,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
                 onShowSettings={onShowSettings}
                 autoExpandTools={autoExpandTools}
                 showRawParameters={showRawParameters}
+                showBashOutput={showBashOutput}
                 showThinking={showThinking}
                 autoScrollToBottom={autoScrollToBottom}
                 sendByCtrlEnter={sendByCtrlEnter}

@@ -33,6 +33,8 @@ interface UseSettingsReturn {
   setAutoExpandTools: (expand: boolean) => void;
   showRawParameters: boolean;
   setShowRawParameters: (show: boolean) => void;
+  showBashOutput: boolean;
+  setShowBashOutput: (show: boolean) => void;
   showThinking: boolean;
   setShowThinking: (show: boolean) => void;
   autoScrollToBottom: boolean;
@@ -82,6 +84,7 @@ export const useSettings = (): UseSettingsReturn => {
     'showRawParameters',
     false
   );
+  const [showBashOutput, setShowBashOutput] = useLocalStorage<boolean>('showBashOutput', false);
   const [showThinking, setShowThinking] = useLocalStorage<boolean>('showThinking', true);
   const [autoScrollToBottom, setAutoScrollToBottom] = useLocalStorage<boolean>(
     'autoScrollToBottom',
@@ -170,6 +173,8 @@ export const useSettings = (): UseSettingsReturn => {
     setAutoExpandTools,
     showRawParameters,
     setShowRawParameters,
+    showBashOutput,
+    setShowBashOutput,
     showThinking,
     setShowThinking,
     autoScrollToBottom,

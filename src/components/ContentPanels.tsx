@@ -54,6 +54,7 @@ interface ContentPanelsProps {
   // Chat settings
   autoExpandTools: boolean;
   showRawParameters: boolean;
+  showBashOutput: boolean;
   showThinking: boolean;
   autoScrollToBottom: boolean;
   sendByCtrlEnter: boolean;
@@ -100,6 +101,7 @@ const ContentPanels: React.FC<ContentPanelsProps> = ({
   onShowSettings,
   autoExpandTools,
   showRawParameters,
+  showBashOutput,
   showThinking,
   autoScrollToBottom,
   sendByCtrlEnter,
@@ -145,6 +147,7 @@ const ContentPanels: React.FC<ContentPanelsProps> = ({
             onShowSettings={onShowSettings}
             autoExpandTools={autoExpandTools}
             showRawParameters={showRawParameters}
+            showBashOutput={showBashOutput}
             showThinking={showThinking}
             autoScrollToBottom={autoScrollToBottom}
             sendByCtrlEnter={sendByCtrlEnter}
