@@ -263,7 +263,7 @@ router.get('/memory/event-listeners', (_req: Request, res: Response): void => {
 // Initialization: start background monitor when routes are mounted in dev mode
 // ──────────────────────────────────────────────────────────────────────────────
 
-if (!fs.existsSync(path.join(getServerDir(), '../dist/index.html'))) {
+if (isDevelopment()) {
   startMemoryMonitor();
 }
 
