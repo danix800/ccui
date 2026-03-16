@@ -10,6 +10,7 @@ import type { ArchivedMessage, ArchivedSession } from '@/hooks/useArchives';
 
 interface GroupedSessions {
   projectName: string;
+  projectPath: string;
   branches: {
     branchName: string | null;
     sessions: ArchivedSession[];
@@ -17,24 +18,31 @@ interface GroupedSessions {
 }
 
 function groupSessions(sessions: ArchivedSession[]): GroupedSessions[] {
-  const projectMap = new Map<string, Map<string | null, ArchivedSession[]>>();
+  const projectMap = new Map<
+    string,
+    { name: string; branches: Map<string | null, ArchivedSession[]> }
+  >();
 
   for (const session of sessions) {
-    const projectName = session.project_name || 'Unknown';
-    if (!projectMap.has(projectName)) {
-      projectMap.set(projectName, new Map());
+    const projectPath = session.project_path;
+    if (!projectMap.has(projectPath)) {
+      projectMap.set(projectPath, {
+        name: session.project_name || 'Unknown',
+        branches: new Map(),
+      });
     }
-    const branchMap = projectMap.get(projectName)!;
+    const entry = projectMap.get(projectPath)!;
     const branch = session.branch_name;
-    if (!branchMap.has(branch)) {
-      branchMap.set(branch, []);
+    if (!entry.branches.has(branch)) {
+      entry.branches.set(branch, []);
     }
-    branchMap.get(branch)!.push(session);
+    entry.branches.get(branch)!.push(session);
   }
 
-  return Array.from(projectMap.entries()).map(([projectName, branchMap]) => ({
-    projectName,
-    branches: Array.from(branchMap.entries()).map(([branchName, branchSessions]) => ({
+  return Array.from(projectMap.entries()).map(([projectPath, entry]) => ({
+    projectName: entry.name,
+    projectPath,
+    branches: Array.from(entry.branches.entries()).map(([branchName, branchSessions]) => ({
       branchName,
       sessions: branchSessions,
     })),
@@ -58,16 +66,16 @@ const ArchiveSessionList: React.FC<ArchiveSessionListProps> = ({
   const grouped = useMemo(() => groupSessions(sessions), [sessions]);
 
   useEffect(() => {
-    setExpandedProjects(new Set(grouped.map((g) => g.projectName)));
+    setExpandedProjects(new Set(grouped.map((g) => g.projectPath)));
   }, [grouped]);
 
-  const toggleProject = useCallback((projectName: string) => {
+  const toggleProject = useCallback((projectPath: string) => {
     setExpandedProjects((prev) => {
       const next = new Set(prev);
-      if (next.has(projectName)) {
-        next.delete(projectName);
+      if (next.has(projectPath)) {
+        next.delete(projectPath);
       } else {
-        next.add(projectName);
+        next.add(projectPath);
       }
       return next;
     });
@@ -98,13 +106,13 @@ const ArchiveSessionList: React.FC<ArchiveSessionListProps> = ({
   return (
     <div className="space-y-1 p-2">
       {grouped.map((group) => (
-        <div key={group.projectName}>
+        <div key={group.projectPath}>
           <button
-            onClick={() => toggleProject(group.projectName)}
+            onClick={() => toggleProject(group.projectPath)}
             className="w-full flex items-center gap-1 px-2 py-1.5 text-xs font-semibold text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
           >
             <svg
-              className={`w-3 h-3 transition-transform ${expandedProjects.has(group.projectName) ? 'rotate-90' : ''}`}
+              className={`w-3 h-3 flex-shrink-0 transition-transform ${expandedProjects.has(group.projectPath) ? 'rotate-90' : ''}`}
               fill="currentColor"
               viewBox="0 0 20 20"
             >
@@ -114,12 +122,14 @@ const ArchiveSessionList: React.FC<ArchiveSessionListProps> = ({
                 clipRule="evenodd"
               />
             </svg>
-            <span className="truncate">{group.projectName}</span>
-            <span className="ml-auto text-gray-400 dark:text-gray-500">
+            <div className="min-w-0 flex-1 text-left">
+              <div className="truncate">{group.projectPath}</div>
+            </div>
+            <span className="ml-auto flex-shrink-0 text-gray-400 dark:text-gray-500">
               {group.branches.reduce((acc, b) => acc + b.sessions.length, 0)}
             </span>
           </button>
-          {expandedProjects.has(group.projectName) && (
+          {expandedProjects.has(group.projectPath) && (
             <div className="ml-3">
               {group.branches.map((branch) => (
                 <div key={branch.branchName || '__main__'}>
@@ -228,7 +238,7 @@ const ArchiveMessageView: React.FC<ArchiveMessageViewProps> = ({
             {session.title || 'Untitled Session'}
           </h3>
           <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-            <span>{session.project_name}</span>
+            <span className="truncate">{session.project_path}</span>
             {session.branch_name && (
               <>
                 <span>/</span>
