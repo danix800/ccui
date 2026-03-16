@@ -1361,5 +1361,182 @@ async def set_session_summary(
         return f"Error: {str(e)}"
 
 
+# ============================================================================
+# Archive Tools
+# ============================================================================
+
+@mcp.tool()
+async def list_archived_sessions(
+    project_path: str | None = None,
+    page: int = 1,
+    limit: int = 20,
+) -> str:
+    """List archived sessions with optional project filter.
+
+    Args:
+        project_path: Filter by project path (optional)
+        page: Page number (default: 1)
+        limit: Items per page (default: 20)
+    """
+    offset = (page - 1) * limit
+    params = {"limit": str(limit), "offset": str(offset)}
+    if project_path:
+        params["project_path"] = project_path
+
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/archives/sessions",
+                headers=get_headers(),
+                params=params,
+                timeout=30.0,
+            )
+            if response.status_code != 200:
+                return f"Error: {response.status_code} - {response.text}"
+
+            data = response.json()
+            sessions = data.get("sessions", [])
+            total = data.get("total", 0)
+
+            if not sessions:
+                return "No archived sessions found."
+
+            lines = [f"Archived sessions ({total} total, page {page}):\n"]
+            for s in sessions:
+                title = s.get("title") or "Untitled"
+                project = s.get("project_name") or "Unknown"
+                branch = s.get("branch_name") or ""
+                archived_at = s.get("archived_at", "")[:10]
+                branch_info = f" [{branch}]" if branch else ""
+                lines.append(f"- **{title}** (ID: {s['original_session_id'][:8]}...)")
+                lines.append(f"  Project: {project}{branch_info} | Archived: {archived_at}")
+                lines.append(f"  Messages: {s.get('message_count', 0)}")
+            return "\n".join(lines)
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def get_archived_session(
+    session_id: str,
+    page: int = 1,
+    limit: int = 50,
+) -> str:
+    """Get archived session details with messages.
+
+    Args:
+        session_id: The original session ID
+        page: Message page (default: 1)
+        limit: Messages per page (default: 50)
+    """
+    offset = (page - 1) * limit
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/archives/sessions/{session_id}",
+                headers=get_headers(),
+                params={"limit": str(limit), "offset": str(offset)},
+                timeout=30.0,
+            )
+            if response.status_code == 404:
+                return "Archived session not found."
+            if response.status_code != 200:
+                return f"Error: {response.status_code} - {response.text}"
+
+            data = response.json()
+            session = data["session"]
+            messages = data.get("messages", [])
+
+            lines = [
+                f"# {session.get('title') or 'Untitled Session'}",
+                f"Project: {session.get('project_name')} | Branch: {session.get('branch_name') or 'N/A'}",
+                f"Model: {session.get('model') or 'N/A'} | Messages: {data.get('total', 0)}",
+                f"Created: {session.get('created_at', '')[:19]} | Archived: {session.get('archived_at', '')[:19]}",
+                f"\n---\n",
+            ]
+
+            for msg in messages:
+                role = msg.get("role", "unknown")
+                content = msg.get("content", "")
+                if len(content) > 500:
+                    content = content[:500] + "..."
+                lines.append(f"**{role}**: {content}\n")
+
+            if data.get("hasMore"):
+                lines.append(f"\n(Page {page}, more messages available)")
+
+            return "\n".join(lines)
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def search_archives(
+    query: str,
+    project_path: str | None = None,
+    limit: int = 20,
+) -> str:
+    """Full-text search across archived session messages.
+
+    Args:
+        query: Search query
+        project_path: Optional project filter
+        limit: Max results (default: 20)
+    """
+    params = {"q": query, "limit": str(limit)}
+    if project_path:
+        params["project_path"] = project_path
+
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/archives/search",
+                headers=get_headers(),
+                params=params,
+                timeout=30.0,
+            )
+            if response.status_code != 200:
+                return f"Error: {response.status_code} - {response.text}"
+
+            data = response.json()
+            results = data.get("results", [])
+
+            if not results:
+                return f"No archived messages matching '{query}'."
+
+            lines = [f"Search results for '{query}' ({len(results)} matches):\n"]
+            for r in results:
+                session_title = r.get("session_title") or "Untitled"
+                lines.append(f"- **{session_title}** (session: {r['session_id'][:8]}...)")
+                lines.append(f"  {r.get('snippet', r.get('content', '')[:100])}")
+                lines.append(f"  Archived: {r.get('archived_at', '')[:10]}")
+            return "\n".join(lines)
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def delete_archived_session(session_id: str) -> str:
+    """Permanently delete an archived session and all its messages.
+
+    Args:
+        session_id: The original session ID to delete from archives
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.delete(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/archives/sessions/{session_id}",
+                headers=get_headers(),
+                timeout=30.0,
+            )
+            if response.status_code == 404:
+                return "Archived session not found."
+            if response.status_code != 200:
+                return f"Error: {response.status_code} - {response.text}"
+            return f"Archived session {session_id} permanently deleted."
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
 if __name__ == "__main__":
     mcp.run()
