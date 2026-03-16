@@ -12,26 +12,15 @@ import type { WsEvent } from '@shared/models';
 // ---------------------------------------------------------------------------
 
 /**
- * Extract human-readable text from a tool_result content value.
- * The SDK may deliver `output` as a plain string **or** as an array of
- * `{ type: "text", text: "..." }` blocks.  This mirrors the logic in
- * `extractToolResultText` (messageConverter.ts) so that real-time display
- * matches the post-refresh display.
+ * Format a tool_result output value for display.
+ * Strings are returned as-is; objects/arrays are pretty-printed with
+ * 2-space indentation so structured data (agentId, usage, etc.) remains
+ * readable in the UI.
  */
-function extractOutputText(output: unknown): string {
+function formatOutputForDisplay(output: unknown): string {
   if (typeof output === 'string') return output;
-  if (Array.isArray(output)) {
-    const parts: string[] = [];
-    for (const item of output) {
-      if (item && typeof item === 'object' && 'text' in item) {
-        const text = (item as { text?: unknown }).text;
-        if (typeof text === 'string' && text.length > 0) parts.push(text);
-      }
-    }
-    if (parts.length > 0) return parts.join('\n');
-  }
   try {
-    return JSON.stringify(output);
+    return JSON.stringify(output, null, 2);
   } catch {
     return String(output);
   }
@@ -501,7 +490,7 @@ function handleToolResult(
           return {
             ...child,
             toolResult: {
-              content: extractOutputText(event.output),
+              content: formatOutputForDisplay(event.output),
               isError: event.isError || false,
             },
           };
@@ -520,7 +509,7 @@ function handleToolResult(
         return {
           ...msg,
           toolResult: {
-            content: extractOutputText(event.output),
+            content: formatOutputForDisplay(event.output),
             isError: event.isError || false,
           },
         };
