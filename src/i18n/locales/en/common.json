@@ -23,7 +23,8 @@
     "shell": "Terminal",
     "files": "Files",
     "git": "Source Control",
-    "tasks": "Tasks"
+    "tasks": "Tasks",
+    "archives": "Archives"
   },
   "status": {
     "loading": "Loading...",

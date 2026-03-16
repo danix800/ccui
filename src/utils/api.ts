@@ -267,6 +267,38 @@ export const api = {
       }),
   },
 
+  // Archive endpoints
+  archives: {
+    list: (params?: {
+      projectPath?: string;
+      limit?: number;
+      offset?: number;
+    }): Promise<Response> => {
+      const searchParams = new URLSearchParams();
+      if (params?.projectPath) searchParams.set('project_path', params.projectPath);
+      if (params?.limit) searchParams.set('limit', String(params.limit));
+      if (params?.offset) searchParams.set('offset', String(params.offset));
+      const qs = searchParams.toString();
+      return authenticatedFetch(`/api/archives/sessions${qs ? `?${qs}` : ''}`);
+    },
+    get: (sessionId: string, params?: { limit?: number; offset?: number }): Promise<Response> => {
+      const searchParams = new URLSearchParams();
+      if (params?.limit) searchParams.set('limit', String(params.limit));
+      if (params?.offset) searchParams.set('offset', String(params.offset));
+      const qs = searchParams.toString();
+      return authenticatedFetch(`/api/archives/sessions/${sessionId}${qs ? `?${qs}` : ''}`);
+    },
+    search: (query: string, projectPath?: string): Promise<Response> => {
+      const searchParams = new URLSearchParams({ q: query });
+      if (projectPath) searchParams.set('project_path', projectPath);
+      return authenticatedFetch(`/api/archives/search?${searchParams.toString()}`);
+    },
+    delete: (sessionId: string): Promise<Response> =>
+      authenticatedFetch(`/api/archives/sessions/${sessionId}`, {
+        method: 'DELETE',
+      }),
+  },
+
   // Generic GET method for any endpoint
   get: (endpoint: string): Promise<Response> => authenticatedFetch(`/api${endpoint}`),
 

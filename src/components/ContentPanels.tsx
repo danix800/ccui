@@ -4,6 +4,7 @@
 
 import React from 'react';
 
+import ArchivesView from '@/components/archives/ArchivesView';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import FileTree from '@/components/FileTree';
 import SplitSessionView from '@/components/SplitSessionView';
@@ -203,6 +204,13 @@ const ContentPanels: React.FC<ContentPanelsProps> = ({
               onRefreshPRDs={handleRefreshPRDs}
             />
           </div>
+        </div>
+      )}
+
+      {/* Archives Tab Content */}
+      {activeTab === 'archives' && (
+        <div className="h-full overflow-hidden">
+          <ArchivesView />
         </div>
       )}
 
