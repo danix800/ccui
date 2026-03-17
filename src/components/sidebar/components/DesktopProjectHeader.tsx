@@ -133,8 +133,11 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
               <div className="text-xs text-muted-foreground">
                 {(() => {
                   const sessionCount = getAllSessions(project).length;
-                  if (isSessionFiltered) return sessionCount;
                   const totalCount = project.sessionMeta?.totalCount;
+                  // When filtering by provider and all sessions are loaded, show filtered count
+                  if (isSessionFiltered && totalCount && sessionCount >= totalCount) {
+                    return sessionCount;
+                  }
                   return totalCount && totalCount > sessionCount ? totalCount : sessionCount;
                 })()}
                 {project.totalCostUsd != null && project.totalCostUsd > 0 && (
