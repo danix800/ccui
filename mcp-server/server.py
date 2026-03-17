@@ -151,6 +151,7 @@ async def create_session(
     project_path: str,
     initial_message: str,
     model: Optional[str] = "claude-sonnet-4-6",
+    provider: Optional[str] = "claude",
     permission_mode: Optional[str] = "auto_safe",
     enable_permission_hook: Optional[bool] = False,
     wait_for_session_id: Optional[bool] = True
@@ -162,6 +163,11 @@ async def create_session(
         project_path: The full path to the project directory
         initial_message: The initial message/task to send to the session
         model: The model to use (default: claude-sonnet-4-6)
+        provider: The AI provider to use (default: claude). Options:
+            - 'claude': Claude Code CLI (default)
+            - 'cursor': Cursor AI
+            - 'codex': OpenAI Codex
+            - 'opencode': OpenCode
         permission_mode: Permission handling mode:
             - 'auto_safe': Auto-allow read-only operations, auto-deny dangerous (default, recommended)
             - 'manual': All permissions require user approval in UI
@@ -182,6 +188,7 @@ async def create_session(
                     "projectPath": project_path,
                     "message": initial_message,
                     "model": model,
+                    "provider": provider,
                     "permissionPolicy": {"mode": permission_mode},
                     "enablePermissionHook": enable_permission_hook
                 },

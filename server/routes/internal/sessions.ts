@@ -11,7 +11,10 @@ import {
   setSessionSummary,
   getSessionPermissionPolicy,
 } from '@server/claude-sdk';
+import { spawnCursor } from '@server/cursor-cli';
 import { sessionMetadataDb } from '@server/database/db';
+import { queryCodex } from '@server/openai-codex';
+import { runOpencode } from '@server/opencode-cli';
 import appSessionService from '@server/services/app-session-service';
 import { isPlainRecord } from '@shared/utils/record';
 
@@ -191,14 +194,30 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
     localhostOnly,
     express.json(),
     async (req: Request, res: Response) => {
-      const { projectPath, message, sessionId, model, permissionPolicy, enablePermissionHook } =
-        req.body;
+      const {
+        projectPath,
+        message,
+        sessionId,
+        model,
+        provider,
+        permissionPolicy,
+        enablePermissionHook,
+      } = req.body;
+
+      const resolvedProvider: string = provider || 'claude';
+      const validProviders = ['claude', 'cursor', 'codex', 'opencode'];
+      if (!validProviders.includes(resolvedProvider)) {
+        return res.status(400).json({
+          error: `Invalid provider: ${resolvedProvider}. Must be one of: ${validProviders.join(', ')}`,
+        });
+      }
 
       console.log('[MCP Internal] Create session request:', {
         projectPath,
         message: message?.substring(0, 50),
         sessionId,
         model,
+        provider: resolvedProvider,
         permissionMode: permissionPolicy?.mode,
         enablePermissionHook,
       });
@@ -352,10 +371,11 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           },
         };
 
-        console.log('[MCP Internal] Calling queryClaudeSDK with options:', {
+        console.log(`[MCP Internal] Calling ${resolvedProvider} provider with options:`, {
           cwd: options.cwd,
           sessionId: options.sessionId,
           model: options.model,
+          provider: resolvedProvider,
           permissionMode: options.permissionPolicy?.mode,
           enablePermissionHook: options.enablePermissionHook,
         });
@@ -367,8 +387,27 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           markedMessage.substring(0, 100) + '...'
         );
 
+        // Select the correct provider query function
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        let queryFn: (msg: string, opts: any, writer: any) => Promise<void>;
+        switch (resolvedProvider) {
+          case 'cursor':
+            queryFn = spawnCursor;
+            break;
+          case 'codex':
+            queryFn = queryCodex;
+            break;
+          case 'opencode':
+            queryFn = runOpencode;
+            break;
+          case 'claude':
+          default:
+            queryFn = queryClaudeSDK;
+            break;
+        }
+
         // Start the query in the background (don't await completion)
-        queryClaudeSDK(markedMessage, options, minimalWriter)
+        queryFn(markedMessage, options, minimalWriter)
           .then(() => {
             console.log('[MCP Internal] Query completed');
             const pending = pendingSessionRequests.get(requestId);
@@ -391,6 +430,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           requestId: requestId,
           sessionId: sessionId || null,
           projectPath: projectPath,
+          provider: resolvedProvider,
           message: 'Session creation started. Use requestId to track or poll get_active_sessions.',
           status: 'starting',
         });

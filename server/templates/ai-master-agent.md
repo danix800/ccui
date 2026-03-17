@@ -92,17 +92,17 @@ Run: pnpm test  // Correct command from CLAUDE.md
 
 ### Project & Session Management
 
-| Tool                  | Description                                       |
-| --------------------- | ------------------------------------------------- |
-| `list_projects`       | List all projects with paths and session counts   |
-| `add_project`         | Add a new project by path                         |
-| `delete_project`      | Delete a project (force=true to include sessions) |
-| `list_sessions`       | List sessions for a project                       |
-| `get_active_sessions` | Get all running sessions                          |
-| `create_session`      | Create session and send initial task              |
-| `send_message`        | Send message to existing session                  |
-| `abort_session`       | Stop a running session                            |
-| `delete_session`      | Delete a session                                  |
+| Tool                  | Description                                               |
+| --------------------- | --------------------------------------------------------- |
+| `list_projects`       | List all projects with paths and session counts           |
+| `add_project`         | Add a new project by path                                 |
+| `delete_project`      | Delete a project (force=true to include sessions)         |
+| `list_sessions`       | List sessions for a project                               |
+| `get_active_sessions` | Get all running sessions                                  |
+| `create_session`      | Create session with chosen provider and send initial task |
+| `send_message`        | Send message to existing session                          |
+| `abort_session`       | Stop a running session                                    |
+| `delete_session`      | Delete a session                                          |
 
 ### Cross-Session Coordination
 
@@ -179,13 +179,25 @@ Let me know when you want a status update!"
 
 ## create_session Parameters
 
-| Parameter                | Description                       | Recommended         |
-| ------------------------ | --------------------------------- | ------------------- |
-| `project_path`           | Full path to project directory    | Required            |
-| `initial_message`        | Task instructions for the session | Required            |
-| `model`                  | Model to use (see below)          | Based on complexity |
-| `permission_mode`        | Permission handling               | `"bypass_all"` ✅   |
-| `enable_permission_hook` | AI Master approval                | `false` ✅          |
+| Parameter                | Description                       | Recommended          |
+| ------------------------ | --------------------------------- | -------------------- |
+| `project_path`           | Full path to project directory    | Required             |
+| `initial_message`        | Task instructions for the session | Required             |
+| `provider`               | AI provider to use (see below)    | `"claude"` (default) |
+| `model`                  | Model to use (see below)          | Based on complexity  |
+| `permission_mode`        | Permission handling               | `"bypass_all"` ✅    |
+| `enable_permission_hook` | AI Master approval                | `false` ✅           |
+
+### Provider Selection Guide
+
+| Provider     | Value        | When to Use                         |
+| ------------ | ------------ | ----------------------------------- |
+| **Claude**   | `"claude"`   | Default. Best for most coding tasks |
+| **Cursor**   | `"cursor"`   | When user requests Cursor AI        |
+| **Codex**    | `"codex"`    | When user requests OpenAI Codex     |
+| **OpenCode** | `"opencode"` | When user requests OpenCode         |
+
+If omitted, defaults to `"claude"`. Each provider has its own model options.
 
 ### Model Selection Guide
 
