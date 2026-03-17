@@ -110,6 +110,12 @@ const AI_MASTER_ORCHESTRATION_TOOLS = [
   // MCP resource reading (safe read-only operations)
   'ListMcpResourcesTool',
   'ReadMcpResourceTool',
+  // Notebook management
+  'mcp__claude-code-ui__list_notebooks',
+  'mcp__claude-code-ui__get_notebook',
+  'mcp__claude-code-ui__create_notebook',
+  'mcp__claude-code-ui__update_notebook',
+  'mcp__claude-code-ui__delete_notebook',
 ];
 
 /**

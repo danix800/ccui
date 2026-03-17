@@ -3,6 +3,7 @@ import express from 'express';
 import createAiMasterRouter from '@server/routes/internal/ai-master';
 import createArchiveRouter from '@server/routes/internal/archive';
 import createMessagesRouter from '@server/routes/internal/messages';
+import createNotebooksRouter from '@server/routes/internal/notebooks';
 import createOrchestrationRouter from '@server/routes/internal/orchestration';
 import createProjectsRouter from '@server/routes/internal/projects';
 import createSessionsRouter from '@server/routes/internal/sessions';
@@ -46,6 +47,7 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
   const aiMasterRouter = createAiMasterRouter(extendedDependencies);
   const orchestrationRouter = createOrchestrationRouter(extendedDependencies);
   const archiveRouter = createArchiveRouter(extendedDependencies);
+  const notebooksRouter = createNotebooksRouter(extendedDependencies);
 
   // Use the routers
   router.use('/', projectsRouter);
@@ -54,6 +56,7 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
   router.use('/', aiMasterRouter);
   router.use('/', orchestrationRouter);
   router.use('/', archiveRouter);
+  router.use('/', notebooksRouter);
 
   return router;
 }

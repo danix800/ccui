@@ -10,19 +10,34 @@ Provides tools for external agents (like AI Master) to interact with Claude Code
 """
 
 import os
+import sys as _sys
 import json
+import time as _time
 import httpx
 from typing import Optional, Union
 from mcp.server.fastmcp import FastMCP
+
+
+def _log(msg: str):
+    ts = _time.strftime("%Y-%m-%d %H:%M:%S")
+    line = f"[{ts}] [MCP] {msg}"
+    print(line, file=_sys.stderr, flush=True)
+
+
+_log(f"server.py loading (pid={os.getpid()})...")
+_log(f"  python: {_sys.executable}")
+_log(f"  cwd:    {os.getcwd()}")
 
 # Initialize FastMCP server
 mcp = FastMCP("claude-code-ui")
 
 # Claude Code UI backend URL (default to localhost:3001)
 CLAUDE_CODE_UI_URL = os.environ.get("CLAUDE_CODE_UI_URL", "http://localhost:3001")
+_log(f"  CLAUDE_CODE_UI_URL: {CLAUDE_CODE_UI_URL}")
 
 # Auth token for API calls (will be set from environment)
 AUTH_TOKEN = os.environ.get("CLAUDE_CODE_UI_TOKEN", "")
+_log(f"  AUTH_TOKEN: {'set (' + str(len(AUTH_TOKEN)) + ' chars)' if AUTH_TOKEN else 'NOT SET'}")
 
 
 def get_headers():
@@ -1545,5 +1560,52 @@ async def delete_archived_session(session_id: str) -> str:
         return f"Error: {str(e)}"
 
 
+# Import sub-modules that register additional tools on the shared mcp instance.
+# Ensure the mcp-server directory is on sys.path so sub-modules resolve when the
+# process is launched from a different working directory (e.g. the project root).
+import sys  # noqa: E402
+import os as _os  # noqa: E402
+_mcp_dir = _os.path.dirname(_os.path.abspath(__file__))
+if _mcp_dir not in sys.path:
+    sys.path.insert(0, _mcp_dir)
+
+_log("Importing notebook module...")
+try:
+    import notebook  # noqa: F401, E402
+    notebook.register(mcp, CLAUDE_CODE_UI_URL, get_headers, _log)
+except Exception as _e:
+    _log(f"FAILED to import/register notebook: {_e}")
+
+# List all registered tools
+try:
+    _tool_names = [t.name for t in mcp._tool_manager.list_tools()]
+    _log(f"Registered {len(_tool_names)} tools: {_tool_names}")
+except Exception as _e:
+    _log(f"Could not list tools: {_e}")
+
+
+def _startup_health_check():
+    """Synchronous health check — hit the backend to confirm connectivity."""
+    import urllib.request
+    import urllib.error
+
+    url = f"{CLAUDE_CODE_UI_URL}/health"
+    _log(f"Health check -> {url}")
+    try:
+        req = urllib.request.Request(url, method="GET")
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            body = resp.read().decode()
+            _log(f"Health check OK: {resp.status} {body[:200]}")
+    except urllib.error.URLError as e:
+        _log(f"Health check FAILED (URLError): {e.reason}")
+    except Exception as e:
+        _log(f"Health check FAILED: {e}")
+
+
+_startup_health_check()
+_log("MCP server ready.")
+
+
 if __name__ == "__main__":
+    _log("Starting MCP server via mcp.run()...")
     mcp.run()
