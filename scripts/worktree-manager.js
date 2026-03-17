@@ -109,6 +109,7 @@ async function create(name, branchName) {
   // Install dependencies
   console.log('\nStep 2/3: Installing dependencies...');
   await runLive('npm', ['install'], worktreePath);
+  await runLive('uv', ['--directory', 'mcp-server', 'sync'], worktreePath);
 
   // Show status
   console.log('\nStep 3/3: Verifying setup...');
