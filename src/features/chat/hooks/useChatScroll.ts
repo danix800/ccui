@@ -49,6 +49,7 @@ interface ChatScrollParams {
   autoScrollToBottom: boolean;
   isUserScrolledUp: boolean;
   isLoadingSessionRef?: RefObject<boolean>;
+  onNavigatingLoadingChange?: (loading: boolean) => void;
 }
 
 interface TextareaEffectsParams {
@@ -79,6 +80,7 @@ export function useChatScroll({
   autoScrollToBottom,
   isUserScrolledUp,
   isLoadingSessionRef,
+  onNavigatingLoadingChange,
 }: ChatScrollParams) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const isLoadingMoreRef = useRef<boolean>(false);
@@ -471,16 +473,21 @@ export function useChatScroll({
 
       // If not found, load older messages until found or exhausted
       if (!element) {
-        const MAX_LOAD_ATTEMPTS = 50;
-        for (let i = 0; i < MAX_LOAD_ATTEMPTS; i++) {
-          const loaded = await loadOlderMessages(container);
-          if (!loaded) break;
+        onNavigatingLoadingChange?.(true);
+        try {
+          const MAX_LOAD_ATTEMPTS = 50;
+          for (let i = 0; i < MAX_LOAD_ATTEMPTS; i++) {
+            const loaded = await loadOlderMessages(container);
+            if (!loaded) break;
 
-          // Wait for React render cycle to complete (useLayoutEffect + paint)
-          await new Promise((r) => setTimeout(r, 50));
+            // Wait for React render cycle to complete (useLayoutEffect + paint)
+            await new Promise((r) => setTimeout(r, 50));
 
-          element = findElement();
-          if (element) break;
+            element = findElement();
+            if (element) break;
+          }
+        } finally {
+          onNavigatingLoadingChange?.(false);
         }
       }
 
@@ -498,7 +505,7 @@ export function useChatScroll({
         isNavigatingRef.current = false;
       }, 300);
     },
-    [loadOlderMessages]
+    [loadOlderMessages, onNavigatingLoadingChange]
   );
 
   return {

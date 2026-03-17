@@ -340,6 +340,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     autoScrollToBottom,
     isUserScrolledUp,
     isLoadingSessionRef,
+    onNavigatingLoadingChange: setIsNavigatingToMessage,
   });
 
   // Session outline hook
@@ -1009,14 +1010,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             entries={outlineEntries}
             detail={outlineDetail}
             onDetailChange={setOutlineDetail}
-            onNavigate={async (id) => {
-              setIsNavigatingToMessage(true);
-              try {
-                await scrollToMessage(id);
-              } finally {
-                setIsNavigatingToMessage(false);
-              }
-            }}
+            onNavigate={(id) => scrollToMessage(id)}
             isLoading={isOutlineLoading}
             loadedCount={sessionMessages.length}
             totalCount={totalMessages}
