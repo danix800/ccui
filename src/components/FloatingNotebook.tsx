@@ -132,7 +132,8 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
   );
 
   const formatDate = (dateStr: string): string => {
-    const d = new Date(dateStr);
+    // SQLite CURRENT_TIMESTAMP is UTC; append 'Z' so Date parses it as UTC
+    const d = new Date(dateStr.endsWith('Z') ? dateStr : dateStr + 'Z');
     const now = new Date();
     const diffMs = now.getTime() - d.getTime();
     const diffMin = Math.floor(diffMs / 60000);
