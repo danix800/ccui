@@ -13,6 +13,9 @@ import {
   isSessionAborted,
 } from '@server/claude-sdk/session-management';
 import { registerActiveAgent, deregisterSession } from '@server/claude-sdk/sidechain-poller';
+import { appSessionDb } from '@server/database/app-sessions';
+import { tokenUsageDb } from '@server/database/token-usage';
+import { resolveModelPricing, calculateCost } from '@shared/pricing';
 import { isPlainRecord } from '@shared/utils/record';
 
 import type { ClaudeOptions, MessageWriter } from '@server/claude-sdk/core';
@@ -20,6 +23,7 @@ import type { ResultMessage } from '@server/claude-sdk/message-handling';
 import type { PersistentQueryWrapper } from '@server/claude-sdk/persistent-queries';
 import type { QueryInstance } from '@server/claude-sdk/session-management';
 import type { UnknownRecord } from '@shared/models/core/common';
+import type { TokenCounts } from '@shared/pricing';
 import type { WebSocket } from 'ws';
 
 // Combined writer type that accepts both WebSocket and MessageWriter
@@ -132,26 +136,122 @@ function sendTransformedMessage(
 }
 
 /**
- * Handles token budget extraction and sending
+ * In-memory map of last-known cumulative token counts per session.
+ * Used to compute deltas for incremental writes to token_usage_daily.
+ * Key: provider sessionId (or appSessionId)
+ */
+const lastKnownTokens = new Map<string, TokenCounts>();
+
+/**
+ * Handles token budget extraction, DB persistence, and sending to frontend.
  */
 function handleTokenBudget(
   ws: { send?: (data: unknown) => void },
   message: unknown,
-  sessionId: string | null
+  sessionId: string | null,
+  options: ClaudeOptions
 ): void {
   if (!isResultMessage(message)) return;
   const tokenBudget = extractTokenBudget(message);
-  if (tokenBudget) {
-    console.log('Token budget from modelUsage:', tokenBudget);
-    ws.send?.({
-      type: 'token.budget',
-      used: tokenBudget.used,
-      limit: tokenBudget.total,
-      remaining: Math.max(0, tokenBudget.total - tokenBudget.used),
-      sessionId: sessionId || undefined,
-      timestamp: Date.now(),
-    });
+  if (!tokenBudget) return;
+
+  console.log('Token budget from modelUsage:', tokenBudget);
+
+  // --- Persist to app_sessions (cumulative snapshot) ---
+  let appSessionId = options.appSessionId;
+
+  // If appSessionId is not in options, try to resolve it from the provider session ID
+  if (!appSessionId && sessionId) {
+    try {
+      const row = appSessionDb.getAppSessionByProviderSession(sessionId);
+      if (row) {
+        appSessionId = row.app_session_id;
+      }
+    } catch {
+      // Ignore lookup errors — token tracking is best-effort
+    }
   }
+
+  if (appSessionId) {
+    try {
+      appSessionDb.updateTokenUsage(appSessionId, {
+        inputTokens: tokenBudget.inputTokens,
+        outputTokens: tokenBudget.outputTokens,
+        cacheReadTokens: tokenBudget.cacheReadTokens,
+        cacheCreationTokens: tokenBudget.cacheCreationTokens,
+        totalTokens: tokenBudget.used,
+        costUsd: tokenBudget.costUsd,
+        model: tokenBudget.model,
+      });
+    } catch (err) {
+      console.error('Failed to persist token usage to app_sessions:', err);
+    }
+  }
+
+  // --- Compute delta and persist to token_usage_daily ---
+  const sessionKey = sessionId || appSessionId;
+  if (sessionKey) {
+    try {
+      const current: TokenCounts = {
+        inputTokens: tokenBudget.inputTokens,
+        outputTokens: tokenBudget.outputTokens,
+        cacheReadTokens: tokenBudget.cacheReadTokens,
+        cacheCreationTokens: tokenBudget.cacheCreationTokens,
+      };
+
+      const last = lastKnownTokens.get(sessionKey);
+      const delta: TokenCounts = last
+        ? {
+            inputTokens: Math.max(0, current.inputTokens - last.inputTokens),
+            outputTokens: Math.max(0, current.outputTokens - last.outputTokens),
+            cacheReadTokens: Math.max(0, current.cacheReadTokens - last.cacheReadTokens),
+            cacheCreationTokens: Math.max(
+              0,
+              current.cacheCreationTokens - last.cacheCreationTokens
+            ),
+          }
+        : current;
+
+      lastKnownTokens.set(sessionKey, current);
+
+      const deltaTotal =
+        delta.inputTokens + delta.outputTokens + delta.cacheReadTokens + delta.cacheCreationTokens;
+
+      if (deltaTotal > 0) {
+        const pricing = resolveModelPricing(tokenBudget.model);
+        const deltaCost = calculateCost(delta, pricing);
+
+        tokenUsageDb.recordDelta({
+          model: tokenBudget.model,
+          projectPath: options.cwd || null,
+          inputTokens: delta.inputTokens,
+          outputTokens: delta.outputTokens,
+          cacheReadTokens: delta.cacheReadTokens,
+          cacheCreationTokens: delta.cacheCreationTokens,
+          totalTokens: deltaTotal,
+          costUsd: deltaCost,
+        });
+      }
+    } catch (err) {
+      console.error('Failed to persist token delta to token_usage_daily:', err);
+    }
+  }
+
+  // --- Send extended event to frontend ---
+  ws.send?.({
+    type: 'token.budget',
+    used: tokenBudget.used,
+    limit: tokenBudget.total,
+    remaining: Math.max(0, tokenBudget.total - tokenBudget.used),
+    inputTokens: tokenBudget.inputTokens,
+    outputTokens: tokenBudget.outputTokens,
+    cacheReadTokens: tokenBudget.cacheReadTokens,
+    cacheCreationTokens: tokenBudget.cacheCreationTokens,
+    model: tokenBudget.model,
+    costUsd: tokenBudget.costUsd,
+    sessionId: sessionId || undefined,
+    timestamp: Date.now(),
+  });
 }
 
 /**
@@ -276,7 +376,12 @@ function processMessage({
   // Handle result messages
   let shouldBreak = false;
   if (msg.type === 'result') {
-    handleTokenBudget(ws as { send?: (data: unknown) => void }, message, currentSessionId || null);
+    handleTokenBudget(
+      ws as { send?: (data: unknown) => void },
+      message,
+      currentSessionId || null,
+      options
+    );
 
     if (isPersistent) {
       // For persistent queries, result means this turn is complete

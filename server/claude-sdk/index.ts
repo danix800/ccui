@@ -103,6 +103,7 @@ export {
   extractTokenBudget,
   type SDKUserMessage,
   type TokenBudget,
+  type TokenBudgetDetail,
   type ModelUsageData,
   type ResultMessage,
 } from '@server/claude-sdk/message-handling';

@@ -346,6 +346,69 @@ const runMigrations = (): void => {
       }
     }
 
+    // Migration: Add token usage columns to app_sessions
+    {
+      const appSessionCols = db.pragma('table_info(app_sessions)') as ColumnInfo[];
+      const appSessionColNames = appSessionCols.map((col) => col.name);
+      if (!appSessionColNames.includes('input_tokens')) {
+        console.log('Running migration: Adding token usage columns to app_sessions');
+        db.exec(`
+          ALTER TABLE app_sessions ADD COLUMN input_tokens INTEGER DEFAULT 0;
+          ALTER TABLE app_sessions ADD COLUMN output_tokens INTEGER DEFAULT 0;
+          ALTER TABLE app_sessions ADD COLUMN cache_read_tokens INTEGER DEFAULT 0;
+          ALTER TABLE app_sessions ADD COLUMN cache_creation_tokens INTEGER DEFAULT 0;
+          ALTER TABLE app_sessions ADD COLUMN total_tokens INTEGER DEFAULT 0;
+          ALTER TABLE app_sessions ADD COLUMN cost_usd REAL DEFAULT 0;
+          ALTER TABLE app_sessions ADD COLUMN model TEXT;
+        `);
+      }
+    }
+
+    // Migration: Add token usage columns to archived_sessions
+    {
+      const archivedCols = db.pragma('table_info(archived_sessions)') as ColumnInfo[];
+      const archivedColNames = archivedCols.map((col) => col.name);
+      if (!archivedColNames.includes('input_tokens')) {
+        console.log('Running migration: Adding token usage columns to archived_sessions');
+        db.exec(`
+          ALTER TABLE archived_sessions ADD COLUMN input_tokens INTEGER DEFAULT 0;
+          ALTER TABLE archived_sessions ADD COLUMN output_tokens INTEGER DEFAULT 0;
+          ALTER TABLE archived_sessions ADD COLUMN cache_read_tokens INTEGER DEFAULT 0;
+          ALTER TABLE archived_sessions ADD COLUMN cache_creation_tokens INTEGER DEFAULT 0;
+          ALTER TABLE archived_sessions ADD COLUMN total_tokens INTEGER DEFAULT 0;
+          ALTER TABLE archived_sessions ADD COLUMN cost_usd REAL DEFAULT 0;
+        `);
+      }
+    }
+
+    // Migration: Create token_usage_daily table (permanent, never deleted)
+    {
+      const tokenUsageTables = db
+        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='token_usage_daily'")
+        .all() as TableInfo[];
+      if (tokenUsageTables.length === 0) {
+        console.log('Running migration: Creating token_usage_daily table');
+        db.exec(`
+          CREATE TABLE IF NOT EXISTS token_usage_daily (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            date TEXT NOT NULL,
+            model TEXT NOT NULL,
+            project_path TEXT,
+            input_tokens INTEGER DEFAULT 0,
+            output_tokens INTEGER DEFAULT 0,
+            cache_read_tokens INTEGER DEFAULT 0,
+            cache_creation_tokens INTEGER DEFAULT 0,
+            total_tokens INTEGER DEFAULT 0,
+            cost_usd REAL DEFAULT 0,
+            request_count INTEGER DEFAULT 0,
+            UNIQUE(date, model, project_path)
+          );
+          CREATE INDEX IF NOT EXISTS idx_token_usage_daily_date ON token_usage_daily(date);
+          CREATE INDEX IF NOT EXISTS idx_token_usage_daily_project ON token_usage_daily(project_path);
+        `);
+      }
+    }
+
     console.log('Database migrations completed successfully');
   } catch (error) {
     const err = error as Error;

@@ -134,6 +134,14 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
                   const totalCount = project.sessionMeta?.totalCount;
                   return totalCount && totalCount > sessionCount ? totalCount : sessionCount;
                 })()}
+                {project.totalCostUsd != null && project.totalCostUsd > 0 && (
+                  <span className="ml-1 text-emerald-600 dark:text-emerald-400 font-medium">
+                    • $
+                    {project.totalCostUsd < 0.01
+                      ? project.totalCostUsd.toFixed(4)
+                      : project.totalCostUsd.toFixed(2)}
+                  </span>
+                )}
                 {project.path !== project.displayName && (
                   <span className="ml-1 opacity-60" title={project.path}>
                     • {project.path.length > 25 ? '...' + project.path.slice(-22) : project.path}

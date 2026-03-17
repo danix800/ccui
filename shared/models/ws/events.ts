@@ -153,6 +153,12 @@ export const WsTokenBudgetEventSchema = WsBaseEventSchema.extend({
   used: z.number(),
   limit: z.number(),
   remaining: z.number(),
+  inputTokens: z.number().optional(),
+  outputTokens: z.number().optional(),
+  cacheReadTokens: z.number().optional(),
+  cacheCreationTokens: z.number().optional(),
+  model: z.string().optional(),
+  costUsd: z.number().optional(),
 });
 
 // ============================================================================

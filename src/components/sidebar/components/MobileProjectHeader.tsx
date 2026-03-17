@@ -164,6 +164,14 @@ const MobileProjectHeader: React.FC<MobileProjectHeaderProps> = ({
                       ).toString();
                       return `${count} session${count === '1' ? '' : 's'}`;
                     })()}
+                    {project.totalCostUsd != null && project.totalCostUsd > 0 && (
+                      <span className="ml-1 text-emerald-600 dark:text-emerald-400 font-medium">
+                        • $
+                        {project.totalCostUsd < 0.01
+                          ? project.totalCostUsd.toFixed(4)
+                          : project.totalCostUsd.toFixed(2)}
+                      </span>
+                    )}
                   </p>
                 </>
               )}

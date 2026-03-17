@@ -97,6 +97,8 @@ export const SessionListItemSchema = z
     messageCount: z.number(),
     projectPath: z.string(),
     projectName: z.string(),
+    totalTokens: z.number().optional(),
+    costUsd: z.number().optional(),
   })
   .strict();
 

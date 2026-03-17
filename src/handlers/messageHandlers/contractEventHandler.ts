@@ -764,6 +764,12 @@ function handleTokenBudget(
     used: event.used,
     limit: event.limit,
     remaining: event.remaining,
+    inputTokens: event.inputTokens,
+    outputTokens: event.outputTokens,
+    cacheReadTokens: event.cacheReadTokens,
+    cacheCreationTokens: event.cacheCreationTokens,
+    model: event.model,
+    costUsd: event.costUsd,
   };
 
   setTokenBudget(budget);

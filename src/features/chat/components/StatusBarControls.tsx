@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import ThinkingModeSelector from '@/components/ThinkingModeSelector';
 import TokenUsagePie from '@/components/TokenUsagePie';
+
+import type { TokenBudget } from '@/features/chat/types';
 
 interface StatusBarControlsProps {
   variant?: string; // 'dark' for active status bar, 'light' for idle bar
@@ -14,7 +16,20 @@ interface StatusBarControlsProps {
   showCommandMenu?: boolean;
   slashCommands?: unknown[];
   thinkingMode?: string;
-  tokenBudget?: { used?: number; total?: number } | null;
+  tokenBudget?: TokenBudget;
+}
+
+/** Format a token count for display: 1200 → "1.2K", 1200000 → "1.2M" */
+function formatTokenCount(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  return String(n);
+}
+
+/** Format cost: $0.0423 → "$0.04", $1.234 → "$1.23" */
+function formatCost(usd: number): string {
+  if (usd < 0.01) return `$${usd.toFixed(4)}`;
+  return `$${usd.toFixed(2)}`;
 }
 
 /**
@@ -34,6 +49,12 @@ const StatusBarControls: React.FC<StatusBarControlsProps> = ({
   variant = 'dark', // 'dark' for active status bar, 'light' for idle bar
 }) => {
   const { t } = useTranslation('chat');
+  const [showBreakdown, setShowBreakdown] = useState(false);
+  const popoverRef = useRef<HTMLDivElement>(null);
+
+  const toggleBreakdown = useCallback(() => {
+    setShowBreakdown((prev) => !prev);
+  }, []);
 
   const modeButtonClass =
     variant === 'dark'
@@ -76,6 +97,8 @@ const StatusBarControls: React.FC<StatusBarControlsProps> = ({
 
   const badgeClass = variant === 'dark' ? 'bg-blue-600' : 'bg-blue-600';
 
+  const hasCostInfo = tokenBudget?.costUsd != null && tokenBudget.costUsd > 0;
+
   return (
     <>
       {/* Permission Mode Button */}
@@ -105,12 +128,83 @@ const StatusBarControls: React.FC<StatusBarControlsProps> = ({
         />
       )}
 
-      {/* Token usage pie chart */}
+      {/* Token usage pie chart + cost */}
       {tokenBudget && (
-        <TokenUsagePie
-          used={tokenBudget.used || 0}
-          total={tokenBudget.total || parseInt(import.meta.env.VITE_CONTEXT_WINDOW) || 160000}
-        />
+        <div className="relative" ref={popoverRef}>
+          <button
+            type="button"
+            onClick={toggleBreakdown}
+            className="flex items-center gap-1.5 hover:opacity-80 transition-opacity cursor-pointer"
+            title="Click for token breakdown"
+          >
+            <TokenUsagePie
+              used={tokenBudget.used || 0}
+              total={tokenBudget.total || parseInt(import.meta.env.VITE_CONTEXT_WINDOW) || 160000}
+            />
+            {hasCostInfo && (
+              <span className="text-xs text-gray-400 dark:text-gray-500 tabular-nums">
+                {formatCost(tokenBudget.costUsd!)}
+              </span>
+            )}
+          </button>
+
+          {/* Token Breakdown Popover */}
+          {showBreakdown && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setShowBreakdown(false)} />
+              <div className="absolute bottom-full right-0 mb-2 z-50 w-56 bg-gray-900 dark:bg-gray-800 border border-gray-700 rounded-lg shadow-xl p-3 text-xs">
+                <div className="text-gray-300 font-medium mb-2">Token Breakdown</div>
+                <div className="space-y-1.5">
+                  {tokenBudget.inputTokens != null && (
+                    <div className="flex justify-between text-gray-400">
+                      <span>Input</span>
+                      <span className="tabular-nums">
+                        {formatTokenCount(tokenBudget.inputTokens)}
+                      </span>
+                    </div>
+                  )}
+                  {tokenBudget.outputTokens != null && (
+                    <div className="flex justify-between text-gray-400">
+                      <span>Output</span>
+                      <span className="tabular-nums">
+                        {formatTokenCount(tokenBudget.outputTokens)}
+                      </span>
+                    </div>
+                  )}
+                  {tokenBudget.cacheReadTokens != null && tokenBudget.cacheReadTokens > 0 && (
+                    <div className="flex justify-between text-gray-400">
+                      <span>Cache Read</span>
+                      <span className="tabular-nums">
+                        {formatTokenCount(tokenBudget.cacheReadTokens)}
+                      </span>
+                    </div>
+                  )}
+                  {tokenBudget.cacheCreationTokens != null &&
+                    tokenBudget.cacheCreationTokens > 0 && (
+                      <div className="flex justify-between text-gray-400">
+                        <span>Cache Write</span>
+                        <span className="tabular-nums">
+                          {formatTokenCount(tokenBudget.cacheCreationTokens)}
+                        </span>
+                      </div>
+                    )}
+                </div>
+                {tokenBudget.model && (
+                  <div className="mt-2 pt-2 border-t border-gray-700 flex justify-between text-gray-500">
+                    <span>Model</span>
+                    <span className="truncate ml-2">{tokenBudget.model}</span>
+                  </div>
+                )}
+                {hasCostInfo && (
+                  <div className="mt-1.5 pt-1.5 border-t border-gray-700 flex justify-between text-gray-300 font-medium">
+                    <span>Est. Cost</span>
+                    <span className="tabular-nums">{formatCost(tokenBudget.costUsd!)}</span>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
       )}
 
       {/* Slash commands button */}

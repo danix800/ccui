@@ -7,6 +7,7 @@ import createNotebooksRouter from '@server/routes/internal/notebooks';
 import createOrchestrationRouter from '@server/routes/internal/orchestration';
 import createProjectsRouter from '@server/routes/internal/projects';
 import createSessionsRouter from '@server/routes/internal/sessions';
+import createTokenUsageRouter from '@server/routes/internal/token-usage';
 
 import type { Request, Response, NextFunction, Router } from 'express';
 
@@ -48,6 +49,7 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
   const orchestrationRouter = createOrchestrationRouter(extendedDependencies);
   const archiveRouter = createArchiveRouter(extendedDependencies);
   const notebooksRouter = createNotebooksRouter(extendedDependencies);
+  const tokenUsageRouter = createTokenUsageRouter(extendedDependencies);
 
   // Use the routers
   router.use('/', projectsRouter);
@@ -57,6 +59,7 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
   router.use('/', orchestrationRouter);
   router.use('/', archiveRouter);
   router.use('/', notebooksRouter);
+  router.use('/', tokenUsageRouter);
 
   return router;
 }

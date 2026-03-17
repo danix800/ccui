@@ -23,6 +23,12 @@ export interface TokenBudget {
   used: number;
   limit: number;
   remaining: number;
+  inputTokens?: number;
+  outputTokens?: number;
+  cacheReadTokens?: number;
+  cacheCreationTokens?: number;
+  model?: string;
+  costUsd?: number;
 }
 
 /**

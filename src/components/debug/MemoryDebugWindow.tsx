@@ -1,6 +1,7 @@
 import { Minus, X, Bug } from 'lucide-react';
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 
+import CostsTab from '@/components/debug/CostsTab';
 import GCTab from '@/components/debug/GCTab';
 import ListenersTab from '@/components/debug/ListenersTab';
 import MemoryTab from '@/components/debug/MemoryTab';
@@ -15,7 +16,7 @@ import {
 } from '@/hooks/useMemoryDebug';
 import { bringToFront } from '@/utils/windowZIndex';
 
-type TabId = 'memory' | 'gc' | 'listeners' | 'stress';
+type TabId = 'memory' | 'gc' | 'listeners' | 'stress' | 'costs';
 
 interface MemoryDebugWindowProps {
   onClose: () => void;
@@ -26,6 +27,7 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'gc', label: 'GC' },
   { id: 'listeners', label: 'Listeners' },
   { id: 'stress', label: 'Stress' },
+  { id: 'costs', label: 'Costs' },
 ];
 
 const STORAGE_KEY = 'memory-debug-window-state';
@@ -332,6 +334,7 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
               onClear={stress.clearResults}
             />
           )}
+          {tab === 'costs' && <CostsTab />}
         </div>
       )}
 

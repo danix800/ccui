@@ -70,5 +70,7 @@ export function toSessionListItem(input: {
     messageCount,
     projectPath: appSession.project_path,
     projectName,
+    totalTokens: appSession.total_tokens || undefined,
+    costUsd: appSession.cost_usd || undefined,
   };
 }

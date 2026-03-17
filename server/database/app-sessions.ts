@@ -10,6 +10,13 @@ export interface DbAppSessionRow {
   summary?: string | null;
   status?: string | null;
   message_count: number;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_tokens: number;
+  cache_creation_tokens: number;
+  total_tokens: number;
+  cost_usd: number;
+  model?: string | null;
   last_activity: string;
   created_at: string;
   updated_at: string;
@@ -134,6 +141,157 @@ const appSessionDb = {
     return db
       .prepare('SELECT * FROM app_sessions WHERE project_path = ?')
       .all(projectPath) as DbAppSessionRow[];
+  },
+
+  /**
+   * Update token usage for a session (cumulative snapshot — overwrites).
+   */
+  updateTokenUsage: (
+    appSessionId: string,
+    usage: {
+      inputTokens: number;
+      outputTokens: number;
+      cacheReadTokens: number;
+      cacheCreationTokens: number;
+      totalTokens: number;
+      costUsd: number;
+      model?: string;
+    }
+  ): boolean => {
+    const stmt = db.prepare(`
+      UPDATE app_sessions
+      SET
+        input_tokens = ?,
+        output_tokens = ?,
+        cache_read_tokens = ?,
+        cache_creation_tokens = ?,
+        total_tokens = ?,
+        cost_usd = ?,
+        model = COALESCE(?, model),
+        updated_at = CURRENT_TIMESTAMP
+      WHERE app_session_id = ?
+    `);
+
+    const result = stmt.run(
+      usage.inputTokens,
+      usage.outputTokens,
+      usage.cacheReadTokens,
+      usage.cacheCreationTokens,
+      usage.totalTokens,
+      usage.costUsd,
+      usage.model ?? null,
+      appSessionId
+    ) as RunResult;
+
+    return result.changes > 0;
+  },
+
+  /**
+   * Get aggregated token usage summary, optionally filtered by project.
+   */
+  getTokenUsageSummary: (
+    projectPath?: string
+  ): {
+    totalInputTokens: number;
+    totalOutputTokens: number;
+    totalCacheReadTokens: number;
+    totalCacheCreationTokens: number;
+    totalTokens: number;
+    totalCostUsd: number;
+    sessionCount: number;
+  } => {
+    const whereClause = projectPath ? 'WHERE project_path = ?' : '';
+    const params = projectPath ? [projectPath] : [];
+
+    const row = db
+      .prepare(
+        `
+      SELECT
+        COALESCE(SUM(input_tokens), 0) AS totalInputTokens,
+        COALESCE(SUM(output_tokens), 0) AS totalOutputTokens,
+        COALESCE(SUM(cache_read_tokens), 0) AS totalCacheReadTokens,
+        COALESCE(SUM(cache_creation_tokens), 0) AS totalCacheCreationTokens,
+        COALESCE(SUM(total_tokens), 0) AS totalTokens,
+        COALESCE(SUM(cost_usd), 0) AS totalCostUsd,
+        COUNT(*) AS sessionCount
+      FROM app_sessions ${whereClause}
+    `
+      )
+      .get(...params) as {
+      totalInputTokens: number;
+      totalOutputTokens: number;
+      totalCacheReadTokens: number;
+      totalCacheCreationTokens: number;
+      totalTokens: number;
+      totalCostUsd: number;
+      sessionCount: number;
+    };
+
+    return row;
+  },
+
+  /**
+   * Get token usage grouped by model, optionally filtered by project.
+   */
+  getTokenUsageByModel: (
+    projectPath?: string
+  ): { model: string | null; tokens: number; costUsd: number; sessions: number }[] => {
+    const whereClause = projectPath ? 'WHERE project_path = ?' : '';
+    const params = projectPath ? [projectPath] : [];
+
+    return db
+      .prepare(
+        `
+      SELECT
+        model,
+        COALESCE(SUM(total_tokens), 0) AS tokens,
+        COALESCE(SUM(cost_usd), 0) AS costUsd,
+        COUNT(*) AS sessions
+      FROM app_sessions ${whereClause}
+      GROUP BY model ORDER BY costUsd DESC
+    `
+      )
+      .all(...params) as {
+      model: string | null;
+      tokens: number;
+      costUsd: number;
+      sessions: number;
+    }[];
+  },
+
+  /**
+   * Get token usage grouped by project (for cross-project summary).
+   */
+  getTokenUsageByProject: (): {
+    projectPath: string;
+    projectName: string;
+    totalTokens: number;
+    totalCostUsd: number;
+    sessionCount: number;
+  }[] => {
+    const rows = db
+      .prepare(
+        `
+      SELECT
+        project_path AS projectPath,
+        COALESCE(SUM(total_tokens), 0) AS totalTokens,
+        COALESCE(SUM(cost_usd), 0) AS totalCostUsd,
+        COUNT(*) AS sessionCount
+      FROM app_sessions
+      GROUP BY project_path ORDER BY totalCostUsd DESC
+    `
+      )
+      .all() as {
+      projectPath: string;
+      totalTokens: number;
+      totalCostUsd: number;
+      sessionCount: number;
+    }[];
+
+    return rows.map((row) => ({
+      ...row,
+      projectName: row.projectPath.split('/').pop() || row.projectPath,
+    }));
   },
 
   deleteAppSession: (appSessionId: string): boolean => {

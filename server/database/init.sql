@@ -125,6 +125,13 @@ CREATE TABLE IF NOT EXISTS app_sessions (
     summary TEXT,
     status TEXT,
     message_count INTEGER DEFAULT 0,
+    input_tokens INTEGER DEFAULT 0,
+    output_tokens INTEGER DEFAULT 0,
+    cache_read_tokens INTEGER DEFAULT 0,
+    cache_creation_tokens INTEGER DEFAULT 0,
+    total_tokens INTEGER DEFAULT 0,
+    cost_usd REAL DEFAULT 0,
+    model TEXT,
     last_activity DATETIME DEFAULT CURRENT_TIMESTAMP,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -206,6 +213,12 @@ CREATE TABLE IF NOT EXISTS archived_sessions (
     summary TEXT,
     model TEXT,
     message_count INTEGER DEFAULT 0,
+    input_tokens INTEGER DEFAULT 0,
+    output_tokens INTEGER DEFAULT 0,
+    cache_read_tokens INTEGER DEFAULT 0,
+    cache_creation_tokens INTEGER DEFAULT 0,
+    total_tokens INTEGER DEFAULT 0,
+    cost_usd REAL DEFAULT 0,
     created_at DATETIME,
     last_activity DATETIME,
     archived_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -261,3 +274,22 @@ CREATE TABLE IF NOT EXISTS notebooks (
 
 CREATE INDEX IF NOT EXISTS idx_notebooks_user_id ON notebooks(user_id);
 CREATE INDEX IF NOT EXISTS idx_notebooks_updated_at ON notebooks(updated_at);
+
+-- Permanent token usage statistics (never deleted by session/project removal)
+CREATE TABLE IF NOT EXISTS token_usage_daily (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,                    -- YYYY-MM-DD
+    model TEXT NOT NULL,                   -- e.g. 'claude-sonnet-4-6'
+    project_path TEXT,                     -- nullable, for project-level drill-down
+    input_tokens INTEGER DEFAULT 0,
+    output_tokens INTEGER DEFAULT 0,
+    cache_read_tokens INTEGER DEFAULT 0,
+    cache_creation_tokens INTEGER DEFAULT 0,
+    total_tokens INTEGER DEFAULT 0,
+    cost_usd REAL DEFAULT 0,
+    request_count INTEGER DEFAULT 0,
+    UNIQUE(date, model, project_path)
+);
+
+CREATE INDEX IF NOT EXISTS idx_token_usage_daily_date ON token_usage_daily(date);
+CREATE INDEX IF NOT EXISTS idx_token_usage_daily_project ON token_usage_daily(project_path);

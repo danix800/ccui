@@ -2,7 +2,10 @@
  * Message handling and transformation utilities
  */
 
+import { resolveModelPricing, calculateCost } from '@shared/pricing';
+
 import type { ImageContentBlock } from '@server/claude-sdk/stream-handler';
+import type { TokenCounts } from '@shared/pricing';
 
 // Type definitions
 export interface SDKUserMessage {
@@ -18,6 +21,15 @@ export interface SDKUserMessage {
 export interface TokenBudget {
   used: number;
   total: number;
+}
+
+export interface TokenBudgetDetail extends TokenBudget {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheCreationTokens: number;
+  model: string;
+  costUsd: number;
 }
 
 export interface ModelUsageData {
@@ -82,7 +94,7 @@ function transformMessage(sdkMessage: unknown): unknown {
 /**
  * Extracts token usage from SDK result messages
  */
-function extractTokenBudget(resultMessage: ResultMessage): TokenBudget | null {
+function extractTokenBudget(resultMessage: ResultMessage): TokenBudgetDetail | null {
   if (resultMessage.type !== 'result' || !resultMessage.modelUsage) {
     return null;
   }
@@ -111,13 +123,29 @@ function extractTokenBudget(resultMessage: ResultMessage): TokenBudget | null {
   // This is the user's budget limit, not the model's context window
   const contextWindow = parseInt(process.env.CONTEXT_WINDOW || '160000') || 160000;
 
+  // Calculate cost
+  const tokenCounts: TokenCounts = {
+    inputTokens,
+    outputTokens,
+    cacheReadTokens,
+    cacheCreationTokens,
+  };
+  const pricing = resolveModelPricing(modelKey);
+  const costUsd = calculateCost(tokenCounts, pricing);
+
   console.log(
-    `Token calculation: input=${inputTokens}, output=${outputTokens}, cache=${cacheReadTokens + cacheCreationTokens}, total=${totalUsed}/${contextWindow}`
+    `Token calculation: input=${inputTokens}, output=${outputTokens}, cache=${cacheReadTokens + cacheCreationTokens}, total=${totalUsed}/${contextWindow}, cost=$${costUsd.toFixed(4)}`
   );
 
   return {
     used: totalUsed,
     total: contextWindow,
+    inputTokens,
+    outputTokens,
+    cacheReadTokens,
+    cacheCreationTokens,
+    model: modelKey,
+    costUsd,
   };
 }
 

@@ -109,6 +109,7 @@ export const ProjectListItemSchema = z
     sessions: z.array(SessionListItemSchema),
     sessionMeta: ProjectSessionMetaSchema.optional(),
     sessionCount: z.number().optional(),
+    totalCostUsd: z.number().optional(),
     taskmaster: ProjectTaskMasterInfoSchema.optional(),
     isVirtual: z.boolean().optional(),
   })

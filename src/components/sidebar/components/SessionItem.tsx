@@ -296,6 +296,17 @@ const SessionItem: React.FC<SessionItemProps> = ({
                     {messageCount}
                   </Badge>
                 )}
+                {session.costUsd != null && session.costUsd > 0 && (
+                  <Badge
+                    variant="outline"
+                    className="text-xs px-1 py-0 text-emerald-600 dark:text-emerald-400 border-emerald-300 dark:border-emerald-700"
+                  >
+                    $
+                    {session.costUsd < 0.01
+                      ? session.costUsd.toFixed(4)
+                      : session.costUsd.toFixed(2)}
+                  </Badge>
+                )}
               </div>
             </div>
             {!isCursorSession && (
@@ -349,6 +360,20 @@ const SessionItem: React.FC<SessionItemProps> = ({
                 {messageCount > 0 && (
                   <Badge variant="secondary" className="text-xs px-1 py-0 ml-auto">
                     {messageCount}
+                  </Badge>
+                )}
+                {session.costUsd != null && session.costUsd > 0 && (
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      'text-xs px-1 py-0 text-emerald-600 dark:text-emerald-400 border-emerald-300 dark:border-emerald-700',
+                      messageCount <= 0 && 'ml-auto'
+                    )}
+                  >
+                    $
+                    {session.costUsd < 0.01
+                      ? session.costUsd.toFixed(4)
+                      : session.costUsd.toFixed(2)}
                   </Badge>
                 )}
               </div>

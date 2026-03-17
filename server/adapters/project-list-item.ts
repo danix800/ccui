@@ -41,6 +41,9 @@ export function toProjectListItem(input: {
 
   const lastAccessed = sessions[0]?.lastActivity ?? undefined;
 
+  // Sum cost from all app sessions for this project
+  const totalCostUsd = (appSessions ?? []).reduce((sum, s) => sum + (s.cost_usd || 0), 0);
+
   return {
     id: discoveredProject.name,
     name: discoveredProject.name,
@@ -57,6 +60,7 @@ export function toProjectListItem(input: {
         }
       : undefined,
     sessionCount,
+    totalCostUsd: totalCostUsd > 0 ? totalCostUsd : undefined,
     taskmaster: discoveredProject.taskmaster,
   };
 }

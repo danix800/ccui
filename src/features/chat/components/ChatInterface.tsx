@@ -195,11 +195,21 @@ function toMessageComponentMessageFromUnknown(value: unknown): MessageComponentM
   };
 }
 
-function getTokenUsage(value: unknown): { used: number; total: number } | null {
+function getTokenUsage(value: unknown): TokenBudget {
   if (!isRecord(value)) return null;
 
   if (typeof value.used !== 'number' || typeof value.total !== 'number') return null;
-  return { used: value.used, total: value.total };
+  return {
+    used: value.used,
+    total: value.total,
+    inputTokens: typeof value.inputTokens === 'number' ? value.inputTokens : undefined,
+    outputTokens: typeof value.outputTokens === 'number' ? value.outputTokens : undefined,
+    cacheReadTokens: typeof value.cacheReadTokens === 'number' ? value.cacheReadTokens : undefined,
+    cacheCreationTokens:
+      typeof value.cacheCreationTokens === 'number' ? value.cacheCreationTokens : undefined,
+    model: typeof value.model === 'string' ? value.model : undefined,
+    costUsd: typeof value.costUsd === 'number' ? value.costUsd : undefined,
+  } as TokenBudget;
 }
 
 // ChatInterface: Main chat component with SessionListItem Protection System integration

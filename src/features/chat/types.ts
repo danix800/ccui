@@ -22,7 +22,11 @@ export type TokenBudget =
       total?: number;
       inputTokens?: number;
       outputTokens?: number;
+      cacheReadTokens?: number;
+      cacheCreationTokens?: number;
       totalTokens?: number;
+      model?: string;
+      costUsd?: number;
     } & UnknownRecord)
   | null;
 
