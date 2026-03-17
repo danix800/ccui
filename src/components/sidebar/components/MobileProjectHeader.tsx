@@ -160,14 +160,12 @@ const MobileProjectHeader: React.FC<MobileProjectHeaderProps> = ({
                   <p className="text-xs text-muted-foreground">
                     {(() => {
                       const sessionCount = getAllSessions(project).length;
+                      if (isSessionFiltered) {
+                        return `${sessionCount} session${sessionCount === 1 ? '' : 's'}`;
+                      }
                       const totalCount = project.sessionMeta?.totalCount;
-                      // When filtering by provider and all sessions are loaded, show filtered count
                       const count =
-                        isSessionFiltered && totalCount && sessionCount >= totalCount
-                          ? sessionCount
-                          : totalCount && totalCount > sessionCount
-                            ? totalCount
-                            : sessionCount;
+                        totalCount && totalCount > sessionCount ? totalCount : sessionCount;
                       return `${count} session${count === 1 ? '' : 's'}`;
                     })()}
                     {project.totalCostUsd != null && project.totalCostUsd > 0 && (
