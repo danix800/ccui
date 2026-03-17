@@ -11,6 +11,7 @@ interface SessionOutlinePanelProps {
   isLoading?: boolean;
   loadedCount?: number;
   totalCount?: number;
+  sessionId?: string | null;
 }
 
 const DETAIL_OPTIONS: { value: OutlineDetail; label: string }[] = [
@@ -29,12 +30,23 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   isLoading,
   loadedCount,
   totalCount,
+  sessionId,
 }) => {
   const listRef = useRef<HTMLDivElement>(null);
   const prevEntriesLengthRef = useRef(0);
+  const prevSessionIdRef = useRef<string | null | undefined>(sessionId);
 
-  // Auto-scroll to bottom when entries first load (initial load only).
-  // We detect "initial load" as going from 0 entries to >0 entries.
+  // Reset tracking when session changes so the next entries load triggers scroll-to-bottom.
+  // Without this, switching sessions replaces entries directly (old → new, never through []),
+  // so the "wasEmpty" check would fail and the panel wouldn't scroll to bottom.
+  useEffect(() => {
+    if (sessionId !== prevSessionIdRef.current) {
+      prevSessionIdRef.current = sessionId;
+      prevEntriesLengthRef.current = 0;
+    }
+  }, [sessionId]);
+
+  // Auto-scroll to bottom when entries first load for a session.
   useEffect(() => {
     const wasEmpty = prevEntriesLengthRef.current === 0;
     prevEntriesLengthRef.current = entries.length;

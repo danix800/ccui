@@ -1020,6 +1020,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             isLoading={isOutlineLoading}
             loadedCount={sessionMessages.length}
             totalCount={totalMessages}
+            sessionId={currentSessionId}
           />
 
           {/* Loading overlay shown while navigating to an outline entry */}
