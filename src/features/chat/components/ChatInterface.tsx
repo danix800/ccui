@@ -319,6 +319,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   // Scroll management hook (consolidated from useScrollManagement + useScrollEffects)
   const [isUserScrolledUp, setIsUserScrolledUp] = useState<boolean>(false);
+  const [isNavigatingToMessage, setIsNavigatingToMessage] = useState<boolean>(false);
   const {
     scrollContainerRef,
     scrollToBottom,
@@ -1008,11 +1009,28 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             entries={outlineEntries}
             detail={outlineDetail}
             onDetailChange={setOutlineDetail}
-            onNavigate={(id) => scrollToMessage(id)}
+            onNavigate={async (id) => {
+              setIsNavigatingToMessage(true);
+              try {
+                await scrollToMessage(id);
+              } finally {
+                setIsNavigatingToMessage(false);
+              }
+            }}
             isLoading={isOutlineLoading}
             loadedCount={sessionMessages.length}
             totalCount={totalMessages}
           />
+
+          {/* Loading overlay shown while navigating to an outline entry */}
+          {isNavigatingToMessage && (
+            <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/50 dark:bg-gray-900/50 backdrop-blur-[1px]">
+              <div className="flex items-center gap-2 rounded-lg bg-white dark:bg-gray-800 px-4 py-2.5 shadow-lg border border-gray-200 dark:border-gray-700">
+                <div className="animate-spin rounded-full h-4 w-4 border-2 border-gray-300 dark:border-gray-600 border-t-blue-500 dark:border-t-blue-400" />
+                <span className="text-sm text-gray-600 dark:text-gray-300">Navigating...</span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Floating Action Button - Speed Dial */}
