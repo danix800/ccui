@@ -410,38 +410,37 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
             }`}
           >
             {(() => {
-              // For long content, wrap in collapsible details
-              if (content.length > 300) {
-                return (
-                  <details open={autoExpandTools}>
-                    <summary
-                      className={`cursor-pointer hover:opacity-80 mb-2 flex items-center gap-2 ${
-                        isError
-                          ? 'text-red-700 dark:text-red-300'
-                          : 'text-green-700 dark:text-green-300'
-                      }`}
+              if (!content) return null;
+              // Always wrap tool result content in a collapsible details element
+              // for consistent display regardless of content length
+              const isLong = content.length > 300;
+              return (
+                <details open={autoExpandTools || !isLong}>
+                  <summary
+                    className={`cursor-pointer hover:opacity-80 mb-2 flex items-center gap-2 ${
+                      isError
+                        ? 'text-red-700 dark:text-red-300'
+                        : 'text-green-700 dark:text-green-300'
+                    }`}
+                  >
+                    <svg
+                      className="w-4 h-4 transition-transform details-chevron"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
                     >
-                      <svg
-                        className="w-4 h-4 transition-transform details-chevron"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M19 9l-7 7-7-7"
-                        />
-                      </svg>
-                      View full output ({content.length} chars)
-                    </summary>
-                    <pre className="whitespace-pre-wrap break-words font-mono">{content}</pre>
-                  </details>
-                );
-              }
-              // Short content, display directly
-              return <pre className="whitespace-pre-wrap break-words font-mono">{content}</pre>;
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M19 9l-7 7-7-7"
+                      />
+                    </svg>
+                    View full output ({content.length} chars)
+                  </summary>
+                  <pre className="whitespace-pre-wrap break-words font-mono">{content}</pre>
+                </details>
+              );
             })()}
 
             {/* Permission suggestion - inside the error card */}
