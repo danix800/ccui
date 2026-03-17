@@ -29,6 +29,7 @@ import UserMessage from '@/features/chat/components/UserMessage';
 import { useMessageContentRenderer } from '@/features/chat/hooks/useMessageContentRenderer.jsx';
 import { useMessagePermissions } from '@/hooks/usePermissions';
 import { useToolAutoExpansion } from '@/hooks/useToolAutoExpansion';
+import { stripAnsi } from '@/utils/ansi';
 import { shouldGroupMessages } from '@/utils/messageGrouping';
 import { isRecord } from '@shared/utils/record';
 
@@ -340,10 +341,11 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
 
       const toolResultRecord = isRecord(toolResult) ? toolResult : null;
       const isError = toolResultRecord?.isError === true;
-      const content =
+      const rawContent =
         toolResultRecord && typeof toolResultRecord.content === 'string'
           ? toolResultRecord.content
           : String(toolResultRecord?.content ?? '');
+      const content = stripAnsi(rawContent);
       const permSuggestionRecord = isRecord(permSuggestion) ? permSuggestion : null;
 
       return (
@@ -654,7 +656,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                 }`}
               >
                 <pre className="whitespace-pre-wrap break-words font-mono text-gray-700 dark:text-gray-300 max-h-64 overflow-auto">
-                  {toolResultObj.content}
+                  {stripAnsi(toolResultObj.content ?? '')}
                 </pre>
               </div>
             )}
@@ -778,10 +780,11 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
             {toolResultObj &&
               (() => {
                 const resultRecord = isRecord(toolResultObj) ? toolResultObj : null;
-                const resultContent =
+                const resultContent = stripAnsi(
                   resultRecord && typeof resultRecord.content === 'string'
                     ? resultRecord.content
-                    : String(resultRecord?.content ?? '');
+                    : String(resultRecord?.content ?? '')
+                );
                 if (!resultContent) return null;
                 return (
                   <details>
