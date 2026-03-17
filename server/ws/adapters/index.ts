@@ -487,3 +487,30 @@ export function toWsEventFromGeneric(rawEvent: unknown): WsEvent[] {
   const parsed = safeParseWsEvent(rawEvent);
   return parsed.success ? [parsed.data] : [];
 }
+
+/**
+ * Transform any raw event (provider-specific or already-contract) into
+ * validated WsEvent[].
+ *
+ * Consolidates the pattern used by ws-connection-manager, shared-state,
+ * and internal session routes so conversion logic stays in one place.
+ */
+export function transformToContractEvents(data: unknown): WsEvent[] {
+  // 1. Already a valid contract event?
+  const alreadyContract = safeParseWsEvent(data);
+  if (alreadyContract.success) {
+    return [alreadyContract.data];
+  }
+
+  // 2. Provider-specific raw event?
+  if (!isPlainRecord(data)) return [];
+  const type = typeof data.type === 'string' ? data.type : undefined;
+  if (!type) return [];
+
+  if (type.startsWith('claude-')) return toWsEventFromClaude(data);
+  if (type.startsWith('cursor-')) return toWsEventFromCursor(data);
+  if (type.startsWith('codex-')) return toWsEventFromCodex(data);
+
+  // 3. Generic fallback (validates via safeParseWsEvent)
+  return toWsEventFromGeneric(data);
+}

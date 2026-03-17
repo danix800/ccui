@@ -7,15 +7,8 @@
 
 import { WebSocket } from 'ws';
 
-import {
-  toWsEventFromClaude,
-  toWsEventFromCodex,
-  toWsEventFromCursor,
-} from '@server/ws/adapters/index';
-import { safeParseWsEvent } from '@shared/models/ws/validators';
-import { isPlainRecord } from '@shared/utils/record';
+import { transformToContractEvents } from '@server/ws/adapters/index';
 
-import type { WsEvent } from '@shared/models/ws/events';
 import type { FSWatcher } from 'chokidar';
 import type { Express } from 'express';
 import type { Server as HttpServer } from 'http';
@@ -154,20 +147,7 @@ export function broadcastToClients(message: unknown): void {
   }
 
   // Emit contract events only (drop anything that isn't provider/raw or already-contract).
-  let contractEvents: WsEvent[] = [];
-  const maybeContract = safeParseWsEvent(data);
-  if (maybeContract.success) {
-    contractEvents = [maybeContract.data];
-  } else if (isPlainRecord(data) && typeof data.type === 'string') {
-    const type = data.type;
-    if (type.startsWith('claude-')) {
-      contractEvents = toWsEventFromClaude(data);
-    } else if (type.startsWith('cursor-')) {
-      contractEvents = toWsEventFromCursor(data);
-    } else if (type.startsWith('codex-')) {
-      contractEvents = toWsEventFromCodex(data);
-    }
-  }
+  const contractEvents = transformToContractEvents(data);
 
   connectedClients.forEach((client) => {
     if (client.readyState === WebSocket.OPEN) {

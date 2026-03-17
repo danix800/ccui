@@ -16,6 +16,7 @@ import { sessionMetadataDb } from '@server/database/db';
 import { queryCodex } from '@server/openai-codex';
 import { runOpencode } from '@server/opencode-cli';
 import appSessionService from '@server/services/app-session-service';
+import { transformToContractEvents } from '@server/ws/adapters/index';
 import { OPENCODE_MODELS, CODEX_MODELS, CURSOR_MODELS } from '@shared/modelConstants';
 import { isPlainRecord } from '@shared/utils/record';
 
@@ -252,12 +253,20 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         const wsServer = req.app.locals.wss as WebSocketServer | undefined;
 
         // Broadcast a message to all connected WebSocket clients
+        // Converts raw provider events (claude-*, cursor-*, codex-*) to contract
+        // events (chat.*, session.*, etc.) before sending, matching the behavior
+        // of the WebSocket connection manager's send() method.
         const broadcastToClients = (data: unknown): void => {
           if (!wsServer) return;
-          const message = JSON.stringify(data);
+
+          const contractEvents = transformToContractEvents(data);
+          if (contractEvents.length === 0) return;
+
           for (const client of wsServer.clients) {
             if (client.readyState === WebSocket.OPEN) {
-              client.send(message);
+              for (const evt of contractEvents) {
+                client.send(JSON.stringify({ ...evt, _contract: true }));
+              }
             }
           }
         };

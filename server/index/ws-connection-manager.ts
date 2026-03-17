@@ -11,13 +11,7 @@ import { SESSION_STATUS } from '@server/index/config';
 import { getConnectedClients, getPtySessionsMap, getWss, setWss } from '@server/index/shared-state';
 import { authenticateWebSocket } from '@server/middleware/auth';
 import appSessionRepository from '@server/repositories/app-session';
-import {
-  toWsEventFromClaude,
-  toWsEventFromCursor,
-  toWsEventFromCodex,
-  toWsEventFromGeneric,
-} from '@server/ws/adapters/index';
-import { safeParseWsEvent } from '@shared/models/ws/validators';
+import { transformToContractEvents } from '@server/ws/adapters/index';
 import { isPlainRecord as isRecord } from '@shared/utils/record';
 
 import type { UnknownRecord } from '@shared/models/core/common';
@@ -362,27 +356,7 @@ export class WebSocketWriter {
     logWsDebug('out', this.connectionId, data);
 
     // Transform to contract events and emit.
-    let contractEvents: WsEvent[] = [];
-
-    const alreadyContract = safeParseWsEvent(data);
-    if (alreadyContract.success) {
-      contractEvents = [alreadyContract.data];
-    } else {
-      const type = isRecord(data) && typeof data.type === 'string' ? data.type : undefined;
-      if (typeof type !== 'string') {
-        return;
-      }
-
-      if (type.startsWith('claude-')) {
-        contractEvents = toWsEventFromClaude(data);
-      } else if (type.startsWith('cursor-')) {
-        contractEvents = toWsEventFromCursor(data);
-      } else if (type.startsWith('codex-')) {
-        contractEvents = toWsEventFromCodex(data);
-      } else {
-        contractEvents = toWsEventFromGeneric(data);
-      }
-    }
+    const contractEvents = transformToContractEvents(data);
 
     contractEvents.forEach((contractEvent) => {
       const contractMessage = JSON.stringify({
