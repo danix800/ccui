@@ -323,6 +323,29 @@ const runMigrations = (): void => {
       `);
     }
 
+    // Migration: Add notebooks table
+    {
+      const tables = db
+        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='notebooks'")
+        .all();
+      if (tables.length === 0) {
+        console.log('Running migration: Creating notebooks table');
+        db.exec(`
+          CREATE TABLE IF NOT EXISTS notebooks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            title TEXT NOT NULL DEFAULT 'Untitled',
+            content TEXT NOT NULL DEFAULT '',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+          );
+          CREATE INDEX IF NOT EXISTS idx_notebooks_user_id ON notebooks(user_id);
+          CREATE INDEX IF NOT EXISTS idx_notebooks_updated_at ON notebooks(updated_at);
+        `);
+      }
+    }
+
     console.log('Database migrations completed successfully');
   } catch (error) {
     const err = error as Error;

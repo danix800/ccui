@@ -267,6 +267,26 @@ export const api = {
       }),
   },
 
+  // Notebook endpoints
+  notebooks: {
+    list: (): Promise<Response> => authenticatedFetch('/api/notebooks'),
+    get: (id: number): Promise<Response> => authenticatedFetch(`/api/notebooks/${id}`),
+    create: (title: string, content: string): Promise<Response> =>
+      authenticatedFetch('/api/notebooks', {
+        method: 'POST',
+        body: JSON.stringify({ title, content }),
+      }),
+    update: (id: number, fields: { title?: string; content?: string }): Promise<Response> =>
+      authenticatedFetch(`/api/notebooks/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(fields),
+      }),
+    delete: (id: number): Promise<Response> =>
+      authenticatedFetch(`/api/notebooks/${id}`, {
+        method: 'DELETE',
+      }),
+  },
+
   // Archive endpoints
   archives: {
     list: (params?: {

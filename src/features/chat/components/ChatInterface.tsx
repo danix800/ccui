@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 
 import ClaudeStatus from '@/components/ClaudeStatus';
 import MemoryDebugWindow from '@/components/debug/MemoryDebugWindow';
+import FloatingNotebook from '@/components/FloatingNotebook';
 import ChatInput from '@/features/chat/components/ChatInput';
 import EmptyStateView from '@/features/chat/components/EmptyStateView';
 import IdleSessionBar from '@/features/chat/components/IdleSessionBar';
@@ -267,6 +268,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   useEffect(() => {
     localStorage.setItem('showMemoryDebug', String(showDebug));
   }, [showDebug]);
+  const [showNotebook, setShowNotebook] = useState(
+    () => localStorage.getItem('showNotebook') === 'true'
+  );
+  useEffect(() => {
+    localStorage.setItem('showNotebook', String(showNotebook));
+  }, [showNotebook]);
 
   // Sync terminal state from MainContent (covers close button, keyboard shortcuts, etc.)
   useEffect(() => {
@@ -1108,6 +1115,31 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               </svg>
             </button>
 
+            {/* Notebook */}
+            <button
+              onClick={() => setShowNotebook((v) => !v)}
+              className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
+                showNotebook
+                  ? 'bg-blue-500 border-blue-500 text-white'
+                  : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+              }`}
+              title="Toggle notebook"
+            >
+              <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">Notebook</span>
+              <svg
+                className="w-4 h-4 flex-shrink-0"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M4 19.5A2.5 2.5 0 016.5 17H20" />
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z" />
+              </svg>
+            </button>
+
             {/* Memory Debug (dev only) */}
             {debugAvailable && (
               <button
@@ -1143,6 +1175,11 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
         {/* Memory Debug Window (dev only) */}
         {showDebug && <MemoryDebugWindow onClose={() => setShowDebug(false)} />}
+
+        {/* Floating Notebook */}
+        {showNotebook && (
+          <FloatingNotebook visible={showNotebook} onClose={() => setShowNotebook(false)} />
+        )}
 
         {/* Input Area - Fixed Bottom */}
         <div

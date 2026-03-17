@@ -12,3 +12,5 @@ export { credentialsDb, githubTokensDb } from '@server/database/credentials';
 export { sessionMetadataDb, messageIndexDb } from '@server/database/sessions';
 export { masterMessagesDb } from '@server/database/master-messages';
 export { orchestrationTasksDb } from '@server/database/orchestration';
+export { notebookDb } from '@server/database/notebooks';
+export type { Notebook, NotebookListItem } from '@server/database/notebooks';

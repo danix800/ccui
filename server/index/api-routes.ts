@@ -51,6 +51,7 @@ import gitRoutes from '@server/routes/git';
 import internalApiRoutes from '@server/routes/internal-api';
 import mcpRoutes from '@server/routes/mcp';
 import mcpUtilsRoutes from '@server/routes/mcp-utils';
+import notebooksRoutes from '@server/routes/notebooks';
 import projectsRoutes, { WORKSPACES_ROOT, validateWorkspacePath } from '@server/routes/projects';
 import searchRoutes from '@server/routes/search';
 import settingsRoutes from '@server/routes/settings';
@@ -523,6 +524,9 @@ export function mountRoutes(app: Application, _PORT: number): void {
 
   // User API Routes (protected)
   app.use('/api/user', authenticateToken, userRoutes);
+
+  // Notebooks API Routes (protected)
+  app.use('/api/notebooks', authenticateToken, notebooksRoutes);
 
   // Codex API Routes (protected)
   app.use('/api/codex', authenticateToken, codexRoutes);
