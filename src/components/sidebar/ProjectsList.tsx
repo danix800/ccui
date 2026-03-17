@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 
 import EmptyStates from '@/components/sidebar/EmptyStates';
 import LoadingState from '@/components/sidebar/LoadingState';
 import ProjectItem from '@/components/sidebar/ProjectItem';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
+import type { ProviderFilter } from '@/hooks/useSidebar';
 import type { LoadingProgress } from '@/types/loading-progress';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
@@ -31,6 +32,7 @@ interface ProjectsListProps {
   isLoading?: boolean;
   isMobile?: boolean;
   isProjectStarred?: (projectId: string) => boolean;
+  providerFilter?: ProviderFilter;
   loadMoreSessions: (projectName: string) => void;
   loadingProgress?: LoadingProgress;
   loadingSessions?: Record<string, boolean>;
@@ -105,8 +107,15 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
   onCancelEditingSession,
   isMobile,
   isProjectStarred,
-  // t: _t,
+  providerFilter = 'all',
 }) => {
+  // Wrap getAllSessions to filter by provider when active
+  const getFilteredSessions = useMemo(() => {
+    if (providerFilter === 'all') return getAllSessions;
+    return (project: ProjectViewModel) =>
+      getAllSessions(project).filter((s) => s.provider === providerFilter);
+  }, [getAllSessions, providerFilter]);
+
   return (
     <ScrollArea
       data-testid="projects-list"
@@ -154,7 +163,7 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
                 tasksEnabled={tasksEnabled}
                 mcpServerStatus={mcpServerStatus}
                 currentTime={currentTime}
-                getAllSessions={getAllSessions}
+                getAllSessions={getFilteredSessions}
                 onToggleProject={onToggleProject}
                 onProjectSelect={onProjectSelect}
                 onSessionClick={onSessionClick}

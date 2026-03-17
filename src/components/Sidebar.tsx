@@ -216,6 +216,15 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   const filteredProjects = filterProjects(sortedProjects, sidebarState.searchFilter);
 
+  // Provider filtering: filter projects and their sessions by provider
+  const providerFilteredProjects =
+    sidebarState.providerFilter === 'all'
+      ? filteredProjects
+      : filteredProjects.filter((project) => {
+          const sessions = getAllSessions(project, additionalSessions);
+          return sessions.some((s) => s.provider === sidebarState.providerFilter);
+        });
+
   // Enhanced project selection that updates both the main UI and TaskMaster context
   const handleProjectSelect = (project: ProjectViewModel) => {
     onProjectSelect?.(project);
@@ -283,6 +292,14 @@ const Sidebar: React.FC<SidebarProps> = ({
           isLoading={isLoading}
           isMobile={isMobile}
           onRefresh={onRefresh}
+          onExpandAll={() => {
+            if (projects) {
+              sidebarState.setExpandedProjects(new Set(projects.map((p) => p.name)));
+            }
+          }}
+          onCollapseAll={() => {
+            sidebarState.setExpandedProjects(new Set());
+          }}
           setShowNewProject={sidebarState.setShowNewProject}
           isRefreshing={sidebarState.isRefreshing}
           setIsRefreshing={sidebarState.setIsRefreshing}
@@ -293,6 +310,8 @@ const Sidebar: React.FC<SidebarProps> = ({
           <SearchFilter
             searchFilter={sidebarState.searchFilter}
             onSearchChange={sidebarState.setSearchFilter}
+            providerFilter={sidebarState.providerFilter}
+            onProviderFilterChange={sidebarState.setProviderFilter}
           />
         )}
 
@@ -301,7 +320,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           isLoading={isLoading}
           loadingProgress={loadingProgress}
           projects={projects}
-          filteredProjects={filteredProjects}
+          filteredProjects={providerFilteredProjects}
           expandedProjects={Array.from(sidebarState.expandedProjects)}
           selectedProject={selectedProject}
           starredProjects={Array.from(starredProjects)}
@@ -362,7 +381,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           }}
           isMobile={isMobile}
           isProjectStarred={isProjectStarred}
-          // t={t}
+          providerFilter={sidebarState.providerFilter}
         />
 
         {/* Version Update Notification */}

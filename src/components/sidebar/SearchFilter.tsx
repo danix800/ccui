@@ -4,16 +4,44 @@ import { useTranslation } from 'react-i18next';
 
 import { Input } from '@/components/ui/input';
 
+import type { ProviderFilter } from '@/hooks/useSidebar';
+
+const PROVIDER_OPTIONS: { value: ProviderFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'claude', label: 'Claude' },
+  { value: 'cursor', label: 'Cursor' },
+  { value: 'codex', label: 'Codex' },
+  { value: 'opencode', label: 'Opencode' },
+];
+
 interface SearchFilterProps {
   onSearchChange: (value: string) => void;
   searchFilter: string;
+  providerFilter: ProviderFilter;
+  onProviderFilterChange: (value: ProviderFilter) => void;
 }
 
-const SearchFilter: React.FC<SearchFilterProps> = ({ searchFilter, onSearchChange }) => {
+const SearchFilter: React.FC<SearchFilterProps> = ({
+  searchFilter,
+  onSearchChange,
+  providerFilter,
+  onProviderFilterChange,
+}) => {
   const { t } = useTranslation('sidebar');
 
   return (
-    <div className="px-3 md:px-4 py-2 border-b border-border">
+    <div className="px-3 md:px-4 py-2 border-b border-border space-y-1.5">
+      <select
+        value={providerFilter}
+        onChange={(e) => onProviderFilterChange(e.target.value as ProviderFilter)}
+        className="w-full h-8 text-xs rounded-md bg-muted/50 border-0 px-2 text-foreground focus:ring-1 focus:ring-primary/20 focus:bg-background outline-none cursor-pointer"
+      >
+        {PROVIDER_OPTIONS.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
       <div className="relative">
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <Input

@@ -15,7 +15,10 @@ import type {
 } from '@/types/hooks';
 import type { LoadingProgress } from '@/types/loading-progress';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
+import type { SessionProvider } from '@shared/models/core/session';
 import type { Dispatch, SetStateAction } from 'react';
+
+export type ProviderFilter = 'all' | SessionProvider;
 
 export interface UseSidebarReturn {
   expandedProjects: Set<string>;
@@ -52,6 +55,8 @@ export interface UseSidebarReturn {
   setContextMenu: Dispatch<SetStateAction<ContextMenuState | null>>;
   copyToast: CopyToastState | null;
   setCopyToast: Dispatch<SetStateAction<CopyToastState | null>>;
+  providerFilter: ProviderFilter;
+  setProviderFilter: Dispatch<SetStateAction<ProviderFilter>>;
 }
 
 // ============================================================
@@ -78,6 +83,7 @@ export const useSidebarState = (): UseSidebarReturn => {
     useState<DeleteMultiSessionsConfirmation | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [copyToast, setCopyToast] = useState<CopyToastState | null>(null);
+  const [providerFilter, setProviderFilter] = useState<ProviderFilter>('all');
 
   // Load project sort order from settings
   useEffect(() => {
@@ -150,6 +156,8 @@ export const useSidebarState = (): UseSidebarReturn => {
     setContextMenu,
     copyToast,
     setCopyToast,
+    providerFilter,
+    setProviderFilter,
   };
 };
 
