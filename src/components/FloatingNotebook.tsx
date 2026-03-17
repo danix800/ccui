@@ -246,7 +246,7 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
         <div className="flex-1 min-h-0 flex overflow-hidden">
           {/* Sidebar */}
           {!sidebarCollapsed && (
-            <div className="w-52 flex-shrink-0 border-r border-gray-200 dark:border-gray-700 flex flex-col bg-gray-50 dark:bg-gray-850">
+            <div className="w-52 flex-shrink-0 border-r border-gray-200 dark:border-gray-700 flex flex-col bg-gray-50 dark:bg-gray-800/50">
               {/* Sidebar Header */}
               <div className="p-2 flex items-center justify-between border-b border-gray-200 dark:border-gray-700">
                 <span className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
@@ -318,7 +318,7 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
                             e.stopPropagation();
                             setDeleteConfirmId(null);
                           }}
-                          className="p-1 text-gray-400 hover:text-gray-600 text-xs"
+                          className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 text-xs"
                         >
                           Cancel
                         </button>
@@ -345,7 +345,7 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
           {sidebarCollapsed && (
             <button
               onClick={() => setSidebarCollapsed(false)}
-              className="flex-shrink-0 w-8 flex items-center justify-center border-r border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-850 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+              className="flex-shrink-0 w-8 flex items-center justify-center border-r border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
               title="Expand sidebar"
             >
               <ChevronRight size={14} className="text-gray-400" />
@@ -357,7 +357,7 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
             {selectedNotebook ? (
               <>
                 {/* Editor Toolbar */}
-                <div className="flex items-center px-3 py-1.5 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-850 space-x-2">
+                <div className="flex items-center px-3 py-1.5 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 space-x-2">
                   {/* Title input */}
                   <input
                     type="text"
