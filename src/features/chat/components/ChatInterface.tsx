@@ -320,7 +320,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   // Scroll management hook (consolidated from useScrollManagement + useScrollEffects)
   const [isUserScrolledUp, setIsUserScrolledUp] = useState<boolean>(false);
   const [isNavigatingToMessage, setIsNavigatingToMessage] = useState<boolean>(false);
-  const [visibleMessageId, setVisibleMessageId] = useState<string | null>(null);
+  const [visibleMessageIds, setVisibleMessageIds] = useState<Set<string>>(new Set());
   const {
     scrollContainerRef,
     scrollToBottom,
@@ -342,7 +342,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     isUserScrolledUp,
     isLoadingSessionRef,
     onNavigatingLoadingChange: setIsNavigatingToMessage,
-    onVisibleMessageIdChange: setVisibleMessageId,
+    onVisibleMessageIdsChange: setVisibleMessageIds,
   });
 
   // Session outline hook
@@ -1017,7 +1017,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             loadedCount={sessionMessages.length}
             totalCount={totalMessages}
             sessionId={currentSessionId}
-            activeMessageId={visibleMessageId}
+            activeMessageIds={visibleMessageIds}
           />
 
           {/* Loading overlay shown while navigating to an outline entry */}

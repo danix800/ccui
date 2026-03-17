@@ -12,7 +12,7 @@ interface SessionOutlinePanelProps {
   loadedCount?: number;
   totalCount?: number;
   sessionId?: string | null;
-  activeMessageId?: string | null;
+  activeMessageIds?: Set<string>;
 }
 
 const DETAIL_OPTIONS: { value: OutlineDetail; label: string }[] = [
@@ -32,7 +32,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   loadedCount,
   totalCount,
   sessionId,
-  activeMessageId,
+  activeMessageIds,
 }) => {
   const listRef = useRef<HTMLDivElement>(null);
   const prevEntriesLengthRef = useRef(0);
@@ -56,30 +56,41 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
     }
   }, [entries]);
 
-  // Find the active outline entry that best matches the currently visible message.
-  // The visible message may not have a direct outline entry (e.g. it's a tool_use
-  // between two user messages), so we pick the last entry whose ID <= activeMessageId
-  // by comparing timestamps embedded in the IDs.
-  const activeEntryId = useMemo(() => {
-    if (!activeMessageId || entries.length === 0) return null;
-
-    // Direct match — the visible message IS an outline entry
-    for (const entry of entries) {
-      if (entry.id === activeMessageId) return entry.id;
+  // Build a set of outline entry IDs that correspond to currently visible messages.
+  // A visible message may not have a direct outline entry (e.g. it's a tool_use between
+  // two user messages), so for each visible ID we also check the "last entry whose
+  // ID <= visibleId" fallback (same timestamp-based comparison as before).
+  const activeEntryIds = useMemo(() => {
+    if (!activeMessageIds || activeMessageIds.size === 0 || entries.length === 0) {
+      return new Set<string>();
     }
 
-    // Fallback: find the last entry whose timestamp <= the visible message's timestamp.
-    // IDs follow the pattern "YYYY-MM-DDTHH:MM:SSZ-index", so string comparison works.
-    let best: string | null = null;
-    for (const entry of entries) {
-      if (entry.id <= activeMessageId) {
-        best = entry.id;
-      } else {
-        break;
+    const result = new Set<string>();
+    for (const visibleId of activeMessageIds) {
+      // Direct match — the visible message IS an outline entry
+      let found = false;
+      for (const entry of entries) {
+        if (entry.id === visibleId) {
+          result.add(entry.id);
+          found = true;
+          break;
+        }
       }
+      if (found) continue;
+
+      // Fallback: find the last entry whose ID <= visibleId (timestamp ordering)
+      let best: string | null = null;
+      for (const entry of entries) {
+        if (entry.id <= visibleId) {
+          best = entry.id;
+        } else {
+          break;
+        }
+      }
+      if (best) result.add(best);
     }
-    return best;
-  }, [activeMessageId, entries]);
+    return result;
+  }, [activeMessageIds, entries]);
 
   if (!visible) return null;
 
@@ -118,7 +129,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
           <div className="p-4 text-center text-sm text-gray-400">No entries</div>
         ) : (
           entries.map((entry) => {
-            const isActive = entry.id === activeEntryId;
+            const isActive = activeEntryIds.has(entry.id);
             return (
               <button
                 key={`${entry.id}-${entry.globalIndex}`}

@@ -50,7 +50,7 @@ interface ChatScrollParams {
   isUserScrolledUp: boolean;
   isLoadingSessionRef?: RefObject<boolean>;
   onNavigatingLoadingChange?: (loading: boolean) => void;
-  onVisibleMessageIdChange?: (messageId: string | null) => void;
+  onVisibleMessageIdsChange?: (messageIds: Set<string>) => void;
 }
 
 interface TextareaEffectsParams {
@@ -82,7 +82,7 @@ export function useChatScroll({
   isUserScrolledUp,
   isLoadingSessionRef,
   onNavigatingLoadingChange,
-  onVisibleMessageIdChange,
+  onVisibleMessageIdsChange,
 }: ChatScrollParams) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const isLoadingMoreRef = useRef<boolean>(false);
@@ -309,21 +309,20 @@ export function useChatScroll({
       const nearBottom = isNearBottom();
       setIsUserScrolledUp(!nearBottom);
 
-      // Track which message is visible at the top of the viewport
-      if (onVisibleMessageIdChange) {
-        const containerTop = container.getBoundingClientRect().top;
+      // Track all messages currently visible in the viewport
+      if (onVisibleMessageIdsChange) {
+        const containerRect = container.getBoundingClientRect();
         const msgs = container.querySelectorAll('[id^="msg-"]');
-        let visibleId: string | null = null;
+        const visibleIds = new Set<string>();
         for (const el of msgs) {
           const rect = el.getBoundingClientRect();
-          // Pick the first message whose bottom is below the container top
-          // (i.e. it's at least partially visible)
-          if (rect.bottom > containerTop) {
-            visibleId = el.id.replace('msg-', '');
-            break;
-          }
+          // Skip elements entirely above the viewport
+          if (rect.bottom <= containerRect.top) continue;
+          // Stop once we pass below the viewport
+          if (rect.top >= containerRect.bottom) break;
+          visibleIds.add(el.id.replace('msg-', ''));
         }
-        onVisibleMessageIdChange(visibleId);
+        onVisibleMessageIdsChange(visibleIds);
       }
 
       // Skip loading more messages during programmatic navigation (Cmd+U)
@@ -340,7 +339,7 @@ export function useChatScroll({
         }
       }
     }
-  }, [isNearBottom, loadOlderMessages, setIsUserScrolledUp, onVisibleMessageIdChange]);
+  }, [isNearBottom, loadOlderMessages, setIsUserScrolledUp, onVisibleMessageIdsChange]);
 
   // Restore scroll position after paginated messages render
   useLayoutEffect(() => {
