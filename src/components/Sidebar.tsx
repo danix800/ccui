@@ -19,7 +19,6 @@ import {
   getAllSessions,
   sortProjects,
   filterProjects,
-  isAIMasterProject,
   createTouchHandler,
 } from '@/utils/sidebarUtils';
 
@@ -217,13 +216,11 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   const filteredProjects = filterProjects(sortedProjects, sidebarState.searchFilter);
 
-  // Provider filtering: filter projects and their sessions by provider
-  // Always keep AI Master visible regardless of filter
+  // Provider filtering: filter projects by whether loaded sessions match
   const providerFilteredProjects =
     sidebarState.providerFilter === 'all'
       ? filteredProjects
       : filteredProjects.filter((project) => {
-          if (isAIMasterProject(project)) return true;
           const sessions = getAllSessions(project, additionalSessions);
           return sessions.some((s) => s.provider === sidebarState.providerFilter);
         });
