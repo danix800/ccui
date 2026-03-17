@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 
 import type { OutlineDetail, OutlineEntryDto } from '@shared/models/api/messages';
 
@@ -12,6 +12,7 @@ interface SessionOutlinePanelProps {
   loadedCount?: number;
   totalCount?: number;
   sessionId?: string | null;
+  activeMessageId?: string | null;
 }
 
 const DETAIL_OPTIONS: { value: OutlineDetail; label: string }[] = [
@@ -31,14 +32,13 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   loadedCount,
   totalCount,
   sessionId,
+  activeMessageId,
 }) => {
   const listRef = useRef<HTMLDivElement>(null);
   const prevEntriesLengthRef = useRef(0);
   const prevSessionIdRef = useRef<string | null | undefined>(sessionId);
 
   // Reset tracking when session changes so the next entries load triggers scroll-to-bottom.
-  // Without this, switching sessions replaces entries directly (old → new, never through []),
-  // so the "wasEmpty" check would fail and the panel wouldn't scroll to bottom.
   useEffect(() => {
     if (sessionId !== prevSessionIdRef.current) {
       prevSessionIdRef.current = sessionId;
@@ -55,6 +55,31 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
   }, [entries]);
+
+  // Find the active outline entry that best matches the currently visible message.
+  // The visible message may not have a direct outline entry (e.g. it's a tool_use
+  // between two user messages), so we pick the last entry whose ID <= activeMessageId
+  // by comparing timestamps embedded in the IDs.
+  const activeEntryId = useMemo(() => {
+    if (!activeMessageId || entries.length === 0) return null;
+
+    // Direct match — the visible message IS an outline entry
+    for (const entry of entries) {
+      if (entry.id === activeMessageId) return entry.id;
+    }
+
+    // Fallback: find the last entry whose timestamp <= the visible message's timestamp.
+    // IDs follow the pattern "YYYY-MM-DDTHH:MM:SSZ-index", so string comparison works.
+    let best: string | null = null;
+    for (const entry of entries) {
+      if (entry.id <= activeMessageId) {
+        best = entry.id;
+      } else {
+        break;
+      }
+    }
+    return best;
+  }, [activeMessageId, entries]);
 
   if (!visible) return null;
 
@@ -92,41 +117,48 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
         ) : entries.length === 0 ? (
           <div className="p-4 text-center text-sm text-gray-400">No entries</div>
         ) : (
-          entries.map((entry) => (
-            <button
-              key={`${entry.id}-${entry.globalIndex}`}
-              onClick={() => onNavigate(entry.id)}
-              className="w-full text-left px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-800 border-b border-gray-100 dark:border-gray-800 transition-colors"
-            >
-              <div className="flex items-center gap-1.5 mb-0.5">
-                <span
-                  className={`text-xs font-medium ${
-                    entry.role === 'user'
-                      ? 'text-blue-600 dark:text-blue-400'
-                      : 'text-green-600 dark:text-green-400'
-                  }`}
-                >
-                  {entry.role === 'user' ? 'U' : 'A'}
-                </span>
-                {entry.messageType === 'tool_use' && (
-                  <span className="text-[10px] px-1 py-0 rounded bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300">
-                    {entry.toolName || 'tool'}
+          entries.map((entry) => {
+            const isActive = entry.id === activeEntryId;
+            return (
+              <button
+                key={`${entry.id}-${entry.globalIndex}`}
+                onClick={() => onNavigate(entry.id)}
+                className={`w-full text-left px-3 py-2 border-b transition-colors ${
+                  isActive
+                    ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-100 dark:border-blue-900/50'
+                    : 'hover:bg-gray-100 dark:hover:bg-gray-800 border-gray-100 dark:border-gray-800'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 mb-0.5">
+                  <span
+                    className={`text-xs font-medium ${
+                      entry.role === 'user'
+                        ? 'text-blue-600 dark:text-blue-400'
+                        : 'text-green-600 dark:text-green-400'
+                    }`}
+                  >
+                    {entry.role === 'user' ? 'U' : 'A'}
                   </span>
-                )}
-                {entry.messageType === 'thinking' && (
-                  <span className="text-[10px] px-1 py-0 rounded bg-yellow-100 dark:bg-yellow-900 text-yellow-700 dark:text-yellow-300">
-                    thinking
+                  {entry.messageType === 'tool_use' && (
+                    <span className="text-[10px] px-1 py-0 rounded bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300">
+                      {entry.toolName || 'tool'}
+                    </span>
+                  )}
+                  {entry.messageType === 'thinking' && (
+                    <span className="text-[10px] px-1 py-0 rounded bg-yellow-100 dark:bg-yellow-900 text-yellow-700 dark:text-yellow-300">
+                      thinking
+                    </span>
+                  )}
+                  <span className="text-[10px] text-gray-400 ml-auto">
+                    {formatTime(entry.timestamp)}
                   </span>
-                )}
-                <span className="text-[10px] text-gray-400 ml-auto">
-                  {formatTime(entry.timestamp)}
-                </span>
-              </div>
-              <div className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2">
-                {entry.content}
-              </div>
-            </button>
-          ))
+                </div>
+                <div className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2">
+                  {entry.content}
+                </div>
+              </button>
+            );
+          })
         )}
       </div>
     </div>
