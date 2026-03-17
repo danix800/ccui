@@ -53,7 +53,7 @@ const SearchFilter: React.FC<SearchFilterProps> = ({
         <select
           value={providerFilter}
           onChange={(e) => onProviderFilterChange(e.target.value as ProviderFilter)}
-          className="h-8 text-xs rounded-md bg-muted/50 border-0 px-2 text-foreground focus:ring-1 focus:ring-primary/20 focus:bg-background outline-none cursor-pointer"
+          className="h-8 w-24 shrink-0 text-xs rounded-md bg-muted/50 border-0 px-2 text-foreground focus:ring-1 focus:ring-primary/20 focus:bg-background outline-none cursor-pointer"
         >
           {PROVIDER_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>

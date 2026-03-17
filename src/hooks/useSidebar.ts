@@ -83,7 +83,26 @@ export const useSidebarState = (): UseSidebarReturn => {
     useState<DeleteMultiSessionsConfirmation | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [copyToast, setCopyToast] = useState<CopyToastState | null>(null);
-  const [providerFilter, setProviderFilter] = useState<ProviderFilter>('all');
+  const [providerFilter, setProviderFilter] = useState<ProviderFilter>(() => {
+    try {
+      const saved = localStorage.getItem('sidebar-provider-filter');
+      if (saved && ['all', 'claude', 'cursor', 'codex', 'opencode'].includes(saved)) {
+        return saved as ProviderFilter;
+      }
+    } catch {
+      // ignore
+    }
+    return 'all';
+  });
+
+  // Persist provider filter to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem('sidebar-provider-filter', providerFilter);
+    } catch {
+      // ignore
+    }
+  }, [providerFilter]);
 
   // Load project sort order from settings
   useEffect(() => {
