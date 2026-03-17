@@ -108,13 +108,14 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
       };
 
       const onMove = (ev: MouseEvent) => {
-        if (!dragRef.current) return;
-        const dx = ev.clientX - dragRef.current.startX;
-        const dy = ev.clientY - dragRef.current.startY;
+        const ref = dragRef.current;
+        if (!ref) return;
+        const dx = ev.clientX - ref.startX;
+        const dy = ev.clientY - ref.startY;
         setPos((p) => ({
           ...p,
-          x: dragRef.current!.startPosX + dx,
-          y: dragRef.current!.startPosY + dy,
+          x: ref.startPosX + dx,
+          y: ref.startPosY + dy,
         }));
       };
       const onUp = () => {
@@ -143,13 +144,14 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
       resizeRef.current = { startX: e.clientX, startY: e.clientY, startW: pos.w, startH: pos.h };
 
       const onMove = (ev: MouseEvent) => {
-        if (!resizeRef.current) return;
-        const dw = ev.clientX - resizeRef.current.startX;
-        const dh = ev.clientY - resizeRef.current.startY;
+        const ref = resizeRef.current;
+        if (!ref) return;
+        const dw = ev.clientX - ref.startX;
+        const dh = ev.clientY - ref.startY;
         setPos((p) => ({
           ...p,
-          w: Math.min(MAX_W, Math.max(MIN_W, resizeRef.current!.startW + dw)),
-          h: Math.min(MAX_H, Math.max(MIN_H, resizeRef.current!.startH + dh)),
+          w: Math.min(MAX_W, Math.max(MIN_W, ref.startW + dw)),
+          h: Math.min(MAX_H, Math.max(MIN_H, ref.startH + dh)),
         }));
       };
       const onUp = () => {
