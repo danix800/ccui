@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 
 import type { OutlineDetail, OutlineEntryDto } from '@shared/models/api/messages';
 
@@ -30,7 +30,25 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   loadedCount,
   totalCount,
 }) => {
+  const listRef = useRef<HTMLDivElement>(null);
+  const prevEntriesLengthRef = useRef(0);
+
+  // Auto-scroll to bottom when entries first load (initial load only).
+  // We detect "initial load" as going from 0 entries to >0 entries.
+  useEffect(() => {
+    const wasEmpty = prevEntriesLengthRef.current === 0;
+    prevEntriesLengthRef.current = entries.length;
+
+    if (wasEmpty && entries.length > 0 && listRef.current) {
+      listRef.current.scrollTop = listRef.current.scrollHeight;
+    }
+  }, [entries]);
+
   if (!visible) return null;
+
+  // Cap the displayed loaded count so it never exceeds the total
+  const displayedLoaded =
+    loadedCount != null && totalCount != null ? Math.min(loadedCount, totalCount) : loadedCount;
 
   return (
     <div className="w-72 flex-shrink-0 bg-white dark:bg-gray-900 border-l border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden">
@@ -39,7 +57,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
         <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Outline</span>
         {totalCount != null && totalCount > 0 && (
           <span className="text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">
-            {loadedCount ?? '?'}/{totalCount}
+            {displayedLoaded ?? '?'}/{totalCount}
           </span>
         )}
         <select
@@ -56,7 +74,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
       </div>
 
       {/* Entry list */}
-      <div className="flex-1 overflow-y-auto">
+      <div ref={listRef} className="flex-1 overflow-y-auto">
         {isLoading ? (
           <div className="p-4 text-center text-sm text-gray-400">Loading...</div>
         ) : entries.length === 0 ? (

@@ -156,8 +156,16 @@ export function useChatScroll({
               top: previousScrollTop,
             };
           }
-          // Prepend new messages to the existing ones
-          setSessionMessages((prev) => [...moreMessages, ...prev]);
+          // Prepend new messages to the existing ones, deduplicating by ID.
+          // Each paginated response may include sidechain & extra parent messages
+          // that were already present in earlier pages, so we filter those out.
+          setSessionMessages((prev) => {
+            const existingIds = new Set(
+              prev.map((m) => m.id).filter((id): id is string | number => id != null)
+            );
+            const unique = moreMessages.filter((m) => !m.id || !existingIds.has(m.id));
+            return [...unique, ...prev];
+          });
         }
         return true;
       } finally {
