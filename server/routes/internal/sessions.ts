@@ -16,6 +16,7 @@ import { sessionMetadataDb } from '@server/database/db';
 import { queryCodex } from '@server/openai-codex';
 import { runOpencode } from '@server/opencode-cli';
 import appSessionService from '@server/services/app-session-service';
+import { OPENCODE_MODELS, CODEX_MODELS, CURSOR_MODELS } from '@shared/modelConstants';
 import { isPlainRecord } from '@shared/utils/record';
 
 import type { UnknownRecord } from '@shared/models/core/common';
@@ -379,6 +380,24 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
             skipPermissions: false,
           },
         };
+
+        // For non-Claude providers, the model ID format differs.
+        // Claude uses "claude-sonnet-4-6", OpenCode uses "openai/gpt-5.3-codex", etc.
+        // If the model looks like a Claude-only ID (no "/") and provider is not claude,
+        // use the provider's default model instead of clearing to undefined (which would
+        // let the CLI pick its own default that may not exist on this machine).
+        if (resolvedProvider !== 'claude' && options.model && !options.model.includes('/')) {
+          const providerDefaults: Record<string, string> = {
+            opencode: OPENCODE_MODELS.DEFAULT,
+            codex: CODEX_MODELS.DEFAULT,
+            cursor: CURSOR_MODELS.DEFAULT,
+          };
+          const defaultModel = providerDefaults[resolvedProvider];
+          console.log(
+            `[MCP Internal] Replacing incompatible model "${options.model}" with provider default "${defaultModel}" for ${resolvedProvider}`
+          );
+          options.model = defaultModel;
+        }
 
         console.log(`[MCP Internal] Calling ${resolvedProvider} provider with options:`, {
           cwd: options.cwd,
