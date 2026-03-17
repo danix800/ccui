@@ -86,8 +86,10 @@ export function useSelectionHandlers({
     (command: Command) => {
       const beforeSlash = input.slice(0, slashPosition);
       const afterCommand = input.slice(cursorPosition);
-      const newInput = beforeSlash + '/' + command.name + ' ' + afterCommand;
-      const newCursorPos = slashPosition + (command.name?.length || 0) + 2;
+      // command.name already includes the leading "/" (e.g., "/help")
+      const commandText = command.name?.startsWith('/') ? command.name : `/${command.name}`;
+      const newInput = beforeSlash + commandText + ' ' + afterCommand;
+      const newCursorPos = beforeSlash.length + commandText.length + 1;
 
       setInput(newInput);
       setCursorPosition(newCursorPos);
