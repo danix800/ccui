@@ -152,7 +152,10 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
                 project={project}
                 isExpanded={!!isExpanded}
                 isSelected={isSelected}
-                isSessionFiltered={providerFilter !== 'all'}
+                isSessionFiltered={
+                  providerFilter !== 'all' &&
+                  getAllSessions(project).length >= (project.sessionMeta?.totalCount ?? 0)
+                }
                 isStarred={isStarred}
                 isDeleting={!!isDeleting}
                 editingProject={editingProject}
