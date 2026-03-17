@@ -148,3 +148,9 @@ test.db
 # Git diff/patch
 *.diff
 *.patch
+
+# pycache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
