@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 
+import { useTheme } from '@/contexts/useTheme';
 import { authenticatedFetch } from '@/utils/api';
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -59,10 +60,32 @@ const RANGES: { label: string; value: TimeRange }[] = [
 ];
 
 // ── Reusable stat card (matches MemoryTab) ──────────────────────────
-function StatCard({ label, value }: { label: string; value: string }) {
+function StatCard({
+  label,
+  value,
+  isDarkMode,
+}: {
+  label: string;
+  value: string;
+  isDarkMode: boolean;
+}) {
   return (
-    <div style={{ padding: '6px 10px', background: '#252526', borderRadius: 2 }}>
-      <div style={{ fontSize: 10, color: '#808080', textTransform: 'uppercase' }}>{label}</div>
+    <div
+      style={{
+        padding: '6px 10px',
+        background: isDarkMode ? '#1f2937' : '#f0f0f0',
+        borderRadius: 2,
+      }}
+    >
+      <div
+        style={{
+          fontSize: 10,
+          color: isDarkMode ? '#9ca3af' : '#666666',
+          textTransform: 'uppercase',
+        }}
+      >
+        {label}
+      </div>
       <div style={{ fontSize: 14, color: '#569cd6', fontWeight: 600 }}>{value}</div>
     </div>
   );
@@ -73,6 +96,21 @@ const CostsTab: React.FC = () => {
   const [range, setRange] = useState<TimeRange>('30d');
   const [data, setData] = useState<HistoryData | null>(null);
   const [loading, setLoading] = useState(true);
+  const { isDarkMode } = useTheme();
+
+  const colors = isDarkMode
+    ? {
+        text: '#e5e7eb',
+        textSecondary: '#9ca3af',
+        border: '#374151',
+        cardBg: '#1f2937',
+      }
+    : {
+        text: '#1e1e1e',
+        textSecondary: '#666666',
+        border: '#d0d0d0',
+        cardBg: '#f8f9fa',
+      };
 
   const fetchData = useCallback(async (timeRange: TimeRange) => {
     setLoading(true);
@@ -100,7 +138,7 @@ const CostsTab: React.FC = () => {
 
   const sectionTitle: React.CSSProperties = {
     fontSize: 10,
-    color: '#808080',
+    color: colors.textSecondary,
     textTransform: 'uppercase',
     letterSpacing: '0.05em',
     marginBottom: 6,
@@ -122,7 +160,7 @@ const CostsTab: React.FC = () => {
           display: 'flex',
           gap: 0,
           padding: '6px 10px',
-          borderBottom: '1px solid #3c3c3c',
+          borderBottom: `1px solid ${colors.border}`,
           flexShrink: 0,
         }}
       >
@@ -133,7 +171,7 @@ const CostsTab: React.FC = () => {
             style={{
               padding: '3px 10px',
               background: range === r.value ? '#007acc' : 'transparent',
-              color: range === r.value ? '#fff' : '#808080',
+              color: range === r.value ? '#fff' : colors.textSecondary,
               border: 'none',
               borderRadius: 2,
               cursor: 'pointer',
@@ -149,49 +187,77 @@ const CostsTab: React.FC = () => {
       {/* Scrollable content */}
       <div style={{ flex: 1, overflow: 'auto', padding: '6px 10px' }}>
         {loading ? (
-          <div style={{ color: '#808080', fontSize: 11, padding: '20px 0', textAlign: 'center' }}>
+          <div
+            style={{
+              color: colors.textSecondary,
+              fontSize: 11,
+              padding: '20px 0',
+              textAlign: 'center',
+            }}
+          >
             Loading...
           </div>
         ) : !data ? (
-          <div style={{ color: '#808080', fontSize: 11, padding: '20px 0', textAlign: 'center' }}>
+          <div
+            style={{
+              color: colors.textSecondary,
+              fontSize: 11,
+              padding: '20px 0',
+              textAlign: 'center',
+            }}
+          >
             No usage data
           </div>
         ) : (
           <>
             {/* Overview cards */}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <StatCard label="Total Cost" value={fmtCost(data.totalCostUsd)} />
-              <StatCard label="Total Tokens" value={fmt(data.totalTokens)} />
-              <StatCard label="Requests" value={String(data.totalRequests)} />
+              <StatCard
+                label="Total Cost"
+                value={fmtCost(data.totalCostUsd)}
+                isDarkMode={isDarkMode}
+              />
+              <StatCard
+                label="Total Tokens"
+                value={fmt(data.totalTokens)}
+                isDarkMode={isDarkMode}
+              />
+              <StatCard
+                label="Requests"
+                value={String(data.totalRequests)}
+                isDarkMode={isDarkMode}
+              />
             </div>
 
             {/* Token Breakdown */}
             {(data.totalInputTokens != null || data.totalOutputTokens != null) && (
               <>
                 <div style={sectionTitle}>Token Breakdown</div>
-                <div style={{ background: '#252526', borderRadius: 2, padding: '4px 8px' }}>
+                <div style={{ background: colors.cardBg, borderRadius: 2, padding: '4px 8px' }}>
                   {data.totalInputTokens != null && (
                     <div style={rowStyle}>
-                      <span style={{ color: '#808080' }}>Input</span>
-                      <span style={{ color: '#d4d4d4' }}>{fmt(data.totalInputTokens)}</span>
+                      <span style={{ color: colors.textSecondary }}>Input</span>
+                      <span style={{ color: colors.text }}>{fmt(data.totalInputTokens)}</span>
                     </div>
                   )}
                   {data.totalOutputTokens != null && (
                     <div style={rowStyle}>
-                      <span style={{ color: '#808080' }}>Output</span>
-                      <span style={{ color: '#d4d4d4' }}>{fmt(data.totalOutputTokens)}</span>
+                      <span style={{ color: colors.textSecondary }}>Output</span>
+                      <span style={{ color: colors.text }}>{fmt(data.totalOutputTokens)}</span>
                     </div>
                   )}
                   {data.totalCacheReadTokens != null && data.totalCacheReadTokens > 0 && (
                     <div style={rowStyle}>
-                      <span style={{ color: '#808080' }}>Cache Read</span>
-                      <span style={{ color: '#d4d4d4' }}>{fmt(data.totalCacheReadTokens)}</span>
+                      <span style={{ color: colors.textSecondary }}>Cache Read</span>
+                      <span style={{ color: colors.text }}>{fmt(data.totalCacheReadTokens)}</span>
                     </div>
                   )}
                   {data.totalCacheCreationTokens != null && data.totalCacheCreationTokens > 0 && (
                     <div style={rowStyle}>
-                      <span style={{ color: '#808080' }}>Cache Write</span>
-                      <span style={{ color: '#d4d4d4' }}>{fmt(data.totalCacheCreationTokens)}</span>
+                      <span style={{ color: colors.textSecondary }}>Cache Write</span>
+                      <span style={{ color: colors.text }}>
+                        {fmt(data.totalCacheCreationTokens)}
+                      </span>
                     </div>
                   )}
                 </div>
@@ -202,12 +268,14 @@ const CostsTab: React.FC = () => {
             {data.byModel && Object.keys(data.byModel).length > 0 && (
               <>
                 <div style={sectionTitle}>By Model</div>
-                <div style={{ background: '#252526', borderRadius: 2, padding: '4px 8px' }}>
+                <div style={{ background: colors.cardBg, borderRadius: 2, padding: '4px 8px' }}>
                   {Object.entries(data.byModel).map(([model, d]) => (
                     <div key={model} style={rowStyle}>
-                      <span style={{ color: '#d4d4d4' }}>{shortModel(model)}</span>
+                      <span style={{ color: colors.text }}>{shortModel(model)}</span>
                       <span>
-                        <span style={{ color: '#808080', marginRight: 8 }}>{fmt(d.tokens)}</span>
+                        <span style={{ color: colors.textSecondary, marginRight: 8 }}>
+                          {fmt(d.tokens)}
+                        </span>
                         <span style={{ color: '#4ec9b0' }}>{fmtCost(d.costUsd)}</span>
                       </span>
                     </div>
@@ -222,7 +290,7 @@ const CostsTab: React.FC = () => {
                 <div style={sectionTitle}>Timeline</div>
                 <div
                   style={{
-                    background: '#252526',
+                    background: colors.cardBg,
                     borderRadius: 2,
                     padding: '4px 8px',
                     maxHeight: 160,
@@ -231,12 +299,12 @@ const CostsTab: React.FC = () => {
                 >
                   {data.timeline.map((entry) => (
                     <div key={entry.date} style={rowStyle}>
-                      <span style={{ color: '#808080' }}>{entry.date}</span>
+                      <span style={{ color: colors.textSecondary }}>{entry.date}</span>
                       <span>
-                        <span style={{ color: '#808080', marginRight: 8 }}>
+                        <span style={{ color: colors.textSecondary, marginRight: 8 }}>
                           {fmt(entry.totalTokens)}
                         </span>
-                        <span style={{ color: '#d4d4d4' }}>{fmtCost(entry.costUsd)}</span>
+                        <span style={{ color: colors.text }}>{fmtCost(entry.costUsd)}</span>
                       </span>
                     </div>
                   ))}
