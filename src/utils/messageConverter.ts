@@ -439,6 +439,8 @@ function processUserMessage(msg: RawMessage): ConvertedMessage | null {
     content.startsWith('<command-args>') ||
     content.startsWith('<local-command-stdout>') ||
     content.startsWith('<system-reminder>') ||
+    content.startsWith('<task-notification>') ||
+    content.startsWith('ARGUMENTS:') ||
     content.startsWith('Caveat:') ||
     content.startsWith('This session is being continued from a previous') ||
     content.startsWith('[Request interrupted') ||
