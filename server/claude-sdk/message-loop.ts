@@ -358,7 +358,16 @@ function processMessage({
   const currentSessionId = sessionState.capturedSessionId || sessionId;
 
   // Check if session has been aborted - stop sending messages to the frontend
+  // but still persist token data from result messages so cost is recorded
   if (currentSessionId && isSessionAborted(currentSessionId)) {
+    if (msg.type === 'result') {
+      handleTokenBudget(
+        ws as { send?: (data: unknown) => void },
+        message,
+        currentSessionId || null,
+        options
+      );
+    }
     return {
       capturedSessionId: sessionState.capturedSessionId,
       sessionCreatedSent: sessionState.sessionCreatedSent,
