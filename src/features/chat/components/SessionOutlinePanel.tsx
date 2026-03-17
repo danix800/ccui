@@ -92,6 +92,22 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
     return result;
   }, [activeMessageIds, entries]);
 
+  // Auto-scroll the outline panel to keep highlighted entries visible.
+  // When activeEntryIds changes, scroll the first highlighted entry into view (centered).
+  useEffect(() => {
+    if (activeEntryIds.size === 0 || !listRef.current) return;
+
+    // Find the first highlighted button element in the list
+    const buttons = listRef.current.querySelectorAll('button');
+    for (const btn of buttons) {
+      const entryId = btn.getAttribute('data-entry-id');
+      if (entryId && activeEntryIds.has(entryId)) {
+        btn.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        break;
+      }
+    }
+  }, [activeEntryIds]);
+
   if (!visible) return null;
 
   // Cap the displayed loaded count so it never exceeds the total
@@ -133,6 +149,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
             return (
               <button
                 key={`${entry.id}-${entry.globalIndex}`}
+                data-entry-id={entry.id}
                 onClick={() => onNavigate(entry.id)}
                 className={`w-full text-left px-3 py-2 border-b transition-colors ${
                   isActive
