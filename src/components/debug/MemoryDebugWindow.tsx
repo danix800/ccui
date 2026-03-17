@@ -198,7 +198,7 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
       {/* Title bar */}
       <div style={titleBarStyle} onMouseDown={onDragStart}>
         <Bug size={14} style={{ color: '#007acc', flexShrink: 0 }} />
-        <span style={{ fontSize: 12, fontWeight: 600, marginRight: 8 }}>Memory Debug</span>
+        <span style={{ fontSize: 12, fontWeight: 600, marginRight: 8 }}>Debug</span>
 
         {/* Minimized inline stats */}
         {minimized && snapshot && (

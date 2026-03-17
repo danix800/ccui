@@ -1101,7 +1101,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                     ? 'bg-blue-500 border-blue-500 text-white'
                     : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
                 }`}
-                title="Memory Debug"
+                title="Debug"
               >
                 <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">Debug</span>
                 <svg
