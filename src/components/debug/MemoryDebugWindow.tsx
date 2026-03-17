@@ -5,6 +5,7 @@ import GCTab from '@/components/debug/GCTab';
 import ListenersTab from '@/components/debug/ListenersTab';
 import MemoryTab from '@/components/debug/MemoryTab';
 import StressTestTab from '@/components/debug/StressTestTab';
+import { useTheme } from '@/contexts/useTheme';
 import {
   useMemoryDebug,
   useGCActions,
@@ -68,6 +69,7 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
   const [minimized, setMinimized] = useState(false);
   const [pos, setPos] = useState<WindowState>(loadState);
   const [zIndex, setZIndex] = useState(() => bringToFront());
+  const { isDarkMode } = useTheme();
 
   const handleFocus = useCallback(() => {
     setZIndex(bringToFront());
@@ -159,6 +161,25 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
     [pos.w, pos.h]
   );
 
+  // ── Theme colors ─────────────────────────────────────────────────────────
+  const colors = isDarkMode
+    ? {
+        bg: '#111827',
+        titleBarBg: '#1f2937',
+        text: '#e5e7eb',
+        textSecondary: '#9ca3af',
+        border: '#374151',
+        resizeHandle: 'linear-gradient(135deg, transparent 50%, #374151 50%)',
+      }
+    : {
+        bg: '#ffffff',
+        titleBarBg: '#f0f0f0',
+        text: '#1e1e1e',
+        textSecondary: '#666666',
+        border: '#d0d0d0',
+        resizeHandle: 'linear-gradient(135deg, transparent 50%, #d0d0d0 50%)',
+      };
+
   // ── Styles ───────────────────────────────────────────────────────────────
   const containerStyle: React.CSSProperties = {
     position: 'fixed',
@@ -166,16 +187,16 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
     top: pos.y,
     width: pos.w,
     height: minimized ? 32 : pos.h,
-    background: '#1e1e1e',
-    border: '1px solid #3c3c3c',
+    background: colors.bg,
+    border: `1px solid ${colors.border}`,
     borderRadius: 4,
     display: 'flex',
     flexDirection: 'column',
     fontFamily: 'Menlo, Monaco, Consolas, monospace',
     fontSize: 12,
-    color: '#d4d4d4',
+    color: colors.text,
     zIndex: zIndex,
-    boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
+    boxShadow: isDarkMode ? '0 8px 32px rgba(0,0,0,0.5)' : '0 8px 32px rgba(0,0,0,0.15)',
     overflow: 'hidden',
     transition: minimized ? 'height 0.15s ease' : undefined,
   };
@@ -184,8 +205,8 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
     display: 'flex',
     alignItems: 'center',
     height: 32,
-    background: '#252526',
-    borderBottom: minimized ? 'none' : '1px solid #3c3c3c',
+    background: colors.titleBarBg,
+    borderBottom: minimized ? 'none' : `1px solid ${colors.border}`,
     cursor: 'move',
     userSelect: 'none',
     flexShrink: 0,
@@ -198,11 +219,13 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
       {/* Title bar */}
       <div style={titleBarStyle} onMouseDown={onDragStart}>
         <Bug size={14} style={{ color: '#007acc', flexShrink: 0 }} />
-        <span style={{ fontSize: 12, fontWeight: 600, marginRight: 8 }}>Debug</span>
+        <span style={{ fontSize: 12, fontWeight: 600, marginRight: 8, color: colors.text }}>
+          Debug
+        </span>
 
         {/* Minimized inline stats */}
         {minimized && snapshot && (
-          <span style={{ fontSize: 10, color: '#808080', marginRight: 'auto' }}>
+          <span style={{ fontSize: 10, color: colors.textSecondary, marginRight: 'auto' }}>
             RSS {formatBytes(snapshot.processMemory.rss)} | Heap{' '}
             {formatBytes(snapshot.processMemory.heapUsed)}
           </span>
@@ -221,7 +244,7 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
                 style={{
                   padding: '4px 10px',
                   background: 'transparent',
-                  color: tab === t.id ? '#d4d4d4' : '#808080',
+                  color: tab === t.id ? colors.text : colors.textSecondary,
                   border: 'none',
                   borderBottom: tab === t.id ? '2px solid #007acc' : '2px solid transparent',
                   cursor: 'pointer',
@@ -244,7 +267,7 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
           style={{
             background: 'none',
             border: 'none',
-            color: '#808080',
+            color: colors.textSecondary,
             cursor: 'pointer',
             padding: 2,
           }}
@@ -260,7 +283,7 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
           style={{
             background: 'none',
             border: 'none',
-            color: '#808080',
+            color: colors.textSecondary,
             cursor: 'pointer',
             padding: 2,
           }}
@@ -323,7 +346,7 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
             width: 16,
             height: 16,
             cursor: 'nwse-resize',
-            background: 'linear-gradient(135deg, transparent 50%, #3c3c3c 50%)',
+            background: colors.resizeHandle,
             borderRadius: '0 0 4px 0',
           }}
         />

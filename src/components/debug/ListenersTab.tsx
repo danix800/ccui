@@ -1,6 +1,8 @@
 import { Loader2, AlertTriangle } from 'lucide-react';
 import React, { useEffect } from 'react';
 
+import { useTheme } from '@/contexts/useTheme';
+
 import type { EventListenerStats } from '@/hooks/useMemoryDebug';
 
 interface ListenersTabProps {
@@ -9,16 +11,24 @@ interface ListenersTabProps {
   onRefresh: () => void;
 }
 
-function SectionHeader({ title }: { title: string }) {
+function SectionHeader({
+  title,
+  border,
+  textSecondary,
+}: {
+  title: string;
+  border: string;
+  textSecondary: string;
+}) {
   return (
     <div
       style={{
         fontSize: 11,
-        color: '#808080',
+        color: textSecondary,
         textTransform: 'uppercase',
         letterSpacing: '0.5px',
         marginBottom: 4,
-        borderBottom: '1px solid #3c3c3c',
+        borderBottom: `1px solid ${border}`,
         paddingBottom: 4,
       }}
     >
@@ -27,12 +37,22 @@ function SectionHeader({ title }: { title: string }) {
   );
 }
 
-function EventRow({ name, count, warn }: { name: string; count: number; warn?: boolean }) {
+function EventRow({
+  name,
+  count,
+  warn,
+  text,
+}: {
+  name: string;
+  count: number;
+  warn?: boolean;
+  text: string;
+}) {
   return (
     <div
       style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', fontSize: 12 }}
     >
-      <span style={{ color: '#d4d4d4' }}>{String(name)}</span>
+      <span style={{ color: text }}>{String(name)}</span>
       <span style={{ color: warn ? '#f44747' : '#569cd6', fontWeight: warn ? 600 : 400 }}>
         {count}
         {warn && (
@@ -47,10 +67,26 @@ function EventRow({ name, count, warn }: { name: string; count: number; warn?: b
 }
 
 const ListenersTab: React.FC<ListenersTabProps> = ({ stats, loading, onRefresh }) => {
+  const { isDarkMode } = useTheme();
+
   // Fetch on first mount
   useEffect(() => {
     if (!stats) onRefresh();
   }, [stats, onRefresh]);
+
+  const colors = isDarkMode
+    ? {
+        text: '#e5e7eb',
+        textSecondary: '#9ca3af',
+        border: '#374151',
+        buttonBg: '#374151',
+      }
+    : {
+        text: '#1e1e1e',
+        textSecondary: '#666666',
+        border: '#d0d0d0',
+        buttonBg: '#e0e0e0',
+      };
 
   return (
     <div
@@ -64,14 +100,14 @@ const ListenersTab: React.FC<ListenersTabProps> = ({ stats, loading, onRefresh }
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h3 style={{ fontSize: 13, color: '#d4d4d4', margin: 0 }}>Event Listeners</h3>
+        <h3 style={{ fontSize: 13, color: colors.text, margin: 0 }}>Event Listeners</h3>
         <button
           onClick={onRefresh}
           disabled={loading}
           style={{
             padding: '4px 12px',
-            background: '#3c3c3c',
-            color: '#d4d4d4',
+            background: colors.buttonBg,
+            color: colors.text,
             border: 'none',
             borderRadius: 2,
             cursor: 'pointer',
@@ -87,13 +123,15 @@ const ListenersTab: React.FC<ListenersTabProps> = ({ stats, loading, onRefresh }
       </div>
 
       {!stats ? (
-        <div style={{ color: '#808080', fontSize: 12 }}>Loading...</div>
+        <div style={{ color: colors.textSecondary, fontSize: 12 }}>Loading...</div>
       ) : (
         <>
           {/* Process Listeners */}
           <div>
             <SectionHeader
               title={`Process (total: ${stats.process.totalListeners}, max: ${stats.process.maxListeners})`}
+              border={colors.border}
+              textSecondary={colors.textSecondary}
             />
             {stats.process.totalListeners > stats.process.maxListeners && (
               <div
@@ -116,6 +154,7 @@ const ListenersTab: React.FC<ListenersTabProps> = ({ stats, loading, onRefresh }
                 name={evt}
                 count={count}
                 warn={count > stats.process.maxListeners}
+                text={colors.text}
               />
             ))}
           </div>
@@ -125,18 +164,24 @@ const ListenersTab: React.FC<ListenersTabProps> = ({ stats, loading, onRefresh }
             <div>
               <SectionHeader
                 title={`WebSocket Server (clients: ${stats.websocketServer.connectedClients})`}
+                border={colors.border}
+                textSecondary={colors.textSecondary}
               />
               {Object.entries(stats.websocketServer.events).map(([evt, count]) => (
-                <EventRow key={evt} name={evt} count={count} />
+                <EventRow key={evt} name={evt} count={count} text={colors.text} />
               ))}
             </div>
           )}
 
           {/* PTY Sessions */}
           <div>
-            <SectionHeader title={`PTY Sessions (active: ${stats.ptySessions.activeCount})`} />
+            <SectionHeader
+              title={`PTY Sessions (active: ${stats.ptySessions.activeCount})`}
+              border={colors.border}
+              textSecondary={colors.textSecondary}
+            />
             {stats.ptySessions.sessions.length === 0 ? (
-              <div style={{ fontSize: 12, color: '#808080' }}>No active sessions</div>
+              <div style={{ fontSize: 12, color: colors.textSecondary }}>No active sessions</div>
             ) : (
               stats.ptySessions.sessions.map((s) => (
                 <div
@@ -148,8 +193,10 @@ const ListenersTab: React.FC<ListenersTabProps> = ({ stats, loading, onRefresh }
                     padding: '2px 0',
                   }}
                 >
-                  <span style={{ color: '#d4d4d4' }}>{s.key}</span>
-                  <span style={{ color: s.status === 'running' ? '#4ec9b0' : '#808080' }}>
+                  <span style={{ color: colors.text }}>{s.key}</span>
+                  <span
+                    style={{ color: s.status === 'running' ? '#4ec9b0' : colors.textSecondary }}
+                  >
                     {s.status} {s.hasWebSocket ? '(ws)' : ''}
                   </span>
                 </div>
@@ -158,7 +205,7 @@ const ListenersTab: React.FC<ListenersTabProps> = ({ stats, loading, onRefresh }
           </div>
 
           {/* Default Max Listeners */}
-          <div style={{ fontSize: 11, color: '#808080' }}>
+          <div style={{ fontSize: 11, color: colors.textSecondary }}>
             EventEmitter.defaultMaxListeners = {stats.defaultMaxListeners}
           </div>
         </>

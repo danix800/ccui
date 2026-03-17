@@ -1,6 +1,7 @@
 import { Loader2 } from 'lucide-react';
 import React from 'react';
 
+import { useTheme } from '@/contexts/useTheme';
 import { formatBytes } from '@/hooks/useMemoryDebug';
 
 import type { StressTestResult } from '@/hooks/useMemoryDebug';
@@ -18,18 +19,6 @@ const SCENARIOS = [
   { id: 'ws-churn', label: 'WS Churn', desc: '20 WebSocket open/close cycles' },
   { id: 'hammer', label: 'Hammer', desc: '100 rapid sequential requests' },
 ];
-
-const btnBase: React.CSSProperties = {
-  padding: '6px 12px',
-  color: '#d4d4d4',
-  border: 'none',
-  borderRadius: 2,
-  cursor: 'pointer',
-  fontSize: 12,
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 6,
-};
 
 function DeltaValue({ bytes }: { bytes: number }) {
   const color = bytes > 0 ? '#f44747' : bytes < 0 ? '#4ec9b0' : '#808080';
@@ -49,6 +38,36 @@ const StressTestTab: React.FC<StressTestTabProps> = ({
   onRunAll,
   onClear,
 }) => {
+  const { isDarkMode } = useTheme();
+
+  const colors = isDarkMode
+    ? {
+        text: '#e5e7eb',
+        textSecondary: '#9ca3af',
+        border: '#374151',
+        rowBorder: '#1f2937',
+        buttonBg: '#374151',
+      }
+    : {
+        text: '#1e1e1e',
+        textSecondary: '#666666',
+        border: '#d0d0d0',
+        rowBorder: '#ebebeb',
+        buttonBg: '#e0e0e0',
+      };
+
+  const btnBase: React.CSSProperties = {
+    padding: '6px 12px',
+    color: colors.text,
+    border: 'none',
+    borderRadius: 2,
+    cursor: 'pointer',
+    fontSize: 12,
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 6,
+  };
+
   return (
     <div
       style={{
@@ -70,7 +89,8 @@ const StressTestTab: React.FC<StressTestTabProps> = ({
             title={s.desc}
             style={{
               ...btnBase,
-              background: running === s.id ? '#007acc' : '#3c3c3c',
+              background: running === s.id ? '#007acc' : colors.buttonBg,
+              color: running === s.id ? '#ffffff' : colors.text,
               opacity: running !== null && running !== s.id ? 0.5 : 1,
             }}
           >
@@ -81,7 +101,12 @@ const StressTestTab: React.FC<StressTestTabProps> = ({
         <button
           onClick={onRunAll}
           disabled={running !== null}
-          style={{ ...btnBase, background: '#007acc', opacity: running !== null ? 0.5 : 1 }}
+          style={{
+            ...btnBase,
+            background: '#007acc',
+            color: '#ffffff',
+            opacity: running !== null ? 0.5 : 1,
+          }}
         >
           {running !== null && <Loader2 size={12} className="animate-spin" />}
           Run All
@@ -89,7 +114,12 @@ const StressTestTab: React.FC<StressTestTabProps> = ({
         {results.length > 0 && (
           <button
             onClick={onClear}
-            style={{ ...btnBase, background: '#3c3c3c', marginLeft: 'auto' }}
+            style={{
+              ...btnBase,
+              background: colors.buttonBg,
+              color: colors.text,
+              marginLeft: 'auto',
+            }}
           >
             Clear
           </button>
@@ -98,27 +128,31 @@ const StressTestTab: React.FC<StressTestTabProps> = ({
 
       {/* Results */}
       {results.length === 0 ? (
-        <div style={{ color: '#808080', fontSize: 12 }}>
+        <div style={{ color: colors.textSecondary, fontSize: 12 }}>
           Run a stress test scenario to see memory impact.
         </div>
       ) : (
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
           <thead>
-            <tr style={{ borderBottom: '1px solid #3c3c3c' }}>
-              <th style={{ padding: '4px 8px', textAlign: 'left', color: '#808080' }}>Scenario</th>
-              <th style={{ padding: '4px 8px', textAlign: 'right', color: '#808080' }}>
+            <tr style={{ borderBottom: `1px solid ${colors.border}` }}>
+              <th style={{ padding: '4px 8px', textAlign: 'left', color: colors.textSecondary }}>
+                Scenario
+              </th>
+              <th style={{ padding: '4px 8px', textAlign: 'right', color: colors.textSecondary }}>
                 RSS Delta
               </th>
-              <th style={{ padding: '4px 8px', textAlign: 'right', color: '#808080' }}>
+              <th style={{ padding: '4px 8px', textAlign: 'right', color: colors.textSecondary }}>
                 Heap Delta
               </th>
-              <th style={{ padding: '4px 8px', textAlign: 'right', color: '#808080' }}>Duration</th>
+              <th style={{ padding: '4px 8px', textAlign: 'right', color: colors.textSecondary }}>
+                Duration
+              </th>
             </tr>
           </thead>
           <tbody>
             {results.map((r, i) => (
-              <tr key={i} style={{ borderBottom: '1px solid #2d2d2d' }}>
-                <td style={{ padding: '4px 8px', color: '#d4d4d4' }}>
+              <tr key={i} style={{ borderBottom: `1px solid ${colors.rowBorder}` }}>
+                <td style={{ padding: '4px 8px', color: colors.text }}>
                   {SCENARIOS.find((s) => s.id === r.scenario)?.label ?? r.scenario}
                 </td>
                 <td style={{ padding: '4px 8px', textAlign: 'right' }}>
@@ -127,7 +161,7 @@ const StressTestTab: React.FC<StressTestTabProps> = ({
                 <td style={{ padding: '4px 8px', textAlign: 'right' }}>
                   <DeltaValue bytes={r.delta.heapUsed} />
                 </td>
-                <td style={{ padding: '4px 8px', textAlign: 'right', color: '#808080' }}>
+                <td style={{ padding: '4px 8px', textAlign: 'right', color: colors.textSecondary }}>
                   {r.duration}ms
                 </td>
               </tr>

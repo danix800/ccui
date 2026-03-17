@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 
+import { useTheme } from '@/contexts/useTheme';
 import { formatBytes, formatUptime } from '@/hooks/useMemoryDebug';
 
 import type { MemorySnapshot, MemorySample, RefreshInterval } from '@/hooks/useMemoryDebug';
@@ -20,10 +21,32 @@ const INTERVALS: { label: string; value: RefreshInterval }[] = [
   { label: '30s', value: 30 },
 ];
 
-function StatCard({ label, value }: { label: string; value: string }) {
+function StatCard({
+  label,
+  value,
+  isDarkMode,
+}: {
+  label: string;
+  value: string;
+  isDarkMode: boolean;
+}) {
   return (
-    <div style={{ padding: '6px 10px', background: '#252526', borderRadius: 2 }}>
-      <div style={{ fontSize: 10, color: '#808080', textTransform: 'uppercase' }}>{label}</div>
+    <div
+      style={{
+        padding: '6px 10px',
+        background: isDarkMode ? '#1f2937' : '#f0f0f0',
+        borderRadius: 2,
+      }}
+    >
+      <div
+        style={{
+          fontSize: 10,
+          color: isDarkMode ? '#9ca3af' : '#666666',
+          textTransform: 'uppercase',
+        }}
+      >
+        {label}
+      </div>
       <div style={{ fontSize: 14, color: '#569cd6', fontWeight: 600 }}>{value}</div>
     </div>
   );
@@ -71,9 +94,26 @@ const MemoryTab: React.FC<MemoryTabProps> = ({
   onRefresh,
 }) => {
   const { ref: chartRef, width: chartW, height: chartH } = useContainerSize();
+  const { isDarkMode } = useTheme();
+
+  const colors = isDarkMode
+    ? {
+        text: '#e5e7eb',
+        textSecondary: '#9ca3af',
+        border: '#374151',
+        buttonBg: '#374151',
+        tooltipBg: '#1f2937',
+      }
+    : {
+        text: '#1e1e1e',
+        textSecondary: '#666666',
+        border: '#d0d0d0',
+        buttonBg: '#e0e0e0',
+        tooltipBg: '#ffffff',
+      };
 
   if (!snapshot) {
-    return <div style={{ padding: 16, color: '#808080' }}>Loading...</div>;
+    return <div style={{ padding: 16, color: colors.textSecondary }}>Loading...</div>;
   }
 
   const { processMemory, uptime } = snapshot;
@@ -83,10 +123,18 @@ const MemoryTab: React.FC<MemoryTabProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: 8, padding: 8 }}>
       {/* Stats row */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <StatCard label="RSS" value={formatBytes(processMemory.rss)} />
-        <StatCard label="Heap Used" value={formatBytes(processMemory.heapUsed)} />
-        <StatCard label="Heap Total" value={formatBytes(processMemory.heapTotal)} />
-        <StatCard label="Uptime" value={formatUptime(uptime)} />
+        <StatCard label="RSS" value={formatBytes(processMemory.rss)} isDarkMode={isDarkMode} />
+        <StatCard
+          label="Heap Used"
+          value={formatBytes(processMemory.heapUsed)}
+          isDarkMode={isDarkMode}
+        />
+        <StatCard
+          label="Heap Total"
+          value={formatBytes(processMemory.heapTotal)}
+          isDarkMode={isDarkMode}
+        />
+        <StatCard label="Uptime" value={formatUptime(uptime)} isDarkMode={isDarkMode} />
       </div>
 
       {/* Chart */}
@@ -98,26 +146,26 @@ const MemoryTab: React.FC<MemoryTabProps> = ({
             data={data}
             margin={{ top: 4, right: 8, left: 0, bottom: 4 }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke="#3c3c3c" />
+            <CartesianGrid strokeDasharray="3 3" stroke={colors.border} />
             <XAxis
               dataKey="time"
-              tick={{ fontSize: 10, fill: '#808080' }}
-              stroke="#3c3c3c"
+              tick={{ fontSize: 10, fill: colors.textSecondary }}
+              stroke={colors.border}
               interval="preserveStartEnd"
             />
             <YAxis
-              tick={{ fontSize: 10, fill: '#808080' }}
-              stroke="#3c3c3c"
+              tick={{ fontSize: 10, fill: colors.textSecondary }}
+              stroke={colors.border}
               unit=" MB"
               width={60}
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: '#252526',
-                border: '1px solid #3c3c3c',
+                backgroundColor: colors.tooltipBg,
+                border: `1px solid ${colors.border}`,
                 borderRadius: 2,
                 fontSize: 12,
-                color: '#d4d4d4',
+                color: colors.text,
               }}
             />
             <Line type="monotone" dataKey="RSS" stroke="#f44747" dot={false} strokeWidth={1.5} />
@@ -141,15 +189,15 @@ const MemoryTab: React.FC<MemoryTabProps> = ({
 
       {/* Controls */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
-        <span style={{ color: '#808080' }}>Auto-refresh:</span>
+        <span style={{ color: colors.textSecondary }}>Auto-refresh:</span>
         {INTERVALS.map((iv) => (
           <button
             key={iv.value}
             onClick={() => setRefreshInterval(iv.value)}
             style={{
               padding: '2px 8px',
-              background: refreshInterval === iv.value ? '#007acc' : '#3c3c3c',
-              color: '#d4d4d4',
+              background: refreshInterval === iv.value ? '#007acc' : colors.buttonBg,
+              color: refreshInterval === iv.value ? '#ffffff' : colors.text,
               border: 'none',
               borderRadius: 2,
               cursor: 'pointer',
@@ -164,8 +212,8 @@ const MemoryTab: React.FC<MemoryTabProps> = ({
           style={{
             marginLeft: 'auto',
             padding: '2px 10px',
-            background: '#3c3c3c',
-            color: '#d4d4d4',
+            background: colors.buttonBg,
+            color: colors.text,
             border: 'none',
             borderRadius: 2,
             cursor: 'pointer',

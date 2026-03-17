@@ -1,6 +1,7 @@
 import { Loader2 } from 'lucide-react';
 import React from 'react';
 
+import { useTheme } from '@/contexts/useTheme';
 import { formatBytes } from '@/hooks/useMemoryDebug';
 
 import type { GCResult, HeapSnapshotResult } from '@/hooks/useMemoryDebug';
@@ -20,26 +21,30 @@ function CompareRow({
   before,
   after,
   freed,
+  text,
+  textSecondary,
 }: {
   label: string;
   before: number;
   after: number;
   freed: number;
+  text: string;
+  textSecondary: string;
 }) {
   return (
     <tr>
-      <td style={{ padding: '4px 8px', color: '#d4d4d4' }}>{label}</td>
-      <td style={{ padding: '4px 8px', color: '#808080', textAlign: 'right' }}>
+      <td style={{ padding: '4px 8px', color: text }}>{label}</td>
+      <td style={{ padding: '4px 8px', color: textSecondary, textAlign: 'right' }}>
         {formatBytes(before)}
       </td>
-      <td style={{ padding: '4px 8px', color: '#808080', textAlign: 'right' }}>
+      <td style={{ padding: '4px 8px', color: textSecondary, textAlign: 'right' }}>
         {formatBytes(after)}
       </td>
       <td
         style={{
           padding: '4px 8px',
           textAlign: 'right',
-          color: freed > 0 ? '#4ec9b0' : freed < 0 ? '#f44747' : '#808080',
+          color: freed > 0 ? '#4ec9b0' : freed < 0 ? '#f44747' : textSecondary,
         }}
       >
         {freed > 0 ? '+' : ''}
@@ -48,19 +53,6 @@ function CompareRow({
     </tr>
   );
 }
-
-const btnStyle: React.CSSProperties = {
-  padding: '6px 16px',
-  background: '#3c3c3c',
-  color: '#d4d4d4',
-  border: 'none',
-  borderRadius: 2,
-  cursor: 'pointer',
-  fontSize: 12,
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 6,
-};
 
 const GCTab: React.FC<GCTabProps> = ({
   gcResult,
@@ -71,6 +63,41 @@ const GCTab: React.FC<GCTabProps> = ({
   onTriggerGC,
   onTakeSnapshot,
 }) => {
+  const { isDarkMode } = useTheme();
+
+  const colors = isDarkMode
+    ? {
+        text: '#e5e7eb',
+        textSecondary: '#9ca3af',
+        border: '#374151',
+        buttonBg: '#374151',
+        cardBg: '#1f2937',
+        loadingBg: '#1f2937',
+        errorBg: '#2d2020',
+      }
+    : {
+        text: '#1e1e1e',
+        textSecondary: '#666666',
+        border: '#d0d0d0',
+        buttonBg: '#e0e0e0',
+        cardBg: '#f8f9fa',
+        loadingBg: '#f0f0f0',
+        errorBg: '#fff0f0',
+      };
+
+  const btnStyle: React.CSSProperties = {
+    padding: '6px 16px',
+    background: colors.buttonBg,
+    color: colors.text,
+    border: 'none',
+    borderRadius: 2,
+    cursor: 'pointer',
+    fontSize: 12,
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 6,
+  };
+
   return (
     <div
       style={{
@@ -85,11 +112,15 @@ const GCTab: React.FC<GCTabProps> = ({
       {/* GC Section */}
       <div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-          <h3 style={{ fontSize: 13, color: '#d4d4d4', margin: 0 }}>Garbage Collection</h3>
+          <h3 style={{ fontSize: 13, color: colors.text, margin: 0 }}>Garbage Collection</h3>
           <button
             onClick={onTriggerGC}
             disabled={gcLoading}
-            style={{ ...btnStyle, background: gcLoading ? '#252526' : '#007acc' }}
+            style={{
+              ...btnStyle,
+              background: gcLoading ? colors.loadingBg : '#007acc',
+              color: gcLoading ? colors.textSecondary : '#ffffff',
+            }}
           >
             {gcLoading && <Loader2 size={12} className="animate-spin" />}
             Trigger GC
@@ -99,11 +130,19 @@ const GCTab: React.FC<GCTabProps> = ({
         {gcResult && (
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead>
-              <tr style={{ borderBottom: '1px solid #3c3c3c' }}>
-                <th style={{ padding: '4px 8px', textAlign: 'left', color: '#808080' }}>Metric</th>
-                <th style={{ padding: '4px 8px', textAlign: 'right', color: '#808080' }}>Before</th>
-                <th style={{ padding: '4px 8px', textAlign: 'right', color: '#808080' }}>After</th>
-                <th style={{ padding: '4px 8px', textAlign: 'right', color: '#808080' }}>Freed</th>
+              <tr style={{ borderBottom: `1px solid ${colors.border}` }}>
+                <th style={{ padding: '4px 8px', textAlign: 'left', color: colors.textSecondary }}>
+                  Metric
+                </th>
+                <th style={{ padding: '4px 8px', textAlign: 'right', color: colors.textSecondary }}>
+                  Before
+                </th>
+                <th style={{ padding: '4px 8px', textAlign: 'right', color: colors.textSecondary }}>
+                  After
+                </th>
+                <th style={{ padding: '4px 8px', textAlign: 'right', color: colors.textSecondary }}>
+                  Freed
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -112,18 +151,24 @@ const GCTab: React.FC<GCTabProps> = ({
                 before={gcResult.before.rss}
                 after={gcResult.after.rss}
                 freed={gcResult.freed.rss}
+                text={colors.text}
+                textSecondary={colors.textSecondary}
               />
               <CompareRow
                 label="Heap Used"
                 before={gcResult.before.heapUsed}
                 after={gcResult.after.heapUsed}
                 freed={gcResult.freed.heapUsed}
+                text={colors.text}
+                textSecondary={colors.textSecondary}
               />
               <CompareRow
                 label="Heap Total"
                 before={gcResult.before.heapTotal}
                 after={gcResult.after.heapTotal}
                 freed={gcResult.freed.heapTotal}
+                text={colors.text}
+                textSecondary={colors.textSecondary}
               />
             </tbody>
           </table>
@@ -133,11 +178,15 @@ const GCTab: React.FC<GCTabProps> = ({
       {/* Heap Snapshot Section */}
       <div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-          <h3 style={{ fontSize: 13, color: '#d4d4d4', margin: 0 }}>Heap Snapshot</h3>
+          <h3 style={{ fontSize: 13, color: colors.text, margin: 0 }}>Heap Snapshot</h3>
           <button
             onClick={onTakeSnapshot}
             disabled={snapshotLoading}
-            style={{ ...btnStyle, background: snapshotLoading ? '#252526' : '#3c3c3c' }}
+            style={{
+              ...btnStyle,
+              background: snapshotLoading ? colors.loadingBg : colors.buttonBg,
+              color: snapshotLoading ? colors.textSecondary : colors.text,
+            }}
           >
             {snapshotLoading && <Loader2 size={12} className="animate-spin" />}
             Take Snapshot
@@ -148,23 +197,25 @@ const GCTab: React.FC<GCTabProps> = ({
           <div
             style={{
               fontSize: 12,
-              color: '#d4d4d4',
-              background: '#252526',
+              color: colors.text,
+              background: colors.cardBg,
               padding: 8,
               borderRadius: 2,
             }}
           >
             <div>
-              <span style={{ color: '#808080' }}>File: </span>
+              <span style={{ color: colors.textSecondary }}>File: </span>
               <span style={{ color: '#569cd6' }}>{snapshotResult.filename}</span>
             </div>
             <div>
-              <span style={{ color: '#808080' }}>Size: </span>
+              <span style={{ color: colors.textSecondary }}>Size: </span>
               <span style={{ color: '#569cd6' }}>{formatBytes(snapshotResult.size)}</span>
             </div>
             <div>
-              <span style={{ color: '#808080' }}>Path: </span>
-              <span style={{ color: '#808080', fontSize: 10 }}>{snapshotResult.path}</span>
+              <span style={{ color: colors.textSecondary }}>Path: </span>
+              <span style={{ color: colors.textSecondary, fontSize: 10 }}>
+                {snapshotResult.path}
+              </span>
             </div>
           </div>
         )}
@@ -176,7 +227,7 @@ const GCTab: React.FC<GCTabProps> = ({
           style={{
             fontSize: 12,
             color: '#f44747',
-            background: '#2d2020',
+            background: colors.errorBg,
             padding: 8,
             borderRadius: 2,
           }}
