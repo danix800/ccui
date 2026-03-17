@@ -1363,6 +1363,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             safeLocalStorage={safeLocalStorage}
             isTextareaExpanded={isTextareaExpanded}
             setIsTextareaExpanded={setIsTextareaExpanded}
+            slashCommands={slashCommands}
           />
         </div>
       </div>

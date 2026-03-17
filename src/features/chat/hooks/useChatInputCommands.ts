@@ -1,13 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 
-import { authenticatedFetch } from '@/utils/api';
-
-import type { ProjectViewModel } from '@shared/models';
-
-interface SlashCommand {
-  name: string;
-  description?: string;
-}
+import type { Command } from '@/utils/commandGrouper';
 
 interface SafeLocalStorage {
   getItem: (key: string) => string | null;
@@ -20,50 +13,25 @@ interface CommandStats {
 }
 
 interface HookParams {
-  selectedProject: ProjectViewModel | null;
+  /** Commands loaded by the parent (from useCommandHandling) */
+  commands: Command[];
   safeLocalStorage: SafeLocalStorage;
 }
 
 /**
  * Custom hook for managing slash command input detection and menu display
- * Handles command loading, filtering, selection, and stats tracking
+ * Handles command filtering, selection, and stats tracking.
+ * Commands are provided externally (loaded by useCommandHandling in ChatInterface).
  */
-export function useChatInputCommands({ selectedProject, safeLocalStorage }: HookParams) {
+export function useChatInputCommands({ commands, safeLocalStorage }: HookParams) {
   const commandQueryTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  const [slashCommands, setSlashCommands] = useState<SlashCommand[]>([]);
   const [showCommandMenu, setShowCommandMenu] = useState<boolean>(false);
   const [slashPosition, setSlashPosition] = useState<number>(-1);
   const [commandQuery, setCommandQuery] = useState<string>('');
   const [selectedCommandIndex, setSelectedCommandIndex] = useState<number>(-1);
-  const [filteredCommands, setFilteredCommands] = useState<SlashCommand[]>([]);
+  const [filteredCommands, setFilteredCommands] = useState<Command[]>([]);
   const [frequentCommands, setFrequentCommands] = useState<string[]>([]);
-
-  // Load slash commands
-  useEffect(() => {
-    const loadSlashCommands = async () => {
-      if (!selectedProject) return;
-
-      try {
-        const response = await authenticatedFetch(
-          `/api/projects/${selectedProject.name}/slash-commands`
-        );
-        if (response.ok) {
-          const contentType = response.headers.get('content-type');
-          // Only parse JSON if response is actually JSON
-          if (contentType && contentType.includes('application/json')) {
-            const commands = await response.json();
-            setSlashCommands(commands);
-          }
-        }
-        // Silently ignore 404 - slash commands endpoint may not exist
-      } catch (_error) {
-        // Silently ignore - slash commands are optional
-      }
-    };
-
-    loadSlashCommands();
-  }, [selectedProject, selectedProject?.name]);
 
   // Load frequent commands from localStorage
   useEffect(() => {
@@ -82,21 +50,22 @@ export function useChatInputCommands({ selectedProject, safeLocalStorage }: Hook
     }
   }, [safeLocalStorage]);
 
-  // Filter slash commands based on query
+  // Filter commands based on query
   useEffect(() => {
     if (!showCommandMenu) {
       setFilteredCommands([]);
       return;
     }
 
-    const filtered = slashCommands.filter(
+    const lowerQuery = commandQuery.toLowerCase();
+    const filtered = commands.filter(
       (cmd) =>
-        cmd.name.toLowerCase().includes(commandQuery.toLowerCase()) ||
-        cmd.description?.toLowerCase().includes(commandQuery.toLowerCase())
+        cmd.name?.toLowerCase().includes(lowerQuery) ||
+        cmd.description?.toLowerCase().includes(lowerQuery)
     );
 
     setFilteredCommands(filtered);
-  }, [commandQuery, slashCommands, showCommandMenu]);
+  }, [commandQuery, commands, showCommandMenu]);
 
   // Detect slash command in input
   const detectCommand = useCallback((inputValue: string, cursorPos: number) => {
@@ -218,7 +187,6 @@ export function useChatInputCommands({ selectedProject, safeLocalStorage }: Hook
 
   return {
     // State
-    slashCommands,
     showCommandMenu,
     slashPosition,
     commandQuery,

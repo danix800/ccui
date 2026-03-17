@@ -1,10 +1,7 @@
 import { useCallback } from 'react';
 
+import type { Command } from '@/utils/commandGrouper';
 import type { SessionListItem } from '@shared/models';
-
-interface Command {
-  name: string;
-}
 
 interface FileItem {
   path: string;

@@ -83,6 +83,8 @@ interface ChatInputProps {
   safeLocalStorage: SafeLocalStorage;
   isTextareaExpanded: boolean;
   setIsTextareaExpanded: React.Dispatch<React.SetStateAction<boolean>>;
+  /** Slash commands loaded by ChatInterface via useCommandHandling */
+  slashCommands?: Command[];
 }
 
 function ChatInput({
@@ -113,6 +115,7 @@ function ChatInput({
   safeLocalStorage,
   isTextareaExpanded,
   setIsTextareaExpanded,
+  slashCommands = [],
 }: ChatInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [isInputFocused, setIsInputFocused] = useState<boolean>(false);
@@ -142,7 +145,7 @@ function ChatInput({
     updateCommandStats,
     resetCommandMenu,
     handleCommandKeyDown,
-  } = useChatInputCommands({ selectedProject, safeLocalStorage });
+  } = useChatInputCommands({ commands: slashCommands, safeLocalStorage });
 
   const {
     showFileDropdown,
