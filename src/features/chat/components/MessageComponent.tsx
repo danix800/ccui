@@ -415,9 +415,8 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
               if (!content) return null;
               // Always wrap tool result content in a collapsible details element
               // for consistent display regardless of content length
-              const isLong = content.length > 300;
               return (
-                <details open={autoExpandTools || !isLong}>
+                <details open={autoExpandTools}>
                   <summary
                     className={`cursor-pointer hover:opacity-80 mb-2 flex items-center gap-2 ${
                       isError
