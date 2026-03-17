@@ -293,8 +293,8 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
                 pending.status = 'error';
               }
             }
-            // Track when we get responses
-            if (type === 'claude-response' && isPlainRecord(data)) {
+            // Track when we get responses (Claude or other providers)
+            if ((type === 'claude-response' || type === 'chat.message') && isPlainRecord(data)) {
               // Also try to get sessionId from response
               if (typeof data.sessionId === 'string' && !capturedSessionId) {
                 capturedSessionId = data.sessionId;
@@ -315,16 +315,25 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
 
             // Broadcast important messages to all WebSocket clients
             const broadcastTypes = [
+              // Claude events
               'claude-permission-request',
               'claude-permission-cancelled',
               'claude-permission-auto-allowed',
               'claude-permission-auto-denied',
               'claude-permission-timeout-fallback',
-              'session-created',
-              'session.created',
               'claude-response',
               'claude-complete',
               'claude-error',
+              // Shared events
+              'session-created',
+              'session.created',
+              'error',
+              // Provider-agnostic chat events (OpenCode, Cursor, Codex)
+              'session.status',
+              'chat.delta',
+              'chat.message',
+              'chat.tool_call',
+              'chat.tool_result',
             ];
             if (typeof type === 'string' && broadcastTypes.includes(type)) {
               broadcastToClients(data);
