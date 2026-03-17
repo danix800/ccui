@@ -31,6 +31,7 @@ interface ProjectItemProps {
   isExpanded?: boolean;
   isMobile?: boolean;
   isSelected?: boolean;
+  isSessionFiltered?: boolean;
   isStarred?: boolean;
   loadMoreSessions: (projectName: string) => void;
   loadingSessions?: Record<string, boolean>;
@@ -67,6 +68,7 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
   isExpanded,
   isSelected,
   isStarred,
+  isSessionFiltered,
   isDeleting,
   editingProject,
   editingName,
@@ -123,6 +125,7 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
           project={project}
           isExpanded={isExpanded}
           isSelected={isSelected}
+          isSessionFiltered={isSessionFiltered}
           isStarred={isStarred}
           isAIMaster={isAIMaster}
           displayName={displayName}
@@ -148,6 +151,7 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
           project={project}
           isExpanded={isExpanded}
           isSelected={isSelected}
+          isSessionFiltered={isSessionFiltered}
           isStarred={isStarred}
           isAIMaster={isAIMaster}
           displayName={displayName}

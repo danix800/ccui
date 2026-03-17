@@ -27,6 +27,7 @@ interface DesktopProjectHeaderProps {
   isAIMaster?: boolean;
   isExpanded?: boolean;
   isSelected?: boolean;
+  isSessionFiltered?: boolean;
   isStarred?: boolean;
   onCancelEditing: () => void;
   onContextMenu: (projectName: string, e: React.MouseEvent) => void;
@@ -46,6 +47,7 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
   project,
   isExpanded,
   isSelected,
+  isSessionFiltered,
   isStarred,
   isAIMaster,
   displayName,
@@ -131,6 +133,7 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
               <div className="text-xs text-muted-foreground">
                 {(() => {
                   const sessionCount = getAllSessions(project).length;
+                  if (isSessionFiltered) return sessionCount;
                   const totalCount = project.sessionMeta?.totalCount;
                   return totalCount && totalCount > sessionCount ? totalCount : sessionCount;
                 })()}

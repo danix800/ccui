@@ -29,6 +29,7 @@ interface MobileProjectHeaderProps {
   isAIMaster?: boolean;
   isExpanded?: boolean;
   isSelected?: boolean;
+  isSessionFiltered?: boolean;
   isStarred?: boolean;
   mcpServerStatus?: Record<string, boolean>;
   onCancelEditing: () => void;
@@ -49,6 +50,7 @@ const MobileProjectHeader: React.FC<MobileProjectHeaderProps> = ({
   project,
   isExpanded,
   isSelected,
+  isSessionFiltered,
   isStarred,
   isAIMaster,
   displayName,
@@ -158,6 +160,9 @@ const MobileProjectHeader: React.FC<MobileProjectHeaderProps> = ({
                   <p className="text-xs text-muted-foreground">
                     {(() => {
                       const sessionCount = getAllSessions(project).length;
+                      if (isSessionFiltered) {
+                        return `${sessionCount} session${sessionCount === 1 ? '' : 's'}`;
+                      }
                       const totalCount = project.sessionMeta?.totalCount;
                       const count = (
                         totalCount && totalCount > sessionCount ? totalCount : sessionCount
