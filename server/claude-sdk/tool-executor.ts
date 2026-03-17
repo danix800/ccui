@@ -154,10 +154,12 @@ export function createCanUseToolCallback({
     if (toolName === 'AskUserQuestion') {
       console.log(`[canUseTool] AskUserQuestion detected - routing to UI for user input`);
       const requestId = createRequestId();
+      // Prefer the per-session closure over the shared writer's sessionId.
+      // The writer is shared across all sessions on the same WebSocket connection,
+      // so ws.getSessionId() may return a different session's ID.
       const currentSessionId =
-        ws.getSessionId && typeof ws.getSessionId === 'function'
-          ? ws.getSessionId()
-          : getSessionId();
+        getSessionId() ||
+        (ws.getSessionId && typeof ws.getSessionId === 'function' ? ws.getSessionId() : null);
 
       if (currentSessionId) {
         updateSessionStatus(currentSessionId, 'waiting_input');
@@ -206,11 +208,10 @@ export function createCanUseToolCallback({
         permissionPolicy
       );
 
-      // Use ws.getSessionId() if available for dynamic session ID lookup
+      // Prefer per-session closure over shared writer (see AskUserQuestion comment above)
       const evalSessionId =
-        ws.getSessionId && typeof ws.getSessionId === 'function'
-          ? ws.getSessionId()
-          : getSessionId();
+        getSessionId() ||
+        (ws.getSessionId && typeof ws.getSessionId === 'function' ? ws.getSessionId() : null);
 
       if (evalResult.decision === 'allow') {
         console.log(`[PermissionEval] ALLOW: ${toolName} - ${evalResult.reason}`);
@@ -240,10 +241,15 @@ export function createCanUseToolCallback({
 
     const requestId = createRequestId();
 
-    // Use ws.getSessionId() if available for dynamic session ID lookup
-    // This handles persistent Query reuse where the closure's capturedSessionId may be stale
+    // Prefer the per-session closure over the shared writer's sessionId.
+    // The writer is shared across all sessions on the same WebSocket connection,
+    // so ws.getSessionId() may return a different session's ID when multiple
+    // sessions run concurrently. The closure's getSessionId() is always scoped
+    // to the correct session. Fall back to ws.getSessionId() only when the
+    // closure returns null (e.g. persistent Query before session creation).
     const currentSessionId =
-      ws.getSessionId && typeof ws.getSessionId === 'function' ? ws.getSessionId() : getSessionId();
+      getSessionId() ||
+      (ws.getSessionId && typeof ws.getSessionId === 'function' ? ws.getSessionId() : null);
 
     console.log(
       `[DEBUG] Tool permission request: toolName=${toolName}, sessionId=${currentSessionId}, input=${JSON.stringify(input).slice(0, 100)}`

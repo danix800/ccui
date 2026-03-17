@@ -146,9 +146,10 @@ const PermissionBanner: React.FC<PermissionBannerProps> = ({
       req.toolName !== 'AskUserQuestion' &&
       (req.sessionId === currentViewSessionId ||
         (!req.sessionId && !currentViewSessionId) ||
-        // Also show unscoped (sessionId=null) permission requests when we're actively loading
-        // This handles the race condition where permission request arrives before session ID is captured
-        (!req.sessionId && isLoading) ||
+        // Show unscoped permission requests ONLY when we're actively loading a pending new session.
+        // This handles the race where a permission request arrives before the session ID is captured,
+        // but restricts it to the pending session to avoid cross-session leakage.
+        (!req.sessionId && isLoading && pendingSessionId) ||
         // Also show permission requests for the pending session (race condition: sessionId captured
         // in pendingViewSessionRef but React state currentSessionId hasn't updated yet)
         (pendingSessionId && req.sessionId === pendingSessionId))
