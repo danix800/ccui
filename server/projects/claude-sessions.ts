@@ -73,6 +73,7 @@ interface ClaudeProviderSessionMessagesResult {
   hasMore: boolean;
   offset?: number;
   limit?: number;
+  paginatedMainCount?: number;
 }
 
 interface FileWithStats {
@@ -667,9 +668,16 @@ async function getSessionMessages(
       }
     }
 
-    const paginatedMessages = [...paginatedMain, ...extraParentMessages, ...sidechainMessages].sort(
-      (a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime()
-    );
+    // For the initial load (offset=0), include sidechain + extra parent messages.
+    // For subsequent "load more" pages (offset > 0), only return paginated main
+    // messages. Sidechain & extra parents were already delivered on page 0; repeating
+    // them inflates the message count and breaks offset tracking.
+    const includeSidechain = offset === 0;
+    const paginatedMessages = includeSidechain
+      ? [...paginatedMain, ...extraParentMessages, ...sidechainMessages].sort(
+          (a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime()
+        )
+      : paginatedMain; // already sorted
 
     return {
       messages: paginatedMessages,
@@ -677,6 +685,10 @@ async function getSessionMessages(
       hasMore,
       offset,
       limit,
+      // Number of main messages in this page — the frontend should use this
+      // (not messages.length) for offset tracking, since page 0 also contains
+      // sidechain & extra parent messages that aren't part of the pagination window.
+      paginatedMainCount: paginatedMain.length,
     };
   } catch (error) {
     console.error(`Error reading messages for session ${sessionId}:`, error);

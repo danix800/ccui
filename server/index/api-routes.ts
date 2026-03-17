@@ -266,6 +266,7 @@ interface SessionMessagesResponse {
   total?: number;
   limit?: number | null;
   offset?: number | null;
+  paginatedMainCount?: number;
 }
 
 function toIsoStringOrUndefined(value: unknown): string | undefined {
@@ -376,6 +377,9 @@ function sendSessionMessagesResponse(res: Response, payload: SessionMessagesResp
     ...(typeof payload.total === 'number' ? { total: payload.total } : {}),
     ...(typeof payload.offset === 'number' ? { offset: payload.offset } : {}),
     ...(typeof payload.limit === 'number' ? { limit: payload.limit } : {}),
+    ...(typeof payload.paginatedMainCount === 'number'
+      ? { paginatedMainCount: payload.paginatedMainCount }
+      : {}),
   };
   const parsed = SessionMessagesResponseDtoSchema.safeParse(candidate);
   if (!parsed.success) {

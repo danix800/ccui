@@ -167,7 +167,11 @@ export function useChatScroll({
             return [...unique, ...prev];
           });
         }
-        return true;
+        // Return true only when the API actually returned messages.
+        // Returning true for empty results would let the scrollToMessage
+        // loop keep firing requests after all pages have been exhausted
+        // (the closure may hold a stale hasMoreMessages=true).
+        return moreMessages.length > 0;
       } finally {
         isLoadingMoreRef.current = false;
       }

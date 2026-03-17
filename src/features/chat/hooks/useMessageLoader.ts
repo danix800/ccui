@@ -110,7 +110,12 @@ export function useMessageLoader(
         if (data.hasMore !== undefined) {
           setHasMoreMessages(data.hasMore);
           setTotalMessages(data.total || 0);
-          const newOffset = loadMore ? currentOffset + data.messages.length : data.messages.length;
+          // Use paginatedMainCount (number of main messages in this page) for
+          // offset tracking. The full messages array may include sidechain &
+          // extra parent entries that are NOT part of the pagination window;
+          // counting them would inflate the offset and break subsequent pages.
+          const pageMainCount = data.paginatedMainCount ?? data.messages.length;
+          const newOffset = loadMore ? currentOffset + pageMainCount : pageMainCount;
           messagesOffsetRef.current = newOffset;
           setMessagesOffset(newOffset);
           return data.messages;

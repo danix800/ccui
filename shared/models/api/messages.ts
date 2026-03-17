@@ -86,6 +86,7 @@ export const SessionMessagesResponseDtoSchema = z
     offset: z.number().optional(),
     limit: z.number().optional(),
     tokenUsage: z.unknown().optional(),
+    paginatedMainCount: z.number().optional(),
   })
   .strict();
 
