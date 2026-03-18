@@ -13,9 +13,14 @@ export type {
   ProjectSessionMeta,
   ProjectTaskMasterInfo,
   ProjectTaskMasterMetadata,
+  GitStatus,
 } from '@shared/models/core/project';
 
-export { ProjectSessionMetaSchema, ProjectTaskMasterInfoSchema } from '@shared/models/core/project';
+export {
+  ProjectSessionMetaSchema,
+  ProjectTaskMasterInfoSchema,
+  GitStatusSchema,
+} from '@shared/models/core/project';
 export { ProjectTaskMasterMetadataSchema } from '@shared/models/core/project';
 
 // Legacy domain models (ProjectSchema/SessionSchema/etc) are intentionally not re-exported here.

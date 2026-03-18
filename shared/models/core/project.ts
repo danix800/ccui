@@ -91,6 +91,21 @@ export const ProjectTaskMasterInfoSchema = z
 export type ProjectTaskMasterInfo = z.infer<typeof ProjectTaskMasterInfoSchema>;
 
 /**
+ * Git status markers for a project.
+ * Each flag indicates the presence of files in that state.
+ */
+export const GitStatusSchema = z
+  .object({
+    U: z.boolean().optional(), // Untracked files
+    M: z.boolean().optional(), // Modified (unstaged)
+    A: z.boolean().optional(), // Added/staged
+    D: z.boolean().optional(), // Deleted
+  })
+  .strict();
+
+export type GitStatus = z.infer<typeof GitStatusSchema>;
+
+/**
  * Canonical UI shape for project list rows.
  *
  * Boundary rules:
@@ -112,6 +127,7 @@ export const ProjectListItemSchema = z
     totalCostUsd: z.number().optional(),
     taskmaster: ProjectTaskMasterInfoSchema.optional(),
     isVirtual: z.boolean().optional(),
+    gitStatus: GitStatusSchema.optional(),
   })
   .strict();
 

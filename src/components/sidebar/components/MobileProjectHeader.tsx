@@ -14,6 +14,7 @@ import {
 import React from 'react';
 
 import SessionStatusIndicator from '@/components/SessionStatusIndicator';
+import GitStatusMarkers from '@/components/sidebar/components/GitStatusMarkers';
 import TaskIndicator from '@/features/taskmaster/components/TaskIndicator';
 import { cn } from '@/utils/twUtils';
 
@@ -139,6 +140,7 @@ const MobileProjectHeader: React.FC<MobileProjectHeaderProps> = ({
                         {displayName}
                       </h3>
                       {isAIMaster && <Sparkles className="w-3 h-3 text-purple-400 flex-shrink-0" />}
+                      <GitStatusMarkers gitStatus={project.gitStatus} />
                       {projectStatus && <SessionStatusIndicator status={projectStatus} size="xs" />}
                     </div>
                     {tasksEnabled && (

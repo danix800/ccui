@@ -12,6 +12,7 @@ import {
 import React from 'react';
 
 import SessionStatusIndicator from '@/components/SessionStatusIndicator';
+import GitStatusMarkers from '@/components/sidebar/components/GitStatusMarkers';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/utils/twUtils';
 
@@ -128,6 +129,7 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
                   {displayName}
                 </div>
                 {isAIMaster && <Sparkles className="w-3 h-3 text-purple-400 flex-shrink-0" />}
+                <GitStatusMarkers gitStatus={project.gitStatus} />
                 {projectStatus && <SessionStatusIndicator status={projectStatus} size="xs" />}
               </div>
               <div className="text-xs text-muted-foreground">

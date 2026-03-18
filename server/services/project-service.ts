@@ -20,6 +20,7 @@ import {
 } from '@server/projects/index';
 import appSessionService from '@server/services/app-session-service';
 import sessionService from '@server/services/session-service';
+import { getGitStatus } from '@server/utils/gitConfig';
 
 import type { DbAppSessionRow } from '@server/database/app-sessions';
 import type { ProjectListItem, SessionListResultDto } from '@shared/models/index';
@@ -228,6 +229,21 @@ class ProjectService {
           sessions: compactItems,
           appSessions,
         });
+      })
+    );
+
+    // Enrich with git status markers (non-blocking, best-effort)
+    result = await Promise.all(
+      result.map(async (project) => {
+        try {
+          const gitStatus = await getGitStatus(project.path);
+          if (gitStatus) {
+            return { ...project, gitStatus };
+          }
+          return project;
+        } catch {
+          return project;
+        }
       })
     );
 
