@@ -492,7 +492,13 @@ function ChatInput({
           left: textareaRef.current ? textareaRef.current.getBoundingClientRect().left : 16,
         }}
         isOpen={showCommandMenu}
-        frequentCommands={commandQuery ? [] : (frequentCommands as Command[])}
+        frequentCommands={
+          commandQuery
+            ? []
+            : frequentCommands
+                .map((name) => slashCommands.find((c) => c.name === name))
+                .filter((c): c is Command => c != null)
+        }
       />
       <div
         {...getRootProps()}
