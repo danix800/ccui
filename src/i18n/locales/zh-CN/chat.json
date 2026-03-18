@@ -230,9 +230,77 @@
     "title": "目录",
     "detail": {
       "userMessages": "用户消息",
-      "lastReply": "+ 最后回复",
-      "allText": "+ 所有回复",
+      "lastReply": "最后回复",
+      "allText": "所有回复",
       "full": "全部(含工具)"
+    }
+  },
+  "notebook": {
+    "title": "笔记",
+    "saving": "保存中...",
+    "untitled": "无标题",
+    "minimized": "笔记已最小化 - 点击展开",
+    "window": {
+      "close": "关闭",
+      "minimize": "最小化",
+      "expand": "展开",
+      "maximize": "最大化",
+      "restore": "还原"
+    },
+    "sidebar": {
+      "notes": "笔记",
+      "newNote": "新建笔记",
+      "collapse": "收起侧栏",
+      "expand": "展开侧栏",
+      "noNotes": "暂无笔记",
+      "createFirst": "创建你的第一个笔记",
+      "delete": "删除",
+      "cancel": "取消"
+    },
+    "viewMode": {
+      "edit": "编辑",
+      "split": "分栏视图",
+      "preview": "预览"
+    },
+    "editor": {
+      "placeholder": "用 Markdown 写笔记...",
+      "nothingToPreview": "暂无预览内容"
+    },
+    "empty": {
+      "loading": "加载中...",
+      "createToStart": "创建笔记以开始使用",
+      "selectNote": "选择笔记以查看或编辑",
+      "newNote": "新建笔记"
+    },
+    "time": {
+      "justNow": "刚刚",
+      "minutesAgo": "{{count}}分钟前",
+      "hoursAgo": "{{count}}小时前"
+    }
+  },
+  "debug": {
+    "title": "调试",
+    "tabs": {
+      "memory": "内存",
+      "gc": "GC",
+      "listeners": "监听器",
+      "stress": "压力测试",
+      "costs": "开销"
+    },
+    "window": {
+      "expand": "展开",
+      "minimize": "最小化",
+      "close": "关闭"
+    },
+    "memory": {
+      "rss": "RSS",
+      "heapUsed": "堆已用",
+      "heapTotal": "堆总量",
+      "uptime": "运行时间",
+      "loading": "加载中...",
+      "autoRefresh": "自动刷新：",
+      "off": "关闭",
+      "refreshNow": "立即刷新"
     }
   }
 }

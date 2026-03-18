@@ -234,5 +234,73 @@
       "allText": "+ All text",
       "full": "Full (incl. tools)"
     }
+  },
+  "notebook": {
+    "title": "Notebook",
+    "saving": "Saving...",
+    "untitled": "Untitled",
+    "minimized": "Notebook minimized - click to expand",
+    "window": {
+      "close": "Close",
+      "minimize": "Minimize",
+      "expand": "Expand",
+      "maximize": "Maximize",
+      "restore": "Restore"
+    },
+    "sidebar": {
+      "notes": "Notes",
+      "newNote": "New note",
+      "collapse": "Collapse sidebar",
+      "expand": "Expand sidebar",
+      "noNotes": "No notes yet",
+      "createFirst": "Create your first note",
+      "delete": "Delete",
+      "cancel": "Cancel"
+    },
+    "viewMode": {
+      "edit": "Edit",
+      "split": "Split view",
+      "preview": "Preview"
+    },
+    "editor": {
+      "placeholder": "Write your notes in Markdown...",
+      "nothingToPreview": "Nothing to preview"
+    },
+    "empty": {
+      "loading": "Loading...",
+      "createToStart": "Create a note to get started",
+      "selectNote": "Select a note to view or edit",
+      "newNote": "New Note"
+    },
+    "time": {
+      "justNow": "just now",
+      "minutesAgo": "{{count}}m ago",
+      "hoursAgo": "{{count}}h ago"
+    }
+  },
+  "debug": {
+    "title": "Debug",
+    "tabs": {
+      "memory": "Memory",
+      "gc": "GC",
+      "listeners": "Listeners",
+      "stress": "Stress",
+      "costs": "Costs"
+    },
+    "window": {
+      "expand": "Expand",
+      "minimize": "Minimize",
+      "close": "Close"
+    },
+    "memory": {
+      "rss": "RSS",
+      "heapUsed": "Heap Used",
+      "heapTotal": "Heap Total",
+      "uptime": "Uptime",
+      "loading": "Loading...",
+      "autoRefresh": "Auto-refresh:",
+      "off": "Off",
+      "refreshNow": "Refresh Now"
+    }
   }
 }

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 
 import { useTheme } from '@/contexts/useTheme';
@@ -14,12 +15,7 @@ interface MemoryTabProps {
   onRefresh: () => void;
 }
 
-const INTERVALS: { label: string; value: RefreshInterval }[] = [
-  { label: 'Off', value: 0 },
-  { label: '5s', value: 5 },
-  { label: '10s', value: 10 },
-  { label: '30s', value: 30 },
-];
+const INTERVAL_VALUES: RefreshInterval[] = [0, 5, 10, 30];
 
 function StatCard({
   label,
@@ -95,6 +91,7 @@ const MemoryTab: React.FC<MemoryTabProps> = ({
 }) => {
   const { ref: chartRef, width: chartW, height: chartH } = useContainerSize();
   const { isDarkMode } = useTheme();
+  const { t } = useTranslation('chat');
 
   const colors = isDarkMode
     ? {
@@ -113,7 +110,9 @@ const MemoryTab: React.FC<MemoryTabProps> = ({
       };
 
   if (!snapshot) {
-    return <div style={{ padding: 16, color: colors.textSecondary }}>Loading...</div>;
+    return (
+      <div style={{ padding: 16, color: colors.textSecondary }}>{t('debug.memory.loading')}</div>
+    );
   }
 
   const { processMemory, uptime } = snapshot;
@@ -123,18 +122,26 @@ const MemoryTab: React.FC<MemoryTabProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: 8, padding: 8 }}>
       {/* Stats row */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <StatCard label="RSS" value={formatBytes(processMemory.rss)} isDarkMode={isDarkMode} />
         <StatCard
-          label="Heap Used"
+          label={t('debug.memory.rss')}
+          value={formatBytes(processMemory.rss)}
+          isDarkMode={isDarkMode}
+        />
+        <StatCard
+          label={t('debug.memory.heapUsed')}
           value={formatBytes(processMemory.heapUsed)}
           isDarkMode={isDarkMode}
         />
         <StatCard
-          label="Heap Total"
+          label={t('debug.memory.heapTotal')}
           value={formatBytes(processMemory.heapTotal)}
           isDarkMode={isDarkMode}
         />
-        <StatCard label="Uptime" value={formatUptime(uptime)} isDarkMode={isDarkMode} />
+        <StatCard
+          label={t('debug.memory.uptime')}
+          value={formatUptime(uptime)}
+          isDarkMode={isDarkMode}
+        />
       </div>
 
       {/* Chart */}
@@ -189,22 +196,22 @@ const MemoryTab: React.FC<MemoryTabProps> = ({
 
       {/* Controls */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
-        <span style={{ color: colors.textSecondary }}>Auto-refresh:</span>
-        {INTERVALS.map((iv) => (
+        <span style={{ color: colors.textSecondary }}>{t('debug.memory.autoRefresh')}</span>
+        {INTERVAL_VALUES.map((iv) => (
           <button
-            key={iv.value}
-            onClick={() => setRefreshInterval(iv.value)}
+            key={iv}
+            onClick={() => setRefreshInterval(iv)}
             style={{
               padding: '2px 8px',
-              background: refreshInterval === iv.value ? '#007acc' : colors.buttonBg,
-              color: refreshInterval === iv.value ? '#ffffff' : colors.text,
+              background: refreshInterval === iv ? '#007acc' : colors.buttonBg,
+              color: refreshInterval === iv ? '#ffffff' : colors.text,
               border: 'none',
               borderRadius: 2,
               cursor: 'pointer',
               fontSize: 11,
             }}
           >
-            {iv.label}
+            {iv === 0 ? t('debug.memory.off') : `${iv}s`}
           </button>
         ))}
         <button
@@ -220,7 +227,7 @@ const MemoryTab: React.FC<MemoryTabProps> = ({
             fontSize: 11,
           }}
         >
-          Refresh Now
+          {t('debug.memory.refreshNow')}
         </button>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { Minus, X, Bug } from 'lucide-react';
 import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import CostsTab from '@/components/debug/CostsTab';
 import GCTab from '@/components/debug/GCTab';
@@ -22,13 +23,7 @@ interface MemoryDebugWindowProps {
   onClose: () => void;
 }
 
-const TABS: { id: TabId; label: string }[] = [
-  { id: 'memory', label: 'Memory' },
-  { id: 'gc', label: 'GC' },
-  { id: 'listeners', label: 'Listeners' },
-  { id: 'stress', label: 'Stress' },
-  { id: 'costs', label: 'Costs' },
-];
+const TAB_IDS: TabId[] = ['memory', 'gc', 'listeners', 'stress', 'costs'];
 
 const STORAGE_KEY = 'memory-debug-window-state';
 const MIN_W = 400;
@@ -67,6 +62,14 @@ function saveState(state: WindowState) {
 }
 
 const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
+  const { t } = useTranslation('chat');
+  const tabLabels: Record<TabId, string> = {
+    memory: t('debug.tabs.memory'),
+    gc: t('debug.tabs.gc'),
+    listeners: t('debug.tabs.listeners'),
+    stress: t('debug.tabs.stress'),
+    costs: t('debug.tabs.costs'),
+  };
   const [tab, setTab] = useState<TabId>('memory');
   const [minimized, setMinimized] = useState(false);
   const [pos, setPos] = useState<WindowState>(loadState);
@@ -224,7 +227,7 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
       <div style={titleBarStyle} onMouseDown={onDragStart}>
         <Bug size={14} style={{ color: '#007acc', flexShrink: 0 }} />
         <span style={{ fontSize: 12, fontWeight: 600, marginRight: 8, color: colors.text }}>
-          Debug
+          {t('debug.title')}
         </span>
 
         {/* Minimized inline stats */}
@@ -238,25 +241,25 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
         {/* Tabs (only when not minimized) */}
         {!minimized && (
           <div style={{ display: 'flex', gap: 0, marginRight: 'auto' }}>
-            {TABS.map((t) => (
+            {TAB_IDS.map((tabId) => (
               <button
-                key={t.id}
+                key={tabId}
                 onClick={(e) => {
                   e.stopPropagation();
-                  setTab(t.id);
+                  setTab(tabId);
                 }}
                 style={{
                   padding: '4px 10px',
                   background: 'transparent',
-                  color: tab === t.id ? colors.text : colors.textSecondary,
+                  color: tab === tabId ? colors.text : colors.textSecondary,
                   border: 'none',
-                  borderBottom: tab === t.id ? '2px solid #007acc' : '2px solid transparent',
+                  borderBottom: tab === tabId ? '2px solid #007acc' : '2px solid transparent',
                   cursor: 'pointer',
                   fontSize: 11,
                   fontFamily: 'inherit',
                 }}
               >
-                {t.label}
+                {tabLabels[tabId]}
               </button>
             ))}
           </div>
@@ -275,7 +278,7 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
             cursor: 'pointer',
             padding: 2,
           }}
-          title={minimized ? 'Expand' : 'Minimize'}
+          title={minimized ? t('debug.window.expand') : t('debug.window.minimize')}
         >
           <Minus size={14} />
         </button>
@@ -291,7 +294,7 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
             cursor: 'pointer',
             padding: 2,
           }}
-          title="Close"
+          title={t('debug.window.close')}
         >
           <X size={14} />
         </button>

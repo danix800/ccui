@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
@@ -40,6 +41,7 @@ interface FloatingNotebookProps {
 }
 
 const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = true }) => {
+  const { t } = useTranslation('chat');
   const [isMinimized, setIsMinimized] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
   const [beforeMaximize, setBeforeMaximize] = useState<{
@@ -137,10 +139,10 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
     const now = new Date();
     const diffMs = now.getTime() - d.getTime();
     const diffMin = Math.floor(diffMs / 60000);
-    if (diffMin < 1) return 'just now';
-    if (diffMin < 60) return `${diffMin}m ago`;
+    if (diffMin < 1) return t('notebook.time.justNow');
+    if (diffMin < 60) return t('notebook.time.minutesAgo', { count: diffMin });
     const diffHr = Math.floor(diffMin / 60);
-    if (diffHr < 24) return `${diffHr}h ago`;
+    if (diffHr < 24) return t('notebook.time.hoursAgo', { count: diffHr });
     return d.toLocaleDateString();
   };
 
@@ -186,21 +188,21 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
             <button
               onClick={onClose}
               className="w-3 h-3 bg-red-500 hover:bg-red-600 rounded-full transition-colors flex items-center justify-center group"
-              title="Close"
+              title={t('notebook.window.close')}
             >
               <X size={8} className="text-red-900 opacity-0 group-hover:opacity-100" />
             </button>
             <button
               onClick={toggleMinimize}
               className="w-3 h-3 bg-yellow-500 hover:bg-yellow-600 rounded-full transition-colors flex items-center justify-center group"
-              title={isMinimized ? 'Expand' : 'Minimize'}
+              title={isMinimized ? t('notebook.window.expand') : t('notebook.window.minimize')}
             >
               <Minimize2 size={8} className="text-yellow-900 opacity-0 group-hover:opacity-100" />
             </button>
             <button
               onClick={toggleMaximize}
               className="w-3 h-3 bg-green-500 hover:bg-green-600 rounded-full transition-colors flex items-center justify-center group"
-              title={isMaximized ? 'Restore' : 'Maximize'}
+              title={isMaximized ? t('notebook.window.restore') : t('notebook.window.maximize')}
             >
               <Maximize2 size={8} className="text-green-900 opacity-0 group-hover:opacity-100" />
             </button>
@@ -209,9 +211,13 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
           {/* Title */}
           <div className="flex items-center space-x-2">
             <BookOpen size={14} className="text-gray-500 dark:text-gray-400" />
-            <span className="text-sm font-medium text-gray-700 dark:text-gray-200">Notebook</span>
+            <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
+              {t('notebook.title')}
+            </span>
             {isSaving && (
-              <span className="text-xs text-gray-400 dark:text-gray-500">Saving...</span>
+              <span className="text-xs text-gray-400 dark:text-gray-500">
+                {t('notebook.saving')}
+              </span>
             )}
           </div>
         </div>
@@ -221,21 +227,21 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
           <button
             onClick={toggleMinimize}
             className="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors"
-            title={isMinimized ? 'Expand' : 'Minimize'}
+            title={isMinimized ? t('notebook.window.expand') : t('notebook.window.minimize')}
           >
             <Minimize2 size={14} />
           </button>
           <button
             onClick={toggleMaximize}
             className="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors"
-            title={isMaximized ? 'Restore' : 'Maximize'}
+            title={isMaximized ? t('notebook.window.restore') : t('notebook.window.maximize')}
           >
             <Maximize2 size={14} />
           </button>
           <button
             onClick={onClose}
             className="p-1.5 hover:bg-red-600 rounded text-gray-500 dark:text-gray-400 hover:text-white transition-colors"
-            title="Close"
+            title={t('notebook.window.close')}
           >
             <X size={14} />
           </button>
@@ -251,20 +257,20 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
               {/* Sidebar Header */}
               <div className="p-2 flex items-center justify-between border-b border-gray-200 dark:border-gray-700">
                 <span className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                  Notes
+                  {t('notebook.sidebar.notes')}
                 </span>
                 <div className="flex items-center space-x-1">
                   <button
                     onClick={createNotebook}
                     className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors"
-                    title="New note"
+                    title={t('notebook.sidebar.newNote')}
                   >
                     <Plus size={14} />
                   </button>
                   <button
                     onClick={() => setSidebarCollapsed(true)}
                     className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors"
-                    title="Collapse sidebar"
+                    title={t('notebook.sidebar.collapse')}
                   >
                     <ChevronLeft size={14} />
                   </button>
@@ -276,12 +282,12 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
                 {notebooks.length === 0 && (
                   <div className="p-4 text-center text-xs text-gray-400 dark:text-gray-500">
                     <FileText size={24} className="mx-auto mb-2 opacity-50" />
-                    <p>No notes yet</p>
+                    <p>{t('notebook.sidebar.noNotes')}</p>
                     <button
                       onClick={createNotebook}
                       className="mt-2 text-blue-500 hover:text-blue-600 font-medium"
                     >
-                      Create your first note
+                      {t('notebook.sidebar.createFirst')}
                     </button>
                   </div>
                 )}
@@ -297,7 +303,7 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
                   >
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-medium text-gray-700 dark:text-gray-200 truncate">
-                        {nb.title || 'Untitled'}
+                        {nb.title || t('notebook.untitled')}
                       </div>
                       <div className="text-xs text-gray-400 dark:text-gray-500">
                         {formatDate(nb.updated_at)}
@@ -312,7 +318,7 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
                           }}
                           className="p-1 text-red-500 hover:text-red-600 text-xs font-medium"
                         >
-                          Delete
+                          {t('notebook.sidebar.delete')}
                         </button>
                         <button
                           onClick={(e) => {
@@ -321,7 +327,7 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
                           }}
                           className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 text-xs"
                         >
-                          Cancel
+                          {t('notebook.sidebar.cancel')}
                         </button>
                       </div>
                     ) : (
@@ -331,7 +337,7 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
                           setDeleteConfirmId(nb.id);
                         }}
                         className="p-1 opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500 transition-all window-controls"
-                        title="Delete"
+                        title={t('notebook.sidebar.delete')}
                       >
                         <Trash2 size={12} />
                       </button>
@@ -347,7 +353,7 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
             <button
               onClick={() => setSidebarCollapsed(false)}
               className="flex-shrink-0 w-8 flex items-center justify-center border-r border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-              title="Expand sidebar"
+              title={t('notebook.sidebar.expand')}
             >
               <ChevronRight size={14} className="text-gray-400" />
             </button>
@@ -365,7 +371,7 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
                     value={selectedNotebook.title}
                     onChange={(e) => updateNotebook({ title: e.target.value })}
                     className="flex-1 text-sm font-medium bg-transparent border-none outline-none text-gray-700 dark:text-gray-200 placeholder-gray-400"
-                    placeholder="Untitled"
+                    placeholder={t('notebook.untitled')}
                   />
                   {/* View mode toggle */}
                   <div className="flex items-center space-x-0.5 bg-gray-200 dark:bg-gray-700 rounded p-0.5">
@@ -376,7 +382,7 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
                           ? 'bg-white dark:bg-gray-600 text-gray-700 dark:text-gray-200 shadow-sm'
                           : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
                       }`}
-                      title="Edit"
+                      title={t('notebook.viewMode.edit')}
                     >
                       <Pencil size={12} />
                     </button>
@@ -387,7 +393,7 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
                           ? 'bg-white dark:bg-gray-600 text-gray-700 dark:text-gray-200 shadow-sm'
                           : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
                       }`}
-                      title="Split view"
+                      title={t('notebook.viewMode.split')}
                     >
                       <Split size={12} />
                     </button>
@@ -398,7 +404,7 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
                           ? 'bg-white dark:bg-gray-600 text-gray-700 dark:text-gray-200 shadow-sm'
                           : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
                       }`}
-                      title="Preview"
+                      title={t('notebook.viewMode.preview')}
                     >
                       <Eye size={12} />
                     </button>
@@ -413,7 +419,7 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
                       value={selectedNotebook.content}
                       onChange={(e) => updateNotebook({ content: e.target.value })}
                       className={`${viewMode === 'split' ? 'w-1/2 border-r border-gray-200 dark:border-gray-700' : 'w-full'} h-full resize-none bg-white dark:bg-gray-900 text-sm text-gray-700 dark:text-gray-200 p-3 outline-none font-mono leading-relaxed`}
-                      placeholder="Write your notes in Markdown..."
+                      placeholder={t('notebook.editor.placeholder')}
                       spellCheck={false}
                     />
                   )}
@@ -430,7 +436,7 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
                         </div>
                       ) : (
                         <p className="text-sm text-gray-400 dark:text-gray-500 italic">
-                          Nothing to preview
+                          {t('notebook.editor.nothingToPreview')}
                         </p>
                       )}
                     </div>
@@ -444,17 +450,17 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
                   <BookOpen size={48} className="mx-auto mb-3 text-gray-300 dark:text-gray-600" />
                   <p className="text-sm text-gray-500 dark:text-gray-400">
                     {isLoading
-                      ? 'Loading...'
+                      ? t('notebook.empty.loading')
                       : notebooks.length === 0
-                        ? 'Create a note to get started'
-                        : 'Select a note to view or edit'}
+                        ? t('notebook.empty.createToStart')
+                        : t('notebook.empty.selectNote')}
                   </p>
                   {notebooks.length === 0 && !isLoading && (
                     <button
                       onClick={createNotebook}
                       className="mt-3 px-4 py-1.5 bg-blue-500 hover:bg-blue-600 text-white text-sm rounded-md transition-colors"
                     >
-                      New Note
+                      {t('notebook.empty.newNote')}
                     </button>
                   )}
                 </div>
@@ -467,7 +473,7 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
       {/* Minimized placeholder */}
       {isMinimized && (
         <div className="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">
-          Notebook minimized - click to expand
+          {t('notebook.minimized')}
         </div>
       )}
 
