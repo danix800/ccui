@@ -393,7 +393,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         />
 
         {/* Settings Section */}
-        <SidebarSettings onShowSettings={onShowSettings} />
+        <SidebarSettings onShowSettings={onShowSettings} activeSessions={activeSessions} />
       </div>
     </>
   );

@@ -1,15 +1,23 @@
 import { Settings } from 'lucide-react';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/ui/button';
 
+import type { SessionStatus } from '@/features/chat/hooks/useSessions';
+
 interface SidebarSettingsProps {
   onShowSettings?: () => void;
+  activeSessions?: Record<string, SessionStatus>;
 }
 
-const SidebarSettings: React.FC<SidebarSettingsProps> = ({ onShowSettings }) => {
+const SidebarSettings: React.FC<SidebarSettingsProps> = ({ onShowSettings, activeSessions }) => {
   const { t } = useTranslation('sidebar');
+
+  const runningCount = useMemo(() => {
+    if (!activeSessions) return 0;
+    return Object.values(activeSessions).filter((s) => s.status === 'running').length;
+  }, [activeSessions]);
 
   return (
     <div className="md:p-2 md:border-t md:border-border flex-shrink-0">
@@ -25,6 +33,11 @@ const SidebarSettings: React.FC<SidebarSettingsProps> = ({ onShowSettings }) => 
             <Settings className="w-5 h-5 text-muted-foreground" />
           </div>
           <span className="text-lg font-medium text-foreground">{t('actions.settings')}</span>
+          {runningCount > 0 && (
+            <span className="ml-auto inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full bg-blue-500/15 text-blue-500 text-xs font-medium">
+              {runningCount}
+            </span>
+          )}
         </button>
       </div>
 
@@ -39,6 +52,11 @@ const SidebarSettings: React.FC<SidebarSettingsProps> = ({ onShowSettings }) => 
         >
           <Settings className="w-3 h-3" />
           <span className="text-xs">{t('actions.settings')}</span>
+          {runningCount > 0 && (
+            <span className="ml-auto inline-flex items-center justify-center min-w-[1rem] h-4 px-1 rounded-full bg-blue-500/15 text-blue-500 text-[10px] font-medium">
+              {runningCount}
+            </span>
+          )}
         </Button>
       </div>
     </div>
