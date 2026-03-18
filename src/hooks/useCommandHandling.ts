@@ -81,7 +81,8 @@ export function useCommandHandling(
   setSessionMessages: Dispatch<SetStateAction<Message[]>>,
   onFileOpen: (filePath: string) => void,
   onShowSettings: () => void,
-  onSendPassthrough?: (text: string) => void
+  onSendPassthrough?: (text: string) => void,
+  onSetModel?: (model: string) => void
 ): UseCommandHandlingReturn {
   const [showCommandMenu, setShowCommandMenu] = useState<boolean>(false);
   const [slashCommands, setSlashCommands] = useState<Command[]>([]);
@@ -208,9 +209,10 @@ export function useCommandHandling(
         setSessionMessages: setSessionMessagesForBuiltIn,
         onFileOpen,
         onShowSettings,
+        setModel: onSetModel,
       });
     },
-    [onFileOpen, onShowSettings, setChatMessages, setSessionMessages]
+    [onFileOpen, onShowSettings, onSetModel, setChatMessages, setSessionMessages]
   );
 
   // Handle custom command execution

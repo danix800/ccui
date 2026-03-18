@@ -534,7 +534,26 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     setSessionMessagesForCommands,
     onFileOpen,
     onShowSettings,
-    handlePassthroughCommand
+    handlePassthroughCommand,
+    useCallback(
+      (model: string) => {
+        switch (provider) {
+          case 'claude':
+            setClaudeModel(model);
+            break;
+          case 'cursor':
+            setCursorModel(model);
+            break;
+          case 'codex':
+            setCodexModel(model);
+            break;
+          case 'opencode':
+            setOpencodeModel(model);
+            break;
+        }
+      },
+      [provider, setClaudeModel, setCursorModel, setCodexModel, setOpencodeModel]
+    )
   );
 
   // File management hook

@@ -32,6 +32,7 @@ export interface CommandHandlers {
   addSystemMessage?: (text: string) => void;
   toggleFastMode?: (mode: string) => void;
   setEffortLevel?: (level: string) => void;
+  setModel?: (model: string) => void;
 }
 
 /**
@@ -84,6 +85,8 @@ interface ModelInfoData {
     claude: string[];
     cursor: string[];
   };
+  requestedModel?: string;
+  message?: string;
 }
 
 /**
@@ -223,17 +226,24 @@ export function handleBuiltInCommand(result: CommandResult, handlers: CommandHan
     }
 
     case 'model': {
-      // Show model information
+      // Show model information and optionally switch model
       const modelData = parseModelInfoData(data);
       if (!modelData) {
         console.warn('Invalid model command payload:', data);
         break;
       }
+      // If a model switch was requested and resolved, apply it
+      if (modelData.requestedModel && handlers.setModel) {
+        handlers.setModel(modelData.requestedModel);
+      }
+      const displayMessage =
+        modelData.message ||
+        `**Current Model**: ${modelData.current.model}\n\n**Available Models**:\n\nClaude: ${modelData.available.claude.join(', ')}\n\nCursor: ${modelData.available.cursor.join(', ')}`;
       setChatMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
-          content: `**Current Model**: ${modelData.current.model}\n\n**Available Models**:\n\nClaude: ${modelData.available.claude.join(', ')}\n\nCursor: ${modelData.available.cursor.join(', ')}`,
+          content: displayMessage,
           timestamp: Date.now(),
         },
       ]);

@@ -190,6 +190,18 @@ Custom commands can be created in:
     const defaultModel = process.env.CLAUDE_DEFAULT_MODEL || CLAUDE_MODELS.DEFAULT;
     const currentModel = context?.model || defaultModel;
 
+    // If user requested a model switch, resolve it
+    let requestedModel: string | undefined;
+    if (args.length > 0) {
+      const query = args[0].toLowerCase();
+      const providerModels =
+        availableModels[currentProvider as keyof typeof availableModels] || availableModels.claude;
+      // Exact match first, then substring match
+      requestedModel =
+        providerModels.find((m) => m.toLowerCase() === query) ||
+        providerModels.find((m) => m.toLowerCase().includes(query));
+    }
+
     return {
       type: 'builtin',
       action: 'model',
@@ -199,8 +211,12 @@ Custom commands can be created in:
           model: currentModel,
         },
         available: availableModels,
-        message:
-          args.length > 0 ? `Switching to model: ${args[0]}` : `Current model: ${currentModel}`,
+        requestedModel,
+        message: requestedModel
+          ? `Switching to model: ${requestedModel}`
+          : args.length > 0
+            ? `Unknown model: ${args[0]}. Available: ${(availableModels[currentProvider as keyof typeof availableModels] || availableModels.claude).join(', ')}`
+            : `Current model: ${currentModel}`,
       },
     };
   },
