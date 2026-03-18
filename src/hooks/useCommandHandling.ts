@@ -12,18 +12,25 @@ import type { ProjectViewModel } from '@shared/models';
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { Dispatch, SetStateAction, MutableRefObject, RefObject } from 'react';
 
+interface CommandMetadata {
+  execution?: string;
+  provider?: string;
+  type?: string;
+}
+
 interface Command {
   name: string;
   description?: string;
   path?: string;
-  type?: 'built-in' | 'custom' | string;
+  type?: 'built-in' | 'custom' | 'provider' | string;
+  metadata?: CommandMetadata & UnknownRecord;
   extra?: UnknownRecord;
 }
 
 type Message = Pick<UiMessage, 'role' | 'content'> & { timestamp: number };
 
 interface CommandResult {
-  type: 'builtin' | 'custom';
+  type: 'builtin' | 'custom' | 'provider';
   content?: string;
   hasBashCommands?: boolean;
   action?: string;
@@ -73,7 +80,8 @@ export function useCommandHandling(
   setChatMessages: Dispatch<SetStateAction<Message[]>>,
   setSessionMessages: Dispatch<SetStateAction<Message[]>>,
   onFileOpen: (filePath: string) => void,
-  onShowSettings: () => void
+  onShowSettings: () => void,
+  onSendPassthrough?: (text: string) => void
 ): UseCommandHandlingReturn {
   const [showCommandMenu, setShowCommandMenu] = useState<boolean>(false);
   const [slashCommands, setSlashCommands] = useState<Command[]>([]);
@@ -95,6 +103,7 @@ export function useCommandHandling(
           },
           body: JSON.stringify({
             projectPath: selectedProject.path,
+            provider,
           }),
         });
 
@@ -104,9 +113,10 @@ export function useCommandHandling(
 
         const data = await response.json();
 
-        // Combine built-in and custom commands
+        // Combine built-in, provider, and custom commands
         const allCommands = [
           ...(data.builtIn || []).map((cmd: Command) => ({ ...cmd, type: 'built-in' })),
+          ...(data.provider || []).map((cmd: Command) => ({ ...cmd, type: 'provider' })),
           ...(data.custom || []).map((cmd: Command) => ({ ...cmd, type: 'custom' })),
         ];
 
@@ -136,7 +146,7 @@ export function useCommandHandling(
     };
 
     fetchCommands();
-  }, [selectedProject]);
+  }, [selectedProject, provider]);
 
   // Create Fuse instance for fuzzy search
   const fuse = useMemo(() => {
@@ -273,6 +283,17 @@ export function useCommandHandling(
 
         const result = (await response.json()) as CommandResult;
 
+        // Check if this is a passthrough command (send to CLI as message)
+        if (result.type === 'provider' || command.metadata?.execution === 'passthrough') {
+          const commandText = `${command.name}${args.length > 0 ? ' ' + args.join(' ') : ''}`;
+          onSendPassthrough?.(commandText);
+          setInput('');
+          setShowCommandMenu(false);
+          setCommandQuery('');
+          setSelectedCommandIndex(-1);
+          return;
+        }
+
         // Handle built-in commands
         if (result.type === 'builtin') {
           handleBuiltInCommandWrapper(result);
@@ -307,6 +328,7 @@ export function useCommandHandling(
       cursorModel,
       claudeModel,
       tokenBudget,
+      onSendPassthrough,
       handleBuiltInCommandWrapper,
       handleCustomCommand,
       setInput,
