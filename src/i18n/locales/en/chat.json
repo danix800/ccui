@@ -83,6 +83,12 @@
     "countdown": "{{seconds}}s",
     "expired": "Expired"
   },
+  "askUser": {
+    "title": "Question for You",
+    "waiting": "Waiting for your answer...",
+    "answered": "Answered",
+    "submit": "Submit Answer"
+  },
   "todo": {
     "updated": "Todo list has been updated successfully",
     "current": "Current Todo List"

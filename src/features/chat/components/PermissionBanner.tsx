@@ -1,5 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+
+import { PERMISSION_TIMEOUT_SECONDS, useCountdown } from '@/hooks/useCountdown';
 
 import type { PermissionRequest } from '@/types/messageHandlers';
 import type { SessionListItem } from '@shared/models';
@@ -114,33 +116,6 @@ function grantClaudeToolPermission(entry: string): {
     console.error('Error saving Claude settings:', _error);
     return { success: false };
   }
-}
-
-// Backend waits 55s before timing out (5s buffer under SDK's 60s limit).
-const PERMISSION_TIMEOUT_SECONDS = 55;
-
-/** Hook: countdown seconds remaining from createdAt. Returns 0 when expired. */
-function useCountdown(createdAt: string | undefined): number {
-  const [remaining, setRemaining] = useState(() => {
-    if (!createdAt) return PERMISSION_TIMEOUT_SECONDS;
-    const elapsed = (Date.now() - new Date(createdAt).getTime()) / 1000;
-    return Math.max(0, Math.ceil(PERMISSION_TIMEOUT_SECONDS - elapsed));
-  });
-
-  useEffect(() => {
-    if (!createdAt) return;
-
-    const tick = () => {
-      const elapsed = (Date.now() - new Date(createdAt).getTime()) / 1000;
-      setRemaining(Math.max(0, Math.ceil(PERMISSION_TIMEOUT_SECONDS - elapsed)));
-    };
-
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, [createdAt]);
-
-  return remaining;
 }
 
 /** Per-request card with its own countdown state. */

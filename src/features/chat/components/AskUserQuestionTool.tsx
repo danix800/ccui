@@ -1,4 +1,7 @@
 import React, { useState, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { PERMISSION_TIMEOUT_SECONDS, useCountdown } from '@/hooks/useCountdown';
 
 import type { PermissionRequest } from '@/types/messageHandlers';
 
@@ -287,10 +290,18 @@ const AskUserQuestionTool: React.FC<AskUserQuestionToolProps> = ({
   pendingRequest,
   onAnswer,
 }) => {
+  const { t } = useTranslation('chat');
   const input = parseInput(toolInput);
   const isAnswered = Boolean(toolResult);
   const isError = Boolean(toolResult?.isError);
   const isWaiting = Boolean(pendingRequest) && !isAnswered;
+
+  // Countdown timer
+  const remaining = useCountdown(isWaiting ? pendingRequest?.createdAt : undefined);
+  const expired = isWaiting && remaining === 0;
+  const fraction = remaining / PERMISSION_TIMEOUT_SECONDS;
+  const urgentThreshold = 10;
+  const isUrgent = remaining <= urgentThreshold && remaining > 0;
 
   // State for selections: { [questionText]: string[] }
   const [selections, setSelections] = useState<Record<string, string[]>>({});
@@ -419,7 +430,25 @@ const AskUserQuestionTool: React.FC<AskUserQuestionToolProps> = ({
   const displayAnswers = resolveDisplayAnswers();
 
   return (
-    <div className="relative bg-gradient-to-br from-amber-50/50 to-orange-50/50 dark:from-amber-950/20 dark:to-orange-950/20 border border-amber-100/30 dark:border-amber-800/30 rounded-lg p-4 mb-2">
+    <div
+      className={`relative overflow-hidden bg-gradient-to-br border rounded-lg p-4 mb-2 transition-opacity ${
+        expired
+          ? 'from-gray-50/50 to-gray-100/50 dark:from-gray-950/20 dark:to-gray-900/20 border-gray-200/30 dark:border-gray-700/30 opacity-60'
+          : 'from-amber-50/50 to-orange-50/50 dark:from-amber-950/20 dark:to-orange-950/20 border-amber-100/30 dark:border-amber-800/30'
+      }`}
+    >
+      {/* Countdown progress bar at top */}
+      {isWaiting && !submitted && !expired && (
+        <div className="absolute top-0 left-0 right-0 h-0.5 bg-gray-200 dark:bg-gray-700">
+          <div
+            className={`h-full transition-all duration-1000 ease-linear ${
+              isUrgent ? 'bg-red-500' : 'bg-amber-500'
+            }`}
+            style={{ width: `${fraction * 100}%` }}
+          />
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex items-center gap-3 mb-4">
         <div className="w-8 h-8 bg-gradient-to-br from-amber-500 to-orange-600 dark:from-amber-400 dark:to-orange-500 rounded-lg flex items-center justify-center shadow-lg shadow-amber-500/20 dark:shadow-amber-400/20">
@@ -432,13 +461,18 @@ const AskUserQuestionTool: React.FC<AskUserQuestionToolProps> = ({
             />
           </svg>
         </div>
-        <div className="flex flex-col">
+        <div className="flex flex-col flex-1">
           <span className="font-semibold text-gray-900 dark:text-white text-sm">
-            Question for You
+            {t('askUser.title', 'Question for You')}
           </span>
-          {isWaiting && !submitted && (
+          {isWaiting && !submitted && !expired && (
             <span className="text-xs text-amber-600 dark:text-amber-400 animate-pulse">
-              Waiting for your answer...
+              {t('askUser.waiting', 'Waiting for your answer...')}
+            </span>
+          )}
+          {expired && (
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              {t('permission.expired', 'Expired')}
             </span>
           )}
           {isError && (
@@ -447,9 +481,27 @@ const AskUserQuestionTool: React.FC<AskUserQuestionToolProps> = ({
             </span>
           )}
           {(isAnswered || submitted) && !isError && (
-            <span className="text-xs text-green-600 dark:text-green-400">Answered</span>
+            <span className="text-xs text-green-600 dark:text-green-400">
+              {t('askUser.answered', 'Answered')}
+            </span>
           )}
         </div>
+        {/* Countdown badge */}
+        {isWaiting && !submitted && (
+          <div
+            className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${
+              expired
+                ? 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400'
+                : isUrgent
+                  ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300'
+                  : 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300'
+            }`}
+          >
+            {expired
+              ? t('permission.expired', 'Expired')
+              : t('permission.countdown', '{{seconds}}s').replace('{{seconds}}', String(remaining))}
+          </div>
+        )}
       </div>
 
       {/* Questions */}
@@ -527,9 +579,9 @@ const AskUserQuestionTool: React.FC<AskUserQuestionToolProps> = ({
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={!allAnswered}
+            disabled={!allAnswered || expired}
             className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-              allAnswered
+              allAnswered && !expired
                 ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm hover:shadow-md'
                 : 'bg-gray-200 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed'
             }`}
@@ -542,7 +594,7 @@ const AskUserQuestionTool: React.FC<AskUserQuestionToolProps> = ({
                 d="M5 13l4 4L19 7"
               />
             </svg>
-            Submit Answer
+            {t('askUser.submit', 'Submit Answer')}
           </button>
         </div>
       )}

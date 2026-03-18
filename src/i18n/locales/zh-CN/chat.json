@@ -83,6 +83,12 @@
     "countdown": "{{seconds}}秒",
     "expired": "已过期"
   },
+  "askUser": {
+    "title": "向你提问",
+    "waiting": "等待你的回答...",
+    "answered": "已回答",
+    "submit": "提交回答"
+  },
   "todo": {
     "updated": "待办列表已成功更新",
     "current": "当前待办列表"
