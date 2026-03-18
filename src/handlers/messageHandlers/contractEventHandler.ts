@@ -368,6 +368,10 @@ function handleChatMessage(
     ) {
       lastMessage.content = event.content;
       lastMessage.isStreaming = false;
+      // Preserve messageUuid for assistant messages (used by rewind)
+      if (event.role === 'assistant' && 'messageUuid' in event && event.messageUuid) {
+        lastMessage.messageUuid = event.messageUuid as string;
+      }
       return updated;
     }
 
@@ -380,6 +384,11 @@ function handleChatMessage(
       clientMessageId:
         event.role === 'user' && typeof event.clientMessageId === 'string'
           ? event.clientMessageId
+          : undefined,
+      // Preserve messageUuid for assistant messages (used by rewind)
+      messageUuid:
+        event.role === 'assistant' && 'messageUuid' in event
+          ? (event.messageUuid as string)
           : undefined,
     });
 

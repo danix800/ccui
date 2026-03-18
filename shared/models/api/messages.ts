@@ -72,6 +72,8 @@ export const SessionMessageDtoSchema = z
     toolUseResult: z.unknown().optional(),
     parentToolUseId: z.string().optional(),
     agentId: z.string().optional(),
+    /** JSONL parentUuid — links to the parent entry's uuid for tree reconstruction */
+    parentUuid: z.string().optional(),
   })
   .strict();
 

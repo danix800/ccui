@@ -79,6 +79,8 @@ export interface ConvertedMessage {
   content: string;
   timestamp: string;
   id?: string;
+  /** Original message UUID from the provider session transcript (JSONL) */
+  sourceId?: string;
   isThinking?: boolean;
   isToolUse?: boolean;
   toolName?: string;
@@ -475,6 +477,7 @@ function processUserMessage(msg: RawMessage): ConvertedMessage | null {
     type: messageType,
     content: displayContent,
     timestamp: msg.timestamp || new Date().toISOString(),
+    sourceId: msg.id,
     isSkillContent: isSkillContent,
     skillName: skillName,
     isFromAIMaster: isFromAIMaster,
@@ -495,6 +498,7 @@ function processAssistantMessage(
   const converted: ConvertedMessage[] = [];
   const parentToolUseId = msg.parentToolUseId;
   const agentId = msg.agentId;
+  const sourceId = msg.id;
 
   if (Array.isArray(msg.message?.content)) {
     for (const part of msg.message.content) {
@@ -508,6 +512,7 @@ function processAssistantMessage(
           type: 'assistant',
           content: text,
           timestamp: msg.timestamp || new Date().toISOString(),
+          sourceId,
           parentToolUseId,
           agentId,
         });
@@ -551,6 +556,7 @@ function processAssistantMessage(
       type: 'assistant',
       content: text,
       timestamp: msg.timestamp || new Date().toISOString(),
+      sourceId,
       parentToolUseId,
       agentId,
     });
@@ -650,4 +656,53 @@ export function mergeChildMessages(
     }
     return msg;
   });
+}
+
+/**
+ * Filter messages to only include entries on the "active" branch.
+ *
+ * When a conversation is rewound via resumeSessionAt, the JSONL is append-only:
+ * old (abandoned) entries remain, and new entries fork from an earlier parentUuid.
+ * This creates a tree with multiple branches at the fork point.
+ *
+ * This function walks backwards from the last entry following the parentUuid
+ * chain and keeps only entries on that active path. Entries without an `id`
+ * (metadata like queue-operation, last-prompt) are always kept.
+ *
+ * Assumption: the last entry with an `id` in the array is always on the active
+ * branch. This holds because the JSONL is append-only and the most recently
+ * appended entries belong to the latest branch. Multiple rewinds are handled
+ * correctly — each creates a new fork, and the latest fork is always last.
+ */
+export function filterActiveBranch<T extends { id?: string; parentUuid?: string }>(
+  messages: T[]
+): T[] {
+  // Fast path: no messages or no parentUuid data
+  if (messages.length === 0) return messages;
+
+  // Build uuid → message map (only entries with id)
+  const byUuid = new Map<string, T>();
+  for (const msg of messages) {
+    if (msg.id) byUuid.set(msg.id, msg);
+  }
+
+  // If no entries have parentUuid, no fork detection is possible — return as-is
+  if (!messages.some((m) => m.parentUuid)) return messages;
+
+  // Walk backwards from the last entry with an id, following parentUuid chain
+  const activeUuids = new Set<string>();
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].id) {
+      // Start from the last entry with an id and walk the chain
+      let current: T | undefined = messages[i];
+      while (current) {
+        if (current.id) activeUuids.add(current.id);
+        current = current.parentUuid ? byUuid.get(current.parentUuid) : undefined;
+      }
+      break;
+    }
+  }
+
+  // Keep entries that are on the active chain or have no id (metadata entries)
+  return messages.filter((msg) => !msg.id || activeUuids.has(msg.id));
 }

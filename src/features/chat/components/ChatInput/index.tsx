@@ -100,6 +100,10 @@ interface ChatInputProps {
   slashCommands: Command[];
   /** Execute a slash command through the command handling pipeline */
   executeCommand: (command: Command) => void;
+  /** Pending resumeSessionAt UUID for conversation rewind */
+  pendingResumeSessionAt?: string | null;
+  /** Clear the pending resumeSessionAt after it's been used */
+  clearPendingResumeSessionAt?: () => void;
 }
 
 function ChatInput({
@@ -140,6 +144,8 @@ function ChatInput({
   setSelectedCommandIndex,
   slashCommands,
   executeCommand,
+  pendingResumeSessionAt,
+  clearPendingResumeSessionAt,
 }: ChatInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [isInputFocused, setIsInputFocused] = useState<boolean>(false);
@@ -335,6 +341,8 @@ function ChatInput({
     clearImages,
     setFileMentions,
     textareaRef: textareaRef,
+    pendingResumeSessionAt,
+    clearPendingResumeSessionAt,
   });
 
   const { selectFile, selectCommand } = useSelectionHandlers({

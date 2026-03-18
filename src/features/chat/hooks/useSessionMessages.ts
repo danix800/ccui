@@ -11,6 +11,7 @@ import { useState, useRef, useMemo } from 'react';
 import { useMessageLoader } from '@/features/chat/hooks/useMessageLoader';
 import {
   convertSessionMessages,
+  filterActiveBranch,
   type ConvertedMessage,
   type RawMessage,
 } from '@/utils/messageConverter';
@@ -84,9 +85,13 @@ export function useSessionMessages(
     loadingState
   );
 
-  // Memoize expensive convertSessionMessages operation
+  // Memoize expensive convertSessionMessages operation.
+  // Filter to active branch first — rewind creates forks in the JSONL
+  // where abandoned entries share a parentUuid with the new branch.
+  // sessionMessages retains ALL entries (for future tree/outline features).
   const convertedMessages = useMemo(() => {
-    return convertSessionMessages(sessionMessages);
+    const activeBranch = filterActiveBranch(sessionMessages);
+    return convertSessionMessages(activeBranch);
   }, [sessionMessages]);
 
   return {

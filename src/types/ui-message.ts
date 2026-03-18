@@ -25,6 +25,8 @@ export interface AppChatMessage {
   content: string;
   timestamp: Date;
   clientMessageId?: string;
+  /** SDKAssistantMessage.uuid – used by resumeSessionAt for rewind */
+  messageUuid?: string;
   isToolUse?: boolean;
   isThinking?: boolean;
   isStreaming?: boolean;

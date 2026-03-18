@@ -328,7 +328,19 @@ Custom commands can be created in:
   },
 
   '/rewind': async (args: string[], _context: CommandContext): Promise<CommandResult> => {
-    const steps = args[0] ? parseInt(args[0]) : 1;
+    // No args: trigger message selection mode in the frontend
+    if (args.length === 0) {
+      return {
+        type: 'builtin',
+        action: 'rewind',
+        data: {
+          mode: 'select',
+          message: 'Select a message to rewind to',
+        },
+      };
+    }
+
+    const steps = parseInt(args[0]);
 
     if (isNaN(steps) || steps < 1) {
       return {
@@ -345,6 +357,7 @@ Custom commands can be created in:
       type: 'builtin',
       action: 'rewind',
       data: {
+        mode: 'steps',
         steps,
         message: `Rewinding conversation by ${steps} step${steps > 1 ? 's' : ''}...`,
       },

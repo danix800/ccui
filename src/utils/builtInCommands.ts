@@ -33,6 +33,7 @@ export interface CommandHandlers {
   toggleFastMode?: (mode: string) => void;
   setEffortLevel?: (level: string) => void;
   setModel?: (model: string) => void;
+  onShowRewindSelector?: () => void;
 }
 
 /**
@@ -95,6 +96,7 @@ interface ModelInfoData {
 interface RewindData {
   error?: boolean;
   message: string;
+  mode?: 'select' | 'steps';
   steps?: number;
 }
 
@@ -189,10 +191,12 @@ export function handleBuiltInCommand(result: CommandResult, handlers: CommandHan
     if (typeof message !== 'string') return null;
     const error = value['error'];
     const steps = value['steps'];
+    const mode = value['mode'];
     return {
       message,
       ...(typeof error === 'boolean' ? { error } : {}),
       ...(typeof steps === 'number' ? { steps } : {}),
+      ...(mode === 'select' || mode === 'steps' ? { mode } : {}),
     };
   };
 
@@ -342,10 +346,15 @@ export function handleBuiltInCommand(result: CommandResult, handlers: CommandHan
             timestamp: Date.now(),
           },
         ]);
+      } else if (rewindData.mode === 'select') {
+        // Open message selection UI
+        if (handlers.onShowRewindSelector) {
+          handlers.onShowRewindSelector();
+        }
       } else {
-        // Remove last N messages
+        // Step-based rewind: remove last N message pairs
         const steps = rewindData.steps || 1;
-        setChatMessages((prev) => prev.slice(0, -steps * 2)); // Remove user + assistant pairs
+        setChatMessages((prev) => prev.slice(0, -steps * 2));
         setChatMessages((prev) => [
           ...prev,
           {

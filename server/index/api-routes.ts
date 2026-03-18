@@ -305,6 +305,7 @@ function toSessionMessageDto(raw: unknown): {
   toolUseResult?: unknown;
   parentToolUseId?: string;
   agentId?: string;
+  parentUuid?: string;
 } {
   const obj: UnknownRecord = isRecord(raw) ? raw : {};
 
@@ -314,12 +315,18 @@ function toSessionMessageDto(raw: unknown): {
     toIsoStringOrUndefined(obj.createdAt);
 
   const type = typeof obj.type === 'string' ? obj.type : undefined;
+  // id falls back to JSONL top-level `uuid` when neither `id` nor `message_id`
+  // exist. This is intentional: the uuid is the SDKAssistantMessage.uuid used
+  // by resumeSessionAt (rewind) and also populates `sourceId` on the frontend's
+  // ConvertedMessage for branch filtering via `filterActiveBranch`.
   const id =
     typeof obj.id === 'string'
       ? obj.id
       : typeof obj['message_id'] === 'string'
         ? (obj['message_id'] as string)
-        : undefined;
+        : typeof obj.uuid === 'string'
+          ? (obj.uuid as string)
+          : undefined;
 
   const messageRaw = isRecord(obj.message) ? obj.message : undefined;
   const role =
@@ -354,6 +361,7 @@ function toSessionMessageDto(raw: unknown): {
     parentToolUseId:
       typeof obj.parent_tool_use_id === 'string' ? obj.parent_tool_use_id : undefined,
     agentId: typeof obj.agentId === 'string' ? obj.agentId : undefined,
+    parentUuid: typeof obj.parentUuid === 'string' ? obj.parentUuid : undefined,
   };
 }
 

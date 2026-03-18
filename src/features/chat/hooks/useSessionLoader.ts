@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 
+import { filterActiveBranch, type RawMessage } from '@/utils/messageConverter';
 import { SessionStatusChecker } from '@/utils/SessionStatusChecker';
 
 import type { PendingViewSession, TokenBudget } from '@/features/chat/types';
-import type { RawMessage } from '@/utils/messageConverter';
 import type { StatusWebSocket } from '@/utils/SessionStatusChecker';
 import type { WsCommand, ProjectViewModel, SessionListItem } from '@shared/models';
 import type { MutableRefObject } from 'react';
@@ -417,7 +417,7 @@ export function useSessionLoader<TChatMessage>({
           // Directly convert and set chatMessages to ensure they display even when isLoading is true
           // This is necessary because the useEffect that updates chatMessages skips when isLoading=true
           // (to prevent duplicates during streaming), but during initial load we need the messages
-          const converted = convertSessionMessages(messages);
+          const converted = convertSessionMessages(filterActiveBranch(messages));
           setChatMessages(converted);
           // Scroll will be handled by the main scroll useEffect after messages are rendered
         } else {
@@ -546,6 +546,8 @@ interface UseExternalMessageUpdatesProps<TChatMessage> {
     newMessages: TChatMessage[],
     prevMessages: TChatMessage[]
   ) => TChatMessage[];
+  /** When true, skip external message reloads (e.g. during a rewind) */
+  skipReloadRef?: MutableRefObject<boolean>;
 }
 
 /**
@@ -567,9 +569,13 @@ export function useExternalMessageUpdates<TChatMessage>({
   setChatMessages,
   setSessionMessages,
   mergeWithPreviousMessages,
+  skipReloadRef,
 }: UseExternalMessageUpdatesProps<TChatMessage>): void {
   useEffect(() => {
     if (externalMessageUpdate > 0 && selectedSession && selectedProject) {
+      // Skip reload during rewind to prevent overwriting truncated state
+      if (skipReloadRef?.current) return;
+
       const reloadExternalMessages = async () => {
         // Capture target session ID to prevent stale updates
         const targetSessionId = selectedSession.id;
@@ -633,7 +639,7 @@ export function useExternalMessageUpdates<TChatMessage>({
               }
 
               setSessionMessages(messages);
-              const converted = convertSessionMessages(messages);
+              const converted = convertSessionMessages(filterActiveBranch(messages));
               setChatMessages((prev) =>
                 mergeWithPreviousMessages ? mergeWithPreviousMessages(converted, prev) : converted
               );

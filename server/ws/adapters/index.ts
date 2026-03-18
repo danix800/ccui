@@ -178,6 +178,8 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
             parentToolUseId,
             sessionId,
             timestamp,
+            // Preserve SDKAssistantMessage.uuid for resumeSessionAt (rewind)
+            messageUuid: typeof data?.uuid === 'string' ? data.uuid : undefined,
           });
         }
       }

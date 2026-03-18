@@ -82,7 +82,8 @@ export function useCommandHandling(
   onFileOpen: (filePath: string) => void,
   onShowSettings: () => void,
   onSendPassthrough?: (text: string) => void,
-  onSetModel?: (model: string) => void
+  onSetModel?: (model: string) => void,
+  onShowRewindSelector?: () => void
 ): UseCommandHandlingReturn {
   const [showCommandMenu, setShowCommandMenu] = useState<boolean>(false);
   const [slashCommands, setSlashCommands] = useState<Command[]>([]);
@@ -210,9 +211,17 @@ export function useCommandHandling(
         onFileOpen,
         onShowSettings,
         setModel: onSetModel,
+        onShowRewindSelector,
       });
     },
-    [onFileOpen, onShowSettings, onSetModel, setChatMessages, setSessionMessages]
+    [
+      onFileOpen,
+      onShowSettings,
+      onSetModel,
+      onShowRewindSelector,
+      setChatMessages,
+      setSessionMessages,
+    ]
   );
 
   // Handle custom command execution

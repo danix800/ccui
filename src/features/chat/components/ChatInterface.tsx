@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 import ClaudeStatus from '@/components/ClaudeStatus';
 import MemoryDebugWindow from '@/components/debug/MemoryDebugWindow';
 import FloatingNotebook from '@/components/FloatingNotebook';
+import RewindMessageSelector from '@/components/RewindMessageSelector';
 import ChatInput from '@/features/chat/components/ChatInput';
 import EmptyStateView from '@/features/chat/components/EmptyStateView';
 import IdleSessionBar from '@/features/chat/components/IdleSessionBar';
@@ -258,6 +259,11 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   });
   const [chatMessages, setChatMessages] = useState<MessageComponentMessage[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [showRewindSelector, setShowRewindSelector] = useState(false);
+  const [pendingResumeSessionAt, setPendingResumeSessionAt] = useState<string | null>(null);
+  // Ref to suppress external message reloads and the convertedMessages→chatMessages useEffect
+  // while a rewind is in progress (from rewind selection through the next SDK response).
+  const rewindActiveRef = useRef(false);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(
     selectedSession?.id ?? null
   );
@@ -553,7 +559,51 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         }
       },
       [provider, setClaudeModel, setCursorModel, setCodexModel, setOpencodeModel]
-    )
+    ),
+    useCallback(() => setShowRewindSelector(true), [])
+  );
+
+  // Handle rewind message selection
+  const handleRewindSelect = useCallback(
+    (assistantUuid: string, messageIndex: number) => {
+      // Mark rewind as active to suppress external reloads and the
+      // convertedMessages→chatMessages useEffect until the next response completes.
+      rewindActiveRef.current = true;
+
+      // Store the assistant message UUID for the next message send
+      // SDK's resumeSessionAt requires an SDKAssistantMessage.uuid
+      if (assistantUuid) {
+        setPendingResumeSessionAt(assistantUuid);
+      }
+      // Truncate chat messages to just before the selected user message
+      setChatMessages((prev) => prev.slice(0, messageIndex));
+
+      // Also truncate sessionMessages to prevent the useEffect that derives
+      // chatMessages from convertedMessages from overwriting the truncation.
+      // Find the raw message with id === assistantUuid (JSONL top-level uuid),
+      // then keep only messages up to and including it (and any subsequent
+      // tool_result entries that belong to the same assistant turn).
+      setSessionMessages((prev) => {
+        const uuidIndex = prev.findIndex((msg) => msg.id === assistantUuid);
+        if (uuidIndex === -1) return prev; // UUID not found, keep all
+
+        // Include the assistant message and any immediately following tool_result
+        // entries that are part of the same assistant turn
+        let endIndex = uuidIndex + 1;
+        while (endIndex < prev.length) {
+          const next = prev[endIndex];
+          if (next.type === 'tool_result') {
+            endIndex++;
+          } else {
+            break;
+          }
+        }
+        return prev.slice(0, endIndex);
+      });
+
+      setShowRewindSelector(false);
+    },
+    [setSessionMessages]
   );
 
   // File management hook
@@ -710,6 +760,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     setChatMessages,
     setSessionMessages,
     mergeWithPreviousMessages,
+    skipReloadRef: rewindActiveRef,
   });
 
   // Message processor hook
@@ -789,10 +840,21 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   // Remove isLoading from dependencies to prevent chatMessages from being reset
   // when Claude finishes thinking (isLoading changes from true to false)
   useEffect(() => {
+    // Skip during rewind - chatMessages were explicitly truncated and should not
+    // be overwritten from convertedMessages until the rewind cycle completes.
+    if (rewindActiveRef.current) return;
+
     if (sessionMessages.length > 0) {
       setChatMessages(convertedMessages.map(toMessageComponentMessageFromUnknown));
     }
   }, [convertedMessages, sessionMessages]);
+
+  // Clear rewindActiveRef when the SDK response completes (isLoading false after rewind)
+  useEffect(() => {
+    if (!isLoading && rewindActiveRef.current && !pendingResumeSessionAt) {
+      rewindActiveRef.current = false;
+    }
+  }, [isLoading, pendingResumeSessionAt]);
 
   // Notify parent when input focus changes
   useEffect(() => {
@@ -1434,12 +1496,23 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             setSelectedCommandIndex={setSelectedCommandIndex}
             slashCommands={slashCommands}
             executeCommand={executeCommand as (command: GrouperCommand) => void}
+            pendingResumeSessionAt={pendingResumeSessionAt}
+            clearPendingResumeSessionAt={() => setPendingResumeSessionAt(null)}
           />
         </div>
       </div>
 
       {/* Global image preview modal - unified style with ImageViewer */}
       <ImagePreviewModal image={globalPreviewImage} onClose={() => setGlobalPreviewImage(null)} />
+
+      {/* Rewind message selector modal */}
+      {showRewindSelector && (
+        <RewindMessageSelector
+          messages={chatMessages}
+          onSelect={handleRewindSelect}
+          onCancel={() => setShowRewindSelector(false)}
+        />
+      )}
     </>
   );
 };

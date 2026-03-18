@@ -60,6 +60,8 @@ interface UseMessageSubmitParams {
   clearImages: () => void;
   setFileMentions: React.Dispatch<React.SetStateAction<string[]>>;
   textareaRef: React.RefObject<HTMLTextAreaElement>;
+  pendingResumeSessionAt?: string | null;
+  clearPendingResumeSessionAt?: () => void;
 }
 
 // Use the canonical type from useImageOperations
@@ -100,6 +102,8 @@ export function useMessageSubmit({
   clearImages,
   setFileMentions,
   textareaRef,
+  pendingResumeSessionAt,
+  clearPendingResumeSessionAt,
 }: UseMessageSubmitParams): UseMessageSubmitReturn {
   const handleSubmit = useCallback(
     async (
@@ -312,8 +316,13 @@ export function useMessageSubmit({
             images: uploadedImages,
             appSessionId: appSessionId,
             clientMessageId: clientMessageId,
+            ...(pendingResumeSessionAt ? { resumeSessionAt: pendingResumeSessionAt } : {}),
           },
         });
+        // Clear pendingResumeSessionAt after sending
+        if (pendingResumeSessionAt && clearPendingResumeSessionAt) {
+          clearPendingResumeSessionAt();
+        }
       }
 
       setInput('');
@@ -354,6 +363,8 @@ export function useMessageSubmit({
       setFileMentions,
       textareaRef,
       onNavigateToSession,
+      pendingResumeSessionAt,
+      clearPendingResumeSessionAt,
     ]
   );
 

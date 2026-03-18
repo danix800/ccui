@@ -62,6 +62,7 @@ export interface ClaudeOptions {
   permissionPolicy?: PermissionPolicy | null;
   images?: unknown[];
   model?: string;
+  resumeSessionAt?: string;
 }
 
 export interface SDKOptions {
@@ -76,6 +77,7 @@ export interface SDKOptions {
   };
   settingSources?: string[];
   resume?: string;
+  resumeSessionAt?: string;
   mcpServers?: unknown;
   // canUseTool has a complex signature that doesn't match SDK's simpler type
   // We cast when passing to SDK
@@ -190,6 +192,11 @@ function mapCliOptionsToSDK(options: ClaudeOptions = {}): SDKOptions {
   // Map resume session
   if (sessionId) {
     sdkOptions.resume = sessionId;
+  }
+
+  // Map resumeSessionAt for conversation rewind
+  if (options.resumeSessionAt) {
+    sdkOptions.resumeSessionAt = options.resumeSessionAt;
   }
 
   return sdkOptions;

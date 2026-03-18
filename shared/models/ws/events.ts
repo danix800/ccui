@@ -30,6 +30,8 @@ export const WsChatMessageEventSchema = WsBaseEventSchema.extend({
   content: z.string(),
   clientMessageId: z.string().optional(),
   parentToolUseId: z.string().optional(),
+  /** SDKAssistantMessage.uuid – used by resumeSessionAt for rewind */
+  messageUuid: z.string().optional(),
 });
 
 export const WsChatToolCallEventSchema = WsBaseEventSchema.extend({
