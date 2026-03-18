@@ -85,9 +85,8 @@ export async function getGitInfo(dirPath: string): Promise<GitInfo | undefined> 
           status.U = true;
           continue;
         }
-        if (x === 'A' || x === 'M' || x === 'R' || x === 'C') status.A = true;
+        if (x === 'A') status.A = true;
         if (x === 'D') {
-          status.A = true;
           status.D = true;
         }
         if (y === 'M') status.M = true;
