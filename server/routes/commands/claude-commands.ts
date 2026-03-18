@@ -101,6 +101,24 @@ export const builtInCommands: Command[] = [
     namespace: 'builtin',
     metadata: { type: 'builtin' },
   },
+  {
+    name: '/export',
+    description: 'Export the current conversation as text',
+    namespace: 'builtin',
+    metadata: { type: 'builtin' },
+  },
+  {
+    name: '/fast',
+    description: 'Toggle fast mode on or off',
+    namespace: 'builtin',
+    metadata: { type: 'builtin' },
+  },
+  {
+    name: '/effort',
+    description: 'Set the model effort level (low/medium/high/max)',
+    namespace: 'builtin',
+    metadata: { type: 'builtin' },
+  },
 ];
 
 /**
@@ -292,6 +310,32 @@ Custom commands can be created in:
         steps,
         message: `Rewinding conversation by ${steps} step${steps > 1 ? 's' : ''}...`,
       },
+    };
+  },
+
+  '/export': async (_args: string[], _context: CommandContext): Promise<CommandResult> => {
+    return {
+      type: 'builtin',
+      action: 'export',
+      data: {},
+    };
+  },
+
+  '/fast': async (args: string[], _context: CommandContext): Promise<CommandResult> => {
+    const mode = args[0]; // 'on' or 'off' or undefined (toggle)
+    return {
+      type: 'builtin',
+      action: 'fast',
+      data: { mode: mode || 'toggle' },
+    };
+  },
+
+  '/effort': async (args: string[], _context: CommandContext): Promise<CommandResult> => {
+    const level = args[0]; // 'low', 'medium', 'high', 'max', 'auto'
+    return {
+      type: 'builtin',
+      action: 'effort',
+      data: { level: level || 'show' },
     };
   },
 };

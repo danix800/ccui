@@ -28,6 +28,10 @@ export interface CommandHandlers {
   setSessionMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
   onFileOpen?: (path: string) => void;
   onShowSettings?: () => void;
+  getChatMessages?: () => ChatMessage[];
+  addSystemMessage?: (text: string) => void;
+  toggleFastMode?: (mode: string) => void;
+  setEffortLevel?: (level: string) => void;
 }
 
 /**
@@ -341,6 +345,48 @@ export function handleBuiltInCommand(result: CommandResult, handlers: CommandHan
           },
         ]);
       }
+      break;
+    }
+
+    case 'export': {
+      // Export conversation as text
+      const messages = handlers.getChatMessages?.() || [];
+      const text = messages
+        .map(
+          (m) =>
+            `[${m.role}]: ${typeof m.content === 'string' ? m.content : JSON.stringify(m.content)}`
+        )
+        .join('\n\n---\n\n');
+
+      // Copy to clipboard
+      navigator.clipboard
+        .writeText(text)
+        .then(() => {
+          handlers.addSystemMessage?.('Conversation exported to clipboard.');
+        })
+        .catch(() => {
+          // Fallback: create download
+          const blob = new Blob([text], { type: 'text/plain' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `conversation-${new Date().toISOString().slice(0, 10)}.txt`;
+          a.click();
+          URL.revokeObjectURL(url);
+          handlers.addSystemMessage?.('Conversation exported as file.');
+        });
+      break;
+    }
+
+    case 'fast': {
+      const mode = isRecord(data) && typeof data['mode'] === 'string' ? data['mode'] : 'toggle';
+      handlers.toggleFastMode?.(mode);
+      break;
+    }
+
+    case 'effort': {
+      const level = isRecord(data) && typeof data['level'] === 'string' ? data['level'] : 'show';
+      handlers.setEffortLevel?.(level);
       break;
     }
 
