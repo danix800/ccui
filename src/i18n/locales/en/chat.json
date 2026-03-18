@@ -79,7 +79,9 @@
     "allowOnce": "Allow once",
     "allowAndRemember": "Allow & remember",
     "allowSaved": "Allow (saved)",
-    "deny": "Deny"
+    "deny": "Deny",
+    "countdown": "{{seconds}}s",
+    "expired": "Expired"
   },
   "todo": {
     "updated": "Todo list has been updated successfully",

@@ -79,7 +79,9 @@
     "allowOnce": "允许一次",
     "allowAndRemember": "允许并记住",
     "allowSaved": "允许（已保存）",
-    "deny": "拒绝"
+    "deny": "拒绝",
+    "countdown": "{{seconds}}秒",
+    "expired": "已过期"
   },
   "todo": {
     "updated": "待办列表已成功更新",
