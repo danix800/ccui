@@ -468,10 +468,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const {
     showCommandMenu,
     slashCommands,
-    filteredCommands: _filteredCommands,
-    commandQuery: _commandQuery,
-    selectedCommandIndex: _selectedCommandIndex,
-    commandQueryTimerRef: _commandQueryTimerRef,
+    filteredCommands,
+    commandQuery,
+    selectedCommandIndex,
+    commandQueryTimerRef,
     setShowCommandMenu,
     setSlashCommands: _setSlashCommands,
     setFilteredCommands,
@@ -1363,7 +1363,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             safeLocalStorage={safeLocalStorage}
             isTextareaExpanded={isTextareaExpanded}
             setIsTextareaExpanded={setIsTextareaExpanded}
-            slashCommands={slashCommands}
+            showCommandMenu={showCommandMenu}
+            filteredCommands={filteredCommands}
+            commandQuery={commandQuery}
+            selectedCommandIndex={selectedCommandIndex}
+            commandQueryTimerRef={commandQueryTimerRef}
+            setShowCommandMenu={setShowCommandMenu}
+            setCommandQuery={setCommandQuery}
+            setSelectedCommandIndex={setSelectedCommandIndex}
           />
         </div>
       </div>

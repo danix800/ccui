@@ -8,7 +8,6 @@ import { useMessageSubmit } from '@/features/chat/components/ChatInput/useMessag
 import { useSelectionHandlers } from '@/features/chat/components/ChatInput/useSelectionHandlers';
 import FileDropdown from '@/features/chat/components/FileDropdown';
 import InputControls from '@/features/chat/components/InputControls';
-import { useChatInputCommands } from '@/features/chat/hooks/useChatInputCommands';
 import { useFileMentions } from '@/hooks/useFileMentions';
 import { useImageAttachments } from '@/hooks/useImageOperations';
 import { authenticatedFetch } from '@/utils/api';
@@ -30,6 +29,11 @@ interface PendingViewSession {
 interface ThinkingMode {
   id: string;
   prefix?: string;
+}
+
+interface CommandStats {
+  count: number;
+  recent: number;
 }
 
 type SubmitChatMessage = AppChatMessage;
@@ -83,8 +87,15 @@ interface ChatInputProps {
   safeLocalStorage: SafeLocalStorage;
   isTextareaExpanded: boolean;
   setIsTextareaExpanded: React.Dispatch<React.SetStateAction<boolean>>;
-  /** Slash commands loaded by ChatInterface via useCommandHandling */
-  slashCommands?: Command[];
+  /** Command menu state from useCommandHandling in ChatInterface */
+  showCommandMenu: boolean;
+  filteredCommands: Command[];
+  commandQuery: string;
+  selectedCommandIndex: number;
+  commandQueryTimerRef: React.MutableRefObject<NodeJS.Timeout | null>;
+  setShowCommandMenu: React.Dispatch<React.SetStateAction<boolean>>;
+  setCommandQuery: React.Dispatch<React.SetStateAction<string>>;
+  setSelectedCommandIndex: React.Dispatch<React.SetStateAction<number>>;
 }
 
 function ChatInput({
@@ -115,12 +126,21 @@ function ChatInput({
   safeLocalStorage,
   isTextareaExpanded,
   setIsTextareaExpanded,
-  slashCommands = [],
+  showCommandMenu,
+  filteredCommands,
+  commandQuery,
+  selectedCommandIndex,
+  commandQueryTimerRef,
+  setShowCommandMenu,
+  setCommandQuery,
+  setSelectedCommandIndex,
 }: ChatInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [isInputFocused, setIsInputFocused] = useState<boolean>(false);
   const [cursorPosition, setCursorPosition] = useState<number>(0);
   const [debouncedInput, setDebouncedInput] = useState<string>('');
+  const [slashPosition, setSlashPosition] = useState<number>(-1);
+  const [frequentCommands, setFrequentCommands] = useState<string[]>([]);
 
   const {
     attachedImages,
@@ -134,18 +154,140 @@ function ChatInput({
     open,
   } = useImageAttachments();
 
-  const {
-    showCommandMenu,
-    slashPosition,
-    commandQuery,
-    selectedCommandIndex,
-    filteredCommands,
-    frequentCommands,
-    detectCommand,
-    updateCommandStats,
-    resetCommandMenu,
-    handleCommandKeyDown,
-  } = useChatInputCommands({ commands: slashCommands, safeLocalStorage });
+  // Load frequent commands from localStorage
+  useEffect(() => {
+    const saved = safeLocalStorage.getItem('commandStats');
+    if (saved) {
+      try {
+        const stats: Record<string, CommandStats> = JSON.parse(saved);
+        const sorted = Object.entries(stats)
+          .sort(([, a], [, b]) => b.count + b.recent * 2 - (a.count + a.recent * 2))
+          .slice(0, 3)
+          .map(([name]) => name);
+        setFrequentCommands(sorted);
+      } catch (_e) {
+        console.error('Failed to parse command stats:', _e);
+      }
+    }
+  }, [safeLocalStorage]);
+
+  // Reset the command menu state
+  const resetCommandMenu = useCallback(() => {
+    setShowCommandMenu(false);
+    setSlashPosition(-1);
+    setCommandQuery('');
+    setSelectedCommandIndex(-1);
+    if (commandQueryTimerRef.current) {
+      clearTimeout(commandQueryTimerRef.current);
+    }
+  }, [setShowCommandMenu, setCommandQuery, setSelectedCommandIndex, commandQueryTimerRef]);
+
+  // Detect slash command in input and update menu state
+  const detectCommand = useCallback(
+    (inputValue: string, cursorPos: number) => {
+      if (!inputValue.trim()) {
+        setShowCommandMenu(false);
+        setSlashPosition(-1);
+        setCommandQuery('');
+        return;
+      }
+
+      const textBeforeCursor = inputValue.slice(0, cursorPos);
+
+      // Check if we're in a code block
+      const backticksBefore = (textBeforeCursor.match(/```/g) || []).length;
+      const inCodeBlock = backticksBefore % 2 === 1;
+
+      if (inCodeBlock) {
+        setShowCommandMenu(false);
+        setSlashPosition(-1);
+        setCommandQuery('');
+        return;
+      }
+
+      // Find the last slash before cursor that could start a command
+      const slashPattern = /(^|\s)\/(\S*)$/;
+      const match = textBeforeCursor.match(slashPattern);
+
+      if (match) {
+        const slashPos = match.index! + match[1].length;
+        const query = match[2];
+
+        setSlashPosition(slashPos);
+        setCommandQuery(query);
+        setSelectedCommandIndex(-1);
+
+        if (commandQueryTimerRef.current) {
+          clearTimeout(commandQueryTimerRef.current);
+        }
+
+        commandQueryTimerRef.current = setTimeout(() => {
+          setShowCommandMenu(true);
+        }, 100);
+      } else {
+        setShowCommandMenu(false);
+        setSlashPosition(-1);
+        setCommandQuery('');
+        setSelectedCommandIndex(-1);
+        if (commandQueryTimerRef.current) {
+          clearTimeout(commandQueryTimerRef.current);
+        }
+      }
+    },
+    [setShowCommandMenu, setCommandQuery, setSelectedCommandIndex, commandQueryTimerRef]
+  );
+
+  // Update command usage stats in localStorage
+  const updateCommandStats = useCallback(
+    (commandName: string) => {
+      const stats = safeLocalStorage.getItem('commandStats');
+      let commandStats: Record<string, CommandStats> = {};
+
+      try {
+        if (stats) commandStats = JSON.parse(stats);
+      } catch (_e) {
+        console.error('Failed to parse command stats:', _e);
+      }
+
+      if (!commandStats[commandName]) {
+        commandStats[commandName] = { count: 0, recent: 0 };
+      }
+
+      commandStats[commandName].count++;
+      commandStats[commandName].recent = Date.now();
+
+      safeLocalStorage.setItem('commandStats', JSON.stringify(commandStats));
+    },
+    [safeLocalStorage]
+  );
+
+  // Handle keyboard navigation in command menu
+  const handleCommandKeyDown = useCallback(
+    (e: React.KeyboardEvent): boolean => {
+      if (!showCommandMenu || filteredCommands.length === 0) {
+        return false;
+      }
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedCommandIndex((prev) => (prev < filteredCommands.length - 1 ? prev + 1 : 0));
+        return true;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedCommandIndex((prev) => (prev > 0 ? prev - 1 : filteredCommands.length - 1));
+        return true;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        resetCommandMenu();
+        return true;
+      }
+
+      return false;
+    },
+    [showCommandMenu, filteredCommands.length, resetCommandMenu, setSelectedCommandIndex]
+  );
 
   const {
     showFileDropdown,
