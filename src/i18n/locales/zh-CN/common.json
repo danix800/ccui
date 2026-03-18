@@ -22,7 +22,7 @@
     "cli": "Claude CLI",
     "shell": "终端",
     "files": "文件",
-    "git": "源代码管理",
+    "git": "源码",
     "tasks": "任务",
     "archives": "归档",
     "split": "分屏"
