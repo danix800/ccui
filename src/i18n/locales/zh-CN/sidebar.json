@@ -48,7 +48,9 @@
     "editSessionName": "手动编辑会话名称",
     "deleteSession": "永久删除此会话",
     "save": "保存",
-    "cancel": "取消"
+    "cancel": "取消",
+    "expandAll": "全部展开",
+    "collapseAll": "全部折叠"
   },
   "navigation": {
     "chat": "聊天",

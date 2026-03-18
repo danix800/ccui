@@ -218,7 +218,8 @@
     "form": {
       "placeholder": "API Key Name (e.g., Production Server)",
       "createButton": "Create",
-      "cancelButton": "Cancel"
+      "cancelButton": "Cancel",
+      "creating": "Creating..."
     },
     "newButton": "New API Key",
     "empty": "No API keys created yet.",
@@ -242,7 +243,8 @@
         "descriptionPlaceholder": "Description (optional)",
         "addButton": "Add Token",
         "cancelButton": "Cancel",
-        "howToCreate": "How to create a GitHub Personal Access Token →"
+        "howToCreate": "How to create a GitHub Personal Access Token →",
+        "adding": "Adding..."
       },
       "empty": "No GitHub tokens added yet.",
       "added": "Added:",

@@ -48,7 +48,9 @@
     "editSessionName": "Manually edit session name",
     "deleteSession": "Delete this session permanently",
     "save": "Save",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "expandAll": "Expand all",
+    "collapseAll": "Collapse all"
   },
   "navigation": {
     "chat": "Chat",

@@ -218,7 +218,8 @@
     "form": {
       "placeholder": "API 密钥名称（例如：生产服务器）",
       "createButton": "创建",
-      "cancelButton": "取消"
+      "cancelButton": "取消",
+      "creating": "创建中..."
     },
     "newButton": "新建 API 密钥",
     "empty": "尚未创建 API 密钥。",
@@ -242,7 +243,8 @@
         "descriptionPlaceholder": "描述（可选）",
         "addButton": "添加令牌",
         "cancelButton": "取消",
-        "howToCreate": "如何创建 GitHub 个人访问令牌 →"
+        "howToCreate": "如何创建 GitHub 个人访问令牌 →",
+        "adding": "添加中..."
       },
       "empty": "尚未添加 GitHub 令牌。",
       "added": "添加时间：",
