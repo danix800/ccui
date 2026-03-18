@@ -60,6 +60,7 @@ import { isRecord } from '@shared/utils/record';
 import type { PendingViewSession, TokenBudget } from '@/features/chat/types';
 import type { DiffInfo } from '@/hooks/useCodeEditor';
 import type { ChatMessage as BuiltInChatMessage } from '@/utils/builtInCommands';
+import type { Command as GrouperCommand } from '@/utils/commandGrouper';
 import type { InboundWsEventWithMeta } from '@/utils/websocket';
 import type { WsCommand, ProjectViewModel, SessionListItem } from '@shared/models';
 
@@ -517,7 +518,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     setFilteredCommands,
     setCommandQuery,
     setSelectedCommandIndex,
-    executeCommand: _executeCommand,
+    executeCommand,
     selectCommand: _selectCommand,
     toggleCommandMenu: _toggleCommandMenu,
   } = useCommandHandling(
@@ -1412,6 +1413,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             setShowCommandMenu={setShowCommandMenu}
             setCommandQuery={setCommandQuery}
             setSelectedCommandIndex={setSelectedCommandIndex}
+            slashCommands={slashCommands}
+            executeCommand={executeCommand as (command: GrouperCommand) => void}
           />
         </div>
       </div>

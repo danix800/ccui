@@ -289,6 +289,28 @@ Custom commands can be created in:
     };
   },
 
+  '/cost': async (_args: string[], context: CommandContext): Promise<CommandResult> => {
+    const tokenUsage = context?.tokenUsage as UnknownRecord | undefined;
+    const used = typeof tokenUsage?.['used'] === 'number' ? tokenUsage['used'] : 0;
+    const total = typeof tokenUsage?.['total'] === 'number' ? tokenUsage['total'] : 0;
+    const percentage =
+      typeof tokenUsage?.['percentage'] === 'string'
+        ? tokenUsage['percentage']
+        : total > 0
+          ? ((used / total) * 100).toFixed(1)
+          : '0';
+
+    return {
+      type: 'builtin',
+      action: 'cost',
+      data: {
+        tokenUsage: { used, total, percentage },
+        cost: { input: '0.00', output: '0.00', total: '0.00' },
+        model: (context?.model as string) || 'unknown',
+      },
+    };
+  },
+
   '/rewind': async (args: string[], _context: CommandContext): Promise<CommandResult> => {
     const steps = args[0] ? parseInt(args[0]) : 1;
 

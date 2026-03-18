@@ -96,6 +96,10 @@ interface ChatInputProps {
   setShowCommandMenu: React.Dispatch<React.SetStateAction<boolean>>;
   setCommandQuery: React.Dispatch<React.SetStateAction<string>>;
   setSelectedCommandIndex: React.Dispatch<React.SetStateAction<number>>;
+  /** All available slash commands for command interception */
+  slashCommands: Command[];
+  /** Execute a slash command through the command handling pipeline */
+  executeCommand: (command: Command) => void;
 }
 
 function ChatInput({
@@ -134,6 +138,8 @@ function ChatInput({
   setShowCommandMenu,
   setCommandQuery,
   setSelectedCommandIndex,
+  slashCommands,
+  executeCommand,
 }: ChatInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [isInputFocused, setIsInputFocused] = useState<boolean>(false);
@@ -350,9 +356,21 @@ function ChatInput({
     async (e: React.FormEvent) => {
       e.preventDefault();
       if (isLoading) return;
+
+      // Intercept slash commands — execute through the command pipeline
+      const trimmedInput = input.trim();
+      if (trimmedInput.startsWith('/')) {
+        const commandName = trimmedInput.split(/\s/)[0];
+        const matchingCommand = slashCommands.find((c) => c.name === commandName);
+        if (matchingCommand) {
+          executeCommand(matchingCommand);
+          return;
+        }
+      }
+
       await submitMessage(e, input, attachedImages);
     },
-    [isLoading, submitMessage, input, attachedImages]
+    [isLoading, submitMessage, input, attachedImages, slashCommands, executeCommand]
   );
 
   const { handleKeyDown } = useKeyboardHandlers({
