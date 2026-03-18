@@ -475,7 +475,15 @@ function ChatInput({
       <CommandMenu
         commands={filteredCommands}
         selectedIndex={selectedCommandIndex}
-        onSelect={selectCommand}
+        onSelect={(command: Command, index: number, isHover: boolean) => {
+          if (isHover) {
+            // Hover: only update highlight, don't select the command
+            setSelectedCommandIndex(index);
+          } else {
+            // Click: actually select and insert the command
+            selectCommand(command);
+          }
+        }}
         onClose={resetCommandMenu}
         position={{
           top: textareaRef.current
