@@ -122,7 +122,7 @@ const CommandMenu: React.FC<CommandMenuProps> = ({
               {namespaceLabels[namespace] || namespace}
             </div>
           )}
-          {groupedCommands.commands?.[namespace].map((command: Command) => {
+          {groupedCommands.commands?.[namespace].map((command: Command, idx: number) => {
             const cmdWithIndex = commandsWithIndex.find(
               (c: CommandWithIndex) => c.name === command.name && c.namespace === namespace
             );
@@ -130,7 +130,7 @@ const CommandMenu: React.FC<CommandMenuProps> = ({
 
             return (
               <div
-                key={`${namespace}-${command.name}`}
+                key={`${namespace}-${command.name ?? idx}`}
                 ref={isSelected ? (selectedItemRef as React.RefObject<HTMLDivElement>) : null}
                 role="option"
                 aria-selected={isSelected}
