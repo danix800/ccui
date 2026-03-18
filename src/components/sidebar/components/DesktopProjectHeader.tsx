@@ -89,13 +89,15 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
       })}
     >
       <div className="flex items-start gap-3 min-w-0 flex-1">
-        {isAIMaster ? (
-          <Brain className="w-4 h-4 text-purple-500 flex-shrink-0 mt-0.5" />
-        ) : isExpanded ? (
-          <FolderOpen className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
-        ) : (
-          <Folder className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-0.5" />
-        )}
+        <span title={project.path} className="flex-shrink-0 mt-0.5">
+          {isAIMaster ? (
+            <Brain className="w-4 h-4 text-purple-500" />
+          ) : isExpanded ? (
+            <FolderOpen className="w-4 h-4 text-primary" />
+          ) : (
+            <Folder className="w-4 h-4 text-muted-foreground" />
+          )}
+        </span>
         <div className="min-w-0 flex-1 text-left">
           {editingProject === project.name ? (
             <div className="space-y-1">
@@ -161,11 +163,6 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
                     {project.totalCostUsd < 0.01
                       ? project.totalCostUsd.toFixed(4)
                       : project.totalCostUsd.toFixed(2)}
-                  </span>
-                )}
-                {project.path !== project.displayName && (
-                  <span className="ml-1 opacity-60" title={project.path}>
-                    • {project.path.length > 25 ? '...' + project.path.slice(-22) : project.path}
                   </span>
                 )}
               </div>

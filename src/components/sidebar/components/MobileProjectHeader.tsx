@@ -96,6 +96,7 @@ const MobileProjectHeader: React.FC<MobileProjectHeaderProps> = ({
                     ? 'bg-primary/10'
                     : 'bg-muted'
               )}
+              title={project.path}
             >
               {isAIMaster ? (
                 <Brain className="w-4 h-4 text-purple-500" />
