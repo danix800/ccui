@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import express from 'express';
 
 import { scanCommandsDirectory } from '@server/routes/commands/file-commands';
+import { getProviderCommands } from '@server/routes/commands/provider-registry';
 import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS } from '@shared/modelConstants';
 
 import type { UnknownRecord } from '@shared/models/core/common';
@@ -301,8 +302,11 @@ Custom commands can be created in:
  */
 router.post('/list', async (req: Request, res: Response): Promise<void> => {
   try {
-    const { projectPath } = req.body;
+    const { projectPath, provider } = req.body;
     const allCommands: Command[] = [...builtInCommands];
+
+    // Get provider-specific commands
+    const providerCmds = provider ? getProviderCommands(provider) : [];
 
     // Scan project-level commands (.claude/commands/)
     if (projectPath) {
@@ -329,8 +333,9 @@ router.post('/list', async (req: Request, res: Response): Promise<void> => {
 
     res.json({
       builtIn: builtInCommands,
+      provider: providerCmds,
       custom: customCommands,
-      count: allCommands.length,
+      count: allCommands.length + providerCmds.length,
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
