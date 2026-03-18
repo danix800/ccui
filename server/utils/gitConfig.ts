@@ -1,9 +1,9 @@
 import { exec } from 'child_process';
-import { access } from 'fs/promises';
+import { lstat } from 'fs/promises';
 import { join } from 'path';
 import { promisify } from 'util';
 
-import type { GitStatus } from '@shared/models/core/project';
+import type { GitInfo, GitStatus } from '@shared/models/core/project';
 
 const execAsync = promisify(exec);
 
@@ -43,75 +43,62 @@ export async function getSystemGitConfig(): Promise<GitConfig> {
 }
 
 /**
- * Check if a directory is a git repository.
- */
-export async function isGitRepo(dirPath: string): Promise<boolean> {
-  try {
-    await access(join(dirPath, '.git'));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Get git status markers for a project directory.
- * Parses `git status --porcelain` output to determine U/M/A/D flags.
+ * Get comprehensive git information for a project directory.
+ * Returns branch name, worktree status, and U/M/A/D change markers.
  *
- * @returns GitStatus object or undefined if not a git repo or on error
+ * @returns GitInfo object, or undefined if the directory is not a git repo.
  */
-export async function getGitStatus(dirPath: string): Promise<GitStatus | undefined> {
-  if (!(await isGitRepo(dirPath))) {
-    return undefined;
+export async function getGitInfo(dirPath: string): Promise<GitInfo | undefined> {
+  // .git exists as a file (linked worktree) or directory (main worktree)
+  let dotGitStat;
+  try {
+    dotGitStat = await lstat(join(dirPath, '.git'));
+  } catch {
+    return undefined; // Not a git repo
   }
 
+  // A linked worktree has .git as a *file* (content: "gitdir: …");
+  // the main worktree has .git as a *directory*.
+  const isWorktree = dotGitStat.isFile();
+
+  const execOpts = { cwd: dirPath, timeout: 5000 };
+
   try {
-    const { stdout } = await execAsync('git status --porcelain', {
-      cwd: dirPath,
-      timeout: 5000,
-    });
+    const [branchResult, statusResult] = await Promise.all([
+      execAsync('git rev-parse --abbrev-ref HEAD', execOpts).catch(() => null),
+      execAsync('git status --porcelain', execOpts).catch(() => null),
+    ]);
 
-    if (!stdout.trim()) {
-      return undefined; // Clean working tree — no markers
-    }
+    const branch = branchResult?.stdout.trim() || 'HEAD';
 
-    const status: GitStatus = {};
-    const lines = stdout.trim().split('\n');
+    // Parse change markers
+    let markers: GitStatus | undefined;
+    const statusOutput = statusResult?.stdout.trim();
+    if (statusOutput) {
+      const status: GitStatus = {};
+      for (const line of statusOutput.split('\n')) {
+        if (line.length < 2) continue;
+        const x = line[0];
+        const y = line[1];
 
-    for (const line of lines) {
-      if (line.length < 2) continue;
-      const x = line[0]; // Index (staging area)
-      const y = line[1]; // Working tree
-
-      // Untracked files: XY = '??'
-      if (x === '?' && y === '?') {
-        status.U = true;
-        continue;
+        if (x === '?' && y === '?') {
+          status.U = true;
+          continue;
+        }
+        if (x === 'A' || x === 'M' || x === 'R' || x === 'C') status.A = true;
+        if (x === 'D') {
+          status.A = true;
+          status.D = true;
+        }
+        if (y === 'M') status.M = true;
+        if (y === 'D') status.D = true;
       }
-
-      // Staged changes (index column): A, M, D, R, C
-      if (x === 'A' || x === 'M' || x === 'R' || x === 'C') {
-        status.A = true;
-      }
-      if (x === 'D') {
-        status.A = true;
-        status.D = true;
-      }
-
-      // Unstaged changes (working tree column): M, D
-      if (y === 'M') {
-        status.M = true;
-      }
-      if (y === 'D') {
-        status.D = true;
+      if (status.U || status.M || status.A || status.D) {
+        markers = status;
       }
     }
 
-    // Only return if there's at least one flag set
-    if (status.U || status.M || status.A || status.D) {
-      return status;
-    }
-    return undefined;
+    return { branch, isWorktree, ...(markers ? { markers } : {}) };
   } catch {
     return undefined;
   }

@@ -14,12 +14,14 @@ export type {
   ProjectTaskMasterInfo,
   ProjectTaskMasterMetadata,
   GitStatus,
+  GitInfo,
 } from '@shared/models/core/project';
 
 export {
   ProjectSessionMetaSchema,
   ProjectTaskMasterInfoSchema,
   GitStatusSchema,
+  GitInfoSchema,
 } from '@shared/models/core/project';
 export { ProjectTaskMasterMetadataSchema } from '@shared/models/core/project';
 

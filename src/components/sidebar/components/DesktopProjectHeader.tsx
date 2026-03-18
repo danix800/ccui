@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronRight,
   Sparkles,
+  GitBranch,
 } from 'lucide-react';
 import React from 'react';
 
@@ -129,7 +130,7 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
                   {displayName}
                 </div>
                 {isAIMaster && <Sparkles className="w-3 h-3 text-purple-400 flex-shrink-0" />}
-                <GitStatusMarkers gitStatus={project.gitStatus} isGitRepo={project.isGitRepo} />
+                <GitStatusMarkers gitInfo={project.gitInfo} />
                 {projectStatus && <SessionStatusIndicator status={projectStatus} size="xs" />}
               </div>
               <div className="text-xs text-muted-foreground">
@@ -139,6 +140,21 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
                   const totalCount = project.sessionMeta?.totalCount;
                   return totalCount && totalCount > sessionCount ? totalCount : sessionCount;
                 })()}
+                {project.gitInfo && (
+                  <span
+                    className={cn(
+                      'ml-1 font-medium',
+                      project.gitInfo.isWorktree
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-emerald-600 dark:text-emerald-400'
+                    )}
+                  >
+                    • <GitBranch className="w-3 h-3 inline -mt-px" /> {project.gitInfo.branch}
+                  </span>
+                )}
+                {!project.gitInfo && !project.isVirtual && (
+                  <span className="ml-1 text-muted-foreground/50 font-medium">• N/A</span>
+                )}
                 {project.totalCostUsd != null && project.totalCostUsd > 0 && (
                   <span className="ml-1 text-emerald-600 dark:text-emerald-400 font-medium">
                     • $

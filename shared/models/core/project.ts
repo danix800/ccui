@@ -106,6 +106,19 @@ export const GitStatusSchema = z
 export type GitStatus = z.infer<typeof GitStatusSchema>;
 
 /**
+ * Git information for a project directory.
+ */
+export const GitInfoSchema = z
+  .object({
+    branch: z.string(), // Current branch name (e.g. "main", "feature/foo")
+    isWorktree: z.boolean(), // Whether this directory is a linked worktree
+    markers: GitStatusSchema.optional(), // U/M/A/D change markers
+  })
+  .strict();
+
+export type GitInfo = z.infer<typeof GitInfoSchema>;
+
+/**
  * Canonical UI shape for project list rows.
  *
  * Boundary rules:
@@ -127,8 +140,7 @@ export const ProjectListItemSchema = z
     totalCostUsd: z.number().optional(),
     taskmaster: ProjectTaskMasterInfoSchema.optional(),
     isVirtual: z.boolean().optional(),
-    isGitRepo: z.boolean().optional(),
-    gitStatus: GitStatusSchema.optional(),
+    gitInfo: GitInfoSchema.optional(), // undefined = not a git repo
   })
   .strict();
 
