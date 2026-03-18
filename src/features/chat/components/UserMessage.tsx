@@ -2,6 +2,7 @@ import React from 'react';
 
 import CopyButton from '@/components/shared/CopyButton';
 import LazyImage from '@/components/shared/LazyImage';
+import MessageMetadataTooltip from '@/features/chat/components/MessageMetadataTooltip';
 
 import type { ProjectViewModel } from '@shared/models';
 import type { UnknownRecord } from '@shared/models/core/common';
@@ -168,7 +169,9 @@ const UserMessage: React.FC<UserMessageProps> = ({
         <div
           className={`flex items-center justify-end gap-2 text-xs ${message.isFromAIMaster ? 'text-purple-100' : 'text-blue-100'} mt-1`}
         >
-          <span>{message.timestamp ? new Date(message.timestamp).toLocaleTimeString() : ''}</span>
+          <MessageMetadataTooltip message={message}>
+            <span>{message.timestamp ? new Date(message.timestamp).toLocaleTimeString() : ''}</span>
+          </MessageMetadataTooltip>
           {Boolean(message.content) && (
             <CopyButton
               text={String(message.content)}
