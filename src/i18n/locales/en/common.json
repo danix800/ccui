@@ -19,7 +19,7 @@
   },
   "tabs": {
     "chat": "Chat",
-    "cli": "Claude CLI",
+    "cli": "Claude",
     "shell": "Terminal",
     "files": "Files",
     "git": "Source Control",
