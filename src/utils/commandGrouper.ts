@@ -52,6 +52,7 @@ export interface ProcessCommandsResult {
 export const namespaceLabels: Record<string, string> = {
   frequent: '⭐ Frequently Used',
   builtin: 'Built-in Commands',
+  provider: 'Provider Commands',
   project: 'Project Commands',
   user: 'User Commands',
   other: 'Other Commands',
@@ -62,6 +63,7 @@ export const namespaceLabels: Record<string, string> = {
  */
 export const namespaceIcons: Record<string, string> = {
   builtin: '⚡',
+  provider: '🔌',
   project: '📁',
   user: '👤',
   other: '📝',
@@ -118,8 +120,8 @@ export const getOrderedNamespaces = (
 ): string[] => {
   // Order: frequent, builtin, project, user, other
   const namespaceOrder = hasFrequentCommands
-    ? ['frequent', 'builtin', 'project', 'user', 'other']
-    : ['builtin', 'project', 'user', 'other'];
+    ? ['frequent', 'builtin', 'provider', 'project', 'user', 'other']
+    : ['builtin', 'provider', 'project', 'user', 'other'];
 
   return namespaceOrder.filter((ns) => groupedCommands.commands?.[ns]);
 };
