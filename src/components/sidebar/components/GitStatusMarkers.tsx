@@ -6,6 +6,7 @@ import type { GitStatus } from '@shared/models/core/project';
 
 interface GitStatusMarkersProps {
   gitStatus?: GitStatus;
+  isGitRepo?: boolean;
 }
 
 const markerConfig = [
@@ -19,7 +20,18 @@ const markerConfig = [
   { key: 'D' as const, label: 'D', color: 'bg-red-500/15 text-red-600 dark:text-red-400' },
 ] as const;
 
-const GitStatusMarkers: React.FC<GitStatusMarkersProps> = ({ gitStatus }) => {
+const GitStatusMarkers: React.FC<GitStatusMarkersProps> = ({ gitStatus, isGitRepo }) => {
+  // Non-git project: show N/A badge
+  if (isGitRepo === false) {
+    return (
+      <span className="inline-flex items-center ml-1.5 flex-shrink-0">
+        <span className="inline-flex items-center justify-center rounded px-1 text-[10px] font-medium leading-4 bg-muted text-muted-foreground/60">
+          N/A
+        </span>
+      </span>
+    );
+  }
+
   if (!gitStatus) return null;
 
   return (

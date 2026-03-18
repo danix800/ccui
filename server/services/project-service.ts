@@ -20,7 +20,7 @@ import {
 } from '@server/projects/index';
 import appSessionService from '@server/services/app-session-service';
 import sessionService from '@server/services/session-service';
-import { getGitStatus } from '@server/utils/gitConfig';
+import { getGitStatus, isGitRepo } from '@server/utils/gitConfig';
 
 import type { DbAppSessionRow } from '@server/database/app-sessions';
 import type { ProjectListItem, SessionListResultDto } from '@shared/models/index';
@@ -236,11 +236,12 @@ class ProjectService {
     result = await Promise.all(
       result.map(async (project) => {
         try {
-          const gitStatus = await getGitStatus(project.path);
-          if (gitStatus) {
-            return { ...project, gitStatus };
+          const gitRepo = await isGitRepo(project.path);
+          if (!gitRepo) {
+            return { ...project, isGitRepo: false };
           }
-          return project;
+          const gitStatus = await getGitStatus(project.path);
+          return { ...project, isGitRepo: true, ...(gitStatus ? { gitStatus } : {}) };
         } catch {
           return project;
         }

@@ -45,7 +45,7 @@ export async function getSystemGitConfig(): Promise<GitConfig> {
 /**
  * Check if a directory is a git repository.
  */
-async function isGitRepo(dirPath: string): Promise<boolean> {
+export async function isGitRepo(dirPath: string): Promise<boolean> {
   try {
     await access(join(dirPath, '.git'));
     return true;

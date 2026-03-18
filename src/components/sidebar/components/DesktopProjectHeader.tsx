@@ -129,7 +129,7 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
                   {displayName}
                 </div>
                 {isAIMaster && <Sparkles className="w-3 h-3 text-purple-400 flex-shrink-0" />}
-                <GitStatusMarkers gitStatus={project.gitStatus} />
+                <GitStatusMarkers gitStatus={project.gitStatus} isGitRepo={project.isGitRepo} />
                 {projectStatus && <SessionStatusIndicator status={projectStatus} size="xs" />}
               </div>
               <div className="text-xs text-muted-foreground">

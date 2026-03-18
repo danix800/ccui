@@ -127,6 +127,7 @@ export const ProjectListItemSchema = z
     totalCostUsd: z.number().optional(),
     taskmaster: ProjectTaskMasterInfoSchema.optional(),
     isVirtual: z.boolean().optional(),
+    isGitRepo: z.boolean().optional(),
     gitStatus: GitStatusSchema.optional(),
   })
   .strict();

@@ -140,7 +140,10 @@ const MobileProjectHeader: React.FC<MobileProjectHeaderProps> = ({
                         {displayName}
                       </h3>
                       {isAIMaster && <Sparkles className="w-3 h-3 text-purple-400 flex-shrink-0" />}
-                      <GitStatusMarkers gitStatus={project.gitStatus} />
+                      <GitStatusMarkers
+                        gitStatus={project.gitStatus}
+                        isGitRepo={project.isGitRepo}
+                      />
                       {projectStatus && <SessionStatusIndicator status={projectStatus} size="xs" />}
                     </div>
                     {tasksEnabled && (
