@@ -465,6 +465,46 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   };
 
   // Command handling hook
+  const handlePassthroughCommand = useCallback(
+    (commandText: string) => {
+      if (!currentSessionId || !selectedProject) return;
+      if (provider === 'cursor') {
+        sendMessage({
+          type: 'cursor-command',
+          command: commandText,
+          options: {
+            cwd: selectedProject.path,
+            projectPath: selectedProject.path,
+            sessionId: currentSessionId,
+            resume: true,
+            model: cursorModel,
+          },
+        });
+      } else if (provider === 'opencode') {
+        sendMessage({
+          type: 'opencode-command',
+          command: commandText,
+          options: {
+            projectPath: selectedProject.path,
+            cwd: selectedProject.path,
+            sessionId: currentSessionId,
+          },
+        });
+      } else {
+        sendMessage({
+          type: 'claude-command',
+          command: commandText,
+          options: {
+            projectPath: selectedProject.path,
+            sessionId: currentSessionId,
+            resume: true,
+          },
+        });
+      }
+    },
+    [currentSessionId, selectedProject, provider, cursorModel, sendMessage]
+  );
+
   const {
     showCommandMenu,
     slashCommands,
@@ -492,7 +532,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     setChatMessagesForCommands,
     setSessionMessagesForCommands,
     onFileOpen,
-    onShowSettings
+    onShowSettings,
+    handlePassthroughCommand
   );
 
   // File management hook

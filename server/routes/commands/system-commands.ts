@@ -6,6 +6,7 @@ import express from 'express';
 import matter from 'gray-matter';
 
 import { builtInHandlers } from '@server/routes/commands/claude-commands';
+import { getProviderCommands } from '@server/routes/commands/provider-registry';
 import { isPlainRecord } from '@shared/utils/record';
 
 import type { UnknownRecord } from '@shared/models/core/common';
@@ -86,6 +87,19 @@ router.post('/execute', async (req: Request, res: Response): Promise<void> => {
         });
         return;
       }
+    }
+
+    // Handle provider-specific commands (passthrough to CLI session)
+    const allRegisteredProviders = ['claude', 'opencode', 'cursor', 'codex'];
+    const allProviderCmds = allRegisteredProviders.flatMap((p) => getProviderCommands(p));
+    if (allProviderCmds.find((c) => c.name === commandName)) {
+      res.json({
+        type: 'provider',
+        action: 'passthrough',
+        data: { commandName, args },
+        command: commandName,
+      });
+      return;
     }
 
     // Handle custom commands
