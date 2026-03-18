@@ -5,19 +5,35 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 
 import type { SessionStatus } from '@/features/chat/hooks/useSessions';
+import type { ProjectViewModel } from '@shared/models';
 
 interface SidebarSettingsProps {
   onShowSettings?: () => void;
   activeSessions?: Record<string, SessionStatus>;
+  projects?: ProjectViewModel[];
 }
 
-const SidebarSettings: React.FC<SidebarSettingsProps> = ({ onShowSettings, activeSessions }) => {
+const SidebarSettings: React.FC<SidebarSettingsProps> = ({
+  onShowSettings,
+  activeSessions,
+  projects,
+}) => {
   const { t } = useTranslation('sidebar');
 
-  const runningCount = useMemo(() => {
-    if (!activeSessions) return 0;
-    return Object.values(activeSessions).filter((s) => s.status === 'running').length;
-  }, [activeSessions]);
+  const { totalProjects, activeProjects, runningCount } = useMemo(() => {
+    const total = (projects ?? []).length;
+
+    if (!activeSessions) return { totalProjects: total, activeProjects: 0, runningCount: 0 };
+
+    const activeEntries = Object.values(activeSessions).filter(
+      (s) => s.status === 'running' || s.status === 'waiting_input'
+    );
+    const running = activeEntries.length;
+
+    const activeProjectPaths = new Set(activeEntries.map((s) => s.projectPath).filter(Boolean));
+
+    return { totalProjects: total, activeProjects: activeProjectPaths.size, runningCount: running };
+  }, [activeSessions, projects]);
 
   return (
     <div className="md:p-2 md:border-t md:border-border flex-shrink-0">
@@ -33,11 +49,13 @@ const SidebarSettings: React.FC<SidebarSettingsProps> = ({ onShowSettings, activ
             <Settings className="w-5 h-5 text-muted-foreground" />
           </div>
           <span className="text-lg font-medium text-foreground">{t('actions.settings')}</span>
-          {runningCount > 0 && (
-            <span className="ml-auto inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full bg-blue-500/15 text-blue-500 text-xs font-medium">
-              {runningCount}
-            </span>
-          )}
+          <span className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground font-medium">
+            <span>{totalProjects}</span>
+            <span className="text-muted-foreground/50">·</span>
+            <span className={activeProjects > 0 ? 'text-blue-500' : ''}>{activeProjects}</span>
+            <span className="text-muted-foreground/50">·</span>
+            <span className={runningCount > 0 ? 'text-blue-500' : ''}>{runningCount}</span>
+          </span>
         </button>
       </div>
 
@@ -52,11 +70,13 @@ const SidebarSettings: React.FC<SidebarSettingsProps> = ({ onShowSettings, activ
         >
           <Settings className="w-3 h-3" />
           <span className="text-xs">{t('actions.settings')}</span>
-          {runningCount > 0 && (
-            <span className="ml-auto inline-flex items-center justify-center min-w-[1rem] h-4 px-1 rounded-full bg-blue-500/15 text-blue-500 text-[10px] font-medium">
-              {runningCount}
-            </span>
-          )}
+          <span className="ml-auto inline-flex items-center gap-0.5 text-[10px] text-muted-foreground font-medium">
+            <span>{totalProjects}</span>
+            <span className="text-muted-foreground/50">·</span>
+            <span className={activeProjects > 0 ? 'text-blue-500' : ''}>{activeProjects}</span>
+            <span className="text-muted-foreground/50">·</span>
+            <span className={runningCount > 0 ? 'text-blue-500' : ''}>{runningCount}</span>
+          </span>
         </Button>
       </div>
     </div>
