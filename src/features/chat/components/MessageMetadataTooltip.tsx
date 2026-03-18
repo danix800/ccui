@@ -22,6 +22,7 @@ export interface MessageMetadata {
   skillName?: string | null;
   isFromAIMaster?: boolean;
   parentToolUseId?: string;
+  parentUuid?: string;
   agentId?: string;
   isError?: boolean;
   isSearch?: boolean;
@@ -56,6 +57,7 @@ function extractMetadata(message: MessageMetadata): MetadataEntry[] {
   add('toolCallId', message.toolCallId, true);
   add('toolId', message.toolId, true);
   add('parentToolUseId', message.parentToolUseId, true);
+  add('parentUuid', message.parentUuid, true);
   add('agentId', message.agentId, true);
   add('isThinking', message.isThinking);
   add('isToolUse', message.isToolUse);

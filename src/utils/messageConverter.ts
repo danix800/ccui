@@ -96,6 +96,7 @@ export interface ConvertedMessage {
   imagePaths?: ImagePath[];
   base64Images?: Base64Image[];
   parentToolUseId?: string;
+  parentUuid?: string;
   childMessages?: ConvertedMessage[];
   agentId?: string;
   /** Structured tool result data (contains agentId for Task tools) */
@@ -478,6 +479,7 @@ function processUserMessage(msg: RawMessage): ConvertedMessage | null {
     content: displayContent,
     timestamp: msg.timestamp || new Date().toISOString(),
     sourceId: msg.id,
+    parentUuid: msg.parentUuid ?? undefined,
     isSkillContent: isSkillContent,
     skillName: skillName,
     isFromAIMaster: isFromAIMaster,
@@ -497,6 +499,7 @@ function processAssistantMessage(
 ): ConvertedMessage[] {
   const converted: ConvertedMessage[] = [];
   const parentToolUseId = msg.parentToolUseId;
+  const parentUuid = msg.parentUuid ?? undefined;
   const agentId = msg.agentId;
   const sourceId = msg.id;
 
@@ -513,6 +516,7 @@ function processAssistantMessage(
           content: text,
           timestamp: msg.timestamp || new Date().toISOString(),
           sourceId,
+          parentUuid,
           parentToolUseId,
           agentId,
         });
@@ -541,6 +545,7 @@ function processAssistantMessage(
             : null,
           toolError: toolResult?.isError || false,
           toolResultTimestamp: toolResult?.timestamp || new Date(),
+          parentUuid,
           parentToolUseId,
           agentId,
           // Preserve toolUseResult so we can extract agentId for Task grouping
@@ -557,6 +562,7 @@ function processAssistantMessage(
       content: text,
       timestamp: msg.timestamp || new Date().toISOString(),
       sourceId,
+      parentUuid,
       parentToolUseId,
       agentId,
     });
