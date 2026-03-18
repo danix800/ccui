@@ -1,5 +1,6 @@
 import { Loader2 } from 'lucide-react';
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/contexts/useTheme';
 import { formatBytes } from '@/hooks/useMemoryDebug';
@@ -13,12 +14,6 @@ interface StressTestTabProps {
   onRunAll: () => void;
   onClear: () => void;
 }
-
-const SCENARIOS = [
-  { id: 'burst-http', label: 'Burst HTTP', desc: '50 concurrent GET requests' },
-  { id: 'ws-churn', label: 'WS Churn', desc: '20 WebSocket open/close cycles' },
-  { id: 'hammer', label: 'Hammer', desc: '100 rapid sequential requests' },
-];
 
 function DeltaValue({ bytes }: { bytes: number }) {
   const color = bytes > 0 ? '#f44747' : bytes < 0 ? '#4ec9b0' : '#808080';
@@ -39,6 +34,30 @@ const StressTestTab: React.FC<StressTestTabProps> = ({
   onClear,
 }) => {
   const { isDarkMode } = useTheme();
+  const { t } = useTranslation('chat');
+
+  const scenarios = [
+    {
+      id: 'burst-http',
+      label: t('debug.stress.scenarios.burstHttp'),
+      desc: t('debug.stress.scenarios.burstHttpDesc'),
+    },
+    {
+      id: 'ws-churn',
+      label: t('debug.stress.scenarios.wsChurn'),
+      desc: t('debug.stress.scenarios.wsChurnDesc'),
+    },
+    {
+      id: 'hammer',
+      label: t('debug.stress.scenarios.hammer'),
+      desc: t('debug.stress.scenarios.hammerDesc'),
+    },
+  ];
+
+  const scenarioLabelMap: Record<string, string> = {};
+  for (const s of scenarios) {
+    scenarioLabelMap[s.id] = s.label;
+  }
 
   const colors = isDarkMode
     ? {
@@ -81,7 +100,7 @@ const StressTestTab: React.FC<StressTestTabProps> = ({
     >
       {/* Scenario buttons */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        {SCENARIOS.map((s) => (
+        {scenarios.map((s) => (
           <button
             key={s.id}
             onClick={() => onRunScenario(s.id)}
@@ -109,7 +128,7 @@ const StressTestTab: React.FC<StressTestTabProps> = ({
           }}
         >
           {running !== null && <Loader2 size={12} className="animate-spin" />}
-          Run All
+          {t('debug.stress.runAll')}
         </button>
         {results.length > 0 && (
           <button
@@ -121,7 +140,7 @@ const StressTestTab: React.FC<StressTestTabProps> = ({
               marginLeft: 'auto',
             }}
           >
-            Clear
+            {t('debug.stress.clear')}
           </button>
         )}
       </div>
@@ -129,23 +148,23 @@ const StressTestTab: React.FC<StressTestTabProps> = ({
       {/* Results */}
       {results.length === 0 ? (
         <div style={{ color: colors.textSecondary, fontSize: 12 }}>
-          Run a stress test scenario to see memory impact.
+          {t('debug.stress.emptyHint')}
         </div>
       ) : (
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
           <thead>
             <tr style={{ borderBottom: `1px solid ${colors.border}` }}>
               <th style={{ padding: '4px 8px', textAlign: 'left', color: colors.textSecondary }}>
-                Scenario
+                {t('debug.stress.scenario')}
               </th>
               <th style={{ padding: '4px 8px', textAlign: 'right', color: colors.textSecondary }}>
-                RSS Delta
+                {t('debug.stress.rssDelta')}
               </th>
               <th style={{ padding: '4px 8px', textAlign: 'right', color: colors.textSecondary }}>
-                Heap Delta
+                {t('debug.stress.heapDelta')}
               </th>
               <th style={{ padding: '4px 8px', textAlign: 'right', color: colors.textSecondary }}>
-                Duration
+                {t('debug.stress.duration')}
               </th>
             </tr>
           </thead>
@@ -153,7 +172,7 @@ const StressTestTab: React.FC<StressTestTabProps> = ({
             {results.map((r, i) => (
               <tr key={i} style={{ borderBottom: `1px solid ${colors.rowBorder}` }}>
                 <td style={{ padding: '4px 8px', color: colors.text }}>
-                  {SCENARIOS.find((s) => s.id === r.scenario)?.label ?? r.scenario}
+                  {scenarioLabelMap[r.scenario] ?? r.scenario}
                 </td>
                 <td style={{ padding: '4px 8px', textAlign: 'right' }}>
                   <DeltaValue bytes={r.delta.rss} />

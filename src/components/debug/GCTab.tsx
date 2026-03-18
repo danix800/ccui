@@ -1,5 +1,6 @@
 import { Loader2 } from 'lucide-react';
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/contexts/useTheme';
 import { formatBytes } from '@/hooks/useMemoryDebug';
@@ -64,6 +65,7 @@ const GCTab: React.FC<GCTabProps> = ({
   onTakeSnapshot,
 }) => {
   const { isDarkMode } = useTheme();
+  const { t } = useTranslation('chat');
 
   const colors = isDarkMode
     ? {
@@ -112,7 +114,9 @@ const GCTab: React.FC<GCTabProps> = ({
       {/* GC Section */}
       <div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-          <h3 style={{ fontSize: 13, color: colors.text, margin: 0 }}>Garbage Collection</h3>
+          <h3 style={{ fontSize: 13, color: colors.text, margin: 0 }}>
+            {t('debug.gc.garbageCollection')}
+          </h3>
           <button
             onClick={onTriggerGC}
             disabled={gcLoading}
@@ -123,7 +127,7 @@ const GCTab: React.FC<GCTabProps> = ({
             }}
           >
             {gcLoading && <Loader2 size={12} className="animate-spin" />}
-            Trigger GC
+            {t('debug.gc.triggerGC')}
           </button>
         </div>
 
@@ -132,16 +136,16 @@ const GCTab: React.FC<GCTabProps> = ({
             <thead>
               <tr style={{ borderBottom: `1px solid ${colors.border}` }}>
                 <th style={{ padding: '4px 8px', textAlign: 'left', color: colors.textSecondary }}>
-                  Metric
+                  {t('debug.gc.metric')}
                 </th>
                 <th style={{ padding: '4px 8px', textAlign: 'right', color: colors.textSecondary }}>
-                  Before
+                  {t('debug.gc.before')}
                 </th>
                 <th style={{ padding: '4px 8px', textAlign: 'right', color: colors.textSecondary }}>
-                  After
+                  {t('debug.gc.after')}
                 </th>
                 <th style={{ padding: '4px 8px', textAlign: 'right', color: colors.textSecondary }}>
-                  Freed
+                  {t('debug.gc.freed')}
                 </th>
               </tr>
             </thead>
@@ -155,7 +159,7 @@ const GCTab: React.FC<GCTabProps> = ({
                 textSecondary={colors.textSecondary}
               />
               <CompareRow
-                label="Heap Used"
+                label={t('debug.gc.heapUsed')}
                 before={gcResult.before.heapUsed}
                 after={gcResult.after.heapUsed}
                 freed={gcResult.freed.heapUsed}
@@ -163,7 +167,7 @@ const GCTab: React.FC<GCTabProps> = ({
                 textSecondary={colors.textSecondary}
               />
               <CompareRow
-                label="Heap Total"
+                label={t('debug.gc.heapTotal')}
                 before={gcResult.before.heapTotal}
                 after={gcResult.after.heapTotal}
                 freed={gcResult.freed.heapTotal}
@@ -178,7 +182,9 @@ const GCTab: React.FC<GCTabProps> = ({
       {/* Heap Snapshot Section */}
       <div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-          <h3 style={{ fontSize: 13, color: colors.text, margin: 0 }}>Heap Snapshot</h3>
+          <h3 style={{ fontSize: 13, color: colors.text, margin: 0 }}>
+            {t('debug.gc.heapSnapshot')}
+          </h3>
           <button
             onClick={onTakeSnapshot}
             disabled={snapshotLoading}
@@ -189,7 +195,7 @@ const GCTab: React.FC<GCTabProps> = ({
             }}
           >
             {snapshotLoading && <Loader2 size={12} className="animate-spin" />}
-            Take Snapshot
+            {t('debug.gc.takeSnapshot')}
           </button>
         </div>
 
@@ -204,15 +210,15 @@ const GCTab: React.FC<GCTabProps> = ({
             }}
           >
             <div>
-              <span style={{ color: colors.textSecondary }}>File: </span>
+              <span style={{ color: colors.textSecondary }}>{t('debug.gc.file')} </span>
               <span style={{ color: '#569cd6' }}>{snapshotResult.filename}</span>
             </div>
             <div>
-              <span style={{ color: colors.textSecondary }}>Size: </span>
+              <span style={{ color: colors.textSecondary }}>{t('debug.gc.size')} </span>
               <span style={{ color: '#569cd6' }}>{formatBytes(snapshotResult.size)}</span>
             </div>
             <div>
-              <span style={{ color: colors.textSecondary }}>Path: </span>
+              <span style={{ color: colors.textSecondary }}>{t('debug.gc.path')} </span>
               <span style={{ color: colors.textSecondary, fontSize: 10 }}>
                 {snapshotResult.path}
               </span>

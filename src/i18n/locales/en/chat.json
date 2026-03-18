@@ -301,6 +301,68 @@
       "autoRefresh": "Auto-refresh:",
       "off": "Off",
       "refreshNow": "Refresh Now"
+    },
+    "gc": {
+      "garbageCollection": "Garbage Collection",
+      "triggerGC": "Trigger GC",
+      "metric": "Metric",
+      "before": "Before",
+      "after": "After",
+      "freed": "Freed",
+      "heapUsed": "Heap Used",
+      "heapTotal": "Heap Total",
+      "heapSnapshot": "Heap Snapshot",
+      "takeSnapshot": "Take Snapshot",
+      "file": "File:",
+      "size": "Size:",
+      "path": "Path:"
+    },
+    "listeners": {
+      "title": "Event Listeners",
+      "refresh": "Refresh",
+      "loading": "Loading...",
+      "process": "Process (total: {{total}}, max: {{max}})",
+      "exceedMax": "Listeners exceed maxListeners ({{max}})!",
+      "websocketServer": "WebSocket Server (clients: {{clients}})",
+      "ptySessions": "PTY Sessions (active: {{active}})",
+      "noActiveSessions": "No active sessions"
+    },
+    "stress": {
+      "scenarios": {
+        "burstHttp": "Burst HTTP",
+        "burstHttpDesc": "50 concurrent GET requests",
+        "wsChurn": "WS Churn",
+        "wsChurnDesc": "20 WebSocket open/close cycles",
+        "hammer": "Hammer",
+        "hammerDesc": "100 rapid sequential requests"
+      },
+      "runAll": "Run All",
+      "clear": "Clear",
+      "emptyHint": "Run a stress test scenario to see memory impact.",
+      "scenario": "Scenario",
+      "rssDelta": "RSS Delta",
+      "heapDelta": "Heap Delta",
+      "duration": "Duration"
+    },
+    "costs": {
+      "ranges": {
+        "today": "Today",
+        "7d": "7d",
+        "30d": "30d",
+        "all": "All"
+      },
+      "loading": "Loading...",
+      "noData": "No usage data",
+      "totalCost": "Total Cost",
+      "totalTokens": "Total Tokens",
+      "requests": "Requests",
+      "tokenBreakdown": "Token Breakdown",
+      "input": "Input",
+      "output": "Output",
+      "cacheRead": "Cache Read",
+      "cacheWrite": "Cache Write",
+      "byModel": "By Model",
+      "timeline": "Timeline"
     }
   }
 }

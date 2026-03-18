@@ -301,6 +301,68 @@
       "autoRefresh": "自动刷新：",
       "off": "关闭",
       "refreshNow": "立即刷新"
+    },
+    "gc": {
+      "garbageCollection": "垃圾回收",
+      "triggerGC": "触发 GC",
+      "metric": "指标",
+      "before": "之前",
+      "after": "之后",
+      "freed": "已释放",
+      "heapUsed": "堆已用",
+      "heapTotal": "堆总量",
+      "heapSnapshot": "堆快照",
+      "takeSnapshot": "获取快照",
+      "file": "文件：",
+      "size": "大小：",
+      "path": "路径："
+    },
+    "listeners": {
+      "title": "事件监听器",
+      "refresh": "刷新",
+      "loading": "加载中...",
+      "process": "进程（总计：{{total}}，最大：{{max}}）",
+      "exceedMax": "监听器数量超过 maxListeners（{{max}}）！",
+      "websocketServer": "WebSocket 服务器（客户端：{{clients}}）",
+      "ptySessions": "PTY 会话（活跃：{{active}}）",
+      "noActiveSessions": "暂无活跃会话"
+    },
+    "stress": {
+      "scenarios": {
+        "burstHttp": "突发 HTTP",
+        "burstHttpDesc": "50 个并发 GET 请求",
+        "wsChurn": "WS 翻转",
+        "wsChurnDesc": "20 次 WebSocket 连接/断开循环",
+        "hammer": "锤击",
+        "hammerDesc": "100 次快速顺序请求"
+      },
+      "runAll": "全部运行",
+      "clear": "清除",
+      "emptyHint": "运行压力测试场景以查看内存影响。",
+      "scenario": "场景",
+      "rssDelta": "RSS 变化",
+      "heapDelta": "堆变化",
+      "duration": "耗时"
+    },
+    "costs": {
+      "ranges": {
+        "today": "今天",
+        "7d": "7天",
+        "30d": "30天",
+        "all": "全部"
+      },
+      "loading": "加载中...",
+      "noData": "暂无使用数据",
+      "totalCost": "总费用",
+      "totalTokens": "总 Token 数",
+      "requests": "请求数",
+      "tokenBreakdown": "Token 明细",
+      "input": "输入",
+      "output": "输出",
+      "cacheRead": "缓存读取",
+      "cacheWrite": "缓存写入",
+      "byModel": "按模型",
+      "timeline": "时间线"
     }
   }
 }

@@ -1,5 +1,6 @@
 import { Loader2, AlertTriangle } from 'lucide-react';
 import React, { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/contexts/useTheme';
 
@@ -68,6 +69,7 @@ function EventRow({
 
 const ListenersTab: React.FC<ListenersTabProps> = ({ stats, loading, onRefresh }) => {
   const { isDarkMode } = useTheme();
+  const { t } = useTranslation('chat');
 
   // Fetch on first mount
   useEffect(() => {
@@ -100,7 +102,9 @@ const ListenersTab: React.FC<ListenersTabProps> = ({ stats, loading, onRefresh }
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h3 style={{ fontSize: 13, color: colors.text, margin: 0 }}>Event Listeners</h3>
+        <h3 style={{ fontSize: 13, color: colors.text, margin: 0 }}>
+          {t('debug.listeners.title')}
+        </h3>
         <button
           onClick={onRefresh}
           disabled={loading}
@@ -118,18 +122,23 @@ const ListenersTab: React.FC<ListenersTabProps> = ({ stats, loading, onRefresh }
           }}
         >
           {loading && <Loader2 size={10} className="animate-spin" />}
-          Refresh
+          {t('debug.listeners.refresh')}
         </button>
       </div>
 
       {!stats ? (
-        <div style={{ color: colors.textSecondary, fontSize: 12 }}>Loading...</div>
+        <div style={{ color: colors.textSecondary, fontSize: 12 }}>
+          {t('debug.listeners.loading')}
+        </div>
       ) : (
         <>
           {/* Process Listeners */}
           <div>
             <SectionHeader
-              title={`Process (total: ${stats.process.totalListeners}, max: ${stats.process.maxListeners})`}
+              title={t('debug.listeners.process', {
+                total: stats.process.totalListeners,
+                max: stats.process.maxListeners,
+              })}
               border={colors.border}
               textSecondary={colors.textSecondary}
             />
@@ -145,7 +154,7 @@ const ListenersTab: React.FC<ListenersTabProps> = ({ stats, loading, onRefresh }
                 }}
               >
                 <AlertTriangle size={12} />
-                Listeners exceed maxListeners ({stats.process.maxListeners})!
+                {t('debug.listeners.exceedMax', { max: stats.process.maxListeners })}
               </div>
             )}
             {Object.entries(stats.process.events).map(([evt, count]) => (
@@ -163,7 +172,9 @@ const ListenersTab: React.FC<ListenersTabProps> = ({ stats, loading, onRefresh }
           {stats.websocketServer && (
             <div>
               <SectionHeader
-                title={`WebSocket Server (clients: ${stats.websocketServer.connectedClients})`}
+                title={t('debug.listeners.websocketServer', {
+                  clients: stats.websocketServer.connectedClients,
+                })}
                 border={colors.border}
                 textSecondary={colors.textSecondary}
               />
@@ -176,12 +187,16 @@ const ListenersTab: React.FC<ListenersTabProps> = ({ stats, loading, onRefresh }
           {/* PTY Sessions */}
           <div>
             <SectionHeader
-              title={`PTY Sessions (active: ${stats.ptySessions.activeCount})`}
+              title={t('debug.listeners.ptySessions', {
+                active: stats.ptySessions.activeCount,
+              })}
               border={colors.border}
               textSecondary={colors.textSecondary}
             />
             {stats.ptySessions.sessions.length === 0 ? (
-              <div style={{ fontSize: 12, color: colors.textSecondary }}>No active sessions</div>
+              <div style={{ fontSize: 12, color: colors.textSecondary }}>
+                {t('debug.listeners.noActiveSessions')}
+              </div>
             ) : (
               stats.ptySessions.sessions.map((s) => (
                 <div
