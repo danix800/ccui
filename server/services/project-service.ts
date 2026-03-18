@@ -232,20 +232,8 @@ class ProjectService {
       })
     );
 
-    // Enrich with git info (non-blocking, best-effort)
-    result = await Promise.all(
-      result.map(async (project) => {
-        try {
-          const gitInfo = await getGitInfo(project.path);
-          if (gitInfo) {
-            return { ...project, gitInfo };
-          }
-          return project;
-        } catch {
-          return project;
-        }
-      })
-    );
+    // Enrich with git info (concurrency-limited to avoid shell process timeouts)
+    result = await this.enrichWithGitInfo(result);
 
     // Optionally include session counts
     if (includeSessionCounts) {
@@ -467,6 +455,33 @@ class ProjectService {
    */
   clearCache(): void {
     this.projectCache.clear();
+  }
+
+  /**
+   * Enrich projects with git info, limiting concurrency to avoid
+   * spawning too many shell processes and hitting exec timeouts.
+   */
+  private async enrichWithGitInfo(projects: ProjectListItem[]): Promise<ProjectListItem[]> {
+    const MAX_CONCURRENT = 5;
+    const results = [...projects];
+    let index = 0;
+
+    const next = async (): Promise<void> => {
+      while (index < projects.length) {
+        const i = index++;
+        try {
+          const gitInfo = await getGitInfo(projects[i].path);
+          if (gitInfo) {
+            results[i] = { ...projects[i], gitInfo };
+          }
+        } catch {
+          // best-effort: skip on failure
+        }
+      }
+    };
+
+    await Promise.all(Array.from({ length: MAX_CONCURRENT }, () => next()));
+    return results;
   }
 
   /**
