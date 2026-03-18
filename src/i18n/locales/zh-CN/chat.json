@@ -225,5 +225,14 @@
     "outline": "目录",
     "notebook": "笔记",
     "debug": "调试"
+  },
+  "outline": {
+    "title": "目录",
+    "detail": {
+      "userMessages": "用户消息",
+      "lastReply": "+ 最后回复",
+      "allText": "+ 所有回复",
+      "full": "全部(含工具)"
+    }
   }
 }

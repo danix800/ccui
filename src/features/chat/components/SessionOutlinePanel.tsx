@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import type { OutlineDetail, OutlineEntryDto } from '@shared/models/api/messages';
 
@@ -15,12 +16,7 @@ interface SessionOutlinePanelProps {
   activeMessageIds?: Set<string>;
 }
 
-const DETAIL_OPTIONS: { value: OutlineDetail; label: string }[] = [
-  { value: 'user_only', label: 'User messages' },
-  { value: 'with_reply', label: '+ Last reply' },
-  { value: 'with_all_text', label: '+ All text' },
-  { value: 'full', label: 'Full (incl. tools)' },
-];
+const DETAIL_VALUES: OutlineDetail[] = ['user_only', 'with_reply', 'with_all_text', 'full'];
 
 const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   visible,
@@ -34,6 +30,16 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   sessionId,
   activeMessageIds,
 }) => {
+  const { t } = useTranslation('chat');
+  const detailLabels: Record<OutlineDetail, string> = useMemo(
+    () => ({
+      user_only: t('outline.detail.userMessages'),
+      with_reply: t('outline.detail.lastReply'),
+      with_all_text: t('outline.detail.allText'),
+      full: t('outline.detail.full'),
+    }),
+    [t]
+  );
   const listRef = useRef<HTMLDivElement>(null);
   const prevEntriesLengthRef = useRef(0);
   const prevSessionIdRef = useRef<string | null | undefined>(sessionId);
@@ -118,7 +124,9 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
     <div className="w-72 flex-shrink-0 bg-white dark:bg-gray-900 border-l border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-gray-700">
-        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Outline</span>
+        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+          {t('outline.title')}
+        </span>
         {totalCount != null && totalCount > 0 && (
           <span className="text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">
             {displayedLoaded ?? '?'}/{totalCount}
@@ -129,9 +137,9 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
           onChange={(e) => onDetailChange(e.target.value as OutlineDetail)}
           className="text-xs bg-transparent border border-gray-300 dark:border-gray-600 rounded px-1.5 py-0.5 text-gray-700 dark:text-gray-300 min-w-[8rem]"
         >
-          {DETAIL_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
+          {DETAIL_VALUES.map((value) => (
+            <option key={value} value={value}>
+              {detailLabels[value]}
             </option>
           ))}
         </select>

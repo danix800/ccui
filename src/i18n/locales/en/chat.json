@@ -225,5 +225,14 @@
     "outline": "Outline",
     "notebook": "Notebook",
     "debug": "Debug"
+  },
+  "outline": {
+    "title": "Outline",
+    "detail": {
+      "userMessages": "User messages",
+      "lastReply": "+ Last reply",
+      "allText": "+ All text",
+      "full": "Full (incl. tools)"
+    }
   }
 }
