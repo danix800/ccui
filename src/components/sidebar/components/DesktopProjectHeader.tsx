@@ -142,21 +142,6 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
                   const totalCount = project.sessionMeta?.totalCount;
                   return totalCount && totalCount > sessionCount ? totalCount : sessionCount;
                 })()}
-                {project.gitInfo && (
-                  <span
-                    className={cn(
-                      'ml-1 font-medium',
-                      project.gitInfo.isWorktree
-                        ? 'text-amber-600 dark:text-amber-400'
-                        : 'text-emerald-600 dark:text-emerald-400'
-                    )}
-                  >
-                    • <GitBranch className="w-3 h-3 inline -mt-px" /> {project.gitInfo.branch}
-                  </span>
-                )}
-                {!project.gitInfo && !project.isVirtual && (
-                  <span className="ml-1 text-muted-foreground/50 font-medium">• N/A</span>
-                )}
                 {project.totalCostUsd != null && project.totalCostUsd > 0 && (
                   <span className="ml-1 text-emerald-600 dark:text-emerald-400 font-medium">
                     • $
@@ -164,6 +149,19 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
                       ? project.totalCostUsd.toFixed(4)
                       : project.totalCostUsd.toFixed(2)}
                   </span>
+                )}
+                {project.gitInfo && (
+                  <span
+                    className={cn(
+                      'ml-1 text-muted-foreground/60',
+                      project.gitInfo.isWorktree && 'italic'
+                    )}
+                  >
+                    • <GitBranch className="w-3 h-3 inline -mt-px" /> {project.gitInfo.branch}
+                  </span>
+                )}
+                {!project.gitInfo && !project.isVirtual && (
+                  <span className="ml-1 text-muted-foreground/50">• N/A</span>
                 )}
               </div>
             </div>

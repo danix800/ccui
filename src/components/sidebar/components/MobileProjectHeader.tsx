@@ -183,17 +183,15 @@ const MobileProjectHeader: React.FC<MobileProjectHeaderProps> = ({
                     {project.gitInfo && (
                       <span
                         className={cn(
-                          'ml-1 font-medium',
-                          project.gitInfo.isWorktree
-                            ? 'text-amber-600 dark:text-amber-400'
-                            : 'text-emerald-600 dark:text-emerald-400'
+                          'ml-1 text-muted-foreground/60',
+                          project.gitInfo.isWorktree && 'italic'
                         )}
                       >
                         • <GitBranch className="w-3 h-3 inline -mt-px" /> {project.gitInfo.branch}
                       </span>
                     )}
                     {!project.gitInfo && !project.isVirtual && (
-                      <span className="ml-1 text-muted-foreground/50 font-medium">• N/A</span>
+                      <span className="ml-1 text-muted-foreground/50">• N/A</span>
                     )}
                   </p>
                 </>
