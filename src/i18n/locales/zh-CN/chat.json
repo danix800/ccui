@@ -219,5 +219,11 @@
     "runCommand": "在 {{projectName}} 中运行 {{command}}",
     "startCli": "在 {{projectName}} 中启动 Claude CLI",
     "defaultCommand": "命令"
+  },
+  "fab": {
+    "terminal": "终端",
+    "outline": "目录",
+    "notebook": "笔记",
+    "debug": "调试"
   }
 }

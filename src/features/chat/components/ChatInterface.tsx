@@ -1080,7 +1080,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               }`}
               title="Toggle terminal"
             >
-              <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">Terminal</span>
+              <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
+                {t('fab.terminal')}
+              </span>
               <svg
                 className="w-4 h-4 flex-shrink-0"
                 fill="none"
@@ -1106,7 +1108,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               }`}
               title="Toggle outline (⌘⇧O)"
             >
-              <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">Outline</span>
+              <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
+                {t('fab.outline')}
+              </span>
               <svg
                 className="w-4 h-4 flex-shrink-0"
                 fill="none"
@@ -1135,7 +1139,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               }`}
               title="Toggle notebook"
             >
-              <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">Notebook</span>
+              <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
+                {t('fab.notebook')}
+              </span>
               <svg
                 className="w-4 h-4 flex-shrink-0"
                 fill="none"
@@ -1161,7 +1167,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                 }`}
                 title="Debug"
               >
-                <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">Debug</span>
+                <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
+                  {t('fab.debug')}
+                </span>
                 <svg
                   className="w-4 h-4 flex-shrink-0"
                   fill="none"
