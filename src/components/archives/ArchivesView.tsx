@@ -165,7 +165,7 @@ const ArchiveSessionList = React.forwardRef<ArchiveSessionListHandle, ArchiveSes
                         className="flex items-center justify-between px-2 py-1.5 rounded-md cursor-pointer text-sm group text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm">{session.title || 'Untitled'}</div>
+                          <div className="truncate text-xs">{session.title || 'Untitled'}</div>
                           <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-500">
                             <span>
                               {session.archived_at
