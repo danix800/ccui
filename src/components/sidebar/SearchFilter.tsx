@@ -30,7 +30,7 @@ const SearchFilter: React.FC<SearchFilterProps> = ({
   const { t } = useTranslation('sidebar');
 
   return (
-    <div className="px-3 md:px-4 py-2 border-b border-border">
+    <div className="px-3 md:px-2 py-1 border-b border-border">
       <div className="flex gap-1.5">
         <div className="relative flex-1 min-w-0">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />

@@ -33,7 +33,7 @@ const SidebarHeader: React.FC<SidebarHeaderProps> = ({
   const versionText = versionInfo ? `${versionInfo.branch}:${versionInfo.commitSha}` : '';
 
   return (
-    <div className="md:p-4 md:border-b md:border-border">
+    <div className="md:p-2 md:border-b md:border-border">
       {/* Desktop Header */}
       <div className="hidden md:flex items-center justify-between">
         {import.meta.env.VITE_IS_PLATFORM === 'true' ? (

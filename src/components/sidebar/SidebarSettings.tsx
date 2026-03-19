@@ -36,7 +36,7 @@ const SidebarSettings: React.FC<SidebarSettingsProps> = ({
   }, [activeSessions, projects]);
 
   return (
-    <div className="md:p-2 md:border-t md:border-border flex-shrink-0">
+    <div className="md:p-1 md:border-t md:border-border flex-shrink-0">
       {/* Mobile Settings */}
       <div className="md:hidden p-4 pb-20 border-t border-border/50 space-y-2">
         {/* Settings Button - Mobile */}

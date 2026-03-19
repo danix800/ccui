@@ -182,7 +182,7 @@ const MainContent: React.FC<MainContentProps> = ({
     <div className="h-full flex flex-col relative">
       {/* Header with tabs - hide entirely in split mode for chat tab */}
       {!(isSplitEnabled && activeTab === 'chat' && !isMobile) && (
-        <div className="bg-background border-b border-border p-2 sm:p-3 pwa-header-safe flex-shrink-0">
+        <div className="bg-background border-b border-border p-2 sm:p-2 pwa-header-safe flex-shrink-0">
           <TabNavigation
             activeTab={activeTab}
             setActiveTab={setActiveTab}

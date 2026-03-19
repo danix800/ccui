@@ -32,7 +32,7 @@ const ActionButtons: React.FC<ActionButtonsProps> = ({
   if (isLoading || isMobile) return null;
 
   return (
-    <div className="px-3 md:px-4 py-2 border-b border-border">
+    <div className="px-3 md:px-2 py-2 border-b border-border">
       <div className="flex gap-1.5">
         <Button
           variant="default"
