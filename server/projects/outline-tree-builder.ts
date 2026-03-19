@@ -73,8 +73,225 @@ export function splitIntoSegments(entries: RawJSONLEntry[]): Segment[] {
   return segments;
 }
 
-// Suppress unused import warnings — these will be used in Tasks 3-4
-void (undefined as unknown as OutlineTreeNode);
-void (undefined as unknown as OutlineNodeType);
-void (undefined as unknown as ForkType);
+// Entry types to skip entirely (no uuid, not part of chain)
+const SKIP_TYPES = new Set(['queue-operation', 'last-prompt', 'result', 'file-history-snapshot']);
+
+/**
+ * Build a multi-way tree from entries within a single segment.
+ */
+export function buildTreeFromEntries(entries: RawJSONLEntry[]): OutlineTreeNode[] {
+  // Filter to entries with uuid
+  const chainEntries = entries.filter((e) => e.uuid && !SKIP_TYPES.has(e.type) && !e.isSidechain);
+
+  if (chainEntries.length === 0) return [];
+
+  // Build maps
+  const childrenMap = new Map<string, RawJSONLEntry[]>();
+
+  for (const entry of chainEntries) {
+    const parentId = entry.parentUuid || '';
+    if (!childrenMap.has(parentId)) childrenMap.set(parentId, []);
+    childrenMap.get(parentId)!.push(entry);
+  }
+
+  // Find roots (parentUuid is null/empty/"")
+  const roots = chainEntries.filter((e) => !e.parentUuid || e.parentUuid === '');
+
+  // Recursive tree builder
+  function buildNode(entry: RawJSONLEntry, depth: number): OutlineTreeNode {
+    const children = childrenMap.get(entry.uuid!) || [];
+    const nodeType = mapEntryToNodeType(entry);
+    const { messageType, toolName } = detectMessageType(entry);
+    const content = extractContent(entry);
+
+    const node: OutlineTreeNode = {
+      id: entry.uuid!,
+      type: nodeType,
+      content: truncateToFirstSentence(content),
+      timestamp: entry.timestamp,
+      children: [],
+      depth,
+      role:
+        entry.message?.role === 'user'
+          ? 'user'
+          : entry.message?.role === 'assistant'
+            ? 'assistant'
+            : undefined,
+      messageType,
+      toolName,
+      globalIndex: entry.globalIndex,
+    };
+
+    if (children.length === 1) {
+      // Linear chain — single child
+      node.children = [buildNode(children[0], depth)];
+    } else if (children.length > 1) {
+      // Fork point — classify and wrap in branch containers
+      const forkType = classifyFork(entry, children);
+      node.forkType = forkType;
+      node.children = children.map((child) => {
+        const branchId = `branch-${child.uuid}`;
+        const subtree = buildNode(child, depth + 2);
+        const branchNode: OutlineTreeNode = {
+          id: branchId,
+          type: 'branch',
+          content: '',
+          depth: depth + 1,
+          children: [subtree],
+          forkType,
+        };
+        return branchNode;
+      });
+    }
+
+    return node;
+  }
+
+  return roots.map((root) => buildNode(root, 0));
+}
+
+/**
+ * Classify a fork based on parent and children types.
+ * See claude-msg-structure.md §9 for rules.
+ */
+function classifyFork(parent: RawJSONLEntry, children: RawJSONLEntry[]): ForkType {
+  // Check for compact boundary child
+  if (children.some((c) => c.type === 'system' && c.subtype === 'compact_boundary')) {
+    return 'compact';
+  }
+
+  // Check for parallel tool calls:
+  // parent is assistant with tool_use, one child is assistant (next tool), one is user (tool_result)
+  if (parent.type === 'assistant' && parent.message) {
+    const content = parent.message.content;
+    const hasToolUse = Array.isArray(content) && content.some((b) => b.type === 'tool_use');
+    if (hasToolUse) {
+      const hasAssistantChild = children.some((c) => c.type === 'assistant');
+      const hasUserResultChild = children.some((c) => {
+        if (c.type !== 'user' || !c.message) return false;
+        const cc = c.message.content;
+        return Array.isArray(cc) && cc.some((b) => b.type === 'tool_result');
+      });
+      if (hasAssistantChild && hasUserResultChild) return 'parallel_tools';
+    }
+  }
+
+  // Check for auto-continue
+  if (
+    children.some((c) => {
+      if (c.type !== 'user' || !c.message) return false;
+      const cc = c.message.content;
+      return typeof cc === 'string' && cc === 'Continue from where you left off.';
+    })
+  ) {
+    return 'auto_continue';
+  }
+
+  // Check for progress-based forks
+  const progressChildren = children.filter((c) => c.type === 'progress');
+  if (progressChildren.length > 0) {
+    // Large gap = background task reconnect
+    const parentIdx = parent.globalIndex;
+    const hasLargeGap = progressChildren.some((c) => c.globalIndex - parentIdx > 50);
+    if (hasLargeGap) return 'background_task';
+
+    // Otherwise multi-turn continuation
+    return 'multi_turn';
+  }
+
+  // Default: user rewind
+  return 'rewind';
+}
+
+function mapEntryToNodeType(entry: RawJSONLEntry): OutlineNodeType {
+  if (entry.type === 'system' && entry.subtype === 'compact_boundary') return 'compact_boundary';
+  if (entry.isCompactSummary) return 'compact_summary';
+  if (entry.type === 'user') return 'user';
+  if (entry.type === 'assistant') return 'assistant';
+  if (entry.type === 'system') return 'system';
+  // progress and other types map to system for display
+  return 'system';
+}
+
+function detectMessageType(entry: RawJSONLEntry): {
+  messageType?: 'text' | 'tool_use' | 'tool_result' | 'thinking';
+  toolName?: string;
+} {
+  if (!entry.message) return {};
+  const content = entry.message.content;
+  if (typeof content === 'string') return { messageType: 'text' };
+  if (!Array.isArray(content)) return {};
+
+  for (const block of content) {
+    if (block.type === 'tool_use') return { messageType: 'tool_use', toolName: block.name };
+    if (block.type === 'tool_result') return { messageType: 'tool_result' };
+    if (block.type === 'thinking') return { messageType: 'thinking' };
+  }
+  return { messageType: 'text' };
+}
+
+function extractContent(entry: RawJSONLEntry): string {
+  if (entry.content) return entry.content;
+  if (!entry.message) return '';
+  const content = entry.message.content;
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  for (const block of content) {
+    if (block.text) return block.text;
+  }
+  return '';
+}
+
+function truncateToFirstSentence(text: string): string {
+  if (!text) return '';
+  // Strip XML tags
+  const clean = text.replace(/<[^>]+>/g, '').trim();
+  // Find first sentence boundary
+  const match = clean.match(/^(.{1,80}[.!？。])\s/);
+  if (match) return match[1];
+  return clean.length > 80 ? clean.slice(0, 80) + '…' : clean;
+}
+
+/**
+ * Mark nodes on the active branch (latest leaf → root path).
+ */
+export function markActiveBranch(roots: OutlineTreeNode[]): void {
+  // Find latest leaf by timestamp
+  let latestNode: OutlineTreeNode | null = null;
+  let latestTime = '';
+
+  function findLatestLeaf(node: OutlineTreeNode): void {
+    if (node.children.length === 0 && node.type !== 'branch' && node.type !== 'segment') {
+      if (node.timestamp && node.timestamp > latestTime) {
+        latestTime = node.timestamp;
+        latestNode = node;
+      }
+    }
+    for (const child of node.children) {
+      findLatestLeaf(child);
+    }
+  }
+
+  for (const root of roots) findLatestLeaf(root);
+  if (!latestNode) return;
+
+  // Build id→parent map to walk up
+  const parentMap = new Map<string, OutlineTreeNode>();
+  function buildParentMap(node: OutlineTreeNode): void {
+    for (const child of node.children) {
+      parentMap.set(child.id, node);
+      buildParentMap(child);
+    }
+  }
+  for (const root of roots) buildParentMap(root);
+
+  // Walk up from latest leaf, marking active
+  let current: OutlineTreeNode | null | undefined = latestNode;
+  while (current) {
+    current.isActiveBranch = true;
+    current = parentMap.get(current.id);
+  }
+}
+
+// Suppress unused import warnings — will be used in Task 4
 void (undefined as unknown as OutlineDetail);
