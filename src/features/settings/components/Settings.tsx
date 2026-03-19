@@ -254,11 +254,30 @@ const Settings: React.FC<SettingsProps> = ({
     onClose?.();
   };
 
+  // Close on Escape key
+  useEffect(() => {
+    if (!isOpen) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose?.();
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="modal-backdrop fixed inset-0 flex items-center justify-center z-[9999] md:p-4 bg-background/95">
-      <div className="bg-background border border-border md:rounded-lg shadow-xl w-full md:max-w-4xl h-full md:h-[90vh] flex flex-col">
+    <div
+      className="modal-backdrop fixed inset-0 flex items-center justify-center z-[9999] md:p-4 bg-background/95"
+      onClick={handleClose}
+    >
+      <div
+        className="bg-background border border-border md:rounded-lg shadow-xl w-full md:max-w-4xl h-full md:h-[90vh] flex flex-col"
+        onClick={(e) => e.stopPropagation()}
+      >
         <SettingsHeader onClose={handleClose} />
 
         <div className="flex-1 overflow-y-auto">

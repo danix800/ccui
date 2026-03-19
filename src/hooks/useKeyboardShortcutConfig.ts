@@ -130,7 +130,7 @@ export const DEFAULT_SHORTCUTS: ShortcutEntry[] = [
     action: 'quick-search',
     label: 'Quick Search',
     group: 'sidebar',
-    config: { modifiers: { meta: true, ctrl: false, shift: false, alt: false }, key: 'k' },
+    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'k' },
   },
   // Settings
   {

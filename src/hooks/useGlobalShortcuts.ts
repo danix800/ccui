@@ -6,6 +6,7 @@ import type { ShortcutAction, ShortcutEntry } from '@/hooks/useKeyboardShortcutC
 
 export interface GlobalShortcutCallbacks {
   setActiveTab: (tab: string) => void;
+  showSettings: boolean;
   setShowSettings: (show: boolean) => void;
   setShowGlobalSearch: (show: boolean | ((prev: boolean) => boolean)) => void;
   setIsSplitEnabled: (enabled: boolean) => void;
@@ -45,7 +46,7 @@ const ACTION_HANDLERS: Record<ShortcutAction, (callbacks: GlobalShortcutCallback
   },
   'quick-search': (cb) => cb.setShowGlobalSearch((prev: boolean) => !prev),
   // Settings
-  'open-settings': (cb) => cb.setShowSettings(true),
+  'open-settings': (cb) => cb.setShowSettings(!cb.showSettings),
   // Help
   'show-shortcut-help': () => {
     window.dispatchEvent(new Event('toggle-shortcut-help'));
@@ -53,7 +54,7 @@ const ACTION_HANDLERS: Record<ShortcutAction, (callbacks: GlobalShortcutCallback
 };
 
 // Actions that should work even when focus is in an input/textarea
-const INPUT_ALLOWED_ACTIONS = new Set<ShortcutAction>(['quick-search', 'show-shortcut-help']);
+const INPUT_ALLOWED_ACTIONS = new Set<ShortcutAction>(['show-shortcut-help']);
 
 export function useGlobalShortcuts(
   shortcuts: ShortcutEntry[],
@@ -64,6 +65,7 @@ export function useGlobalShortcuts(
     () => callbacks,
     [
       callbacks.setActiveTab,
+      callbacks.showSettings,
       callbacks.setShowSettings,
       callbacks.setShowGlobalSearch,
       callbacks.setIsSplitEnabled,

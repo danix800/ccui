@@ -153,6 +153,7 @@ function AppContent(): JSX.Element {
   const { shortcuts } = useKeyboardShortcutConfig();
   useGlobalShortcuts(shortcuts, {
     setActiveTab,
+    showSettings,
     setShowSettings,
     setShowGlobalSearch,
     setIsSplitEnabled,
