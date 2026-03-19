@@ -1,0 +1,247 @@
+import { useCallback, useMemo, useState } from 'react';
+
+// All configurable shortcut actions
+export type ShortcutAction =
+  // Bottom-right FAB area
+  | 'toggle-outline'
+  | 'toggle-terminal'
+  | 'toggle-debug'
+  | 'toggle-notebook'
+  // Top-right tabs
+  | 'tab-chat'
+  | 'tab-files'
+  | 'tab-git'
+  | 'tab-archives'
+  | 'toggle-split-view'
+  // Top-left sidebar
+  | 'toggle-search'
+  | 'new-project'
+  // Bottom-left
+  | 'open-settings';
+
+export interface ShortcutModifiers {
+  meta: boolean;
+  ctrl: boolean;
+  shift: boolean;
+  alt: boolean;
+}
+
+export interface ShortcutConfig {
+  modifiers: ShortcutModifiers;
+  key: string;
+}
+
+export interface ShortcutEntry {
+  action: ShortcutAction;
+  label: string;
+  group: 'fab' | 'tabs' | 'sidebar' | 'settings';
+  config: ShortcutConfig;
+}
+
+const DEFAULT_MODIFIERS: ShortcutModifiers = {
+  meta: true,
+  ctrl: true,
+  shift: true,
+  alt: false,
+};
+
+export const SHORTCUT_GROUPS: Record<string, string> = {
+  fab: 'Floating Actions',
+  tabs: 'Tab Navigation',
+  sidebar: 'Sidebar',
+  settings: 'Settings',
+};
+
+export const DEFAULT_SHORTCUTS: ShortcutEntry[] = [
+  // FAB area
+  {
+    action: 'toggle-outline',
+    label: 'Outline',
+    group: 'fab',
+    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'o' },
+  },
+  {
+    action: 'toggle-terminal',
+    label: 'Terminal',
+    group: 'fab',
+    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 't' },
+  },
+  {
+    action: 'toggle-debug',
+    label: 'Debug',
+    group: 'fab',
+    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'd' },
+  },
+  {
+    action: 'toggle-notebook',
+    label: 'Notebook',
+    group: 'fab',
+    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'b' },
+  },
+  // Tabs
+  {
+    action: 'tab-chat',
+    label: 'Chat Tab',
+    group: 'tabs',
+    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'c' },
+  },
+  {
+    action: 'tab-files',
+    label: 'Files Tab',
+    group: 'tabs',
+    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'f' },
+  },
+  {
+    action: 'tab-git',
+    label: 'Source Control',
+    group: 'tabs',
+    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'g' },
+  },
+  {
+    action: 'tab-archives',
+    label: 'Archives Tab',
+    group: 'tabs',
+    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'a' },
+  },
+  {
+    action: 'toggle-split-view',
+    label: 'Split View',
+    group: 'tabs',
+    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 's' },
+  },
+  // Sidebar
+  {
+    action: 'toggle-search',
+    label: 'Global Search',
+    group: 'sidebar',
+    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'r' },
+  },
+  {
+    action: 'new-project',
+    label: 'New Project',
+    group: 'sidebar',
+    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'n' },
+  },
+  // Settings
+  {
+    action: 'open-settings',
+    label: 'Settings',
+    group: 'settings',
+    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'e' },
+  },
+];
+
+const STORAGE_KEY = 'keyboard-shortcuts';
+
+function loadShortcuts(): ShortcutEntry[] {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (!stored)
+      return DEFAULT_SHORTCUTS.map((s) => ({
+        ...s,
+        config: { modifiers: { ...s.config.modifiers }, key: s.config.key },
+      }));
+
+    const parsed = JSON.parse(stored) as Record<string, ShortcutConfig>;
+    return DEFAULT_SHORTCUTS.map((entry) => {
+      const override = parsed[entry.action];
+      if (override) {
+        return { ...entry, config: { modifiers: { ...override.modifiers }, key: override.key } };
+      }
+      return {
+        ...entry,
+        config: { modifiers: { ...entry.config.modifiers }, key: entry.config.key },
+      };
+    });
+  } catch {
+    return DEFAULT_SHORTCUTS.map((s) => ({
+      ...s,
+      config: { modifiers: { ...s.config.modifiers }, key: s.config.key },
+    }));
+  }
+}
+
+function saveShortcuts(shortcuts: ShortcutEntry[]): void {
+  const configMap: Record<string, ShortcutConfig> = {};
+  for (const entry of shortcuts) {
+    configMap[entry.action] = entry.config;
+  }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(configMap));
+}
+
+export function shortcutConfigToString(config: ShortcutConfig): string {
+  const parts: string[] = [];
+  if (config.modifiers.ctrl) parts.push('Ctrl');
+  if (config.modifiers.meta) parts.push('Cmd');
+  if (config.modifiers.shift) parts.push('Shift');
+  if (config.modifiers.alt) parts.push('Alt');
+  parts.push(config.key.toUpperCase());
+  return parts.join('+');
+}
+
+export function shortcutConfigToSymbol(config: ShortcutConfig): string {
+  const parts: string[] = [];
+  if (config.modifiers.ctrl) parts.push('\u2303');
+  if (config.modifiers.meta) parts.push('\u2318');
+  if (config.modifiers.shift) parts.push('\u21E7');
+  if (config.modifiers.alt) parts.push('\u2325');
+  parts.push(config.key.toUpperCase());
+  return parts.join('');
+}
+
+export function matchesKeyEvent(config: ShortcutConfig, e: KeyboardEvent): boolean {
+  return (
+    e.metaKey === config.modifiers.meta &&
+    e.ctrlKey === config.modifiers.ctrl &&
+    e.shiftKey === config.modifiers.shift &&
+    e.altKey === config.modifiers.alt &&
+    e.key.toLowerCase() === config.key.toLowerCase()
+  );
+}
+
+export function findConflicts(shortcuts: ShortcutEntry[]): Map<string, ShortcutAction[]> {
+  const comboMap = new Map<string, ShortcutAction[]>();
+  for (const entry of shortcuts) {
+    const key = shortcutConfigToString(entry.config);
+    const existing = comboMap.get(key) || [];
+    existing.push(entry.action);
+    comboMap.set(key, existing);
+  }
+  // Only return entries with conflicts
+  const conflicts = new Map<string, ShortcutAction[]>();
+  for (const [key, actions] of comboMap) {
+    if (actions.length > 1) {
+      conflicts.set(key, actions);
+    }
+  }
+  return conflicts;
+}
+
+export function useKeyboardShortcutConfig() {
+  const [shortcuts, setShortcuts] = useState<ShortcutEntry[]>(loadShortcuts);
+
+  const updateShortcut = useCallback((action: ShortcutAction, config: ShortcutConfig) => {
+    setShortcuts((prev) => {
+      const updated = prev.map((entry) =>
+        entry.action === action
+          ? { ...entry, config: { modifiers: { ...config.modifiers }, key: config.key } }
+          : entry
+      );
+      saveShortcuts(updated);
+      return updated;
+    });
+  }, []);
+
+  const resetToDefaults = useCallback(() => {
+    const defaults = DEFAULT_SHORTCUTS.map((s) => ({
+      ...s,
+      config: { modifiers: { ...s.config.modifiers }, key: s.config.key },
+    }));
+    setShortcuts(defaults);
+    saveShortcuts(defaults);
+  }, []);
+
+  const conflicts = useMemo(() => findConflicts(shortcuts), [shortcuts]);
+
+  return { shortcuts, updateShortcut, resetToDefaults, conflicts };
+}

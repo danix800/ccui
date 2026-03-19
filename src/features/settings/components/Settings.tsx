@@ -6,6 +6,7 @@ import AgentsTab from '@/features/settings/components/AgentsTab';
 import AppearanceTab from '@/features/settings/components/AppearanceTab';
 import CodexMcpServerFormModal from '@/features/settings/components/CodexMcpServerFormModal';
 import CredentialsSettings from '@/features/settings/components/CredentialsSettings';
+import KeyboardShortcutsSettings from '@/features/settings/components/KeyboardShortcutsSettings';
 import McpServerFormModal from '@/features/settings/components/McpServerFormModal';
 import SettingsFooter from '@/features/settings/components/SettingsFooter';
 import SettingsHeader from '@/features/settings/components/SettingsHeader';
@@ -374,6 +375,9 @@ const Settings: React.FC<SettingsProps> = ({
                 <CredentialsSettings />
               </div>
             )}
+
+            {/* Keyboard Shortcuts Tab */}
+            {activeTab === 'shortcuts' && <KeyboardShortcutsSettings />}
           </div>
         </div>
 

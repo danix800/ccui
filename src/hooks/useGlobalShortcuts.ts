@@ -1,0 +1,87 @@
+import { useEffect, useMemo } from 'react';
+
+import { matchesKeyEvent } from '@/hooks/useKeyboardShortcutConfig';
+
+import type { ShortcutAction, ShortcutEntry } from '@/hooks/useKeyboardShortcutConfig';
+
+export interface GlobalShortcutCallbacks {
+  setActiveTab: (tab: string) => void;
+  setShowSettings: (show: boolean) => void;
+  setShowGlobalSearch: (show: boolean | ((prev: boolean) => boolean)) => void;
+  setIsSplitEnabled: (enabled: boolean) => void;
+  activeTab: string;
+}
+
+const ACTION_HANDLERS: Record<ShortcutAction, (callbacks: GlobalShortcutCallbacks) => void> = {
+  // FAB area - use custom events so ChatInterface can listen
+  'toggle-outline': () => {
+    window.dispatchEvent(new Event('toggle-outline'));
+  },
+  'toggle-terminal': () => {
+    window.dispatchEvent(new Event('toggle-floating-terminal'));
+  },
+  'toggle-debug': () => {
+    window.dispatchEvent(new Event('toggle-debug'));
+  },
+  'toggle-notebook': () => {
+    window.dispatchEvent(new Event('toggle-notebook'));
+  },
+  // Tab navigation
+  'tab-chat': (cb) => cb.setActiveTab('chat'),
+  'tab-files': (cb) => cb.setActiveTab('files'),
+  'tab-git': (cb) => cb.setActiveTab('git'),
+  'tab-archives': (cb) => cb.setActiveTab('archives'),
+  'toggle-split-view': (cb) => {
+    if (cb.activeTab === 'chat') {
+      // Read current value from localStorage since setter only takes boolean
+      const current = localStorage.getItem('splitViewEnabled') === 'true';
+      cb.setIsSplitEnabled(!current);
+    }
+  },
+  // Sidebar - use custom event since state lives inside Sidebar component
+  'toggle-search': (cb) => cb.setShowGlobalSearch((prev: boolean) => !prev),
+  'new-project': () => {
+    window.dispatchEvent(new Event('show-new-project'));
+  },
+  // Settings
+  'open-settings': (cb) => cb.setShowSettings(true),
+};
+
+export function useGlobalShortcuts(
+  shortcuts: ShortcutEntry[],
+  callbacks: GlobalShortcutCallbacks
+): void {
+  // Memoize callbacks to avoid re-registering on every render
+  const cb = useMemo(
+    () => callbacks,
+    [
+      callbacks.setActiveTab,
+      callbacks.setShowSettings,
+      callbacks.setShowGlobalSearch,
+      callbacks.setIsSplitEnabled,
+      callbacks.activeTab,
+    ]
+  );
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      // Don't trigger shortcuts when typing in input fields
+      const target = e.target as HTMLElement;
+      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) {
+        return;
+      }
+
+      for (const shortcut of shortcuts) {
+        if (matchesKeyEvent(shortcut.config, e)) {
+          e.preventDefault();
+          const actionHandler = ACTION_HANDLERS[shortcut.action];
+          actionHandler(cb);
+          return;
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [shortcuts, cb]);
+}

@@ -25,6 +25,8 @@ import useDocumentTitle, {
   useBrowserNotification,
   useDeviceDetection,
 } from '@/hooks/useAppUtilities';
+import { useGlobalShortcuts } from '@/hooks/useGlobalShortcuts';
+import { useKeyboardShortcutConfig } from '@/hooks/useKeyboardShortcutConfig';
 import { useGlobalKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { useMainContentProps } from '@/hooks/useMainContentProps';
 import { useProjects } from '@/hooks/useProjects';
@@ -147,8 +149,18 @@ function AppContent(): JSX.Element {
   // SessionListItem status polling (delay until initial project load completes)
   useSessionStatusPolling({ setSessionStatuses, enabled: !isLoadingProjects });
 
-  // Global keyboard shortcuts
+  // Global keyboard shortcuts (legacy Cmd/Ctrl+K for search)
   useGlobalKeyboardShortcuts({ setShowGlobalSearch: setShowGlobalSearch });
+
+  // Configurable keyboard shortcuts
+  const { shortcuts } = useKeyboardShortcutConfig();
+  useGlobalShortcuts(shortcuts, {
+    setActiveTab,
+    setShowSettings,
+    setShowGlobalSearch,
+    setIsSplitEnabled,
+    activeTab,
+  });
 
   // SessionListItem handlers
   const { handleProjectSelect, handleSessionSelect, handleNewSession, handleSessionDeleteWrapper } =

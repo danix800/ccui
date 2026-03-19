@@ -104,6 +104,13 @@ export const useSidebarState = (): UseSidebarReturn => {
     }
   }, [providerFilter]);
 
+  // Listen for global keyboard shortcut event to show new project dialog
+  useEffect(() => {
+    const handler = () => setShowNewProject(true);
+    window.addEventListener('show-new-project', handler);
+    return () => window.removeEventListener('show-new-project', handler);
+  }, []);
+
   // Load project sort order from settings
   useEffect(() => {
     const loadSortOrder = () => {

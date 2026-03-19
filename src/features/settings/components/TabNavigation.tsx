@@ -1,4 +1,4 @@
-import { GitBranch, Key } from 'lucide-react';
+import { GitBranch, Key, Keyboard } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 interface TabNavigationProps {
@@ -31,6 +31,15 @@ const TabNavigation: React.FC<TabNavigationProps> = ({ activeTab, setActiveTab }
       ),
     },
     { id: 'tasks', label: t('mainTabs.tasks') },
+    {
+      id: 'shortcuts',
+      label: (
+        <>
+          <Keyboard className="w-4 h-4 inline mr-2" />
+          Shortcuts
+        </>
+      ),
+    },
   ];
 
   return (

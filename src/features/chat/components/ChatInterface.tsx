@@ -811,16 +811,19 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     setIsTextareaExpanded,
   });
 
-  // Keyboard shortcut: Cmd/Ctrl+Shift+O to toggle outline panel
+  // Keyboard shortcut: toggle outline panel (via custom event from useGlobalShortcuts)
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === 'o') {
-        e.preventDefault();
-        setShowOutline((v) => !v);
-      }
+    const onToggleOutline = () => setShowOutline((v) => !v);
+    const onToggleDebug = () => setShowDebug((v) => !v);
+    const onToggleNotebook = () => setShowNotebook((v) => !v);
+    window.addEventListener('toggle-outline', onToggleOutline);
+    window.addEventListener('toggle-debug', onToggleDebug);
+    window.addEventListener('toggle-notebook', onToggleNotebook);
+    return () => {
+      window.removeEventListener('toggle-outline', onToggleOutline);
+      window.removeEventListener('toggle-debug', onToggleDebug);
+      window.removeEventListener('toggle-notebook', onToggleNotebook);
     };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
   }, []);
 
   // When the user navigates to a *different* session, clear any pending "new session" marker.
@@ -1229,7 +1232,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                   ? 'bg-blue-500 border-blue-500 text-white'
                   : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
               }`}
-              title="Toggle outline (⌘⇧O)"
+              title="Toggle outline (⌃⌘⇧O)"
             >
               <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
                 {t('fab.outline')}
