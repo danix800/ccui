@@ -14,6 +14,7 @@ interface SessionOutlinePanelProps {
   totalCount?: number;
   sessionId?: string | null;
   activeMessageIds?: Set<string>;
+  width?: number;
 }
 
 const DETAIL_VALUES: OutlineDetail[] = ['user_only', 'with_reply', 'with_all_text', 'full'];
@@ -29,6 +30,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   totalCount,
   sessionId,
   activeMessageIds,
+  width,
 }) => {
   const { t } = useTranslation('chat');
   const detailLabels: Record<OutlineDetail, string> = useMemo(
@@ -121,7 +123,10 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
     loadedCount != null && totalCount != null ? Math.min(loadedCount, totalCount) : loadedCount;
 
   return (
-    <div className="w-72 flex-shrink-0 bg-white dark:bg-gray-900 border-l border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden">
+    <div
+      className="flex-shrink-0 bg-white dark:bg-gray-900 border-l border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden"
+      style={{ width: width ?? 288 }}
+    >
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-gray-700">
         <span className="text-sm font-medium text-gray-700 dark:text-gray-300">

@@ -275,6 +275,62 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   useEffect(() => {
     localStorage.setItem('showOutline', String(showOutline));
   }, [showOutline]);
+
+  // Outline panel resize
+  const OUTLINE_MIN_WIDTH = 200;
+  const OUTLINE_MAX_WIDTH = 600;
+  const OUTLINE_DEFAULT_WIDTH = 288; // w-72
+  const [outlineWidth, setOutlineWidth] = useState<number>(() => {
+    const saved = localStorage.getItem('outlineWidth');
+    return saved ? Number(saved) : OUTLINE_DEFAULT_WIDTH;
+  });
+  const [isResizingOutline, setIsResizingOutline] = useState(false);
+  const outlineContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    localStorage.setItem('outlineWidth', String(outlineWidth));
+  }, [outlineWidth]);
+
+  const handleOutlineResizeStart = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    setIsResizingOutline(true);
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+  }, []);
+
+  const handleOutlineResizeMove = useCallback(
+    (e: MouseEvent) => {
+      if (!isResizingOutline || !outlineContainerRef.current) return;
+      const containerRect = outlineContainerRef.current.getBoundingClientRect();
+      const newWidth = Math.min(
+        OUTLINE_MAX_WIDTH,
+        Math.max(OUTLINE_MIN_WIDTH, containerRect.right - e.clientX)
+      );
+      setOutlineWidth(newWidth);
+    },
+    [isResizingOutline]
+  );
+
+  const handleOutlineResizeEnd = useCallback(() => {
+    setIsResizingOutline(false);
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+  }, []);
+
+  const handleOutlineResizeDoubleClick = useCallback(() => {
+    setOutlineWidth(OUTLINE_DEFAULT_WIDTH);
+  }, []);
+
+  useEffect(() => {
+    if (isResizingOutline) {
+      window.addEventListener('mousemove', handleOutlineResizeMove);
+      window.addEventListener('mouseup', handleOutlineResizeEnd);
+      return () => {
+        window.removeEventListener('mousemove', handleOutlineResizeMove);
+        window.removeEventListener('mouseup', handleOutlineResizeEnd);
+      };
+    }
+  }, [isResizingOutline, handleOutlineResizeMove, handleOutlineResizeEnd]);
   const [showTerminal, setShowTerminal] = useState(
     () => localStorage.getItem('floatingTerminalVisible') === 'true'
   );
@@ -1068,7 +1124,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       </style>
       <div className="h-full flex flex-col relative">
         {/* Messages + Outline Row */}
-        <div className="flex-1 flex min-h-0 relative border-b border-gray-200 dark:border-gray-700">
+        <div
+          ref={outlineContainerRef}
+          className="flex-1 flex min-h-0 relative border-b border-gray-200 dark:border-gray-700"
+        >
           {/* Messages Area - Scrollable Middle Section */}
           <div
             ref={scrollContainerRef}
@@ -1175,6 +1234,22 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             </button>
           )}
 
+          {/* Outline resize handle */}
+          {showOutline && (
+            <div
+              className={`h-full w-1 cursor-col-resize flex-shrink-0 group ${
+                isResizingOutline ? 'bg-primary' : 'hover:bg-primary/50'
+              }`}
+              onMouseDown={handleOutlineResizeStart}
+              onDoubleClick={handleOutlineResizeDoubleClick}
+              title="拖动调整宽度，双击重置"
+            >
+              <div
+                className={`h-full w-full ${isResizingOutline ? '' : 'group-hover:bg-primary/30'}`}
+              />
+            </div>
+          )}
+
           {/* Session outline panel - side by side with messages */}
           <SessionOutlinePanel
             visible={showOutline}
@@ -1187,6 +1262,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             totalCount={totalMessages}
             sessionId={currentSessionId}
             activeMessageIds={visibleMessageIds}
+            width={outlineWidth}
           />
 
           {/* Loading overlay shown while navigating to an outline entry */}
