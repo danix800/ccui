@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
 // All configurable shortcut actions
 export type ShortcutAction =
@@ -150,7 +150,26 @@ export const DEFAULT_SHORTCUTS: ShortcutEntry[] = [
 
 const STORAGE_KEY = 'keyboard-shortcuts';
 
-function loadShortcuts(): ShortcutEntry[] {
+// Shared external store so all hook instances share the same state
+let currentShortcuts: ShortcutEntry[] = loadShortcutsFromStorage();
+const listeners = new Set<() => void>();
+
+function emitChange() {
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function getSnapshot(): ShortcutEntry[] {
+  return currentShortcuts;
+}
+
+function loadShortcutsFromStorage(): ShortcutEntry[] {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (!stored)
@@ -184,6 +203,8 @@ function saveShortcuts(shortcuts: ShortcutEntry[]): void {
     configMap[entry.action] = entry.config;
   }
   localStorage.setItem(STORAGE_KEY, JSON.stringify(configMap));
+  currentShortcuts = shortcuts;
+  emitChange();
 }
 
 export function shortcutConfigToString(config: ShortcutConfig): string {
@@ -235,18 +256,15 @@ export function findConflicts(shortcuts: ShortcutEntry[]): Map<string, ShortcutA
 }
 
 export function useKeyboardShortcutConfig() {
-  const [shortcuts, setShortcuts] = useState<ShortcutEntry[]>(loadShortcuts);
+  const shortcuts = useSyncExternalStore(subscribe, getSnapshot);
 
   const updateShortcut = useCallback((action: ShortcutAction, config: ShortcutConfig) => {
-    setShortcuts((prev) => {
-      const updated = prev.map((entry) =>
-        entry.action === action
-          ? { ...entry, config: { modifiers: { ...config.modifiers }, key: config.key } }
-          : entry
-      );
-      saveShortcuts(updated);
-      return updated;
-    });
+    const updated = currentShortcuts.map((entry) =>
+      entry.action === action
+        ? { ...entry, config: { modifiers: { ...config.modifiers }, key: config.key } }
+        : entry
+    );
+    saveShortcuts(updated);
   }, []);
 
   const resetToDefaults = useCallback(() => {
@@ -254,7 +272,6 @@ export function useKeyboardShortcutConfig() {
       ...s,
       config: { modifiers: { ...s.config.modifiers }, key: s.config.key },
     }));
-    setShortcuts(defaults);
     saveShortcuts(defaults);
   }, []);
 
