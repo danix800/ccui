@@ -156,3 +156,89 @@ export const OutlineResponseDtoSchema = z.object({
   detail: OutlineDetailSchema,
 });
 export type OutlineResponseDto = z.infer<typeof OutlineResponseDtoSchema>;
+
+// ============================================================================
+// OUTLINE TREE DTOs (Phase 2 — Forest/Branch audit view)
+// ============================================================================
+
+export const OutlineNodeTypeSchema = z.enum([
+  'user',
+  'assistant',
+  'system',
+  'compact_boundary',
+  'compact_summary',
+  'fork_point',
+  'branch',
+  'segment',
+]);
+export type OutlineNodeType = z.infer<typeof OutlineNodeTypeSchema>;
+
+export const ForkTypeSchema = z.enum([
+  'rewind',
+  'parallel_tools',
+  'auto_continue',
+  'multi_turn',
+  'background_task',
+  'compact',
+]);
+export type ForkType = z.infer<typeof ForkTypeSchema>;
+
+export const CompactMetadataSchema = z.object({
+  trigger: z.enum(['manual', 'auto']),
+  preTokens: z.number().optional(),
+  logicalParentUuid: z.string().optional(),
+});
+
+export const BranchStatsSchema = z.object({
+  messageCount: z.number(),
+  timeSpan: z.string().optional(),
+});
+
+export interface OutlineTreeNode {
+  id: string;
+  type: OutlineNodeType;
+  content: string;
+  timestamp?: string;
+  children: OutlineTreeNode[];
+  depth: number;
+  forkType?: ForkType;
+  isActiveBranch?: boolean;
+  isCollapsed?: boolean;
+  role?: 'user' | 'assistant';
+  messageType?: 'text' | 'tool_use' | 'tool_result' | 'thinking';
+  toolName?: string;
+  globalIndex?: number;
+  compactMetadata?: z.infer<typeof CompactMetadataSchema>;
+  branchStats?: z.infer<typeof BranchStatsSchema>;
+}
+
+// Recursive schema requires lazy()
+export const OutlineTreeNodeSchema: z.ZodType<OutlineTreeNode> = z.lazy(() =>
+  z.object({
+    id: z.string(),
+    type: OutlineNodeTypeSchema,
+    content: z.string(),
+    timestamp: z.string().optional(),
+    children: z.array(OutlineTreeNodeSchema),
+    depth: z.number(),
+    forkType: ForkTypeSchema.optional(),
+    isActiveBranch: z.boolean().optional(),
+    isCollapsed: z.boolean().optional(),
+    role: z.enum(['user', 'assistant']).optional(),
+    messageType: z.enum(['text', 'tool_use', 'tool_result', 'thinking']).optional(),
+    toolName: z.string().optional(),
+    globalIndex: z.number().optional(),
+    compactMetadata: CompactMetadataSchema.optional(),
+    branchStats: BranchStatsSchema.optional(),
+  })
+);
+
+export const OutlineForestResponseSchema = z.object({
+  segments: z.array(OutlineTreeNodeSchema),
+  totalMessages: z.number(),
+  totalBranches: z.number(),
+  totalForks: z.number(),
+  sessionId: z.string(),
+  detail: OutlineDetailSchema,
+});
+export type OutlineForestResponse = z.infer<typeof OutlineForestResponseSchema>;
