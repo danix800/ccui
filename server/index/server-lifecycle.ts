@@ -165,4 +165,18 @@ export function setupShutdownHandlers(): void {
     await gracefulCleanup();
     process.exit(0);
   });
+
+  // Catch unhandled promise rejections to prevent process crashes from
+  // SDK race conditions (e.g. handleControlRequest writing to a closed transport)
+  process.on('unhandledRejection', (reason: unknown) => {
+    const message = reason instanceof Error ? reason.message : String(reason);
+    if (
+      message.includes('ProcessTransport is not ready') ||
+      message.includes('Cannot write to terminated process')
+    ) {
+      console.warn(`${c.warn('[WARN]')} SDK transport race condition (suppressed): ${message}`);
+      return;
+    }
+    console.error(`${c.error('[ERROR]')} Unhandled rejection:`, reason);
+  });
 }
