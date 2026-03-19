@@ -328,7 +328,7 @@ export function buildOutlineForest(
     const segmentNode: OutlineTreeNode = {
       id: `segment-${segment.segmentIndex}`,
       type: 'segment',
-      content: `Segment ${segment.segmentIndex + 1} (${segment.entries.length} entries)`,
+      content: `Segment ${segment.segmentIndex + 1} (${stats.messages} entries)`,
       timestamp: segment.entries[0]?.timestamp,
       children: treeRoots,
       depth: 0,
@@ -350,6 +350,7 @@ export function buildOutlineForest(
   return {
     segments: segmentNodes,
     totalMessages,
+    totalSegments: segments.length,
     totalBranches,
     totalForks,
     sessionId,

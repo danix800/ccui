@@ -209,9 +209,10 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
             <div>
               {/* Stats bar */}
               <div className="px-3 py-1 text-[10px] text-gray-400 dark:text-gray-500 border-b border-gray-100 dark:border-gray-800 flex gap-3">
-                <span>{treeData.totalMessages} msgs</span>
-                <span>{treeData.totalForks} forks</span>
-                <span>{treeData.totalBranches} branches</span>
+                <span>{t('outline.stats.segments', { count: treeData.totalSegments })}</span>
+                <span>{t('outline.stats.forks', { count: treeData.totalForks })}</span>
+                <span>{t('outline.stats.branches', { count: treeData.totalBranches })}</span>
+                <span>{t('outline.stats.messages', { count: treeData.totalMessages })}</span>
               </div>
               {treeData.segments.map((segment) => (
                 <OutlineTreeNode

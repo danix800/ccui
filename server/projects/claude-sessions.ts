@@ -1061,6 +1061,7 @@ async function getSessionOutlineTree(
     return {
       segments: [],
       totalMessages: 0,
+      totalSegments: 0,
       totalBranches: 0,
       totalForks: 0,
       sessionId,

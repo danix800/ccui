@@ -242,6 +242,12 @@
       "lastReply": "最后回复",
       "allText": "所有回复",
       "full": "全部(含工具)"
+    },
+    "stats": {
+      "segments": "{{count}} 段落",
+      "forks": "{{count}} 分叉点",
+      "branches": "{{count}} 分支",
+      "messages": "{{count}} 消息"
     }
   },
   "notebook": {

@@ -45,17 +45,23 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
       <div>
         <SegmentHeader node={node} isCollapsed={isCollapsed} onToggle={() => onToggle(node.id)} />
         {!isCollapsed &&
-          node.children.map((child) => (
-            <OutlineTreeNodeInner
-              key={child.id}
-              node={child}
-              collapseState={collapseState}
-              onToggle={onToggle}
-              onNavigate={onNavigate}
-              onSwitchBranch={onSwitchBranch}
-              activeMessageIds={activeMessageIds}
-              detail={detail}
-            />
+          (node.children.length > 0 ? (
+            node.children.map((child) => (
+              <OutlineTreeNodeInner
+                key={child.id}
+                node={child}
+                collapseState={collapseState}
+                onToggle={onToggle}
+                onNavigate={onNavigate}
+                onSwitchBranch={onSwitchBranch}
+                activeMessageIds={activeMessageIds}
+                detail={detail}
+              />
+            ))
+          ) : (
+            <div className="px-4 py-2 text-[10px] text-gray-400 dark:text-gray-500 italic">
+              No displayable messages
+            </div>
           ))}
       </div>
     );

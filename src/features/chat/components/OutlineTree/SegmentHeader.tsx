@@ -8,8 +8,23 @@ interface SegmentHeaderProps {
   onToggle: () => void;
 }
 
+function formatSegmentTime(timestamp?: string): string {
+  if (!timestamp) return '';
+  try {
+    const d = new Date(timestamp);
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    const hours = String(d.getHours()).padStart(2, '0');
+    const minutes = String(d.getMinutes()).padStart(2, '0');
+    return `${month}-${day} ${hours}:${minutes}`;
+  } catch {
+    return '';
+  }
+}
+
 const SegmentHeaderInner: React.FC<SegmentHeaderProps> = ({ node, isCollapsed, onToggle }) => {
   const meta = node.compactMetadata;
+  const time = formatSegmentTime(node.timestamp);
   return (
     <button
       onClick={onToggle}
@@ -22,8 +37,14 @@ const SegmentHeaderInner: React.FC<SegmentHeaderProps> = ({ node, isCollapsed, o
         ▼
       </span>
       <span>{node.content}</span>
+      {time && (
+        <span className="text-[10px] text-gray-400 dark:text-gray-500 font-normal">{time}</span>
+      )}
       {meta && (
-        <span className="ml-auto text-[10px] text-amber-500 dark:text-amber-400">
+        <span
+          className="ml-auto text-[10px] text-amber-500 dark:text-amber-400"
+          title={meta.trigger === 'manual' ? 'Manual compact' : 'Auto compact'}
+        >
           {meta.trigger === 'manual' ? '📌' : '⚡'}
         </span>
       )}

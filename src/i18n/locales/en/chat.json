@@ -242,6 +242,12 @@
       "lastReply": "+ Last reply",
       "allText": "+ All text",
       "full": "Full (incl. tools)"
+    },
+    "stats": {
+      "segments": "{{count}} segments",
+      "forks": "{{count}} forks",
+      "branches": "{{count}} branches",
+      "messages": "{{count}} msgs"
     }
   },
   "notebook": {

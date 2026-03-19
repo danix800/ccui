@@ -236,6 +236,7 @@ export const OutlineTreeNodeSchema: z.ZodType<OutlineTreeNode> = z.lazy(() =>
 export const OutlineForestResponseSchema = z.object({
   segments: z.array(OutlineTreeNodeSchema),
   totalMessages: z.number(),
+  totalSegments: z.number(),
   totalBranches: z.number(),
   totalForks: z.number(),
   sessionId: z.string(),
