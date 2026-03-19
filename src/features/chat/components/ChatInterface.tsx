@@ -24,6 +24,7 @@ import MemoryDebugWindow from '@/components/debug/MemoryDebugWindow';
 import FloatingCanvas from '@/components/FloatingCanvas';
 import FloatingNotebook from '@/components/FloatingNotebook';
 import RewindMessageSelector from '@/components/RewindMessageSelector';
+import { BranchBanner } from '@/features/chat/components/BranchBanner';
 import ChatInput from '@/features/chat/components/ChatInput';
 import EmptyStateView from '@/features/chat/components/EmptyStateView';
 import IdleSessionBar from '@/features/chat/components/IdleSessionBar';
@@ -56,7 +57,7 @@ import { authenticatedFetch } from '@/utils/api';
 import { calculateDiff } from '@/utils/diffUtils';
 import { decodeHtmlEntities } from '@/utils/htmlUtils';
 import { safeJsonParse } from '@/utils/jsonUtils';
-import { mergeChildMessages } from '@/utils/messageConverter';
+import { mergeChildMessages, buildLinearView } from '@/utils/messageConverter';
 import { safeLocalStorage } from '@/utils/storageManager';
 import { isRecord } from '@shared/utils/record';
 
@@ -511,7 +512,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     toggleNode: outlineToggleNode,
     viewingBranch: outlineViewingBranch,
     switchBranch: outlineSwitchBranch,
-    returnToActiveBranch: _outlineReturnToActiveBranch,
+    returnToActiveBranch: outlineReturnToActiveBranch,
     isTreeLoading: isOutlineTreeLoading,
   } = useSessionOutline({
     projectName: selectedProject?.name ?? '',
@@ -1013,11 +1014,21 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     // Skip during rewind - chatMessages were explicitly truncated and should not
     // be overwritten from convertedMessages until the rewind cycle completes.
     if (rewindActiveRef.current) return;
+    // Skip when viewing an abandoned branch — branch messages are derived separately
+    if (outlineViewingBranch) return;
 
     if (sessionMessages.length > 0) {
       setChatMessages(convertedMessages.map(toMessageComponentMessageFromUnknown));
     }
-  }, [convertedMessages, sessionMessages]);
+  }, [convertedMessages, sessionMessages, outlineViewingBranch]);
+
+  // When viewing an abandoned branch, derive messages from the branch path
+  useEffect(() => {
+    if (!outlineViewingBranch || sessionMessages.length === 0) return;
+    const branchMessages = buildLinearView(sessionMessages, outlineViewingBranch.path);
+    const converted = convertSessionMessages(branchMessages);
+    setChatMessages(converted.map(toMessageComponentMessageFromUnknown));
+  }, [outlineViewingBranch, sessionMessages, convertSessionMessages]);
 
   // Clear rewindActiveRef when the SDK response completes (isLoading false after rewind)
   useEffect(() => {
@@ -1247,6 +1258,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               />
             ) : (
               <>
+                {outlineViewingBranch && (
+                  <BranchBanner
+                    label={outlineViewingBranch.label}
+                    onReturn={outlineReturnToActiveBranch}
+                  />
+                )}
                 <PaginationIndicators
                   isLoadingMoreMessages={isLoadingMoreMessages}
                   hasMoreMessages={hasMoreMessages}
@@ -1736,6 +1753,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             clearPendingResumeSessionAt={() => setPendingResumeSessionAt(null)}
             onEditImage={handleEditImage}
             onImageFilesHandlerReady={handleImageFilesHandlerReady}
+            disabled={!!outlineViewingBranch}
           />
         </div>
       </div>

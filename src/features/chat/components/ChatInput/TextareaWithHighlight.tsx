@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 interface TextareaWithHighlightProps {
   children?: React.ReactNode;
+  disabled?: boolean;
   fileMentionRegex?: RegExp | null;
   fileMentionSet?: Set<string>;
   input: string;
@@ -51,6 +52,7 @@ const TextareaWithHighlight = forwardRef<HTMLTextAreaElement, TextareaWithHighli
   function TextareaWithHighlight(
     {
       children,
+      disabled,
       input,
       onInputChange,
       onKeyDown,
@@ -151,7 +153,7 @@ const TextareaWithHighlight = forwardRef<HTMLTextAreaElement, TextareaWithHighli
                       ? t('messageTypes.opencode')
                       : t('messageTypes.claude'),
             })}
-            disabled={isLoading}
+            disabled={isLoading || disabled}
             className="chat-input-placeholder block w-full pl-12 pr-20 sm:pr-40 py-1.5 sm:py-4 bg-transparent rounded-2xl focus:outline-none text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 disabled:opacity-50 resize-none min-h-[50px] sm:min-h-[80px] max-h-[40vh] sm:max-h-[300px] overflow-y-auto text-base leading-6 transition-all duration-200"
             style={{ height: '50px' }}
           />

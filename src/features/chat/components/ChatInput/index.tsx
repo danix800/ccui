@@ -111,6 +111,8 @@ interface ChatInputProps {
     handleImageFiles: (files: File[]) => void;
     handleReplaceImage: (fileId: string, newFile: File) => void;
   }) => void;
+  /** Disable input (e.g. when viewing an abandoned branch) */
+  disabled?: boolean;
 }
 
 function ChatInput({
@@ -155,6 +157,7 @@ function ChatInput({
   clearPendingResumeSessionAt,
   onEditImage,
   onImageFilesHandlerReady,
+  disabled,
 }: ChatInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [isInputFocused, setIsInputFocused] = useState<boolean>(false);
@@ -555,6 +558,7 @@ function ChatInput({
             setCursorPosition((e.target as HTMLTextAreaElement).selectionStart)
           }
           isLoading={isLoading}
+          disabled={disabled}
           provider={provider}
           isTextareaExpanded={isTextareaExpanded}
           setIsTextareaExpanded={setIsTextareaExpanded}

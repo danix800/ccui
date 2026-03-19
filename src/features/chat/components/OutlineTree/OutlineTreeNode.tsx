@@ -17,6 +17,12 @@ interface OutlineTreeNodeProps {
   onSwitchBranch: (path: string[], segmentIndex: number, label?: string) => void;
   activeMessageIds?: Set<string>;
   detail: OutlineDetail;
+  /** Accumulated ancestor IDs from root to this node (for building branch paths) */
+  ancestorPath?: string[];
+  /** Segment index for branch switching context */
+  segmentIndex?: number;
+  /** Whether this node is inside an active branch (determines click behavior) */
+  isInActiveBranch?: boolean;
 }
 
 function formatTime(timestamp?: string): string {
@@ -28,6 +34,22 @@ function formatTime(timestamp?: string): string {
   }
 }
 
+/**
+ * Collect all node IDs in a subtree (for building branch path).
+ */
+function collectAllIds(node: OutlineTreeNodeType): string[] {
+  const ids: string[] = [];
+  function walk(n: OutlineTreeNodeType) {
+    // Only collect real message node IDs (not virtual branch/segment containers)
+    if (n.type !== 'branch' && n.type !== 'segment' && n.type !== 'fork_point') {
+      ids.push(n.id);
+    }
+    for (const child of n.children) walk(child);
+  }
+  walk(node);
+  return ids;
+}
+
 const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
   node,
   collapseState,
@@ -36,11 +58,15 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
   onSwitchBranch,
   activeMessageIds,
   detail,
+  ancestorPath = [],
+  segmentIndex = 0,
+  isInActiveBranch = true,
 }) => {
   const isCollapsed = collapseState.get(node.id) ?? node.isCollapsed ?? false;
 
-  // Segment node
+  // Segment node — reset path context per segment
   if (node.type === 'segment') {
+    const segIdx = parseInt(node.id.replace('segment-', ''), 10) || 0;
     return (
       <div>
         <SegmentHeader node={node} isCollapsed={isCollapsed} onToggle={() => onToggle(node.id)} />
@@ -56,6 +82,9 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
                 onSwitchBranch={onSwitchBranch}
                 activeMessageIds={activeMessageIds}
                 detail={detail}
+                ancestorPath={[]}
+                segmentIndex={segIdx}
+                isInActiveBranch={true}
               />
             ))
           ) : (
@@ -67,10 +96,18 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
     );
   }
 
-  // Branch container
+  // Branch container — propagate active status to children
   if (node.type === 'branch') {
+    const branchIsActive = node.isActiveBranch ?? false;
     return (
-      <BranchContainer node={node} isCollapsed={isCollapsed} onToggle={() => onToggle(node.id)}>
+      <BranchContainer
+        node={node}
+        isCollapsed={isCollapsed}
+        onToggle={() => onToggle(node.id)}
+        onSwitchBranch={onSwitchBranch}
+        ancestorPath={ancestorPath}
+        segmentIndex={segmentIndex}
+      >
         {node.children.map((child) => (
           <OutlineTreeNodeInner
             key={child.id}
@@ -81,6 +118,9 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
             onSwitchBranch={onSwitchBranch}
             activeMessageIds={activeMessageIds}
             detail={detail}
+            ancestorPath={ancestorPath}
+            segmentIndex={segmentIndex}
+            isInActiveBranch={branchIsActive}
           />
         ))}
       </BranchContainer>
@@ -95,12 +135,26 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
   // Regular message node (user/assistant/system)
   const isActive = activeMessageIds?.has(node.id) ?? false;
   const hasFork = node.forkType != null;
+  const currentPath = [...ancestorPath, node.id];
+
+  // Click handler: navigate (scroll) for active branch, switch branch for abandoned
+  const handleClick = () => {
+    if (isInActiveBranch) {
+      onNavigate(node.id);
+    } else {
+      // Build full path: ancestors + this node + all descendants
+      const descendantIds = collectAllIds(node);
+      // ancestorPath already has parent IDs, descendantIds includes this node
+      const fullPath = [...ancestorPath, ...descendantIds];
+      onSwitchBranch(fullPath, segmentIndex);
+    }
+  };
 
   return (
     <div>
       <button
         data-entry-id={node.id}
-        onClick={() => onNavigate(node.id)}
+        onClick={handleClick}
         className={`w-full text-left px-3 py-1.5 border-b transition-colors ${
           isActive
             ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-100 dark:border-blue-900/50'
@@ -154,6 +208,9 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
           onSwitchBranch={onSwitchBranch}
           activeMessageIds={activeMessageIds}
           detail={detail}
+          ancestorPath={currentPath}
+          segmentIndex={segmentIndex}
+          isInActiveBranch={isInActiveBranch}
         />
       ))}
     </div>
