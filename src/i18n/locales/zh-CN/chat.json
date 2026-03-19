@@ -244,10 +244,10 @@
       "full": "全部(含工具)"
     },
     "stats": {
-      "segments": "{{count}} 段落",
-      "forks": "{{count}} 分叉点",
-      "branches": "{{count}} 分支",
-      "messages": "{{count}} 消息"
+      "segments": "段落：{{count}}",
+      "forks": "分叉点：{{count}}",
+      "branches": "分支：{{count}}",
+      "messages": "消息：{{count}}"
     },
     "branch": {
       "viewingAbandoned": "正在查看废弃分支",

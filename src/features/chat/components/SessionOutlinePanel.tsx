@@ -197,6 +197,19 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
         </select>
       </div>
 
+      {/* Tree stats bar - pinned below header */}
+      {viewMode === 'tree' && treeData && treeData.segments.length > 0 && (
+        <div className="px-3 py-1 text-[10px] text-gray-400 dark:text-gray-500 border-b border-gray-100 dark:border-gray-800 flex-shrink-0">
+          {t('outline.stats.segments', { count: treeData.totalSegments })}
+          {' · '}
+          {t('outline.stats.forks', { count: treeData.totalForks })}
+          {' · '}
+          {t('outline.stats.branches', { count: treeData.totalBranches })}
+          {' · '}
+          {t('outline.stats.messages', { count: treeData.totalMessages })}
+        </div>
+      )}
+
       {/* Content area */}
       <div ref={listRef} className="flex-1 overflow-y-auto">
         {viewMode === 'tree' ? (
@@ -207,13 +220,6 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
             <div className="p-4 text-center text-sm text-gray-400">No tree data</div>
           ) : (
             <div>
-              {/* Stats bar */}
-              <div className="px-3 py-1 text-[10px] text-gray-400 dark:text-gray-500 border-b border-gray-100 dark:border-gray-800 flex gap-3">
-                <span>{t('outline.stats.segments', { count: treeData.totalSegments })}</span>
-                <span>{t('outline.stats.forks', { count: treeData.totalForks })}</span>
-                <span>{t('outline.stats.branches', { count: treeData.totalBranches })}</span>
-                <span>{t('outline.stats.messages', { count: treeData.totalMessages })}</span>
-              </div>
               {treeData.segments.map((segment) => (
                 <OutlineTreeNode
                   key={segment.id}

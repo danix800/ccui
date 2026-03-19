@@ -244,10 +244,10 @@
       "full": "Full (incl. tools)"
     },
     "stats": {
-      "segments": "{{count}} segments",
-      "forks": "{{count}} forks",
-      "branches": "{{count}} branches",
-      "messages": "{{count}} msgs"
+      "segments": "Segments: {{count}}",
+      "forks": "Forks: {{count}}",
+      "branches": "Branches: {{count}}",
+      "messages": "Msgs: {{count}}"
     },
     "branch": {
       "viewingAbandoned": "Viewing abandoned branch",
