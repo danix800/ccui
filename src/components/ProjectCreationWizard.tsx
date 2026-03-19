@@ -76,6 +76,18 @@ const ProjectCreationWizard: React.FC<ProjectCreationWizardProps> = ({
   // Project creation
   const { isCreating, cloneProgress, handleNext, handleBack, handleCreate } = useProjectCreation();
 
+  // Close on Escape key (unless creating)
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isCreating) {
+        e.preventDefault();
+        onClose?.();
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [isCreating, onClose]);
+
   // Auto-select first token if available
   useEffect(() => {
     if (availableTokens.length > 0 && !selectedGithubToken) {
@@ -106,8 +118,16 @@ const ProjectCreationWizard: React.FC<ProjectCreationWizardProps> = ({
   };
 
   return (
-    <div className="fixed top-0 left-0 right-0 bottom-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[60] p-0 sm:p-4">
-      <div className="bg-white dark:bg-gray-800 rounded-none sm:rounded-lg shadow-xl w-full h-full sm:h-auto sm:max-w-2xl border-0 sm:border border-gray-200 dark:border-gray-700 overflow-y-auto">
+    <div
+      className="fixed top-0 left-0 right-0 bottom-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[60] p-0 sm:p-4"
+      onClick={() => {
+        if (!isCreating) onClose?.();
+      }}
+    >
+      <div
+        className="bg-white dark:bg-gray-800 rounded-none sm:rounded-lg shadow-xl w-full h-full sm:h-auto sm:max-w-2xl border-0 sm:border border-gray-200 dark:border-gray-700 overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
           <div className="flex items-center gap-3">

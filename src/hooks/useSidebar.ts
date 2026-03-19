@@ -104,9 +104,9 @@ export const useSidebarState = (): UseSidebarReturn => {
     }
   }, [providerFilter]);
 
-  // Listen for global keyboard shortcut event to show new project dialog
+  // Listen for global keyboard shortcut event to toggle new project dialog
   useEffect(() => {
-    const handler = () => setShowNewProject(true);
+    const handler = () => setShowNewProject((prev) => !prev);
     window.addEventListener('show-new-project', handler);
     return () => window.removeEventListener('show-new-project', handler);
   }, []);
