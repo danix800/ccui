@@ -475,6 +475,17 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const handlePassthroughCommand = useCallback(
     (commandText: string) => {
       if (!currentSessionId || !selectedProject) return;
+
+      // currentSessionId is the app-session ID (app-*).
+      // Provider commands need the real provider session ID for resume.
+      const providerSessionId =
+        selectedSession?.provider_session_id ||
+        (currentSessionId && !currentSessionId.startsWith('app-') ? currentSessionId : undefined) ||
+        (currentSessionId
+          ? sessionStorage.getItem(`providerSessionId:${currentSessionId}`)
+          : null) ||
+        undefined;
+
       if (provider === 'cursor') {
         sendMessage({
           type: 'cursor-command',
@@ -482,9 +493,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           options: {
             cwd: selectedProject.path,
             projectPath: selectedProject.path,
-            sessionId: currentSessionId,
-            resume: true,
+            sessionId: providerSessionId,
+            resume: !!providerSessionId,
             model: cursorModel,
+            appSessionId: currentSessionId,
           },
         });
       } else if (provider === 'opencode') {
@@ -494,7 +506,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           options: {
             projectPath: selectedProject.path,
             cwd: selectedProject.path,
-            sessionId: currentSessionId,
+            sessionId: providerSessionId,
+            appSessionId: currentSessionId,
           },
         });
       } else {
@@ -503,13 +516,26 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           command: commandText,
           options: {
             projectPath: selectedProject.path,
-            sessionId: currentSessionId,
-            resume: true,
+            cwd: selectedProject.path,
+            sessionId: providerSessionId,
+            resume: !!providerSessionId,
+            model: claudeModel,
+            permissionMode,
+            appSessionId: currentSessionId,
           },
         });
       }
     },
-    [currentSessionId, selectedProject, provider, cursorModel, sendMessage]
+    [
+      currentSessionId,
+      selectedProject,
+      selectedSession,
+      provider,
+      cursorModel,
+      claudeModel,
+      permissionMode,
+      sendMessage,
+    ]
   );
 
   const {

@@ -803,6 +803,7 @@ const SYSTEM_MESSAGE_PREFIXES = [
   '<command-message>',
   '<command-args>',
   '<local-command-stdout>',
+  '<local-command-caveat>',
   '<system-reminder>',
   '<task-notification>',
   'Caveat:',

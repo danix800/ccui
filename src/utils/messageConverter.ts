@@ -441,6 +441,7 @@ function processUserMessage(msg: RawMessage): ConvertedMessage | null {
     content.startsWith('<command-message>') ||
     content.startsWith('<command-args>') ||
     content.startsWith('<local-command-stdout>') ||
+    content.startsWith('<local-command-caveat>') ||
     content.startsWith('<system-reminder>') ||
     content.startsWith('<task-notification>') ||
     content.startsWith('ARGUMENTS:') ||
