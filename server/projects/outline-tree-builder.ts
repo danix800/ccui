@@ -3,6 +3,7 @@ import type {
   OutlineNodeType,
   ForkType,
   OutlineDetail,
+  OutlineForestResponse,
 } from '@shared/models/api/messages';
 
 // Raw JSONL entry shape (subset of fields we need)
@@ -293,5 +294,87 @@ export function markActiveBranch(roots: OutlineTreeNode[]): void {
   }
 }
 
-// Suppress unused import warnings — will be used in Task 4
-void (undefined as unknown as OutlineDetail);
+/**
+ * Build the complete outline forest from raw JSONL entries.
+ * Main entry point called by the API handler.
+ */
+export function buildOutlineForest(
+  allEntries: RawJSONLEntry[],
+  sessionId: string,
+  detail: OutlineDetail
+): OutlineForestResponse {
+  // Step 1: Split into segments
+  const segments = splitIntoSegments(allEntries);
+
+  let totalMessages = 0;
+  let totalBranches = 0;
+  let totalForks = 0;
+
+  // Step 2-4: Build tree per segment
+  const segmentNodes: OutlineTreeNode[] = segments.map((segment) => {
+    const treeRoots = buildTreeFromEntries(segment.entries);
+
+    // Mark active branch in last segment
+    if (segment.segmentIndex === segments.length - 1) {
+      markActiveBranch(treeRoots);
+    }
+
+    // Count stats
+    const stats = countTreeStats(treeRoots);
+    totalMessages += stats.messages;
+    totalBranches += stats.branches;
+    totalForks += stats.forks;
+
+    const segmentNode: OutlineTreeNode = {
+      id: `segment-${segment.segmentIndex}`,
+      type: 'segment',
+      content: `Segment ${segment.segmentIndex + 1} (${segment.entries.length} entries)`,
+      timestamp: segment.entries[0]?.timestamp,
+      children: treeRoots,
+      depth: 0,
+      // Default collapse: old segments collapsed, latest expanded
+      isCollapsed: segment.segmentIndex < segments.length - 1,
+      compactMetadata: segment.compactBoundary
+        ? {
+            trigger:
+              (segment.compactBoundary.compactMetadata?.trigger as 'manual' | 'auto') || 'auto',
+            preTokens: segment.compactBoundary.compactMetadata?.preTokens,
+            logicalParentUuid: segment.compactBoundary.logicalParentUuid,
+          }
+        : undefined,
+    };
+
+    return segmentNode;
+  });
+
+  return {
+    segments: segmentNodes,
+    totalMessages,
+    totalBranches,
+    totalForks,
+    sessionId,
+    detail,
+  };
+}
+
+function countTreeStats(nodes: OutlineTreeNode[]): {
+  messages: number;
+  branches: number;
+  forks: number;
+} {
+  let messages = 0;
+  let branches = 0;
+  let forks = 0;
+
+  function walk(node: OutlineTreeNode): void {
+    if (node.type === 'user' || node.type === 'assistant' || node.type === 'system') {
+      messages++;
+    }
+    if (node.type === 'branch') branches++;
+    if (node.forkType) forks++;
+    for (const child of node.children) walk(child);
+  }
+
+  for (const node of nodes) walk(node);
+  return { messages, branches, forks };
+}

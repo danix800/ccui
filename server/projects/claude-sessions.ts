@@ -13,6 +13,7 @@ import readline from 'readline';
 import type {
   OutlineDetail,
   OutlineEntryDto,
+  OutlineForestResponse,
   OutlineResponseDto,
 } from '@shared/models/api/messages';
 
@@ -1009,11 +1010,74 @@ function stripInternal(c: OutlineEntryDto & { _role?: string }): OutlineEntryDto
   return rest;
 }
 
+/**
+ * Build outline tree (forest view) from session JSONL data.
+ */
+async function getSessionOutlineTree(
+  projectName: string,
+  sessionId: string,
+  detail: OutlineDetail = 'full'
+): Promise<OutlineForestResponse> {
+  const { buildOutlineForest } = await import('@server/projects/outline-tree-builder');
+
+  const projectDir = path.join(os.homedir(), '.claude', 'projects', projectName);
+
+  const allEntries: Array<Record<string, unknown> & { globalIndex: number }> = [];
+
+  try {
+    const files = await fs.readdir(projectDir);
+    const mainJsonlFiles = files.filter(
+      (file) => file.endsWith('.jsonl') && !file.startsWith('agent-')
+    );
+
+    let globalIdx = 0;
+
+    for (const file of mainJsonlFiles) {
+      const jsonlFile = path.join(projectDir, file);
+      const fileStream = fsSync.createReadStream(jsonlFile);
+      const rl = readline.createInterface({
+        input: fileStream,
+        crlfDelay: Infinity,
+      });
+
+      for await (const line of rl) {
+        if (line.trim()) {
+          try {
+            const entry = JSON.parse(line) as Record<string, unknown>;
+            if (!entry.sessionId || entry.sessionId === sessionId) {
+              allEntries.push({ ...entry, globalIndex: globalIdx });
+              globalIdx++;
+            }
+          } catch {
+            // Skip malformed lines
+          }
+        }
+      }
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      console.error(`Error reading outline tree for session ${sessionId}:`, error);
+    }
+    return {
+      segments: [],
+      totalMessages: 0,
+      totalBranches: 0,
+      totalForks: 0,
+      sessionId,
+      detail,
+    };
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return buildOutlineForest(allEntries as any[], sessionId, detail);
+}
+
 export {
   getSessions,
   parseJsonlSessions,
   getSessionMessages,
   getSessionOutline,
+  getSessionOutlineTree,
   deleteSession,
   deleteAllSessions,
   clearSessionSummaryCache,
