@@ -140,6 +140,17 @@ export const api = {
       `/api/projects/${projectName}/sessions/${sessionId}/outline?${params.toString()}`
     );
   },
+  sessionOutlineTree: (
+    projectName: string,
+    sessionId: string,
+    detail: string = 'full'
+  ): Promise<Response> => {
+    const params = new URLSearchParams();
+    if (detail) params.set('detail', detail);
+    return authenticatedFetch(
+      `/api/projects/${projectName}/sessions/${sessionId}/outline/tree?${params.toString()}`
+    );
+  },
   renameProject: (projectName: string, displayName: string): Promise<Response> =>
     authenticatedFetch(`/api/projects/${projectName}/rename`, {
       method: 'PUT',
