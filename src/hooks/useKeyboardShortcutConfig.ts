@@ -16,8 +16,11 @@ export type ShortcutAction =
   // Top-left sidebar
   | 'toggle-search'
   | 'new-project'
+  | 'quick-search'
   // Bottom-left
-  | 'open-settings';
+  | 'open-settings'
+  // Help
+  | 'show-shortcut-help';
 
 export interface ShortcutModifiers {
   meta: boolean;
@@ -34,7 +37,7 @@ export interface ShortcutConfig {
 export interface ShortcutEntry {
   action: ShortcutAction;
   label: string;
-  group: 'fab' | 'tabs' | 'sidebar' | 'settings';
+  group: 'fab' | 'tabs' | 'sidebar' | 'settings' | 'help';
   config: ShortcutConfig;
 }
 
@@ -50,6 +53,7 @@ export const SHORTCUT_GROUPS: Record<string, string> = {
   tabs: 'Tab Navigation',
   sidebar: 'Sidebar',
   settings: 'Settings',
+  help: 'Help',
 };
 
 export const DEFAULT_SHORTCUTS: ShortcutEntry[] = [
@@ -122,12 +126,25 @@ export const DEFAULT_SHORTCUTS: ShortcutEntry[] = [
     group: 'sidebar',
     config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'n' },
   },
+  {
+    action: 'quick-search',
+    label: 'Quick Search',
+    group: 'sidebar',
+    config: { modifiers: { meta: true, ctrl: false, shift: false, alt: false }, key: 'k' },
+  },
   // Settings
   {
     action: 'open-settings',
     label: 'Settings',
     group: 'settings',
     config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'e' },
+  },
+  // Help
+  {
+    action: 'show-shortcut-help',
+    label: 'Shortcut Help',
+    group: 'help',
+    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'h' },
   },
 ];
 

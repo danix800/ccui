@@ -441,7 +441,8 @@
       "fab": "Floating Actions",
       "tabs": "Tab Navigation",
       "sidebar": "Sidebar",
-      "settings": "Settings"
+      "settings": "Settings",
+      "help": "Help"
     },
     "actions": {
       "toggle-outline": "Outline",
@@ -455,7 +456,13 @@
       "toggle-split-view": "Split View",
       "toggle-search": "Global Search",
       "new-project": "New Project",
-      "open-settings": "Settings"
+      "quick-search": "Quick Search",
+      "open-settings": "Settings",
+      "show-shortcut-help": "Shortcut Help"
+    },
+    "helpOverlay": {
+      "title": "Keyboard Shortcuts",
+      "footer": "Press Escape or click outside to close. Customize in Settings → Shortcuts."
     }
   }
 }

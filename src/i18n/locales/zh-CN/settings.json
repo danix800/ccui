@@ -441,7 +441,8 @@
       "fab": "浮动操作",
       "tabs": "标签页导航",
       "sidebar": "侧边栏",
-      "settings": "设置"
+      "settings": "设置",
+      "help": "帮助"
     },
     "actions": {
       "toggle-outline": "大纲",
@@ -455,7 +456,13 @@
       "toggle-split-view": "分屏视图",
       "toggle-search": "全局搜索",
       "new-project": "新建项目",
-      "open-settings": "设置"
+      "quick-search": "快速搜索",
+      "open-settings": "设置",
+      "show-shortcut-help": "快捷键帮助"
+    },
+    "helpOverlay": {
+      "title": "快捷键一览",
+      "footer": "按 Escape 或点击外部关闭。可在 设置 → 快捷键 中自定义。"
     }
   }
 }

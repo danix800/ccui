@@ -43,9 +43,17 @@ const ACTION_HANDLERS: Record<ShortcutAction, (callbacks: GlobalShortcutCallback
   'new-project': () => {
     window.dispatchEvent(new Event('show-new-project'));
   },
+  'quick-search': (cb) => cb.setShowGlobalSearch((prev: boolean) => !prev),
   // Settings
   'open-settings': (cb) => cb.setShowSettings(true),
+  // Help
+  'show-shortcut-help': () => {
+    window.dispatchEvent(new Event('toggle-shortcut-help'));
+  },
 };
+
+// Actions that should work even when focus is in an input/textarea
+const INPUT_ALLOWED_ACTIONS = new Set<ShortcutAction>(['quick-search', 'show-shortcut-help']);
 
 export function useGlobalShortcuts(
   shortcuts: ShortcutEntry[],
@@ -65,14 +73,20 @@ export function useGlobalShortcuts(
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      // Don't trigger shortcuts when typing in input fields
-      const target = e.target as HTMLElement;
-      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) {
-        return;
-      }
-
+      // Check for matches against all shortcuts
       for (const shortcut of shortcuts) {
         if (matchesKeyEvent(shortcut.config, e)) {
+          // Don't trigger most shortcuts when typing in input fields
+          const target = e.target as HTMLElement;
+          if (
+            !INPUT_ALLOWED_ACTIONS.has(shortcut.action) &&
+            (target.tagName === 'INPUT' ||
+              target.tagName === 'TEXTAREA' ||
+              target.isContentEditable)
+          ) {
+            return;
+          }
+
           e.preventDefault();
           const actionHandler = ACTION_HANDLERS[shortcut.action];
           actionHandler(cb);

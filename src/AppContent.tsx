@@ -6,6 +6,7 @@ import GlobalSearch from '@/components/GlobalSearch';
 import MainContent from '@/components/MainContent';
 import MobileNav from '@/components/MobileNav';
 import MobileSidebarOverlay from '@/components/MobileSidebarOverlay';
+import ShortcutHelpOverlay from '@/components/ShortcutHelpOverlay';
 import Sidebar from '@/components/Sidebar';
 import { VersionUpgradeModal } from '@/components/VersionUpgradeModal';
 import { useWebSocketContext } from '@/contexts/useWebSocketContext';
@@ -27,7 +28,6 @@ import useDocumentTitle, {
 } from '@/hooks/useAppUtilities';
 import { useGlobalShortcuts } from '@/hooks/useGlobalShortcuts';
 import { useKeyboardShortcutConfig } from '@/hooks/useKeyboardShortcutConfig';
-import { useGlobalKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { useMainContentProps } from '@/hooks/useMainContentProps';
 import { useProjects } from '@/hooks/useProjects';
 import { useURLManagement } from '@/hooks/useURLManagement';
@@ -149,10 +149,7 @@ function AppContent(): JSX.Element {
   // SessionListItem status polling (delay until initial project load completes)
   useSessionStatusPolling({ setSessionStatuses, enabled: !isLoadingProjects });
 
-  // Global keyboard shortcuts (legacy Cmd/Ctrl+K for search)
-  useGlobalKeyboardShortcuts({ setShowGlobalSearch: setShowGlobalSearch });
-
-  // Configurable keyboard shortcuts
+  // Configurable keyboard shortcuts (includes Cmd+K search, all custom shortcuts)
   const { shortcuts } = useKeyboardShortcutConfig();
   useGlobalShortcuts(shortcuts, {
     setActiveTab,
@@ -462,6 +459,9 @@ function AppContent(): JSX.Element {
 
       {/* Global Search Modal */}
       <GlobalSearch isOpen={showGlobalSearch} onClose={() => setShowGlobalSearch(false)} />
+
+      {/* Shortcut Help Overlay */}
+      <ShortcutHelpOverlay />
     </div>
   );
 }

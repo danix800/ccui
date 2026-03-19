@@ -13,7 +13,7 @@ import type {
   ShortcutModifiers,
 } from '@/hooks/useKeyboardShortcutConfig';
 
-const GROUP_IDS = ['fab', 'tabs', 'sidebar', 'settings'] as const;
+const GROUP_IDS = ['fab', 'tabs', 'sidebar', 'settings', 'help'] as const;
 
 function RecordingOverlay({
   onRecord,
