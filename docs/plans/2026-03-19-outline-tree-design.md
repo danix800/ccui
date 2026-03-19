@@ -369,3 +369,48 @@ Outline/tree API 只返回树结构和摘要，点击废弃分支时才加载该
 - 现有线性 outline API
 - `useChatScroll`
 - `filterActiveBranch()`（默认活跃链场景继续使用）
+
+---
+
+## 实现进度与发现（2026-03-20 更新）
+
+### 已完成
+
+1. **后端森林构建** — `outline-tree-builder.ts`: segment 切分、树构建、fork 分类、活跃链标记
+2. **API 路由** — `GET /outline/tree`，返回完整森林 + 统计
+3. **前端树状组件** — `OutlineTreeNode`, `SegmentHeader`, `BranchContainer`, `CompactDivider`
+4. **统计栏** — 段落/分叉点/分支/消息，固定不随滚动，i18n（en/zh-CN）
+5. **分支切换** — 点击废弃分支 → 消息面板切换 + BranchBanner + 输入禁用
+6. **Segment 时间戳** — SegmentHeader 显示 MM-DD HH:mm
+
+### 修复的 Bug
+
+1. **Segment 2 空内容** — compact 后的消息 parentUuid 指向已移除的 compact_boundary，不被视为 root。修复：parent 不在当前 segment 时视为 root
+2. **Fork 过度计数** — branch 节点继承 forkType 导致重复计入。修复：排除 type=branch
+3. **CompactDivider 不渲染子节点** — compact_summary 作为 root 时，其子节点（整个 segment 的消息链）丢失。修复：CompactDivider 后继续渲染 children
+
+### 关键发现：跨 Segment 的逻辑链路
+
+每个 `compact_boundary` 的 `logicalParentUuid` 指向上一个 segment 中的某条消息，提供跨 segment 的逻辑连接。因此：
+
+- **活跃链可以跨 segment 一路上溯到会话最开头**
+- 即使经过多次 compact，链路不会断——每次 compact_boundary 都记录了 logicalParentUuid
+- **消息面板可以跨 segment 展示完整对话**：把所有 segment 的活跃链拼接，在 compact 断点处插入 `--- compact ---` 分隔线
+
+```
+Segment 1 活跃链:
+  msg_001 → msg_002 → ... → msg_527 (uuid=90cdd48d)
+                                ↓ logicalParentUuid
+Segment 2:
+  compact_boundary (logicalParentUuid=90cdd48d)
+  msg_530 → msg_531 → ... → msg_613 (当前叶子)
+```
+
+这意味着"查看旧 segment 的消息"是可行的——不需要 raw message viewer，直接在消息面板中展示拼接后的完整链路即可。
+
+### 待改进
+
+- parallel_tools 分叉占大量空间但信息量低（后续可折叠为摘要行）
+- multi_turn 分叉（progress 条目引发）也是实现细节，不是用户操作
+- 消息面板跨 segment 展示完整活跃链（利用 logicalParentUuid 拼接）
+- Raw Message Viewer（独立设计文档：`2026-03-19-raw-message-viewer-design.md`）
