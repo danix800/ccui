@@ -1068,7 +1068,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       </style>
       <div className="h-full flex flex-col relative">
         {/* Messages + Outline Row */}
-        <div className="flex-1 flex min-h-0 relative">
+        <div className="flex-1 flex min-h-0 relative border-b border-gray-200 dark:border-gray-700">
           {/* Messages Area - Scrollable Middle Section */}
           <div
             ref={scrollContainerRef}
