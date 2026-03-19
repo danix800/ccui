@@ -38,7 +38,7 @@ import {
   addProjectManually,
   extractProjectDirectory,
 } from '@server/projects';
-import { getSessionOutline } from '@server/projects/claude-sessions';
+import { getSessionOutline, getSessionOutlineTree } from '@server/projects/claude-sessions';
 import appSessionRepository from '@server/repositories/app-session';
 import agentRoutes from '@server/routes/agent';
 import authRoutes from '@server/routes/auth';
@@ -822,6 +822,38 @@ export function mountRoutes(app: Application, _PORT: number): void {
         res.json(outline);
       } catch (error: unknown) {
         console.error('Error fetching session outline:', error);
+        res.status(500).json({ error: getErrorMessage(error) });
+      }
+    }
+  );
+
+  // Get session outline tree (forest view)
+  app.get(
+    '/api/projects/:projectName/sessions/:sessionId/outline/tree',
+    authenticateToken,
+    async (req: ProjectRequest, res: Response) => {
+      try {
+        const { projectName, sessionId } = req.params;
+        const detail = ((req.query as Record<string, string>).detail as string) || 'full';
+
+        // Resolve app-session IDs to provider session IDs
+        let resolvedSessionId = sessionId!;
+        if (resolvedSessionId.startsWith('app-')) {
+          const providerSessionId =
+            await appSessionService.resolveProviderSessionIdByAppSession(resolvedSessionId);
+          if (providerSessionId) {
+            resolvedSessionId = providerSessionId;
+          }
+        }
+
+        const forest = await getSessionOutlineTree(
+          projectName!,
+          resolvedSessionId,
+          detail as OutlineDetail
+        );
+        res.json(forest);
+      } catch (error: unknown) {
+        console.error('Error fetching session outline tree:', error);
         res.status(500).json({ error: getErrorMessage(error) });
       }
     }
