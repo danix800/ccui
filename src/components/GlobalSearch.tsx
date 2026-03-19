@@ -11,6 +11,7 @@ interface GlobalSearchProps {
 
 export interface SearchResult {
   session_id: string;
+  app_session_id: string | null;
   message_id: string;
   project_path: string;
   role: string;
@@ -169,17 +170,14 @@ const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose }) => {
   };
 
   const handleResultClick = (result: SearchResult): void => {
-    // Navigate to the session
-    const projectPath = result.project_path;
-    const sessionId = result.session_id;
-
     // Close the search modal
     onClose?.();
 
-    // Navigate to the project/session
-    navigate(
-      `/?project=${encodeURIComponent(projectPath)}&session=${encodeURIComponent(sessionId)}`
-    );
+    // app_session_id is resolved server-side by the search API.
+    // Fall back to raw provider session_id only as a last resort.
+    const sessionId = result.app_session_id || result.session_id;
+
+    navigate(`/session/${sessionId}`);
   };
 
   if (!isOpen) return null;

@@ -1,6 +1,8 @@
 import express from 'express';
 
 import { messageIndexDb } from '@server/database/db';
+import { extractProjectDirectory } from '@server/projects/discovery';
+import appSessionService from '@server/services/app-session-service';
 import indexer from '@server/services/indexer';
 
 import type { Request, Response } from 'express';
@@ -57,10 +59,56 @@ router.get(
       // Perform search
       const results = messageIndexDb.search(q, searchOptions);
 
+      // Batch resolve provider session IDs → app_session_ids
+      const providerSessionIds = [...new Set(results.results.map((r) => r.session_id))];
+      const appSessionMap = messageIndexDb.resolveAppSessionIds(providerSessionIds);
+
+      // For provider sessions that have no app_session mapping yet,
+      // create one via ensureAppSessionForProviderSession so the frontend
+      // always receives a valid app_session_id.
+      const unresolvedIds = providerSessionIds.filter((id) => !appSessionMap[id]);
+      if (unresolvedIds.length > 0) {
+        // Collect unique (providerSessionId, projectName) pairs
+        const sessionProjectMap = new Map<string, string>();
+        for (const r of results.results) {
+          if (!appSessionMap[r.session_id]) {
+            sessionProjectMap.set(r.session_id, r.project_path);
+          }
+        }
+
+        await Promise.all(
+          [...sessionProjectMap.entries()].map(async ([provSessionId, projectName]) => {
+            try {
+              let projectPath: string;
+              try {
+                projectPath = await extractProjectDirectory(projectName);
+              } catch {
+                projectPath = '/' + projectName.replace(/-/g, '/');
+              }
+              const appSession = await appSessionService.ensureAppSessionForProviderSession({
+                providerSessionId: provSessionId,
+                projectPath,
+                provider: 'claude',
+              });
+              appSessionMap[provSessionId] = appSession.app_session_id;
+            } catch {
+              // Leave unmapped — frontend will fall back to provider ID
+            }
+          })
+        );
+      }
+
+      // Enrich results with app_session_id
+      const enrichedResults = results.results.map((r) => ({
+        ...r,
+        app_session_id: appSessionMap[r.session_id] || null,
+      }));
+
       // Format response
       res.json({
         query: q,
         ...results,
+        results: enrichedResults,
         filters: {
           project: project || null,
           session: session || null,

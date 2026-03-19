@@ -394,6 +394,22 @@ const messageIndexDb = {
     }
   },
 
+  // Batch resolve provider session IDs to app_session_ids
+  resolveAppSessionIds: (providerSessionIds: string[]): Record<string, string> => {
+    if (providerSessionIds.length === 0) return {};
+    const placeholders = providerSessionIds.map(() => '?').join(',');
+    const rows = db
+      .prepare(
+        `SELECT provider_session_id, app_session_id FROM app_sessions WHERE provider_session_id IN (${placeholders})`
+      )
+      .all(...providerSessionIds) as { provider_session_id: string; app_session_id: string }[];
+    const map: Record<string, string> = {};
+    for (const row of rows) {
+      map[row.provider_session_id] = row.app_session_id;
+    }
+    return map;
+  },
+
   // Get messages for a session from the index (used for app sessions)
   getMessagesBySession: (
     sessionId: string,

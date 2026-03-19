@@ -120,8 +120,6 @@ export function useURLManagement({
         }
 
         // If session not found, it might be a newly created session
-        // Just navigate to it and it will be found when the sidebar refreshes
-        // Don't redirect to home, let the session load naturally
 
         // Try to handle newly created sessions that aren't in the projects list yet
         const pendingSessionId =
