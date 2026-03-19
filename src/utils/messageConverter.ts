@@ -750,3 +750,23 @@ export function filterActiveBranch<
   // Keep: active chain entries, metadata (no id), and all sidechain entries
   return messages.filter((msg) => !msg.id || isSC(msg) || activeUuids.has(msg.id));
 }
+
+/**
+ * Build a linear message view from a specific branch path.
+ * Used when viewing non-active branches in the outline tree.
+ */
+export function buildLinearView<T extends { id?: string; parentUuid?: string }>(
+  messages: T[],
+  branchPath: string[]
+): T[] {
+  if (!branchPath.length) return messages;
+
+  const pathSet = new Set(branchPath);
+  return messages.filter((msg) => {
+    // Messages on the branch path
+    if (msg.id && pathSet.has(msg.id)) return true;
+    // Metadata messages (no id) whose parent is on the path
+    if (!msg.id && msg.parentUuid && pathSet.has(msg.parentUuid)) return true;
+    return false;
+  });
+}
