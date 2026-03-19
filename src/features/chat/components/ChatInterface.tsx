@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 
 import ClaudeStatus from '@/components/ClaudeStatus';
 import MemoryDebugWindow from '@/components/debug/MemoryDebugWindow';
+import FloatingCanvas from '@/components/FloatingCanvas';
 import FloatingNotebook from '@/components/FloatingNotebook';
 import RewindMessageSelector from '@/components/RewindMessageSelector';
 import ChatInput from '@/features/chat/components/ChatInput';
@@ -43,6 +44,7 @@ import {
 } from '@/features/chat/hooks/useSessionLoader';
 import { useSessionMessages } from '@/features/chat/hooks/useSessionMessages';
 import { useSessionOutline } from '@/features/chat/hooks/useSessionOutline';
+import { useCanvasState } from '@/hooks/useCanvasState';
 import { useCommandHandling } from '@/hooks/useCommandHandling';
 import { useFileMentions } from '@/hooks/useFileMentions';
 import { useFileManagement } from '@/hooks/useFileOperations';
@@ -347,6 +349,62 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   useEffect(() => {
     localStorage.setItem('showNotebook', String(showNotebook));
   }, [showNotebook]);
+
+  // Canvas state
+  const {
+    showCanvas,
+    canvasOptions,
+    exportPng,
+    exportJson,
+    setExportPng,
+    setExportJson,
+    openCanvas,
+    closeCanvas,
+  } = useCanvasState();
+
+  // Ref to hold ChatInput's handleImageFiles for canvas attach
+  const imageFilesHandlerRef = useRef<((files: File[]) => void) | null>(null);
+  const handleImageFilesHandlerReady = useCallback((handler: (files: File[]) => void) => {
+    imageFilesHandlerRef.current = handler;
+  }, []);
+
+  // Canvas attach handler
+  const handleCanvasAttach = useCallback(
+    (pngFile: File | null, jsonText: string | null) => {
+      if (pngFile && imageFilesHandlerRef.current) {
+        imageFilesHandlerRef.current([pngFile]);
+      }
+      if (jsonText) {
+        setInput((prev: string) => {
+          const separator = prev.trim() ? '\n\n' : '';
+          return prev + separator + '```json\n' + jsonText + '\n```';
+        });
+      }
+      closeCanvas();
+    },
+    [closeCanvas, setInput]
+  );
+
+  // Edit image handler - reads attached image and opens canvas for annotation
+  const handleEditImage = useCallback(
+    (fileId: string, file: File) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          openCanvas({
+            imageDataUrl: reader.result as string,
+            imageWidth: img.width,
+            imageHeight: img.height,
+            editingImageFileId: fileId,
+          });
+        };
+        img.src = reader.result as string;
+      };
+      reader.readAsDataURL(file);
+    },
+    [openCanvas]
+  );
 
   // Sync terminal state from MainContent (covers close button, keyboard shortcuts, etc.)
   useEffect(() => {
@@ -1384,6 +1442,32 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               </svg>
             </button>
 
+            {/* Canvas */}
+            <button
+              onClick={() => (showCanvas ? closeCanvas() : openCanvas())}
+              className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
+                showCanvas
+                  ? 'bg-blue-500 border-blue-500 text-white'
+                  : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+              }`}
+              title="Toggle canvas"
+            >
+              <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
+                {t('fab.canvas', 'Canvas')}
+              </span>
+              <svg
+                className="w-4 h-4 flex-shrink-0"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
+              </svg>
+            </button>
+
             {/* Memory Debug (dev only) */}
             {debugAvailable && (
               <button
@@ -1425,6 +1509,20 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         {/* Floating Notebook */}
         {showNotebook && (
           <FloatingNotebook visible={showNotebook} onClose={() => setShowNotebook(false)} />
+        )}
+
+        {/* Floating Canvas */}
+        {showCanvas && (
+          <FloatingCanvas
+            visible={showCanvas}
+            options={canvasOptions}
+            exportPng={exportPng}
+            exportJson={exportJson}
+            onExportPngChange={setExportPng}
+            onExportJsonChange={setExportJson}
+            onClose={closeCanvas}
+            onAttach={handleCanvasAttach}
+          />
         )}
 
         {/* Input Area - Fixed Bottom */}
@@ -1603,6 +1701,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             executeCommand={executeCommand as (command: GrouperCommand) => void}
             pendingResumeSessionAt={pendingResumeSessionAt}
             clearPendingResumeSessionAt={() => setPendingResumeSessionAt(null)}
+            onOpenCanvas={() => openCanvas()}
+            onEditImage={handleEditImage}
+            onImageFilesHandlerReady={handleImageFilesHandlerReady}
           />
         </div>
       </div>

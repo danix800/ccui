@@ -104,6 +104,11 @@ interface ChatInputProps {
   pendingResumeSessionAt?: string | null;
   /** Clear the pending resumeSessionAt after it's been used */
   clearPendingResumeSessionAt?: () => void;
+  /** Canvas integration */
+  onOpenCanvas?: () => void;
+  onEditImage?: (fileId: string, file: File) => void;
+  /** Called with handleImageFiles so parent can add images programmatically */
+  onImageFilesHandlerReady?: (handler: (files: File[]) => void) => void;
 }
 
 function ChatInput({
@@ -146,6 +151,9 @@ function ChatInput({
   executeCommand,
   pendingResumeSessionAt,
   clearPendingResumeSessionAt,
+  onOpenCanvas,
+  onEditImage,
+  onImageFilesHandlerReady,
 }: ChatInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [isInputFocused, setIsInputFocused] = useState<boolean>(false);
@@ -164,7 +172,25 @@ function ChatInput({
     getRootProps,
     getInputProps,
     open,
+    handleImageFiles,
   } = useImageAttachments();
+
+  // Expose handleImageFiles to parent for canvas integration
+  useEffect(() => {
+    onImageFilesHandlerReady?.(handleImageFiles);
+  }, [handleImageFiles, onImageFilesHandlerReady]);
+
+  // Handle edit image from AttachedImagesBar → find file → pass to parent
+  const handleEditImageInternal = useCallback(
+    (fileId: string) => {
+      if (!onEditImage) return;
+      const image = attachedImages.find((img) => img.id === fileId);
+      if (image?.file) {
+        onEditImage(fileId, image.file);
+      }
+    },
+    [attachedImages, onEditImage]
+  );
 
   // Load frequent commands from localStorage
   useEffect(() => {
@@ -473,6 +499,7 @@ function ChatInput({
         uploadingImages={uploadingImages}
         imageErrors={imageErrors}
         onRemoveImage={handleRemoveImage}
+        onEditImage={handleEditImageInternal}
       />
       <FileDropdown
         files={filteredFiles}
@@ -534,6 +561,7 @@ function ChatInput({
         >
           <InputControls
             onImageUpload={open}
+            onOpenCanvas={onOpenCanvas}
             onTranscript={handleTranscript}
             onSubmit={handleSubmit}
             isLoading={isLoading}
