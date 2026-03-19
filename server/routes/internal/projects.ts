@@ -8,7 +8,7 @@ import {
   deleteProject,
   addProjectManually,
 } from '@server/projects';
-import { getSessionOutline } from '@server/projects/claude-sessions';
+import { getSessionOutline, getSessionOutlineTree } from '@server/projects/claude-sessions';
 import appSessionService from '@server/services/app-session-service';
 
 import type { OutlineDetail } from '@shared/models/api/messages';
@@ -101,6 +101,24 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
         res.json(outline);
       } catch (error) {
         console.error('Error fetching session outline:', error);
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
+  // Get session outline tree (forest view — Phase 2)
+  router.get(
+    '/projects/:projectName/sessions/:sessionId/outline/tree',
+    localhostOnly,
+    async (req: Request, res: Response) => {
+      try {
+        const { projectName, sessionId: rawSessionId } = req.params;
+        const detail = (req.query.detail as string) || 'full';
+        const sessionId = await resolveToProviderSessionId(rawSessionId);
+        const forest = await getSessionOutlineTree(projectName, sessionId, detail as OutlineDetail);
+        res.json(forest);
+      } catch (error) {
+        console.error('Error fetching session outline tree:', error);
         res.status(500).json({ error: (error as Error).message });
       }
     }
