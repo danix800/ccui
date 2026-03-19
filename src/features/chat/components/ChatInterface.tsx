@@ -506,6 +506,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     detail: outlineDetail,
     setDetail: setOutlineDetail,
     isLoading: isOutlineLoading,
+    treeData: outlineTreeData,
+    collapseState: outlineCollapseState,
+    toggleNode: outlineToggleNode,
+    viewingBranch: outlineViewingBranch,
+    switchBranch: outlineSwitchBranch,
+    returnToActiveBranch: outlineReturnToActiveBranch,
+    isTreeLoading: isOutlineTreeLoading,
   } = useSessionOutline({
     projectName: selectedProject?.name ?? '',
     sessionId: currentSessionId,
@@ -1341,6 +1348,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             sessionId={currentSessionId}
             activeMessageIds={visibleMessageIds}
             width={outlineWidth}
+            treeData={outlineTreeData}
+            collapseState={outlineCollapseState}
+            onToggleNode={outlineToggleNode}
+            onSwitchBranch={outlineSwitchBranch}
+            viewingBranch={outlineViewingBranch}
+            isTreeLoading={isOutlineTreeLoading}
           />
 
           {/* Loading overlay shown while navigating to an outline entry */}
