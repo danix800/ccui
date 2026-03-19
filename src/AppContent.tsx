@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 
 import CollapsedSidebar from '@/components/CollapsedSidebar';
@@ -159,6 +159,16 @@ function AppContent(): JSX.Element {
     setIsSplitEnabled,
     activeTab,
   });
+
+  // Toggle sidebar via custom event (fired by keyboard shortcut)
+  useEffect(() => {
+    const handler = () => {
+      const current = localStorage.getItem('sidebarVisible');
+      setSidebarVisible(current === null ? false : current !== 'true');
+    };
+    window.addEventListener('toggle-sidebar', handler);
+    return () => window.removeEventListener('toggle-sidebar', handler);
+  }, [setSidebarVisible]);
 
   // SessionListItem handlers
   const { handleProjectSelect, handleSessionSelect, handleNewSession, handleSessionDeleteWrapper } =

@@ -40,11 +40,13 @@ const ACTION_HANDLERS: Record<ShortcutAction, (callbacks: GlobalShortcutCallback
     }
   },
   // Sidebar - use custom event since state lives inside Sidebar component
-  'toggle-search': (cb) => cb.setShowGlobalSearch((prev: boolean) => !prev),
   'new-project': () => {
     window.dispatchEvent(new Event('show-new-project'));
   },
   'quick-search': (cb) => cb.setShowGlobalSearch((prev: boolean) => !prev),
+  'toggle-sidebar': () => {
+    window.dispatchEvent(new Event('toggle-sidebar'));
+  },
   // Settings
   'open-settings': (cb) => cb.setShowSettings(!cb.showSettings),
   // Help

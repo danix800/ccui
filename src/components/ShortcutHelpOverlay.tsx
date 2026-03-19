@@ -45,10 +45,10 @@ const ShortcutHelpOverlay: React.FC = () => {
       onClick={() => setVisible(false)}
     >
       <div
-        className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl p-6 max-w-lg w-full mx-4 max-h-[80vh] overflow-y-auto"
+        className="bg-white/85 dark:bg-gray-900/85 backdrop-blur-md border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl p-5 max-w-lg w-full mx-4 max-h-[80vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between mb-3">
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
             {t('shortcuts.helpOverlay.title')}
           </h2>
@@ -67,17 +67,17 @@ const ShortcutHelpOverlay: React.FC = () => {
           </button>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-3">
           {groups.map((group) => (
             <div key={group.id}>
-              <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">
+              <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
                 {group.label}
               </h3>
-              <div className="space-y-1">
+              <div className="space-y-0">
                 {group.entries.map((entry) => (
                   <div
                     key={entry.action}
-                    className="flex items-center justify-between py-1.5 px-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800"
+                    className="flex items-center justify-between py-1 px-2 rounded hover:bg-gray-50/70 dark:hover:bg-gray-800/70"
                   >
                     <span className="text-sm text-gray-700 dark:text-gray-300">
                       {t(`shortcuts.actions.${entry.action}`)}
@@ -92,7 +92,7 @@ const ShortcutHelpOverlay: React.FC = () => {
           ))}
         </div>
 
-        <p className="text-xs text-gray-400 dark:text-gray-500 mt-4 text-center">
+        <p className="text-xs text-gray-400 dark:text-gray-500 mt-3 text-center">
           {t('shortcuts.helpOverlay.footer')}
         </p>
       </div>

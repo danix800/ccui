@@ -14,9 +14,9 @@ export type ShortcutAction =
   | 'tab-archives'
   | 'toggle-split-view'
   // Top-left sidebar
-  | 'toggle-search'
   | 'new-project'
   | 'quick-search'
+  | 'toggle-sidebar'
   // Bottom-left
   | 'open-settings'
   // Help
@@ -115,12 +115,6 @@ export const DEFAULT_SHORTCUTS: ShortcutEntry[] = [
   },
   // Sidebar
   {
-    action: 'toggle-search',
-    label: 'Global Search',
-    group: 'sidebar',
-    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'r' },
-  },
-  {
     action: 'new-project',
     label: 'New Project',
     group: 'sidebar',
@@ -131,6 +125,12 @@ export const DEFAULT_SHORTCUTS: ShortcutEntry[] = [
     label: 'Quick Search',
     group: 'sidebar',
     config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'k' },
+  },
+  {
+    action: 'toggle-sidebar',
+    label: 'Toggle Sidebar',
+    group: 'sidebar',
+    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'l' },
   },
   // Settings
   {

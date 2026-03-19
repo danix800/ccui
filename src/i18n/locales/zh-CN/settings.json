@@ -454,9 +454,9 @@
       "tab-git": "源代码管理",
       "tab-archives": "归档标签页",
       "toggle-split-view": "分屏视图",
-      "toggle-search": "全局搜索",
       "new-project": "新建项目",
       "quick-search": "快速搜索",
+      "toggle-sidebar": "折叠/展开侧栏",
       "open-settings": "设置",
       "show-shortcut-help": "快捷键帮助"
     },

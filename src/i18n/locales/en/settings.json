@@ -454,9 +454,9 @@
       "tab-git": "Source Control",
       "tab-archives": "Archives Tab",
       "toggle-split-view": "Split View",
-      "toggle-search": "Global Search",
       "new-project": "New Project",
       "quick-search": "Quick Search",
+      "toggle-sidebar": "Toggle Sidebar",
       "open-settings": "Settings",
       "show-shortcut-help": "Shortcut Help"
     },
