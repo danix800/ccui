@@ -116,7 +116,10 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
     <div
       data-testid="project-item"
       key={project.name}
-      className={cn('md:space-y-1', isDeleting && 'opacity-50 pointer-events-none')}
+      className={cn(
+        'md:space-y-1  border-b border-gray-200 dark:border-gray-700',
+        isDeleting && 'opacity-50 pointer-events-none'
+      )}
     >
       {/* ProjectViewModel Header */}
       <div className="group md:group">

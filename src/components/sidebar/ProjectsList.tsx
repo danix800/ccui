@@ -117,10 +117,7 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
   }, [getAllSessions, providerFilter]);
 
   return (
-    <ScrollArea
-      data-testid="projects-list"
-      className="flex-1 md:px-1 md:py-1 overflow-y-auto overscroll-contain"
-    >
+    <ScrollArea data-testid="projects-list" className="flex-1 overflow-y-auto overscroll-contain">
       <div className="md:space-y-1 pb-safe-area-inset-bottom">
         {isLoading ? (
           <LoadingState loadingProgress={loadingProgress} />
