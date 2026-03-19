@@ -127,9 +127,28 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
     );
   }
 
-  // Compact boundary divider
+  // Compact boundary divider — render children after divider
   if (node.type === 'compact_boundary' || node.type === 'compact_summary') {
-    return <CompactDivider node={node} />;
+    return (
+      <div>
+        <CompactDivider node={node} />
+        {node.children.map((child) => (
+          <OutlineTreeNodeInner
+            key={child.id}
+            node={child}
+            collapseState={collapseState}
+            onToggle={onToggle}
+            onNavigate={onNavigate}
+            onSwitchBranch={onSwitchBranch}
+            activeMessageIds={activeMessageIds}
+            detail={detail}
+            ancestorPath={ancestorPath}
+            segmentIndex={segmentIndex}
+            isInActiveBranch={isInActiveBranch}
+          />
+        ))}
+      </div>
+    );
   }
 
   // Regular message node (user/assistant/system)
