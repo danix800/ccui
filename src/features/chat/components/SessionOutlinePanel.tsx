@@ -1,7 +1,16 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { OutlineDetail, OutlineEntryDto } from '@shared/models/api/messages';
+import { OutlineTreeNode } from '@/features/chat/components/OutlineTree';
+
+import type { ViewingBranch } from '@/features/chat/hooks/useSessionOutline';
+import type {
+  OutlineDetail,
+  OutlineEntryDto,
+  OutlineForestResponse,
+} from '@shared/models/api/messages';
+
+type OutlineViewMode = 'linear' | 'tree';
 
 interface SessionOutlinePanelProps {
   visible: boolean;
@@ -15,6 +24,13 @@ interface SessionOutlinePanelProps {
   sessionId?: string | null;
   activeMessageIds?: Set<string>;
   width?: number;
+  // Tree mode props
+  treeData?: OutlineForestResponse | null;
+  collapseState?: Map<string, boolean>;
+  onToggleNode?: (nodeId: string) => void;
+  onSwitchBranch?: (path: string[], segmentIndex: number, label?: string) => void;
+  viewingBranch?: ViewingBranch | null;
+  isTreeLoading?: boolean;
 }
 
 const DETAIL_VALUES: OutlineDetail[] = ['user_only', 'with_reply', 'with_all_text', 'full'];
@@ -31,8 +47,14 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   sessionId,
   activeMessageIds,
   width,
+  treeData,
+  collapseState,
+  onToggleNode,
+  onSwitchBranch,
+  isTreeLoading,
 }) => {
   const { t } = useTranslation('chat');
+  const [viewMode, setViewMode] = useState<OutlineViewMode>('tree');
   const detailLabels: Record<OutlineDetail, string> = useMemo(
     () => ({
       user_only: t('outline.detail.userMessages'),
@@ -129,9 +151,34 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
     >
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-gray-700">
-        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-          {t('outline.title')}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+            {t('outline.title')}
+          </span>
+          {/* View mode toggle */}
+          <div className="flex rounded border border-gray-300 dark:border-gray-600 overflow-hidden">
+            <button
+              onClick={() => setViewMode('linear')}
+              className={`text-[10px] px-1.5 py-0.5 ${
+                viewMode === 'linear'
+                  ? 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200'
+                  : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+              }`}
+            >
+              List
+            </button>
+            <button
+              onClick={() => setViewMode('tree')}
+              className={`text-[10px] px-1.5 py-0.5 ${
+                viewMode === 'tree'
+                  ? 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200'
+                  : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+              }`}
+            >
+              Tree
+            </button>
+          </div>
+        </div>
         {totalCount != null && totalCount > 0 && (
           <span className="text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">
             {displayedLoaded ?? '?'}/{totalCount}
@@ -150,56 +197,89 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
         </select>
       </div>
 
-      {/* Entry list */}
+      {/* Content area */}
       <div ref={listRef} className="flex-1 overflow-y-auto">
-        {isLoading ? (
-          <div className="p-4 text-center text-sm text-gray-400">Loading...</div>
-        ) : entries.length === 0 ? (
-          <div className="p-4 text-center text-sm text-gray-400">No entries</div>
+        {viewMode === 'tree' ? (
+          // Tree view
+          isTreeLoading ? (
+            <div className="p-4 text-center text-sm text-gray-400">Loading tree...</div>
+          ) : !treeData || treeData.segments.length === 0 ? (
+            <div className="p-4 text-center text-sm text-gray-400">No tree data</div>
+          ) : (
+            <div>
+              {/* Stats bar */}
+              <div className="px-3 py-1 text-[10px] text-gray-400 dark:text-gray-500 border-b border-gray-100 dark:border-gray-800 flex gap-3">
+                <span>{treeData.totalMessages} msgs</span>
+                <span>{treeData.totalForks} forks</span>
+                <span>{treeData.totalBranches} branches</span>
+              </div>
+              {treeData.segments.map((segment) => (
+                <OutlineTreeNode
+                  key={segment.id}
+                  node={segment}
+                  collapseState={collapseState ?? new Map()}
+                  onToggle={onToggleNode ?? (() => {})}
+                  onNavigate={onNavigate}
+                  onSwitchBranch={onSwitchBranch ?? (() => {})}
+                  activeMessageIds={activeMessageIds}
+                  detail={detail}
+                />
+              ))}
+            </div>
+          )
         ) : (
-          entries.map((entry) => {
-            const isActive = activeEntryIds.has(entry.id);
-            return (
-              <button
-                key={`${entry.id}-${entry.globalIndex}`}
-                data-entry-id={entry.id}
-                onClick={() => onNavigate(entry.id)}
-                className={`w-full text-left px-3 py-2 border-b transition-colors ${
-                  isActive
-                    ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-100 dark:border-blue-900/50'
-                    : 'hover:bg-gray-100 dark:hover:bg-gray-800 border-gray-100 dark:border-gray-800'
-                }`}
-              >
-                <div className="flex items-center gap-1.5 mb-0.5">
-                  <span
-                    className={`text-xs font-medium ${
-                      entry.role === 'user'
-                        ? 'text-blue-600 dark:text-blue-400'
-                        : 'text-green-600 dark:text-green-400'
+          // Linear view (existing)
+          <>
+            {isLoading ? (
+              <div className="p-4 text-center text-sm text-gray-400">Loading...</div>
+            ) : entries.length === 0 ? (
+              <div className="p-4 text-center text-sm text-gray-400">No entries</div>
+            ) : (
+              entries.map((entry) => {
+                const isActive = activeEntryIds.has(entry.id);
+                return (
+                  <button
+                    key={`${entry.id}-${entry.globalIndex}`}
+                    data-entry-id={entry.id}
+                    onClick={() => onNavigate(entry.id)}
+                    className={`w-full text-left px-3 py-2 border-b transition-colors ${
+                      isActive
+                        ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-100 dark:border-blue-900/50'
+                        : 'hover:bg-gray-100 dark:hover:bg-gray-800 border-gray-100 dark:border-gray-800'
                     }`}
                   >
-                    {entry.role === 'user' ? 'U' : 'A'}
-                  </span>
-                  {entry.messageType === 'tool_use' && (
-                    <span className="text-[10px] px-1 py-0 rounded bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300">
-                      {entry.toolName || 'tool'}
-                    </span>
-                  )}
-                  {entry.messageType === 'thinking' && (
-                    <span className="text-[10px] px-1 py-0 rounded bg-yellow-100 dark:bg-yellow-900 text-yellow-700 dark:text-yellow-300">
-                      thinking
-                    </span>
-                  )}
-                  <span className="text-[10px] text-gray-400 ml-auto">
-                    {formatTime(entry.timestamp)}
-                  </span>
-                </div>
-                <div className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2">
-                  {entry.content}
-                </div>
-              </button>
-            );
-          })
+                    <div className="flex items-center gap-1.5 mb-0.5">
+                      <span
+                        className={`text-xs font-medium ${
+                          entry.role === 'user'
+                            ? 'text-blue-600 dark:text-blue-400'
+                            : 'text-green-600 dark:text-green-400'
+                        }`}
+                      >
+                        {entry.role === 'user' ? 'U' : 'A'}
+                      </span>
+                      {entry.messageType === 'tool_use' && (
+                        <span className="text-[10px] px-1 py-0 rounded bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300">
+                          {entry.toolName || 'tool'}
+                        </span>
+                      )}
+                      {entry.messageType === 'thinking' && (
+                        <span className="text-[10px] px-1 py-0 rounded bg-yellow-100 dark:bg-yellow-900 text-yellow-700 dark:text-yellow-300">
+                          thinking
+                        </span>
+                      )}
+                      <span className="text-[10px] text-gray-400 ml-auto">
+                        {formatTime(entry.timestamp)}
+                      </span>
+                    </div>
+                    <div className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2">
+                      {entry.content}
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </>
         )}
       </div>
     </div>
