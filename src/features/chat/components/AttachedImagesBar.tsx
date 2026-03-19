@@ -1,3 +1,4 @@
+import { Pencil } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -13,18 +14,20 @@ interface AttachedImagesBarProps {
   attachedImages: AttachedImage[];
   imageErrors: Map<string, string>;
   onRemoveImage: (fileId: string) => void;
+  onEditImage?: (fileId: string) => void;
   uploadingImages: Map<string, boolean>;
 }
 
 /**
  * AttachedImagesBar component for displaying attached images
- * Shows thumbnails with remove buttons and upload/error states
+ * Shows thumbnails with remove buttons, edit buttons, and upload/error states
  */
 const AttachedImagesBar: React.FC<AttachedImagesBarProps> = ({
   attachedImages,
   uploadingImages,
   imageErrors,
   onRemoveImage,
+  onEditImage,
 }) => {
   const { t } = useTranslation('chat');
 
@@ -40,14 +43,28 @@ const AttachedImagesBar: React.FC<AttachedImagesBarProps> = ({
         </div>
         <div className="flex flex-wrap gap-2">
           {attachedImages.map((item) => (
-            <ImageAttachment
-              key={item.id}
-              file={item.file}
-              fileId={item.id}
-              onRemove={onRemoveImage}
-              uploading={uploadingImages.get(item.id)}
-              error={imageErrors.get(item.id)}
-            />
+            <div key={item.id} className="relative group/edit">
+              <ImageAttachment
+                file={item.file}
+                fileId={item.id}
+                onRemove={onRemoveImage}
+                uploading={uploadingImages.get(item.id)}
+                error={imageErrors.get(item.id)}
+              />
+              {/* Edit button overlay */}
+              {onEditImage && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEditImage(item.id);
+                  }}
+                  className="absolute -bottom-1 -right-1 bg-blue-500 text-white rounded-full p-1 opacity-0 group-hover/edit:opacity-100 transition-opacity z-10"
+                  title={t('input.editImage', 'Edit in Canvas')}
+                >
+                  <Pencil className="w-3 h-3" />
+                </button>
+              )}
+            </div>
           ))}
         </div>
       </div>
