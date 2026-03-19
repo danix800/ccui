@@ -36,7 +36,7 @@ const TabNavigation: React.FC<TabNavigationProps> = ({ activeTab, setActiveTab }
       label: (
         <>
           <Keyboard className="w-4 h-4 inline mr-2" />
-          Shortcuts
+          {t('mainTabs.shortcuts')}
         </>
       ),
     },

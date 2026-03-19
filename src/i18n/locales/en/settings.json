@@ -93,7 +93,8 @@
     "appearance": "Appearance",
     "git": "Git",
     "apiTokens": "API & Tokens",
-    "tasks": "Tasks"
+    "tasks": "Tasks",
+    "shortcuts": "Shortcuts"
   },
   "appearanceSettings": {
     "darkMode": {
@@ -420,6 +421,41 @@
     "help": {
       "title": "About Codex MCP",
       "description": "Codex supports stdio-based MCP servers. You can add servers that extend Codex's capabilities with additional tools and resources."
+    }
+  },
+  "shortcuts": {
+    "title": "Keyboard Shortcuts",
+    "description": "Customize keyboard shortcuts. Default prefix: ⌃⌘⇧ (Ctrl+Cmd+Shift).",
+    "resetToDefaults": "Reset to Defaults",
+    "edit": "Edit",
+    "cancel": "Cancel",
+    "recording": {
+      "title": "Press new shortcut",
+      "description": "Press the key combination you want to use, or Escape to cancel."
+    },
+    "conflicts": {
+      "title": "Shortcut conflicts detected",
+      "description": "The following shortcuts share the same key combination. Only the first match will trigger."
+    },
+    "groups": {
+      "fab": "Floating Actions",
+      "tabs": "Tab Navigation",
+      "sidebar": "Sidebar",
+      "settings": "Settings"
+    },
+    "actions": {
+      "toggle-outline": "Outline",
+      "toggle-terminal": "Terminal",
+      "toggle-debug": "Debug",
+      "toggle-notebook": "Notebook",
+      "tab-chat": "Chat Tab",
+      "tab-files": "Files Tab",
+      "tab-git": "Source Control",
+      "tab-archives": "Archives Tab",
+      "toggle-split-view": "Split View",
+      "toggle-search": "Global Search",
+      "new-project": "New Project",
+      "open-settings": "Settings"
     }
   }
 }

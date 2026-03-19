@@ -93,7 +93,8 @@
     "appearance": "外观",
     "git": "Git",
     "apiTokens": "API 和令牌",
-    "tasks": "任务"
+    "tasks": "任务",
+    "shortcuts": "快捷键"
   },
   "appearanceSettings": {
     "darkMode": {
@@ -420,6 +421,41 @@
     "help": {
       "title": "关于 Codex MCP",
       "description": "Codex 支持基于 stdio 的 MCP 服务器。您可以添加服务器，通过额外的工具和资源来扩展 Codex 的功能。"
+    }
+  },
+  "shortcuts": {
+    "title": "快捷键",
+    "description": "自定义快捷键。默认前缀：⌃⌘⇧（Ctrl+Cmd+Shift）。",
+    "resetToDefaults": "重置为默认值",
+    "edit": "编辑",
+    "cancel": "取消",
+    "recording": {
+      "title": "按下新的快捷键",
+      "description": "按下您想使用的组合键，或按 Escape 取消。"
+    },
+    "conflicts": {
+      "title": "检测到快捷键冲突",
+      "description": "以下快捷键使用了相同的组合键。只有第一个匹配项会被触发。"
+    },
+    "groups": {
+      "fab": "浮动操作",
+      "tabs": "标签页导航",
+      "sidebar": "侧边栏",
+      "settings": "设置"
+    },
+    "actions": {
+      "toggle-outline": "大纲",
+      "toggle-terminal": "终端",
+      "toggle-debug": "调试",
+      "toggle-notebook": "笔记本",
+      "tab-chat": "聊天标签页",
+      "tab-files": "文件标签页",
+      "tab-git": "源代码管理",
+      "tab-archives": "归档标签页",
+      "toggle-split-view": "分屏视图",
+      "toggle-search": "全局搜索",
+      "new-project": "新建项目",
+      "open-settings": "设置"
     }
   }
 }

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import {
-  SHORTCUT_GROUPS,
   shortcutConfigToSymbol,
   useKeyboardShortcutConfig,
 } from '@/hooks/useKeyboardShortcutConfig';
@@ -13,12 +13,16 @@ import type {
   ShortcutModifiers,
 } from '@/hooks/useKeyboardShortcutConfig';
 
+const GROUP_IDS = ['fab', 'tabs', 'sidebar', 'settings'] as const;
+
 function RecordingOverlay({
   onRecord,
   onCancel,
+  t,
 }: {
   onRecord: (config: ShortcutConfig) => void;
   onCancel: () => void;
+  t: (key: string) => string;
 }) {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -59,15 +63,13 @@ function RecordingOverlay({
   return (
     <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/50">
       <div className="bg-background border border-border rounded-lg p-6 shadow-xl text-center max-w-sm">
-        <p className="text-lg font-medium mb-2">Press new shortcut</p>
-        <p className="text-sm text-muted-foreground mb-4">
-          Press the key combination you want to use, or Escape to cancel.
-        </p>
+        <p className="text-lg font-medium mb-2">{t('shortcuts.recording.title')}</p>
+        <p className="text-sm text-muted-foreground mb-4">{t('shortcuts.recording.description')}</p>
         <button
           onClick={onCancel}
           className="px-3 py-1.5 text-sm border border-border rounded-md hover:bg-muted"
         >
-          Cancel
+          {t('shortcuts.cancel')}
         </button>
       </div>
     </div>
@@ -78,14 +80,16 @@ function ShortcutRow({
   entry,
   isConflicting,
   onEdit,
+  t,
 }: {
   entry: ShortcutEntry;
   isConflicting: boolean;
   onEdit: (action: ShortcutAction) => void;
+  t: (key: string) => string;
 }) {
   return (
     <div className="flex items-center justify-between py-2 px-3 rounded-md hover:bg-muted/50">
-      <span className="text-sm">{entry.label}</span>
+      <span className="text-sm">{t(`shortcuts.actions.${entry.action}`)}</span>
       <div className="flex items-center gap-2">
         <kbd
           className={`px-2 py-1 text-xs font-mono rounded border ${
@@ -100,7 +104,7 @@ function ShortcutRow({
           onClick={() => onEdit(entry.action)}
           className="px-2 py-1 text-xs border border-border rounded hover:bg-muted"
         >
-          Edit
+          {t('shortcuts.edit')}
         </button>
       </div>
     </div>
@@ -108,6 +112,7 @@ function ShortcutRow({
 }
 
 const KeyboardShortcutsSettings: React.FC = () => {
+  const { t } = useTranslation('settings');
   const { shortcuts, updateShortcut, resetToDefaults, conflicts } = useKeyboardShortcutConfig();
   const [recordingAction, setRecordingAction] = useState<ShortcutAction | null>(null);
 
@@ -133,9 +138,9 @@ const KeyboardShortcutsSettings: React.FC = () => {
   }, []);
 
   // Group shortcuts
-  const groups = Object.entries(SHORTCUT_GROUPS).map(([groupId, groupLabel]) => ({
+  const groups = GROUP_IDS.map((groupId) => ({
     id: groupId,
-    label: groupLabel,
+    label: t(`shortcuts.groups.${groupId}`),
     entries: shortcuts.filter((s) => s.group === groupId),
   }));
 
@@ -143,27 +148,24 @@ const KeyboardShortcutsSettings: React.FC = () => {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-medium">Keyboard Shortcuts</h3>
-          <p className="text-sm text-muted-foreground mt-1">
-            Customize keyboard shortcuts. Default prefix: ⌃⌘⇧ (Ctrl+Cmd+Shift).
-          </p>
+          <h3 className="text-lg font-medium">{t('shortcuts.title')}</h3>
+          <p className="text-sm text-muted-foreground mt-1">{t('shortcuts.description')}</p>
         </div>
         <button
           onClick={resetToDefaults}
           className="px-3 py-1.5 text-sm border border-border rounded-md hover:bg-muted"
         >
-          Reset to Defaults
+          {t('shortcuts.resetToDefaults')}
         </button>
       </div>
 
       {conflicts.size > 0 && (
         <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md p-3">
           <p className="text-sm text-red-600 dark:text-red-400 font-medium">
-            Shortcut conflicts detected
+            {t('shortcuts.conflicts.title')}
           </p>
           <p className="text-xs text-red-500 dark:text-red-400 mt-1">
-            The following shortcuts share the same key combination. Only the first match will
-            trigger.
+            {t('shortcuts.conflicts.description')}
           </p>
         </div>
       )}
@@ -180,13 +182,16 @@ const KeyboardShortcutsSettings: React.FC = () => {
                 entry={entry}
                 isConflicting={conflictingActions.has(entry.action)}
                 onEdit={setRecordingAction}
+                t={t}
               />
             ))}
           </div>
         </div>
       ))}
 
-      {recordingAction && <RecordingOverlay onRecord={handleRecord} onCancel={handleCancel} />}
+      {recordingAction && (
+        <RecordingOverlay onRecord={handleRecord} onCancel={handleCancel} t={t} />
+      )}
     </div>
   );
 };
