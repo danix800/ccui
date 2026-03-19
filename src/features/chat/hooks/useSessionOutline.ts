@@ -4,6 +4,8 @@
  * Fetches outline entries from the /outline endpoint, then remaps entry IDs
  * to match the frontend convertedMessages so that scrollToMessage navigation
  * works correctly with the DOM element IDs.
+ *
+ * Also supports tree mode (forest view) via the /outline/tree endpoint.
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -12,7 +14,18 @@ import { api } from '@/utils/api';
 import { OutlineResponseDtoSchema } from '@shared/models/api/messages';
 
 import type { ConvertedMessage } from '@/utils/messageConverter';
-import type { OutlineDetail, OutlineEntryDto } from '@shared/models/api/messages';
+import type {
+  OutlineDetail,
+  OutlineEntryDto,
+  OutlineForestResponse,
+} from '@shared/models/api/messages';
+
+export interface ViewingBranch {
+  path: string[];
+  segmentIndex: number;
+  isActive: boolean;
+  label?: string;
+}
 
 interface UseSessionOutlineOptions {
   projectName: string;
@@ -101,11 +114,85 @@ export function useSessionOutline({
     setEntries(remapped);
   }, [convertedMessages]);
 
+  // ======== Tree mode (forest view) ========
+  const [treeData, setTreeData] = useState<OutlineForestResponse | null>(null);
+  const [collapseState, setCollapseState] = useState<Map<string, boolean>>(new Map());
+  const [viewingBranch, setViewingBranch] = useState<ViewingBranch | null>(null);
+  const [isTreeLoading, setIsTreeLoading] = useState(false);
+
+  // Fetch tree data
+  useEffect(() => {
+    if (!enabled || !projectName || !sessionId) {
+      setTreeData(null);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function fetchTree() {
+      setIsTreeLoading(true);
+      try {
+        const res = await api.sessionOutlineTree(projectName, sessionId!, detail);
+        if (cancelled) return;
+        if (!res.ok) {
+          console.error('[outline-tree] Failed to fetch tree:', res.status);
+          setTreeData(null);
+          return;
+        }
+        const data = (await res.json()) as OutlineForestResponse;
+        if (!cancelled) {
+          setTreeData(data);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          console.error('[outline-tree] Failed to fetch tree:', err);
+          setTreeData(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsTreeLoading(false);
+        }
+      }
+    }
+
+    fetchTree();
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, projectName, sessionId, detail]);
+
+  // Collapse/expand toggle
+  const toggleNode = useCallback((nodeId: string) => {
+    setCollapseState((prev) => {
+      const next = new Map(prev);
+      next.set(nodeId, !prev.get(nodeId));
+      return next;
+    });
+  }, []);
+
+  // Branch switching
+  const switchBranch = useCallback((path: string[], segmentIndex: number, label?: string) => {
+    setViewingBranch({ path, segmentIndex, isActive: false, label });
+  }, []);
+
+  const returnToActiveBranch = useCallback(() => {
+    setViewingBranch(null);
+  }, []);
+
   return {
+    // Linear mode
     entries,
     detail,
     setDetail,
     isLoading,
+    // Tree mode
+    treeData,
+    collapseState,
+    toggleNode,
+    viewingBranch,
+    switchBranch,
+    returnToActiveBranch,
+    isTreeLoading,
   };
 }
 
