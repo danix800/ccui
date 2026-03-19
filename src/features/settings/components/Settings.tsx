@@ -8,10 +8,8 @@ import CodexMcpServerFormModal from '@/features/settings/components/CodexMcpServ
 import CredentialsSettings from '@/features/settings/components/CredentialsSettings';
 import KeyboardShortcutsSettings from '@/features/settings/components/KeyboardShortcutsSettings';
 import McpServerFormModal from '@/features/settings/components/McpServerFormModal';
-import SettingsFooter from '@/features/settings/components/SettingsFooter';
 import SettingsHeader from '@/features/settings/components/SettingsHeader';
 import TabNavigation from '@/features/settings/components/TabNavigation';
-import { useSettingsPersistence } from '@/features/settings/hooks/useSettings';
 import TasksSettings from '@/features/taskmaster/components/TasksSettings';
 import { useAuthStatus } from '@/hooks/useAuthStatus';
 import { useCodeEditorSettings } from '@/hooks/useCodeEditor';
@@ -38,10 +36,6 @@ const Settings: React.FC<SettingsProps> = ({
   const [newAllowedTool, setNewAllowedTool] = useState<string>('');
   const [newDisallowedTool, setNewDisallowedTool] = useState<string>('');
   const [skipPermissions, setSkipPermissions] = useState<boolean>(false);
-
-  // Save state
-  const [isSaving, setIsSaving] = useState<boolean>(false);
-  const [saveStatus, setSaveStatus] = useState<'success' | 'error' | null>(null);
 
   // UI state
   const [projectSortOrder, setProjectSortOrder] = useState<string>('name');
@@ -132,19 +126,135 @@ const Settings: React.FC<SettingsProps> = ({
     closeLoginModal,
   } = useAuthStatus(projects.map((p) => ({ name: p.name, path: p.path || '' })));
 
-  // Use settings persistence hook
-  const { saveSettings: persistSettings } = useSettingsPersistence();
+  // Instant-persist helpers: update localStorage immediately on every change
+  const persistClaudeSettings = useCallback(
+    (
+      patch: Partial<{
+        allowedTools: string[];
+        disallowedTools: string[];
+        skipPermissions: boolean;
+        projectSortOrder: string;
+      }>
+    ) => {
+      try {
+        const raw = localStorage.getItem('claude-settings');
+        const current = raw ? JSON.parse(raw) : {};
+        localStorage.setItem(
+          'claude-settings',
+          JSON.stringify({ ...current, ...patch, lastUpdated: new Date().toISOString() })
+        );
+      } catch (_e) {
+        console.error('Error persisting claude settings:', _e);
+      }
+    },
+    []
+  );
 
-  // Wrapper handlers that pass setSaveStatus
-  const handleMcpSubmit = (e: React.FormEvent) => mcpSubmit(e, setSaveStatus);
+  const persistCursorSettings = useCallback(
+    (
+      patch: Partial<{
+        allowedCommands: string[];
+        disallowedCommands: string[];
+        skipPermissions: boolean;
+      }>
+    ) => {
+      try {
+        const raw = localStorage.getItem('cursor-tools-settings');
+        const current = raw ? JSON.parse(raw) : {};
+        localStorage.setItem(
+          'cursor-tools-settings',
+          JSON.stringify({ ...current, ...patch, lastUpdated: new Date().toISOString() })
+        );
+      } catch (_e) {
+        console.error('Error persisting cursor settings:', _e);
+      }
+    },
+    []
+  );
+
+  const persistCodexSettings = useCallback((patch: Partial<{ permissionMode: string }>) => {
+    try {
+      const raw = localStorage.getItem('codex-settings');
+      const current = raw ? JSON.parse(raw) : {};
+      localStorage.setItem(
+        'codex-settings',
+        JSON.stringify({ ...current, ...patch, lastUpdated: new Date().toISOString() })
+      );
+    } catch (_e) {
+      console.error('Error persisting codex settings:', _e);
+    }
+  }, []);
+
+  // Auto-persist wrapper setters for Claude
+  const updateAllowedTools = useCallback(
+    (tools: string[]) => {
+      setAllowedTools(tools);
+      persistClaudeSettings({ allowedTools: tools });
+    },
+    [persistClaudeSettings]
+  );
+  const updateDisallowedTools = useCallback(
+    (tools: string[]) => {
+      setDisallowedTools(tools);
+      persistClaudeSettings({ disallowedTools: tools });
+    },
+    [persistClaudeSettings]
+  );
+  const updateSkipPermissions = useCallback(
+    (skip: boolean) => {
+      setSkipPermissions(skip);
+      persistClaudeSettings({ skipPermissions: skip });
+    },
+    [persistClaudeSettings]
+  );
+  const updateProjectSortOrder = useCallback(
+    (order: string) => {
+      setProjectSortOrder(order);
+      persistClaudeSettings({ projectSortOrder: order });
+    },
+    [persistClaudeSettings]
+  );
+
+  // Auto-persist wrapper setters for Cursor
+  const updateCursorAllowedCommands = useCallback(
+    (cmds: string[]) => {
+      setCursorAllowedCommands(cmds);
+      persistCursorSettings({ allowedCommands: cmds });
+    },
+    [persistCursorSettings]
+  );
+  const updateCursorDisallowedCommands = useCallback(
+    (cmds: string[]) => {
+      setCursorDisallowedCommands(cmds);
+      persistCursorSettings({ disallowedCommands: cmds });
+    },
+    [persistCursorSettings]
+  );
+  const updateCursorSkipPermissions = useCallback(
+    (skip: boolean) => {
+      setCursorSkipPermissions(skip);
+      persistCursorSettings({ skipPermissions: skip });
+    },
+    [persistCursorSettings]
+  );
+
+  // Auto-persist wrapper setter for Codex
+  const updateCodexPermissionMode = useCallback(
+    (mode: string) => {
+      setCodexPermissionMode(mode as 'strict' | 'normal' | 'bypass_all');
+      persistCodexSettings({ permissionMode: mode });
+    },
+    [persistCodexSettings]
+  );
+
+  // MCP handlers (pass no-op for legacy setSaveStatus parameter)
+  const noop = () => {};
+  const handleMcpSubmit = (e: React.FormEvent) => mcpSubmit(e, noop as never);
   const handleMcpDelete = (serverId: string | number, scope: string) =>
-    mcpDelete(String(serverId), scope, setSaveStatus);
-  const handleCodexMcpSubmit = (e: React.FormEvent) => codexMcpSubmit(e, setSaveStatus);
-  const handleCodexMcpDelete = (serverName: string) => codexMcpDelete(serverName, setSaveStatus);
-  const handleLoginComplete = (exitCode: number) =>
-    authLoginComplete(exitCode, (status: string) =>
-      setSaveStatus(status as 'success' | 'error' | null)
-    );
+    mcpDelete(String(serverId), scope, noop as never);
+  const handleCodexMcpSubmit = (e: React.FormEvent) => codexMcpSubmit(e, noop as never);
+  const handleCodexMcpDelete = (serverName: string) => codexMcpDelete(serverName, noop as never);
+  const handleLoginComplete = (exitCode: number) => authLoginComplete(exitCode, noop);
 
   const loadSettings = useCallback(async () => {
     try {
@@ -209,47 +319,6 @@ const Settings: React.FC<SettingsProps> = ({
     }
   }, [checkAllAuthStatus, initialTab, isOpen, loadSettings]);
 
-  const saveSettings = () => {
-    setIsSaving(true);
-    setSaveStatus(null);
-
-    try {
-      // Prepare settings data
-      const claudeData = {
-        allowedTools,
-        disallowedTools,
-        skipPermissions,
-      };
-
-      const cursorData = {
-        allowedCommands: cursorAllowedCommands,
-        disallowedCommands: cursorDisallowedCommands,
-        skipPermissions: cursorSkipPermissions,
-      };
-
-      const codexData = {
-        permissionMode: codexPermissionMode,
-      };
-
-      // Use the persistence hook
-      const success = persistSettings(claudeData, cursorData, codexData);
-
-      if (success) {
-        setSaveStatus('success');
-        setTimeout(() => {
-          onClose?.();
-        }, 1000);
-      } else {
-        setSaveStatus('error');
-      }
-    } catch (_error) {
-      console.error('Error saving tool settings:', _error);
-      setSaveStatus('error');
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
   const handleClose = () => {
     onClose?.();
   };
@@ -287,7 +356,7 @@ const Settings: React.FC<SettingsProps> = ({
             {activeTab === 'appearance' && (
               <AppearanceTab
                 projectSortOrder={projectSortOrder}
-                setProjectSortOrder={setProjectSortOrder}
+                setProjectSortOrder={updateProjectSortOrder}
                 codeEditorTheme={codeEditorTheme}
                 setCodeEditorTheme={setCodeEditorTheme}
                 codeEditorWordWrap={codeEditorWordWrap}
@@ -318,27 +387,27 @@ const Settings: React.FC<SettingsProps> = ({
                 handleCursorLogin={handleCursorLogin}
                 handleCodexLogin={handleCodexLogin}
                 skipPermissions={skipPermissions}
-                setSkipPermissions={setSkipPermissions}
+                setSkipPermissions={updateSkipPermissions}
                 allowedTools={allowedTools}
-                setAllowedTools={setAllowedTools}
+                setAllowedTools={updateAllowedTools}
                 disallowedTools={disallowedTools}
-                setDisallowedTools={setDisallowedTools}
+                setDisallowedTools={updateDisallowedTools}
                 newAllowedTool={newAllowedTool}
                 setNewAllowedTool={setNewAllowedTool}
                 newDisallowedTool={newDisallowedTool}
                 setNewDisallowedTool={setNewDisallowedTool}
                 cursorSkipPermissions={cursorSkipPermissions}
-                setCursorSkipPermissions={setCursorSkipPermissions}
+                setCursorSkipPermissions={updateCursorSkipPermissions}
                 cursorAllowedCommands={cursorAllowedCommands}
-                setCursorAllowedCommands={setCursorAllowedCommands}
+                setCursorAllowedCommands={updateCursorAllowedCommands}
                 cursorDisallowedCommands={cursorDisallowedCommands}
-                setCursorDisallowedCommands={setCursorDisallowedCommands}
+                setCursorDisallowedCommands={updateCursorDisallowedCommands}
                 newCursorCommand={newCursorCommand}
                 setNewCursorCommand={setNewCursorCommand}
                 newCursorDisallowedCommand={newCursorDisallowedCommand}
                 setNewCursorDisallowedCommand={setNewCursorDisallowedCommand}
                 codexPermissionMode={codexPermissionMode}
-                setCodexPermissionMode={setCodexPermissionMode as (mode: string) => void}
+                setCodexPermissionMode={updateCodexPermissionMode}
                 mcpServers={mcpServers as never}
                 openMcpForm={openMcpForm as (server?: DomainMcpServer) => void}
                 handleMcpDelete={handleMcpDelete}
@@ -399,13 +468,6 @@ const Settings: React.FC<SettingsProps> = ({
             {activeTab === 'shortcuts' && <KeyboardShortcutsSettings />}
           </div>
         </div>
-
-        <SettingsFooter
-          saveStatus={saveStatus}
-          isSaving={isSaving}
-          onClose={handleClose}
-          saveSettings={saveSettings}
-        />
       </div>
 
       {/* Login Modal */}
