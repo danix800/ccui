@@ -105,6 +105,7 @@ const FloatingCanvas: React.FC<FloatingCanvasProps> = ({
     } else {
       setBeforeMaximize({ position, size });
       setIsMaximized(true);
+      setIsMinimized(false);
     }
   }, [isMaximized, position, size, beforeMaximize, setPosition, setSize]);
 
