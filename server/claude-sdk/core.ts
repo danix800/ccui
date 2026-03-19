@@ -3,6 +3,10 @@
  * This module orchestrates the other modules for Claude SDK integration
  */
 
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
 import { handleImages, cleanupTempFiles } from '@server/claude-sdk/image-handling';
 import { loadMcpConfig, hasBrowserMCP } from '@server/claude-sdk/mcp-config';
 import {
@@ -82,6 +86,7 @@ export interface SDKOptions {
   // canUseTool has a complex signature that doesn't match SDK's simpler type
   // We cast when passing to SDK
   canUseTool?: unknown;
+  skipWebFetchPreflight?: boolean;
 }
 
 /**
@@ -92,6 +97,28 @@ export interface MessageWriter {
   send: (data: unknown) => void;
   setSessionId?: (id: string) => void;
   getSessionId?: () => string | null;
+}
+
+/**
+ * Reads user's ~/.claude/settings.json and extracts SDK Options-level fields
+ * that are not part of the Settings interface (so not loaded via settingSources).
+ * Results are cached after first read.
+ */
+let _cachedUserOptionsFromSettings: { skipWebFetchPreflight?: boolean } | null = null;
+function getUserOptionsFromSettings(): { skipWebFetchPreflight?: boolean } {
+  if (_cachedUserOptionsFromSettings !== null) return _cachedUserOptionsFromSettings;
+  _cachedUserOptionsFromSettings = {};
+  try {
+    const settingsPath = path.join(os.homedir(), '.claude', 'settings.json');
+    const content = fs.readFileSync(settingsPath, 'utf8');
+    const settings = JSON.parse(content);
+    if (typeof settings.skipWebFetchPreflight === 'boolean') {
+      _cachedUserOptionsFromSettings.skipWebFetchPreflight = settings.skipWebFetchPreflight;
+    }
+  } catch {
+    // File doesn't exist or is not valid JSON - use defaults
+  }
+  return _cachedUserOptionsFromSettings;
 }
 
 /**
@@ -197,6 +224,13 @@ function mapCliOptionsToSDK(options: ClaudeOptions = {}): SDKOptions {
   // Map resumeSessionAt for conversation rewind
   if (options.resumeSessionAt) {
     sdkOptions.resumeSessionAt = options.resumeSessionAt;
+  }
+
+  // Apply Options-level fields from user's settings.json that the SDK
+  // doesn't load via settingSources (they're on Options, not Settings)
+  const userOptions = getUserOptionsFromSettings();
+  if (userOptions.skipWebFetchPreflight !== undefined) {
+    sdkOptions.skipWebFetchPreflight = userOptions.skipWebFetchPreflight;
   }
 
   return sdkOptions;
