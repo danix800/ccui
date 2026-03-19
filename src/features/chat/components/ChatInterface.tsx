@@ -511,7 +511,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     toggleNode: outlineToggleNode,
     viewingBranch: outlineViewingBranch,
     switchBranch: outlineSwitchBranch,
-    returnToActiveBranch: outlineReturnToActiveBranch,
+    returnToActiveBranch: _outlineReturnToActiveBranch,
     isTreeLoading: isOutlineTreeLoading,
   } = useSessionOutline({
     projectName: selectedProject?.name ?? '',
