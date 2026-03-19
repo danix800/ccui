@@ -1225,117 +1225,118 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           className="flex-1 flex min-h-0 relative border-b border-gray-200 dark:border-gray-700"
         >
           {/* Messages Area - Scrollable Middle Section */}
-          <div
-            ref={scrollContainerRef}
-            onWheel={handleScroll}
-            onTouchMove={handleScroll}
-            className="flex-1 overflow-y-auto overflow-x-hidden px-0 py-3 sm:p-4 space-y-3 sm:space-y-4 relative"
-          >
-            {isLoadingSessionMessages && chatMessages.length === 0 ? (
-              <div className="text-center text-gray-500 dark:text-gray-400 mt-8">
-                <div className="flex items-center justify-center space-x-2">
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-400"></div>
-                  <p>{t('session.loading.sessionMessages')}</p>
-                </div>
-              </div>
-            ) : chatMessages.length === 0 ? (
-              <EmptyStateView
-                selectedSession={selectedSession}
-                currentSessionId={currentSessionId}
-                provider={provider}
-                setProvider={setProvider}
-                claudeModel={claudeModel}
-                setClaudeModel={setClaudeModel}
-                cursorModel={cursorModel}
-                setCursorModel={setCursorModel}
-                codexModel={codexModel}
-                setCodexModel={setCodexModel}
-                opencodeModel={opencodeModel}
-                setOpencodeModel={setOpencodeModel}
-                textareaRef={textareaRef}
-                setInput={setInput}
-                onShowAllTasks={onShowAllTasks}
+          <div className="flex-1 flex flex-col min-w-0">
+            {outlineViewingBranch && (
+              <BranchBanner
+                label={outlineViewingBranch.label}
+                onReturn={outlineReturnToActiveBranch}
               />
-            ) : (
-              <>
-                {outlineViewingBranch && (
-                  <BranchBanner
-                    label={outlineViewingBranch.label}
-                    onReturn={outlineReturnToActiveBranch}
-                  />
-                )}
-                <PaginationIndicators
-                  isLoadingMoreMessages={isLoadingMoreMessages}
-                  hasMoreMessages={hasMoreMessages}
-                  totalMessages={totalMessages}
-                  sessionMessagesCount={sessionMessages.length}
-                  chatMessagesCount={chatMessages.length}
-                  visibleMessageCount={visibleMessageCount}
-                  onLoadEarlierMessages={loadEarlierMessages}
-                />
-
-                {visibleMessages.map((message, index) => {
-                  const prevMessage = index > 0 ? visibleMessages[index - 1] : null;
-
-                  return (
-                    <MessageComponent
-                      key={message.id || `msg-${index}`}
-                      message={message}
-                      index={index}
-                      prevMessage={prevMessage ?? undefined}
-                      createDiff={createDiff}
-                      onFileOpen={handleFileOpenWithImages}
-                      onShowSettings={onShowSettings}
-                      onGrantToolPermission={
-                        handleGrantToolPermission as React.ComponentProps<
-                          typeof MessageComponent
-                        >['onGrantToolPermission']
-                      }
-                      onPermissionDecision={handlePermissionDecision}
-                      pendingPermissionRequests={pendingPermissionRequests}
-                      autoExpandTools={autoExpandTools}
-                      showRawParameters={showRawParameters}
-                      showBashOutput={showBashOutput}
-                      showThinking={showThinking}
-                      selectedProject={selectedProject}
-                      provider={provider}
-                      onRegisterImage={registerImagePath}
-                      onPreviewImage={setGlobalPreviewImage}
-                    />
-                  );
-                })}
-              </>
             )}
-
-            {isLoading && <ThinkingIndicator />}
-
-            <div ref={messagesEndRef} />
-          </div>
-
-          {/* Scroll to latest button */}
-          {isUserScrolledUp && chatMessages.length > 0 && (
-            <button
-              onClick={() => {
-                scrollToBottom();
-                setIsUserScrolledUp(false);
-              }}
-              className="absolute bottom-4 right-4 z-20 w-9 h-9 rounded-full shadow-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:shadow-xl transition-all duration-200 flex items-center justify-center"
-              aria-label="Scroll to latest message"
+            <div
+              ref={scrollContainerRef}
+              onWheel={handleScroll}
+              onTouchMove={handleScroll}
+              className="flex-1 overflow-y-auto overflow-x-hidden px-0 py-3 sm:p-4 space-y-3 sm:space-y-4 relative"
             >
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M12 5v14M19 12l-7 7-7-7" />
-              </svg>
-            </button>
-          )}
+              {isLoadingSessionMessages && chatMessages.length === 0 ? (
+                <div className="text-center text-gray-500 dark:text-gray-400 mt-8">
+                  <div className="flex items-center justify-center space-x-2">
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-400"></div>
+                    <p>{t('session.loading.sessionMessages')}</p>
+                  </div>
+                </div>
+              ) : chatMessages.length === 0 ? (
+                <EmptyStateView
+                  selectedSession={selectedSession}
+                  currentSessionId={currentSessionId}
+                  provider={provider}
+                  setProvider={setProvider}
+                  claudeModel={claudeModel}
+                  setClaudeModel={setClaudeModel}
+                  cursorModel={cursorModel}
+                  setCursorModel={setCursorModel}
+                  codexModel={codexModel}
+                  setCodexModel={setCodexModel}
+                  opencodeModel={opencodeModel}
+                  setOpencodeModel={setOpencodeModel}
+                  textareaRef={textareaRef}
+                  setInput={setInput}
+                  onShowAllTasks={onShowAllTasks}
+                />
+              ) : (
+                <>
+                  <PaginationIndicators
+                    isLoadingMoreMessages={isLoadingMoreMessages}
+                    hasMoreMessages={hasMoreMessages}
+                    totalMessages={totalMessages}
+                    sessionMessagesCount={sessionMessages.length}
+                    chatMessagesCount={chatMessages.length}
+                    visibleMessageCount={visibleMessageCount}
+                    onLoadEarlierMessages={loadEarlierMessages}
+                  />
 
+                  {visibleMessages.map((message, index) => {
+                    const prevMessage = index > 0 ? visibleMessages[index - 1] : null;
+
+                    return (
+                      <MessageComponent
+                        key={message.id || `msg-${index}`}
+                        message={message}
+                        index={index}
+                        prevMessage={prevMessage ?? undefined}
+                        createDiff={createDiff}
+                        onFileOpen={handleFileOpenWithImages}
+                        onShowSettings={onShowSettings}
+                        onGrantToolPermission={
+                          handleGrantToolPermission as React.ComponentProps<
+                            typeof MessageComponent
+                          >['onGrantToolPermission']
+                        }
+                        onPermissionDecision={handlePermissionDecision}
+                        pendingPermissionRequests={pendingPermissionRequests}
+                        autoExpandTools={autoExpandTools}
+                        showRawParameters={showRawParameters}
+                        showBashOutput={showBashOutput}
+                        showThinking={showThinking}
+                        selectedProject={selectedProject}
+                        provider={provider}
+                        onRegisterImage={registerImagePath}
+                        onPreviewImage={setGlobalPreviewImage}
+                      />
+                    );
+                  })}
+                </>
+              )}
+
+              {isLoading && <ThinkingIndicator />}
+
+              <div ref={messagesEndRef} />
+            </div>
+
+            {/* Scroll to latest button */}
+            {isUserScrolledUp && chatMessages.length > 0 && (
+              <button
+                onClick={() => {
+                  scrollToBottom();
+                  setIsUserScrolledUp(false);
+                }}
+                className="absolute bottom-4 right-4 z-20 w-9 h-9 rounded-full shadow-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:shadow-xl transition-all duration-200 flex items-center justify-center"
+                aria-label="Scroll to latest message"
+              >
+                <svg
+                  className="w-4 h-4"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M12 5v14M19 12l-7 7-7-7" />
+                </svg>
+              </button>
+            )}
+          </div>
           {/* Outline resize handle */}
           {showOutline && (
             <div

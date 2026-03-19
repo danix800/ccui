@@ -248,6 +248,10 @@
       "forks": "{{count}} 分叉点",
       "branches": "{{count}} 分支",
       "messages": "{{count}} 消息"
+    },
+    "branch": {
+      "viewingAbandoned": "正在查看废弃分支",
+      "returnToActive": "返回活跃链"
     }
   },
   "notebook": {

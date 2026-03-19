@@ -248,6 +248,10 @@
       "forks": "{{count}} forks",
       "branches": "{{count}} branches",
       "messages": "{{count}} msgs"
+    },
+    "branch": {
+      "viewingAbandoned": "Viewing abandoned branch",
+      "returnToActive": "Return to active"
     }
   },
   "notebook": {
