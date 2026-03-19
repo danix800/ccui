@@ -87,16 +87,21 @@ export function buildTreeFromEntries(entries: RawJSONLEntry[]): OutlineTreeNode[
   if (chainEntries.length === 0) return [];
 
   // Build maps
+  const entryMap = new Map<string, RawJSONLEntry>();
   const childrenMap = new Map<string, RawJSONLEntry[]>();
 
   for (const entry of chainEntries) {
+    entryMap.set(entry.uuid!, entry);
     const parentId = entry.parentUuid || '';
     if (!childrenMap.has(parentId)) childrenMap.set(parentId, []);
     childrenMap.get(parentId)!.push(entry);
   }
 
-  // Find roots (parentUuid is null/empty/"")
-  const roots = chainEntries.filter((e) => !e.parentUuid || e.parentUuid === '');
+  // Find roots: parentUuid is null/empty OR parent not in this segment
+  // (e.g. parent was a compact_boundary consumed by segment splitting)
+  const roots = chainEntries.filter(
+    (e) => !e.parentUuid || e.parentUuid === '' || !entryMap.has(e.parentUuid)
+  );
 
   // Recursive tree builder
   function buildNode(entry: RawJSONLEntry, depth: number): OutlineTreeNode {
@@ -372,7 +377,7 @@ function countTreeStats(nodes: OutlineTreeNode[]): {
       messages++;
     }
     if (node.type === 'branch') branches++;
-    if (node.forkType) forks++;
+    if (node.forkType && node.type !== 'branch') forks++;
     for (const child of node.children) walk(child);
   }
 
