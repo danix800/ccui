@@ -103,7 +103,7 @@ const BranchContainerInner: React.FC<BranchContainerProps> = ({
           <span className="text-gray-400 dark:text-gray-500 font-normal ml-auto">{time}</span>
         )}
       </button>
-      {!isCollapsed && <div>{children}</div>}
+      {!isCollapsed && <div className="ml-2">{children}</div>}
     </div>
   );
 };

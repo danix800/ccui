@@ -72,21 +72,23 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
         <SegmentHeader node={node} isCollapsed={isCollapsed} onToggle={() => onToggle(node.id)} />
         {!isCollapsed &&
           (node.children.length > 0 ? (
-            node.children.map((child) => (
-              <OutlineTreeNodeInner
-                key={child.id}
-                node={child}
-                collapseState={collapseState}
-                onToggle={onToggle}
-                onNavigate={onNavigate}
-                onSwitchBranch={onSwitchBranch}
-                activeMessageIds={activeMessageIds}
-                detail={detail}
-                ancestorPath={[]}
-                segmentIndex={segIdx}
-                isInActiveBranch={true}
-              />
-            ))
+            <div className="ml-3">
+              {node.children.map((child) => (
+                <OutlineTreeNodeInner
+                  key={child.id}
+                  node={child}
+                  collapseState={collapseState}
+                  onToggle={onToggle}
+                  onNavigate={onNavigate}
+                  onSwitchBranch={onSwitchBranch}
+                  activeMessageIds={activeMessageIds}
+                  detail={detail}
+                  ancestorPath={[]}
+                  segmentIndex={segIdx}
+                  isInActiveBranch={true}
+                />
+              ))}
+            </div>
           ) : (
             <div className="px-4 py-2 text-[10px] text-gray-400 dark:text-gray-500 italic">
               No displayable messages
