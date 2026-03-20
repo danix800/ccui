@@ -172,7 +172,12 @@ export function useSessionOutline({
 
   // Branch switching
   const switchBranch = useCallback((path: string[], segmentIndex: number, label?: string) => {
-    setViewingBranch({ path, segmentIndex, isActive: false, label });
+    if (path.length === 0) {
+      // Empty path = return to active branch
+      setViewingBranch(null);
+    } else {
+      setViewingBranch({ path, segmentIndex, isActive: false, label });
+    }
   }, []);
 
   const returnToActiveBranch = useCallback(() => {
