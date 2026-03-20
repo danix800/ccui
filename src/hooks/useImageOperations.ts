@@ -131,6 +131,14 @@ export function useImageAttachments() {
     noKeyboard: true,
   });
 
+  const handleReplaceImage = useCallback((fileId: string, newFile: File) => {
+    setAttachedImages((prev) =>
+      prev.map((item) =>
+        item.id === fileId ? { ...item, file: newFile, name: newFile.name } : item
+      )
+    );
+  }, []);
+
   const clearImages = useCallback(() => {
     setAttachedImages([]);
     setUploadingImages(new Map());
@@ -146,6 +154,7 @@ export function useImageAttachments() {
     // Handlers
     handleImageFiles,
     handleRemoveImage,
+    handleReplaceImage,
     handlePaste,
     clearImages,
 

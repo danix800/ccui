@@ -107,7 +107,10 @@ interface ChatInputProps {
   /** Canvas integration */
   onEditImage?: (fileId: string, file: File) => void;
   /** Called with handleImageFiles so parent can add images programmatically */
-  onImageFilesHandlerReady?: (handler: (files: File[]) => void) => void;
+  onImageFilesHandlerReady?: (handlers: {
+    handleImageFiles: (files: File[]) => void;
+    handleReplaceImage: (fileId: string, newFile: File) => void;
+  }) => void;
 }
 
 function ChatInput({
@@ -165,6 +168,7 @@ function ChatInput({
     uploadingImages,
     imageErrors,
     handleRemoveImage,
+    handleReplaceImage,
     handlePaste,
     clearImages,
     getRootProps,
@@ -173,10 +177,10 @@ function ChatInput({
     handleImageFiles,
   } = useImageAttachments();
 
-  // Expose handleImageFiles to parent for canvas integration
+  // Expose image handlers to parent for canvas integration
   useEffect(() => {
-    onImageFilesHandlerReady?.(handleImageFiles);
-  }, [handleImageFiles, onImageFilesHandlerReady]);
+    onImageFilesHandlerReady?.({ handleImageFiles, handleReplaceImage });
+  }, [handleImageFiles, handleReplaceImage, onImageFilesHandlerReady]);
 
   // Handle edit image from AttachedImagesBar → find file → pass to parent
   const handleEditImageInternal = useCallback(

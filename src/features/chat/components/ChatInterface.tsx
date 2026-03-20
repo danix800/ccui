@@ -363,17 +363,33 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     toggleCanvas,
   } = useCanvasState();
 
-  // Ref to hold ChatInput's handleImageFiles for canvas attach
-  const imageFilesHandlerRef = useRef<((files: File[]) => void) | null>(null);
-  const handleImageFilesHandlerReady = useCallback((handler: (files: File[]) => void) => {
-    imageFilesHandlerRef.current = handler;
-  }, []);
+  // Ref to hold ChatInput's image handlers for canvas attach
+  const imageHandlersRef = useRef<{
+    handleImageFiles: (files: File[]) => void;
+    handleReplaceImage: (fileId: string, newFile: File) => void;
+  } | null>(null);
+  const handleImageFilesHandlerReady = useCallback(
+    (handlers: {
+      handleImageFiles: (files: File[]) => void;
+      handleReplaceImage: (fileId: string, newFile: File) => void;
+    }) => {
+      imageHandlersRef.current = handlers;
+    },
+    []
+  );
 
   // Canvas attach handler
   const handleCanvasAttach = useCallback(
     (pngFile: File | null, jsonText: string | null) => {
-      if (pngFile && imageFilesHandlerRef.current) {
-        imageFilesHandlerRef.current([pngFile]);
+      if (pngFile && imageHandlersRef.current) {
+        const editingFileId = canvasOptions?.editingImageFileId;
+        if (editingFileId) {
+          // Annotation mode: replace the original image
+          imageHandlersRef.current.handleReplaceImage(editingFileId, pngFile);
+        } else {
+          // Blank canvas mode: add as new image
+          imageHandlersRef.current.handleImageFiles([pngFile]);
+        }
       }
       if (jsonText) {
         setInput((prev: string) => {
@@ -383,7 +399,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       }
       closeCanvas();
     },
-    [closeCanvas, setInput]
+    [closeCanvas, setInput, canvasOptions?.editingImageFileId]
   );
 
   // Edit image handler - reads attached image and opens canvas for annotation
