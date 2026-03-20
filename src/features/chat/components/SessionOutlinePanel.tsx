@@ -92,8 +92,8 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   // Auto-select active branch when options change
   useEffect(() => {
     if (branchOptions.length > 0 && !selectedBranch) {
-      const active = branchOptions.find((b) => b.isActive);
-      setSelectedBranch(active || branchOptions[0]);
+      const active = branchOptions.find((b) => b.isActive && !b.disabled);
+      setSelectedBranch(active || branchOptions.find((b) => !b.disabled) || branchOptions[0]);
     }
   }, [branchOptions, selectedBranch]);
 
@@ -113,6 +113,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
     if (sessionId !== prevSessionIdRef.current) {
       prevSessionIdRef.current = sessionId;
       prevEntriesLengthRef.current = 0;
+      setSelectedBranch(null); // Reset branch selection for new session
     }
   }, [sessionId]);
 
