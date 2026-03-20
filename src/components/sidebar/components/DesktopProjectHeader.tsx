@@ -169,7 +169,7 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
         </div>
       </div>
 
-      <div className="flex items-start gap-1 flex-shrink-0 mt-0.5 h-5 self-start">
+      <div className="flex items-start gap-1 flex-shrink-0 mt-1 h-5 self-start">
         {editingProject === project.name ? (
           <>
             <div
@@ -218,9 +218,9 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
               </div>
             )}
             {isExpanded ? (
-              <ChevronDown className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />
+              <ChevronDown className="w-4 h-4 mt-1 text-muted-foreground group-hover:text-foreground transition-colors" />
             ) : (
-              <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />
+              <ChevronRight className="w-4 h-4 mt-1 text-muted-foreground group-hover:text-foreground transition-colors" />
             )}
           </>
         )}
