@@ -154,82 +154,135 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
   }
 
   // Regular message node (user/assistant/system)
-  const isActive = activeMessageIds?.has(node.id) ?? false;
-  const hasFork = node.forkType != null;
-  const isParallelFork = node.forkType === 'parallel_tools' || node.forkType === 'multi_turn';
-  const currentPath = [...ancestorPath, node.id];
+  // Flatten linear chains to avoid deep recursion (500+ depth causes stack overflow)
+  const chainNodes: {
+    node: OutlineTreeNodeType;
+    path: string[];
+    isParallel: boolean;
+    hasFork: boolean;
+  }[] = [];
 
-  // For parallel_tools: flatten — skip branch wrappers, render all children linearly
-  let linearChildren = node.children;
-  if (isParallelFork) {
-    linearChildren = node.children.flatMap((child) =>
+  let current: OutlineTreeNodeType | null = node;
+  let runningPath = [...ancestorPath];
+
+  while (current) {
+    const isParallel = current.forkType === 'parallel_tools' || current.forkType === 'multi_turn';
+    chainNodes.push({
+      node: current,
+      path: [...runningPath, current.id],
+      isParallel,
+      hasFork: current.forkType != null,
+    });
+    runningPath = [...runningPath, current.id];
+
+    // Resolve effective children (flatten parallel branches)
+    let effectiveChildren: OutlineTreeNodeType[] = current.children;
+    if (isParallel) {
+      effectiveChildren = current.children.flatMap((child) =>
+        child.type === 'branch' ? child.children : [child]
+      );
+    }
+
+    // Continue chain if single child that is a regular message node
+    if (
+      effectiveChildren.length === 1 &&
+      effectiveChildren[0].type !== 'branch' &&
+      effectiveChildren[0].type !== 'segment' &&
+      effectiveChildren[0].type !== 'compact_boundary' &&
+      effectiveChildren[0].type !== 'compact_summary'
+    ) {
+      current = effectiveChildren[0];
+    } else {
+      // Fork, leaf, or structure node — stop the chain
+      current = null;
+    }
+  }
+
+  // The last node in the chain may have children that need recursive rendering
+  const lastEntry = chainNodes[chainNodes.length - 1];
+  let tailChildren = lastEntry.node.children;
+  if (lastEntry.isParallel) {
+    tailChildren = lastEntry.node.children.flatMap((child) =>
       child.type === 'branch' ? child.children : [child]
     );
   }
+  // Filter out the single child we already consumed into the chain
+  const tailToRender =
+    tailChildren.length === 1 &&
+    chainNodes.length > 1 &&
+    tailChildren[0].id === chainNodes[chainNodes.length - 1].node.id
+      ? []
+      : tailChildren.length <= 1
+        ? []
+        : tailChildren;
 
-  // Click handler: navigate (scroll) for active branch, switch branch for abandoned
-  const handleClick = () => {
+  // Click handler factory
+  const makeClickHandler = (n: OutlineTreeNodeType, path: string[]) => () => {
     if (isInActiveBranch) {
-      onNavigate(node.id);
+      onNavigate(n.id);
     } else {
-      // Build full path: ancestors + this node + all descendants
-      const descendantIds = collectAllIds(node);
-      // ancestorPath already has parent IDs, descendantIds includes this node
-      const fullPath = [...ancestorPath, ...descendantIds];
+      const descendantIds = collectAllIds(n);
+      const fullPath = [...path.slice(0, -1), ...descendantIds];
       onSwitchBranch(fullPath, segmentIndex);
     }
   };
 
   return (
     <div>
-      <button
-        data-entry-id={node.id}
-        onClick={handleClick}
-        className={`w-full text-left px-3 py-1 border-b transition-colors ${
-          isActive
-            ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-100 dark:border-blue-900/50'
-            : 'hover:bg-gray-100 dark:hover:bg-gray-800 border-gray-100 dark:border-gray-800'
-        }`}
-      >
-        <div className="flex items-center gap-1.5">
-          <span
-            className={`text-xs font-medium flex-shrink-0 ${
-              node.role === 'user'
-                ? 'text-blue-600 dark:text-blue-400'
-                : node.role === 'assistant'
-                  ? 'text-green-600 dark:text-green-400'
-                  : 'text-gray-500 dark:text-gray-400'
+      {chainNodes.map(({ node: n, path, isParallel, hasFork: nHasFork }) => {
+        const nIsActive = activeMessageIds?.has(n.id) ?? false;
+        return (
+          <button
+            key={n.id}
+            data-entry-id={n.id}
+            onClick={makeClickHandler(n, path)}
+            className={`w-full text-left px-3 py-1 border-b transition-colors ${
+              nIsActive
+                ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-100 dark:border-blue-900/50'
+                : 'hover:bg-gray-100 dark:hover:bg-gray-800 border-gray-100 dark:border-gray-800'
             }`}
           >
-            {node.role === 'user' ? 'U' : node.role === 'assistant' ? 'A' : 'S'}
-          </span>
-          {node.messageType === 'tool_use' && (
-            <span className="text-[10px] px-1 py-0 rounded bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300 flex-shrink-0">
-              {node.toolName || 'tool'}
-            </span>
-          )}
-          {node.messageType === 'thinking' && (
-            <span className="text-[10px] px-1 py-0 rounded bg-yellow-100 dark:bg-yellow-900 text-yellow-700 dark:text-yellow-300 flex-shrink-0">
-              thinking
-            </span>
-          )}
-          {hasFork && !isParallelFork && (
-            <span className="text-[10px] px-1 py-0 rounded bg-orange-100 dark:bg-orange-900 text-orange-700 dark:text-orange-300 flex-shrink-0">
-              fork
-            </span>
-          )}
-          {node.content && (
-            <span className="text-xs text-gray-500 dark:text-gray-400 truncate min-w-0">
-              {node.content}
-            </span>
-          )}
-          <span className="text-[10px] text-gray-400 ml-auto flex-shrink-0">
-            {formatTime(node.timestamp)}
-          </span>
-        </div>
-      </button>
-      {/* Render children — parallel/multi_turn forks flattened */}
-      {linearChildren.map((child) => (
+            <div className="flex items-center gap-1.5">
+              <span
+                className={`text-xs font-medium flex-shrink-0 ${
+                  n.role === 'user'
+                    ? 'text-blue-600 dark:text-blue-400'
+                    : n.role === 'assistant'
+                      ? 'text-green-600 dark:text-green-400'
+                      : 'text-gray-500 dark:text-gray-400'
+                }`}
+              >
+                {n.role === 'user' ? 'U' : n.role === 'assistant' ? 'A' : 'S'}
+              </span>
+              {n.messageType === 'tool_use' && (
+                <span className="text-[10px] px-1 py-0 rounded bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300 flex-shrink-0">
+                  {n.toolName || 'tool'}
+                </span>
+              )}
+              {n.messageType === 'thinking' && (
+                <span className="text-[10px] px-1 py-0 rounded bg-yellow-100 dark:bg-yellow-900 text-yellow-700 dark:text-yellow-300 flex-shrink-0">
+                  thinking
+                </span>
+              )}
+              {nHasFork && !isParallel && (
+                <span className="text-[10px] px-1 py-0 rounded bg-orange-100 dark:bg-orange-900 text-orange-700 dark:text-orange-300 flex-shrink-0">
+                  fork
+                </span>
+              )}
+              {n.content && (
+                <span className="text-xs text-gray-500 dark:text-gray-400 truncate min-w-0">
+                  {n.content}
+                </span>
+              )}
+              <span className="text-[10px] text-gray-400 ml-auto flex-shrink-0">
+                {formatTime(n.timestamp)}
+              </span>
+            </div>
+          </button>
+        );
+      })}
+      {/* Render fork children (multiple children) — only recurse here */}
+      {tailToRender.map((child) => (
         <OutlineTreeNodeInner
           key={child.id}
           node={child}
@@ -239,7 +292,7 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
           onSwitchBranch={onSwitchBranch}
           activeMessageIds={activeMessageIds}
           detail={detail}
-          ancestorPath={currentPath}
+          ancestorPath={lastEntry.path}
           segmentIndex={segmentIndex}
           isInActiveBranch={isInActiveBranch}
         />
