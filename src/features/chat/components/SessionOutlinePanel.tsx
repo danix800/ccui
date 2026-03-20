@@ -60,7 +60,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   isTreeLoading,
 }) => {
   const { t } = useTranslation('chat');
-  const [viewMode, setViewMode] = useState<OutlineViewMode>('tree');
+  const [viewMode, setViewMode] = useState<OutlineViewMode>('linear');
   const detailLabels: Record<OutlineDetail, string> = useMemo(
     () => ({
       user_only: t('outline.detail.userMessages'),
@@ -286,10 +286,12 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
           // Linear view (existing)
           (() => {
             // Filter entries by selected branch path (match on uuid)
-            const filteredEntries =
-              selectedBranch && selectedBranch.path.length > 0
-                ? entries.filter((entry) => entry.uuid && selectedBranch.path.includes(entry.uuid))
-                : entries;
+            // Skip filtering when viewing the active main chain or no branch selected
+            const shouldFilter =
+              selectedBranch && selectedBranch.path.length > 0 && !selectedBranch.isActive;
+            const filteredEntries = shouldFilter
+              ? entries.filter((entry) => entry.uuid && selectedBranch.path.includes(entry.uuid))
+              : entries;
             return (
               <>
                 {isLoading ? (
