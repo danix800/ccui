@@ -229,6 +229,7 @@
     "defaultCommand": "command"
   },
   "fab": {
+    "canvas": "Canvas",
     "terminal": "Terminal",
     "outline": "Outline",
     "notebook": "Notebook",
@@ -285,6 +286,19 @@
       "minutesAgo": "{{count}}m ago",
       "hoursAgo": "{{count}}h ago"
     }
+  },
+  "canvas": {
+    "draw": "Canvas",
+    "annotateImage": "Annotate Image",
+    "close": "Close",
+    "minimize": "Minimize",
+    "expand": "Expand",
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "minimized": "Canvas minimized",
+    "cancel": "Cancel",
+    "attachToInput": "Attach to Input",
+    "exporting": "Exporting..."
   },
   "debug": {
     "title": "Debug",

@@ -229,6 +229,7 @@
     "defaultCommand": "命令"
   },
   "fab": {
+    "canvas": "画布",
     "terminal": "终端",
     "outline": "目录",
     "notebook": "笔记",
@@ -285,6 +286,19 @@
       "minutesAgo": "{{count}}分钟前",
       "hoursAgo": "{{count}}小时前"
     }
+  },
+  "canvas": {
+    "draw": "画布",
+    "annotateImage": "标注图片",
+    "close": "关闭",
+    "minimize": "最小化",
+    "expand": "展开",
+    "maximize": "最大化",
+    "restore": "还原",
+    "minimized": "画布已最小化",
+    "cancel": "取消",
+    "attachToInput": "附加到输入",
+    "exporting": "导出中..."
   },
   "debug": {
     "title": "调试",
