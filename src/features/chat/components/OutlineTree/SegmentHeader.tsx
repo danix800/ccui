@@ -32,7 +32,7 @@ const SegmentHeaderInner: React.FC<SegmentHeaderProps> = ({ node, isCollapsed, o
   return (
     <button
       onClick={onToggle}
-      className="w-full flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors border-b border-gray-100 dark:border-gray-800"
+      className="w-full flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors border-b border-gray-100 dark:border-gray-800 sticky top-0 z-10 bg-white dark:bg-gray-900"
     >
       <span
         className="text-[10px] transition-transform"
