@@ -1,5 +1,5 @@
 import { Excalidraw, exportToBlob } from '@excalidraw/excalidraw';
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 
 import type { CanvasOpenOptions } from '@/hooks/useCanvasState';
 import type {
@@ -7,14 +7,28 @@ import type {
   ExcalidrawInitialDataState,
 } from '@excalidraw/excalidraw/types';
 
+interface SavedCanvasData {
+  elements: unknown[];
+  files: Record<string, unknown>;
+}
+
 interface ExcalidrawEditorProps {
   options: CanvasOpenOptions | null;
+  savedData?: SavedCanvasData | null;
   theme: 'light' | 'dark';
   langCode?: string;
   onApiReady: (api: ExcalidrawImperativeAPI) => void;
+  onSave?: (elements: unknown[], files: Record<string, unknown>) => void;
 }
 
-function ExcalidrawEditorInner({ options, theme, langCode, onApiReady }: ExcalidrawEditorProps) {
+function ExcalidrawEditorInner({
+  options,
+  savedData,
+  theme,
+  langCode,
+  onApiReady,
+  onSave,
+}: ExcalidrawEditorProps) {
   const initialData = useMemo(() => {
     if (!options?.imageDataUrl) return undefined;
 
@@ -70,13 +84,6 @@ function ExcalidrawEditorInner({ options, theme, langCode, onApiReady }: Excalid
     } as unknown as ExcalidrawInitialDataState;
   }, [options]);
 
-  const handleExcalidrawMount = useCallback(
-    (api: ExcalidrawImperativeAPI) => {
-      onApiReady(api);
-    },
-    [onApiReady]
-  );
-
   const baseAppState = useMemo(
     () => ({
       showWelcomeScreen: false,
@@ -95,18 +102,56 @@ function ExcalidrawEditorInner({ options, theme, langCode, onApiReady }: Excalid
         },
       } as unknown as ExcalidrawInitialDataState;
     }
+    // Restore saved canvas data for blank canvas mode
+    if (savedData && savedData.elements.length > 0) {
+      return {
+        elements: savedData.elements,
+        files: savedData.files,
+        appState: baseAppState,
+      } as unknown as ExcalidrawInitialDataState;
+    }
     return {
       appState: baseAppState,
     } as unknown as ExcalidrawInitialDataState;
-  }, [initialData, baseAppState]);
+  }, [initialData, savedData, baseAppState]);
+
+  // Debounced onChange to auto-save canvas state
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const handleChange = useCallback(
+    (elements: readonly unknown[]) => {
+      if (!onSave || options?.imageDataUrl) return;
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = setTimeout(() => {
+        const api = excalidrawApiRef.current;
+        if (api) {
+          // Use getSceneElements() which filters out deleted elements
+          const liveElements = api.getSceneElements();
+          const files = api.getFiles();
+          onSave([...liveElements], { ...files });
+        }
+      }, 500);
+    },
+    [onSave, options?.imageDataUrl]
+  );
+
+  const excalidrawApiRef = useRef<ExcalidrawImperativeAPI | null>(null);
+
+  const handleExcalidrawMountCombined = useCallback(
+    (api: ExcalidrawImperativeAPI) => {
+      excalidrawApiRef.current = api;
+      onApiReady(api);
+    },
+    [onApiReady]
+  );
 
   return (
     <div className="w-full h-full">
       <Excalidraw
-        excalidrawAPI={handleExcalidrawMount}
+        excalidrawAPI={handleExcalidrawMountCombined}
         initialData={mergedInitialData}
         theme={theme}
         langCode={langCode}
+        onChange={handleChange as Parameters<typeof Excalidraw>[0]['onChange']}
         UIOptions={{
           canvasActions: {
             saveToActiveFile: false,
