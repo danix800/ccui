@@ -154,7 +154,16 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
   // Regular message node (user/assistant/system)
   const isActive = activeMessageIds?.has(node.id) ?? false;
   const hasFork = node.forkType != null;
+  const isParallelFork = node.forkType === 'parallel_tools' || node.forkType === 'multi_turn';
   const currentPath = [...ancestorPath, node.id];
+
+  // For parallel_tools: flatten — skip branch wrappers, render all children linearly
+  let linearChildren = node.children;
+  if (isParallelFork) {
+    linearChildren = node.children.flatMap((child) =>
+      child.type === 'branch' ? child.children : [child]
+    );
+  }
 
   // Click handler: navigate (scroll) for active branch, switch branch for abandoned
   const handleClick = () => {
@@ -179,7 +188,6 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
             ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-100 dark:border-blue-900/50'
             : 'hover:bg-gray-100 dark:hover:bg-gray-800 border-gray-100 dark:border-gray-800'
         }`}
-        style={{ paddingLeft: `${Math.max(12, node.depth * 8 + 12)}px` }}
       >
         <div className="flex items-center gap-1.5">
           <span
@@ -203,7 +211,7 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
               thinking
             </span>
           )}
-          {hasFork && (
+          {hasFork && !isParallelFork && (
             <span className="text-[10px] px-1 py-0 rounded bg-orange-100 dark:bg-orange-900 text-orange-700 dark:text-orange-300 flex-shrink-0">
               fork
             </span>
@@ -218,8 +226,8 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
           </span>
         </div>
       </button>
-      {/* Render children (linear chain or fork branches) */}
-      {node.children.map((child) => (
+      {/* Render children — parallel/multi_turn forks flattened */}
+      {linearChildren.map((child) => (
         <OutlineTreeNodeInner
           key={child.id}
           node={child}

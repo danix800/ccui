@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 import type { OutlineTreeNode } from '@shared/models/api/messages';
 
@@ -23,8 +24,11 @@ function formatSegmentTime(timestamp?: string): string {
 }
 
 const SegmentHeaderInner: React.FC<SegmentHeaderProps> = ({ node, isCollapsed, onToggle }) => {
+  const { t } = useTranslation('chat');
   const meta = node.compactMetadata;
   const time = formatSegmentTime(node.timestamp);
+  const segmentIndex = parseInt(node.id.replace('segment-', ''), 10) || 0;
+
   return (
     <button
       onClick={onToggle}
@@ -36,7 +40,9 @@ const SegmentHeaderInner: React.FC<SegmentHeaderProps> = ({ node, isCollapsed, o
       >
         ▼
       </span>
-      <span>{node.content}</span>
+      <span>
+        {t('outline.segment.title', { index: segmentIndex + 1 })} ({node.content})
+      </span>
       {time && (
         <span className="text-[10px] text-gray-400 dark:text-gray-500 font-normal">{time}</span>
       )}

@@ -202,8 +202,6 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
         <div className="px-3 py-1 text-[10px] text-gray-400 dark:text-gray-500 border-b border-gray-100 dark:border-gray-800 flex-shrink-0">
           {t('outline.stats.segments', { count: treeData.totalSegments })}
           {' · '}
-          {t('outline.stats.forks', { count: treeData.totalForks })}
-          {' · '}
           {t('outline.stats.branches', { count: treeData.totalBranches })}
           {' · '}
           {t('outline.stats.messages', { count: treeData.totalMessages })}

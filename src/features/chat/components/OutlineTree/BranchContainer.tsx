@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 import type { OutlineTreeNode as OutlineTreeNodeType } from '@shared/models/api/messages';
 
@@ -27,6 +28,34 @@ function collectBranchIds(node: OutlineTreeNodeType): string[] {
   return ids;
 }
 
+/**
+ * Count message nodes and find earliest timestamp in subtree.
+ */
+function branchStats(node: OutlineTreeNodeType): { count: number; timestamp?: string } {
+  let count = 0;
+  let earliest: string | undefined;
+  function walk(n: OutlineTreeNodeType) {
+    if (n.type === 'user' || n.type === 'assistant' || n.type === 'system') {
+      count++;
+      if (n.timestamp && (!earliest || n.timestamp < earliest)) {
+        earliest = n.timestamp;
+      }
+    }
+    for (const child of n.children) walk(child);
+  }
+  walk(node);
+  return { count, timestamp: earliest };
+}
+
+function formatBranchTime(timestamp?: string): string {
+  if (!timestamp) return '';
+  try {
+    return new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return '';
+  }
+}
+
 const BranchContainerInner: React.FC<BranchContainerProps> = ({
   node,
   isCollapsed,
@@ -36,27 +65,22 @@ const BranchContainerInner: React.FC<BranchContainerProps> = ({
   segmentIndex,
   children,
 }) => {
+  const { t } = useTranslation('chat');
   const isActive = node.isActiveBranch;
   const borderColor = isActive
     ? 'border-green-400 dark:border-green-600'
     : 'border-gray-300 dark:border-gray-600';
-  const label =
-    node.forkType === 'rewind'
-      ? 'rewind'
-      : node.forkType === 'parallel_tools'
-        ? 'parallel'
-        : node.forkType === 'auto_continue'
-          ? 'continue'
-          : node.forkType || 'branch';
+
+  const stats = branchStats(node);
+  const time = formatBranchTime(stats.timestamp);
+  const label = t('outline.branch.label');
 
   const handleClick = () => {
     if (!isActive) {
-      // Switch to this abandoned branch: ancestors + all IDs in this branch subtree
       const branchIds = collectBranchIds(node);
       const fullPath = [...ancestorPath, ...branchIds];
       onSwitchBranch(fullPath, segmentIndex, label);
     }
-    // Always toggle collapse
     onToggle();
   };
 
@@ -73,9 +97,11 @@ const BranchContainerInner: React.FC<BranchContainerProps> = ({
           ▼
         </span>
         <span className={isActive ? 'text-green-500 dark:text-green-400 font-medium' : ''}>
-          {label}
-          {isActive ? ' ✦' : ''}
+          {label} ({stats.count}){isActive ? ' ✦' : ''}
         </span>
+        {time && (
+          <span className="text-gray-400 dark:text-gray-500 font-normal ml-auto">{time}</span>
+        )}
       </button>
       {!isCollapsed && <div>{children}</div>}
     </div>

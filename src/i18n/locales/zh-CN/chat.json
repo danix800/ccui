@@ -245,11 +245,14 @@
     },
     "stats": {
       "segments": "段落：{{count}}",
-      "forks": "分叉点：{{count}}",
       "branches": "分支：{{count}}",
       "messages": "消息：{{count}}"
     },
+    "segment": {
+      "title": "段落 {{index}}"
+    },
     "branch": {
+      "label": "分支",
       "viewingAbandoned": "正在查看废弃分支",
       "returnToActive": "返回活跃链"
     }

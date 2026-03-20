@@ -245,11 +245,14 @@
     },
     "stats": {
       "segments": "Segments: {{count}}",
-      "forks": "Forks: {{count}}",
       "branches": "Branches: {{count}}",
       "messages": "Msgs: {{count}}"
     },
+    "segment": {
+      "title": "Segment {{index}}"
+    },
     "branch": {
+      "label": "Branch",
       "viewingAbandoned": "Viewing abandoned branch",
       "returnToActive": "Return to active"
     }

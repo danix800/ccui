@@ -333,8 +333,9 @@ export function buildOutlineForest(
     const segmentNode: OutlineTreeNode = {
       id: `segment-${segment.segmentIndex}`,
       type: 'segment',
-      content: `Segment ${segment.segmentIndex + 1} (${stats.messages} entries)`,
-      timestamp: segment.entries[0]?.timestamp,
+      content: `${stats.branches} · ${stats.messages}`,
+      timestamp:
+        segment.entries.find((e) => e.timestamp)?.timestamp || segment.entries[0]?.timestamp,
       children: treeRoots,
       depth: 0,
       // Default collapse: old segments collapsed, latest expanded
@@ -372,12 +373,14 @@ function countTreeStats(nodes: OutlineTreeNode[]): {
   let branches = 0;
   let forks = 0;
 
+  const INTERNAL_FORK_TYPES = new Set(['parallel_tools', 'multi_turn']);
+
   function walk(node: OutlineTreeNode): void {
     if (node.type === 'user' || node.type === 'assistant' || node.type === 'system') {
       messages++;
     }
-    if (node.type === 'branch') branches++;
-    if (node.forkType && node.type !== 'branch') forks++;
+    if (node.type === 'branch' && !INTERNAL_FORK_TYPES.has(node.forkType || '')) branches++;
+    if (node.forkType && node.type !== 'branch' && !INTERNAL_FORK_TYPES.has(node.forkType)) forks++;
     for (const child of node.children) walk(child);
   }
 
