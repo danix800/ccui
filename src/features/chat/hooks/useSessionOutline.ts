@@ -119,6 +119,16 @@ export function useSessionOutline({
   const [collapseState, setCollapseState] = useState<Map<string, boolean>>(new Map());
   const [viewingBranch, setViewingBranch] = useState<ViewingBranch | null>(null);
   const [isTreeLoading, setIsTreeLoading] = useState(false);
+  const prevSessionIdRef = useRef(sessionId);
+
+  // Reset viewingBranch when session changes
+  useEffect(() => {
+    if (sessionId !== prevSessionIdRef.current) {
+      prevSessionIdRef.current = sessionId;
+      setViewingBranch(null);
+      setCollapseState(new Map());
+    }
+  }, [sessionId]);
 
   // Fetch tree data
   useEffect(() => {

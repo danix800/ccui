@@ -204,9 +204,9 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-gray-700">
         <div className="flex items-center gap-2">
-          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+          {/* <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
             {t('outline.title')}
-          </span>
+          </span> */}
           {/* View mode toggle */}
           <div className="flex rounded border border-gray-300 dark:border-gray-600 overflow-hidden">
             <button
