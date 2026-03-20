@@ -78,7 +78,13 @@ const FloatingCanvas: React.FC<FloatingCanvasProps> = ({
   const excalidrawApiRef = useRef<ExcalidrawImperativeAPI | null>(null);
 
   const [isMinimized, setIsMinimized] = useState(false);
-  const [isMaximized, setIsMaximized] = useState(false);
+  const [isMaximized, setIsMaximized] = useState(() => {
+    try {
+      return localStorage.getItem('floatingCanvasMaximized') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [zIndex, setZIndex] = useState(() => bringToFront());
   const [isExporting, setIsExporting] = useState(false);
   const [beforeMaximize, setBeforeMaximize] = useState<{
@@ -133,6 +139,11 @@ const FloatingCanvas: React.FC<FloatingCanvasProps> = ({
   const toggleMaximize = useCallback(() => {
     if (isMaximized) {
       setIsMaximized(false);
+      try {
+        localStorage.setItem('floatingCanvasMaximized', 'false');
+      } catch {
+        /* */
+      }
       if (beforeMaximize) {
         setPosition(beforeMaximize.position);
         setSize(beforeMaximize.size);
@@ -140,6 +151,11 @@ const FloatingCanvas: React.FC<FloatingCanvasProps> = ({
     } else {
       setBeforeMaximize({ position, size });
       setIsMaximized(true);
+      try {
+        localStorage.setItem('floatingCanvasMaximized', 'true');
+      } catch {
+        /* */
+      }
       setIsMinimized(false);
     }
   }, [isMaximized, position, size, beforeMaximize, setPosition, setSize]);
