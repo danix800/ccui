@@ -272,7 +272,8 @@ function buildAncestorPath(
   return { path, segmentPaths, totalCount };
 }
 
-/** Collect path from segment root to the fork point containing a target branch. */
+/** Collect path from segment root to the fork point containing a target branch.
+ *  Enters branch nodes to handle nested forks. */
 function collectPathToFork(segment: OutlineTreeNode, targetBranch: OutlineTreeNode): string[] {
   const path: string[] = [];
 
@@ -283,8 +284,17 @@ function collectPathToFork(segment: OutlineTreeNode, targetBranch: OutlineTreeNo
       }
       return false;
     }
-    if (node.type === 'branch') return false;
 
+    // For branch nodes: enter them to search for nested fork points
+    // but don't add the branch wrapper ID itself to the path
+    if (node.type === 'branch') {
+      for (const child of node.children) {
+        if (walk(child)) return true;
+      }
+      return false;
+    }
+
+    // Check if this node's children include the target branch
     if (node.children.some((c) => c.id === targetBranch.id)) {
       path.push(node.id);
       return true;
