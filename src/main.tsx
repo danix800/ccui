@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 
 import App from '@/App';
 import '@/index.css';
+import '@excalidraw/excalidraw/index.css';
 import 'katex/dist/katex.min.css';
 
 // Initialize i18n

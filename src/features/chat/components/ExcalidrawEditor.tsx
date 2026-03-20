@@ -77,11 +77,34 @@ function ExcalidrawEditorInner({ options, theme, langCode, onApiReady }: Excalid
     [onApiReady]
   );
 
+  const baseAppState = useMemo(
+    () => ({
+      showWelcomeScreen: false,
+      viewBackgroundColor: theme === 'dark' ? '#1a1a2e' : '#ffffff',
+    }),
+    [theme]
+  );
+
+  const mergedInitialData = useMemo(() => {
+    if (initialData) {
+      return {
+        ...initialData,
+        appState: {
+          ...(initialData as { appState?: Record<string, unknown> }).appState,
+          ...baseAppState,
+        },
+      } as unknown as ExcalidrawInitialDataState;
+    }
+    return {
+      appState: baseAppState,
+    } as unknown as ExcalidrawInitialDataState;
+  }, [initialData, baseAppState]);
+
   return (
     <div className="w-full h-full">
       <Excalidraw
         excalidrawAPI={handleExcalidrawMount}
-        initialData={initialData}
+        initialData={mergedInitialData}
         theme={theme}
         langCode={langCode}
         UIOptions={{

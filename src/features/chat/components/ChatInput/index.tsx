@@ -105,7 +105,6 @@ interface ChatInputProps {
   /** Clear the pending resumeSessionAt after it's been used */
   clearPendingResumeSessionAt?: () => void;
   /** Canvas integration */
-  onOpenCanvas?: () => void;
   onEditImage?: (fileId: string, file: File) => void;
   /** Called with handleImageFiles so parent can add images programmatically */
   onImageFilesHandlerReady?: (handler: (files: File[]) => void) => void;
@@ -151,7 +150,6 @@ function ChatInput({
   executeCommand,
   pendingResumeSessionAt,
   clearPendingResumeSessionAt,
-  onOpenCanvas,
   onEditImage,
   onImageFilesHandlerReady,
 }: ChatInputProps) {
@@ -561,7 +559,6 @@ function ChatInput({
         >
           <InputControls
             onImageUpload={open}
-            onOpenCanvas={onOpenCanvas}
             onTranscript={handleTranscript}
             onSubmit={handleSubmit}
             isLoading={isLoading}

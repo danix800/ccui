@@ -1,4 +1,3 @@
-import { Pencil } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -8,7 +7,6 @@ interface InputControlsProps {
   hasInput?: boolean | string;
   isLoading?: boolean;
   onImageUpload?: () => void;
-  onOpenCanvas?: () => void;
   onSubmit?: (e: React.FormEvent | React.MouseEvent | React.TouchEvent) => void;
   onTranscript?: (text: string) => void;
   sendByCtrlEnter?: boolean;
@@ -20,7 +18,6 @@ interface InputControlsProps {
  */
 const InputControls: React.FC<InputControlsProps> = ({
   onImageUpload,
-  onOpenCanvas,
   onTranscript,
   onSubmit,
   isLoading,
@@ -51,16 +48,6 @@ const InputControls: React.FC<InputControlsProps> = ({
             d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
           />
         </svg>
-      </button>
-
-      {/* Canvas button */}
-      <button
-        type="button"
-        onClick={onOpenCanvas}
-        className="absolute left-12 top-1/2 transform -translate-y-1/2 p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
-        title={t('input.openCanvas', 'Open Canvas')}
-      >
-        <Pencil className="w-5 h-5 text-gray-500" />
       </button>
 
       {/* Mic button - HIDDEN */}
@@ -106,7 +93,7 @@ const InputControls: React.FC<InputControlsProps> = ({
 
       {/* Hint text inside input box at bottom - Desktop only */}
       <div
-        className={`absolute bottom-1 left-24 right-14 sm:right-40 text-xs text-gray-400 dark:text-gray-500 pointer-events-none hidden sm:block transition-opacity duration-200 ${
+        className={`absolute bottom-1 left-12 right-14 sm:right-40 text-xs text-gray-400 dark:text-gray-500 pointer-events-none hidden sm:block transition-opacity duration-200 ${
           hasInput ? 'opacity-0' : 'opacity-100'
         }`}
       >

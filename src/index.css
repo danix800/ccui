@@ -2,6 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Prevent Tailwind preflight from interfering with Excalidraw's internal checkbox styling */
+.excalidraw .panelColumn .buttonList input[type='checkbox'],
+.excalidraw .ToolIcon input[type='checkbox'],
+.excalidraw .zen-mode-transition input[type='checkbox'] {
+  opacity: 0;
+  position: absolute;
+  pointer-events: none;
+}
+
 /* Outline highlight animation for scroll-to-message navigation */
 @keyframes outline-highlight {
   0% {

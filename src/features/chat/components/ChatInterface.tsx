@@ -360,6 +360,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     setExportJson,
     openCanvas,
     closeCanvas,
+    toggleCanvas,
   } = useCanvasState();
 
   // Ref to hold ChatInput's handleImageFiles for canvas attach
@@ -956,15 +957,18 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     const onToggleOutline = () => setShowOutline((v) => !v);
     const onToggleDebug = () => setShowDebug((v) => !v);
     const onToggleNotebook = () => setShowNotebook((v) => !v);
+    const onToggleCanvas = () => toggleCanvas();
     window.addEventListener('toggle-outline', onToggleOutline);
     window.addEventListener('toggle-debug', onToggleDebug);
     window.addEventListener('toggle-notebook', onToggleNotebook);
+    window.addEventListener('toggle-canvas', onToggleCanvas);
     return () => {
       window.removeEventListener('toggle-outline', onToggleOutline);
       window.removeEventListener('toggle-debug', onToggleDebug);
       window.removeEventListener('toggle-notebook', onToggleNotebook);
+      window.removeEventListener('toggle-canvas', onToggleCanvas);
     };
-  }, []);
+  }, [toggleCanvas]);
 
   // When the user navigates to a *different* session, clear any pending "new session" marker.
   // Do NOT clear if selectedSession matches the pending session (this means the pending
@@ -1701,7 +1705,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             executeCommand={executeCommand as (command: GrouperCommand) => void}
             pendingResumeSessionAt={pendingResumeSessionAt}
             clearPendingResumeSessionAt={() => setPendingResumeSessionAt(null)}
-            onOpenCanvas={() => openCanvas()}
             onEditImage={handleEditImage}
             onImageFilesHandlerReady={handleImageFilesHandlerReady}
           />

@@ -7,6 +7,7 @@ export type ShortcutAction =
   | 'toggle-terminal'
   | 'toggle-debug'
   | 'toggle-notebook'
+  | 'toggle-canvas'
   // Top-right tabs
   | 'tab-chat'
   | 'tab-files'
@@ -81,6 +82,12 @@ export const DEFAULT_SHORTCUTS: ShortcutEntry[] = [
     label: 'Notebook',
     group: 'fab',
     config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'b' },
+  },
+  {
+    action: 'toggle-canvas',
+    label: 'Canvas',
+    group: 'fab',
+    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'p' },
   },
   // Tabs
   {

@@ -27,6 +27,9 @@ const ACTION_HANDLERS: Record<ShortcutAction, (callbacks: GlobalShortcutCallback
   'toggle-notebook': () => {
     window.dispatchEvent(new Event('toggle-notebook'));
   },
+  'toggle-canvas': () => {
+    window.dispatchEvent(new Event('toggle-canvas'));
+  },
   // Tab navigation
   'tab-chat': (cb) => cb.setActiveTab('chat'),
   'tab-files': (cb) => cb.setActiveTab('files'),
