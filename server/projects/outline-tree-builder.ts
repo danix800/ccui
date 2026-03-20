@@ -21,7 +21,15 @@ interface RawJSONLEntry {
   isVisibleInTranscriptOnly?: boolean;
   message?: {
     role: string;
-    content: string | Array<{ type: string; text?: string; name?: string; id?: string }>;
+    content:
+      | string
+      | Array<{
+          type: string;
+          text?: string;
+          name?: string;
+          id?: string;
+          input?: Record<string, unknown>;
+        }>;
   };
   content?: string;
   compactMetadata?: {
@@ -108,12 +116,11 @@ export function buildTreeFromEntries(entries: RawJSONLEntry[]): OutlineTreeNode[
     const children = childrenMap.get(entry.uuid!) || [];
     const nodeType = mapEntryToNodeType(entry);
     const { messageType, toolName } = detectMessageType(entry);
-    const content = extractContent(entry);
 
     const node: OutlineTreeNode = {
       id: entry.uuid!,
       type: nodeType,
-      content: truncateToFirstSentence(content),
+      content: extractContent(entry),
       timestamp: entry.timestamp,
       children: [],
       depth,
@@ -243,19 +250,25 @@ function extractContent(entry: RawJSONLEntry): string {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return '';
   for (const block of content) {
+    // For tool_use blocks, extract key input parameters as content
+    if (block.type === 'tool_use' && block.input) {
+      const input = block.input as Record<string, unknown>;
+      // Common tool input fields in priority order
+      return (
+        (input.file_path as string) ||
+        (input.command as string) ||
+        (input.pattern as string) ||
+        (input.query as string) ||
+        (input.url as string) ||
+        (input.content as string) ||
+        (input.prompt as string) ||
+        (input.description as string) ||
+        ''
+      );
+    }
     if (block.text) return block.text;
   }
   return '';
-}
-
-function truncateToFirstSentence(text: string): string {
-  if (!text) return '';
-  // Strip XML tags
-  const clean = text.replace(/<[^>]+>/g, '').trim();
-  // Find first sentence boundary
-  const match = clean.match(/^(.{1,80}[.!？。])\s/);
-  if (match) return match[1];
-  return clean.length > 80 ? clean.slice(0, 80) + '…' : clean;
 }
 
 /**

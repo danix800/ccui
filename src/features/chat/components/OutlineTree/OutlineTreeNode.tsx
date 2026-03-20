@@ -230,6 +230,8 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
   return (
     <div>
       {chainNodes.map(({ node: n, path, isParallel, hasFork: nHasFork }) => {
+        // Hide tool_result entries (U after tool_use) — they're just return values
+        if (n.messageType === 'tool_result') return null;
         const nIsActive = activeMessageIds?.has(n.id) ?? false;
         return (
           <button
