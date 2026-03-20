@@ -286,12 +286,11 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
           // Linear view (existing)
           (() => {
             // Filter entries by selected branch path (match on uuid)
-            // Skip filtering when viewing the active main chain or no branch selected
-            const shouldFilter =
-              selectedBranch && selectedBranch.path.length > 0 && !selectedBranch.isActive;
-            const filteredEntries = shouldFilter
-              ? entries.filter((entry) => entry.uuid && selectedBranch.path.includes(entry.uuid))
-              : entries;
+            // Only skip filtering when no branch is selected yet (before tree data loads)
+            const filteredEntries =
+              selectedBranch && selectedBranch.path.length > 0
+                ? entries.filter((entry) => entry.uuid && selectedBranch.path.includes(entry.uuid))
+                : entries;
             return (
               <>
                 {isLoading ? (
