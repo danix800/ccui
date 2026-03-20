@@ -17,12 +17,11 @@ interface OutlineTreeNodeProps {
   onSwitchBranch: (path: string[], segmentIndex: number, label?: string) => void;
   activeMessageIds?: Set<string>;
   detail: OutlineDetail;
-  /** Accumulated ancestor IDs from root to this node (for building branch paths) */
   ancestorPath?: string[];
-  /** Segment index for branch switching context */
   segmentIndex?: number;
-  /** Whether this node is inside an active branch (determines click behavior) */
   isInActiveBranch?: boolean;
+  /** Map of branch node ID → hierarchical label (e.g., "1", "2.1") */
+  branchLabels?: Map<string, string>;
 }
 
 function formatTime(timestamp?: string): string {
@@ -61,6 +60,7 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
   ancestorPath = [],
   segmentIndex = 0,
   isInActiveBranch = true,
+  branchLabels,
 }) => {
   const isCollapsed = collapseState.get(node.id) ?? node.isCollapsed ?? false;
 
@@ -86,6 +86,7 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
                   ancestorPath={[]}
                   segmentIndex={segIdx}
                   isInActiveBranch={true}
+                  branchLabels={branchLabels}
                 />
               ))}
             </div>
@@ -109,6 +110,7 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
         onSwitchBranch={onSwitchBranch}
         ancestorPath={ancestorPath}
         segmentIndex={segmentIndex}
+        hierarchicalLabel={branchLabels?.get(node.id)}
       >
         {node.children.map((child) => (
           <OutlineTreeNodeInner
@@ -123,6 +125,7 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
             ancestorPath={ancestorPath}
             segmentIndex={segmentIndex}
             isInActiveBranch={branchIsActive}
+            branchLabels={branchLabels}
           />
         ))}
       </BranchContainer>
@@ -147,6 +150,7 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
             ancestorPath={ancestorPath}
             segmentIndex={segmentIndex}
             isInActiveBranch={isInActiveBranch}
+            branchLabels={branchLabels}
           />
         ))}
       </div>

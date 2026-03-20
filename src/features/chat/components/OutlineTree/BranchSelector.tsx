@@ -70,22 +70,31 @@ const BranchSelectorInner: React.FC<BranchSelectorProps> = ({ options, selected,
                 return (
                   <button
                     key={branch.id}
+                    disabled={branch.disabled}
                     onClick={() => {
-                      onSelect(branch);
-                      setIsOpen(false);
+                      if (!branch.disabled) {
+                        onSelect(branch);
+                        setIsOpen(false);
+                      }
                     }}
                     className={`w-full text-left px-3 py-1 text-[10px] transition-colors ${
-                      isSelected
-                        ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'
-                        : 'hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-400'
+                      branch.disabled
+                        ? 'text-gray-300 dark:text-gray-600 cursor-default'
+                        : isSelected
+                          ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'
+                          : 'hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-400'
                     }`}
                   >
                     <span
                       className={
-                        branch.isActive ? 'text-green-500 dark:text-green-400 font-medium' : ''
+                        branch.isActive && !branch.disabled
+                          ? 'text-green-500 dark:text-green-400 font-medium'
+                          : ''
                       }
                     >
-                      {branchLabel} ({branch.messageCount}){branch.isActive ? ' ✦' : ''}
+                      {branchLabel} ({branch.messageCount})
+                      {branch.isActive && !branch.disabled ? ' ✦' : ''}
+                      {branch.disabled ? ' →' : ''}
                     </span>
                   </button>
                 );

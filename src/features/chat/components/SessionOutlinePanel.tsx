@@ -3,7 +3,11 @@ import { useTranslation } from 'react-i18next';
 
 import { OutlineTreeNode } from '@/features/chat/components/OutlineTree';
 import { BranchSelector } from '@/features/chat/components/OutlineTree/BranchSelector';
-import { extractBranchOptions, type BranchOption } from '@/features/chat/utils/branchOptions';
+import {
+  computeBranchLabels,
+  extractBranchOptions,
+  type BranchOption,
+} from '@/features/chat/utils/branchOptions';
 
 import type { ViewingBranch } from '@/features/chat/hooks/useSessionOutline';
 import type {
@@ -75,6 +79,12 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   const branchOptions = useMemo(() => {
     if (!treeData || treeData.segments.length === 0) return [];
     return extractBranchOptions(treeData);
+  }, [treeData]);
+
+  // Compute hierarchical branch labels for Tree view
+  const branchLabels = useMemo(() => {
+    if (!treeData || treeData.segments.length === 0) return new Map<string, string>();
+    return computeBranchLabels(treeData);
   }, [treeData]);
 
   // Auto-select active branch when options change
@@ -264,6 +274,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                   onSwitchBranch={onSwitchBranch ?? (() => {})}
                   activeMessageIds={activeMessageIds}
                   detail={detail}
+                  branchLabels={branchLabels}
                 />
               ))}
             </div>

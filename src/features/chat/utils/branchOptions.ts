@@ -3,20 +3,20 @@ import type { OutlineTreeNode, OutlineForestResponse } from '@shared/models/api/
 export interface BranchOption {
   id: string;
   segmentIndex: number;
+  /** Hierarchical label like "1", "2.1", "2.2.3" */
   label: string;
   messageCount: number;
   isActive: boolean;
   /** Full cross-segment path for buildLinearView */
   path: string[];
-  /** Per-segment paths that compose this branch (for display with compact dividers) */
+  /** Per-segment paths that compose this branch */
   segmentPaths: { segmentIndex: number; path: string[]; messageCount: number }[];
+  /** Continuation branches are shown but not selectable */
+  disabled?: boolean;
 }
 
 const INTERNAL_FORK_TYPES = new Set(['parallel_tools', 'multi_turn', 'background_task']);
 
-/**
- * Collect all message node IDs in a subtree.
- */
 function collectPath(node: OutlineTreeNode): string[] {
   const ids: string[] = [];
   function walk(n: OutlineTreeNode) {
@@ -29,9 +29,6 @@ function collectPath(node: OutlineTreeNode): string[] {
   return ids;
 }
 
-/**
- * Count message nodes in a subtree.
- */
 function countMessages(node: OutlineTreeNode): number {
   let count = 0;
   function walk(n: OutlineTreeNode) {
@@ -42,77 +39,94 @@ function countMessages(node: OutlineTreeNode): number {
   return count;
 }
 
-/**
- * Check if a subtree contains a node with the given ID.
- */
 function containsId(node: OutlineTreeNode, targetId: string): boolean {
   if (node.id === targetId) return true;
   return node.children.some((child) => containsId(child, targetId));
 }
 
-interface SegmentBranchInfo {
+/**
+ * Compute hierarchical branch labels (e.g., "1", "2.1", "2.2.3")
+ * and collect all real (non-internal) branches with their labels.
+ * Returns a map of branchId → hierarchical label.
+ */
+export function computeBranchLabels(treeData: OutlineForestResponse): Map<string, string> {
+  const labels = new Map<string, string>();
+
+  for (const segment of treeData.segments) {
+    function assignLabels(node: OutlineTreeNode, prefix: string) {
+      // Find real fork points (nodes with real branch children)
+      const realBranches = node.children.filter(
+        (c) => c.type === 'branch' && c.forkType && !INTERNAL_FORK_TYPES.has(c.forkType)
+      );
+
+      if (realBranches.length > 0) {
+        realBranches.forEach((branch, idx) => {
+          const label = prefix ? `${prefix}.${idx + 1}` : `${idx + 1}`;
+          labels.set(branch.id, label);
+          // Recurse into branch to find nested forks
+          for (const child of branch.children) {
+            assignLabels(child, label);
+          }
+        });
+      } else {
+        // Continue down linear chain or internal forks
+        for (const child of node.children) {
+          if (
+            child.type === 'branch' &&
+            child.forkType &&
+            INTERNAL_FORK_TYPES.has(child.forkType)
+          ) {
+            // Internal fork branch — recurse into its children
+            for (const grandchild of child.children) {
+              assignLabels(grandchild, prefix);
+            }
+          } else if (child.type !== 'branch') {
+            assignLabels(child, prefix);
+          }
+        }
+      }
+    }
+
+    assignLabels(segment, '');
+  }
+
+  return labels;
+}
+
+interface SegmentInfo {
   segIdx: number;
   segment: OutlineTreeNode;
-  branches: OutlineTreeNode[];
-  /** The branch (or entire segment if no forks) that continues into the next segment */
   continuationBranchId?: string;
-  /** All IDs in the segment's main/continuation chain */
-  mainPath: string[];
-  mainMessageCount: number;
 }
 
 /**
- * Extract branch options with cross-segment linking.
- *
- * Segments are linked via logicalParentUuid: each compact_boundary points to
- * a message in the previous segment. The branch containing that message is
- * the "continuation branch" — not independently selectable, as it's
- * automatically prepended when viewing any descendant branch.
- *
- * Selectable options:
- * - Leaf branches (in the latest segment)
- * - Abandoned branches in any segment (not the continuation branch)
+ * Extract branch options with cross-segment linking and hierarchical labels.
+ * Includes ALL branches — continuation branches marked as disabled.
  */
 export function extractBranchOptions(treeData: OutlineForestResponse): BranchOption[] {
   const segments = treeData.segments;
   if (segments.length === 0) return [];
 
-  // Step 1: Analyze each segment
-  const segInfos: SegmentBranchInfo[] = segments.map((segment) => {
-    const segIdx = parseInt(segment.id.replace('segment-', ''), 10) || 0;
-    const branches: OutlineTreeNode[] = [];
+  const branchLabels = computeBranchLabels(treeData);
 
-    function findBranches(node: OutlineTreeNode) {
-      if (node.type === 'branch' && node.forkType && !INTERNAL_FORK_TYPES.has(node.forkType)) {
-        branches.push(node);
-        return;
-      }
-      for (const child of node.children) findBranches(child);
-    }
-    findBranches(segment);
+  // Step 1: Analyze segments and find all real branches (including nested)
+  const segInfos: SegmentInfo[] = segments.map((segment) => ({
+    segIdx: parseInt(segment.id.replace('segment-', ''), 10) || 0,
+    segment,
+  }));
 
-    return {
-      segIdx,
-      segment,
-      branches,
-      mainPath: collectPath(segment),
-      mainMessageCount: countMessages(segment),
-    };
-  });
-
-  // Step 2: Mark continuation branches using logicalParentUuid
-  // Walk backwards: segment N+1's logicalParentUuid points into segment N
+  // Step 2: Mark continuation branches
   for (let i = 1; i < segInfos.length; i++) {
     const logicalParent = segments[i].compactMetadata?.logicalParentUuid;
     if (!logicalParent) continue;
 
     const prevInfo = segInfos[i - 1];
-    if (prevInfo.branches.length === 0) {
-      // No forks in previous segment — the entire segment is the continuation
+    // Find which branch in previous segment contains the logicalParentUuid target
+    const allBranches = findAllRealBranches(prevInfo.segment);
+    if (allBranches.length === 0) {
       prevInfo.continuationBranchId = `main-${prevInfo.segIdx}`;
     } else {
-      // Find which branch contains the logicalParentUuid target
-      for (const branch of prevInfo.branches) {
+      for (const branch of allBranches) {
         if (containsId(branch, logicalParent)) {
           prevInfo.continuationBranchId = branch.id;
           break;
@@ -121,115 +135,139 @@ export function extractBranchOptions(treeData: OutlineForestResponse): BranchOpt
     }
   }
 
-  // Step 3: Build the continuation chain path (ancestor segments' continuation branches)
-  // Walk from first segment forward, accumulating the continuation path
-  function buildAncestorPath(upToSegIdx: number): {
-    path: string[];
-    segmentPaths: { segmentIndex: number; path: string[]; messageCount: number }[];
-  } {
-    const path: string[] = [];
-    const segmentPaths: { segmentIndex: number; path: string[]; messageCount: number }[] = [];
-
-    for (let i = 0; i <= upToSegIdx; i++) {
-      const info = segInfos[i];
-      let segPath: string[];
-      let segCount: number;
-
-      if (info.branches.length === 0) {
-        // No forks — use entire segment
-        segPath = info.mainPath;
-        segCount = info.mainMessageCount;
-      } else if (info.continuationBranchId && info.continuationBranchId !== `main-${info.segIdx}`) {
-        // Has forks, continuation is a specific branch
-        const contBranch = info.branches.find((b) => b.id === info.continuationBranchId);
-        if (contBranch) {
-          // Need path from segment root to fork point + continuation branch
-          segPath = collectContinuationPath(info.segment, contBranch);
-          segCount = countPathMessages(segPath, info.segment);
-        } else {
-          segPath = info.mainPath;
-          segCount = info.mainMessageCount;
-        }
-      } else {
-        segPath = info.mainPath;
-        segCount = info.mainMessageCount;
-      }
-
-      path.push(...segPath);
-      segmentPaths.push({ segmentIndex: info.segIdx, path: segPath, messageCount: segCount });
-    }
-
-    return { path, segmentPaths };
-  }
-
-  // Step 4: Generate selectable options
+  // Step 3: Build options
   const options: BranchOption[] = [];
 
   for (let i = 0; i < segInfos.length; i++) {
     const info = segInfos[i];
+    const allBranches = findAllRealBranches(info.segment);
 
-    if (info.branches.length === 0) {
-      // No forks in this segment
-      if (info.continuationBranchId) {
-        // This segment's main chain continues into a later segment — not selectable
-        continue;
-      }
-      // Leaf segment (latest or no successor) — selectable
-      const ancestor = buildAncestorPath(i);
+    if (allBranches.length === 0) {
+      // No forks — single main chain entry
+      const isContinuation = !!info.continuationBranchId;
+      const mainPath = collectPath(info.segment);
+      const mainCount = countMessages(info.segment);
+
+      // Build full path including ancestors
+      const ancestorData = buildAncestorPath(segInfos, segments, i - 1);
+      const fullPath = [...ancestorData.path, ...mainPath];
+      const totalCount = ancestorData.totalCount + mainCount;
+
       options.push({
         id: `main-${info.segIdx}`,
         segmentIndex: info.segIdx,
         label: 'main',
-        messageCount: ancestor.segmentPaths.reduce((sum, s) => sum + s.messageCount, 0),
-        isActive: true,
-        path: ancestor.path,
-        segmentPaths: ancestor.segmentPaths,
+        messageCount: totalCount,
+        isActive: !isContinuation,
+        path: fullPath,
+        segmentPaths: [
+          ...ancestorData.segmentPaths,
+          { segmentIndex: info.segIdx, path: mainPath, messageCount: mainCount },
+        ],
+        disabled: isContinuation,
       });
     } else {
-      // Has forks — add non-continuation branches as selectable
-      info.branches.forEach((branch, branchIdx) => {
-        if (branch.id === info.continuationBranchId) {
-          // This branch continues into a later segment — not independently selectable
-          return;
-        }
-
-        // Build path: ancestors up to previous segment + path to fork + this branch
-        const ancestor = i > 0 ? buildAncestorPath(i - 1) : { path: [], segmentPaths: [] };
+      // Has forks — add all branches
+      for (const branch of allBranches) {
+        const label = branchLabels.get(branch.id) || '?';
+        const isContinuation = branch.id === info.continuationBranchId;
         const branchPath = collectPath(branch);
-        // Also need the path from segment root to the fork point
-        const prefixPath = collectPathToFork(info.segment, branch);
-        const fullPath = [...ancestor.path, ...prefixPath, ...branchPath];
         const branchCount = countMessages(branch);
-        const totalCount =
-          ancestor.segmentPaths.reduce((sum, s) => sum + s.messageCount, 0) + branchCount;
+
+        const ancestorData = buildAncestorPath(segInfos, segments, i - 1);
+        const prefixPath = collectPathToFork(info.segment, branch);
+        const fullPath = [...ancestorData.path, ...prefixPath, ...branchPath];
+        const totalCount = ancestorData.totalCount + branchCount;
 
         options.push({
           id: branch.id,
           segmentIndex: info.segIdx,
-          label: `${branchIdx + 1}`,
+          label,
           messageCount: totalCount,
           isActive: branch.isActiveBranch ?? false,
           path: fullPath,
           segmentPaths: [
-            ...ancestor.segmentPaths,
+            ...ancestorData.segmentPaths,
             {
               segmentIndex: info.segIdx,
               path: [...prefixPath, ...branchPath],
               messageCount: branchCount,
             },
           ],
+          disabled: isContinuation,
         });
-      });
+      }
     }
   }
 
   return options;
 }
 
-/**
- * Collect path from segment root to the fork point that contains a target branch,
- * following the linear chain (not entering other branches).
- */
+/** Find all real (non-internal) branch nodes in a segment, including nested ones. */
+function findAllRealBranches(segment: OutlineTreeNode): OutlineTreeNode[] {
+  const branches: OutlineTreeNode[] = [];
+  function walk(node: OutlineTreeNode) {
+    if (node.type === 'branch' && node.forkType && !INTERNAL_FORK_TYPES.has(node.forkType)) {
+      branches.push(node);
+      // Also look inside this branch for nested forks
+      for (const child of node.children) walk(child);
+      return;
+    }
+    for (const child of node.children) walk(child);
+  }
+  walk(segment);
+  return branches;
+}
+
+/** Build ancestor continuation path up to (and including) the given segment index. */
+function buildAncestorPath(
+  segInfos: SegmentInfo[],
+  segments: OutlineTreeNode[],
+  upToIdx: number
+): {
+  path: string[];
+  segmentPaths: { segmentIndex: number; path: string[]; messageCount: number }[];
+  totalCount: number;
+} {
+  const path: string[] = [];
+  const segmentPaths: { segmentIndex: number; path: string[]; messageCount: number }[] = [];
+  let totalCount = 0;
+
+  for (let i = 0; i <= upToIdx && i < segInfos.length; i++) {
+    const info = segInfos[i];
+    const allBranches = findAllRealBranches(info.segment);
+    let segPath: string[];
+    let segCount: number;
+
+    if (
+      allBranches.length === 0 ||
+      !info.continuationBranchId ||
+      info.continuationBranchId === `main-${info.segIdx}`
+    ) {
+      segPath = collectPath(info.segment);
+      segCount = countMessages(info.segment);
+    } else {
+      const contBranch = allBranches.find((b) => b.id === info.continuationBranchId);
+      if (contBranch) {
+        const prefix = collectPathToFork(info.segment, contBranch);
+        const branchIds = collectPath(contBranch);
+        segPath = [...prefix, ...branchIds];
+        segCount = segPath.length;
+      } else {
+        segPath = collectPath(info.segment);
+        segCount = countMessages(info.segment);
+      }
+    }
+
+    path.push(...segPath);
+    segmentPaths.push({ segmentIndex: info.segIdx, path: segPath, messageCount: segCount });
+    totalCount += segCount;
+  }
+
+  return { path, segmentPaths, totalCount };
+}
+
+/** Collect path from segment root to the fork point containing a target branch. */
 function collectPathToFork(segment: OutlineTreeNode, targetBranch: OutlineTreeNode): string[] {
   const path: string[] = [];
 
@@ -240,50 +278,21 @@ function collectPathToFork(segment: OutlineTreeNode, targetBranch: OutlineTreeNo
       }
       return false;
     }
+    if (node.type === 'branch') return false;
 
-    if (node.type === 'branch') return false; // Don't enter other branches
-
-    // Check if this node's children include the target branch
     if (node.children.some((c) => c.id === targetBranch.id)) {
       path.push(node.id);
-      return true; // Found the fork point
+      return true;
     }
 
     path.push(node.id);
-
-    // Continue down linear chain (skip branch children)
     for (const child of node.children) {
-      if (child.type !== 'branch') {
-        if (walk(child)) return true;
-      } else {
-        // Enter branches to check if they lead to the fork
-        if (walk(child)) return true;
-      }
+      if (walk(child)) return true;
     }
-
-    path.pop(); // Backtrack
+    path.pop();
     return false;
   }
 
   walk(segment);
   return path;
-}
-
-/**
- * Collect the continuation path through a segment (root → fork point → continuation branch).
- */
-function collectContinuationPath(
-  segment: OutlineTreeNode,
-  continuationBranch: OutlineTreeNode
-): string[] {
-  const prefix = collectPathToFork(segment, continuationBranch);
-  const branchPath = collectPath(continuationBranch);
-  return [...prefix, ...branchPath];
-}
-
-/**
- * Count messages for a given path within a segment tree.
- */
-function countPathMessages(path: string[], _segment: OutlineTreeNode): number {
-  return path.length; // Each ID in path is a message node
 }

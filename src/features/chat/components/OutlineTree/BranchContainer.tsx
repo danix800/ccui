@@ -10,6 +10,8 @@ interface BranchContainerProps {
   onSwitchBranch: (path: string[], segmentIndex: number, label?: string) => void;
   ancestorPath: string[];
   segmentIndex: number;
+  /** Hierarchical label like "1", "2.1" — computed by computeBranchLabels */
+  hierarchicalLabel?: string;
   children: React.ReactNode;
 }
 
@@ -63,6 +65,7 @@ const BranchContainerInner: React.FC<BranchContainerProps> = ({
   onSwitchBranch,
   ancestorPath,
   segmentIndex,
+  hierarchicalLabel,
   children,
 }) => {
   const { t } = useTranslation('chat');
@@ -73,7 +76,9 @@ const BranchContainerInner: React.FC<BranchContainerProps> = ({
 
   const stats = branchStats(node);
   const time = formatBranchTime(stats.timestamp);
-  const label = t('outline.branch.label');
+  const label = hierarchicalLabel
+    ? `${t('outline.branch.label')} ${hierarchicalLabel}`
+    : t('outline.branch.label');
 
   const handleClick = () => {
     if (!isActive) {
