@@ -229,9 +229,38 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
 
   return (
     <div>
-      {chainNodes.map(({ node: n, path, isParallel, hasFork: nHasFork }) => {
+      {chainNodes.map(({ node: n, path, isParallel, hasFork: nHasFork }, idx) => {
         // Hide tool_result entries (U after tool_use) — they're just return values
         if (n.messageType === 'tool_result') return null;
+
+        // System/progress entries → thin separator line (deduplicate consecutive)
+        if (n.type === 'system' && n.role !== 'user' && n.role !== 'assistant') {
+          // Skip if previous visible node was also a system separator
+          const prevVisible = chainNodes
+            .slice(0, idx)
+            .reverse()
+            .find((c) => c.node.messageType !== 'tool_result');
+          if (
+            prevVisible &&
+            prevVisible.node.type === 'system' &&
+            prevVisible.node.role !== 'user' &&
+            prevVisible.node.role !== 'assistant'
+          ) {
+            return null;
+          }
+          return (
+            <div
+              key={n.id}
+              className="border-t border-b border-dashed border-blue-300 dark:border-blue-900"
+            />
+          );
+        }
+
+        // Hide empty assistant entries (no content, no tool badge, no thinking)
+        if (n.role === 'assistant' && !n.content && !n.toolName && n.messageType === 'text') {
+          return null;
+        }
+
         const nIsActive = activeMessageIds?.has(n.id) ?? false;
         return (
           <button
@@ -254,7 +283,7 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
                       : 'text-gray-500 dark:text-gray-400'
                 }`}
               >
-                {n.role === 'user' ? 'U' : n.role === 'assistant' ? 'A' : 'S'}
+                {n.role === 'user' ? 'U' : 'A'}
               </span>
               {n.messageType === 'tool_use' && (
                 <span className="text-[10px] px-1 py-0 rounded bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300 flex-shrink-0">
