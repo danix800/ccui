@@ -333,6 +333,7 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
           ancestorPath={lastEntry.path}
           segmentIndex={segmentIndex}
           isInActiveBranch={isInActiveBranch}
+          branchLabels={branchLabels}
         />
       ))}
     </div>

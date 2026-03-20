@@ -171,6 +171,11 @@ export function extractBranchOptions(treeData: OutlineForestResponse): BranchOpt
       for (const branch of allBranches) {
         const label = branchLabels.get(branch.id) || '?';
         const isContinuation = branch.id === info.continuationBranchId;
+        // Non-leaf branches (have sub-branches) are not selectable
+        const hasChildren = allBranches.some(
+          (other) =>
+            other.id !== branch.id && (branchLabels.get(other.id) || '').startsWith(label + '.')
+        );
         const branchPath = collectPath(branch);
         const branchCount = countMessages(branch);
 
@@ -194,7 +199,7 @@ export function extractBranchOptions(treeData: OutlineForestResponse): BranchOpt
               messageCount: branchCount,
             },
           ],
-          disabled: isContinuation,
+          disabled: isContinuation || hasChildren,
         });
       }
     }

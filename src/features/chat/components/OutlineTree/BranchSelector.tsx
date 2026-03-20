@@ -67,6 +67,9 @@ const BranchSelectorInner: React.FC<BranchSelectorProps> = ({ options, selected,
                   branch.label === 'main'
                     ? t('outline.branch.mainChain')
                     : `${t('outline.branch.label')} ${branch.label}`;
+                // Indent based on hierarchy depth (count dots in label)
+                const depth =
+                  branch.label === 'main' ? 0 : (branch.label.match(/\./g) || []).length;
                 return (
                   <button
                     key={branch.id}
@@ -77,13 +80,14 @@ const BranchSelectorInner: React.FC<BranchSelectorProps> = ({ options, selected,
                         setIsOpen(false);
                       }
                     }}
-                    className={`w-full text-left px-3 py-1 text-[10px] transition-colors ${
+                    className={`w-full text-left py-1 text-[10px] transition-colors ${
                       branch.disabled
                         ? 'text-gray-300 dark:text-gray-600 cursor-default'
                         : isSelected
                           ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'
                           : 'hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-400'
                     }`}
+                    style={{ paddingLeft: `${12 + depth * 12}px`, paddingRight: '12px' }}
                   >
                     <span
                       className={

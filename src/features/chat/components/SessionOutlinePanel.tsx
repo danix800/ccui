@@ -84,7 +84,9 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   // Compute hierarchical branch labels for Tree view
   const branchLabels = useMemo(() => {
     if (!treeData || treeData.segments.length === 0) return new Map<string, string>();
-    return computeBranchLabels(treeData);
+    const labels = computeBranchLabels(treeData);
+    if (labels.size > 0) console.log('[outline] branchLabels:', Object.fromEntries(labels));
+    return labels;
   }, [treeData]);
 
   // Auto-select active branch when options change
