@@ -84,18 +84,18 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   // Compute hierarchical branch labels for Tree view
   const branchLabels = useMemo(() => {
     if (!treeData || treeData.segments.length === 0) return new Map<string, string>();
-    const labels = computeBranchLabels(treeData);
-    if (labels.size > 0) console.log('[outline] branchLabels:', Object.fromEntries(labels));
-    return labels;
+    return computeBranchLabels(treeData);
   }, [treeData]);
 
-  // Auto-select active branch when options change
+  // Re-select branch when branchOptions change (new session / new tree data)
   useEffect(() => {
-    if (branchOptions.length > 0 && !selectedBranch) {
+    if (branchOptions.length > 0) {
       const active = branchOptions.find((b) => b.isActive && !b.disabled);
       setSelectedBranch(active || branchOptions.find((b) => !b.disabled) || branchOptions[0]);
+    } else {
+      setSelectedBranch(null);
     }
-  }, [branchOptions, selectedBranch]);
+  }, [branchOptions]);
 
   // Handle branch selection — trigger switchBranch for non-active branches
   const handleBranchSelect = (branch: BranchOption) => {
