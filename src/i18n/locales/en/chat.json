@@ -253,6 +253,7 @@
     },
     "branch": {
       "label": "Branch",
+      "mainChain": "Main",
       "viewingAbandoned": "Viewing abandoned branch",
       "returnToActive": "Return to active"
     }

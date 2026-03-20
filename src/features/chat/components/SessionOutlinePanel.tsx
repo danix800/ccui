@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { OutlineTreeNode } from '@/features/chat/components/OutlineTree';
+import { BranchSelector } from '@/features/chat/components/OutlineTree/BranchSelector';
+import { extractBranchOptions, type BranchOption } from '@/features/chat/utils/branchOptions';
 
 import type { ViewingBranch } from '@/features/chat/hooks/useSessionOutline';
 import type {
@@ -67,6 +69,32 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   const listRef = useRef<HTMLDivElement>(null);
   const prevEntriesLengthRef = useRef(0);
   const prevSessionIdRef = useRef<string | null | undefined>(sessionId);
+  const [selectedBranch, setSelectedBranch] = useState<BranchOption | null>(null);
+
+  // Extract branch options from tree data
+  const branchOptions = useMemo(() => {
+    if (!treeData || treeData.segments.length === 0) return [];
+    return extractBranchOptions(treeData);
+  }, [treeData]);
+
+  // Auto-select active branch when options change
+  useEffect(() => {
+    if (branchOptions.length > 0 && !selectedBranch) {
+      const active = branchOptions.find((b) => b.isActive);
+      setSelectedBranch(active || branchOptions[0]);
+    }
+  }, [branchOptions, selectedBranch]);
+
+  // Handle branch selection — trigger switchBranch for non-active branches
+  const handleBranchSelect = (branch: BranchOption) => {
+    setSelectedBranch(branch);
+    if (branch.isActive) {
+      // Return to active branch view
+      onSwitchBranch?.([], 0);
+    } else {
+      onSwitchBranch?.(branch.path, branch.segmentIndex, branch.label);
+    }
+  };
 
   // Reset tracking when session changes so the next entries load triggers scroll-to-bottom.
   useEffect(() => {
@@ -178,6 +206,14 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
               Tree
             </button>
           </div>
+          {/* Branch selector — visible in List mode when branches exist */}
+          {viewMode === 'linear' && branchOptions.length > 1 && (
+            <BranchSelector
+              options={branchOptions}
+              selected={selectedBranch}
+              onSelect={handleBranchSelect}
+            />
+          )}
         </div>
         {totalCount != null && totalCount > 0 && (
           <span className="text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">
