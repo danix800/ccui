@@ -88,7 +88,8 @@ const BranchContainerInner: React.FC<BranchContainerProps> = ({
     <div className="ml-1">
       <button
         onClick={handleClick}
-        className="flex items-center gap-1 px-2 py-0.5 text-[10px] text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors w-full"
+        className="flex items-center gap-1 px-2 py-0.5 text-[10px] text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors w-full sticky z-[5] bg-white dark:bg-gray-900"
+        style={{ top: '29px' }}
       >
         <span
           style={{ transform: isCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)' }}
