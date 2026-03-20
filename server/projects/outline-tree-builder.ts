@@ -386,7 +386,7 @@ function countTreeStats(nodes: OutlineTreeNode[]): {
   let branches = 0;
   let forks = 0;
 
-  const INTERNAL_FORK_TYPES = new Set(['parallel_tools', 'multi_turn']);
+  const INTERNAL_FORK_TYPES = new Set(['parallel_tools', 'multi_turn', 'background_task']);
 
   function walk(node: OutlineTreeNode): void {
     if (node.type === 'user' || node.type === 'assistant' || node.type === 'system') {

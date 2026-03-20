@@ -12,7 +12,7 @@ export interface BranchOption {
   segmentPaths: { segmentIndex: number; path: string[]; messageCount: number }[];
 }
 
-const INTERNAL_FORK_TYPES = new Set(['parallel_tools', 'multi_turn']);
+const INTERNAL_FORK_TYPES = new Set(['parallel_tools', 'multi_turn', 'background_task']);
 
 /**
  * Collect all message node IDs in a subtree.
