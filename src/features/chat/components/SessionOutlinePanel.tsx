@@ -57,6 +57,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   collapseState,
   onToggleNode,
   onSwitchBranch,
+  viewingBranch,
   isTreeLoading,
 }) => {
   const { t } = useTranslation('chat');
@@ -96,6 +97,16 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
       setSelectedBranch(null);
     }
   }, [branchOptions]);
+
+  // Sync dropdown when BranchBanner "return to active" is clicked
+  useEffect(() => {
+    if (!viewingBranch && branchOptions.length > 0) {
+      const active = branchOptions.find((b) => b.isActive && !b.disabled);
+      if (active && selectedBranch?.id !== active.id) {
+        setSelectedBranch(active);
+      }
+    }
+  }, [viewingBranch, branchOptions, selectedBranch]);
 
   // Handle branch selection — trigger switchBranch for non-active branches
   const handleBranchSelect = (branch: BranchOption) => {
@@ -233,17 +244,19 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
             {displayedLoaded ?? '?'}/{totalCount}
           </span>
         )}
-        <select
-          value={detail}
-          onChange={(e) => onDetailChange(e.target.value as OutlineDetail)}
-          className="text-xs bg-transparent border border-gray-300 dark:border-gray-600 rounded px-1.5 py-0.5 text-gray-700 dark:text-gray-300 min-w-[8rem]"
-        >
-          {DETAIL_VALUES.map((value) => (
-            <option key={value} value={value}>
-              {detailLabels[value]}
-            </option>
-          ))}
-        </select>
+        {viewMode === 'linear' && (
+          <select
+            value={detail}
+            onChange={(e) => onDetailChange(e.target.value as OutlineDetail)}
+            className="text-xs bg-transparent border border-gray-300 dark:border-gray-600 rounded px-1.5 py-0.5 text-gray-700 dark:text-gray-300 min-w-[8rem]"
+          >
+            {DETAIL_VALUES.map((value) => (
+              <option key={value} value={value}>
+                {detailLabels[value]}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       {/* Tree stats bar - pinned below header */}

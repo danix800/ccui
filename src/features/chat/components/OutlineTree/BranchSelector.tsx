@@ -45,7 +45,11 @@ const BranchSelectorInner: React.FC<BranchSelectorProps> = ({ options, selected,
     <div ref={ref} className="relative">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="text-[10px] px-1.5 py-0.5 rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors flex items-center gap-0.5"
+        className={`text-[10px] px-1.5 py-0.5 rounded border transition-colors flex items-center gap-0.5 ${
+          selected?.isActive
+            ? 'border-green-400 dark:border-green-600 text-green-600 dark:text-green-400'
+            : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+        }`}
       >
         <span className="truncate max-w-[6rem]">
           {selectedLabel}
