@@ -332,7 +332,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
         <Button
           variant="ghost"
           className={cn(
-            'w-full justify-start px-3 py-0 h-auto font-normal text-left hover:bg-accent/50 transition-colors duration-200',
+            'w-full justify-start p-2 h-auto font-normal text-left hover:bg-accent/50 transition-colors duration-200',
             selectedSessionId === sessionId &&
               'bg-primary/15 text-primary border-l-2 border-primary font-medium'
           )}
