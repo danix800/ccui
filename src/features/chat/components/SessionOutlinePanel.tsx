@@ -284,10 +284,10 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
         ) : (
           // Linear view (existing)
           (() => {
-            // Filter entries by selected branch path
+            // Filter entries by selected branch path (match on uuid)
             const filteredEntries =
               selectedBranch && selectedBranch.path.length > 0
-                ? entries.filter((entry) => selectedBranch.path.includes(entry.id))
+                ? entries.filter((entry) => entry.uuid && selectedBranch.path.includes(entry.uuid))
                 : entries;
             return (
               <>

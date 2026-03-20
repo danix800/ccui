@@ -141,6 +141,8 @@ export const OutlineEntryDtoSchema = z.object({
   globalIndex: z.number(),
   messageType: z.enum(['text', 'tool_use', 'tool_result', 'thinking']),
   toolName: z.string().optional(),
+  /** JSONL uuid for branch path matching */
+  uuid: z.string().optional(),
   // tree extension (reserved)
   parentId: z.string().optional(),
   branchId: z.string().optional(),

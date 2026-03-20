@@ -951,6 +951,7 @@ async function getSessionOutline(
       globalIndex: idx,
       messageType,
       ...(toolName ? { toolName } : {}),
+      ...(entry.uuid ? { uuid: entry.uuid } : {}),
     });
   }
 
