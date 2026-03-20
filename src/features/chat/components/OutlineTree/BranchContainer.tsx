@@ -81,11 +81,6 @@ const BranchContainerInner: React.FC<BranchContainerProps> = ({
     : t('outline.branch.label');
 
   const handleClick = () => {
-    if (!isActive) {
-      const branchIds = collectBranchIds(node);
-      const fullPath = [...ancestorPath, ...branchIds];
-      onSwitchBranch(fullPath, segmentIndex, label);
-    }
     onToggle();
   };
 

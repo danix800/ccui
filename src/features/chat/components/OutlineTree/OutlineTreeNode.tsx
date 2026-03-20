@@ -223,20 +223,9 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
         ? []
         : tailChildren;
 
-  // Click handler factory
-  const makeClickHandler = (n: OutlineTreeNodeType, path: string[]) => () => {
-    if (isInActiveBranch) {
-      onNavigate(n.id);
-    } else {
-      const descendantIds = collectAllIds(n);
-      const fullPath = [...path.slice(0, -1), ...descendantIds];
-      onSwitchBranch(fullPath, segmentIndex);
-    }
-  };
-
   return (
     <div>
-      {chainNodes.map(({ node: n, path, isParallel, hasFork: nHasFork }, idx) => {
+      {chainNodes.map(({ node: n, isParallel, hasFork: nHasFork }, idx) => {
         // Hide tool_result entries (U after tool_use) — they're just return values
         if (n.messageType === 'tool_result') return null;
 
@@ -270,14 +259,12 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
 
         const nIsActive = activeMessageIds?.has(n.id) ?? false;
         return (
-          <button
+          <div
             key={n.id}
-            data-entry-id={n.id}
-            onClick={makeClickHandler(n, path)}
-            className={`w-full text-left px-3 py-1 border-b transition-colors ${
+            className={`w-full text-left px-3 py-1 border-b ${
               nIsActive
                 ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-100 dark:border-blue-900/50'
-                : 'hover:bg-gray-100 dark:hover:bg-gray-800 border-gray-100 dark:border-gray-800'
+                : 'border-gray-100 dark:border-gray-800'
             }`}
           >
             <div className="flex items-center gap-1.5">
@@ -316,7 +303,7 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
                 {formatTime(n.timestamp)}
               </span>
             </div>
-          </button>
+          </div>
         );
       })}
       {/* Render fork children (multiple children) — only recurse here */}
