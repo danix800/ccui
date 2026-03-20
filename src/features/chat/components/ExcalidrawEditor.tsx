@@ -89,40 +89,35 @@ function ExcalidrawEditorInner({
     } as unknown as ExcalidrawInitialDataState;
   }, [options]);
 
-  const defaultBgColor = theme === 'dark' ? '#1a1a2e' : '#ffffff';
+  // Excalidraw dark mode uses CSS filter: invert() on canvas, so viewBackgroundColor
+  // should always be '#ffffff' - the filter handles making it appear dark.
+  const defaultBgColor = '#ffffff';
 
   const baseAppState = useMemo(
     () => ({
       showWelcomeScreen: false,
       viewBackgroundColor: savedData?.viewBackgroundColor ?? defaultBgColor,
     }),
-    [savedData?.viewBackgroundColor, defaultBgColor]
+    [savedData?.viewBackgroundColor]
   );
 
   const mergedInitialData = useMemo(() => {
     if (initialData) {
-      const merged = {
+      return {
         ...initialData,
         appState: {
           ...(initialData as { appState?: Record<string, unknown> }).appState,
           ...baseAppState,
         },
       } as unknown as ExcalidrawInitialDataState;
-      console.log('[Excalidraw:init] annotation mode, bg=', baseAppState.viewBackgroundColor);
-      return merged;
     }
-    // Restore saved canvas data for blank canvas mode
     if (savedData && savedData.elements.length > 0) {
-      console.log(
-        `[Excalidraw:init] restoring ${savedData.elements.length} elements, bg=${baseAppState.viewBackgroundColor}`
-      );
       return {
         elements: savedData.elements,
         files: savedData.files,
         appState: baseAppState,
       } as unknown as ExcalidrawInitialDataState;
     }
-    console.log('[Excalidraw:init] empty canvas, bg=', baseAppState.viewBackgroundColor);
     return {
       appState: baseAppState,
     } as unknown as ExcalidrawInitialDataState;
@@ -151,12 +146,7 @@ function ExcalidrawEditorInner({
           const liveElements = api.getSceneElements();
           const files = api.getFiles();
           const appState = api.getAppState();
-          console.log(
-            `[Excalidraw:onChange] saving ${liveElements.length} live elements (raw=${elements.length}), bg=${appState.viewBackgroundColor}`
-          );
           onSave([...liveElements], { ...files }, appState.viewBackgroundColor);
-        } else {
-          console.warn('[Excalidraw:onChange] API ref is null, skip save');
         }
       }, 500);
     },
@@ -165,32 +155,8 @@ function ExcalidrawEditorInner({
 
   const excalidrawApiRef = useRef<ExcalidrawImperativeAPI | null>(null);
 
-  // Sync background color when theme changes while canvas is open
-  useEffect(() => {
-    const api = excalidrawApiRef.current;
-    if (!api) {
-      console.log('[Excalidraw:themeSync] No API ref yet');
-      return;
-    }
-    const appState = api.getAppState();
-    const currentBg = appState.viewBackgroundColor;
-    const lightDefaults = ['#ffffff', '#f8f9fa'];
-    const darkDefaults = ['#1a1a2e', '#121212', '#1e1e1e'];
-    const allDefaults = [...lightDefaults, ...darkDefaults];
-    console.log(
-      `[Excalidraw:themeSync] theme=${theme} currentBg=${currentBg} defaultBg=${defaultBgColor} isDefault=${allDefaults.includes(currentBg)}`
-    );
-    if (allDefaults.includes(currentBg)) {
-      api.updateScene({
-        appState: { viewBackgroundColor: defaultBgColor },
-      } as Parameters<typeof api.updateScene>[0]);
-      console.log(`[Excalidraw:themeSync] Updated bg to ${defaultBgColor}`);
-    }
-  }, [theme, defaultBgColor]);
-
   const handleExcalidrawMountCombined = useCallback(
     (api: ExcalidrawImperativeAPI) => {
-      console.log('[Excalidraw:mount] API ready');
       excalidrawApiRef.current = api;
       onApiReady(api);
     },

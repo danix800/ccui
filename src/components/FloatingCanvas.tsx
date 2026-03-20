@@ -28,43 +28,23 @@ function saveCanvasToStorage(
   viewBackgroundColor: string
 ): void {
   try {
-    console.log(
-      `[Canvas:save] elements=${elements.length} files=${Object.keys(files).length} bg=${viewBackgroundColor}`
-    );
     if (elements.length === 0) {
       localStorage.removeItem(CANVAS_STORAGE_KEY);
-      console.log('[Canvas:save] Cleared storage (0 elements)');
       return;
     }
     const data: SavedCanvasData = { elements, files, viewBackgroundColor };
-    const json = JSON.stringify(data);
-    console.log(`[Canvas:save] Writing ${(json.length / 1024).toFixed(1)}KB to localStorage`);
-    localStorage.setItem(CANVAS_STORAGE_KEY, json);
-    // Verify
-    const stored = localStorage.getItem(CANVAS_STORAGE_KEY);
-    const parsed = stored ? (JSON.parse(stored) as SavedCanvasData) : null;
-    console.log(
-      `[Canvas:save] Verify: ${parsed?.elements?.length ?? 'null'} elements, bg=${parsed?.viewBackgroundColor ?? 'null'}`
-    );
-  } catch (e) {
-    console.error('[Canvas:save] FAILED:', e);
+    localStorage.setItem(CANVAS_STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    // ignore quota errors
   }
 }
 
 function loadCanvasFromStorage(): SavedCanvasData | null {
   try {
     const raw = localStorage.getItem(CANVAS_STORAGE_KEY);
-    if (!raw) {
-      console.log('[Canvas:load] Nothing in storage');
-      return null;
-    }
-    const data = JSON.parse(raw) as SavedCanvasData;
-    console.log(
-      `[Canvas:load] Loaded: elements=${data.elements?.length} bg=${data.viewBackgroundColor}`
-    );
-    return data;
-  } catch (e) {
-    console.error('[Canvas:load] FAILED:', e);
+    if (!raw) return null;
+    return JSON.parse(raw) as SavedCanvasData;
+  } catch {
     return null;
   }
 }
@@ -194,19 +174,13 @@ const FloatingCanvas: React.FC<FloatingCanvasProps> = ({
 
   // Load saved canvas data for blank canvas mode
   const savedCanvasData = useMemo(() => {
-    console.log(`[Canvas:useMemo] visible=${visible} isAnnotation=${!!options?.imageDataUrl}`);
     if (!visible || options?.imageDataUrl) return null;
-    const data = loadCanvasFromStorage();
-    console.log(
-      `[Canvas:useMemo] savedCanvasData = ${data ? data.elements.length + ' elements' : 'null'}`
-    );
-    return data;
+    return loadCanvasFromStorage();
   }, [visible, options?.imageDataUrl]);
 
   // Auto-save via Excalidraw onChange (debounced in ExcalidrawEditor)
   const handleCanvasSave = useCallback(
     (elements: unknown[], files: Record<string, unknown>, viewBackgroundColor: string) => {
-      console.log(`[Canvas:onSave] elements=${elements.length} bg=${viewBackgroundColor}`);
       saveCanvasToStorage(elements, files, viewBackgroundColor);
     },
     []
