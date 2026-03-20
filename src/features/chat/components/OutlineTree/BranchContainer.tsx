@@ -85,7 +85,7 @@ const BranchContainerInner: React.FC<BranchContainerProps> = ({
   };
 
   return (
-    <div className={`ml-2 border-l-2 ${borderColor}`}>
+    <div className="ml-1">
       <button
         onClick={handleClick}
         className="flex items-center gap-1 px-2 py-0.5 text-[10px] text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors w-full"
@@ -103,7 +103,7 @@ const BranchContainerInner: React.FC<BranchContainerProps> = ({
           <span className="text-gray-400 dark:text-gray-500 font-normal ml-auto">{time}</span>
         )}
       </button>
-      {!isCollapsed && <div className="ml-2">{children}</div>}
+      {!isCollapsed && <div className={`ml-3 border-l-2 ${borderColor}`}>{children}</div>}
     </div>
   );
 };

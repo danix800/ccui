@@ -72,7 +72,7 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
         <SegmentHeader node={node} isCollapsed={isCollapsed} onToggle={() => onToggle(node.id)} />
         {!isCollapsed &&
           (node.children.length > 0 ? (
-            <div className="ml-3">
+            <div className="ml-4 border-l-2 border-gray-200 dark:border-gray-700">
               {node.children.map((child) => (
                 <OutlineTreeNodeInner
                   key={child.id}
