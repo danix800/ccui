@@ -318,15 +318,15 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                         key={`${entry.id}-${entry.globalIndex}`}
                         data-entry-id={entry.id}
                         onClick={() => onNavigate(entry.id)}
-                        className={`w-full text-left px-3 py-2 border-b transition-colors ${
+                        className={`w-full text-left px-3 py-1 border-b transition-colors ${
                           isActive
                             ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-100 dark:border-blue-900/50'
                             : 'hover:bg-gray-100 dark:hover:bg-gray-800 border-gray-100 dark:border-gray-800'
                         }`}
                       >
-                        <div className="flex items-center gap-1.5 mb-0.5">
+                        <div className="flex items-center gap-1.5">
                           <span
-                            className={`text-xs font-medium ${
+                            className={`text-xs font-medium flex-shrink-0 ${
                               entry.role === 'user'
                                 ? 'text-blue-600 dark:text-blue-400'
                                 : 'text-green-600 dark:text-green-400'
@@ -335,21 +335,23 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                             {entry.role === 'user' ? 'U' : 'A'}
                           </span>
                           {entry.messageType === 'tool_use' && (
-                            <span className="text-[10px] px-1 py-0 rounded bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300">
+                            <span className="text-[10px] px-1 py-0 rounded bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300 flex-shrink-0">
                               {entry.toolName || 'tool'}
                             </span>
                           )}
                           {entry.messageType === 'thinking' && (
-                            <span className="text-[10px] px-1 py-0 rounded bg-yellow-100 dark:bg-yellow-900 text-yellow-700 dark:text-yellow-300">
+                            <span className="text-[10px] px-1 py-0 rounded bg-yellow-100 dark:bg-yellow-900 text-yellow-700 dark:text-yellow-300 flex-shrink-0">
                               thinking
                             </span>
                           )}
-                          <span className="text-[10px] text-gray-400 ml-auto">
+                          {entry.content && (
+                            <span className="text-xs text-gray-500 dark:text-gray-400 truncate min-w-0">
+                              {entry.content}
+                            </span>
+                          )}
+                          <span className="text-[10px] text-gray-400 ml-auto flex-shrink-0">
                             {formatTime(entry.timestamp)}
                           </span>
-                        </div>
-                        <div className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2">
-                          {entry.content}
                         </div>
                       </button>
                     );
