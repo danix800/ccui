@@ -76,6 +76,12 @@ export const SessionMessageDtoSchema = z
     parentUuid: z.string().optional(),
     /** Whether this message is from a subagent sidechain */
     isSidechain: z.boolean().optional(),
+    /** JSONL subtype — e.g. 'compact_boundary' for compact dividers */
+    subtype: z.string().optional(),
+    /** Logical parent UUID linking across compact segments */
+    logicalParentUuid: z.string().optional(),
+    /** Whether this entry is the AI-generated compact summary */
+    isCompactSummary: z.boolean().optional(),
   })
   .strict();
 

@@ -26,6 +26,7 @@ import FloatingNotebook from '@/components/FloatingNotebook';
 import RewindMessageSelector from '@/components/RewindMessageSelector';
 import { BranchBanner } from '@/features/chat/components/BranchBanner';
 import ChatInput from '@/features/chat/components/ChatInput';
+import { CompactBoundaryDivider } from '@/features/chat/components/CompactBoundaryDivider';
 import EmptyStateView from '@/features/chat/components/EmptyStateView';
 import IdleSessionBar from '@/features/chat/components/IdleSessionBar';
 import ImagePreviewModal from '@/features/chat/components/ImagePreviewModal';
@@ -1277,6 +1278,17 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
                   {visibleMessages.map((message, index) => {
                     const prevMessage = index > 0 ? visibleMessages[index - 1] : null;
+
+                    // Render compact boundary dividers between segments
+                    if (message.isCompactBoundary) {
+                      return (
+                        <CompactBoundaryDivider
+                          key={message.id || `compact-${index}`}
+                          trigger={message.compactTrigger}
+                          preTokens={message.compactPreTokens}
+                        />
+                      );
+                    }
 
                     return (
                       <MessageComponent

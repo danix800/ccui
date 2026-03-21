@@ -306,6 +306,9 @@ function toSessionMessageDto(raw: unknown): {
   parentToolUseId?: string;
   agentId?: string;
   parentUuid?: string;
+  subtype?: string;
+  logicalParentUuid?: string;
+  isCompactSummary?: boolean;
 } {
   const obj: UnknownRecord = isRecord(raw) ? raw : {};
 
@@ -362,6 +365,10 @@ function toSessionMessageDto(raw: unknown): {
       typeof obj.parent_tool_use_id === 'string' ? obj.parent_tool_use_id : undefined,
     agentId: typeof obj.agentId === 'string' ? obj.agentId : undefined,
     parentUuid: typeof obj.parentUuid === 'string' ? obj.parentUuid : undefined,
+    subtype: typeof obj.subtype === 'string' ? obj.subtype : undefined,
+    logicalParentUuid:
+      typeof obj.logicalParentUuid === 'string' ? obj.logicalParentUuid : undefined,
+    isCompactSummary: obj.isCompactSummary === true ? true : undefined,
   };
 }
 

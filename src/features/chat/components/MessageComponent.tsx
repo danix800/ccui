@@ -76,6 +76,12 @@ interface MessageType {
   extra?: UnknownRecord;
   parentToolUseId?: string;
   childMessages?: MessageType[];
+  /** Compact boundary divider — rendered as a visual separator between segments */
+  isCompactBoundary?: boolean;
+  compactTrigger?: 'manual' | 'auto';
+  compactPreTokens?: number;
+  /** Compact summary — the AI-generated context summary after a compact */
+  isCompactSummary?: boolean;
 }
 
 interface MessageComponentProps {

@@ -50,6 +50,14 @@ export type RawMessage = Omit<SessionMessageDto, 'message'> & {
   _extractedBase64Images?: Base64Image[];
 };
 
+/** Marker inserted into the converted message list at compact boundary positions */
+export interface CompactBoundaryMarker {
+  _compactBoundary: true;
+  trigger?: 'manual' | 'auto';
+  preTokens?: number;
+  timestamp?: string;
+}
+
 export interface Base64Image {
   type: 'base64';
   mediaType: string;
@@ -101,6 +109,12 @@ export interface ConvertedMessage {
   agentId?: string;
   /** Structured tool result data (contains agentId for Task tools) */
   toolUseResult?: unknown;
+  /** Compact boundary divider — rendered as a visual separator between segments */
+  isCompactBoundary?: boolean;
+  compactTrigger?: 'manual' | 'auto';
+  compactPreTokens?: number;
+  /** Compact summary — the AI-generated context summary after a compact */
+  isCompactSummary?: boolean;
 }
 
 export interface ExtractImageResult {
@@ -162,6 +176,43 @@ export function convertSessionMessages(rawMessages: RawMessage[]): ConvertedMess
 
   // Second pass: process messages and attach tool results to tool uses
   for (const msg of rawMessages) {
+    // Handle compact_boundary entries — insert a visual divider
+    if (msg.type === 'system' && msg.subtype === 'compact_boundary') {
+      converted.push({
+        type: 'assistant',
+        content: '',
+        timestamp: msg.timestamp || new Date().toISOString(),
+        isCompactBoundary: true,
+        compactTrigger: msg.logicalParentUuid ? 'auto' : undefined,
+        sourceId: msg.id,
+      });
+      continue;
+    }
+
+    // Handle compact summary entries
+    if (msg.isCompactSummary) {
+      const summaryContent =
+        typeof msg.message?.content === 'string'
+          ? msg.message.content
+          : Array.isArray(msg.message?.content)
+            ? msg.message.content
+                .filter((p): p is { type: string; text: string } => p.type === 'text' && !!p.text)
+                .map((p) => p.text)
+                .join('\n')
+            : '';
+      if (summaryContent) {
+        converted.push({
+          type: 'assistant',
+          content: summaryContent,
+          timestamp: msg.timestamp || new Date().toISOString(),
+          isCompactSummary: true,
+          sourceId: msg.id,
+          parentUuid: msg.parentUuid ?? undefined,
+        });
+      }
+      continue;
+    }
+
     // Handle user messages
     if (msg.message?.role === 'user' && msg.message?.content) {
       // Agent sidechain user messages (e.g. Task prompt, tool results) should
@@ -676,13 +727,23 @@ export function mergeChildMessages(
  * chain and keeps only entries on that active path. Entries without an `id`
  * (metadata like queue-operation, last-prompt) are always kept.
  *
+ * When the chain hits a compact_boundary entry, the function follows its
+ * logicalParentUuid to continue tracing into the prior segment, enabling
+ * cross-segment active branch display.
+ *
  * Assumption: the last entry with an `id` in the array is always on the active
  * branch. This holds because the JSONL is append-only and the most recently
  * appended entries belong to the latest branch. Multiple rewinds are handled
  * correctly — each creates a new fork, and the latest fork is always last.
  */
 export function filterActiveBranch<
-  T extends { id?: string; parentUuid?: string; agentId?: string },
+  T extends {
+    id?: string;
+    parentUuid?: string;
+    agentId?: string;
+    subtype?: string;
+    logicalParentUuid?: string;
+  },
 >(messages: T[]): T[] {
   // Fast path: no messages or no parentUuid data
   if (messages.length === 0) return messages;
@@ -700,25 +761,118 @@ export function filterActiveBranch<
   // If no main entries have parentUuid, no fork detection is possible — return as-is
   if (!messages.some((m) => m.parentUuid && !isSC(m))) return messages;
 
-  // Walk backwards from the last main entry with an id, following parentUuid chain
+  // Walk backwards from the last main entry with an id, following parentUuid chain.
+  // When a compact_boundary is encountered, bridge into the prior segment.
   const activeUuids = new Set<string>();
   let chainBroken = false;
+
+  // pendingSegmentBridges: compact_boundary ids to trace prior segments from
+  const pendingSegmentBridges: string[] = [];
+
   for (let i = messages.length - 1; i >= 0; i--) {
     if (messages[i].id && !isSC(messages[i])) {
       let current: T | undefined = messages[i];
       while (current) {
         if (current.id) activeUuids.add(current.id);
+
+        // When we reach a compact_boundary, bridge into the prior segment
+        if (current.subtype === 'compact_boundary') {
+          // Try logicalParentUuid first
+          if (current.logicalParentUuid) {
+            const logicalParent = byUuid.get(current.logicalParentUuid);
+            if (logicalParent) {
+              current = logicalParent;
+              continue;
+            }
+          }
+          // logicalParentUuid not resolvable — queue for prior segment tracing
+          if (current.id) {
+            pendingSegmentBridges.push(current.id);
+          }
+          break; // Done with this chain — prior segment will be traced below
+        }
+
         const parent: T | undefined = current.parentUuid
           ? byUuid.get(current.parentUuid)
           : undefined;
         if (!parent && current.parentUuid) {
-          // Parent not in loaded messages — data is incomplete (pagination)
-          // Don't filter, return all messages
+          // Parent not in loaded messages — check if a compact_boundary can bridge
+          const compactBridge: { boundary: T; logicalParent: T } | null = findCompactBridge(
+            messages,
+            current.parentUuid,
+            byUuid
+          );
+          if (compactBridge) {
+            if (compactBridge.boundary.id) activeUuids.add(compactBridge.boundary.id);
+            current = compactBridge.logicalParent;
+            continue;
+          }
           chainBroken = true;
         }
         current = parent;
       }
       break;
+    }
+  }
+
+  // Iteratively trace prior segments (handles multiple compacts without recursion).
+  // JSONL ordering doesn't guarantee segment 1 entries are all before the boundary
+  // (e.g., /compact command entries may appear between segments). Instead, find the
+  // last entry that is NOT already on the active chain AND whose parentUuid chain
+  // doesn't reach any already-active entry — this identifies segment 1 entries.
+  const visitedBoundaries = new Set<string>();
+  while (pendingSegmentBridges.length > 0) {
+    const boundaryId = pendingSegmentBridges.pop()!;
+    if (visitedBoundaries.has(boundaryId)) continue;
+    visitedBoundaries.add(boundaryId);
+
+    // First, expand siblings of the current active set so we fully cover
+    // the current segment before looking for the prior one
+    let expanded = true;
+    while (expanded) {
+      expanded = false;
+      for (const msg of messages) {
+        if (
+          msg.id &&
+          !isSC(msg) &&
+          !activeUuids.has(msg.id) &&
+          msg.parentUuid &&
+          activeUuids.has(msg.parentUuid)
+        ) {
+          activeUuids.add(msg.id);
+          expanded = true;
+        }
+      }
+    }
+
+    // Now find the last main entry NOT in activeUuids — this must be a prior segment entry
+    for (let j = messages.length - 1; j >= 0; j--) {
+      const msg = messages[j];
+      if (msg.id && !isSC(msg) && !activeUuids.has(msg.id) && msg.subtype !== 'compact_boundary') {
+        let cur: T | undefined = msg;
+        while (cur) {
+          if (cur.id) {
+            if (activeUuids.has(cur.id)) break; // Hit current segment — stop
+            activeUuids.add(cur.id);
+          }
+          if (cur.subtype === 'compact_boundary') {
+            if (cur.id) activeUuids.add(cur.id);
+            if (cur.logicalParentUuid) {
+              const logicalParent = byUuid.get(cur.logicalParentUuid);
+              if (logicalParent) {
+                cur = logicalParent;
+                continue;
+              }
+            }
+            if (cur.id) {
+              pendingSegmentBridges.push(cur.id);
+            }
+            break;
+          }
+          cur = cur.parentUuid ? byUuid.get(cur.parentUuid) : undefined;
+        }
+        break;
+      }
     }
   }
 
@@ -749,6 +903,57 @@ export function filterActiveBranch<
 
   // Keep: active chain entries, metadata (no id), and all sidechain entries
   return messages.filter((msg) => !msg.id || isSC(msg) || activeUuids.has(msg.id));
+}
+
+/**
+ * Find a compact_boundary that can bridge a broken parentUuid chain.
+ *
+ * When a message's parentUuid points to an entry not in the loaded set,
+ * check if a compact_boundary's id matches the parentUuid. If so,
+ * use its logicalParentUuid to find the logical parent in a prior segment.
+ */
+function findCompactBridge<
+  T extends {
+    id?: string;
+    parentUuid?: string;
+    subtype?: string;
+    logicalParentUuid?: string;
+    agentId?: string;
+  },
+>(
+  messages: T[],
+  missingParentUuid: string,
+  byUuid: Map<string, T>
+): { boundary: T; logicalParent: T } | null {
+  // Check if any compact_boundary entry has the missingParentUuid as its id
+  for (const msg of messages) {
+    if (msg.id === missingParentUuid && msg.subtype === 'compact_boundary') {
+      if (msg.logicalParentUuid) {
+        const logicalParent = byUuid.get(msg.logicalParentUuid);
+        if (logicalParent) {
+          return { boundary: msg, logicalParent };
+        }
+      }
+    }
+  }
+
+  // Also check if any compact_boundary's logicalParentUuid can bridge:
+  // the message's parentUuid might point to a regular entry whose own parent
+  // chain is severed at the compact boundary
+  for (const msg of messages) {
+    if (
+      msg.subtype === 'compact_boundary' &&
+      msg.logicalParentUuid &&
+      msg.parentUuid === missingParentUuid
+    ) {
+      const logicalParent = byUuid.get(msg.logicalParentUuid);
+      if (logicalParent) {
+        return { boundary: msg, logicalParent };
+      }
+    }
+  }
+
+  return null;
 }
 
 /**
