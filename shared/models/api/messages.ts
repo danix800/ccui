@@ -74,6 +74,8 @@ export const SessionMessageDtoSchema = z
     agentId: z.string().optional(),
     /** JSONL parentUuid — links to the parent entry's uuid for tree reconstruction */
     parentUuid: z.string().optional(),
+    /** Whether this message is from a subagent sidechain */
+    isSidechain: z.boolean().optional(),
   })
   .strict();
 

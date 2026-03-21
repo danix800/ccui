@@ -681,35 +681,72 @@ export function mergeChildMessages(
  * appended entries belong to the latest branch. Multiple rewinds are handled
  * correctly — each creates a new fork, and the latest fork is always last.
  */
-export function filterActiveBranch<T extends { id?: string; parentUuid?: string }>(
-  messages: T[]
-): T[] {
+export function filterActiveBranch<
+  T extends { id?: string; parentUuid?: string; agentId?: string },
+>(messages: T[]): T[] {
   // Fast path: no messages or no parentUuid data
   if (messages.length === 0) return messages;
 
-  // Build uuid → message map (only entries with id)
+  // Sidechain (subagent) messages have agentId set — they form independent
+  // chains and must not participate in main chain tracing
+  const isSC = (m: T) => !!m.agentId;
+
+  // Build uuid → message map (only main entries with id)
   const byUuid = new Map<string, T>();
   for (const msg of messages) {
-    if (msg.id) byUuid.set(msg.id, msg);
+    if (msg.id && !isSC(msg)) byUuid.set(msg.id, msg);
   }
 
-  // If no entries have parentUuid, no fork detection is possible — return as-is
-  if (!messages.some((m) => m.parentUuid)) return messages;
+  // If no main entries have parentUuid, no fork detection is possible — return as-is
+  if (!messages.some((m) => m.parentUuid && !isSC(m))) return messages;
 
-  // Walk backwards from the last entry with an id, following parentUuid chain
+  // Walk backwards from the last main entry with an id, following parentUuid chain
   const activeUuids = new Set<string>();
+  let chainBroken = false;
   for (let i = messages.length - 1; i >= 0; i--) {
-    if (messages[i].id) {
-      // Start from the last entry with an id and walk the chain
+    if (messages[i].id && !isSC(messages[i])) {
       let current: T | undefined = messages[i];
       while (current) {
         if (current.id) activeUuids.add(current.id);
-        current = current.parentUuid ? byUuid.get(current.parentUuid) : undefined;
+        const parent: T | undefined = current.parentUuid
+          ? byUuid.get(current.parentUuid)
+          : undefined;
+        if (!parent && current.parentUuid) {
+          // Parent not in loaded messages — data is incomplete (pagination)
+          // Don't filter, return all messages
+          chainBroken = true;
+        }
+        current = parent;
       }
       break;
     }
   }
 
-  // Keep entries that are on the active chain or have no id (metadata entries)
-  return messages.filter((msg) => !msg.id || activeUuids.has(msg.id));
+  // If chain broke due to incomplete data, return all messages unfiltered
+  if (chainBroken) return messages;
+
+  // Also include siblings and their descendants and their descendants: any message whose parentUuid
+  // is on the active chain. Iterate until no more additions (handles chains
+  // hanging off parallel fork siblings: fork → tool_result → progress → ...)
+  let changed = true;
+  let rounds = 0;
+  while (changed) {
+    changed = false;
+    rounds++;
+    for (const msg of messages) {
+      if (
+        msg.id &&
+        !isSC(msg) &&
+        !activeUuids.has(msg.id) &&
+        msg.parentUuid &&
+        activeUuids.has(msg.parentUuid)
+      ) {
+        activeUuids.add(msg.id);
+        changed = true;
+      }
+    }
+  }
+
+  // Keep: active chain entries, metadata (no id), and all sidechain entries
+  return messages.filter((msg) => !msg.id || isSC(msg) || activeUuids.has(msg.id));
 }
