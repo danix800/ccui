@@ -82,6 +82,9 @@ export const SessionMessageDtoSchema = z
     logicalParentUuid: z.string().optional(),
     /** Whether this entry is the AI-generated compact summary */
     isCompactSummary: z.boolean().optional(),
+    /** Compact boundary metadata — trigger type and pre-compact token count */
+    compactTrigger: z.string().optional(),
+    compactPreTokens: z.number().optional(),
   })
   .strict();
 
@@ -145,7 +148,7 @@ export const OutlineEntryDtoSchema = z.object({
   role: z.enum(['user', 'assistant']),
   timestamp: z.string(),
   globalIndex: z.number(),
-  messageType: z.enum(['text', 'tool_use', 'tool_result', 'thinking']),
+  messageType: z.enum(['text', 'tool_use', 'tool_result', 'thinking', 'compact_boundary']),
   toolName: z.string().optional(),
   /** JSONL uuid for branch path matching */
   uuid: z.string().optional(),

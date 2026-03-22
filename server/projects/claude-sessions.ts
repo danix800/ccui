@@ -30,6 +30,7 @@ interface ClaudeProviderSessionEntry {
   parentUuid?: string | null;
   leafUuid?: string;
   type?: string;
+  subtype?: string;
   summary?: string;
   timestamp?: string;
   cwd?: string;
@@ -40,6 +41,8 @@ interface ClaudeProviderSessionEntry {
   agentId?: string;
   /** Structured tool result data (e.g. for Task/Agent tools, contains agentId) */
   toolUseResult?: unknown;
+  /** Compact boundary metadata */
+  compactMetadata?: { trigger?: string; preTokens?: number };
 }
 
 interface ClaudeProviderSessionMeta {
@@ -925,6 +928,29 @@ async function getSessionOutline(
 
     // Skip sidechain messages
     if (entry.isSidechain) continue;
+
+    // Emit compact_boundary entries as special outline dividers
+    if (entry.type === 'system' && entry.subtype === 'compact_boundary') {
+      const compactMeta = entry.compactMetadata as
+        | { trigger?: string; preTokens?: number }
+        | undefined;
+      const triggerLabel = compactMeta?.trigger === 'manual' ? ' (manual)' : '';
+      const tokenLabel = compactMeta?.preTokens
+        ? ` · ${Math.round(compactMeta.preTokens / 1000)}k tokens`
+        : '';
+      candidates.push({
+        _role: 'assistant',
+        id: `compact-${idx}`,
+        content: `compact${triggerLabel}${tokenLabel}`,
+        role: 'assistant',
+        timestamp: entry.timestamp || '',
+        globalIndex: idx,
+        messageType: 'compact_boundary',
+        ...(entry.uuid ? { uuid: entry.uuid } : {}),
+      });
+      continue;
+    }
+
     // Skip entries without a message
     if (!entry.message) continue;
 
@@ -956,6 +982,10 @@ async function getSessionOutline(
   }
 
   // Filter based on detail level
+  // Always preserve compact_boundary entries regardless of detail level
+  const compactEntries = candidates
+    .filter((c) => c.messageType === 'compact_boundary')
+    .map(stripInternal);
   let entries: OutlineEntryDto[];
 
   switch (detail) {
@@ -994,6 +1024,13 @@ async function getSessionOutline(
       entries = candidates
         .filter((c) => c.role === 'user' && c.messageType === 'text')
         .map(stripInternal);
+  }
+
+  // Merge compact_boundary entries back into the list at their correct positions
+  if (compactEntries.length > 0 && detail !== 'full') {
+    const merged = [...entries, ...compactEntries];
+    merged.sort((a, b) => a.globalIndex - b.globalIndex);
+    entries = merged;
   }
 
   return {

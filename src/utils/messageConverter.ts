@@ -183,7 +183,8 @@ export function convertSessionMessages(rawMessages: RawMessage[]): ConvertedMess
         content: '',
         timestamp: msg.timestamp || new Date().toISOString(),
         isCompactBoundary: true,
-        compactTrigger: msg.logicalParentUuid ? 'auto' : undefined,
+        compactTrigger: (msg.compactTrigger as 'manual' | 'auto') || undefined,
+        compactPreTokens: msg.compactPreTokens || undefined,
         sourceId: msg.id,
       });
       continue;

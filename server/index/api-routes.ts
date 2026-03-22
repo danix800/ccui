@@ -309,6 +309,8 @@ function toSessionMessageDto(raw: unknown): {
   subtype?: string;
   logicalParentUuid?: string;
   isCompactSummary?: boolean;
+  compactTrigger?: string;
+  compactPreTokens?: number;
 } {
   const obj: UnknownRecord = isRecord(raw) ? raw : {};
 
@@ -369,6 +371,14 @@ function toSessionMessageDto(raw: unknown): {
     logicalParentUuid:
       typeof obj.logicalParentUuid === 'string' ? obj.logicalParentUuid : undefined,
     isCompactSummary: obj.isCompactSummary === true ? true : undefined,
+    compactTrigger:
+      isRecord(obj.compactMetadata) && typeof obj.compactMetadata.trigger === 'string'
+        ? obj.compactMetadata.trigger
+        : undefined,
+    compactPreTokens:
+      isRecord(obj.compactMetadata) && typeof obj.compactMetadata.preTokens === 'number'
+        ? obj.compactMetadata.preTokens
+        : undefined,
   };
 }
 

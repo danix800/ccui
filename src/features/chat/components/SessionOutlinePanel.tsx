@@ -302,7 +302,11 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
             // Only skip filtering when no branch is selected yet (before tree data loads)
             const filteredEntries =
               selectedBranch && selectedBranch.path.length > 0
-                ? entries.filter((entry) => entry.uuid && selectedBranch.path.includes(entry.uuid))
+                ? entries.filter(
+                    (entry) =>
+                      entry.messageType === 'compact_boundary' ||
+                      (entry.uuid && selectedBranch.path.includes(entry.uuid))
+                  )
                 : entries;
             return (
               <>
@@ -312,6 +316,22 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                   <div className="p-4 text-center text-sm text-gray-400">No entries</div>
                 ) : (
                   filteredEntries.map((entry) => {
+                    // Render compact_boundary as a divider
+                    if (entry.messageType === 'compact_boundary') {
+                      return (
+                        <div
+                          key={`${entry.id}-${entry.globalIndex}`}
+                          className="flex items-center gap-2 px-3 py-1 border-b border-dashed border-gray-100 dark:border-gray-800"
+                        >
+                          <div className="flex-1 border-t border-dashed border-amber-300 dark:border-amber-700" />
+                          <span className="text-[10px] text-amber-600 dark:text-amber-400 whitespace-nowrap">
+                            {entry.content || 'compact'}
+                          </span>
+                          <div className="flex-1 border-t border-dashed border-amber-300 dark:border-amber-700" />
+                        </div>
+                      );
+                    }
+
                     const isActive = activeEntryIds.has(entry.id);
                     return (
                       <button
