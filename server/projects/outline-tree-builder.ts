@@ -337,10 +337,8 @@ export function buildOutlineForest(
   const segmentNodes: OutlineTreeNode[] = segments.map((segment) => {
     const treeRoots = buildTreeFromEntries(segment.entries);
 
-    // Mark active branch in last segment
-    if (segment.segmentIndex === segments.length - 1) {
-      markActiveBranch(treeRoots);
-    }
+    // Mark active branch (latest leaf → root) in every segment
+    markActiveBranch(treeRoots);
 
     // Count stats
     const stats = countTreeStats(treeRoots);
