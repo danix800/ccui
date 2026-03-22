@@ -208,6 +208,11 @@ function classifyFork(parent: RawJSONLEntry, children: RawJSONLEntry[]): ForkTyp
     const hasLargeGap = progressChildren.some((c) => c.globalIndex - parentIdx > 50);
     if (hasLargeGap) return 'background_task';
 
+    // If there's also a user message child, this is a rewind where the original
+    // path continued via progress but the user rewound and sent a new message
+    const hasUserChild = children.some((c) => c.type === 'user' && c.message?.role === 'user');
+    if (hasUserChild) return 'rewind';
+
     // Otherwise multi-turn continuation
     return 'multi_turn';
   }
