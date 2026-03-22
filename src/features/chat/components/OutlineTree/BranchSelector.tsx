@@ -95,9 +95,11 @@ const BranchSelectorInner: React.FC<BranchSelectorProps> = ({ options, selected,
                   >
                     <span
                       className={
-                        branch.isActive && !branch.disabled
-                          ? 'text-green-500 dark:text-green-400 font-medium'
-                          : ''
+                        branch.isActive && branch.disabled
+                          ? 'text-green-400/60 dark:text-green-500/60'
+                          : branch.isActive && !branch.disabled
+                            ? 'text-green-500 dark:text-green-400 font-medium'
+                            : ''
                       }
                     >
                       {branchLabel} ({branch.messageCount})
