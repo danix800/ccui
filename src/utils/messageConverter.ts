@@ -886,28 +886,6 @@ export function filterActiveBranch<
   // If chain broke due to incomplete data, return all messages unfiltered
   if (chainBroken) return messages;
 
-  // Also include siblings and their descendants and their descendants: any message whose parentUuid
-  // is on the active chain. Iterate until no more additions (handles chains
-  // hanging off parallel fork siblings: fork → tool_result → progress → ...)
-  let changed = true;
-  let rounds = 0;
-  while (changed) {
-    changed = false;
-    rounds++;
-    for (const msg of messages) {
-      if (
-        msg.id &&
-        !isSC(msg) &&
-        !activeUuids.has(msg.id) &&
-        msg.parentUuid &&
-        activeUuids.has(msg.parentUuid)
-      ) {
-        activeUuids.add(msg.id);
-        changed = true;
-      }
-    }
-  }
-
   // Keep: active chain entries, metadata (no id), and all sidechain entries
   return messages.filter((msg) => !msg.id || isSC(msg) || activeUuids.has(msg.id));
 }
