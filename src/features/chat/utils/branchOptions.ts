@@ -126,10 +126,19 @@ export function extractBranchOptions(treeData: OutlineForestResponse): BranchOpt
     if (allBranches.length === 0) {
       prevInfo.continuationBranchId = `main-${prevInfo.segIdx}`;
     } else {
+      let found = false;
       for (const branch of allBranches) {
         if (containsId(branch, logicalParent)) {
           prevInfo.continuationBranchId = branch.id;
+          found = true;
           break;
+        }
+      }
+      // Fallback: if logicalParentUuid doesn't resolve, use the active branch
+      if (!found) {
+        const activeBranch = allBranches.find((b) => b.isActiveBranch);
+        if (activeBranch) {
+          prevInfo.continuationBranchId = activeBranch.id;
         }
       }
     }
