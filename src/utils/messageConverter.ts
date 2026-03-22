@@ -870,7 +870,13 @@ export function filterActiveBranch<
             }
             break;
           }
-          cur = cur.parentUuid ? byUuid.get(cur.parentUuid) : undefined;
+          const nextParent: T | undefined = cur.parentUuid ? byUuid.get(cur.parentUuid) : undefined;
+          if (!nextParent && cur.parentUuid) {
+            // Parent not in loaded messages — data is incomplete (pagination)
+            chainBroken = true;
+            break;
+          }
+          cur = nextParent;
         }
         break;
       }
