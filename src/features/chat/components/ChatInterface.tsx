@@ -308,7 +308,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       const containerRect = outlineContainerRef.current.getBoundingClientRect();
       const newWidth = Math.min(
         OUTLINE_MAX_WIDTH,
-        Math.max(OUTLINE_MIN_WIDTH, containerRect.right - e.clientX)
+        Math.max(OUTLINE_MIN_WIDTH, e.clientX - containerRect.left)
       );
       setOutlineWidth(newWidth);
     },
@@ -1219,331 +1219,245 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           }
         `}
       </style>
-      <div className="h-full flex flex-col relative">
-        {/* Messages + Outline Row */}
-        <div
-          ref={outlineContainerRef}
-          className="flex-1 flex min-h-0 relative border-b border-gray-200 dark:border-gray-700"
-        >
-          {/* Messages Area - Scrollable Middle Section */}
-          <div className="flex-1 flex flex-col min-w-0">
-            {outlineViewingBranch && (
-              <BranchBanner
-                label={outlineViewingBranch.label}
-                onReturn={outlineReturnToActiveBranch}
-              />
-            )}
+      <div ref={outlineContainerRef} className="h-full flex flex-row relative">
+        {/* Outline Panel - left side, full height */}
+        <SessionOutlinePanel
+          visible={showOutline}
+          entries={outlineEntries}
+          detail={outlineDetail}
+          onDetailChange={setOutlineDetail}
+          onNavigate={(id) => scrollToMessage(id)}
+          isLoading={isOutlineLoading}
+          loadedCount={sessionMessages.length}
+          totalCount={totalMessages}
+          sessionId={currentSessionId}
+          activeMessageIds={visibleMessageIds}
+          width={outlineWidth}
+          treeData={outlineTreeData}
+          collapseState={outlineCollapseState}
+          onToggleNode={outlineToggleNode}
+          onSwitchBranch={outlineSwitchBranch}
+          viewingBranch={outlineViewingBranch}
+          isTreeLoading={isOutlineTreeLoading}
+        />
+
+        {/* Outline resize handle */}
+        {showOutline && (
+          <div
+            className={`h-full w-1 cursor-col-resize flex-shrink-0 group ${
+              isResizingOutline ? 'bg-primary' : 'hover:bg-primary/50'
+            }`}
+            onMouseDown={handleOutlineResizeStart}
+            onDoubleClick={handleOutlineResizeDoubleClick}
+            title="拖动调整宽度，双击重置"
+          >
             <div
-              ref={scrollContainerRef}
-              onWheel={handleScroll}
-              onTouchMove={handleScroll}
-              className="flex-1 overflow-y-auto overflow-x-hidden px-0 py-3 sm:p-4 space-y-3 sm:space-y-4 relative"
-            >
-              {isLoadingSessionMessages && chatMessages.length === 0 ? (
-                <div className="text-center text-gray-500 dark:text-gray-400 mt-8">
-                  <div className="flex items-center justify-center space-x-2">
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-400"></div>
-                    <p>{t('session.loading.sessionMessages')}</p>
-                  </div>
-                </div>
-              ) : chatMessages.length === 0 ? (
-                <EmptyStateView
-                  selectedSession={selectedSession}
-                  currentSessionId={currentSessionId}
-                  provider={provider}
-                  setProvider={setProvider}
-                  claudeModel={claudeModel}
-                  setClaudeModel={setClaudeModel}
-                  cursorModel={cursorModel}
-                  setCursorModel={setCursorModel}
-                  codexModel={codexModel}
-                  setCodexModel={setCodexModel}
-                  opencodeModel={opencodeModel}
-                  setOpencodeModel={setOpencodeModel}
-                  textareaRef={textareaRef}
-                  setInput={setInput}
-                  onShowAllTasks={onShowAllTasks}
+              className={`h-full w-full ${isResizingOutline ? '' : 'group-hover:bg-primary/30'}`}
+            />
+          </div>
+        )}
+
+        {/* Right column: messages + input */}
+        <div className="flex-1 flex flex-col min-w-0 relative">
+          {/* Messages Area - Scrollable */}
+          <div className="flex-1 flex flex-col min-h-0 relative border-b border-gray-200 dark:border-gray-700">
+            <div className="flex-1 flex flex-col min-w-0">
+              {outlineViewingBranch && (
+                <BranchBanner
+                  label={outlineViewingBranch.label}
+                  onReturn={outlineReturnToActiveBranch}
                 />
-              ) : (
-                <>
-                  <PaginationIndicators
-                    isLoadingMoreMessages={isLoadingMoreMessages}
-                    hasMoreMessages={hasMoreMessages}
-                    totalMessages={totalMessages}
-                    sessionMessagesCount={sessionMessages.length}
-                    chatMessagesCount={chatMessages.length}
-                    visibleMessageCount={visibleMessageCount}
-                    onLoadEarlierMessages={loadEarlierMessages}
+              )}
+              <div
+                ref={scrollContainerRef}
+                onWheel={handleScroll}
+                onTouchMove={handleScroll}
+                className="flex-1 overflow-y-auto overflow-x-hidden px-0 py-3 sm:p-4 space-y-3 sm:space-y-4 relative"
+              >
+                {isLoadingSessionMessages && chatMessages.length === 0 ? (
+                  <div className="text-center text-gray-500 dark:text-gray-400 mt-8">
+                    <div className="flex items-center justify-center space-x-2">
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-400"></div>
+                      <p>{t('session.loading.sessionMessages')}</p>
+                    </div>
+                  </div>
+                ) : chatMessages.length === 0 ? (
+                  <EmptyStateView
+                    selectedSession={selectedSession}
+                    currentSessionId={currentSessionId}
+                    provider={provider}
+                    setProvider={setProvider}
+                    claudeModel={claudeModel}
+                    setClaudeModel={setClaudeModel}
+                    cursorModel={cursorModel}
+                    setCursorModel={setCursorModel}
+                    codexModel={codexModel}
+                    setCodexModel={setCodexModel}
+                    opencodeModel={opencodeModel}
+                    setOpencodeModel={setOpencodeModel}
+                    textareaRef={textareaRef}
+                    setInput={setInput}
+                    onShowAllTasks={onShowAllTasks}
                   />
+                ) : (
+                  <>
+                    <PaginationIndicators
+                      isLoadingMoreMessages={isLoadingMoreMessages}
+                      hasMoreMessages={hasMoreMessages}
+                      totalMessages={totalMessages}
+                      sessionMessagesCount={sessionMessages.length}
+                      chatMessagesCount={chatMessages.length}
+                      visibleMessageCount={visibleMessageCount}
+                      onLoadEarlierMessages={loadEarlierMessages}
+                    />
 
-                  {visibleMessages.map((message, index) => {
-                    const prevMessage = index > 0 ? visibleMessages[index - 1] : null;
+                    {visibleMessages.map((message, index) => {
+                      const prevMessage = index > 0 ? visibleMessages[index - 1] : null;
 
-                    // Render compact boundary dividers between segments
-                    if (message.isCompactBoundary) {
+                      // Render compact boundary dividers between segments
+                      if (message.isCompactBoundary) {
+                        return (
+                          <CompactBoundaryDivider
+                            key={message.id || `compact-${index}`}
+                            trigger={message.compactTrigger}
+                            preTokens={message.compactPreTokens}
+                          />
+                        );
+                      }
+
                       return (
-                        <CompactBoundaryDivider
-                          key={message.id || `compact-${index}`}
-                          trigger={message.compactTrigger}
-                          preTokens={message.compactPreTokens}
+                        <MessageComponent
+                          key={message.id || `msg-${index}`}
+                          message={message}
+                          index={index}
+                          prevMessage={prevMessage ?? undefined}
+                          createDiff={createDiff}
+                          onFileOpen={handleFileOpenWithImages}
+                          onShowSettings={onShowSettings}
+                          onGrantToolPermission={
+                            handleGrantToolPermission as React.ComponentProps<
+                              typeof MessageComponent
+                            >['onGrantToolPermission']
+                          }
+                          onPermissionDecision={handlePermissionDecision}
+                          pendingPermissionRequests={pendingPermissionRequests}
+                          autoExpandTools={autoExpandTools}
+                          showRawParameters={showRawParameters}
+                          showBashOutput={showBashOutput}
+                          showThinking={showThinking}
+                          selectedProject={selectedProject}
+                          provider={provider}
+                          onRegisterImage={registerImagePath}
+                          onPreviewImage={setGlobalPreviewImage}
                         />
                       );
-                    }
+                    })}
+                  </>
+                )}
 
-                    return (
-                      <MessageComponent
-                        key={message.id || `msg-${index}`}
-                        message={message}
-                        index={index}
-                        prevMessage={prevMessage ?? undefined}
-                        createDiff={createDiff}
-                        onFileOpen={handleFileOpenWithImages}
-                        onShowSettings={onShowSettings}
-                        onGrantToolPermission={
-                          handleGrantToolPermission as React.ComponentProps<
-                            typeof MessageComponent
-                          >['onGrantToolPermission']
-                        }
-                        onPermissionDecision={handlePermissionDecision}
-                        pendingPermissionRequests={pendingPermissionRequests}
-                        autoExpandTools={autoExpandTools}
-                        showRawParameters={showRawParameters}
-                        showBashOutput={showBashOutput}
-                        showThinking={showThinking}
-                        selectedProject={selectedProject}
-                        provider={provider}
-                        onRegisterImage={registerImagePath}
-                        onPreviewImage={setGlobalPreviewImage}
-                      />
-                    );
-                  })}
-                </>
+                {isLoading && <ThinkingIndicator />}
+
+                <div ref={messagesEndRef} />
+              </div>
+
+              {/* Scroll to latest button */}
+              {isUserScrolledUp && chatMessages.length > 0 && (
+                <button
+                  onClick={() => {
+                    scrollToBottom();
+                    setIsUserScrolledUp(false);
+                  }}
+                  className="absolute bottom-4 right-4 z-20 w-9 h-9 rounded-full shadow-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:shadow-xl transition-all duration-200 flex items-center justify-center"
+                  aria-label="Scroll to latest message"
+                >
+                  <svg
+                    className="w-4 h-4"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M12 5v14M19 12l-7 7-7-7" />
+                  </svg>
+                </button>
               )}
-
-              {isLoading && <ThinkingIndicator />}
-
-              <div ref={messagesEndRef} />
             </div>
 
-            {/* Scroll to latest button */}
-            {isUserScrolledUp && chatMessages.length > 0 && (
-              <button
-                onClick={() => {
-                  scrollToBottom();
-                  setIsUserScrolledUp(false);
-                }}
-                className="absolute bottom-4 right-4 z-20 w-9 h-9 rounded-full shadow-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:shadow-xl transition-all duration-200 flex items-center justify-center"
-                aria-label="Scroll to latest message"
-              >
-                <svg
-                  className="w-4 h-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M12 5v14M19 12l-7 7-7-7" />
-                </svg>
-              </button>
+            {/* Loading overlay shown while navigating to an outline entry */}
+            {isNavigatingToMessage && (
+              <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/50 dark:bg-gray-900/50 backdrop-blur-[1px]">
+                <div className="flex items-center gap-2 rounded-lg bg-white dark:bg-gray-800 px-4 py-2.5 shadow-lg border border-gray-200 dark:border-gray-700">
+                  <div className="animate-spin rounded-full h-4 w-4 border-2 border-gray-300 dark:border-gray-600 border-t-blue-500 dark:border-t-blue-400" />
+                  <span className="text-sm text-gray-600 dark:text-gray-300">Navigating...</span>
+                </div>
+              </div>
             )}
           </div>
-          {/* Outline resize handle */}
-          {showOutline && (
-            <div
-              className={`h-full w-1 cursor-col-resize flex-shrink-0 group ${
-                isResizingOutline ? 'bg-primary' : 'hover:bg-primary/50'
-              }`}
-              onMouseDown={handleOutlineResizeStart}
-              onDoubleClick={handleOutlineResizeDoubleClick}
-              title="拖动调整宽度，双击重置"
-            >
-              <div
-                className={`h-full w-full ${isResizingOutline ? '' : 'group-hover:bg-primary/30'}`}
-              />
-            </div>
-          )}
 
-          {/* Session outline panel - side by side with messages */}
-          <SessionOutlinePanel
-            visible={showOutline}
-            entries={outlineEntries}
-            detail={outlineDetail}
-            onDetailChange={setOutlineDetail}
-            onNavigate={(id) => scrollToMessage(id)}
-            isLoading={isOutlineLoading}
-            loadedCount={sessionMessages.length}
-            totalCount={totalMessages}
-            sessionId={currentSessionId}
-            activeMessageIds={visibleMessageIds}
-            width={outlineWidth}
-            treeData={outlineTreeData}
-            collapseState={outlineCollapseState}
-            onToggleNode={outlineToggleNode}
-            onSwitchBranch={outlineSwitchBranch}
-            viewingBranch={outlineViewingBranch}
-            isTreeLoading={isOutlineTreeLoading}
-          />
-
-          {/* Loading overlay shown while navigating to an outline entry */}
-          {isNavigatingToMessage && (
-            <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/50 dark:bg-gray-900/50 backdrop-blur-[1px]">
-              <div className="flex items-center gap-2 rounded-lg bg-white dark:bg-gray-800 px-4 py-2.5 shadow-lg border border-gray-200 dark:border-gray-700">
-                <div className="animate-spin rounded-full h-4 w-4 border-2 border-gray-300 dark:border-gray-600 border-t-blue-500 dark:border-t-blue-400" />
-                <span className="text-sm text-gray-600 dark:text-gray-300">Navigating...</span>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Floating Action Button - Speed Dial */}
-        <div className="absolute bottom-20 right-4 z-30 group/fab">
-          {/* Main trigger button */}
-          <button
-            className="w-10 h-10 rounded-full shadow-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:shadow-xl transition-all duration-200 flex items-center justify-center"
-            aria-label="Tools"
-          >
-            <svg
-              className="w-5 h-5 transition-transform duration-200"
-              fill="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <circle cx={12} cy={5} r={2} />
-              <circle cx={12} cy={12} r={2} />
-              <circle cx={12} cy={19} r={2} />
-            </svg>
-          </button>
-
-          {/* Sub-buttons - hidden by default, shown on hover of FAB button */}
-          <div className="absolute bottom-full right-0 pb-2 flex flex-col items-end gap-2 transition-all duration-200 opacity-0 scale-95 translate-y-2 pointer-events-none group-hover/fab:opacity-100 group-hover/fab:scale-100 group-hover/fab:translate-y-0 group-hover/fab:pointer-events-auto">
-            {/* Terminal */}
+          {/* Floating Action Button - Speed Dial */}
+          <div className="absolute bottom-20 right-4 z-30 group/fab">
+            {/* Main trigger button */}
             <button
-              onClick={() => {
-                window.dispatchEvent(new Event('toggle-floating-terminal'));
-              }}
-              className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
-                showTerminal
-                  ? 'bg-blue-500 border-blue-500 text-white'
-                  : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
-              }`}
-              title="Toggle terminal"
+              className="w-10 h-10 rounded-full shadow-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:shadow-xl transition-all duration-200 flex items-center justify-center"
+              aria-label="Tools"
             >
-              <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
-                {t('fab.terminal')}
-              </span>
               <svg
-                className="w-4 h-4 flex-shrink-0"
-                fill="none"
-                stroke="currentColor"
+                className="w-5 h-5 transition-transform duration-200"
+                fill="currentColor"
                 viewBox="0 0 24 24"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                />
+                <circle cx={12} cy={5} r={2} />
+                <circle cx={12} cy={12} r={2} />
+                <circle cx={12} cy={19} r={2} />
               </svg>
             </button>
 
-            {/* Outline */}
-            <button
-              onClick={() => setShowOutline((v) => !v)}
-              className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
-                showOutline
-                  ? 'bg-blue-500 border-blue-500 text-white'
-                  : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
-              }`}
-              title="Toggle outline (⌃⌘⇧O)"
-            >
-              <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
-                {t('fab.outline')}
-              </span>
-              <svg
-                className="w-4 h-4 flex-shrink-0"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <line x1="8" y1="6" x2="21" y2="6" />
-                <line x1="8" y1="12" x2="21" y2="12" />
-                <line x1="8" y1="18" x2="21" y2="18" />
-                <line x1="3" y1="6" x2="3.01" y2="6" />
-                <line x1="3" y1="12" x2="3.01" y2="12" />
-                <line x1="3" y1="18" x2="3.01" y2="18" />
-              </svg>
-            </button>
-
-            {/* Notebook */}
-            <button
-              onClick={() => setShowNotebook((v) => !v)}
-              className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
-                showNotebook
-                  ? 'bg-blue-500 border-blue-500 text-white'
-                  : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
-              }`}
-              title="Toggle notebook"
-            >
-              <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
-                {t('fab.notebook')}
-              </span>
-              <svg
-                className="w-4 h-4 flex-shrink-0"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M4 19.5A2.5 2.5 0 016.5 17H20" />
-                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z" />
-              </svg>
-            </button>
-
-            {/* Canvas */}
-            <button
-              onClick={() => (showCanvas ? closeCanvas() : openCanvas())}
-              className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
-                showCanvas
-                  ? 'bg-blue-500 border-blue-500 text-white'
-                  : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
-              }`}
-              title="Toggle canvas"
-            >
-              <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
-                {t('fab.canvas', 'Canvas')}
-              </span>
-              <svg
-                className="w-4 h-4 flex-shrink-0"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
-              </svg>
-            </button>
-
-            {/* Memory Debug (dev only) */}
-            {debugAvailable && (
+            {/* Sub-buttons - hidden by default, shown on hover of FAB button */}
+            <div className="absolute bottom-full right-0 pb-2 flex flex-col items-end gap-2 transition-all duration-200 opacity-0 scale-95 translate-y-2 pointer-events-none group-hover/fab:opacity-100 group-hover/fab:scale-100 group-hover/fab:translate-y-0 group-hover/fab:pointer-events-auto">
+              {/* Terminal */}
               <button
-                onClick={() => setShowDebug((v) => !v)}
+                onClick={() => {
+                  window.dispatchEvent(new Event('toggle-floating-terminal'));
+                }}
                 className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
-                  showDebug
+                  showTerminal
                     ? 'bg-blue-500 border-blue-500 text-white'
                     : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
                 }`}
-                title="Debug"
+                title="Toggle terminal"
               >
                 <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
-                  {t('fab.debug')}
+                  {t('fab.terminal')}
+                </span>
+                <svg
+                  className="w-4 h-4 flex-shrink-0"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                  />
+                </svg>
+              </button>
+
+              {/* Outline */}
+              <button
+                onClick={() => setShowOutline((v) => !v)}
+                className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
+                  showOutline
+                    ? 'bg-blue-500 border-blue-500 text-white'
+                    : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                }`}
+                title="Toggle outline (⌃⌘⇧O)"
+              >
+                <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
+                  {t('fab.outline')}
                 </span>
                 <svg
                   className="w-4 h-4 flex-shrink-0"
@@ -1554,129 +1468,146 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 >
-                  <path d="M12 2a4 4 0 0 0-4 4v2H6a2 2 0 0 0-2 2v1h16v-1a2 2 0 0 0-2-2h-2V6a4 4 0 0 0-4-4z" />
-                  <path d="M4 13h16" />
-                  <path d="M4 17h16" />
-                  <path d="M8 21h8" />
-                  <path d="M2 10h2" />
-                  <path d="M20 10h2" />
+                  <line x1="8" y1="6" x2="21" y2="6" />
+                  <line x1="8" y1="12" x2="21" y2="12" />
+                  <line x1="8" y1="18" x2="21" y2="18" />
+                  <line x1="3" y1="6" x2="3.01" y2="6" />
+                  <line x1="3" y1="12" x2="3.01" y2="12" />
+                  <line x1="3" y1="18" x2="3.01" y2="18" />
                 </svg>
               </button>
-            )}
+
+              {/* Notebook */}
+              <button
+                onClick={() => setShowNotebook((v) => !v)}
+                className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
+                  showNotebook
+                    ? 'bg-blue-500 border-blue-500 text-white'
+                    : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                }`}
+                title="Toggle notebook"
+              >
+                <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
+                  {t('fab.notebook')}
+                </span>
+                <svg
+                  className="w-4 h-4 flex-shrink-0"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M4 19.5A2.5 2.5 0 016.5 17H20" />
+                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z" />
+                </svg>
+              </button>
+
+              {/* Canvas */}
+              <button
+                onClick={() => (showCanvas ? closeCanvas() : openCanvas())}
+                className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
+                  showCanvas
+                    ? 'bg-blue-500 border-blue-500 text-white'
+                    : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                }`}
+                title="Toggle canvas"
+              >
+                <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
+                  {t('fab.canvas', 'Canvas')}
+                </span>
+                <svg
+                  className="w-4 h-4 flex-shrink-0"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
+                </svg>
+              </button>
+
+              {/* Memory Debug (dev only) */}
+              {debugAvailable && (
+                <button
+                  onClick={() => setShowDebug((v) => !v)}
+                  className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
+                    showDebug
+                      ? 'bg-blue-500 border-blue-500 text-white'
+                      : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                  }`}
+                  title="Debug"
+                >
+                  <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
+                    {t('fab.debug')}
+                  </span>
+                  <svg
+                    className="w-4 h-4 flex-shrink-0"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M12 2a4 4 0 0 0-4 4v2H6a2 2 0 0 0-2 2v1h16v-1a2 2 0 0 0-2-2h-2V6a4 4 0 0 0-4-4z" />
+                    <path d="M4 13h16" />
+                    <path d="M4 17h16" />
+                    <path d="M8 21h8" />
+                    <path d="M2 10h2" />
+                    <path d="M20 10h2" />
+                  </svg>
+                </button>
+              )}
+            </div>
           </div>
-        </div>
 
-        {/* Memory Debug Window (dev only) */}
-        {showDebug && <MemoryDebugWindow onClose={() => setShowDebug(false)} />}
+          {/* Memory Debug Window (dev only) */}
+          {showDebug && <MemoryDebugWindow onClose={() => setShowDebug(false)} />}
 
-        {/* Floating Notebook */}
-        {showNotebook && (
-          <FloatingNotebook visible={showNotebook} onClose={() => setShowNotebook(false)} />
-        )}
+          {/* Floating Notebook */}
+          {showNotebook && (
+            <FloatingNotebook visible={showNotebook} onClose={() => setShowNotebook(false)} />
+          )}
 
-        {/* Floating Canvas */}
-        {showCanvas && (
-          <FloatingCanvas
-            visible={showCanvas}
-            options={canvasOptions}
-            exportPng={exportPng}
-            exportJson={exportJson}
-            onExportPngChange={setExportPng}
-            onExportJsonChange={setExportJson}
-            onClose={closeCanvas}
-            onAttach={handleCanvasAttach}
-          />
-        )}
-
-        {/* Input Area - Fixed Bottom */}
-        <div
-          className={`p-2 sm:p-4 md:p-4 flex-shrink-0 ${
-            isInputFocused ? 'pb-2 sm:pb-4 md:pb-6' : 'pb-2 sm:pb-4 md:pb-6'
-          }`}
-        >
-          <div className="flex-1">
-            <ClaudeStatus
-              status={claudeStatus ?? undefined}
-              isLoading={isLoading}
-              onAbort={handleAbortSession}
-              provider={provider}
-              showThinking={showThinking}
-              isFocused={isFocused}
-            >
-              <StatusBarControls
-                provider={provider}
-                permissionMode={permissionMode}
-                onModeSwitch={handleModeSwitch}
-                thinkingMode={thinkingMode}
-                onThinkingModeChange={(mode) => setThinkingMode(mode)}
-                tokenBudget={tokenUsage}
-                showCommandMenu={showCommandMenu}
-                onToggleCommandMenu={() => {
-                  const isOpening = !showCommandMenu;
-                  setShowCommandMenu(isOpening);
-                  setCommandQuery('');
-                  setSelectedCommandIndex(-1);
-                  if (isOpening) {
-                    setFilteredCommands(slashCommands);
-                  }
-                  if (textareaRef.current) {
-                    textareaRef.current.focus();
-                  }
-                }}
-                slashCommands={slashCommands}
-                variant="dark"
-              />
-            </ClaudeStatus>
-            {/* End SessionListItem button - shows when session exists but not loading (stuck state) */}
-            {!isLoading && (currentSessionId || selectedSession?.id) && chatMessages.length > 0 && (
-              <IdleSessionBar
-                currentSessionId={currentSessionId ?? undefined}
-                selectedSession={selectedSession}
-                provider={provider}
-                permissionMode={permissionMode}
-                onModeSwitch={handleModeSwitch}
-                thinkingMode={thinkingMode}
-                onThinkingModeChange={setThinkingMode}
-                tokenBudget={tokenUsage}
-                showCommandMenu={showCommandMenu}
-                onToggleCommandMenu={() => {
-                  const isOpening = !showCommandMenu;
-                  setShowCommandMenu(isOpening);
-                  setCommandQuery('');
-                  setSelectedCommandIndex(-1);
-                  if (isOpening) {
-                    setFilteredCommands(slashCommands);
-                  }
-                  if (textareaRef.current) {
-                    textareaRef.current.focus();
-                  }
-                }}
-                slashCommands={slashCommands}
-                onEndSession={handleEndSession}
-              />
-            )}
-          </div>
-          {/* Permission Mode Selector with scroll to bottom button - Above input, clickable for mobile */}
-          <div ref={inputContainerRef} className="max-w-4xl mx-auto mb-3">
-            <PermissionBanner
-              pendingPermissionRequests={pendingPermissionRequests}
-              currentSessionId={currentSessionId ?? undefined}
-              selectedSession={selectedSession}
-              isLoading={isLoading}
-              pendingViewSessionRef={pendingViewSessionRef}
-              handlePermissionDecision={handlePermissionDecision}
-              provider={provider}
+          {/* Floating Canvas */}
+          {showCanvas && (
+            <FloatingCanvas
+              visible={showCanvas}
+              options={canvasOptions}
+              exportPng={exportPng}
+              exportJson={exportJson}
+              onExportPngChange={setExportPng}
+              onExportJsonChange={setExportJson}
+              onClose={closeCanvas}
+              onAttach={handleCanvasAttach}
             />
+          )}
 
-            {/* Mode selector row - hidden when loading or session is idle (controls shown in status bar) */}
-            {!isLoading &&
-              !((currentSessionId || selectedSession?.id) && chatMessages.length > 0) && (
-                <ModeControlsRow
+          {/* Input Area - Fixed Bottom */}
+          <div
+            className={`p-2 sm:p-4 md:p-4 flex-shrink-0 ${
+              isInputFocused ? 'pb-2 sm:pb-4 md:pb-6' : 'pb-2 sm:pb-4 md:pb-6'
+            }`}
+          >
+            <div className="flex-1">
+              <ClaudeStatus
+                status={claudeStatus ?? undefined}
+                isLoading={isLoading}
+                onAbort={handleAbortSession}
+                provider={provider}
+                showThinking={showThinking}
+                isFocused={isFocused}
+              >
+                <StatusBarControls
                   provider={provider}
                   permissionMode={permissionMode}
                   onModeSwitch={handleModeSwitch}
                   thinkingMode={thinkingMode}
-                  onThinkingModeChange={setThinkingMode}
+                  onThinkingModeChange={(mode) => setThinkingMode(mode)}
                   tokenBudget={tokenUsage}
                   showCommandMenu={showCommandMenu}
                   onToggleCommandMenu={() => {
@@ -1692,82 +1623,153 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                     }
                   }}
                   slashCommands={slashCommands}
-                  input={input}
-                  onClearInput={(e: React.MouseEvent) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setInput('');
-                    if (textareaRef.current) {
-                      textareaRef.current.style.height = 'auto';
-                      textareaRef.current.focus();
-                    }
-                    setIsTextareaExpanded(false);
-                  }}
-                  textareaRef={textareaRef}
-                  isTextareaExpanded={isTextareaExpanded}
-                  setIsTextareaExpanded={setIsTextareaExpanded}
-                  isUserScrolledUp={isUserScrolledUp}
-                  chatMessagesCount={chatMessages.length}
-                  onScrollToBottom={scrollToBottom}
+                  variant="dark"
                 />
-              )}
-          </div>
+              </ClaudeStatus>
+              {/* End SessionListItem button - shows when session exists but not loading (stuck state) */}
+              {!isLoading &&
+                (currentSessionId || selectedSession?.id) &&
+                chatMessages.length > 0 && (
+                  <IdleSessionBar
+                    currentSessionId={currentSessionId ?? undefined}
+                    selectedSession={selectedSession}
+                    provider={provider}
+                    permissionMode={permissionMode}
+                    onModeSwitch={handleModeSwitch}
+                    thinkingMode={thinkingMode}
+                    onThinkingModeChange={setThinkingMode}
+                    tokenBudget={tokenUsage}
+                    showCommandMenu={showCommandMenu}
+                    onToggleCommandMenu={() => {
+                      const isOpening = !showCommandMenu;
+                      setShowCommandMenu(isOpening);
+                      setCommandQuery('');
+                      setSelectedCommandIndex(-1);
+                      if (isOpening) {
+                        setFilteredCommands(slashCommands);
+                      }
+                      if (textareaRef.current) {
+                        textareaRef.current.focus();
+                      }
+                    }}
+                    slashCommands={slashCommands}
+                    onEndSession={handleEndSession}
+                  />
+                )}
+            </div>
+            {/* Permission Mode Selector with scroll to bottom button - Above input, clickable for mobile */}
+            <div ref={inputContainerRef} className="max-w-4xl mx-auto mb-3">
+              <PermissionBanner
+                pendingPermissionRequests={pendingPermissionRequests}
+                currentSessionId={currentSessionId ?? undefined}
+                selectedSession={selectedSession}
+                isLoading={isLoading}
+                pendingViewSessionRef={pendingViewSessionRef}
+                handlePermissionDecision={handlePermissionDecision}
+                provider={provider}
+              />
 
-          <ChatInput
-            selectedProject={selectedProject}
-            selectedSession={selectedSession}
-            currentSessionId={currentSessionId}
-            input={input}
-            setInput={setInput}
-            isLoading={isLoading}
-            setIsLoading={setIsLoading}
-            provider={provider}
-            sendMessage={sendMessage}
-            onSessionActive={onSessionActive}
-            onNavigateToSession={onNavigateToSession}
-            setChatMessages={(value) => {
-              if (typeof value === 'function') {
-                const produced = value([]);
-                setChatMessages((prev) => [
-                  ...prev,
-                  ...produced.map(toMessageComponentMessageFromUnknown),
-                ]);
-                return;
-              }
-              setChatMessages(value.map(toMessageComponentMessageFromUnknown));
-            }}
-            scrollToBottom={scrollToBottom}
-            cursorModel={cursorModel}
-            codexModel={codexModel}
-            claudeModel={claudeModel}
-            opencodeModel={opencodeModel}
-            tokenBudget={tokenUsage}
-            permissionMode={permissionMode}
-            setPermissionMode={setPermissionMode}
-            sendByCtrlEnter={sendByCtrlEnter}
-            thinkingMode={thinkingMode}
-            setThinkingMode={setThinkingMode}
-            pendingViewSessionRef={pendingViewSessionRef}
-            onInputFocusChange={onInputFocusChange}
-            safeLocalStorage={safeLocalStorage}
-            isTextareaExpanded={isTextareaExpanded}
-            setIsTextareaExpanded={setIsTextareaExpanded}
-            showCommandMenu={showCommandMenu}
-            filteredCommands={filteredCommands}
-            commandQuery={commandQuery}
-            selectedCommandIndex={selectedCommandIndex}
-            commandQueryTimerRef={commandQueryTimerRef}
-            setShowCommandMenu={setShowCommandMenu}
-            setCommandQuery={setCommandQuery}
-            setSelectedCommandIndex={setSelectedCommandIndex}
-            slashCommands={slashCommands}
-            executeCommand={executeCommand as (command: GrouperCommand) => void}
-            pendingResumeSessionAt={pendingResumeSessionAt}
-            clearPendingResumeSessionAt={() => setPendingResumeSessionAt(null)}
-            onEditImage={handleEditImage}
-            onImageFilesHandlerReady={handleImageFilesHandlerReady}
-            disabled={!!outlineViewingBranch}
-          />
+              {/* Mode selector row - hidden when loading or session is idle (controls shown in status bar) */}
+              {!isLoading &&
+                !((currentSessionId || selectedSession?.id) && chatMessages.length > 0) && (
+                  <ModeControlsRow
+                    provider={provider}
+                    permissionMode={permissionMode}
+                    onModeSwitch={handleModeSwitch}
+                    thinkingMode={thinkingMode}
+                    onThinkingModeChange={setThinkingMode}
+                    tokenBudget={tokenUsage}
+                    showCommandMenu={showCommandMenu}
+                    onToggleCommandMenu={() => {
+                      const isOpening = !showCommandMenu;
+                      setShowCommandMenu(isOpening);
+                      setCommandQuery('');
+                      setSelectedCommandIndex(-1);
+                      if (isOpening) {
+                        setFilteredCommands(slashCommands);
+                      }
+                      if (textareaRef.current) {
+                        textareaRef.current.focus();
+                      }
+                    }}
+                    slashCommands={slashCommands}
+                    input={input}
+                    onClearInput={(e: React.MouseEvent) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setInput('');
+                      if (textareaRef.current) {
+                        textareaRef.current.style.height = 'auto';
+                        textareaRef.current.focus();
+                      }
+                      setIsTextareaExpanded(false);
+                    }}
+                    textareaRef={textareaRef}
+                    isTextareaExpanded={isTextareaExpanded}
+                    setIsTextareaExpanded={setIsTextareaExpanded}
+                    isUserScrolledUp={isUserScrolledUp}
+                    chatMessagesCount={chatMessages.length}
+                    onScrollToBottom={scrollToBottom}
+                  />
+                )}
+            </div>
+
+            <ChatInput
+              selectedProject={selectedProject}
+              selectedSession={selectedSession}
+              currentSessionId={currentSessionId}
+              input={input}
+              setInput={setInput}
+              isLoading={isLoading}
+              setIsLoading={setIsLoading}
+              provider={provider}
+              sendMessage={sendMessage}
+              onSessionActive={onSessionActive}
+              onNavigateToSession={onNavigateToSession}
+              setChatMessages={(value) => {
+                if (typeof value === 'function') {
+                  const produced = value([]);
+                  setChatMessages((prev) => [
+                    ...prev,
+                    ...produced.map(toMessageComponentMessageFromUnknown),
+                  ]);
+                  return;
+                }
+                setChatMessages(value.map(toMessageComponentMessageFromUnknown));
+              }}
+              scrollToBottom={scrollToBottom}
+              cursorModel={cursorModel}
+              codexModel={codexModel}
+              claudeModel={claudeModel}
+              opencodeModel={opencodeModel}
+              tokenBudget={tokenUsage}
+              permissionMode={permissionMode}
+              setPermissionMode={setPermissionMode}
+              sendByCtrlEnter={sendByCtrlEnter}
+              thinkingMode={thinkingMode}
+              setThinkingMode={setThinkingMode}
+              pendingViewSessionRef={pendingViewSessionRef}
+              onInputFocusChange={onInputFocusChange}
+              safeLocalStorage={safeLocalStorage}
+              isTextareaExpanded={isTextareaExpanded}
+              setIsTextareaExpanded={setIsTextareaExpanded}
+              showCommandMenu={showCommandMenu}
+              filteredCommands={filteredCommands}
+              commandQuery={commandQuery}
+              selectedCommandIndex={selectedCommandIndex}
+              commandQueryTimerRef={commandQueryTimerRef}
+              setShowCommandMenu={setShowCommandMenu}
+              setCommandQuery={setCommandQuery}
+              setSelectedCommandIndex={setSelectedCommandIndex}
+              slashCommands={slashCommands}
+              executeCommand={executeCommand as (command: GrouperCommand) => void}
+              pendingResumeSessionAt={pendingResumeSessionAt}
+              clearPendingResumeSessionAt={() => setPendingResumeSessionAt(null)}
+              onEditImage={handleEditImage}
+              onImageFilesHandlerReady={handleImageFilesHandlerReady}
+              disabled={!!outlineViewingBranch}
+            />
+          </div>
         </div>
       </div>
 
