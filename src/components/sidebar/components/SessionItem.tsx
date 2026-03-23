@@ -214,7 +214,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
   };
 
   return (
-    <div data-testid="session-item" className="group relative">
+    <div data-testid="session-item" className="group relative pr-2">
       {/* Active session status indicator */}
       {hasActiveStatus && (
         <div className="absolute left-0 top-1/2 transform -translate-x-1 -translate-y-1/2">
