@@ -42,7 +42,7 @@ const DraggableHandle: React.FC<DraggableHandleProps> = ({ isOpen, onToggle, isM
         isOpen ? 'right-64' : 'right-0'
       } z-50 ${isDragging ? '' : 'transition-all duration-150 ease-out'} bg-white dark:bg-gray-800 border ${
         isDragging ? 'border-blue-500 dark:border-blue-400' : 'border-gray-200 dark:border-gray-700'
-      } rounded-l-md p-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors shadow-lg ${
+      } rounded-l-md py-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors shadow-lg ${
         isDragging ? 'cursor-grabbing' : 'cursor-pointer'
       } touch-none`}
       style={{
