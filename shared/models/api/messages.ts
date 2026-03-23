@@ -263,6 +263,7 @@ export const RawJsonlFileSchema = z.object({
   id: z.string(),
   label: z.string(),
   entryCount: z.number(),
+  path: z.string().optional(),
 });
 export type RawJsonlFile = z.infer<typeof RawJsonlFileSchema>;
 

@@ -98,6 +98,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
 
   // Raw file selector state (local, synced from rawData)
   const [rawCurrentFile, setRawCurrentFile] = useState<string>('main');
+  const [copyToastMsg, setCopyToastMsg] = useState<string | null>(null);
 
   // Sync rawCurrentFile from rawData
   useEffect(() => {
@@ -246,7 +247,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
 
   return (
     <div
-      className="flex-shrink-0 bg-white dark:bg-gray-900 border-l border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden"
+      className="relative flex-shrink-0 bg-white dark:bg-gray-900 border-l border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden"
       style={{ width: width ?? 288 }}
     >
       {/* Header */}
@@ -299,6 +300,29 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                   onFileChange={handleRawFileChange}
                 />
               )}
+
+              {/* Copy file path */}
+              {rawData &&
+                (() => {
+                  const currentFileInfo = rawData.files.find((f) => f.id === rawCurrentFile);
+                  const filePath = currentFileInfo?.path;
+                  return filePath ? (
+                    <button
+                      onClick={() => {
+                        navigator.clipboard.writeText(filePath);
+                        setCopyToastMsg('Copied');
+                        setTimeout(() => setCopyToastMsg(null), 1500);
+                      }}
+                      className="text-[10px] p-1 rounded border border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                      title={filePath}
+                    >
+                      <svg className="w-2.5 h-2.5" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z" />
+                        <path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z" />
+                      </svg>
+                    </button>
+                  ) : null;
+                })()}
 
               {/* Expand/collapse all */}
               {rawData && (
@@ -499,6 +523,13 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
       <div className="flex-shrink-0 border-t border-gray-200 dark:border-gray-700 px-3 py-1.5 text-[10px] text-gray-400 dark:text-gray-500">
         &nbsp;
       </div>
+
+      {/* Copy toast */}
+      {copyToastMsg && (
+        <div className="absolute bottom-10 left-1/2 -translate-x-1/2 bg-gray-800 dark:bg-gray-200 text-white dark:text-gray-800 text-xs px-3 py-1 rounded shadow-lg z-50 animate-in fade-in slide-in-from-bottom-2 pointer-events-none">
+          {copyToastMsg}
+        </div>
+      )}
     </div>
   );
 };

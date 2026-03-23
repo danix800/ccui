@@ -1319,22 +1319,36 @@ async function getSessionRawEntries(
   }
 
   // Build file list: one "main" entry + agent files with entries
-  const agentFiles: Array<{ id: string; label: string; entryCount: number }> = [];
+  const agentFiles: Array<{ id: string; label: string; entryCount: number; path?: string }> = [];
   let mainEntryCount = 0;
+  const mainFilePaths: string[] = [];
 
   for (const fi of fileInfos) {
     if (fi.isAgent) {
       const entries = await readJsonlFileRaw(fi.filePath, fi.id, null);
       if (entries.length > 0) {
-        agentFiles.push({ id: fi.id, label: fi.label, entryCount: entries.length });
+        agentFiles.push({
+          id: fi.id,
+          label: fi.label,
+          entryCount: entries.length,
+          path: fi.filePath,
+        });
       }
     } else {
       const entries = await readJsonlFileRaw(fi.filePath, fi.id, sessionId);
       mainEntryCount += entries.length;
+      if (entries.length > 0) {
+        mainFilePaths.push(fi.filePath);
+      }
     }
   }
 
-  const filesResponse = [{ id: 'main', label: 'Main', entryCount: mainEntryCount }, ...agentFiles];
+  // For "main", join all contributing file paths (usually just one)
+  const mainPath = mainFilePaths.join('\n');
+  const filesResponse = [
+    { id: 'main', label: 'Main', entryCount: mainEntryCount, path: mainPath },
+    ...agentFiles,
+  ];
 
   // Collect available types
   const typeSet = new Set<string>();
