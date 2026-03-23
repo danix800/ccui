@@ -382,6 +382,11 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
           })()
         )}
       </div>
+
+      {/* Status bar */}
+      <div className="flex-shrink-0 border-t border-gray-200 dark:border-gray-700 px-3 py-1.5 text-[10px] text-gray-400 dark:text-gray-500">
+        &nbsp;
+      </div>
     </div>
   );
 };
