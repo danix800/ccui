@@ -26,6 +26,8 @@ interface SelectedFile {
 
 type TranslationFunction = (key: string) => string;
 
+type ContextMenuHandler = (e: React.MouseEvent, item: FileItem) => void;
+
 const getFileIcon = (filename: string): React.ReactNode => {
   const ext = filename.split('.').pop()?.toLowerCase() ?? '';
 
@@ -93,7 +95,8 @@ export const FileTreeRenderers = {
     expandedDirs: Set<string>,
     toggleDirectory: (path: string) => void,
     setSelectedImage: (file: SelectedFile) => void,
-    setSelectedFile: (file: SelectedFile) => void
+    setSelectedFile: (file: SelectedFile) => void,
+    onContextMenu?: ContextMenuHandler
   ): React.ReactNode[] => {
     return items.map((item: FileItem) => (
       <div key={item.path} className="select-none">
@@ -111,6 +114,7 @@ export const FileTreeRenderers = {
               setSelectedFile
             )
           }
+          onContextMenu={(e) => onContextMenu?.(e, item)}
         >
           <div className="flex items-center gap-2 min-w-0 w-full">
             {item.type === 'directory' ? (
@@ -138,7 +142,8 @@ export const FileTreeRenderers = {
                 expandedDirs,
                 toggleDirectory,
                 setSelectedImage,
-                setSelectedFile
+                setSelectedFile,
+                onContextMenu
               )}
             </div>
           )}
@@ -155,7 +160,8 @@ export const FileTreeRenderers = {
     toggleDirectory: (path: string) => void,
     setSelectedImage: (file: SelectedFile) => void,
     setSelectedFile: (file: SelectedFile) => void,
-    t: TranslationFunction
+    t: TranslationFunction,
+    onContextMenu?: ContextMenuHandler
   ): React.ReactNode[] => {
     return items.map((item: FileItem) => (
       <div key={item.path} className="select-none">
@@ -172,6 +178,7 @@ export const FileTreeRenderers = {
               setSelectedFile
             )
           }
+          onContextMenu={(e) => onContextMenu?.(e, item)}
         >
           <div className="col-span-5 flex items-center gap-2 min-w-0">
             {item.type === 'directory' ? (
@@ -207,7 +214,8 @@ export const FileTreeRenderers = {
             toggleDirectory,
             setSelectedImage,
             setSelectedFile,
-            t
+            t,
+            onContextMenu
           )}
       </div>
     ));
@@ -221,7 +229,8 @@ export const FileTreeRenderers = {
     expandedDirs: Set<string>,
     toggleDirectory: (path: string) => void,
     setSelectedImage: (file: SelectedFile) => void,
-    setSelectedFile: (file: SelectedFile) => void
+    setSelectedFile: (file: SelectedFile) => void,
+    onContextMenu?: ContextMenuHandler
   ): React.ReactNode[] => {
     return items.map((item: FileItem) => (
       <div key={item.path} className="select-none">
@@ -238,6 +247,7 @@ export const FileTreeRenderers = {
               setSelectedFile
             )
           }
+          onContextMenu={(e) => onContextMenu?.(e, item)}
         >
           <div className="flex items-center gap-2 min-w-0">
             {item.type === 'directory' ? (
@@ -271,7 +281,8 @@ export const FileTreeRenderers = {
             expandedDirs,
             toggleDirectory,
             setSelectedImage,
-            setSelectedFile
+            setSelectedFile,
+            onContextMenu
           )}
       </div>
     ));

@@ -202,6 +202,16 @@ export const api = {
     }),
   getFiles: (projectName: string): Promise<Response> =>
     authenticatedFetch(`/api/projects/${projectName}/files`),
+  renameFile: (projectName: string, oldPath: string, newPath: string): Promise<Response> =>
+    authenticatedFetch(`/api/projects/${projectName}/file/rename`, {
+      method: 'POST',
+      body: JSON.stringify({ oldPath, newPath }),
+    }),
+  deleteFile: (projectName: string, filePath: string): Promise<Response> =>
+    authenticatedFetch(`/api/projects/${projectName}/file/delete`, {
+      method: 'POST',
+      body: JSON.stringify({ filePath }),
+    }),
   transcribe: (formData: FormData): Promise<Response> =>
     authenticatedFetch('/api/transcribe', {
       method: 'POST',

@@ -1443,6 +1443,127 @@ export function mountRoutes(app: Application, _PORT: number): void {
     }
   );
 
+  // Rename file/directory endpoint
+  app.post(
+    '/api/projects/:projectName/file/rename',
+    authenticateToken,
+    async (req: ProjectRequest, res: Response) => {
+      try {
+        const { projectName } = req.params;
+        const { oldPath, newPath } = req.body as { oldPath?: string; newPath?: string };
+
+        if (!oldPath || !newPath) {
+          return res.status(400).json({ error: 'oldPath and newPath are required' });
+        }
+
+        const projectRoot = await extractProjectDirectory(projectName).catch(() => null);
+        if (!projectRoot) {
+          return res.status(404).json({ error: 'Project not found' });
+        }
+
+        const resolvedOld = path.isAbsolute(oldPath)
+          ? path.resolve(oldPath)
+          : path.resolve(projectRoot, oldPath);
+        const resolvedNew = path.isAbsolute(newPath)
+          ? path.resolve(newPath)
+          : path.resolve(projectRoot, newPath);
+        const normalizedRoot = path.resolve(projectRoot) + path.sep;
+
+        if (!resolvedOld.startsWith(normalizedRoot) || !resolvedNew.startsWith(normalizedRoot)) {
+          return res.status(403).json({ error: 'Path must be under project root' });
+        }
+
+        // Check source exists
+        try {
+          await fsPromises.access(resolvedOld);
+        } catch (_error) {
+          return res.status(404).json({ error: 'Source file or directory not found' });
+        }
+
+        // Check target doesn't already exist
+        try {
+          await fsPromises.access(resolvedNew);
+          return res.status(409).json({ error: 'Target path already exists' });
+        } catch (_error) {
+          // Target doesn't exist, which is what we want
+        }
+
+        await fsPromises.rename(resolvedOld, resolvedNew);
+
+        res.json({
+          success: true,
+          oldPath: resolvedOld,
+          newPath: resolvedNew,
+          message: 'Renamed successfully',
+        });
+      } catch (error: unknown) {
+        console.error('Error renaming file:', error);
+        if (getErrorCode(error) === 'EACCES') {
+          res.status(403).json({ error: 'Permission denied' });
+        } else {
+          res.status(500).json({ error: getErrorMessage(error) });
+        }
+      }
+    }
+  );
+
+  // Delete file/directory endpoint
+  app.post(
+    '/api/projects/:projectName/file/delete',
+    authenticateToken,
+    async (req: ProjectRequest, res: Response) => {
+      try {
+        const { projectName } = req.params;
+        const { filePath } = req.body;
+
+        if (!filePath) {
+          return res.status(400).json({ error: 'filePath is required' });
+        }
+
+        const projectRoot = await extractProjectDirectory(projectName).catch(() => null);
+        if (!projectRoot) {
+          return res.status(404).json({ error: 'Project not found' });
+        }
+
+        const resolved = path.isAbsolute(filePath)
+          ? path.resolve(filePath)
+          : path.resolve(projectRoot, filePath);
+        const normalizedRoot = path.resolve(projectRoot) + path.sep;
+
+        if (!resolved.startsWith(normalizedRoot)) {
+          return res.status(403).json({ error: 'Path must be under project root' });
+        }
+
+        // Check file/directory exists
+        let stat;
+        try {
+          stat = await fsPromises.stat(resolved);
+        } catch (_error) {
+          return res.status(404).json({ error: 'File or directory not found' });
+        }
+
+        if (stat.isDirectory()) {
+          await fsPromises.rm(resolved, { recursive: true });
+        } else {
+          await fsPromises.unlink(resolved);
+        }
+
+        res.json({
+          success: true,
+          path: resolved,
+          message: 'Deleted successfully',
+        });
+      } catch (error: unknown) {
+        console.error('Error deleting file:', error);
+        if (getErrorCode(error) === 'EACCES') {
+          res.status(403).json({ error: 'Permission denied' });
+        } else {
+          res.status(500).json({ error: getErrorMessage(error) });
+        }
+      }
+    }
+  );
+
   app.get(
     '/api/projects/:projectName/files',
     authenticateToken,
