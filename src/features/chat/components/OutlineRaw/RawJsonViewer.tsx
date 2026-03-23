@@ -45,7 +45,7 @@ function StringValue({
   if (isUuidField && onUuidClick) {
     return (
       <span
-        className="text-green-400 underline cursor-pointer hover:text-green-300"
+        className="text-green-700 dark:text-green-400 underline cursor-pointer hover:text-green-600 dark:hover:text-green-300"
         onClick={() => onUuidClick(value)}
         title={`Jump to ${value}`}
       >
@@ -57,21 +57,23 @@ function StringValue({
   if (value.length > MAX_STRING_LEN) {
     const truncated = value.slice(0, MAX_STRING_LEN);
     return (
-      <span className="text-green-400">
+      <span className="text-green-700 dark:text-green-400">
         &quot;{truncated}
-        <span className="text-neutral-500">… ({value.length} chars)</span>&quot;
+        <span className="text-gray-400 dark:text-gray-500">… ({value.length} chars)</span>&quot;
       </span>
     );
   }
 
-  return <span className="text-green-400">&quot;{value}&quot;</span>;
+  return <span className="text-green-700 dark:text-green-400">&quot;{value}&quot;</span>;
 }
 
 function PrimitiveValue({ value }: { value: unknown }) {
-  if (value === null) return <span className="text-purple-400">null</span>;
-  if (typeof value === 'boolean') return <span className="text-purple-400">{String(value)}</span>;
-  if (typeof value === 'number') return <span className="text-orange-400">{String(value)}</span>;
-  return <span className="text-neutral-400">{String(value)}</span>;
+  if (value === null) return <span className="text-purple-600 dark:text-purple-400">null</span>;
+  if (typeof value === 'boolean')
+    return <span className="text-purple-600 dark:text-purple-400">{String(value)}</span>;
+  if (typeof value === 'number')
+    return <span className="text-orange-600 dark:text-orange-400">{String(value)}</span>;
+  return <span className="text-gray-600 dark:text-gray-400">{String(value)}</span>;
 }
 
 // ---------------------------------------------------------------------------
@@ -117,7 +119,7 @@ function JsonNode({
     if (isCollapsed) {
       return (
         <span
-          className="cursor-pointer text-neutral-500 hover:text-neutral-300"
+          className="cursor-pointer text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
           onClick={() => onToggle(key)}
         >
           {'['} … {value.length} items{' ]'}
@@ -127,12 +129,15 @@ function JsonNode({
 
     return (
       <>
-        <span className="cursor-pointer hover:text-neutral-300" onClick={() => onToggle(key)}>
+        <span
+          className="cursor-pointer hover:text-gray-600 dark:hover:text-gray-300"
+          onClick={() => onToggle(key)}
+        >
           {'['}
         </span>
         {'\n'}
         {value.map((item, i) => (
-          <React.Fragment key={i}>
+          <React.Fragment key={`${key}.${i}`}>
             {indent}
             {'  '}
             <JsonNode
@@ -162,7 +167,7 @@ function JsonNode({
   if (isCollapsed) {
     return (
       <span
-        className="cursor-pointer text-neutral-500 hover:text-neutral-300"
+        className="cursor-pointer text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
         onClick={() => onToggle(key)}
       >
         {'{'} … {entries.length} keys{' }'}
@@ -172,15 +177,18 @@ function JsonNode({
 
   return (
     <>
-      <span className="cursor-pointer hover:text-neutral-300" onClick={() => onToggle(key)}>
+      <span
+        className="cursor-pointer hover:text-gray-600 dark:hover:text-gray-300"
+        onClick={() => onToggle(key)}
+      >
         {'{'}
       </span>
       {'\n'}
       {entries.map(([k, v], i) => (
-        <React.Fragment key={k}>
+        <React.Fragment key={`${key}.${k}`}>
           {indent}
           {'  '}
-          <span className="text-sky-400">&quot;{k}&quot;</span>
+          <span className="text-sky-600 dark:text-sky-400">&quot;{k}&quot;</span>
           {': '}
           <JsonNode
             value={v}
@@ -216,7 +224,7 @@ export const RawJsonViewer = React.memo(function RawJsonViewer({
   }, []);
 
   return (
-    <pre className="text-[11px] font-mono max-h-[400px] overflow-auto bg-neutral-900/50 rounded p-2 leading-relaxed whitespace-pre-wrap break-all">
+    <pre className="text-[11px] font-mono max-h-[400px] overflow-auto bg-gray-100 dark:bg-gray-900/50 rounded p-2 leading-relaxed whitespace-pre-wrap break-all text-gray-800 dark:text-gray-200">
       <JsonNode
         value={data}
         depth={0}

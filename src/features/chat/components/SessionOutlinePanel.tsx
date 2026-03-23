@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { RawJsonlView } from '@/features/chat/components/OutlineRaw';
+import { RawFileSelector, RawJsonlView } from '@/features/chat/components/OutlineRaw';
 import { OutlineTreeNode } from '@/features/chat/components/OutlineTree';
 import { BranchSelector } from '@/features/chat/components/OutlineTree/BranchSelector';
 import {
@@ -10,6 +10,7 @@ import {
   type BranchOption,
 } from '@/features/chat/utils/branchOptions';
 
+import type { RawJsonlViewHandle } from '@/features/chat/components/OutlineRaw';
 import type { ViewingBranch } from '@/features/chat/hooks/useSessionOutline';
 import type {
   OutlineDetail,
@@ -92,6 +93,28 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   const prevSessionIdRef = useRef<string | null | undefined>(sessionId);
   const [selectedBranch, setSelectedBranch] = useState<BranchOption | null>(null);
 
+  // Ref for Raw view expand/collapse all
+  const rawViewRef = useRef<RawJsonlViewHandle>(null);
+
+  // Raw file selector state (local, synced from rawData)
+  const [rawCurrentFile, setRawCurrentFile] = useState<string>('main');
+
+  // Sync rawCurrentFile from rawData
+  useEffect(() => {
+    if (rawData?.currentFile) {
+      setRawCurrentFile(rawData.currentFile);
+    }
+  }, [rawData?.currentFile]);
+
+  // Handle raw file change
+  const handleRawFileChange = useCallback(
+    (fileId: string) => {
+      setRawCurrentFile(fileId);
+      onFetchRaw?.({ file: fileId });
+    },
+    [onFetchRaw]
+  );
+
   // Extract branch options from tree data
   const branchOptions = useMemo(() => {
     if (!treeData || treeData.segments.length === 0) return [];
@@ -140,7 +163,9 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
     if (sessionId !== prevSessionIdRef.current) {
       prevSessionIdRef.current = sessionId;
       prevEntriesLengthRef.current = 0;
-      setSelectedBranch(null); // Reset branch selection for new session
+      setSelectedBranch(null);
+      setViewMode('linear');
+      setRawCurrentFile('main');
     }
   }, [sessionId]);
 
@@ -155,9 +180,6 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   }, [entries]);
 
   // Build a set of outline entry IDs that correspond to currently visible messages.
-  // A visible message may not have a direct outline entry (e.g. it's a tool_use between
-  // two user messages), so for each visible ID we also check the "last entry whose
-  // ID <= visibleId" fallback (same timestamp-based comparison as before).
   const activeEntryIds = useMemo(() => {
     if (!activeMessageIds || activeMessageIds.size === 0 || entries.length === 0) {
       return new Set<string>();
@@ -165,7 +187,6 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
 
     const result = new Set<string>();
     for (const visibleId of activeMessageIds) {
-      // Direct match — the visible message IS an outline entry
       let found = false;
       for (const entry of entries) {
         if (entry.id === visibleId) {
@@ -176,7 +197,6 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
       }
       if (found) continue;
 
-      // Fallback: find the last entry whose ID <= visibleId (timestamp ordering)
       let best: string | null = null;
       for (const entry of entries) {
         if (entry.id <= visibleId) {
@@ -191,11 +211,9 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   }, [activeMessageIds, entries]);
 
   // Auto-scroll the outline panel to keep highlighted entries visible.
-  // When activeEntryIds changes, scroll the first highlighted entry into view (centered).
   useEffect(() => {
     if (activeEntryIds.size === 0 || !listRef.current) return;
 
-    // Find the first highlighted button element in the list
     const buttons = listRef.current.querySelectorAll('button');
     for (const btn of buttons) {
       const entryId = btn.getAttribute('data-entry-id');
@@ -234,9 +252,6 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-gray-700">
         <div className="flex items-center gap-2">
-          {/* <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-            {t('outline.title')}
-          </span> */}
           {/* View mode toggle */}
           <div className="flex rounded border border-gray-300 dark:border-gray-600 overflow-hidden">
             <button
@@ -270,6 +285,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
               Raw
             </button>
           </div>
+
           {/* Branch selector — visible in List mode when branches exist */}
           {viewMode === 'linear' && branchOptions.length > 1 && (
             <BranchSelector
@@ -279,24 +295,71 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
             />
           )}
         </div>
-        {totalCount != null && totalCount > 0 && (
-          <span className="text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">
-            {displayedLoaded ?? '?'}/{totalCount}
-          </span>
-        )}
-        {viewMode === 'linear' && (
-          <select
-            value={detail}
-            onChange={(e) => onDetailChange(e.target.value as OutlineDetail)}
-            className="text-xs bg-transparent border border-gray-300 dark:border-gray-600 rounded px-1.5 py-0.5 text-gray-700 dark:text-gray-300 min-w-[8rem]"
-          >
-            {DETAIL_VALUES.map((value) => (
-              <option key={value} value={value}>
-                {detailLabels[value]}
-              </option>
-            ))}
-          </select>
-        )}
+
+        {/* Right side: mode-specific controls */}
+        <div className="flex items-center gap-2 ml-auto">
+          {viewMode === 'raw' ? (
+            <>
+              {/* File selector */}
+              {rawData && rawData.files.length > 1 && (
+                <RawFileSelector
+                  files={rawData.files}
+                  currentFile={rawCurrentFile}
+                  onFileChange={handleRawFileChange}
+                />
+              )}
+
+              {/* Expand/collapse all */}
+              {rawData && (
+                <div className="flex rounded border border-gray-300 dark:border-gray-600 overflow-hidden">
+                  <button
+                    onClick={() => rawViewRef.current?.expandAll()}
+                    className="text-[10px] px-1 py-0.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                    title="Expand all"
+                  >
+                    +
+                  </button>
+                  <button
+                    onClick={() => rawViewRef.current?.collapseAll()}
+                    className="text-[10px] px-1 py-0.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors border-l border-gray-300 dark:border-gray-600"
+                    title="Collapse all"
+                  >
+                    −
+                  </button>
+                </div>
+              )}
+
+              {/* Stats */}
+              {rawData && (
+                <span className="text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">
+                  {rawData.entries.length}/{rawData.total}
+                </span>
+              )}
+            </>
+          ) : (
+            <>
+              {totalCount != null && totalCount > 0 && (
+                <span className="text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">
+                  {displayedLoaded ?? '?'}/{totalCount}
+                </span>
+              )}
+            </>
+          )}
+
+          {viewMode === 'linear' && (
+            <select
+              value={detail}
+              onChange={(e) => onDetailChange(e.target.value as OutlineDetail)}
+              className="text-xs bg-transparent border border-gray-300 dark:border-gray-600 rounded px-1.5 py-0.5 text-gray-700 dark:text-gray-300 min-w-[8rem]"
+            >
+              {DETAIL_VALUES.map((value) => (
+                <option key={value} value={value}>
+                  {detailLabels[value]}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
       </div>
 
       {/* Tree stats bar - pinned below header */}
@@ -315,6 +378,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
         {viewMode === 'raw' ? (
           // Raw JSONL view
           <RawJsonlView
+            ref={rawViewRef}
             data={rawData ?? null}
             isLoading={isRawLoading ?? false}
             onFetch={(opts) => onFetchRaw?.(opts)}
@@ -346,8 +410,6 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
         ) : (
           // Linear view (existing)
           (() => {
-            // Filter entries by selected branch path (match on uuid)
-            // Only skip filtering when no branch is selected yet (before tree data loads)
             const filteredEntries =
               selectedBranch && selectedBranch.path.length > 0
                 ? entries.filter(

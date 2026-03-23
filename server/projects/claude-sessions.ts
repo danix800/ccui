@@ -1259,19 +1259,7 @@ async function getSessionRawEntries(
       });
     }
 
-    // Old-format agent files: agent-*.jsonl in project dir
-    const agentFiles = dirFiles.filter((f) => f.endsWith('.jsonl') && f.startsWith('agent-'));
-    for (const f of agentFiles) {
-      const agentId = f.replace('agent-', '').replace('.jsonl', '');
-      fileInfos.push({
-        id: `agent:${agentId}`,
-        label: `agent: ${agentId.slice(0, 8)}`,
-        filePath: path.join(projectDir, f),
-        isAgent: true,
-      });
-    }
-
-    // New-format agent files: {sessionId}/subagents/agent-*.jsonl
+    // Agent files scoped to this session: {sessionId}/subagents/agent-*.jsonl
     const subagentsDir = path.join(projectDir, sessionId, 'subagents');
     try {
       const subFiles = await fs.readdir(subagentsDir);
@@ -1279,8 +1267,8 @@ async function getSessionRawEntries(
         if (f.startsWith('agent-') && f.endsWith('.jsonl')) {
           const agentId = f.replace('agent-', '').replace('.jsonl', '');
           fileInfos.push({
-            id: `subagent:${agentId}`,
-            label: `subagent: ${agentId.slice(0, 8)}`,
+            id: `agent:${agentId}`,
+            label: `agent: ${agentId.slice(0, 8)}`,
             filePath: path.join(subagentsDir, f),
             isAgent: true,
           });
@@ -1302,19 +1290,20 @@ async function getSessionRawEntries(
     };
   }
 
-  // Build file list for response
-  const fileSummaries: Array<{ id: string; label: string; entryCount: number }> = [];
-
   // Read entries from selected file(s)
   let allEntries: RawEntryInternal[] = [];
 
   if (file === 'main') {
-    // Read all main files
+    // Read all main files and re-assign globalIndex to avoid duplicates
     for (const fi of fileInfos) {
       if (!fi.isAgent) {
         const entries = await readJsonlFileRaw(fi.filePath, fi.id, sessionId);
         allEntries.push(...entries);
       }
+    }
+    // Re-index after merging multiple files
+    for (let i = 0; i < allEntries.length; i++) {
+      allEntries[i].globalIndex = i;
     }
   } else {
     // Read specific file
@@ -1329,26 +1318,23 @@ async function getSessionRawEntries(
     }
   }
 
-  // Build entry counts for file list
+  // Build file list: one "main" entry + agent files with entries
+  const agentFiles: Array<{ id: string; label: string; entryCount: number }> = [];
+  let mainEntryCount = 0;
+
   for (const fi of fileInfos) {
     if (fi.isAgent) {
       const entries = await readJsonlFileRaw(fi.filePath, fi.id, null);
-      fileSummaries.push({ id: fi.id, label: fi.label, entryCount: entries.length });
+      if (entries.length > 0) {
+        agentFiles.push({ id: fi.id, label: fi.label, entryCount: entries.length });
+      }
     } else {
-      // For main files, count entries matching sessionId
       const entries = await readJsonlFileRaw(fi.filePath, fi.id, sessionId);
-      fileSummaries.push({ id: fi.id, label: fi.label, entryCount: entries.length });
+      mainEntryCount += entries.length;
     }
   }
 
-  // Add a virtual "main" entry summarizing all non-agent files
-  const mainTotal = fileSummaries
-    .filter((f) => f.id.startsWith('main:'))
-    .reduce((sum, f) => sum + f.entryCount, 0);
-  const filesResponse = [
-    { id: 'main', label: 'All main files', entryCount: mainTotal },
-    ...fileSummaries,
-  ];
+  const filesResponse = [{ id: 'main', label: 'Main', entryCount: mainEntryCount }, ...agentFiles];
 
   // Collect available types
   const typeSet = new Set<string>();

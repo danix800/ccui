@@ -23,13 +23,13 @@ interface RawEntryCardProps {
 function typeColor(type: string): string {
   switch (type) {
     case 'user':
-      return 'text-blue-400';
+      return 'text-blue-600 dark:text-blue-400';
     case 'assistant':
-      return 'text-green-400';
+      return 'text-green-600 dark:text-green-400';
     case 'system':
-      return 'text-purple-400';
+      return 'text-purple-600 dark:text-purple-400';
     default:
-      return 'text-neutral-400';
+      return 'text-gray-500 dark:text-gray-400';
   }
 }
 
@@ -92,18 +92,20 @@ export const RawEntryCard = React.memo(function RawEntryCard({
   return (
     <div
       data-raw-index={entry.globalIndex}
-      className={`border border-neutral-700/50 rounded text-[11px] ${
-        isHighlighted ? 'bg-yellow-900/30 animate-pulse-once' : 'bg-neutral-800/30'
+      className={`border rounded text-[11px] ${
+        isHighlighted
+          ? 'bg-yellow-100/60 dark:bg-yellow-900/30 border-yellow-300 dark:border-yellow-700/50 animate-pulse-once'
+          : 'bg-gray-50 dark:bg-gray-800/30 border-gray-200 dark:border-gray-700/50'
       }`}
     >
       {/* Collapsed header — always visible */}
       <button
         type="button"
         onClick={onToggleExpand}
-        className="w-full flex items-center gap-2 px-2 py-1 text-left hover:bg-neutral-700/30 transition-colors"
+        className="w-full flex items-center gap-2 px-2 py-1 text-left hover:bg-gray-100 dark:hover:bg-gray-700/30 transition-colors"
       >
         {/* Global index */}
-        <span className="text-neutral-500 font-mono tabular-nums shrink-0">
+        <span className="text-gray-400 dark:text-gray-500 font-mono tabular-nums shrink-0">
           #{entry.globalIndex}
         </span>
 
@@ -112,24 +114,30 @@ export const RawEntryCard = React.memo(function RawEntryCard({
 
         {/* Subtype badge */}
         {entry.subtype && (
-          <span className="text-amber-400 bg-amber-900/30 px-1 rounded text-[9px] shrink-0">
+          <span className="text-amber-700 dark:text-amber-400 bg-amber-100 dark:bg-amber-900/30 px-1 rounded text-[9px] shrink-0">
             {entry.subtype}
           </span>
         )}
 
         {/* Short UUID */}
         {entry.uuid && (
-          <span className="text-neutral-500 font-mono shrink-0">{shortUuid(entry.uuid)}</span>
+          <span className="text-gray-400 dark:text-gray-500 font-mono shrink-0">
+            {shortUuid(entry.uuid)}
+          </span>
         )}
 
         {/* Timestamp */}
-        {timeStr && <span className="text-neutral-500 shrink-0">{timeStr}</span>}
+        {timeStr && <span className="text-gray-400 dark:text-gray-500 shrink-0">{timeStr}</span>}
 
         {/* Summary */}
-        <span className="text-neutral-400 truncate min-w-0">{truncateSummary(entry.summary)}</span>
+        <span className="text-gray-500 dark:text-gray-400 truncate min-w-0">
+          {truncateSummary(entry.summary)}
+        </span>
 
         {/* Expand indicator */}
-        <span className="text-neutral-500 ml-auto shrink-0">{isExpanded ? '▼' : '▶'}</span>
+        <span className="text-gray-400 dark:text-gray-500 ml-auto shrink-0">
+          {isExpanded ? '▼' : '▶'}
+        </span>
       </button>
 
       {/* Expanded body */}
@@ -141,7 +149,7 @@ export const RawEntryCard = React.memo(function RawEntryCard({
               <button
                 type="button"
                 onClick={() => onJumpToIndex(entry.parentIndex!)}
-                className="text-blue-400 hover:text-blue-300 text-[10px] underline"
+                className="text-blue-600 dark:text-blue-400 hover:text-blue-500 dark:hover:text-blue-300 text-[10px] underline"
               >
                 ↑ parent #{entry.parentIndex}
               </button>
@@ -150,7 +158,7 @@ export const RawEntryCard = React.memo(function RawEntryCard({
               <button
                 type="button"
                 onClick={() => onJumpToIndex(entry.logicalParentIndex!)}
-                className="text-amber-400 hover:text-amber-300 text-[10px] underline"
+                className="text-amber-600 dark:text-amber-400 hover:text-amber-500 dark:hover:text-amber-300 text-[10px] underline"
               >
                 ↑ logicalParent #{entry.logicalParentIndex}
               </button>

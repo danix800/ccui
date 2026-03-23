@@ -128,12 +128,15 @@ export function useSessionOutline({
   const rawOffsetRef = useRef(0);
   const rawFileRef = useRef('main');
 
-  // Reset viewingBranch when session changes
+  // Reset viewingBranch and raw state when session changes
   useEffect(() => {
     if (sessionId !== prevSessionIdRef.current) {
       prevSessionIdRef.current = sessionId;
       setViewingBranch(null);
       setCollapseState(new Map());
+      setRawData(null);
+      rawOffsetRef.current = 0;
+      rawFileRef.current = 'main';
     }
   }, [sessionId]);
 
