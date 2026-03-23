@@ -1354,6 +1354,14 @@ async function getSessionRawEntries(
     }
   }
 
+  // Count children per uuid (how many entries reference each uuid as parentUuid)
+  const uuidChildCount = new Map<string, number>();
+  for (const e of allEntries) {
+    if (e.parentUuid) {
+      uuidChildCount.set(e.parentUuid, (uuidChildCount.get(e.parentUuid) ?? 0) + 1);
+    }
+  }
+
   // Apply type filter
   if (types && types.length > 0) {
     const typeFilter = new Set(types);
@@ -1379,6 +1387,7 @@ async function getSessionRawEntries(
     raw: e.raw,
     parentIndex: e.parentUuid ? uuidToIndex.get(e.parentUuid) : undefined,
     logicalParentIndex: e.logicalParentUuid ? uuidToIndex.get(e.logicalParentUuid) : undefined,
+    childCount: e.uuid ? uuidChildCount.get(e.uuid) : undefined,
   }));
 
   return {

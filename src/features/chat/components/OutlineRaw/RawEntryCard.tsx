@@ -150,6 +150,16 @@ export const RawEntryCard = React.memo(function RawEntryCard({
           </span>
         )}
 
+        {/* Fork badge — shown when this entry has multiple children */}
+        {(entry.childCount ?? 0) > 1 && (
+          <span
+            className="text-orange-700 dark:text-orange-300 bg-orange-100 dark:bg-orange-900/30 px-1 rounded text-[9px] shrink-0"
+            title={`${entry.childCount} children — fork point`}
+          >
+            fork
+          </span>
+        )}
+
         {/* Short UUID */}
         {entry.uuid && (
           <span className="text-gray-400 dark:text-gray-500 font-mono shrink-0">

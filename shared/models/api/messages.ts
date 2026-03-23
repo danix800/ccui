@@ -279,6 +279,7 @@ export const RawOutlineEntrySchema = z.object({
   raw: z.record(z.string(), z.unknown()),
   parentIndex: z.number().optional(),
   logicalParentIndex: z.number().optional(),
+  childCount: z.number().optional(),
 });
 export type RawOutlineEntry = z.infer<typeof RawOutlineEntrySchema>;
 
