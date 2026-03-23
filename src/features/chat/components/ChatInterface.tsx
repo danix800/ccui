@@ -515,6 +515,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     switchBranch: outlineSwitchBranch,
     returnToActiveBranch: outlineReturnToActiveBranch,
     isTreeLoading: isOutlineTreeLoading,
+    rawData: outlineRawData,
+    isRawLoading: isOutlineRawLoading,
+    fetchRawEntries: outlineFetchRawEntries,
+    loadMoreRawEntries: outlineLoadMoreRawEntries,
   } = useSessionOutline({
     projectName: selectedProject?.name ?? '',
     sessionId: currentSessionId,
@@ -1770,6 +1774,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           onSwitchBranch={outlineSwitchBranch}
           viewingBranch={outlineViewingBranch}
           isTreeLoading={isOutlineTreeLoading}
+          rawData={outlineRawData}
+          isRawLoading={isOutlineRawLoading}
+          onFetchRaw={outlineFetchRawEntries}
+          onLoadMoreRaw={outlineLoadMoreRawEntries}
         />
       </div>
 
