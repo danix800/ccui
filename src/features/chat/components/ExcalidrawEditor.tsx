@@ -137,7 +137,7 @@ function ExcalidrawEditorInner({
   }, []);
 
   const handleChange = useCallback(
-    (elements: readonly unknown[]) => {
+    (_elements: readonly unknown[]) => {
       if (!onSave || options?.imageDataUrl) return;
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(() => {

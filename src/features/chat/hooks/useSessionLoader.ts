@@ -674,5 +674,6 @@ export function useExternalMessageUpdates<TChatMessage>({
     setChatMessages,
     setSessionMessages,
     mergeWithPreviousMessages,
+    skipReloadRef,
   ]);
 }

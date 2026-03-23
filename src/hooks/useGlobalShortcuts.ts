@@ -68,6 +68,7 @@ export function useGlobalShortcuts(
   // Memoize callbacks to avoid re-registering on every render
   const cb = useMemo(
     () => callbacks,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       callbacks.setActiveTab,
       callbacks.showSettings,
