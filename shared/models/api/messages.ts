@@ -254,3 +254,41 @@ export const OutlineForestResponseSchema = z.object({
   detail: OutlineDetailSchema,
 });
 export type OutlineForestResponse = z.infer<typeof OutlineForestResponseSchema>;
+
+// ============================================================================
+// RAW JSONL OUTLINE DTOs (Phase 3 — Raw message debugging view)
+// ============================================================================
+
+export const RawJsonlFileSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  entryCount: z.number(),
+});
+export type RawJsonlFile = z.infer<typeof RawJsonlFileSchema>;
+
+export const RawOutlineEntrySchema = z.object({
+  globalIndex: z.number(),
+  type: z.string(),
+  subtype: z.string().optional(),
+  role: z.string().optional(),
+  uuid: z.string().optional(),
+  parentUuid: z.string().nullable().optional(),
+  logicalParentUuid: z.string().optional(),
+  timestamp: z.string().optional(),
+  summary: z.string(),
+  raw: z.record(z.string(), z.unknown()),
+  parentIndex: z.number().optional(),
+  logicalParentIndex: z.number().optional(),
+});
+export type RawOutlineEntry = z.infer<typeof RawOutlineEntrySchema>;
+
+export const RawOutlineResponseSchema = z.object({
+  entries: z.array(RawOutlineEntrySchema),
+  total: z.number(),
+  totalUnfiltered: z.number(),
+  hasMore: z.boolean(),
+  files: z.array(RawJsonlFileSchema),
+  currentFile: z.string(),
+  availableTypes: z.array(z.string()),
+});
+export type RawOutlineResponse = z.infer<typeof RawOutlineResponseSchema>;
