@@ -8,7 +8,11 @@ import {
   deleteProject,
   addProjectManually,
 } from '@server/projects';
-import { getSessionOutline, getSessionOutlineTree } from '@server/projects/claude-sessions';
+import {
+  getSessionOutline,
+  getSessionOutlineTree,
+  getSessionRawEntries,
+} from '@server/projects/claude-sessions';
 import appSessionService from '@server/services/app-session-service';
 
 import type { OutlineDetail } from '@shared/models/api/messages';
@@ -119,6 +123,32 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
         res.json(forest);
       } catch (error) {
         console.error('Error fetching session outline tree:', error);
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
+  // Get raw JSONL entries (debugging view)
+  router.get(
+    '/projects/:projectName/sessions/:sessionId/outline/raw',
+    localhostOnly,
+    async (req: Request, res: Response) => {
+      try {
+        const { projectName, sessionId: rawSessionId } = req.params;
+        const sessionId = await resolveToProviderSessionId(rawSessionId);
+        const file = (req.query.file as string) || 'main';
+        const types = req.query.types ? (req.query.types as string).split(',') : undefined;
+        const offset = parseInt(req.query.offset as string) || 0;
+        const limit = parseInt(req.query.limit as string) || 200;
+        const result = await getSessionRawEntries(projectName, sessionId, {
+          file,
+          types,
+          offset,
+          limit,
+        });
+        res.json(result);
+      } catch (error) {
+        console.error('Error fetching raw JSONL entries:', error);
         res.status(500).json({ error: (error as Error).message });
       }
     }
