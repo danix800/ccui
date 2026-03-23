@@ -15,6 +15,7 @@ import type {
   OutlineEntryDto,
   OutlineForestResponse,
   OutlineResponseDto,
+  RawOutlineResponse,
 } from '@shared/models/api/messages';
 
 // ======================= Interfaces ========================
@@ -1111,12 +1112,306 @@ async function getSessionOutlineTree(
   return buildOutlineForest(allEntries as any[], sessionId, detail);
 }
 
+// ======================= Raw JSONL Entries ========================
+
+interface RawEntryOptions {
+  file?: string;
+  types?: string[];
+  offset?: number;
+  limit?: number;
+}
+
+interface RawEntryInternal {
+  globalIndex: number;
+  type: string;
+  subtype?: string;
+  role?: string;
+  uuid?: string;
+  parentUuid?: string | null;
+  logicalParentUuid?: string;
+  timestamp?: string;
+  summary: string;
+  raw: Record<string, unknown>;
+  fileId: string;
+}
+
+function summarizeRawEntry(entry: Record<string, unknown>): string {
+  const type = String(entry.type || 'unknown');
+  const message = entry.message as
+    | { role?: string; content?: string | Array<{ type?: string; text?: string; name?: string }> }
+    | undefined;
+
+  if (message?.content) {
+    if (typeof message.content === 'string') {
+      return message.content.slice(0, 120);
+    }
+    if (Array.isArray(message.content)) {
+      for (const block of message.content) {
+        if (block.type === 'text' && block.text) {
+          return block.text.slice(0, 120);
+        }
+        if (block.type === 'tool_use' && block.name) {
+          return `tool_use: ${block.name}`;
+        }
+        if (block.type === 'tool_result') {
+          return 'tool_result';
+        }
+      }
+    }
+  }
+
+  if (entry.summary && typeof entry.summary === 'string') {
+    return entry.summary.slice(0, 120);
+  }
+
+  return type;
+}
+
+async function readJsonlFileRaw(
+  filePath: string,
+  fileId: string,
+  sessionId: string | null
+): Promise<RawEntryInternal[]> {
+  const entries: RawEntryInternal[] = [];
+  let globalIndex = 0;
+
+  try {
+    const fileStream = fsSync.createReadStream(filePath);
+    const rl = readline.createInterface({
+      input: fileStream,
+      crlfDelay: Infinity,
+    });
+
+    for await (const line of rl) {
+      if (!line.trim()) continue;
+      try {
+        const raw = JSON.parse(line) as Record<string, unknown>;
+
+        // For main files, filter by sessionId
+        if (sessionId && raw.sessionId && raw.sessionId !== sessionId) {
+          globalIndex++;
+          continue;
+        }
+
+        const message = raw.message as { role?: string } | undefined;
+
+        entries.push({
+          globalIndex,
+          type: String(raw.type || 'unknown'),
+          subtype: typeof raw.subtype === 'string' ? raw.subtype : undefined,
+          role: message?.role || undefined,
+          uuid: typeof raw.uuid === 'string' ? raw.uuid : undefined,
+          parentUuid:
+            raw.parentUuid === null
+              ? null
+              : typeof raw.parentUuid === 'string'
+                ? raw.parentUuid
+                : undefined,
+          logicalParentUuid:
+            typeof raw.logicalParentUuid === 'string' ? raw.logicalParentUuid : undefined,
+          timestamp: typeof raw.timestamp === 'string' ? raw.timestamp : undefined,
+          summary: summarizeRawEntry(raw),
+          raw,
+          fileId,
+        });
+
+        globalIndex++;
+      } catch {
+        globalIndex++;
+      }
+    }
+  } catch {
+    // File doesn't exist or can't be read
+  }
+
+  return entries;
+}
+
+async function getSessionRawEntries(
+  projectName: string,
+  sessionId: string,
+  options: RawEntryOptions = {}
+): Promise<RawOutlineResponse> {
+  const { file = 'main', types, offset = 0, limit = 200 } = options;
+  const projectDir = path.join(os.homedir(), '.claude', 'projects', projectName);
+
+  // Discover all JSONL files
+  interface FileInfo {
+    id: string;
+    label: string;
+    filePath: string;
+    isAgent: boolean;
+  }
+
+  const fileInfos: FileInfo[] = [];
+
+  try {
+    const dirFiles = await fs.readdir(projectDir);
+
+    // Main JSONL files (not agent-*)
+    const mainFiles = dirFiles.filter((f) => f.endsWith('.jsonl') && !f.startsWith('agent-'));
+    for (const f of mainFiles) {
+      fileInfos.push({
+        id: `main:${f}`,
+        label: f.replace('.jsonl', ''),
+        filePath: path.join(projectDir, f),
+        isAgent: false,
+      });
+    }
+
+    // Old-format agent files: agent-*.jsonl in project dir
+    const agentFiles = dirFiles.filter((f) => f.endsWith('.jsonl') && f.startsWith('agent-'));
+    for (const f of agentFiles) {
+      const agentId = f.replace('agent-', '').replace('.jsonl', '');
+      fileInfos.push({
+        id: `agent:${agentId}`,
+        label: `agent: ${agentId.slice(0, 8)}`,
+        filePath: path.join(projectDir, f),
+        isAgent: true,
+      });
+    }
+
+    // New-format agent files: {sessionId}/subagents/agent-*.jsonl
+    const subagentsDir = path.join(projectDir, sessionId, 'subagents');
+    try {
+      const subFiles = await fs.readdir(subagentsDir);
+      for (const f of subFiles) {
+        if (f.startsWith('agent-') && f.endsWith('.jsonl')) {
+          const agentId = f.replace('agent-', '').replace('.jsonl', '');
+          fileInfos.push({
+            id: `subagent:${agentId}`,
+            label: `subagent: ${agentId.slice(0, 8)}`,
+            filePath: path.join(subagentsDir, f),
+            isAgent: true,
+          });
+        }
+      }
+    } catch {
+      // subagents directory doesn't exist
+    }
+  } catch {
+    // Project directory doesn't exist
+    return {
+      entries: [],
+      total: 0,
+      totalUnfiltered: 0,
+      hasMore: false,
+      files: [],
+      currentFile: file,
+      availableTypes: [],
+    };
+  }
+
+  // Build file list for response
+  const fileSummaries: Array<{ id: string; label: string; entryCount: number }> = [];
+
+  // Read entries from selected file(s)
+  let allEntries: RawEntryInternal[] = [];
+
+  if (file === 'main') {
+    // Read all main files
+    for (const fi of fileInfos) {
+      if (!fi.isAgent) {
+        const entries = await readJsonlFileRaw(fi.filePath, fi.id, sessionId);
+        allEntries.push(...entries);
+      }
+    }
+  } else {
+    // Read specific file
+    const targetFile = fileInfos.find((fi) => fi.id === file);
+    if (targetFile) {
+      // Agent files don't need sessionId filtering (they belong to this session)
+      allEntries = await readJsonlFileRaw(
+        targetFile.filePath,
+        targetFile.id,
+        targetFile.isAgent ? null : sessionId
+      );
+    }
+  }
+
+  // Build entry counts for file list
+  for (const fi of fileInfos) {
+    if (fi.isAgent) {
+      const entries = await readJsonlFileRaw(fi.filePath, fi.id, null);
+      fileSummaries.push({ id: fi.id, label: fi.label, entryCount: entries.length });
+    } else {
+      // For main files, count entries matching sessionId
+      const entries = await readJsonlFileRaw(fi.filePath, fi.id, sessionId);
+      fileSummaries.push({ id: fi.id, label: fi.label, entryCount: entries.length });
+    }
+  }
+
+  // Add a virtual "main" entry summarizing all non-agent files
+  const mainTotal = fileSummaries
+    .filter((f) => f.id.startsWith('main:'))
+    .reduce((sum, f) => sum + f.entryCount, 0);
+  const filesResponse = [
+    { id: 'main', label: 'All main files', entryCount: mainTotal },
+    ...fileSummaries,
+  ];
+
+  // Collect available types
+  const typeSet = new Set<string>();
+  for (const e of allEntries) {
+    typeSet.add(e.type);
+  }
+  const availableTypes = Array.from(typeSet).sort();
+
+  const totalUnfiltered = allEntries.length;
+
+  // Apply type filter
+  if (types && types.length > 0) {
+    const typeFilter = new Set(types);
+    allEntries = allEntries.filter((e) => typeFilter.has(e.type));
+  }
+
+  const total = allEntries.length;
+
+  // Build uuid -> globalIndex lookup for parent jumping
+  const uuidToIndex = new Map<string, number>();
+  for (const e of allEntries) {
+    if (e.uuid) {
+      uuidToIndex.set(e.uuid, e.globalIndex);
+    }
+  }
+
+  // Apply pagination
+  const paginatedEntries = allEntries.slice(offset, offset + limit);
+
+  // Build response entries with parentIndex/logicalParentIndex
+  const responseEntries = paginatedEntries.map((e) => ({
+    globalIndex: e.globalIndex,
+    type: e.type,
+    subtype: e.subtype,
+    role: e.role,
+    uuid: e.uuid,
+    parentUuid: e.parentUuid,
+    logicalParentUuid: e.logicalParentUuid,
+    timestamp: e.timestamp,
+    summary: e.summary,
+    raw: e.raw,
+    parentIndex: e.parentUuid ? uuidToIndex.get(e.parentUuid) : undefined,
+    logicalParentIndex: e.logicalParentUuid ? uuidToIndex.get(e.logicalParentUuid) : undefined,
+  }));
+
+  return {
+    entries: responseEntries,
+    total,
+    totalUnfiltered,
+    hasMore: offset + limit < total,
+    files: filesResponse,
+    currentFile: file,
+    availableTypes,
+  };
+}
+
 export {
   getSessions,
   parseJsonlSessions,
   getSessionMessages,
   getSessionOutline,
   getSessionOutlineTree,
+  getSessionRawEntries,
   deleteSession,
   deleteAllSessions,
   clearSessionSummaryCache,
