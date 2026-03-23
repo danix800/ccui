@@ -16,6 +16,29 @@ interface RawFilterBarProps {
 // Color mapping
 // ---------------------------------------------------------------------------
 
+function typeAbbrev(type: string): string {
+  switch (type) {
+    case 'user':
+      return 'U';
+    case 'assistant':
+      return 'A';
+    case 'system':
+      return 'S';
+    case 'compact_boundary':
+      return 'C';
+    case 'last-prompt':
+      return 'L';
+    case 'progress':
+      return 'P';
+    case 'queue-operation':
+      return 'Q';
+    case 'file-history-snapshot':
+      return 'F';
+    default:
+      return type.charAt(0).toUpperCase();
+  }
+}
+
 function chipColor(type: string, active: boolean): string {
   const opacity = active ? 'opacity-100' : 'opacity-40';
 
@@ -28,8 +51,15 @@ function chipColor(type: string, active: boolean): string {
       return `bg-purple-100 dark:bg-purple-800/60 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-600/40 ${opacity}`;
     case 'compact_boundary':
       return `bg-amber-100 dark:bg-amber-800/60 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-600/40 ${opacity}`;
+    case 'last-prompt':
+      return `bg-rose-100 dark:bg-rose-800/60 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-600/40 ${opacity}`;
+    case 'progress':
+      return `bg-cyan-100 dark:bg-cyan-800/60 text-cyan-700 dark:text-cyan-300 border-cyan-300 dark:border-cyan-600/40 ${opacity}`;
+    case 'queue-operation':
+      return `bg-orange-100 dark:bg-orange-800/60 text-orange-700 dark:text-orange-300 border-orange-300 dark:border-orange-600/40 ${opacity}`;
+    case 'file-history-snapshot':
+      return `bg-teal-100 dark:bg-teal-800/60 text-teal-700 dark:text-teal-300 border-teal-300 dark:border-teal-600/40 ${opacity}`;
     default:
-      // metadata types: result, progress, tool_use, etc.
       return `bg-gray-100 dark:bg-gray-700/60 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-500/40 ${opacity}`;
   }
 }
@@ -58,9 +88,10 @@ export const RawFilterBar = React.memo(function RawFilterBar({
             key={type}
             type="button"
             onClick={() => onToggleType(type)}
-            className={`text-[10px] px-1.5 py-0.5 rounded border transition-colors ${chipColor(type, active)}`}
+            title={type}
+            className={`text-[10px] px-1.5 py-0.5 rounded border transition-colors font-medium ${chipColor(type, active)}`}
           >
-            {type}
+            {typeAbbrev(type)}
           </button>
         );
       })}

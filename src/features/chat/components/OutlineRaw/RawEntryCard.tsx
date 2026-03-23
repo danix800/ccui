@@ -28,8 +28,37 @@ function typeColor(type: string): string {
       return 'text-green-600 dark:text-green-400';
     case 'system':
       return 'text-purple-600 dark:text-purple-400';
+    case 'last-prompt':
+      return 'text-rose-600 dark:text-rose-400';
+    case 'progress':
+      return 'text-cyan-600 dark:text-cyan-400';
+    case 'queue-operation':
+      return 'text-orange-600 dark:text-orange-400';
+    case 'file-history-snapshot':
+      return 'text-teal-600 dark:text-teal-400';
     default:
       return 'text-gray-500 dark:text-gray-400';
+  }
+}
+
+function typeAbbrev(type: string): string {
+  switch (type) {
+    case 'user':
+      return 'U';
+    case 'assistant':
+      return 'A';
+    case 'system':
+      return 'S';
+    case 'last-prompt':
+      return 'L';
+    case 'progress':
+      return 'P';
+    case 'queue-operation':
+      return 'Q';
+    case 'file-history-snapshot':
+      return 'F';
+    default:
+      return type.charAt(0).toUpperCase();
   }
 }
 
@@ -110,7 +139,9 @@ export const RawEntryCard = React.memo(function RawEntryCard({
         </span>
 
         {/* Type */}
-        <span className={`font-medium shrink-0 ${typeColor(entry.type)}`}>{entry.type}</span>
+        <span className={`font-medium shrink-0 ${typeColor(entry.type)}`} title={entry.type}>
+          {typeAbbrev(entry.type)}
+        </span>
 
         {/* Subtype badge */}
         {entry.subtype && (
