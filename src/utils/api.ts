@@ -151,6 +151,20 @@ export const api = {
       `/api/projects/${projectName}/sessions/${sessionId}/outline/tree?${params.toString()}`
     );
   },
+  sessionOutlineRaw: (
+    projectName: string,
+    sessionId: string,
+    options: { file?: string; types?: string[]; offset?: number; limit?: number } = {}
+  ): Promise<Response> => {
+    const params = new URLSearchParams();
+    if (options.file) params.set('file', options.file);
+    if (options.types && options.types.length > 0) params.set('types', options.types.join(','));
+    if (options.offset) params.set('offset', String(options.offset));
+    if (options.limit) params.set('limit', String(options.limit));
+    return authenticatedFetch(
+      `/api/projects/${projectName}/sessions/${sessionId}/outline/raw?${params.toString()}`
+    );
+  },
   renameProject: (projectName: string, displayName: string): Promise<Response> =>
     authenticatedFetch(`/api/projects/${projectName}/rename`, {
       method: 'PUT',
