@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { RawJsonlView } from '@/features/chat/components/OutlineRaw';
 import { OutlineTreeNode } from '@/features/chat/components/OutlineTree';
 import { BranchSelector } from '@/features/chat/components/OutlineTree/BranchSelector';
 import {
@@ -14,9 +15,10 @@ import type {
   OutlineDetail,
   OutlineEntryDto,
   OutlineForestResponse,
+  RawOutlineResponse,
 } from '@shared/models/api/messages';
 
-type OutlineViewMode = 'linear' | 'tree';
+type OutlineViewMode = 'linear' | 'tree' | 'raw';
 
 interface SessionOutlinePanelProps {
   visible: boolean;
@@ -37,6 +39,16 @@ interface SessionOutlinePanelProps {
   onSwitchBranch?: (path: string[], segmentIndex: number, label?: string) => void;
   viewingBranch?: ViewingBranch | null;
   isTreeLoading?: boolean;
+  // Raw mode props
+  rawData?: RawOutlineResponse | null;
+  isRawLoading?: boolean;
+  onFetchRaw?: (options?: {
+    file?: string;
+    types?: string[];
+    offset?: number;
+    limit?: number;
+  }) => void;
+  onLoadMoreRaw?: () => void;
 }
 
 const DETAIL_VALUES: OutlineDetail[] = ['user_only', 'with_reply', 'with_all_text', 'full'];
@@ -59,6 +71,10 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   onSwitchBranch,
   viewingBranch,
   isTreeLoading,
+  rawData,
+  isRawLoading,
+  onFetchRaw,
+  onLoadMoreRaw,
 }) => {
   const { t } = useTranslation('chat');
   const [viewMode, setViewMode] = useState<OutlineViewMode>('linear');
@@ -190,6 +206,20 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
     }
   }, [activeEntryIds]);
 
+  // Auto-fetch raw data on first switch to raw mode
+  const rawFetchedRef = useRef(false);
+  useEffect(() => {
+    if (viewMode === 'raw' && !rawFetchedRef.current && onFetchRaw) {
+      rawFetchedRef.current = true;
+      onFetchRaw();
+    }
+  }, [viewMode, onFetchRaw]);
+
+  // Reset raw fetch flag when session changes
+  useEffect(() => {
+    rawFetchedRef.current = false;
+  }, [sessionId]);
+
   if (!visible) return null;
 
   // Cap the displayed loaded count so it never exceeds the total
@@ -228,6 +258,16 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
               }`}
             >
               Tree
+            </button>
+            <button
+              onClick={() => setViewMode('raw')}
+              className={`text-[10px] px-1.5 py-0.5 ${
+                viewMode === 'raw'
+                  ? 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200'
+                  : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+              }`}
+            >
+              Raw
             </button>
           </div>
           {/* Branch selector — visible in List mode when branches exist */}
@@ -272,7 +312,15 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
 
       {/* Content area */}
       <div ref={listRef} className="flex-1 overflow-y-auto">
-        {viewMode === 'tree' ? (
+        {viewMode === 'raw' ? (
+          // Raw JSONL view
+          <RawJsonlView
+            data={rawData ?? null}
+            isLoading={isRawLoading ?? false}
+            onFetch={(opts) => onFetchRaw?.(opts)}
+            onLoadMore={onLoadMoreRaw}
+          />
+        ) : viewMode === 'tree' ? (
           // Tree view
           isTreeLoading ? (
             <div className="p-4 text-center text-sm text-gray-400">Loading tree...</div>
