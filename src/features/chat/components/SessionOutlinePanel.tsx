@@ -262,8 +262,9 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                   ? 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200'
                   : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
               }`}
+              title="List"
             >
-              List
+              L
             </button>
             <button
               onClick={() => setViewMode('tree')}
@@ -272,8 +273,9 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                   ? 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200'
                   : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
               }`}
+              title="Tree"
             >
-              Tree
+              T
             </button>
             <button
               onClick={() => setViewMode('raw')}
@@ -282,8 +284,9 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                   ? 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200'
                   : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
               }`}
+              title="Raw"
             >
-              Raw
+              R
             </button>
           </div>
         </div>
