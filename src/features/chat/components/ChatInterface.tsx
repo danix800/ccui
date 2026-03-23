@@ -308,7 +308,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       const containerRect = outlineContainerRef.current.getBoundingClientRect();
       const newWidth = Math.min(
         OUTLINE_MAX_WIDTH,
-        Math.max(OUTLINE_MIN_WIDTH, e.clientX - containerRect.left)
+        Math.max(OUTLINE_MIN_WIDTH, containerRect.right - e.clientX)
       );
       setOutlineWidth(newWidth);
     },
@@ -1220,44 +1220,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         `}
       </style>
       <div ref={outlineContainerRef} className="h-full flex flex-row relative">
-        {/* Outline Panel - left side, full height */}
-        <SessionOutlinePanel
-          visible={showOutline}
-          entries={outlineEntries}
-          detail={outlineDetail}
-          onDetailChange={setOutlineDetail}
-          onNavigate={(id) => scrollToMessage(id)}
-          isLoading={isOutlineLoading}
-          loadedCount={sessionMessages.length}
-          totalCount={totalMessages}
-          sessionId={currentSessionId}
-          activeMessageIds={visibleMessageIds}
-          width={outlineWidth}
-          treeData={outlineTreeData}
-          collapseState={outlineCollapseState}
-          onToggleNode={outlineToggleNode}
-          onSwitchBranch={outlineSwitchBranch}
-          viewingBranch={outlineViewingBranch}
-          isTreeLoading={isOutlineTreeLoading}
-        />
-
-        {/* Outline resize handle */}
-        {showOutline && (
-          <div
-            className={`h-full w-1 cursor-col-resize flex-shrink-0 group ${
-              isResizingOutline ? 'bg-primary' : 'hover:bg-primary/50'
-            }`}
-            onMouseDown={handleOutlineResizeStart}
-            onDoubleClick={handleOutlineResizeDoubleClick}
-            title="拖动调整宽度，双击重置"
-          >
-            <div
-              className={`h-full w-full ${isResizingOutline ? '' : 'group-hover:bg-primary/30'}`}
-            />
-          </div>
-        )}
-
-        {/* Right column: messages + input */}
+        {/* Left column: messages + input */}
         <div className="flex-1 flex flex-col min-w-0 relative">
           {/* Messages Area - Scrollable */}
           <div className="flex-1 flex flex-col min-h-0 relative border-b border-gray-200 dark:border-gray-700">
@@ -1771,6 +1734,43 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             />
           </div>
         </div>
+
+        {/* Outline resize handle */}
+        {showOutline && (
+          <div
+            className={`h-full w-1 cursor-col-resize flex-shrink-0 group ${
+              isResizingOutline ? 'bg-primary' : 'hover:bg-primary/50'
+            }`}
+            onMouseDown={handleOutlineResizeStart}
+            onDoubleClick={handleOutlineResizeDoubleClick}
+            title="拖动调整宽度，双击重置"
+          >
+            <div
+              className={`h-full w-full ${isResizingOutline ? '' : 'group-hover:bg-primary/30'}`}
+            />
+          </div>
+        )}
+
+        {/* Outline Panel - right side, full height */}
+        <SessionOutlinePanel
+          visible={showOutline}
+          entries={outlineEntries}
+          detail={outlineDetail}
+          onDetailChange={setOutlineDetail}
+          onNavigate={(id) => scrollToMessage(id)}
+          isLoading={isOutlineLoading}
+          loadedCount={sessionMessages.length}
+          totalCount={totalMessages}
+          sessionId={currentSessionId}
+          activeMessageIds={visibleMessageIds}
+          width={outlineWidth}
+          treeData={outlineTreeData}
+          collapseState={outlineCollapseState}
+          onToggleNode={outlineToggleNode}
+          onSwitchBranch={outlineSwitchBranch}
+          viewingBranch={outlineViewingBranch}
+          isTreeLoading={isOutlineTreeLoading}
+        />
       </div>
 
       {/* Global image preview modal - unified style with ImageViewer */}
