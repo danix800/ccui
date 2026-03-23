@@ -139,38 +139,50 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   }, [entries]);
 
   // Build a set of outline entry IDs that correspond to currently visible messages.
-  // A visible message may not have a direct outline entry (e.g. it's a tool_use between
-  // two user messages), so for each visible ID we also check the "last entry whose
-  // ID <= visibleId" fallback (same timestamp-based comparison as before).
+  // activeMessageIds now contains JSONL uuids (from data-source-id) or fallback
+  // generated IDs. Outline entries have `uuid` for direct matching.
   const activeEntryIds = useMemo(() => {
     if (!activeMessageIds || activeMessageIds.size === 0 || entries.length === 0) {
       return new Set<string>();
     }
 
+    // Build uuid → entry.id lookup for direct matching
+    const entryIdByUuid = new Map<string, string>();
+    for (const entry of entries) {
+      if (entry.uuid) {
+        entryIdByUuid.set(entry.uuid, entry.id);
+      }
+    }
+
     const result = new Set<string>();
     for (const visibleId of activeMessageIds) {
-      // Direct match — the visible message IS an outline entry
-      let found = false;
-      for (const entry of entries) {
-        if (entry.id === visibleId) {
-          result.add(entry.id);
-          found = true;
-          break;
-        }
+      // Direct UUID match (primary path)
+      const match = entryIdByUuid.get(visibleId);
+      if (match) {
+        result.add(match);
       }
-      if (found) continue;
-
-      // Fallback: find the last entry whose ID <= visibleId (timestamp ordering)
-      let best: string | null = null;
-      for (const entry of entries) {
-        if (entry.id <= visibleId) {
-          best = entry.id;
-        } else {
-          break;
-        }
-      }
-      if (best) result.add(best);
+      // Non-UUID visibleIds (fallback generated IDs) are ignored for outline sync
+      // since they can't be reliably mapped to outline entries.
     }
+
+    // Fill gaps: if entries at positions i and k are highlighted but j between
+    // them is not, highlight j too to form a contiguous range.
+    if (result.size >= 2) {
+      let firstIdx = -1;
+      let lastIdx = -1;
+      for (let i = 0; i < entries.length; i++) {
+        if (result.has(entries[i].id)) {
+          if (firstIdx === -1) firstIdx = i;
+          lastIdx = i;
+        }
+      }
+      if (firstIdx >= 0 && lastIdx > firstIdx) {
+        for (let i = firstIdx; i <= lastIdx; i++) {
+          result.add(entries[i].id);
+        }
+      }
+    }
+
     return result;
   }, [activeMessageIds, entries]);
 
