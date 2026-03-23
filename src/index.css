@@ -24,6 +24,19 @@
   animation: outline-highlight 2s ease-out;
 }
 
+/* Pulse-once animation for jump highlight (yellow flash) */
+@keyframes pulse-once {
+  0% {
+    background-color: rgba(234, 179, 8, 0.3);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+.animate-pulse-once {
+  animation: pulse-once 2s ease-out;
+}
+
 /* Global spinner animation - defined early to ensure it loads */
 @keyframes spin {
   0% {
