@@ -18,6 +18,7 @@ import type {
   OutlineDetail,
   OutlineEntryDto,
   OutlineForestResponse,
+  RawOutlineResponse,
 } from '@shared/models/api/messages';
 
 export interface ViewingBranch {
@@ -121,6 +122,12 @@ export function useSessionOutline({
   const [isTreeLoading, setIsTreeLoading] = useState(false);
   const prevSessionIdRef = useRef(sessionId);
 
+  // ======== Raw mode (JSONL debugging view) ========
+  const [rawData, setRawData] = useState<RawOutlineResponse | null>(null);
+  const [isRawLoading, setIsRawLoading] = useState(false);
+  const rawOffsetRef = useRef(0);
+  const rawFileRef = useRef('main');
+
   // Reset viewingBranch when session changes
   useEffect(() => {
     if (sessionId !== prevSessionIdRef.current) {
@@ -194,6 +201,60 @@ export function useSessionOutline({
     setViewingBranch(null);
   }, []);
 
+  // ======== Raw mode fetch logic ========
+  const fetchRawEntries = useCallback(
+    async (options: { file?: string; types?: string[]; offset?: number; limit?: number } = {}) => {
+      if (!projectName || !sessionId) return;
+
+      const file = options.file ?? rawFileRef.current;
+      const offset = options.offset ?? 0;
+      const limit = options.limit ?? 200;
+
+      rawFileRef.current = file;
+      rawOffsetRef.current = offset;
+
+      setIsRawLoading(true);
+      try {
+        const res = await api.sessionOutlineRaw(projectName, sessionId, {
+          file,
+          types: options.types,
+          offset,
+          limit,
+        });
+        if (!res.ok) {
+          console.error('[outline-raw] Failed to fetch:', res.status);
+          setRawData(null);
+          return;
+        }
+        const data = (await res.json()) as RawOutlineResponse;
+        if (offset > 0) {
+          // Append for load-more
+          setRawData((prev) => {
+            if (!prev) return data;
+            return {
+              ...data,
+              entries: [...prev.entries, ...data.entries],
+            };
+          });
+        } else {
+          setRawData(data);
+        }
+      } catch (err) {
+        console.error('[outline-raw] Error:', err);
+        setRawData(null);
+      } finally {
+        setIsRawLoading(false);
+      }
+    },
+    [projectName, sessionId]
+  );
+
+  const loadMoreRawEntries = useCallback(() => {
+    if (!rawData?.hasMore || isRawLoading) return;
+    const nextOffset = rawOffsetRef.current + 200;
+    fetchRawEntries({ offset: nextOffset, limit: 200 });
+  }, [rawData?.hasMore, isRawLoading, fetchRawEntries]);
+
   return {
     // Linear mode
     entries,
@@ -208,6 +269,11 @@ export function useSessionOutline({
     switchBranch,
     returnToActiveBranch,
     isTreeLoading,
+    // Raw mode
+    rawData,
+    isRawLoading,
+    fetchRawEntries,
+    loadMoreRawEntries,
   };
 }
 
