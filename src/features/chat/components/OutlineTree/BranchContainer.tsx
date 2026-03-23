@@ -16,21 +16,6 @@ interface BranchContainerProps {
 }
 
 /**
- * Collect all message node IDs in a subtree (for building branch path).
- */
-function collectBranchIds(node: OutlineTreeNodeType): string[] {
-  const ids: string[] = [];
-  function walk(n: OutlineTreeNodeType) {
-    if (n.type !== 'branch' && n.type !== 'segment' && n.type !== 'fork_point') {
-      ids.push(n.id);
-    }
-    for (const child of n.children) walk(child);
-  }
-  walk(node);
-  return ids;
-}
-
-/**
  * Count message nodes and find earliest timestamp in subtree.
  */
 function branchStats(node: OutlineTreeNodeType): { count: number; timestamp?: string } {
@@ -62,9 +47,9 @@ const BranchContainerInner: React.FC<BranchContainerProps> = ({
   node,
   isCollapsed,
   onToggle,
-  onSwitchBranch,
-  ancestorPath,
-  segmentIndex,
+  onSwitchBranch: _onSwitchBranch,
+  ancestorPath: _ancestorPath,
+  segmentIndex: _segmentIndex,
   hierarchicalLabel,
   children,
 }) => {

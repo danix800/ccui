@@ -33,22 +33,6 @@ function formatTime(timestamp?: string): string {
   }
 }
 
-/**
- * Collect all node IDs in a subtree (for building branch path).
- */
-function collectAllIds(node: OutlineTreeNodeType): string[] {
-  const ids: string[] = [];
-  function walk(n: OutlineTreeNodeType) {
-    // Only collect real message node IDs (not virtual branch/segment containers)
-    if (n.type !== 'branch' && n.type !== 'segment' && n.type !== 'fork_point') {
-      ids.push(n.id);
-    }
-    for (const child of n.children) walk(child);
-  }
-  walk(node);
-  return ids;
-}
-
 const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
   node,
   collapseState,
