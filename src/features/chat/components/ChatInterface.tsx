@@ -1224,7 +1224,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         <div className="flex-1 flex flex-col min-w-0 relative">
           {/* Messages Area - Scrollable */}
           <div className="flex-1 flex flex-col min-h-0 relative border-b border-gray-200 dark:border-gray-700">
-            <div className="flex-1 flex flex-col min-w-0">
+            <div className="flex-1 flex flex-col min-w-0 min-h-0">
               {outlineViewingBranch && (
                 <BranchBanner
                   label={outlineViewingBranch.label}
