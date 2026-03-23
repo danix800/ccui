@@ -2,7 +2,6 @@ import { Plus, ChevronDown } from 'lucide-react';
 import React from 'react';
 
 import SessionItem from '@/components/sidebar/components/SessionItem';
-import { Button } from '@/components/ui/button';
 
 import type { SessionData } from '@/types/hooks';
 import type { TFunction } from '@/utils/sidebarUtils';
@@ -122,53 +121,36 @@ const SessionsList: React.FC<SessionsListProps> = ({
         })
       )}
 
-      {/* Load More Sessions */}
-      {project.sessionMeta?.hasMore !== false && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="w-full justify-center gap-2 mt-2 text-muted-foreground"
-          onClick={() => loadMoreSessions(project.name)}
-          disabled={loadingSessions[project.name]}
-        >
-          {loadingSessions[project.name] ? (
-            <>
-              <div className="w-3 h-3 animate-spin rounded-full border border-muted-foreground border-t-transparent" />
-              {t('sessions.loading')}
-            </>
-          ) : (
-            <>
-              <ChevronDown className="w-3 h-3" />
-              {t('sessions.showMore')}
-            </>
-          )}
-        </Button>
-      )}
+      {/* Actions row: Load More + New Session */}
+      <div className="flex items-center gap-1.5 pb-2 pr-2 mt-1">
+        {project.sessionMeta?.hasMore !== false && (
+          <button
+            className="flex-1 h-7 border border-dashed border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-300 rounded-md flex items-center justify-center gap-1.5 text-xs font-medium disabled:opacity-50 transition-all duration-150"
+            onClick={() => loadMoreSessions(project.name)}
+            disabled={loadingSessions[project.name]}
+          >
+            {loadingSessions[project.name] ? (
+              <>
+                <div className="w-3 h-3 animate-spin rounded-full border border-muted-foreground border-t-transparent" />
+                {t('sessions.loading')}
+              </>
+            ) : (
+              <>
+                <ChevronDown className="w-3 h-3" />
+                {t('sessions.showMore')}
+              </>
+            )}
+          </button>
+        )}
 
-      {/* Mobile New SessionListItem Button */}
-      <div className="md:hidden px-3 pb-2">
         <button
           data-testid="new-session-button"
-          className="w-full h-8 bg-primary hover:bg-primary/90 text-primary-foreground rounded-md flex items-center justify-center gap-2 text-xs font-medium active:scale-[0.98] transition-all duration-150"
+          className="flex-1 h-7 border border-dashed border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-300 rounded-md flex items-center justify-center gap-1.5 text-xs font-medium active:scale-[0.98] transition-all duration-150"
           onClick={() => onNewSession(project.name)}
         >
           <Plus className="w-3 h-3" />
           {t('sessions.newSession')}
         </button>
-      </div>
-
-      {/* Desktop New SessionListItem Button */}
-      <div className="pb-2 pr-2">
-        <Button
-          data-testid="new-session-button"
-          variant="default"
-          size="sm"
-          className="hidden md:flex w-full justify-start gap-2 mt-1 h-8 text-xs font-medium bg-primary hover:bg-primary/90 text-primary-foreground transition-colors"
-          onClick={() => onNewSession(project.name)}
-        >
-          <Plus className="w-3 h-3" />
-          {t('sessions.newSession')}
-        </Button>
       </div>
     </div>
   );
