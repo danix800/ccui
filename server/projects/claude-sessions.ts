@@ -1359,6 +1359,15 @@ async function getSessionRawEntries(
 
   const totalUnfiltered = allEntries.length;
 
+  // Build uuid -> globalIndex lookup for parent jumping BEFORE type filtering,
+  // so parent/logicalParent jumps work even when target type is filtered out
+  const uuidToIndex = new Map<string, number>();
+  for (const e of allEntries) {
+    if (e.uuid) {
+      uuidToIndex.set(e.uuid, e.globalIndex);
+    }
+  }
+
   // Apply type filter
   if (types && types.length > 0) {
     const typeFilter = new Set(types);
@@ -1366,14 +1375,6 @@ async function getSessionRawEntries(
   }
 
   const total = allEntries.length;
-
-  // Build uuid -> globalIndex lookup for parent jumping
-  const uuidToIndex = new Map<string, number>();
-  for (const e of allEntries) {
-    if (e.uuid) {
-      uuidToIndex.set(e.uuid, e.globalIndex);
-    }
-  }
 
   // Apply pagination
   const paginatedEntries = allEntries.slice(offset, offset + limit);
