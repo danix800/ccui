@@ -2,11 +2,8 @@ import { Check, Maximize2, Minimize2, Pencil, X } from 'lucide-react';
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import {
-  ExcalidrawEditor,
-  exportCanvasToJson,
-  exportCanvasToPng,
-} from '@/features/chat/components/ExcalidrawEditor';
+import { ExcalidrawEditor } from '@/features/chat/components/ExcalidrawEditor';
+import { exportCanvasToJson, exportCanvasToPng } from '@/features/chat/utils/excalidrawUtils';
 import { useDraggable, useResizable } from '@/hooks/useDraggable';
 import { bringToFront } from '@/utils/windowZIndex';
 
