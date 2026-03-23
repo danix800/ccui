@@ -285,15 +285,6 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
               Raw
             </button>
           </div>
-
-          {/* Branch selector — visible in List mode when branches exist */}
-          {viewMode === 'linear' && branchOptions.length > 1 && (
-            <BranchSelector
-              options={branchOptions}
-              selected={selectedBranch}
-              onSelect={handleBranchSelect}
-            />
-          )}
         </div>
 
         {/* Right side: mode-specific controls */}
@@ -338,26 +329,37 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
             </>
           ) : (
             <>
+              {/* Branch selector */}
+              {viewMode === 'linear' && branchOptions.length > 1 && (
+                <BranchSelector
+                  options={branchOptions}
+                  selected={selectedBranch}
+                  onSelect={handleBranchSelect}
+                />
+              )}
+
+              {/* Detail level selector */}
+              {viewMode === 'linear' && (
+                <select
+                  value={detail}
+                  onChange={(e) => onDetailChange(e.target.value as OutlineDetail)}
+                  className="text-xs bg-transparent border border-gray-300 dark:border-gray-600 rounded px-1.5 py-0.5 text-gray-700 dark:text-gray-300 min-w-[8rem]"
+                >
+                  {DETAIL_VALUES.map((value) => (
+                    <option key={value} value={value}>
+                      {detailLabels[value]}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {/* Stats */}
               {totalCount != null && totalCount > 0 && (
                 <span className="text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">
                   {displayedLoaded ?? '?'}/{totalCount}
                 </span>
               )}
             </>
-          )}
-
-          {viewMode === 'linear' && (
-            <select
-              value={detail}
-              onChange={(e) => onDetailChange(e.target.value as OutlineDetail)}
-              className="text-xs bg-transparent border border-gray-300 dark:border-gray-600 rounded px-1.5 py-0.5 text-gray-700 dark:text-gray-300 min-w-[8rem]"
-            >
-              {DETAIL_VALUES.map((value) => (
-                <option key={value} value={value}>
-                  {detailLabels[value]}
-                </option>
-              ))}
-            </select>
           )}
         </div>
       </div>
