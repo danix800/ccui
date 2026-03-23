@@ -20,7 +20,7 @@ import type { TokenBudget } from '@/features/chat/types';
 import type { RawMessage } from '@/utils/messageConverter';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 
-const MESSAGES_PER_PAGE = 10000;
+const MESSAGES_PER_PAGE = 100;
 
 interface PaginationState {
   setMessagesOffset: (offset: number) => void;

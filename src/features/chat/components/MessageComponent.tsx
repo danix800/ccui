@@ -53,8 +53,6 @@ function getBashToolInput(value: unknown): BashToolInput | null {
 /** Extended message type with UI-specific properties */
 interface MessageType {
   id?: string | number;
-  /** Original JSONL uuid — used for outline sync */
-  sourceId?: string;
   type?: string;
   role?: string;
   content?: string | unknown;
@@ -912,7 +910,6 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
         <div
           ref={messageRef}
           id={message.id ? `msg-${message.id}` : undefined}
-          data-source-id={message.sourceId || undefined}
           data-role={message.type}
           className={`chat-message ${message.type} ${isGrouped ? 'grouped' : ''} ${isSkillContent ? 'px-3 sm:px-0' : 'flex justify-end px-3 sm:px-0'}`}
         >
@@ -967,7 +964,6 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
       <div
         ref={messageRef}
         id={message.id ? `msg-${message.id}` : undefined}
-        data-source-id={message.sourceId || undefined}
         data-role={message?.type}
         className={`chat-message ${messageType} ${isGrouped ? 'grouped' : ''} px-3 sm:px-0 ${isConsecutiveThinking ? '-mt-2 sm:-mt-3' : ''}`}
       >

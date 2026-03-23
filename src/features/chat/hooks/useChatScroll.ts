@@ -309,8 +309,7 @@ export function useChatScroll({
       const nearBottom = isNearBottom();
       setIsUserScrolledUp(!nearBottom);
 
-      // Track all messages currently visible in the viewport.
-      // Collect data-source-id (JSONL uuid) when available for outline matching.
+      // Track all messages currently visible in the viewport
       if (onVisibleMessageIdsChange) {
         const containerRect = container.getBoundingClientRect();
         const msgs = container.querySelectorAll('[id^="msg-"]');
@@ -321,12 +320,7 @@ export function useChatScroll({
           if (rect.bottom <= containerRect.top) continue;
           // Stop once we pass below the viewport
           if (rect.top >= containerRect.bottom) break;
-          const sourceId = (el as HTMLElement).dataset.sourceId;
-          if (sourceId) {
-            visibleIds.add(sourceId);
-          } else {
-            visibleIds.add(el.id.replace('msg-', ''));
-          }
+          visibleIds.add(el.id.replace('msg-', ''));
         }
         onVisibleMessageIdsChange(visibleIds);
       }
