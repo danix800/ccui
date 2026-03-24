@@ -1511,8 +1511,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                 }`}
                 title={
                   isSplitEnabled
-                    ? t('splitView.disable', 'Exit split view')
-                    : t('splitView.enable', 'Split view')
+                    ? t('fab.splitDisable', 'Exit split view')
+                    : t('fab.splitEnable', 'Split view')
                 }
               >
                 <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">

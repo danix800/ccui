@@ -235,7 +235,9 @@
     "outline": "Outline",
     "notebook": "Notebook",
     "debug": "Debug",
-    "split": "Split"
+    "split": "Split",
+    "splitEnable": "Split view",
+    "splitDisable": "Exit split view"
   },
   "outline": {
     "title": "Outline",
