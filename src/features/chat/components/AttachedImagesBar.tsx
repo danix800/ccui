@@ -54,6 +54,7 @@ const AttachedImagesBar: React.FC<AttachedImagesBarProps> = ({
               {/* Edit button overlay */}
               {onEditImage && (
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     onEditImage(item.id);
