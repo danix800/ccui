@@ -1,4 +1,4 @@
-import { Minus, X, Bug } from 'lucide-react';
+import { Bug, Maximize2, Minimize2, X } from 'lucide-react';
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -7,7 +7,6 @@ import GCTab from '@/components/debug/GCTab';
 import ListenersTab from '@/components/debug/ListenersTab';
 import MemoryTab from '@/components/debug/MemoryTab';
 import StressTestTab from '@/components/debug/StressTestTab';
-import { useTheme } from '@/contexts/useTheme';
 import {
   useMemoryDebug,
   useGCActions,
@@ -72,13 +71,30 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
   };
   const [tab, setTab] = useState<TabId>('memory');
   const [minimized, setMinimized] = useState(false);
+  const [maximized, setMaximized] = useState(false);
+  const [beforeMaximize, setBeforeMaximize] = useState<WindowState | null>(null);
   const [pos, setPos] = useState<WindowState>(loadState);
   const [zIndex, setZIndex] = useState(() => bringToFront());
-  const { isDarkMode } = useTheme();
 
   const handleFocus = useCallback(() => {
     setZIndex(bringToFront());
   }, []);
+
+  const toggleMinimize = useCallback(() => {
+    setMinimized((m) => !m);
+  }, []);
+
+  const toggleMaximize = useCallback(() => {
+    setMaximized((prev) => {
+      if (!prev) {
+        setBeforeMaximize(pos);
+        setMinimized(false);
+      } else if (beforeMaximize) {
+        setPos(beforeMaximize);
+      }
+      return !prev;
+    });
+  }, [pos, beforeMaximize]);
 
   // Hooks for data
   const { snapshot, samples, refreshInterval, setRefreshInterval, fetchMemory } =
@@ -168,141 +184,152 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
     [pos.w, pos.h]
   );
 
-  // ── Theme colors ─────────────────────────────────────────────────────────
-  const colors = isDarkMode
-    ? {
-        bg: '#111827',
-        titleBarBg: '#1f2937',
-        text: '#e5e7eb',
-        textSecondary: '#9ca3af',
-        border: '#374151',
-        resizeHandle: 'linear-gradient(135deg, transparent 50%, #374151 50%)',
-      }
+  // ── Styles ───────────────────────────────────────────────────────────────
+  const containerStyle: React.CSSProperties = maximized
+    ? { position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', zIndex }
     : {
-        bg: '#ffffff',
-        titleBarBg: '#f0f0f0',
-        text: '#1e1e1e',
-        textSecondary: '#666666',
-        border: '#d0d0d0',
-        resizeHandle: 'linear-gradient(135deg, transparent 50%, #d0d0d0 50%)',
+        position: 'fixed',
+        left: pos.x,
+        top: pos.y,
+        width: pos.w,
+        height: minimized ? 'auto' : pos.h,
+        zIndex,
       };
 
-  // ── Styles ───────────────────────────────────────────────────────────────
-  const containerStyle: React.CSSProperties = {
-    position: 'fixed',
-    left: pos.x,
-    top: pos.y,
-    width: pos.w,
-    height: minimized ? 32 : pos.h,
-    background: colors.bg,
-    border: `1px solid ${colors.border}`,
-    borderRadius: 4,
-    display: 'flex',
-    flexDirection: 'column',
-    fontFamily: 'Menlo, Monaco, Consolas, monospace',
-    fontSize: 12,
-    color: colors.text,
-    zIndex: zIndex,
-    boxShadow: isDarkMode ? '0 8px 32px rgba(0,0,0,0.5)' : '0 8px 32px rgba(0,0,0,0.15)',
-    overflow: 'hidden',
-    transition: minimized ? 'height 0.15s ease' : undefined,
-  };
-
-  const titleBarStyle: React.CSSProperties = {
-    display: 'flex',
-    alignItems: 'center',
-    height: 32,
-    background: colors.titleBarBg,
-    borderBottom: minimized ? 'none' : `1px solid ${colors.border}`,
-    cursor: 'move',
-    userSelect: 'none',
-    flexShrink: 0,
-    padding: '0 8px',
-    gap: 4,
-  };
-
   return (
-    <div style={containerStyle} onMouseDown={handleFocus}>
+    <div
+      style={containerStyle}
+      onMouseDown={handleFocus}
+      className={`
+        bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-600 shadow-2xl
+        flex flex-col overflow-hidden font-mono text-xs
+        ${maximized ? 'rounded-none border-0' : 'rounded-lg'}
+      `}
+    >
       {/* Title bar */}
-      <div style={titleBarStyle} onMouseDown={onDragStart}>
-        <Bug size={14} style={{ color: '#007acc', flexShrink: 0 }} />
-        <span style={{ fontSize: 12, fontWeight: 600, marginRight: 8, color: colors.text }}>
-          {t('debug.title')}
-        </span>
-
-        {/* Minimized inline stats */}
-        {minimized && snapshot && (
-          <span style={{ fontSize: 10, color: colors.textSecondary, marginRight: 'auto' }}>
-            RSS {formatBytes(snapshot.processMemory.rss)} | Heap{' '}
-            {formatBytes(snapshot.processMemory.heapUsed)}
-          </span>
-        )}
-
-        {/* Tabs (only when not minimized) */}
-        {!minimized && (
-          <div style={{ display: 'flex', gap: 0, marginRight: 'auto' }}>
-            {TAB_IDS.map((tabId) => (
-              <button
-                key={tabId}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setTab(tabId);
-                }}
-                style={{
-                  padding: '4px 10px',
-                  background: 'transparent',
-                  color: tab === tabId ? colors.text : colors.textSecondary,
-                  border: 'none',
-                  borderBottom: tab === tabId ? '2px solid #007acc' : '2px solid transparent',
-                  cursor: 'pointer',
-                  fontSize: 11,
-                  fontFamily: 'inherit',
-                }}
-              >
-                {tabLabels[tabId]}
-              </button>
-            ))}
+      <div
+        className={`
+          bg-gray-100 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-3 py-2
+          flex items-center justify-between select-none flex-shrink-0
+          ${!maximized ? 'cursor-grab' : ''}
+        `}
+        onMouseDown={maximized ? undefined : onDragStart}
+        onDoubleClick={toggleMaximize}
+      >
+        <div className="flex items-center space-x-3">
+          {/* macOS window buttons */}
+          <div className="flex items-center space-x-1.5 window-controls">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onClose();
+              }}
+              className="w-3 h-3 bg-red-500 hover:bg-red-600 rounded-full transition-colors flex items-center justify-center group"
+              title={t('debug.window.close')}
+            >
+              <X size={8} className="text-red-900 opacity-0 group-hover:opacity-100" />
+            </button>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleMinimize();
+              }}
+              className="w-3 h-3 bg-yellow-500 hover:bg-yellow-600 rounded-full transition-colors flex items-center justify-center group"
+              title={minimized ? t('debug.window.expand') : t('debug.window.minimize')}
+            >
+              <Minimize2 size={8} className="text-yellow-900 opacity-0 group-hover:opacity-100" />
+            </button>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleMaximize();
+              }}
+              className="w-3 h-3 bg-green-500 hover:bg-green-600 rounded-full transition-colors flex items-center justify-center group"
+              title={maximized ? t('debug.window.restore') : t('debug.window.maximize')}
+            >
+              <Maximize2 size={8} className="text-green-900 opacity-0 group-hover:opacity-100" />
+            </button>
           </div>
-        )}
 
-        {/* Window controls */}
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setMinimized((m) => !m);
-          }}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: colors.textSecondary,
-            cursor: 'pointer',
-            padding: 2,
-          }}
-          title={minimized ? t('debug.window.expand') : t('debug.window.minimize')}
-        >
-          <Minus size={14} />
-        </button>
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onClose();
-          }}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: colors.textSecondary,
-            cursor: 'pointer',
-            padding: 2,
-          }}
-          title={t('debug.window.close')}
-        >
-          <X size={14} />
-        </button>
+          {/* Title */}
+          <div className="flex items-center space-x-2">
+            <Bug size={14} className="text-blue-500" />
+            <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
+              {t('debug.title')}
+            </span>
+          </div>
+
+          {/* Minimized inline stats */}
+          {minimized && snapshot && (
+            <span className="text-[10px] text-gray-400 dark:text-gray-500">
+              RSS {formatBytes(snapshot.processMemory.rss)} | Heap{' '}
+              {formatBytes(snapshot.processMemory.heapUsed)}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center">
+          {/* Tabs (only when not minimized) */}
+          {!minimized && (
+            <div className="flex mr-2">
+              {TAB_IDS.map((tabId) => (
+                <button
+                  key={tabId}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setTab(tabId);
+                  }}
+                  className={`px-2.5 py-1 text-[11px] border-b-2 transition-colors ${
+                    tab === tabId
+                      ? 'text-gray-700 dark:text-gray-200 border-blue-500'
+                      : 'text-gray-400 dark:text-gray-500 border-transparent hover:text-gray-600 dark:hover:text-gray-300'
+                  }`}
+                >
+                  {tabLabels[tabId]}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Window controls */}
+          <div className="flex items-center space-x-1 window-controls">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleMinimize();
+              }}
+              className="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors"
+              title={minimized ? t('debug.window.expand') : t('debug.window.minimize')}
+            >
+              <Minimize2 size={14} />
+            </button>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleMaximize();
+              }}
+              className="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors"
+              title={maximized ? t('debug.window.restore') : t('debug.window.maximize')}
+            >
+              <Maximize2 size={14} />
+            </button>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onClose();
+              }}
+              className="p-1.5 hover:bg-red-600 rounded text-gray-500 dark:text-gray-400 hover:text-white transition-colors"
+              title={t('debug.window.close')}
+            >
+              <X size={14} />
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Content */}
       {!minimized && (
-        <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+        <div className="flex-1 min-h-0 overflow-hidden">
           {tab === 'memory' && (
             <MemoryTab
               snapshot={snapshot}
@@ -344,18 +371,13 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
       )}
 
       {/* Resize handle */}
-      {!minimized && (
+      {!minimized && !maximized && (
         <div
           onMouseDown={onResizeStart}
+          className="absolute right-0 bottom-0 w-4 h-4 cursor-nwse-resize"
           style={{
-            position: 'absolute',
-            right: 0,
-            bottom: 0,
-            width: 16,
-            height: 16,
-            cursor: 'nwse-resize',
-            background: colors.resizeHandle,
-            borderRadius: '0 0 4px 0',
+            background: 'linear-gradient(135deg, transparent 50%, currentColor 50%)',
+            opacity: 0.2,
           }}
         />
       )}
