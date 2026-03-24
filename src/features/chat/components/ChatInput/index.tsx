@@ -454,7 +454,29 @@ function ChatInput({
       if (!selectedProject || !debouncedInput.includes('@')) return;
       try {
         const response = await authenticatedFetch(`/api/projects/${selectedProject.name}/files`);
-        if (response.ok) setFileList((await response.json()) || []);
+        if (!response.ok) return;
+        const tree = (await response.json()) || [];
+
+        // Flatten the nested file tree into a flat list of files
+        interface TreeNode {
+          name: string;
+          path: string;
+          type: string;
+          children?: TreeNode[];
+        }
+        const flatFiles: { name: string; path: string }[] = [];
+        const flatten = (nodes: TreeNode[]) => {
+          for (const node of nodes) {
+            if (node.type === 'file') {
+              flatFiles.push({ name: node.name, path: node.path });
+            }
+            if (node.children) {
+              flatten(node.children);
+            }
+          }
+        };
+        flatten(tree);
+        setFileList(flatFiles);
       } catch (error) {
         console.error('Failed to load project files:', error);
       }
