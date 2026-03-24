@@ -1,6 +1,6 @@
 import { oneDark } from '@codemirror/theme-one-dark';
 import CodeMirror from '@uiw/react-codemirror';
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export interface FileItem {
@@ -29,6 +29,7 @@ import CodeEditorFooter from '@/components/CodeEditor/CodeEditorFooter';
 import CodeEditorHeader from '@/components/CodeEditor/CodeEditorHeader';
 import CodeEditorLoadingSpinner from '@/components/CodeEditor/CodeEditorLoadingSpinner';
 import CodeEditorStyles from '@/components/CodeEditor/CodeEditorStyles';
+import Markdown from '@/features/chat/components/Markdown';
 import {
   useCodeEditorSettings,
   useCodeEditorExtensions,
@@ -55,7 +56,12 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
   const [showDiff, setShowDiff] = useState<boolean>(!!file?.diffInfo);
+  const [previewMode, setPreviewMode] = useState<boolean>(false);
   const editorRef = useRef<ReactCodeMirrorRef>(null);
+
+  const isMarkdownFile = /\.(md|markdown|mdx)$/i.test(file?.name ?? '');
+
+  useEffect(() => setPreviewMode(false), [file?.path]);
 
   // Use extracted hooks
   const { content, setContent, loading } = useFileContent(
@@ -239,42 +245,51 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
             isFullscreen={isFullscreen}
             toggleFullscreen={toggleFullscreen}
             onClose={onClose}
+            isMarkdownFile={isMarkdownFile}
+            previewMode={previewMode}
+            onTogglePreview={() => setPreviewMode((prev) => !prev)}
           />
 
           {/* Editor */}
-          <div className="flex-1 overflow-hidden" onContextMenu={handleEditorContextMenu}>
-            <CodeMirror
-              ref={editorRef}
-              value={content}
-              onChange={setContent}
-              extensions={[
-                ...getLanguageExtension(file?.name ?? ''),
-                // Always show the toolbar
-                ...editorToolbarPanel,
-                // Only show diff-related extensions when diff is enabled
-                ...getMergeExtensions(),
-                ...getWordWrapExtensions(wordWrap),
-              ]}
-              theme={isDarkMode ? oneDark : undefined}
-              height="100%"
-              style={{
-                fontSize: `${fontSize}px`,
-                height: '100%',
-              }}
-              basicSetup={{
-                lineNumbers: showLineNumbers,
-                foldGutter: true,
-                dropCursor: false,
-                allowMultipleSelections: false,
-                indentOnInput: true,
-                bracketMatching: true,
-                closeBrackets: true,
-                autocompletion: true,
-                highlightSelectionMatches: true,
-                searchKeymap: true,
-              }}
-            />
-          </div>
+          {previewMode && isMarkdownFile ? (
+            <div className="flex-1 overflow-y-auto p-6 md:p-8 prose prose-sm dark:prose-invert max-w-none">
+              <Markdown>{content}</Markdown>
+            </div>
+          ) : (
+            <div className="flex-1 overflow-hidden" onContextMenu={handleEditorContextMenu}>
+              <CodeMirror
+                ref={editorRef}
+                value={content}
+                onChange={setContent}
+                extensions={[
+                  ...getLanguageExtension(file?.name ?? ''),
+                  // Always show the toolbar
+                  ...editorToolbarPanel,
+                  // Only show diff-related extensions when diff is enabled
+                  ...getMergeExtensions(),
+                  ...getWordWrapExtensions(wordWrap),
+                ]}
+                theme={isDarkMode ? oneDark : undefined}
+                height="100%"
+                style={{
+                  fontSize: `${fontSize}px`,
+                  height: '100%',
+                }}
+                basicSetup={{
+                  lineNumbers: showLineNumbers,
+                  foldGutter: true,
+                  dropCursor: false,
+                  allowMultipleSelections: false,
+                  indentOnInput: true,
+                  bracketMatching: true,
+                  closeBrackets: true,
+                  autocompletion: true,
+                  highlightSelectionMatches: true,
+                  searchKeymap: true,
+                }}
+              />
+            </div>
+          )}
 
           {/* Footer */}
           <CodeEditorFooter content={content} />
