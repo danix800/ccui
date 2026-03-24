@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 
+import MermaidPreview from '@/features/chat/components/MermaidPreview';
+
 interface CodeBlockProps {
   children: React.ReactNode;
   className?: string;
@@ -28,6 +30,8 @@ const CodeBlock: React.FC<CodeBlockProps> = ({
 }: CodeBlockProps) => {
   const { t } = useTranslation('chat');
   const [copied, setCopied] = React.useState(false);
+  const [showSource, setShowSource] = React.useState(false);
+  const [mermaidError, setMermaidError] = React.useState(false);
   const raw = Array.isArray(children) ? children.join('') : String(children ?? '');
   const looksMultiline = /[\r\n]/.test(raw);
   const isInlineCodeNode = (value: unknown): value is { type: string } =>
@@ -102,6 +106,94 @@ const CodeBlock: React.FC<CodeBlockProps> = ({
       // intentionally empty - outer try-catch for entire copy operation
     }
   };
+
+  // Mermaid diagram rendering
+  if (language === 'mermaid') {
+    const showPreview = !showSource && !mermaidError;
+
+    return (
+      <div className="relative group my-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 overflow-hidden">
+        {/* Toolbar */}
+        <div className="flex items-center justify-between px-3 py-1.5 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-gray-400 font-medium uppercase">mermaid</span>
+            {mermaidError && <span className="text-xs text-red-500">Render error</span>}
+          </div>
+          <div className="flex items-center gap-1">
+            {/* Preview / Source toggle */}
+            <button
+              type="button"
+              onClick={() => setShowSource((v) => !v)}
+              className="text-xs px-2 py-1 rounded-md text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+            >
+              {showSource ? 'Preview' : 'Source'}
+            </button>
+            {/* Copy button */}
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="text-xs px-2 py-1 rounded-md text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+              title={copied ? t('codeBlock.copied') : t('codeBlock.copyCode')}
+              aria-label={copied ? t('codeBlock.copied') : t('codeBlock.copyCode')}
+            >
+              {copied ? (
+                <span className="flex items-center gap-1">
+                  <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
+                    <path
+                      fillRule="evenodd"
+                      d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                  {t('codeBlock.copied')}
+                </span>
+              ) : (
+                <span className="flex items-center gap-1">
+                  <svg
+                    className="w-3.5 h-3.5"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
+                  </svg>
+                  {t('codeBlock.copyCode')}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Preview or Source */}
+        {showPreview ? (
+          <MermaidPreview code={raw} onError={() => setMermaidError(true)} />
+        ) : (
+          <SyntaxHighlighter
+            language="mermaid"
+            style={oneDark}
+            customStyle={{
+              margin: 0,
+              borderRadius: 0,
+              fontSize: '0.875rem',
+              padding: '1rem',
+            }}
+            codeTagProps={{
+              style: {
+                fontFamily:
+                  'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+              },
+            }}
+          >
+            {raw}
+          </SyntaxHighlighter>
+        )}
+      </div>
+    );
+  }
 
   // Code block with syntax highlighting
   return (
