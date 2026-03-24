@@ -14,31 +14,70 @@ const MAX_ZOOM = 3;
 const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [height, setHeight] = React.useState(DEFAULT_HEIGHT);
   const [zoom, setZoom] = React.useState(1);
-  const dragging = React.useRef(false);
-  const startY = React.useRef(0);
-  const startH = React.useRef(0);
+  const [panX, setPanX] = React.useState(0);
+  const [panY, setPanY] = React.useState(0);
 
-  const onPointerDown = React.useCallback(
+  // Resize handle refs
+  const resizing = React.useRef(false);
+  const resizeStartY = React.useRef(0);
+  const resizeStartH = React.useRef(0);
+
+  // Pan refs
+  const panning = React.useRef(false);
+  const panStartX = React.useRef(0);
+  const panStartY = React.useRef(0);
+  const panStartPanX = React.useRef(0);
+  const panStartPanY = React.useRef(0);
+
+  // Resize handlers
+  const onResizeDown = React.useCallback(
     (e: React.PointerEvent) => {
       e.preventDefault();
-      dragging.current = true;
-      startY.current = e.clientY;
-      startH.current = height;
+      resizing.current = true;
+      resizeStartY.current = e.clientY;
+      resizeStartH.current = height;
       (e.target as HTMLElement).setPointerCapture(e.pointerId);
     },
     [height]
   );
 
-  const onPointerMove = React.useCallback((e: React.PointerEvent) => {
-    if (!dragging.current) return;
-    const delta = e.clientY - startY.current;
-    setHeight(Math.max(MIN_HEIGHT, startH.current + delta));
+  const onResizeMove = React.useCallback((e: React.PointerEvent) => {
+    if (!resizing.current) return;
+    const delta = e.clientY - resizeStartY.current;
+    setHeight(Math.max(MIN_HEIGHT, resizeStartH.current + delta));
   }, []);
 
-  const onPointerUp = React.useCallback(() => {
-    dragging.current = false;
+  const onResizeUp = React.useCallback(() => {
+    resizing.current = false;
   }, []);
 
+  // Pan handlers (left-click drag on the preview area)
+  const onPanDown = React.useCallback(
+    (e: React.PointerEvent) => {
+      // Only left button
+      if (e.button !== 0) return;
+      e.preventDefault();
+      panning.current = true;
+      panStartX.current = e.clientX;
+      panStartY.current = e.clientY;
+      panStartPanX.current = panX;
+      panStartPanY.current = panY;
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    },
+    [panX, panY]
+  );
+
+  const onPanMove = React.useCallback((e: React.PointerEvent) => {
+    if (!panning.current) return;
+    setPanX(panStartPanX.current + e.clientX - panStartX.current);
+    setPanY(panStartPanY.current + e.clientY - panStartY.current);
+  }, []);
+
+  const onPanUp = React.useCallback(() => {
+    panning.current = false;
+  }, []);
+
+  // Zoom via Ctrl/Cmd + wheel
   const onWheel = React.useCallback((e: React.WheelEvent) => {
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
@@ -48,15 +87,29 @@ const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children })
 
   const zoomIn = React.useCallback(() => setZoom((z) => Math.min(MAX_ZOOM, z + ZOOM_STEP)), []);
   const zoomOut = React.useCallback(() => setZoom((z) => Math.max(MIN_ZOOM, z - ZOOM_STEP)), []);
-  const zoomReset = React.useCallback(() => setZoom(1), []);
+  const zoomReset = React.useCallback(() => {
+    setZoom(1);
+    setPanX(0);
+    setPanY(0);
+  }, []);
 
   const zoomPercent = Math.round(zoom * 100);
 
   return (
     <div className="relative">
-      <div className="overflow-auto" style={{ height }} onWheel={onWheel}>
+      <div
+        className="overflow-hidden"
+        style={{ height, cursor: panning.current ? 'grabbing' : 'grab' }}
+        onPointerDown={onPanDown}
+        onPointerMove={onPanMove}
+        onPointerUp={onPanUp}
+        onWheel={onWheel}
+      >
         <div
-          style={{ transform: `scale(${zoom})`, transformOrigin: 'top center' }}
+          style={{
+            transform: `translate(${panX}px, ${panY}px) scale(${zoom})`,
+            transformOrigin: 'top center',
+          }}
           className="inline-block min-w-full"
         >
           {children}
@@ -92,9 +145,9 @@ const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children })
         </div>
         {/* Resize handle */}
         <div
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
+          onPointerDown={onResizeDown}
+          onPointerMove={onResizeMove}
+          onPointerUp={onResizeUp}
           className="h-4 w-16 cursor-row-resize flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition-colors"
         >
           <div className="w-8 h-0.5 rounded-full bg-gray-300 dark:bg-gray-600" />
