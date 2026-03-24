@@ -2,11 +2,13 @@
  * ModalsAndOverlays.jsx - Modals and overlay components
  */
 
+import { X } from 'lucide-react';
 import React from 'react';
 
 import CodeEditor from '@/components/CodeEditor';
 import FloatingTerminal from '@/components/FloatingTerminal';
 import ImageViewer from '@/components/ImageViewer';
+import StandaloneShell from '@/components/StandaloneShell';
 import PRDEditor from '@/features/taskmaster/components/PRDEditor';
 import TaskDetail from '@/features/taskmaster/components/TaskDetail';
 import { isRecord } from '@shared/utils/record';
@@ -206,6 +208,31 @@ const ModalsAndOverlays: React.FC<ModalsAndOverlaysProps> = ({
           onClose={() => setShowFloatingTerminal?.(false)}
           title={floatingTerminalMode === 'shell' ? 'Terminal' : 'Claude CLI'}
         />
+      )}
+
+      {/* Floating Terminal - Mobile fullscreen */}
+      {isMobile && showFloatingTerminal && selectedProject && (
+        <div className="fixed inset-0 z-50 bg-gray-900 flex flex-col">
+          <div className="flex items-center justify-between px-3 py-2 bg-gray-800 border-b border-gray-700">
+            <span className="text-sm text-gray-200">Terminal</span>
+            <button
+              onClick={() => setShowFloatingTerminal?.(false)}
+              className="p-1 text-gray-400 hover:text-white"
+            >
+              <X size={18} />
+            </button>
+          </div>
+          <div className="flex-1 min-h-0">
+            <StandaloneShell
+              project={selectedProject}
+              session={selectedSession ?? undefined}
+              isPlainShell={floatingTerminalMode === 'shell'}
+              showHeader={false}
+              minimal={true}
+              className="h-full"
+            />
+          </div>
+        </div>
       )}
     </>
   );
