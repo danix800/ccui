@@ -30,8 +30,14 @@ function renderInputWithMentions(
   if (!text) return '';
   if (!fileMentionRegex) return text;
   const parts = text.split(fileMentionRegex);
-  return parts.map((part, index) =>
-    fileMentionSet?.has(part) ? (
+  return parts.map((part, index) => {
+    // Check if this part is a mention (exact path or path:line)
+    const isMention = fileMentionSet
+      ? Array.from(fileMentionSet).some(
+          (mentionPath) => part === mentionPath || part.startsWith(mentionPath + ':')
+        )
+      : false;
+    return isMention ? (
       <span
         key={`mention-${index}`}
         className="bg-blue-200/70 -ml-0.5 dark:bg-blue-300/40 px-0.5 rounded-md box-decoration-clone text-transparent"
@@ -40,8 +46,8 @@ function renderInputWithMentions(
       </span>
     ) : (
       <span key={`text-${index}`}>{part}</span>
-    )
-  );
+    );
+  });
 }
 
 /**
