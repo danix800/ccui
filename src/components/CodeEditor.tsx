@@ -1,6 +1,7 @@
 import { oneDark } from '@codemirror/theme-one-dark';
+import { EditorView } from '@codemirror/view';
 import CodeMirror from '@uiw/react-codemirror';
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export interface FileItem {
@@ -89,6 +90,27 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
     onToggleExpand,
     t
   );
+
+  const gutterClickExtension = useMemo(() => {
+    if (!file?.path) return [];
+    return [
+      EditorView.domEventHandlers({
+        click(event: MouseEvent, view: EditorView) {
+          const target = event.target as HTMLElement;
+          if (!target.closest('.cm-lineNumbers')) return false;
+          const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+          if (pos === null) return false;
+          const line = view.state.doc.lineAt(pos);
+          window.dispatchEvent(
+            new CustomEvent('file-line-mention', {
+              detail: { path: file.path, line: line.number },
+            })
+          );
+          return false;
+        },
+      }),
+    ];
+  }, [file?.path]);
 
   const handleSave = async (): Promise<void> => {
     if (!file) return;
@@ -210,6 +232,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
                 // Only show diff-related extensions when diff is enabled
                 ...getMergeExtensions(),
                 ...getWordWrapExtensions(wordWrap),
+                ...gutterClickExtension,
               ]}
               theme={isDarkMode ? oneDark : undefined}
               height="100%"
