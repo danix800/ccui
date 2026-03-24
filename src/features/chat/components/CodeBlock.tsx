@@ -5,6 +5,106 @@ import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 
 import MermaidPreview from '@/features/chat/components/MermaidPreview';
 
+const DEFAULT_HEIGHT = 400;
+const MIN_HEIGHT = 100;
+const ZOOM_STEP = 0.1;
+const MIN_ZOOM = 0.25;
+const MAX_ZOOM = 3;
+
+const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [height, setHeight] = React.useState(DEFAULT_HEIGHT);
+  const [zoom, setZoom] = React.useState(1);
+  const dragging = React.useRef(false);
+  const startY = React.useRef(0);
+  const startH = React.useRef(0);
+
+  const onPointerDown = React.useCallback(
+    (e: React.PointerEvent) => {
+      e.preventDefault();
+      dragging.current = true;
+      startY.current = e.clientY;
+      startH.current = height;
+      (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    },
+    [height]
+  );
+
+  const onPointerMove = React.useCallback((e: React.PointerEvent) => {
+    if (!dragging.current) return;
+    const delta = e.clientY - startY.current;
+    setHeight(Math.max(MIN_HEIGHT, startH.current + delta));
+  }, []);
+
+  const onPointerUp = React.useCallback(() => {
+    dragging.current = false;
+  }, []);
+
+  const onWheel = React.useCallback((e: React.WheelEvent) => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      setZoom((z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z - e.deltaY * 0.005)));
+    }
+  }, []);
+
+  const zoomIn = React.useCallback(() => setZoom((z) => Math.min(MAX_ZOOM, z + ZOOM_STEP)), []);
+  const zoomOut = React.useCallback(() => setZoom((z) => Math.max(MIN_ZOOM, z - ZOOM_STEP)), []);
+  const zoomReset = React.useCallback(() => setZoom(1), []);
+
+  const zoomPercent = Math.round(zoom * 100);
+
+  return (
+    <div className="relative">
+      <div className="overflow-auto" style={{ height }} onWheel={onWheel}>
+        <div
+          style={{ transform: `scale(${zoom})`, transformOrigin: 'top center' }}
+          className="inline-block min-w-full"
+        >
+          {children}
+        </div>
+      </div>
+      {/* Bottom bar: zoom controls + resize handle */}
+      <div className="flex items-center justify-between px-2">
+        <div className="flex items-center gap-1 text-xs text-gray-400">
+          <button
+            type="button"
+            onClick={zoomOut}
+            className="px-1 py-0.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+            title="Zoom out"
+          >
+            −
+          </button>
+          <button
+            type="button"
+            onClick={zoomReset}
+            className="px-1 py-0.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-600 dark:hover:text-gray-300 transition-colors tabular-nums min-w-[3rem] text-center"
+            title="Reset zoom"
+          >
+            {zoomPercent}%
+          </button>
+          <button
+            type="button"
+            onClick={zoomIn}
+            className="px-1 py-0.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+            title="Zoom in"
+          >
+            +
+          </button>
+        </div>
+        {/* Resize handle */}
+        <div
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          className="h-4 w-16 cursor-row-resize flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition-colors"
+        >
+          <div className="w-8 h-0.5 rounded-full bg-gray-300 dark:bg-gray-600" />
+        </div>
+        <div className="min-w-[3rem]" />
+      </div>
+    </div>
+  );
+};
+
 interface CodeBlockProps {
   children: React.ReactNode;
   className?: string;
@@ -170,7 +270,9 @@ const CodeBlock: React.FC<CodeBlockProps> = ({
 
         {/* Preview or Source */}
         {showPreview ? (
-          <MermaidPreview code={raw} onError={() => setMermaidError(true)} />
+          <ResizablePreview>
+            <MermaidPreview code={raw} onError={() => setMermaidError(true)} />
+          </ResizablePreview>
         ) : (
           <SyntaxHighlighter
             language="mermaid"
