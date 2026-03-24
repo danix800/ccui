@@ -160,18 +160,25 @@ export function mountFileOperationRoutes(app: Express): void {
           }
 
           try {
-            // Create form data for OpenAI using built-in FormData + Blob
+            // Create form data for Whisper API using built-in FormData + Blob
             const formData = new FormData();
             const fileBlob = new Blob([new Uint8Array(req.file.buffer)], {
               type: req.file.mimetype,
             });
             formData.append('file', fileBlob, req.file.originalname);
-            formData.append('model', 'whisper-1');
+            formData.append('model', process.env.WHISPER_MODEL || 'whisper-1');
             formData.append('response_format', 'json');
-            formData.append('language', 'en');
+            // Omit language to let Whisper auto-detect (supports Chinese, English, etc.)
 
-            // Make request to OpenAI using built-in fetch
-            const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+            // Use configurable API URL (supports local Whisper servers, proxies, etc.)
+            const baseUrl = (
+              process.env.WHISPER_API_URL ||
+              process.env.OPENAI_BASE_URL ||
+              'https://api.openai.com/v1'
+            ).replace(/\/+$/, '');
+            const transcriptionUrl = `${baseUrl}/audio/transcriptions`;
+
+            const response = await fetch(transcriptionUrl, {
               method: 'POST',
               headers: {
                 Authorization: `Bearer ${apiKey}`,
