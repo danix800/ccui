@@ -52,6 +52,8 @@ interface UseGitPanelOperationsReturn {
   // Commit Actions
   setCommitMessage: Dispatch<SetStateAction<string>>;
   loadCommitHistory: () => Promise<void>;
+  loadMoreCommits: () => Promise<void>;
+  hasMoreCommits: boolean;
   handleCommit: (selectedFiles: Set<string>) => Promise<boolean>;
   handleCreateInitialCommit: () => Promise<boolean>;
   handleGenerateCommitMessage: (selectedFiles: Set<string>) => Promise<boolean>;
@@ -150,10 +152,20 @@ export function useGitPanelOperations(
   };
 
   // === Commit Operations ===
+  const COMMIT_PAGE_SIZE = 10;
+
   const loadCommitHistory = async (): Promise<void> => {
-    const commits = await gitOps.fetchRecentCommits(10);
+    const commits = await gitOps.fetchRecentCommits(COMMIT_PAGE_SIZE);
     setRecentCommits(commits);
   };
+
+  const loadMoreCommits = async (): Promise<void> => {
+    const nextLimit = recentCommits.length + COMMIT_PAGE_SIZE;
+    const commits = await gitOps.fetchRecentCommits(nextLimit);
+    setRecentCommits(commits);
+  };
+
+  const hasMoreCommits = recentCommits.length > 0 && recentCommits.length % COMMIT_PAGE_SIZE === 0;
 
   const handleCommit = async (selectedFiles: Set<string>): Promise<boolean> => {
     if (!commitMessage.trim() || selectedFiles.size === 0) return false;
@@ -237,6 +249,8 @@ export function useGitPanelOperations(
     // === Commit Actions ===
     setCommitMessage,
     loadCommitHistory,
+    loadMoreCommits,
+    hasMoreCommits,
     handleCommit,
     handleCreateInitialCommit,
     handleGenerateCommitMessage,

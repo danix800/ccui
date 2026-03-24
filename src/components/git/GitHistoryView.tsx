@@ -1,5 +1,5 @@
-import { History, RefreshCw } from 'lucide-react';
-import React from 'react';
+import { History, Loader2, RefreshCw } from 'lucide-react';
+import React, { useCallback, useState } from 'react';
 
 import CommitHistoryItem from '@/features/git/components/CommitHistoryItem';
 
@@ -30,7 +30,9 @@ interface GitHistoryViewProps {
   commitDiffs?: CommitDiffs;
   expandedCommits?: Set<string>;
   gitOps?: GitOps;
+  hasMore?: boolean;
   isMobile?: boolean;
+  onLoadMore?: () => Promise<void> | void;
   onToggleCommitExpanded?: (commitHash: string) => void;
   recentCommits?: Commit[];
   wrapText?: boolean;
@@ -43,8 +45,21 @@ const GitHistoryView: React.FC<GitHistoryViewProps> = ({
   isMobile,
   wrapText,
   gitOps,
+  hasMore,
+  onLoadMore,
   onToggleCommitExpanded,
 }) => {
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+
+  const handleLoadMore = useCallback(async () => {
+    if (!onLoadMore || isLoadingMore) return;
+    setIsLoadingMore(true);
+    try {
+      await onLoadMore();
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }, [onLoadMore, isLoadingMore]);
   if (gitOps?.isLoading) {
     return (
       <div className="flex items-center justify-center h-32">
@@ -75,6 +90,22 @@ const GitHistoryView: React.FC<GitHistoryViewProps> = ({
           wrapText={wrapText}
         />
       ))}
+      {hasMore && onLoadMore && (
+        <button
+          onClick={handleLoadMore}
+          disabled={isLoadingMore}
+          className="w-full py-2 text-xs text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors disabled:opacity-50"
+        >
+          {isLoadingMore ? (
+            <span className="inline-flex items-center gap-1.5">
+              <Loader2 className="w-3 h-3 animate-spin" />
+              Loading...
+            </span>
+          ) : (
+            'Load more...'
+          )}
+        </button>
+      )}
     </div>
   );
 };

@@ -338,6 +338,8 @@ const GitPanel: React.FC<GitPanelProps> = ({ selectedProject, isMobile, onFileOp
                 isMobile={isMobile}
                 wrapText={wrapText}
                 gitOps={gitOps}
+                hasMore={gitPanelOps.hasMoreCommits}
+                onLoadMore={gitPanelOps.loadMoreCommits}
                 onToggleCommitExpanded={gitPanelOps.toggleCommitExpanded}
               />
             </div>
