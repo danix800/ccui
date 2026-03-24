@@ -1,6 +1,6 @@
 import { oneDark } from '@codemirror/theme-one-dark';
 import CodeMirror from '@uiw/react-codemirror';
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export interface FileItem {
@@ -88,6 +88,50 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
     isExpanded,
     onToggleExpand,
     t
+  );
+
+  // Context menu for "Copy as @mention"
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    mention: string;
+  } | null>(null);
+
+  const handleCopyMention = useCallback(() => {
+    if (contextMenu) {
+      navigator.clipboard.writeText(contextMenu.mention);
+      setContextMenu(null);
+    }
+  }, [contextMenu]);
+
+  const handleEditorContextMenu = useCallback(
+    (event: React.MouseEvent) => {
+      if (!file?.path) return;
+      const view = editorRef.current?.view;
+      if (!view) return;
+
+      const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+      if (pos === null) return;
+
+      event.preventDefault();
+
+      const sel = view.state.selection.main;
+      let mention: string;
+      if (sel.empty) {
+        const line = view.state.doc.lineAt(pos);
+        mention = `${file.path}:${line.number}`;
+      } else {
+        const startLine = view.state.doc.lineAt(sel.from).number;
+        const endLine = view.state.doc.lineAt(sel.to).number;
+        mention =
+          startLine === endLine
+            ? `${file.path}:${startLine}`
+            : `${file.path}:${startLine}-${endLine}`;
+      }
+
+      setContextMenu({ x: event.clientX, y: event.clientY, mention });
+    },
+    [file?.path]
   );
 
   const handleSave = async (): Promise<void> => {
@@ -198,7 +242,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
           />
 
           {/* Editor */}
-          <div className="flex-1 overflow-hidden">
+          <div className="flex-1 overflow-hidden" onContextMenu={handleEditorContextMenu}>
             <CodeMirror
               ref={editorRef}
               value={content}
@@ -236,6 +280,24 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
           <CodeEditorFooter content={content} />
         </div>
       </div>
+
+      {/* Context menu for "Copy as @mention" */}
+      {contextMenu && (
+        <>
+          <div className="fixed inset-0 z-50" onClick={() => setContextMenu(null)} />
+          <div
+            className="fixed z-50 bg-popover border border-border rounded-md shadow-lg py-1 min-w-[180px]"
+            style={{ left: contextMenu.x, top: contextMenu.y }}
+          >
+            <button
+              className="w-full px-3 py-1.5 text-sm text-left hover:bg-accent hover:text-accent-foreground flex items-center gap-2"
+              onClick={handleCopyMention}
+            >
+              {t('copyAsMention', 'Copy as @mention')}
+            </button>
+          </div>
+        </>
+      )}
     </>
   );
 };
