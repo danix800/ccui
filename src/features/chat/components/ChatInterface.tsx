@@ -1372,7 +1372,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                 <div className="absolute bottom-0 right-4 opacity-0 group-hover/fab-zone:opacity-100 transition-opacity duration-200 group/fab">
                   {/* Main trigger button */}
                   <button
-                    className="w-10 h-10 rounded-full shadow-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:shadow-xl transition-all duration-200 flex items-center justify-center"
+                    className="w-9 h-9 rounded-full shadow-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:shadow-xl transition-all duration-200 flex items-center justify-center"
                     aria-label="Tools"
                   >
                     <svg
