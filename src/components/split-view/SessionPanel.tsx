@@ -54,6 +54,10 @@ interface SessionPanelProps {
   // External updates and focus state
   externalMessageUpdate: number;
   isFocused: boolean;
+
+  // Split view
+  isSplitEnabled?: boolean;
+  onSplitChange?: (enabled: boolean) => void;
 }
 
 /**
@@ -88,6 +92,8 @@ const SessionPanel: React.FC<SessionPanelProps> = ({
   sendByCtrlEnter,
   externalMessageUpdate,
   isFocused,
+  isSplitEnabled,
+  onSplitChange,
 }) => {
   return (
     <div className="flex flex-col min-w-0 h-full bg-white dark:bg-gray-900">
@@ -129,6 +135,8 @@ const SessionPanel: React.FC<SessionPanelProps> = ({
             panelId={panel.id}
             // Focus state: only focused panel should handle ESC to stop
             isFocused={isFocused}
+            isSplitEnabled={isSplitEnabled}
+            onSplitChange={onSplitChange}
           />
         </ErrorBoundary>
       </div>

@@ -200,6 +200,8 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
               sendByCtrlEnter={sendByCtrlEnter}
               externalMessageUpdate={externalMessageUpdate}
               onShowAllTasks={onShowAllTasks}
+              isSplitEnabled={isSplitEnabled}
+              onSplitChange={onSplitChange}
             />
           </ErrorBoundary>
         </div>
@@ -271,6 +273,8 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
                 sendByCtrlEnter={sendByCtrlEnter}
                 externalMessageUpdate={externalMessageUpdate}
                 isFocused={focusedPanelId === panel.id}
+                isSplitEnabled={isSplitEnabled}
+                onSplitChange={onSplitChange}
               />
             </div>
           ))}
