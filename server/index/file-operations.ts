@@ -160,16 +160,6 @@ export function mountFileOperationRoutes(app: Express): void {
           }
 
           try {
-            // Create form data for Whisper API using built-in FormData + Blob
-            const formData = new FormData();
-            const fileBlob = new Blob([new Uint8Array(req.file.buffer)], {
-              type: req.file.mimetype,
-            });
-            formData.append('file', fileBlob, req.file.originalname);
-            formData.append('model', process.env.WHISPER_MODEL || 'whisper-1');
-            formData.append('response_format', 'json');
-            // Omit language to let Whisper auto-detect (supports Chinese, English, etc.)
-
             // Use configurable API URL (supports local Whisper servers, proxies, etc.)
             const baseUrl = (
               process.env.WHISPER_API_URL ||
@@ -178,29 +168,74 @@ export function mountFileOperationRoutes(app: Express): void {
             ).replace(/\/+$/, '');
             const transcriptionUrl = `${baseUrl}/audio/transcriptions`;
 
-            const response = await fetch(transcriptionUrl, {
-              method: 'POST',
-              headers: {
-                Authorization: `Bearer ${apiKey}`,
-              },
-              body: formData,
+            const fileBlob = new Blob([new Uint8Array(req.file.buffer)], {
+              type: req.file.mimetype,
             });
 
-            if (!response.ok) {
+            // Model candidates: env var first, then common Whisper model names
+            const envModel = process.env.WHISPER_MODEL;
+            const modelCandidates = envModel
+              ? [envModel]
+              : ['whisper-1', 'whisper-large-v3', 'whisper-large-v2', 'whisper-large'];
+
+            let lastError = '';
+            let transcribedText = '';
+
+            for (const model of modelCandidates) {
+              const formData = new FormData();
+              formData.append('file', fileBlob, req.file.originalname);
+              formData.append('model', model);
+              formData.append('response_format', 'json');
+              // Omit language to let Whisper auto-detect (supports Chinese, English, etc.)
+
+              const response = await fetch(transcriptionUrl, {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${apiKey}`,
+                },
+                body: formData,
+              });
+
+              if (response.ok) {
+                const data: unknown = await response.json();
+                const text = isRecord(data) ? data.text : undefined;
+                transcribedText = typeof text === 'string' ? text : '';
+                if (envModel !== model) {
+                  console.log(
+                    `[INFO] Whisper model "${model}" works. Set WHISPER_MODEL=${model} to skip probing.`
+                  );
+                }
+                break;
+              }
+
+              // Parse error for this model
               const errorData: unknown = await response.json().catch(() => null);
               const errorMessage = (() => {
-                if (!isRecord(errorData)) return undefined;
+                if (!isRecord(errorData)) return `Whisper API error: ${response.status}`;
                 const err = errorData.error;
-                if (!isRecord(err)) return undefined;
-                return typeof err.message === 'string' ? err.message : undefined;
+                if (!isRecord(err)) return `Whisper API error: ${response.status}`;
+                return typeof err.message === 'string'
+                  ? err.message
+                  : `Whisper API error: ${response.status}`;
               })();
-              throw new Error(errorMessage || `Whisper API error: ${response.status}`);
+
+              // If error is about the model not being available, try next
+              const isModelError =
+                errorMessage.toLowerCase().includes('model') ||
+                errorMessage.toLowerCase().includes('channel');
+              if (isModelError && modelCandidates.indexOf(model) < modelCandidates.length - 1) {
+                console.log(`[INFO] Whisper model "${model}" not available, trying next...`);
+                lastError = errorMessage;
+                continue;
+              }
+
+              // Non-model error or last candidate - throw
+              throw new Error(errorMessage);
             }
 
-            const data: unknown = await response.json();
-            const transcribedTextRaw = isRecord(data) ? data.text : undefined;
-            let transcribedText: string =
-              typeof transcribedTextRaw === 'string' ? transcribedTextRaw : '';
+            if (!transcribedText && lastError) {
+              throw new Error(`No working Whisper model found. Last error: ${lastError}`);
+            }
 
             // Check if enhancement mode is enabled
             const mode = req.body.mode || 'default';
