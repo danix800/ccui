@@ -152,6 +152,7 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
               </span>
             </button>
           </Tooltip>
+          {/* CLI tab temporarily hidden
           <Tooltip content={t('tabs.cli')} position="bottom">
             <button
               onClick={() => setActiveTab('cli')}
@@ -179,6 +180,7 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
               </span>
             </button>
           </Tooltip>
+          */}
           <Tooltip content={t('tabs.files')} position="bottom">
             <button
               onClick={() => setActiveTab('files')}
