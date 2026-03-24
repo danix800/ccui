@@ -1,7 +1,8 @@
+import { Mic, MicOff } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { MicButton } from '@/components/MicButton.jsx';
+import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
 
 interface InputControlsProps {
   hasInput?: boolean | string;
@@ -28,6 +29,18 @@ const InputControls: React.FC<InputControlsProps> = ({
 }) => {
   const { t } = useTranslation('chat');
 
+  const { isListening, isSupported, startListening, stopListening } = useSpeechRecognition({
+    onResult: onTranscript,
+  });
+
+  const toggleListening = () => {
+    if (isListening) {
+      stopListening();
+    } else {
+      startListening();
+    }
+  };
+
   return (
     <>
       {/* Image upload button */}
@@ -52,16 +65,25 @@ const InputControls: React.FC<InputControlsProps> = ({
         </svg>
       </button>
 
-      {/* Mic button - HIDDEN */}
-      <div
-        className="absolute right-16 sm:right-16 top-1/2 transform -translate-y-1/2"
-        style={{ display: 'none' }}
-      >
-        <MicButton
-          onTranscript={onTranscript as (transcript: string) => void}
-          className="w-10 h-10 sm:w-10 sm:h-10"
-        />
-      </div>
+      {/* Mic button - Web Speech API */}
+      {isSupported && (
+        <button
+          type="button"
+          onClick={toggleListening}
+          className={`absolute right-16 top-1/2 transform -translate-y-1/2 p-2 rounded-full transition-all duration-200 ${
+            isListening
+              ? 'bg-red-500 text-white animate-pulse hover:bg-red-600'
+              : 'text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700'
+          }`}
+          title={
+            isListening
+              ? t('input.stopRecording', 'Stop recording')
+              : t('input.startRecording', 'Start recording')
+          }
+        >
+          {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+        </button>
+      )}
 
       {/* Clear input button - only visible when there's input */}
       {hasInput && (
