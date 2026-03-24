@@ -54,7 +54,8 @@ export async function getFileTree(
         entry.name === 'build' ||
         entry.name === '.git' ||
         entry.name === '.svn' ||
-        entry.name === '.hg'
+        entry.name === '.hg' ||
+        entry.name === '.history'
       )
         continue;
 
