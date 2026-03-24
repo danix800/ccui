@@ -1,9 +1,9 @@
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, GitBranch, Tag } from 'lucide-react';
 import React from 'react';
 
 import DiffViewer from '@/features/git/components/DiffViewer';
 
-import type { Commit } from '@/components/git/GitHistoryView';
+import type { Commit, RefInfo } from '@/components/git/GitHistoryView';
 
 interface CommitHistoryItemProps {
   commit: Commit;
@@ -13,6 +13,29 @@ interface CommitHistoryItemProps {
   onToggleExpanded?: () => void;
   wrapText?: boolean;
 }
+
+const badgeStyles: Record<RefInfo['type'], string> = {
+  head: 'bg-orange-500/20 text-orange-400 border-orange-500/30',
+  branch: 'bg-green-500/20 text-green-400 border-green-500/30',
+  tag: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30',
+  remote: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
+};
+
+const RefBadge: React.FC<{ info: RefInfo }> = ({ info }) => {
+  const style = badgeStyles[info.type];
+  return (
+    <span
+      className={`text-xs px-1.5 py-0.5 rounded border font-mono inline-flex items-center gap-1 ${style}`}
+    >
+      {info.type === 'tag' ? (
+        <Tag className="w-2.5 h-2.5" />
+      ) : (
+        <GitBranch className="w-2.5 h-2.5" />
+      )}
+      {info.name}
+    </span>
+  );
+};
 
 /**
  * CommitHistoryItem Component
@@ -41,9 +64,14 @@ const CommitHistoryItem: React.FC<CommitHistoryItemProps> = ({
               <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
                 {commit.message}
               </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                {commit.author} • {commit.date}
-              </p>
+              <div className="flex flex-wrap items-center gap-1 mt-1">
+                <span className="text-xs text-gray-500 dark:text-gray-400">
+                  {commit.author} • {commit.date}
+                </span>
+                {commit.refs?.map((refInfo, i) => (
+                  <RefBadge key={i} info={refInfo} />
+                ))}
+              </div>
             </div>
             <span className="text-xs font-mono text-gray-400 dark:text-gray-500 flex-shrink-0">
               {commit.hash.substring(0, 7)}

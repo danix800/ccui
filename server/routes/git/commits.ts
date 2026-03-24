@@ -138,6 +138,37 @@ router.post('/commit', async (req: Request, res: Response) => {
   }
 });
 
+interface RefInfo {
+  type: 'head' | 'branch' | 'remote' | 'tag';
+  name: string;
+}
+
+function parseRefs(refString: string): RefInfo[] {
+  if (!refString.trim()) return [];
+
+  const refs: RefInfo[] = [];
+
+  for (const part of refString.split(',')) {
+    const token = part.trim();
+    if (!token) continue;
+
+    if (token.startsWith('HEAD -> ')) {
+      refs.push({ type: 'head', name: 'HEAD' });
+      refs.push({ type: 'branch', name: token.slice('HEAD -> '.length) });
+    } else if (token === 'HEAD') {
+      refs.push({ type: 'head', name: 'HEAD' });
+    } else if (token.startsWith('tag: ')) {
+      refs.push({ type: 'tag', name: token.slice('tag: '.length) });
+    } else if (token.includes('/')) {
+      refs.push({ type: 'remote', name: token });
+    } else {
+      refs.push({ type: 'branch', name: token });
+    }
+  }
+
+  return refs;
+}
+
 // Get recent commits
 router.get('/commits', async (req: Request, res: Response) => {
   const { project, limit = 10 } = req.query as {
@@ -154,7 +185,7 @@ router.get('/commits', async (req: Request, res: Response) => {
 
     // Get commit log with stats
     const { stdout } = await execAsync(
-      `git log --pretty=format:'%H|%an|%ae|%ad|%s' --date=relative -n ${limit}`,
+      `git log --pretty=format:'%H|%an|%ae|%ad|%D|%s' --date=relative -n ${limit}`,
       { cwd: projectPath }
     );
 
@@ -162,12 +193,13 @@ router.get('/commits', async (req: Request, res: Response) => {
       .split('\n')
       .filter((line) => line.trim())
       .map((line) => {
-        const [hash, author, email, date, ...messageParts] = line.split('|');
+        const [hash, author, email, date, refNames, ...messageParts] = line.split('|');
         return {
           hash,
           author,
           email,
           date,
+          refs: parseRefs(refNames ?? ''),
           message: messageParts.join('|'),
           stats: '', // Will be populated below
         };

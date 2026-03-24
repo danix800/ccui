@@ -3,6 +3,11 @@ import React from 'react';
 
 import CommitHistoryItem from '@/features/git/components/CommitHistoryItem';
 
+export interface RefInfo {
+  type: 'head' | 'branch' | 'remote' | 'tag';
+  name: string;
+}
+
 export interface Commit {
   hash: string;
   message: string;
@@ -10,6 +15,7 @@ export interface Commit {
   date: string;
   files?: string[];
   stats?: string;
+  refs?: RefInfo[];
 }
 
 interface CommitDiffs {
