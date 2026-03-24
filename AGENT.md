@@ -157,6 +157,109 @@ Each worktree maintains a `.dev-server.json` file containing:
 
 ---
 
+## CRITICAL: Self-Development Orchestration Workflow
+
+**⚠️ MANDATORY**: When you receive a development task (feature, bugfix, refactoring) that involves code changes, you MUST NOT directly edit code in the main worktree. Instead, follow this workflow to create an isolated worktree and delegate the actual implementation to a new session.
+
+**You are an orchestrator, not an implementer.** Your job is to:
+
+1. Create a worktree
+2. Register it as a project
+3. Spawn a development session in the worktree
+4. Report back
+
+**NEVER** directly run `Edit`, `Write`, or modify source files (`.ts`, `.tsx`, `.js`, `.jsx`, `.css`, `.json` under `src/` or `server/`) in the main worktree for development tasks.
+
+### When This Workflow Does NOT Apply
+
+- The task is purely research/exploration (just answer directly)
+- The task is editing documentation or configuration files only (e.g., `AGENT.md`, `CLAUDE.md`)
+
+### Steps
+
+**Step 1: Create a Worktree**
+
+```bash
+npm run worktree:create <feature-name>
+# Use a descriptive name: "move-split-to-fab", "fix-session-bug", "refactor-api"
+```
+
+Wait for completion and verify:
+
+```bash
+ls -la .worktrees/<feature-name>
+# MUST see the directory before proceeding
+```
+
+**Step 2: Add Worktree as Project**
+
+Use the `add_project` MCP tool to register the worktree:
+
+```javascript
+add_project({
+  project_path: '/Users/dingfei/Sources/claudecodeui/.worktrees/<feature-name>',
+});
+```
+
+If `add_project` fails:
+
+1. DO NOT skip to an alternative approach
+2. Verify the worktree directory actually exists
+3. Investigate the real cause before retrying
+
+**Step 3: Create Development Session in Worktree**
+
+Use the `create_session` MCP tool to create a session in the **worktree** (NOT the main project):
+
+```javascript
+create_session({
+  project_path: '/Users/dingfei/Sources/claudecodeui/.worktrees/<feature-name>',
+  initial_message: `## Goal
+[Task description]
+
+## Scope
+[Files to modify]
+
+## Acceptance Criteria
+[Specific outcomes]
+
+## Verification
+[How to test — e.g., npm run check]
+
+## Important Notes
+- You are working in a worktree, not the main project
+- Run \`npm run dev\` if you need to test the UI
+- When done, commit your changes and report completion via report_to_master`,
+  model: 'claude-opus-4-6',
+  permission_mode: 'bypass_all',
+});
+```
+
+**Step 4: Report Back**
+
+After creating the session, report status to the user (or AI Master if delegated):
+
+```
+"I've set up an isolated worktree and created a development session:
+- Worktree: .worktrees/<feature-name>
+- Branch: feature/<feature-name>
+- Session created in worktree project
+
+Check the UI for progress. When development is complete, merge back with:
+  cd .worktrees/<feature-name> && git rebase main
+  cd ../.. && git merge --ff-only feature/<feature-name>
+  npm run worktree:remove <feature-name>"
+```
+
+### Why This Workflow?
+
+- Isolates development from the running Claude Code UI instance
+- Allows parallel development of multiple features
+- Prevents disruption to the main dev server
+- Each worktree runs its own dev server on different ports
+
+---
+
 ## CRITICAL: Process Management Rules
 
 ### PROHIBITED Operations
