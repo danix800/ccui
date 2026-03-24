@@ -1,5 +1,5 @@
 import { Search, X } from 'lucide-react';
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Input } from '@/components/ui/input';
@@ -20,6 +20,63 @@ interface SearchFilterProps {
   providerFilter: ProviderFilter;
   onProviderFilterChange: (value: ProviderFilter) => void;
 }
+
+const ProviderDropdown: React.FC<{
+  value: ProviderFilter;
+  onChange: (v: ProviderFilter) => void;
+}> = ({ value, onChange }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [isOpen]);
+
+  const selectedLabel = PROVIDER_OPTIONS.find((o) => o.value === value)?.label ?? value;
+
+  return (
+    <div ref={ref} className="relative shrink-0">
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="h-8 px-2 text-xs rounded-md bg-muted/50 text-foreground hover:bg-accent transition-colors flex items-center gap-1 cursor-pointer"
+      >
+        <span className="truncate max-w-[5rem]">{selectedLabel}</span>
+        <span className="text-[8px]">▼</span>
+      </button>
+
+      {isOpen && (
+        <div className="absolute top-full right-0 mt-1 z-20 bg-popover border border-border rounded-md shadow-lg min-w-[8rem] overflow-y-auto">
+          {PROVIDER_OPTIONS.map((opt) => {
+            const isSelected = opt.value === value;
+            return (
+              <button
+                key={opt.value}
+                onClick={() => {
+                  onChange(opt.value);
+                  setIsOpen(false);
+                }}
+                className={`w-full text-left px-3 py-1.5 text-xs transition-colors ${
+                  isSelected
+                    ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'
+                    : 'hover:bg-accent text-foreground'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};
 
 const SearchFilter: React.FC<SearchFilterProps> = ({
   searchFilter,
@@ -50,17 +107,7 @@ const SearchFilter: React.FC<SearchFilterProps> = ({
             </button>
           )}
         </div>
-        <select
-          value={providerFilter}
-          onChange={(e) => onProviderFilterChange(e.target.value as ProviderFilter)}
-          className="h-8 w-24 shrink-0 text-xs rounded-md bg-muted/50 border-0 px-2 text-foreground focus:ring-1 focus:ring-primary/20 focus:bg-background outline-none cursor-pointer"
-        >
-          {PROVIDER_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+        <ProviderDropdown value={providerFilter} onChange={onProviderFilterChange} />
       </div>
     </div>
   );
