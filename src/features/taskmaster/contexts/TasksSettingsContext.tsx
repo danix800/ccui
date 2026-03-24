@@ -17,7 +17,7 @@ export const TasksSettingsProvider: React.FC<TasksSettingsContextProps> = ({ chi
   const [tasksEnabled, setTasksEnabled] = useState<boolean>(() => {
     // Load from localStorage on initialization
     const saved = localStorage.getItem('tasks-enabled');
-    return saved !== null ? JSON.parse(saved) : true; // Default to true
+    return saved !== null ? JSON.parse(saved) : false; // Default to false
   });
 
   const [isTaskMasterInstalled, setIsTaskMasterInstalled] = useState<boolean | null>(null);

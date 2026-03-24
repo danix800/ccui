@@ -14,7 +14,7 @@ export interface TasksSettingsContextType {
 }
 
 export const TasksSettingsContext = createContext<TasksSettingsContextType>({
-  tasksEnabled: true,
+  tasksEnabled: false,
   setTasksEnabled: () => {},
   toggleTasksEnabled: () => {},
   isTaskMasterInstalled: null,
