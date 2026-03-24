@@ -29,9 +29,10 @@ const InputControls: React.FC<InputControlsProps> = ({
 }) => {
   const { t } = useTranslation('chat');
 
-  const { isListening, isSupported, startListening, stopListening } = useSpeechRecognition({
-    onResult: onTranscript,
-  });
+  const { isListening, isSupported, startListening, stopListening, interimTranscript, error } =
+    useSpeechRecognition({
+      onResult: onTranscript,
+    });
 
   const toggleListening = () => {
     if (isListening) {
@@ -40,6 +41,8 @@ const InputControls: React.FC<InputControlsProps> = ({
       startListening();
     }
   };
+
+  const hasError = error !== 'none';
 
   return (
     <>
@@ -65,6 +68,23 @@ const InputControls: React.FC<InputControlsProps> = ({
         </svg>
       </button>
 
+      {/* Interim transcript indicator */}
+      {isListening && interimTranscript && (
+        <div className="absolute -top-8 left-12 right-16 text-xs text-gray-400 dark:text-gray-500 truncate pointer-events-none italic">
+          {interimTranscript}...
+        </div>
+      )}
+
+      {/* Speech recognition error indicator */}
+      {isListening && hasError && (
+        <div className="absolute -top-8 left-12 right-16 text-xs text-amber-500 dark:text-amber-400 truncate pointer-events-none">
+          {error === 'no-result' && t('input.speechNoResult', 'Speech service unreachable')}
+          {error === 'network' && t('input.speechNetwork', 'Network error')}
+          {error === 'not-allowed' && t('input.speechNotAllowed', 'Mic access denied')}
+          {error === 'unknown' && t('input.speechError', 'Recognition error')}
+        </div>
+      )}
+
       {/* Mic button - Web Speech API */}
       {isSupported && (
         <button
@@ -72,7 +92,9 @@ const InputControls: React.FC<InputControlsProps> = ({
           onClick={toggleListening}
           className={`absolute right-16 top-1/2 transform -translate-y-1/2 p-2 rounded-full transition-all duration-200 ${
             isListening
-              ? 'bg-red-500 text-white animate-pulse hover:bg-red-600'
+              ? hasError
+                ? 'bg-amber-500 text-white animate-pulse hover:bg-amber-600'
+                : 'bg-red-500 text-white animate-pulse hover:bg-red-600'
               : 'text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700'
           }`}
           title={
