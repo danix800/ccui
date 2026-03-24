@@ -93,7 +93,9 @@ export function useFileMentions(input: string, cursorPosition: number): UseFileM
 
   const fileMentionRegex = useMemo<RegExp | null>(() => {
     if (sortedFileMentions.length === 0) return null;
-    const pattern = sortedFileMentions.map(escapeRegExp).join('|');
+    const pattern = sortedFileMentions
+      .map((p) => escapeRegExp(p) + '(?::\\d+(?:-\\d+)?)?')
+      .join('|');
     return new RegExp(`(${pattern})`, 'g');
   }, [sortedFileMentions]);
 
