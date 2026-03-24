@@ -1,4 +1,4 @@
-import { MessageSquare, Folder, Terminal, GitBranch, CheckSquare } from 'lucide-react';
+import { MessageSquare, Folder, GitBranch, Archive, CheckSquare } from 'lucide-react';
 import React from 'react';
 
 import { useTasksSettings } from '@/features/taskmaster/contexts/useTasksSettings';
@@ -17,16 +17,6 @@ const MobileNav: React.FC<MobileNavProps> = ({ activeTab, setActiveTab, isInputF
       icon: MessageSquare,
       onClick: () => setActiveTab('chat'),
     },
-    // {
-    //   id: 'cli',
-    //   icon: Sparkles,
-    //   onClick: () => setActiveTab('cli'),
-    // },
-    {
-      id: 'shell',
-      icon: Terminal,
-      onClick: () => setActiveTab('shell'),
-    },
     {
       id: 'files',
       icon: Folder,
@@ -36,6 +26,11 @@ const MobileNav: React.FC<MobileNavProps> = ({ activeTab, setActiveTab, isInputF
       id: 'git',
       icon: GitBranch,
       onClick: () => setActiveTab('git'),
+    },
+    {
+      id: 'archives',
+      icon: Archive,
+      onClick: () => setActiveTab('archives'),
     },
     // Conditionally add tasks tab if enabled
     ...(tasksEnabled
