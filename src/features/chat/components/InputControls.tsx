@@ -1,4 +1,4 @@
-import { Mic, MicOff } from 'lucide-react';
+import { Loader2, Mic, MicOff } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -29,7 +29,7 @@ const InputControls: React.FC<InputControlsProps> = ({
 }) => {
   const { t } = useTranslation('chat');
 
-  const { isListening, isSupported, startListening, stopListening, interimTranscript, error } =
+  const { isListening, isTranscribing, isSupported, startListening, stopListening, error } =
     useSpeechRecognition({
       onResult: onTranscript,
     });
@@ -42,7 +42,27 @@ const InputControls: React.FC<InputControlsProps> = ({
     }
   };
 
+  const isBusy = isListening || isTranscribing;
   const hasError = error !== 'none';
+
+  const getMicButtonStyle = () => {
+    if (isTranscribing) return 'bg-blue-500 text-white hover:bg-blue-600';
+    if (isListening && hasError) return 'bg-amber-500 text-white animate-pulse hover:bg-amber-600';
+    if (isListening) return 'bg-red-500 text-white animate-pulse hover:bg-red-600';
+    return 'text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700';
+  };
+
+  const getMicIcon = () => {
+    if (isTranscribing) return <Loader2 className="w-5 h-5 animate-spin" />;
+    if (isListening) return <MicOff className="w-5 h-5" />;
+    return <Mic className="w-5 h-5" />;
+  };
+
+  const getMicTitle = () => {
+    if (isTranscribing) return t('input.transcribing', 'Transcribing...');
+    if (isListening) return t('input.stopRecording', 'Stop recording');
+    return t('input.startRecording', 'Start recording');
+  };
 
   return (
     <>
@@ -68,42 +88,39 @@ const InputControls: React.FC<InputControlsProps> = ({
         </svg>
       </button>
 
-      {/* Interim transcript indicator */}
-      {isListening && interimTranscript && (
-        <div className="absolute -top-8 left-12 right-16 text-xs text-gray-400 dark:text-gray-500 truncate pointer-events-none italic">
-          {interimTranscript}...
+      {/* Status indicator above input */}
+      {isListening && !hasError && (
+        <div className="absolute -top-8 left-12 right-16 text-xs text-red-500 dark:text-red-400 truncate pointer-events-none">
+          {t('input.recording', 'Recording...')}
+        </div>
+      )}
+      {isTranscribing && (
+        <div className="absolute -top-8 left-12 right-16 text-xs text-blue-500 dark:text-blue-400 truncate pointer-events-none">
+          {t('input.transcribing', 'Transcribing...')}
         </div>
       )}
 
       {/* Speech recognition error indicator */}
-      {isListening && hasError && (
+      {hasError && (
         <div className="absolute -top-8 left-12 right-16 text-xs text-amber-500 dark:text-amber-400 truncate pointer-events-none">
-          {error === 'no-result' && t('input.speechNoResult', 'Speech service unreachable')}
-          {error === 'network' && t('input.speechNetwork', 'Network error')}
           {error === 'not-allowed' && t('input.speechNotAllowed', 'Mic access denied')}
-          {error === 'unknown' && t('input.speechError', 'Recognition error')}
+          {error === 'no-mic' && t('input.speechNoMic', 'No microphone found')}
+          {error === 'no-https' && t('input.speechNoHttps', 'HTTPS required for mic')}
+          {error === 'transcription-failed' &&
+            t('input.speechTranscriptionFailed', 'Transcription failed')}
         </div>
       )}
 
-      {/* Mic button - Web Speech API */}
+      {/* Mic button - MediaRecorder + Whisper */}
       {isSupported && (
         <button
           type="button"
           onClick={toggleListening}
-          className={`absolute right-16 top-1/2 transform -translate-y-1/2 p-2 rounded-full transition-all duration-200 ${
-            isListening
-              ? hasError
-                ? 'bg-amber-500 text-white animate-pulse hover:bg-amber-600'
-                : 'bg-red-500 text-white animate-pulse hover:bg-red-600'
-              : 'text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700'
-          }`}
-          title={
-            isListening
-              ? t('input.stopRecording', 'Stop recording')
-              : t('input.startRecording', 'Start recording')
-          }
+          disabled={isTranscribing}
+          className={`absolute right-16 top-1/2 transform -translate-y-1/2 p-2 rounded-full transition-all duration-200 ${getMicButtonStyle()} ${isTranscribing ? 'cursor-not-allowed' : ''}`}
+          title={getMicTitle()}
         >
-          {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+          {getMicIcon()}
         </button>
       )}
 
@@ -138,7 +155,7 @@ const InputControls: React.FC<InputControlsProps> = ({
       <button
         data-testid="send-button"
         type="submit"
-        disabled={!hasInput || isLoading}
+        disabled={!hasInput || isLoading || isBusy}
         onMouseDown={(e) => {
           e.preventDefault();
           onSubmit?.(e);

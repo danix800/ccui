@@ -1,201 +1,146 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-interface SpeechRecognitionEvent {
-  resultIndex: number;
-  results: SpeechRecognitionResultList;
-}
+import { transcribeWithWhisper } from '@/utils/whisper';
 
-interface SpeechRecognitionErrorEvent {
-  error: string;
-  message?: string;
-}
-
-interface SpeechRecognitionInstance extends EventTarget {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  start: () => void;
-  stop: () => void;
-  abort: () => void;
-  onresult: ((event: SpeechRecognitionEvent) => void) | null;
-  onerror: ((event: SpeechRecognitionErrorEvent) => void) | null;
-  onend: (() => void) | null;
-  onaudiostart: (() => void) | null;
-}
-
-declare global {
-  interface Window {
-    SpeechRecognition?: new () => SpeechRecognitionInstance;
-    webkitSpeechRecognition?: new () => SpeechRecognitionInstance;
-  }
-}
+type RecordingState = 'idle' | 'recording' | 'transcribing';
+type SpeechError = 'none' | 'not-allowed' | 'no-mic' | 'no-https' | 'transcription-failed';
 
 interface UseSpeechRecognitionOptions {
   onResult?: (transcript: string) => void;
-  lang?: string;
 }
-
-type SpeechError = 'none' | 'no-result' | 'not-allowed' | 'network' | 'unknown';
 
 interface UseSpeechRecognitionReturn {
   isListening: boolean;
+  isTranscribing: boolean;
   isSupported: boolean;
   startListening: () => void;
   stopListening: () => void;
   transcript: string;
-  interimTranscript: string;
   error: SpeechError;
 }
-
-const NO_RESULT_TIMEOUT_MS = 5000;
 
 export function useSpeechRecognition(
   options: UseSpeechRecognitionOptions = {}
 ): UseSpeechRecognitionReturn {
-  const { onResult, lang } = options;
+  const { onResult } = options;
 
-  const [isListening, setIsListening] = useState(false);
+  const [state, setState] = useState<RecordingState>('idle');
   const [transcript, setTranscript] = useState('');
-  const [interimTranscript, setInterimTranscript] = useState('');
   const [error, setError] = useState<SpeechError>('none');
-  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const [isSupported, setIsSupported] = useState(true);
+
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<BlobPart[]>([]);
   const onResultRef = useRef(onResult);
-  const noResultTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const gotResultRef = useRef(false);
 
   useEffect(() => {
     onResultRef.current = onResult;
   }, [onResult]);
 
-  const isSupported =
-    typeof window !== 'undefined' && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
-
-  const clearNoResultTimer = useCallback(() => {
-    if (noResultTimerRef.current) {
-      clearTimeout(noResultTimerRef.current);
-      noResultTimerRef.current = null;
+  // Check mic support on mount
+  useEffect(() => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setIsSupported(false);
+      return;
+    }
+    if (location.protocol !== 'https:' && location.hostname !== 'localhost') {
+      setIsSupported(false);
     }
   }, []);
 
-  const startListening = useCallback(() => {
-    if (!isSupported) return;
-
-    const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognitionAPI) return;
-
-    if (recognitionRef.current) {
-      recognitionRef.current.abort();
-    }
-
-    clearNoResultTimer();
-    setError('none');
-    gotResultRef.current = false;
-
-    const recognition = new SpeechRecognitionAPI();
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    recognition.lang = lang || navigator.language || 'en-US';
-
-    recognition.onaudiostart = () => {
-      // Audio capture started - set timeout to detect if results never come
-      noResultTimerRef.current = setTimeout(() => {
-        if (!gotResultRef.current) {
-          console.warn(
-            '[SpeechRecognition] No results received after %dms. ' +
-              'This may indicate the speech recognition service is unreachable. ' +
-              'Check network connectivity to Google servers.',
-            NO_RESULT_TIMEOUT_MS
-          );
-          setError('no-result');
-        }
-      }, NO_RESULT_TIMEOUT_MS);
-    };
-
-    recognition.onresult = (event: SpeechRecognitionEvent) => {
-      gotResultRef.current = true;
-      clearNoResultTimer();
-      setError('none');
-
-      let finalText = '';
-      let interimText = '';
-
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const result = event.results[i];
-        if (result.isFinal) {
-          finalText += result[0].transcript;
-        } else {
-          interimText += result[0].transcript;
-        }
-      }
-
-      setInterimTranscript(interimText);
-
-      if (finalText) {
-        setTranscript(finalText);
-        setInterimTranscript('');
-        onResultRef.current?.(finalText);
-      }
-    };
-
-    recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
-      console.error('[SpeechRecognition] Error:', event.error, event.message);
-      clearNoResultTimer();
-
-      if (event.error === 'not-allowed') {
-        setError('not-allowed');
-        setIsListening(false);
-      } else if (event.error === 'network') {
-        setError('network');
-        setIsListening(false);
-      } else if (event.error !== 'aborted') {
-        setError('unknown');
-        setIsListening(false);
-      }
-    };
-
-    recognition.onend = () => {
-      setIsListening(false);
-      setInterimTranscript('');
-      clearNoResultTimer();
-      recognitionRef.current = null;
-    };
-
-    recognitionRef.current = recognition;
+  const startListening = useCallback(async () => {
+    if (!isSupported || state !== 'idle') return;
 
     try {
-      recognition.start();
-      setIsListening(true);
-      setTranscript('');
-      setInterimTranscript('');
-    } catch (e) {
-      console.error('[SpeechRecognition] Failed to start:', e);
-      setError('unknown');
+      setError('none');
+      chunksRef.current = [];
+
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4';
+      const recorder = new MediaRecorder(stream, { mimeType });
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) {
+          chunksRef.current.push(e.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        const mType = recorder.mimeType || mimeType;
+        const blob = new Blob(chunksRef.current, { type: mType });
+
+        // Clean up stream
+        if (streamRef.current) {
+          streamRef.current.getTracks().forEach((track) => track.stop());
+          streamRef.current = null;
+        }
+
+        // Transcribe via Whisper API
+        setState('transcribing');
+
+        try {
+          const text = await transcribeWithWhisper(blob);
+          if (text) {
+            setTranscript(text);
+            onResultRef.current?.(text);
+          }
+        } catch (err) {
+          console.error('[SpeechRecognition] Transcription failed:', err);
+          setError('transcription-failed');
+        } finally {
+          setState('idle');
+        }
+      };
+
+      recorder.start();
+      setState('recording');
+    } catch (err) {
+      console.error('[SpeechRecognition] Failed to start recording:', err);
+
+      if (err instanceof DOMException) {
+        if (err.name === 'NotAllowedError') {
+          setError('not-allowed');
+        } else if (err.name === 'NotFoundError') {
+          setError('no-mic');
+        } else {
+          setError('not-allowed');
+        }
+      }
+
+      setState('idle');
     }
-  }, [isSupported, lang, clearNoResultTimer]);
+  }, [isSupported, state]);
 
   const stopListening = useCallback(() => {
-    clearNoResultTimer();
-    if (recognitionRef.current) {
-      recognitionRef.current.stop();
+    if (mediaRecorderRef.current?.state === 'recording') {
+      mediaRecorderRef.current.stop();
+      // State transitions handled by recorder.onstop
     }
-  }, [clearNoResultTimer]);
+  }, []);
 
+  // Cleanup on unmount
   useEffect(() => {
     return () => {
-      clearNoResultTimer();
-      if (recognitionRef.current) {
-        recognitionRef.current.abort();
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+      }
+      if (mediaRecorderRef.current?.state === 'recording') {
+        mediaRecorderRef.current.stop();
       }
     };
-  }, [clearNoResultTimer]);
+  }, []);
 
   return {
-    isListening,
+    isListening: state === 'recording',
+    isTranscribing: state === 'transcribing',
     isSupported,
     startListening,
     stopListening,
     transcript,
-    interimTranscript,
     error,
   };
 }
