@@ -519,6 +519,16 @@ function ChatInput({
     [setInput, setIsTextareaExpanded, detectCommand]
   );
 
+  const handleClearInput = useCallback(() => {
+    setInput('');
+    setIsTextareaExpanded(false);
+    resetCommandMenu();
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      textareaRef.current.focus();
+    }
+  }, [setInput, setIsTextareaExpanded, resetCommandMenu]);
+
   return (
     <form onSubmit={handleSubmit} className="relative max-w-4xl mx-auto">
       <AttachedImagesBar
@@ -589,6 +599,7 @@ function ChatInput({
         >
           <InputControls
             onImageUpload={open}
+            onClear={handleClearInput}
             onTranscript={handleTranscript}
             onSubmit={handleSubmit}
             isLoading={isLoading}

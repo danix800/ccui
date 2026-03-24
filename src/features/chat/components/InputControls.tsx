@@ -7,6 +7,7 @@ interface InputControlsProps {
   hasInput?: boolean | string;
   isLoading?: boolean;
   onImageUpload?: () => void;
+  onClear?: () => void;
   onSubmit?: (e: React.FormEvent | React.MouseEvent | React.TouchEvent) => void;
   onTranscript?: (text: string) => void;
   sendByCtrlEnter?: boolean;
@@ -18,6 +19,7 @@ interface InputControlsProps {
  */
 const InputControls: React.FC<InputControlsProps> = ({
   onImageUpload,
+  onClear,
   onTranscript,
   onSubmit,
   isLoading,
@@ -60,6 +62,33 @@ const InputControls: React.FC<InputControlsProps> = ({
           className="w-10 h-10 sm:w-10 sm:h-10"
         />
       </div>
+
+      {/* Clear input button - only visible when there's input */}
+      {hasInput && (
+        <button
+          type="button"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            onClear?.();
+          }}
+          className="absolute right-16 top-1/2 transform -translate-y-1/2 p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+          title={t('input.clear', 'Clear input')}
+        >
+          <svg
+            className="w-4 h-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M6 18L18 6M6 6l12 12"
+            />
+          </svg>
+        </button>
+      )}
 
       {/* Send button */}
       <button
