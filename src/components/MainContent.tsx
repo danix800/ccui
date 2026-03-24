@@ -189,8 +189,6 @@ const MainContent: React.FC<MainContentProps> = ({
             selectedSession={selectedSession}
             selectedProject={selectedProject}
             shouldShowTasksTab={taskState.shouldShowTasksTab}
-            isSplitEnabled={isSplitEnabled}
-            onSplitChange={onSplitChange}
             isMobile={isMobile}
             onMenuClick={onMenuClick}
           />

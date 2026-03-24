@@ -234,7 +234,8 @@
     "terminal": "终端",
     "outline": "目录",
     "notebook": "笔记",
-    "debug": "调试"
+    "debug": "调试",
+    "split": "分屏"
   },
   "outline": {
     "title": "目录",

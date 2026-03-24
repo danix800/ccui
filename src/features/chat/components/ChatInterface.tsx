@@ -113,6 +113,8 @@ interface ChatInterfaceProps {
   // Panel-specific props (for split view)
   panelId?: string;
   isFocused?: boolean;
+  isSplitEnabled?: boolean;
+  onSplitChange?: (enabled: boolean) => void;
 }
 
 // Constants
@@ -253,6 +255,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   onShowAllTasks,
   panelId: _panelId,
   isFocused = true,
+  isSplitEnabled = false,
+  onSplitChange,
 }) => {
   const { t } = useTranslation('chat');
   const [input, setInput] = useState<string>(() => {
@@ -1494,6 +1498,38 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                   strokeLinejoin="round"
                 >
                   <path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
+                </svg>
+              </button>
+
+              {/* Split View */}
+              <button
+                onClick={() => onSplitChange?.(!isSplitEnabled)}
+                className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
+                  isSplitEnabled
+                    ? 'bg-blue-500 border-blue-500 text-white'
+                    : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                }`}
+                title={
+                  isSplitEnabled
+                    ? t('splitView.disable', 'Exit split view')
+                    : t('splitView.enable', 'Split view')
+                }
+              >
+                <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
+                  {t('fab.split', 'Split')}
+                </span>
+                <svg
+                  className="w-4 h-4 flex-shrink-0"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7"
+                  />
                 </svg>
               </button>
 

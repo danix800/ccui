@@ -23,9 +23,7 @@ type SelectedSession = {
 interface TabNavigationProps {
   activeTab: string;
   isMobile?: boolean;
-  isSplitEnabled?: boolean;
   onMenuClick?: () => void;
-  onSplitChange?: (enabled: boolean) => void;
   selectedProject?: SelectedProject;
   selectedSession?: SelectedSession | null;
   setActiveTab: (tab: string) => void;
@@ -38,8 +36,6 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
   selectedSession,
   selectedProject,
   shouldShowTasksTab,
-  isSplitEnabled,
-  onSplitChange,
   isMobile,
   onMenuClick,
 }) => {
@@ -291,38 +287,6 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
               </span>
             </button>
           </Tooltip>
-          {/* Split View Toggle - Only show on large screens */}
-          {!isMobile && activeTab === 'chat' && (
-            <Tooltip
-              content={
-                isSplitEnabled
-                  ? t('splitView.disable', 'Exit split view')
-                  : t('splitView.enable', 'Split view')
-              }
-              position="bottom"
-            >
-              <button
-                onClick={() => onSplitChange?.(!isSplitEnabled)}
-                className={`relative px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 ml-2 ${
-                  isSplitEnabled
-                    ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 ring-1 ring-blue-300 dark:ring-blue-700'
-                    : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-700'
-                }`}
-              >
-                <span className="flex items-center gap-2">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7"
-                    />
-                  </svg>
-                  <span className="hidden sm:inline">{t('tabs.split', 'Split')}</span>
-                </span>
-              </button>
-            </Tooltip>
-          )}
         </div>
       </div>
     </div>

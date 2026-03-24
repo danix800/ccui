@@ -234,7 +234,8 @@
     "terminal": "Terminal",
     "outline": "Outline",
     "notebook": "Notebook",
-    "debug": "Debug"
+    "debug": "Debug",
+    "split": "Split"
   },
   "outline": {
     "title": "Outline",
