@@ -450,6 +450,34 @@ function ChatInput({
   }, [input]);
 
   useEffect(() => {
+    const handleFileLineMention = (e: Event) => {
+      const { path, line, endLine } = (e as CustomEvent).detail as {
+        path: string;
+        line: number;
+        endLine?: number;
+      };
+      const mention = endLine ? `${path}:${line}-${endLine}` : `${path}:${line}`;
+
+      setInput((prev: string) => {
+        const pos = textareaRef.current?.selectionStart ?? prev.length;
+        const before = prev.slice(0, pos);
+        const after = prev.slice(pos);
+        const needsSpace = before.length > 0 && !before.endsWith(' ') && !before.endsWith('\n');
+        return (needsSpace ? before + ' ' : before) + mention + ' ' + after;
+      });
+
+      setFileMentions((prev: string[]) => (prev.includes(path) ? prev : [...prev, path]));
+
+      requestAnimationFrame(() => {
+        textareaRef.current?.focus();
+      });
+    };
+
+    window.addEventListener('file-line-mention', handleFileLineMention);
+    return () => window.removeEventListener('file-line-mention', handleFileLineMention);
+  }, [setInput, setFileMentions]);
+
+  useEffect(() => {
     const loadProjectFiles = async () => {
       if (!selectedProject || !debouncedInput.includes('@')) return;
       try {
