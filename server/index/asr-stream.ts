@@ -53,6 +53,7 @@ class AsrSession {
   private clientWs: WebSocket;
   private ffmpeg: ChildProcess | null = null;
   private dashScopeWs: WebSocket | null = null;
+  private taskId: string = '';
   private sentenceIdx = 0;
   private finished = false;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -153,7 +154,7 @@ class AsrSession {
 
   private connectDashScope(apiKey: string): Promise<void> {
     const model = process.env.DASHSCOPE_ASR_MODEL || 'paraformer-realtime-v2';
-    const taskId = randomUUID().replace(/-/g, '');
+    this.taskId = randomUUID().replace(/-/g, '');
 
     return new Promise<void>((resolve, reject) => {
       const url = 'wss://dashscope.aliyuncs.com/api-ws/v1/inference';
@@ -170,7 +171,7 @@ class AsrSession {
         const runTask = {
           header: {
             action: 'run-task',
-            task_id: taskId,
+            task_id: this.taskId,
             streaming: 'duplex',
           },
           payload: {
@@ -197,7 +198,7 @@ class AsrSession {
 
         if (action === 'task-started') {
           clearTimeout(connectTimeout);
-          console.log(`[INFO] ASR stream: DashScope ready, model=${model}, taskId=${taskId}`);
+          console.log(`[INFO] ASR stream: DashScope ready, model=${model}, taskId=${this.taskId}`);
           this.sendToClient({ type: 'ready' });
           resolve();
         } else if (action === 'result-generated') {
@@ -259,12 +260,11 @@ class AsrSession {
   private sendFinishTask(): void {
     if (!this.dashScopeWs || this.dashScopeWs.readyState !== WebSocket.OPEN) return;
 
-    const taskId = randomUUID().replace(/-/g, '');
     this.dashScopeWs.send(
       JSON.stringify({
         header: {
           action: 'finish-task',
-          task_id: taskId,
+          task_id: this.taskId,
           streaming: 'duplex',
         },
         payload: { input: {} },
