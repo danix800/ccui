@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useMemo, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 
-import { markdownComponents } from '@/utils/markdownComponents.jsx';
+import MessageTocPanel from '@/features/chat/components/MessageTocPanel';
+import { extractHeadings } from '@/utils/extractHeadings';
+import { markdownComponents, resetHeadingCounter } from '@/utils/markdownComponents';
 import { formatUsageLimitText } from '@/utils/messageUtils';
 
 import type { Components } from 'react-markdown';
@@ -14,6 +16,9 @@ interface Message {
   type: string;
   reasoning?: string;
 }
+
+const MIN_CONTENT_LENGTH = 2000;
+const MIN_HEADING_COUNT = 3;
 
 /**
  * Hook to render message content based on message type and properties
@@ -25,9 +30,21 @@ export function useMessageContentRenderer(
   message: Message,
   showThinking: boolean
 ): () => JSX.Element {
-  const renderRegularMessage = (): JSX.Element => {
-    const content = formatUsageLimitText(String(message.content || ''));
+  const contentRef = useRef<HTMLDivElement | null>(null);
 
+  const content = useMemo(
+    () => formatUsageLimitText(String(message.content || '')),
+    [message.content]
+  );
+
+  const headings = useMemo(() => {
+    if (message.type !== 'assistant' || content.length < MIN_CONTENT_LENGTH) return [];
+    return extractHeadings(content);
+  }, [content, message.type]);
+
+  const showToc = headings.length >= MIN_HEADING_COUNT;
+
+  const renderRegularMessage = (): JSX.Element => {
     // Detect if content is pure JSON (starts with { or [)
     const trimmedContent = content.trim();
     if (
@@ -66,19 +83,27 @@ export function useMessageContentRenderer(
     }
 
     // Normal rendering for non-JSON content
-    return message.type === 'assistant' ? (
-      <div className="prose prose-sm max-w-none dark:prose-invert prose-gray">
-        <ReactMarkdown
-          remarkPlugins={[remarkGfm, remarkMath]}
-          rehypePlugins={[rehypeKatex]}
-          components={markdownComponents as Components}
-        >
-          {content}
-        </ReactMarkdown>
-      </div>
-    ) : (
-      <div className="whitespace-pre-wrap">{content}</div>
-    );
+    if (message.type === 'assistant') {
+      // Reset heading id counter before each render
+      resetHeadingCounter();
+
+      return (
+        <div className="relative" ref={contentRef}>
+          <div className="prose prose-sm max-w-none dark:prose-invert prose-gray">
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm, remarkMath]}
+              rehypePlugins={[rehypeKatex]}
+              components={markdownComponents as Components}
+            >
+              {content}
+            </ReactMarkdown>
+          </div>
+          {showToc && <MessageTocPanel headings={headings} contentRef={contentRef} />}
+        </div>
+      );
+    }
+
+    return <div className="whitespace-pre-wrap">{content}</div>;
   };
 
   const renderContentWithThinking = (): JSX.Element => {

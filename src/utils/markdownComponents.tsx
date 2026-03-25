@@ -1,6 +1,7 @@
 import React from 'react';
 
 import CodeBlock from '@/features/chat/components/CodeBlock';
+import { extractTextFromChildren, slugify } from '@/utils/extractHeadings';
 
 /**
  * Markdown component props types
@@ -8,6 +9,35 @@ import CodeBlock from '@/features/chat/components/CodeBlock';
 interface MarkdownComponentProps {
   children?: React.ReactNode;
   href?: string;
+}
+
+/**
+ * Shared counter for generating unique heading ids within a single render pass.
+ * Reset before each ReactMarkdown render via resetHeadingCounter().
+ */
+const headingIdCounts = new Map<string, number>();
+
+export function resetHeadingCounter(): void {
+  headingIdCounts.clear();
+}
+
+function createHeadingRenderer(level: number) {
+  const Tag = `h${level}` as keyof JSX.IntrinsicElements;
+  return function HeadingComponent({ children }: MarkdownComponentProps) {
+    const text = extractTextFromChildren(children);
+    let id = slugify(text);
+
+    const count = headingIdCounts.get(id) ?? 0;
+    if (count > 0) {
+      id = `${id}-${count}`;
+    }
+    headingIdCounts.set(
+      id.replace(/-\d+$/, ''),
+      (headingIdCounts.get(id.replace(/-\d+$/, '')) ?? 0) + 1
+    );
+
+    return React.createElement(Tag, { id }, children);
+  };
 }
 
 /**
@@ -31,6 +61,13 @@ export const markdownComponents = {
     </a>
   ),
   p: ({ children }: MarkdownComponentProps) => <div className="mb-2 last:mb-0">{children}</div>,
+  // Heading renderers with anchor ids
+  h1: createHeadingRenderer(1),
+  h2: createHeadingRenderer(2),
+  h3: createHeadingRenderer(3),
+  h4: createHeadingRenderer(4),
+  h5: createHeadingRenderer(5),
+  h6: createHeadingRenderer(6),
   // GFM tables
   table: ({ children }: MarkdownComponentProps) => (
     <div className="overflow-x-auto my-2">
