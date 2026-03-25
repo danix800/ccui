@@ -24,6 +24,7 @@ export { handleChatConnection } from '@server/index/ws-chat-handler';
 export { handleShellConnection } from '@server/index/ws-shell-handler';
 
 // Import handlers for the main createWebSocketServer function
+import { handleAsrStreamConnection } from '@server/index/asr-stream';
 import { handleChatConnection } from '@server/index/ws-chat-handler';
 import { createWebSocketServer as createWebSocketServerBase } from '@server/index/ws-connection-manager';
 import { handleShellConnection } from '@server/index/ws-shell-handler';
@@ -37,5 +38,10 @@ import type { WebSocketServer } from 'ws';
  * @returns The configured WebSocket server
  */
 export function createWebSocketServer(server: HttpServer): WebSocketServer {
-  return createWebSocketServerBase(server, handleChatConnection, handleShellConnection);
+  return createWebSocketServerBase(
+    server,
+    handleChatConnection,
+    handleShellConnection,
+    handleAsrStreamConnection
+  );
 }

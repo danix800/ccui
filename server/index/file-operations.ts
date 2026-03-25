@@ -541,6 +541,14 @@ Agent instructions:`;
     })
   );
 
+  app.get(
+    '/api/asr-config',
+    authenticateToken,
+    asyncRoute(async (_req: Request, res: Response) => {
+      res.json({ engine: process.env.ASR_ENGINE || 'whisper' });
+    })
+  );
+
   // Image upload endpoint
   app.post(
     '/api/projects/:projectName/upload-images',

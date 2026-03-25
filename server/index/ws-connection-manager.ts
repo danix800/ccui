@@ -409,7 +409,8 @@ export class WebSocketWriter {
 export function createWebSocketServer(
   server: HttpServer,
   handleChatConnection: (ws: WebSocket) => void,
-  handleShellConnection: (ws: WebSocket) => void
+  handleShellConnection: (ws: WebSocket) => void,
+  handleAsrConnection: (ws: WebSocket) => void
 ): WebSocketServer {
   const wss = new WebSocketServer({
     server,
@@ -470,6 +471,8 @@ export function createWebSocketServer(
       handleShellConnection(ws);
     } else if (pathname === '/ws') {
       handleChatConnection(ws);
+    } else if (pathname === '/asr') {
+      handleAsrConnection(ws);
     } else {
       console.log('[WARN] Unknown WebSocket path:', pathname);
       ws.close();
