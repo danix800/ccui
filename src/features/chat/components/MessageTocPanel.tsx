@@ -3,6 +3,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { HeadingItem } from '@/utils/extractHeadings';
 
 const TOC_MODE_KEY = 'message-toc-mode';
+const TOC_WIDTH_PX = 204; // w-48 (192px) + ml-3 (12px)
+const REFLOW_ATTR = 'data-toc-reflow';
 type TocMode = 'hover' | 'pinned';
 
 function getSavedMode(): TocMode {
@@ -25,6 +27,52 @@ interface ResolvedHeading {
   id: string;
 }
 
+/**
+ * Clear all JS-applied reflow margins from a container's children.
+ */
+function clearReflowMargins(container: Element) {
+  const reflowed = container.querySelectorAll<HTMLElement>(`[${REFLOW_ATTR}]`);
+  for (const el of reflowed) {
+    el.style.marginRight = '';
+    el.removeAttribute(REFLOW_ATTR);
+  }
+}
+
+/**
+ * Apply margin-right to direct children of the prose container that
+ * vertically overlap with the TOC panel but are NOT already reflowed
+ * by the CSS float (i.e., elements below the float's natural height).
+ */
+function applyReflowMargins(prose: Element, tocEl: HTMLElement) {
+  const tocRect = tocEl.getBoundingClientRect();
+  const children = prose.children;
+
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i] as HTMLElement;
+    // Skip the TOC wrapper itself
+    if (child.contains(tocEl) || child === tocEl) continue;
+    if (!child.getBoundingClientRect) continue;
+
+    const childRect = child.getBoundingClientRect();
+    // Check vertical overlap with TOC panel
+    const overlaps = childRect.top < tocRect.bottom && childRect.bottom > tocRect.top;
+    // Check if right edge would be behind the TOC (not already reflowed by float)
+    const needsReflow = overlaps && childRect.right > tocRect.left;
+
+    if (needsReflow) {
+      if (!child.hasAttribute(REFLOW_ATTR)) {
+        child.style.marginRight = `${TOC_WIDTH_PX}px`;
+        child.setAttribute(REFLOW_ATTR, '');
+      }
+    } else {
+      if (child.hasAttribute(REFLOW_ATTR)) {
+        child.style.marginRight = '';
+        child.removeAttribute(REFLOW_ATTR);
+      }
+    }
+  }
+}
+
 const MessageTocPanel: React.FC<MessageTocPanelProps> = ({ headings, contentRef }) => {
   const [mode, setMode] = useState<TocMode>(getSavedMode);
   const [hoverExpanded, setHoverExpanded] = useState(false);
@@ -32,6 +80,8 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({ headings, contentRef 
   const [resolvedHeadings, setResolvedHeadings] = useState<ResolvedHeading[]>([]);
   const observerRef = useRef<IntersectionObserver | null>(null);
   const collapseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tocRef = useRef<HTMLDivElement | null>(null);
+  const rafRef = useRef<number | null>(null);
 
   const expanded = mode === 'pinned' || hoverExpanded;
 
@@ -54,6 +104,48 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({ headings, contentRef 
 
     return () => clearTimeout(timer);
   }, [headings, contentRef]);
+
+  // JS-driven dynamic reflow: on scroll, add margin-right to prose children
+  // that overlap with the sticky TOC panel but aren't reflowed by the CSS float.
+  useEffect(() => {
+    const container = contentRef.current;
+    const tocEl = tocRef.current;
+
+    if (!container || !tocEl || !expanded) {
+      // Clear any leftover reflow margins when collapsed
+      if (container) {
+        const prose = container.querySelector('.prose');
+        if (prose) clearReflowMargins(prose);
+      }
+      return;
+    }
+
+    const prose = container.querySelector('.prose') ?? container;
+    const scrollParent =
+      container.closest('.overflow-y-auto') ?? container.closest('[data-chat-scroll]');
+
+    const updateReflow = () => {
+      applyReflowMargins(prose, tocEl);
+    };
+
+    // Initial application
+    requestAnimationFrame(updateReflow);
+
+    const onScroll = () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      rafRef.current = requestAnimationFrame(updateReflow);
+    };
+
+    scrollParent?.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+
+    return () => {
+      scrollParent?.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      clearReflowMargins(prose);
+    };
+  }, [expanded, contentRef]);
 
   // Scroll spy using IntersectionObserver
   useEffect(() => {
@@ -138,8 +230,7 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({ headings, contentRef 
   const hoverHandlers =
     mode === 'hover' ? { onMouseEnter: handleMouseEnter, onMouseLeave: handleMouseLeave } : {};
 
-  // When collapsed: zero width, no float — content has full width
-  // When expanded: float right + sticky so content reflows around it
+  // Collapsed: small float-right pill, minimal layout impact
   if (!expanded) {
     return (
       <div
@@ -168,8 +259,10 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({ headings, contentRef 
     );
   }
 
+  // Expanded: float-right + sticky for initial reflow, JS handles the rest
   return (
     <div
+      ref={tocRef}
       className="hidden xl:block float-right clear-right sticky top-4 z-10 ml-3 mb-2 w-48"
       {...hoverHandlers}
     >
