@@ -58,9 +58,6 @@ const ACTION_HANDLERS: Record<ShortcutAction, (callbacks: GlobalShortcutCallback
   },
 };
 
-// Actions that should work even when focus is in an input/textarea
-const INPUT_ALLOWED_ACTIONS = new Set<ShortcutAction>(['show-shortcut-help']);
-
 export function useGlobalShortcuts(
   shortcuts: ShortcutEntry[],
   callbacks: GlobalShortcutCallbacks
@@ -84,17 +81,6 @@ export function useGlobalShortcuts(
       // Check for matches against all shortcuts
       for (const shortcut of shortcuts) {
         if (matchesKeyEvent(shortcut.config, e)) {
-          // Don't trigger most shortcuts when typing in input fields
-          const target = e.target as HTMLElement;
-          if (
-            !INPUT_ALLOWED_ACTIONS.has(shortcut.action) &&
-            (target.tagName === 'INPUT' ||
-              target.tagName === 'TEXTAREA' ||
-              target.isContentEditable)
-          ) {
-            return;
-          }
-
           e.preventDefault();
           const actionHandler = ACTION_HANDLERS[shortcut.action];
           actionHandler(cb);
