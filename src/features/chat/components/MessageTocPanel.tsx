@@ -39,36 +39,20 @@ function clearReflowMargins(container: Element) {
 }
 
 /**
- * Apply margin-right to direct children of the prose container that
- * vertically overlap with the TOC panel but are NOT already reflowed
- * by the CSS float (i.e., elements below the float's natural height).
+ * Apply margin-right to ALL direct children of the prose container
+ * (except the TOC element itself). Since the TOC is sticky and always
+ * visible when expanded, every sibling needs the margin. The CSS float
+ * already handles elements within the float's height — adding margin-right
+ * there is redundant but harmless. No scroll listener needed.
  */
 function applyReflowMargins(prose: Element, tocEl: HTMLElement) {
-  const tocRect = tocEl.getBoundingClientRect();
   const children = prose.children;
-
   for (let i = 0; i < children.length; i++) {
     const child = children[i] as HTMLElement;
-    // Skip the TOC wrapper itself
     if (child.contains(tocEl) || child === tocEl) continue;
-    if (!child.getBoundingClientRect) continue;
-
-    const childRect = child.getBoundingClientRect();
-    // Check vertical overlap with TOC panel
-    const overlaps = childRect.top < tocRect.bottom && childRect.bottom > tocRect.top;
-    // Check if right edge would be behind the TOC (not already reflowed by float)
-    const needsReflow = overlaps && childRect.right > tocRect.left;
-
-    if (needsReflow) {
-      if (!child.hasAttribute(REFLOW_ATTR)) {
-        child.style.marginRight = `${TOC_WIDTH_PX}px`;
-        child.setAttribute(REFLOW_ATTR, '');
-      }
-    } else {
-      if (child.hasAttribute(REFLOW_ATTR)) {
-        child.style.marginRight = '';
-        child.removeAttribute(REFLOW_ATTR);
-      }
+    if (!child.hasAttribute(REFLOW_ATTR)) {
+      child.style.marginRight = `${TOC_WIDTH_PX}px`;
+      child.setAttribute(REFLOW_ATTR, '');
     }
   }
 }
@@ -81,7 +65,6 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({ headings, contentRef 
   const observerRef = useRef<IntersectionObserver | null>(null);
   const collapseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tocRef = useRef<HTMLDivElement | null>(null);
-  const rafRef = useRef<number | null>(null);
 
   const expanded = mode === 'pinned' || hoverExpanded;
 
@@ -105,14 +88,13 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({ headings, contentRef 
     return () => clearTimeout(timer);
   }, [headings, contentRef]);
 
-  // JS-driven dynamic reflow: on scroll, add margin-right to prose children
-  // that overlap with the sticky TOC panel but aren't reflowed by the CSS float.
+  // When TOC expands, apply margin-right to all prose children so they
+  // don't render behind the sticky panel. One-shot — no scroll listener.
   useEffect(() => {
     const container = contentRef.current;
     const tocEl = tocRef.current;
 
     if (!container || !tocEl || !expanded) {
-      // Clear any leftover reflow margins when collapsed
       if (container) {
         const prose = container.querySelector('.prose');
         if (prose) clearReflowMargins(prose);
@@ -121,28 +103,9 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({ headings, contentRef 
     }
 
     const prose = container.querySelector('.prose') ?? container;
-    const scrollParent =
-      container.closest('.overflow-y-auto') ?? container.closest('[data-chat-scroll]');
-
-    const updateReflow = () => {
-      applyReflowMargins(prose, tocEl);
-    };
-
-    // Initial application
-    requestAnimationFrame(updateReflow);
-
-    const onScroll = () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      rafRef.current = requestAnimationFrame(updateReflow);
-    };
-
-    scrollParent?.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
+    applyReflowMargins(prose, tocEl);
 
     return () => {
-      scrollParent?.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
       clearReflowMargins(prose);
     };
   }, [expanded, contentRef]);
