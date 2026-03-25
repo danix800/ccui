@@ -89,7 +89,7 @@ export function useMessageContentRenderer(
 
       return (
         <div ref={contentRef}>
-          <div className="prose prose-sm max-w-none dark:prose-invert prose-gray min-w-0 relative">
+          <div className="prose prose-sm max-w-none dark:prose-invert prose-gray min-w-0">
             {showToc && <MessageTocPanel headings={headings} contentRef={contentRef} />}
             <ReactMarkdown
               remarkPlugins={[remarkGfm, remarkMath]}
