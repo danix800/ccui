@@ -18,7 +18,7 @@ interface Message {
 }
 
 const MIN_CONTENT_LENGTH = 2000;
-const MIN_HEADING_COUNT = 3;
+const MIN_HEADING_COUNT = 2;
 
 /**
  * Hook to render message content based on message type and properties
