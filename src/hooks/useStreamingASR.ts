@@ -183,7 +183,20 @@ export function useStreamingASR(options: UseStreamingASROptions = {}): UseStream
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'stop' }));
     }
-  }, [setStreamingState]);
+
+    // Safety timeout: if server never sends 'done', force cleanup
+    setTimeout(() => {
+      if (stateRef.current === 'stopping') {
+        const finalText = confirmedRef.current;
+        if (finalText) {
+          setTranscript(finalText);
+          onResultRef.current?.(finalText);
+        }
+        cleanup();
+        setStreamingState('idle');
+      }
+    }, 5000);
+  }, [cleanup, setStreamingState]);
 
   // Cleanup on unmount
   useEffect(() => {

@@ -32,6 +32,10 @@ export default defineConfig(({ command: _command, mode }) => {
           target: `ws://localhost:${serverPort}`,
           ws: true,
         },
+        '/asr': {
+          target: `ws://localhost:${serverPort}`,
+          ws: true,
+        },
       },
     },
     build: {
