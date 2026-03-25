@@ -1,6 +1,8 @@
 import { Mic, Loader2, Brain } from 'lucide-react';
 import React, { useState, useEffect, useRef } from 'react';
 
+import { useStreamingASR } from '@/hooks/useStreamingASR';
+import { authenticatedFetch } from '@/utils/api';
 import { transcribeWithWhisper } from '@/utils/whisper';
 
 type RecordingState = 'idle' | 'recording' | 'transcribing' | 'processing';
@@ -14,11 +16,32 @@ export const MicButton: React.FC<MicButtonProps> = ({ onTranscript, className = 
   const [state, setState] = useState<RecordingState>('idle'); // idle, recording, transcribing, processing
   const [error, setError] = useState<string | null>(null);
   const [isSupported, setIsSupported] = useState<boolean>(true);
+  const [asrEngine, setAsrEngine] = useState<'whisper' | 'dashscope'>('whisper');
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
   const lastTapRef = useRef<number>(0);
+
+  // Detect ASR engine on mount
+  useEffect(() => {
+    authenticatedFetch('/api/asr-config')
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.engine === 'dashscope') setAsrEngine('dashscope');
+      })
+      .catch(() => {}); // default to whisper
+  }, []);
+
+  // Streaming ASR hook (always called, React rules of hooks)
+  const streaming = useStreamingASR({
+    onResult: (text) => {
+      if (text && onTranscript) {
+        onTranscript(text);
+      }
+      setState('idle');
+    },
+  });
 
   // Check microphone support on mount
   useEffect(() => {
@@ -175,6 +198,18 @@ export const MicButton: React.FC<MicButtonProps> = ({ onTranscript, className = 
     lastTapRef.current = now;
 
     console.log('Button clicked, current state:', state);
+
+    // Use streaming ASR for dashscope engine
+    if (asrEngine === 'dashscope') {
+      if (streaming.isListening) {
+        streaming.stopListening();
+        setState('transcribing');
+      } else if (state === 'idle') {
+        streaming.startListening();
+        setState('recording');
+      }
+      return;
+    }
 
     if (state === 'idle') {
       startRecording();

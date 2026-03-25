@@ -1,8 +1,10 @@
 import { Loader2, Mic, MicOff } from 'lucide-react';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
+import { useStreamingASR } from '@/hooks/useStreamingASR';
+import { authenticatedFetch } from '@/utils/api';
 
 interface InputControlsProps {
   hasInput?: boolean | string;
@@ -29,10 +31,22 @@ const InputControls: React.FC<InputControlsProps> = ({
 }) => {
   const { t } = useTranslation('chat');
 
-  const { isListening, isTranscribing, isSupported, startListening, stopListening, error } =
-    useSpeechRecognition({
-      onResult: onTranscript,
-    });
+  const [asrEngine, setAsrEngine] = useState<'whisper' | 'dashscope'>('whisper');
+
+  useEffect(() => {
+    authenticatedFetch('/api/asr-config')
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.engine === 'dashscope') setAsrEngine('dashscope');
+      })
+      .catch(() => {}); // default to whisper
+  }, []);
+
+  const whisper = useSpeechRecognition({ onResult: onTranscript });
+  const streaming = useStreamingASR({ onResult: onTranscript });
+  const asr = asrEngine === 'dashscope' ? streaming : whisper;
+
+  const { isListening, isTranscribing, isSupported, startListening, stopListening, error } = asr;
 
   const toggleListening = () => {
     if (isListening) {
