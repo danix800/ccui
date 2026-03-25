@@ -420,29 +420,11 @@ export function useTerminal({
   const setupHandlers = useCallback(() => {
     if (!terminal.current) return;
 
-    // Prevent xterm's native paste handling to avoid double-paste on Cmd+V.
-    // When the user presses Cmd+V:
-    //   Path 1: keydown → attachCustomKeyEventHandler → clipboard.readText() → sendInput()
-    //   Path 2: browser paste event → xterm built-in paste listeners → onData() → sendInput()
-    // xterm 6.x registers paste handlers on BOTH the textarea AND the element (bubble phase).
-    // Using stopImmediatePropagation() in capture phase prevents the event from reaching
-    // any of xterm's listeners. preventDefault() alone is NOT sufficient because xterm's
-    // handlers manually read clipboardData rather than relying on default browser behavior.
-    const terminalElement = terminal.current.element;
-    if (terminalElement) {
-      terminalElement.addEventListener(
-        'paste',
-        (event) => {
-          event.stopImmediatePropagation();
-          event.preventDefault();
-        },
-        true // capture phase fires before xterm's bubble-phase listeners
-      );
-    }
-
     // Attach custom key event handlers for clipboard operations.
     // Note: attachCustomKeyEventHandler fires for BOTH keydown and keyup events,
-    // so we filter to keydown only to avoid Path 1 firing twice.
+    // so we filter to keydown only.
+    // Paste (Cmd+V / Ctrl+V) is handled natively by xterm via its textarea paste
+    // event → onData. Do NOT intercept it here to avoid double-paste.
     terminal.current.attachCustomKeyEventHandler((event: KeyboardEvent) => {
       if (event.type !== 'keydown') return true;
 
@@ -453,17 +435,6 @@ export function useTerminal({
         terminal.current?.hasSelection()
       ) {
         document.execCommand('copy');
-        return false;
-      }
-
-      // Handle paste (Ctrl/Cmd + V)
-      if ((event.ctrlKey || event.metaKey) && event.key === 'v') {
-        navigator.clipboard
-          .readText()
-          .then((text) => {
-            sendInput(text);
-          })
-          .catch(() => {});
         return false;
       }
 
