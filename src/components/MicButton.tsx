@@ -29,13 +29,6 @@ export const MicButton: React.FC<MicButtonProps> = ({ onTranscript, className = 
         return;
       }
 
-      // Additional check for secure context
-      if (location.protocol !== 'https:' && location.hostname !== 'localhost') {
-        setIsSupported(false);
-        setError('Microphone requires HTTPS. Please use a secure connection.');
-        return;
-      }
-
       setIsSupported(true);
       setError(null);
     };

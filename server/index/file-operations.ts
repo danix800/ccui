@@ -4,6 +4,7 @@
  * Audio transcription, image upload, and token usage endpoints.
  */
 
+import { execFile } from 'child_process';
 import { randomUUID } from 'crypto';
 import { promises as fsPromises } from 'fs';
 import os from 'os';
@@ -129,12 +130,41 @@ function asyncRoute<TReq extends Request>(handler: AsyncRouteHandler<TReq>) {
   };
 }
 
-function getDashScopeFormat(mimeType: string): string {
-  if (mimeType.includes('opus') || mimeType.includes('webm')) return 'opus';
-  if (mimeType.includes('mp4') || mimeType.includes('m4a')) return 'aac';
-  if (mimeType.includes('mp3') || mimeType.includes('mpeg')) return 'mp3';
-  if (mimeType.includes('wav')) return 'wav';
-  return 'pcm';
+/**
+ * Convert audio buffer to PCM 16kHz mono 16-bit signed little-endian using ffmpeg.
+ * Returns the raw PCM buffer.
+ */
+async function convertToPcm16k(inputBuffer: Buffer, mimeType: string): Promise<Buffer> {
+  const ext = mimeType.includes('webm')
+    ? '.webm'
+    : mimeType.includes('mp4')
+      ? '.mp4'
+      : mimeType.includes('mp3')
+        ? '.mp3'
+        : '.wav';
+  const tmpInput = path.join(os.tmpdir(), `asr-input-${Date.now()}${ext}`);
+  const tmpOutput = path.join(os.tmpdir(), `asr-output-${Date.now()}.pcm`);
+
+  try {
+    await fsPromises.writeFile(tmpInput, inputBuffer);
+
+    await new Promise<void>((resolve, reject) => {
+      execFile(
+        'ffmpeg',
+        ['-i', tmpInput, '-f', 's16le', '-ar', '16000', '-ac', '1', '-y', tmpOutput],
+        { timeout: 15000 },
+        (error) => {
+          if (error) reject(new Error(`ffmpeg conversion failed: ${error.message}`));
+          else resolve();
+        }
+      );
+    });
+
+    return await fsPromises.readFile(tmpOutput);
+  } finally {
+    await fsPromises.unlink(tmpInput).catch(() => {});
+    await fsPromises.unlink(tmpOutput).catch(() => {});
+  }
 }
 
 async function transcribeWithDashScope(fileBuffer: Buffer, fileMimetype: string): Promise<string> {
@@ -146,8 +176,14 @@ async function transcribeWithDashScope(fileBuffer: Buffer, fileMimetype: string)
   }
 
   const model = process.env.DASHSCOPE_ASR_MODEL || 'paraformer-realtime-v2';
-  const format = getDashScopeFormat(fileMimetype);
   const taskId = randomUUID().replace(/-/g, '');
+
+  // Convert to PCM 16kHz mono — DashScope requires raw PCM frames
+  const pcmBuffer = await convertToPcm16k(fileBuffer, fileMimetype);
+  const format = 'pcm';
+  const durationSec = (pcmBuffer.length / 32000).toFixed(1);
+
+  console.log(`[INFO] DashScope ASR: model=${model}, ${durationSec}s audio, taskId=${taskId}`);
 
   const { default: WebSocket } = await import('ws');
 
@@ -177,7 +213,11 @@ async function transcribeWithDashScope(fileBuffer: Buffer, fileMimetype: string)
           streaming: 'duplex',
         },
         payload: {
+          task_group: 'audio',
+          task: 'asr',
+          function: 'recognition',
           model,
+          input: {},
           parameters: {
             format,
             sample_rate: 16000,
@@ -188,28 +228,42 @@ async function transcribeWithDashScope(fileBuffer: Buffer, fileMimetype: string)
     });
 
     ws.on('message', (data: Buffer | string) => {
-      const msg = safeJsonParse(typeof data === 'string' ? data : data.toString());
+      const raw = typeof data === 'string' ? data : data.toString();
+      const msg = safeJsonParse(raw);
       if (!isRecord(msg) || !isRecord(msg.header)) return;
 
-      const action = msg.header.action;
+      const action = msg.header.action || msg.header.event;
 
       if (action === 'task-started') {
-        // Send audio in chunks
         const chunkSize = 3200; // 100ms @ 16kHz 16-bit mono
-        for (let i = 0; i < fileBuffer.length; i += chunkSize) {
-          const chunk = fileBuffer.subarray(i, i + chunkSize);
-          ws.send(chunk);
-        }
 
-        // Send finish-task
-        const finishTask = {
-          header: {
-            action: 'finish-task',
-            task_id: taskId,
-            streaming: 'duplex',
-          },
+        const sendChunks = async () => {
+          for (let i = 0; i < pcmBuffer.length; i += chunkSize) {
+            const chunk = pcmBuffer.subarray(i, i + chunkSize);
+            ws.send(chunk);
+            if (i + chunkSize < pcmBuffer.length) {
+              await new Promise((r) => setTimeout(r, 20));
+            }
+          }
+
+          // Brief pause before finish-task to let server process last chunks
+          await new Promise((r) => setTimeout(r, 200));
+
+          // Send finish-task
+          const finishTask = {
+            header: {
+              action: 'finish-task',
+              task_id: taskId,
+              streaming: 'duplex',
+            },
+            payload: {
+              input: {},
+            },
+          };
+          ws.send(JSON.stringify(finishTask));
         };
-        ws.send(JSON.stringify(finishTask));
+
+        void sendChunks();
       } else if (action === 'result-generated') {
         const payload = isRecord(msg.payload) ? msg.payload : null;
         const output = payload && isRecord(payload.output) ? payload.output : null;
@@ -221,16 +275,19 @@ async function transcribeWithDashScope(fileBuffer: Buffer, fileMimetype: string)
         finished = true;
         clearTimeout(timeout);
         ws.close();
-        resolve(sentences.join(''));
+        const result = sentences.join('');
+        console.log(`[OK] DashScope ASR: "${result}"`);
+        resolve(result);
       } else if (action === 'task-failed') {
         finished = true;
         clearTimeout(timeout);
         ws.close();
-        const payload = isRecord(msg.payload) ? msg.payload : null;
+        const header = msg.header;
         const errMsg =
-          payload && typeof payload.message === 'string'
-            ? payload.message
+          typeof header.error_message === 'string'
+            ? header.error_message
             : 'DashScope ASR task failed';
+        console.log(`[ERROR] DashScope ASR: ${errMsg}`);
         reject(new Error(errMsg));
       }
     });

@@ -42,10 +42,6 @@ export function useSpeechRecognition(
   useEffect(() => {
     if (!navigator.mediaDevices?.getUserMedia) {
       setIsSupported(false);
-      return;
-    }
-    if (location.protocol !== 'https:' && location.hostname !== 'localhost') {
-      setIsSupported(false);
     }
   }, []);
 
