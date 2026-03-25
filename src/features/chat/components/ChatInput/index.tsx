@@ -602,6 +602,7 @@ function ChatInput({
             onImageUpload={open}
             onClear={handleClearInput}
             onTranscript={handleTranscript}
+            onStreamingUpdate={setInput}
             onSubmit={handleSubmit}
             isLoading={isLoading}
             hasInput={input.trim() || attachedImages.length > 0}

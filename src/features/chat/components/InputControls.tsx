@@ -13,6 +13,8 @@ interface InputControlsProps {
   onClear?: () => void;
   onSubmit?: (e: React.FormEvent | React.MouseEvent | React.TouchEvent) => void;
   onTranscript?: (text: string) => void;
+  /** Replace input with streaming text (unlike onTranscript which appends) */
+  onStreamingUpdate?: (text: string) => void;
   sendByCtrlEnter?: boolean;
 }
 
@@ -24,6 +26,7 @@ const InputControls: React.FC<InputControlsProps> = ({
   onImageUpload,
   onClear,
   onTranscript,
+  onStreamingUpdate,
   onSubmit,
   isLoading,
   hasInput,
@@ -46,7 +49,7 @@ const InputControls: React.FC<InputControlsProps> = ({
   const streaming = useStreamingASR({
     onResult: onTranscript,
     onPartial: (confirmed, pending) => {
-      onTranscript?.(confirmed + pending);
+      onStreamingUpdate?.(confirmed + pending);
     },
   });
   const asr = asrEngine === 'dashscope' ? streaming : whisper;
