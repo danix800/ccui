@@ -602,7 +602,19 @@ function ChatInput({
             onImageUpload={open}
             onClear={handleClearInput}
             onTranscript={handleTranscript}
-            onStreamingUpdate={setInput}
+            onStreamingUpdate={(text: string) => {
+              setInput(text);
+              setTimeout(() => {
+                if (textareaRef.current) {
+                  textareaRef.current.style.height = 'auto';
+                  textareaRef.current.style.height = textareaRef.current.scrollHeight + 'px';
+                  const lineHeight = parseInt(
+                    window.getComputedStyle(textareaRef.current).lineHeight
+                  );
+                  setIsTextareaExpanded(textareaRef.current.scrollHeight > lineHeight * 2);
+                }
+              }, 0);
+            }}
             onSubmit={handleSubmit}
             isLoading={isLoading}
             hasInput={input.trim() || attachedImages.length > 0}

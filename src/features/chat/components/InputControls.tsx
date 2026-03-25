@@ -146,8 +146,8 @@ const InputControls: React.FC<InputControlsProps> = ({
         </button>
       )}
 
-      {/* Clear input button - only visible when there's input */}
-      {hasInput && (
+      {/* Clear input button - only visible when there's input and not recording */}
+      {hasInput && !isBusy && (
         <button
           type="button"
           onMouseDown={(e) => {
