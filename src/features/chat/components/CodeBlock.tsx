@@ -3,7 +3,43 @@ import { useTranslation } from 'react-i18next';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 
-import MermaidPreview from '@/features/chat/components/MermaidPreview';
+import MermaidPreview, {
+  type MermaidPreviewHandle,
+} from '@/features/chat/components/MermaidPreview';
+
+function svgToBlob(svgEl: SVGSVGElement): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const clone = svgEl.cloneNode(true) as SVGSVGElement;
+    // Ensure explicit dimensions for the canvas
+    const bbox = svgEl.getBoundingClientRect();
+    clone.setAttribute('width', String(bbox.width));
+    clone.setAttribute('height', String(bbox.height));
+
+    const svgData = new XMLSerializer().serializeToString(clone);
+    const dataUrl = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svgData)))}`;
+    const img = new Image();
+
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const scale = 2; // retina
+      canvas.width = img.naturalWidth * scale;
+      canvas.height = img.naturalHeight * scale;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        reject(new Error('Canvas context unavailable'));
+        return;
+      }
+      ctx.scale(scale, scale);
+      ctx.drawImage(img, 0, 0);
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error('toBlob failed'));
+      }, 'image/png');
+    };
+    img.onerror = () => reject(new Error('SVG image load failed'));
+    img.src = dataUrl;
+  });
+}
 
 const DEFAULT_HEIGHT = 400;
 const MIN_HEIGHT = 100;
@@ -77,12 +113,20 @@ const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children })
     panning.current = false;
   }, []);
 
-  // Zoom via Ctrl/Cmd + wheel
-  const onWheel = React.useCallback((e: React.WheelEvent) => {
-    if (e.ctrlKey || e.metaKey) {
-      e.preventDefault();
-      setZoom((z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z - e.deltaY * 0.005)));
-    }
+  // Zoom via Ctrl/Cmd + wheel (use native listener to allow preventDefault on passive event)
+  const viewportRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const handler = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        setZoom((z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z - e.deltaY * 0.005)));
+      }
+    };
+    el.addEventListener('wheel', handler, { passive: false });
+    return () => el.removeEventListener('wheel', handler);
   }, []);
 
   const zoomIn = React.useCallback(() => setZoom((z) => Math.min(MAX_ZOOM, z + ZOOM_STEP)), []);
@@ -98,12 +142,12 @@ const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children })
   return (
     <div className="relative">
       <div
+        ref={viewportRef}
         className="overflow-hidden"
         style={{ height, cursor: panning.current ? 'grabbing' : 'grab' }}
         onPointerDown={onPanDown}
         onPointerMove={onPanMove}
         onPointerUp={onPanUp}
-        onWheel={onWheel}
       >
         <div
           style={{
@@ -183,8 +227,10 @@ const CodeBlock: React.FC<CodeBlockProps> = ({
 }: CodeBlockProps) => {
   const { t } = useTranslation('chat');
   const [copied, setCopied] = React.useState(false);
+  const [copiedImage, setCopiedImage] = React.useState<'svg' | 'png' | null>(null);
   const [showSource, setShowSource] = React.useState(false);
   const [mermaidError, setMermaidError] = React.useState(false);
+  const mermaidRef = React.useRef<MermaidPreviewHandle>(null);
   const raw = Array.isArray(children) ? children.join('') : String(children ?? '');
   const looksMultiline = /[\r\n]/.test(raw);
   const isInlineCodeNode = (value: unknown): value is { type: string } =>
@@ -260,6 +306,32 @@ const CodeBlock: React.FC<CodeBlockProps> = ({
     }
   };
 
+  const handleCopySvg = async (): Promise<void> => {
+    const svg = mermaidRef.current?.getSvgElement();
+    if (!svg) return;
+    try {
+      const svgData = new XMLSerializer().serializeToString(svg);
+      await navigator.clipboard.writeText(svgData);
+      setCopiedImage('svg');
+      setTimeout(() => setCopiedImage(null), 1500);
+    } catch {
+      // intentionally empty
+    }
+  };
+
+  const handleCopyPng = async (): Promise<void> => {
+    const svg = mermaidRef.current?.getSvgElement();
+    if (!svg) return;
+    try {
+      const blob = await svgToBlob(svg);
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      setCopiedImage('png');
+      setTimeout(() => setCopiedImage(null), 1500);
+    } catch {
+      // intentionally empty
+    }
+  };
+
   // Mermaid diagram rendering
   if (language === 'mermaid') {
     const showPreview = !showSource && !mermaidError;
@@ -279,9 +351,92 @@ const CodeBlock: React.FC<CodeBlockProps> = ({
               onClick={() => setShowSource((v) => !v)}
               className="text-xs px-2 py-1 rounded-md text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
             >
-              {showSource ? 'Preview' : 'Source'}
+              <span className="flex items-center gap-1">
+                <svg
+                  className="w-3.5 h-3.5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polyline points="16 3 21 3 21 8" />
+                  <line x1="4" y1="20" x2="21" y2="3" />
+                  <polyline points="21 16 21 21 16 21" />
+                  <line x1="15" y1="15" x2="21" y2="21" />
+                  <line x1="4" y1="4" x2="9" y2="9" />
+                </svg>
+                {showSource ? '预览' : '源码'}
+              </span>
             </button>
-            {/* Copy button */}
+            {/* Copy SVG */}
+            <button
+              type="button"
+              onClick={handleCopySvg}
+              className="text-xs px-2 py-1 rounded-md text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+              title={copiedImage === 'svg' ? t('codeBlock.copied') : 'Copy SVG'}
+            >
+              <span className="flex items-center gap-1">
+                {copiedImage === 'svg' ? (
+                  <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
+                    <path
+                      fillRule="evenodd"
+                      d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                ) : (
+                  <svg
+                    className="w-3.5 h-3.5"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
+                  </svg>
+                )}
+                {copiedImage === 'svg' ? t('codeBlock.copied') : 'SVG'}
+              </span>
+            </button>
+            {/* Copy PNG */}
+            <button
+              type="button"
+              onClick={handleCopyPng}
+              className="text-xs px-2 py-1 rounded-md text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+              title={copiedImage === 'png' ? t('codeBlock.copied') : 'Copy PNG'}
+            >
+              <span className="flex items-center gap-1">
+                {copiedImage === 'png' ? (
+                  <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
+                    <path
+                      fillRule="evenodd"
+                      d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                ) : (
+                  <svg
+                    className="w-3.5 h-3.5"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
+                  </svg>
+                )}
+                {copiedImage === 'png' ? t('codeBlock.copied') : 'PNG'}
+              </span>
+            </button>
+            {/* Copy source code */}
             <button
               type="button"
               onClick={handleCopy}
@@ -314,7 +469,7 @@ const CodeBlock: React.FC<CodeBlockProps> = ({
                     <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                     <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
                   </svg>
-                  {t('codeBlock.copyCode')}
+                  代码
                 </span>
               )}
             </button>
@@ -324,7 +479,7 @@ const CodeBlock: React.FC<CodeBlockProps> = ({
         {/* Preview or Source */}
         {showPreview ? (
           <ResizablePreview>
-            <MermaidPreview code={raw} onError={() => setMermaidError(true)} />
+            <MermaidPreview ref={mermaidRef} code={raw} onError={() => setMermaidError(true)} />
           </ResizablePreview>
         ) : (
           <SyntaxHighlighter
