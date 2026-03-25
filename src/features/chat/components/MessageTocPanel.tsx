@@ -2,6 +2,18 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { HeadingItem } from '@/utils/extractHeadings';
 
+const TOC_MODE_KEY = 'message-toc-mode';
+type TocMode = 'hover' | 'pinned';
+
+function getSavedMode(): TocMode {
+  try {
+    const v = localStorage.getItem(TOC_MODE_KEY);
+    return v === 'pinned' ? 'pinned' : 'hover';
+  } catch {
+    return 'hover';
+  }
+}
+
 interface MessageTocPanelProps {
   headings: HeadingItem[];
   contentRef: React.RefObject<HTMLDivElement | null>;
@@ -14,11 +26,14 @@ interface ResolvedHeading {
 }
 
 const MessageTocPanel: React.FC<MessageTocPanelProps> = ({ headings, contentRef }) => {
-  const [expanded, setExpanded] = useState(false);
+  const [mode, setMode] = useState<TocMode>(getSavedMode);
+  const [hoverExpanded, setHoverExpanded] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [resolvedHeadings, setResolvedHeadings] = useState<ResolvedHeading[]>([]);
   const observerRef = useRef<IntersectionObserver | null>(null);
   const collapseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const expanded = mode === 'pinned' || hoverExpanded;
 
   // Resolve actual heading IDs from the DOM after render
   useEffect(() => {
@@ -87,13 +102,25 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({ headings, contentRef 
       clearTimeout(collapseTimerRef.current);
       collapseTimerRef.current = null;
     }
-    setExpanded(true);
+    setHoverExpanded(true);
   }, []);
 
   const handleMouseLeave = useCallback(() => {
     collapseTimerRef.current = setTimeout(() => {
-      setExpanded(false);
+      setHoverExpanded(false);
     }, 300);
+  }, []);
+
+  const toggleMode = useCallback(() => {
+    setMode((prev) => {
+      const next: TocMode = prev === 'pinned' ? 'hover' : 'pinned';
+      try {
+        localStorage.setItem(TOC_MODE_KEY, next);
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
   }, []);
 
   const handleClick = useCallback((id: string) => {
@@ -108,11 +135,14 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({ headings, contentRef 
   const displayHeadings = resolvedHeadings.length > 0 ? resolvedHeadings : headings;
   const minLevel = Math.min(...displayHeadings.map((h) => h.level));
 
+  // In hover mode, attach mouse handlers; in pinned mode, always show
+  const hoverHandlers =
+    mode === 'hover' ? { onMouseEnter: handleMouseEnter, onMouseLeave: handleMouseLeave } : {};
+
   return (
     <div
       className="message-toc-panel float-right sticky top-4 ml-3 mb-2 z-10 hidden xl:block"
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
+      {...hoverHandlers}
     >
       {!expanded ? (
         /* Collapsed: small pill indicator */
@@ -138,9 +168,37 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({ headings, contentRef 
       ) : (
         /* Expanded: full TOC panel */
         <div className="w-48 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm border border-gray-200/60 dark:border-gray-700/60 rounded-lg shadow-md text-xs animate-in fade-in duration-150">
-          {/* Header */}
-          <div className="px-3 py-2 text-gray-500 dark:text-gray-400 font-medium border-b border-gray-100 dark:border-gray-700/50">
-            目录
+          {/* Header with pin toggle */}
+          <div className="flex items-center justify-between px-3 py-2 border-b border-gray-100 dark:border-gray-700/50">
+            <span className="text-gray-500 dark:text-gray-400 font-medium">目录</span>
+            <button
+              onClick={toggleMode}
+              className={`p-0.5 rounded transition-colors ${
+                mode === 'pinned'
+                  ? 'text-blue-500 dark:text-blue-400'
+                  : 'text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300'
+              }`}
+              title={mode === 'pinned' ? '取消固定' : '固定展开'}
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24">
+                {mode === 'pinned' ? (
+                  /* Filled pin icon */
+                  <path
+                    fill="currentColor"
+                    d="M16 12V4h1V2H7v2h1v8l-2 2v2h5v6l1 1 1-1v-6h5v-2l-2-2z"
+                  />
+                ) : (
+                  /* Outline pin icon */
+                  <path
+                    stroke="currentColor"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M16 12V4h1V2H7v2h1v8l-2 2v2h5v6l1 1 1-1v-6h5v-2l-2-2z"
+                  />
+                )}
+              </svg>
+            </button>
           </div>
 
           {/* Heading list */}
