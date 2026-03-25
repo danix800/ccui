@@ -420,7 +420,7 @@ export function mountFileOperationRoutes(app: Express): void {
           }
 
           try {
-            const engine = process.env.ASR_ENGINE || 'whisper';
+            const engine = process.env.ASR_ENGINE || 'dashscope';
 
             let transcribedText: string;
             if (engine === 'dashscope') {
@@ -545,7 +545,7 @@ Agent instructions:`;
     '/api/asr-config',
     authenticateToken,
     asyncRoute(async (_req: Request, res: Response) => {
-      res.json({ engine: process.env.ASR_ENGINE || 'whisper' });
+      res.json({ engine: process.env.ASR_ENGINE || 'dashscope' });
     })
   );
 

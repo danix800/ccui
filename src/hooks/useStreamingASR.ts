@@ -33,6 +33,7 @@ export function useStreamingASR(options: UseStreamingASROptions = {}): UseStream
   const [error, setError] = useState<SpeechError>('none');
   const [isSupported, setIsSupported] = useState(true);
 
+  const stateRef = useRef<StreamingState>('idle');
   const onResultRef = useRef(options.onResult);
   const onPartialRef = useRef(options.onPartial);
   onResultRef.current = options.onResult;
@@ -44,6 +45,10 @@ export function useStreamingASR(options: UseStreamingASROptions = {}): UseStream
   const confirmedRef = useRef('');
   const pendingRef = useRef('');
 
+  const setStreamingState = useCallback((s: StreamingState) => {
+    stateRef.current = s;
+    setState(s);
+  }, []);
   // Check browser support
   useEffect(() => {
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -72,8 +77,8 @@ export function useStreamingASR(options: UseStreamingASROptions = {}): UseStream
   }, []);
 
   const startListening = useCallback(() => {
-    if (state !== 'idle') return;
-    setState('connecting');
+    if (stateRef.current !== 'idle') return;
+    setStreamingState('connecting');
     setError('none');
     setTranscript('');
     confirmedRef.current = '';
@@ -108,12 +113,12 @@ export function useStreamingASR(options: UseStreamingASROptions = {}): UseStream
             };
 
             recorder.start(250); // 250ms timeslice
-            setState('streaming');
+            setStreamingState('streaming');
           })
           .catch(() => {
             setError('not-allowed');
-            setState('idle');
             cleanup();
+            setStreamingState('idle');
           });
       } else if (msg.type === 'partial') {
         pendingRef.current = msg.text || '';
@@ -133,22 +138,22 @@ export function useStreamingASR(options: UseStreamingASROptions = {}): UseStream
           onResultRef.current?.(finalText);
         }
         cleanup();
-        setState('idle');
+        setStreamingState('idle');
       } else if (msg.type === 'error') {
         setError('network');
         cleanup();
-        setState('idle');
+        setStreamingState('idle');
       }
     };
 
     ws.onerror = () => {
       setError('network');
       cleanup();
-      setState('idle');
+      setStreamingState('idle');
     };
 
     ws.onclose = () => {
-      if (state !== 'idle') {
+      if (stateRef.current !== 'idle') {
         // Unexpected close — finalize what we have
         const finalText = confirmedRef.current;
         if (finalText) {
@@ -156,14 +161,14 @@ export function useStreamingASR(options: UseStreamingASROptions = {}): UseStream
           onResultRef.current?.(finalText);
         }
         cleanup();
-        setState('idle');
+        setStreamingState('idle');
       }
     };
-  }, [state, cleanup]);
+  }, [cleanup, setStreamingState]);
 
   const stopListening = useCallback(() => {
-    if (state !== 'streaming') return;
-    setState('stopping');
+    if (stateRef.current !== 'streaming' && stateRef.current !== 'connecting') return;
+    setStreamingState('stopping');
 
     // Stop MediaRecorder first so it flushes final chunk
     if (recorderRef.current && recorderRef.current.state !== 'inactive') {
@@ -178,7 +183,7 @@ export function useStreamingASR(options: UseStreamingASROptions = {}): UseStream
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'stop' }));
     }
-  }, [state]);
+  }, [setStreamingState]);
 
   // Cleanup on unmount
   useEffect(() => {
