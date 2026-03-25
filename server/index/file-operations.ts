@@ -4,6 +4,7 @@
  * Audio transcription, image upload, and token usage endpoints.
  */
 
+import { randomUUID } from 'crypto';
 import { promises as fsPromises } from 'fs';
 import os from 'os';
 import path from 'path';
@@ -128,13 +129,128 @@ function asyncRoute<TReq extends Request>(handler: AsyncRouteHandler<TReq>) {
   };
 }
 
-async function transcribeWithDashScope(
-  _fileBuffer: Buffer,
-  _fileMimetype: string
-): Promise<string> {
-  throw new Error(
-    'DashScope ASR not yet implemented. Set ASR_ENGINE=whisper or implement DashScope support.'
-  );
+function getDashScopeFormat(mimeType: string): string {
+  if (mimeType.includes('opus') || mimeType.includes('webm')) return 'opus';
+  if (mimeType.includes('mp4') || mimeType.includes('m4a')) return 'aac';
+  if (mimeType.includes('mp3') || mimeType.includes('mpeg')) return 'mp3';
+  if (mimeType.includes('wav')) return 'wav';
+  return 'pcm';
+}
+
+async function transcribeWithDashScope(fileBuffer: Buffer, fileMimetype: string): Promise<string> {
+  const apiKey = process.env.DASHSCOPE_API_KEY;
+  if (!apiKey) {
+    throw new Error(
+      'DashScope API key not configured. Please set DASHSCOPE_API_KEY in server environment.'
+    );
+  }
+
+  const model = process.env.DASHSCOPE_ASR_MODEL || 'paraformer-realtime-v2';
+  const format = getDashScopeFormat(fileMimetype);
+  const taskId = randomUUID().replace(/-/g, '');
+
+  const { default: WebSocket } = await import('ws');
+
+  return new Promise<string>((resolve, reject) => {
+    const ws = new WebSocket('wss://dashscope.aliyuncs.com/api-ws/v1/inference', {
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+      },
+    });
+
+    const sentences: string[] = [];
+    let finished = false;
+
+    const timeout = setTimeout(() => {
+      if (!finished) {
+        finished = true;
+        ws.close();
+        reject(new Error('DashScope ASR timeout (30s)'));
+      }
+    }, 30000);
+
+    ws.on('open', () => {
+      const runTask = {
+        header: {
+          action: 'run-task',
+          task_id: taskId,
+          streaming: 'duplex',
+        },
+        payload: {
+          model,
+          parameters: {
+            format,
+            sample_rate: 16000,
+          },
+        },
+      };
+      ws.send(JSON.stringify(runTask));
+    });
+
+    ws.on('message', (data: Buffer | string) => {
+      const msg = safeJsonParse(typeof data === 'string' ? data : data.toString());
+      if (!isRecord(msg) || !isRecord(msg.header)) return;
+
+      const action = msg.header.action;
+
+      if (action === 'task-started') {
+        // Send audio in chunks
+        const chunkSize = 3200; // 100ms @ 16kHz 16-bit mono
+        for (let i = 0; i < fileBuffer.length; i += chunkSize) {
+          const chunk = fileBuffer.subarray(i, i + chunkSize);
+          ws.send(chunk);
+        }
+
+        // Send finish-task
+        const finishTask = {
+          header: {
+            action: 'finish-task',
+            task_id: taskId,
+            streaming: 'duplex',
+          },
+        };
+        ws.send(JSON.stringify(finishTask));
+      } else if (action === 'result-generated') {
+        const payload = isRecord(msg.payload) ? msg.payload : null;
+        const output = payload && isRecord(payload.output) ? payload.output : null;
+        const sentence = output && isRecord(output.sentence) ? output.sentence : null;
+        if (sentence && sentence.sentence_end === true && typeof sentence.text === 'string') {
+          sentences.push(sentence.text);
+        }
+      } else if (action === 'task-finished') {
+        finished = true;
+        clearTimeout(timeout);
+        ws.close();
+        resolve(sentences.join(''));
+      } else if (action === 'task-failed') {
+        finished = true;
+        clearTimeout(timeout);
+        ws.close();
+        const payload = isRecord(msg.payload) ? msg.payload : null;
+        const errMsg =
+          payload && typeof payload.message === 'string'
+            ? payload.message
+            : 'DashScope ASR task failed';
+        reject(new Error(errMsg));
+      }
+    });
+
+    ws.on('error', (err: Error) => {
+      if (!finished) {
+        finished = true;
+        clearTimeout(timeout);
+        reject(new Error(`DashScope WebSocket error: ${err.message}`));
+      }
+    });
+
+    ws.on('close', () => {
+      if (!finished) {
+        finished = true;
+        clearTimeout(timeout);
+        resolve(sentences.join(''));
+      }
+    });
+  });
 }
 
 async function transcribeWithWhisper(
