@@ -7,24 +7,51 @@ interface MessageTocPanelProps {
   contentRef: React.RefObject<HTMLDivElement | null>;
 }
 
+interface ResolvedHeading {
+  level: number;
+  text: string;
+  id: string;
+}
+
 const MessageTocPanel: React.FC<MessageTocPanelProps> = ({ headings, contentRef }) => {
   const [collapsed, setCollapsed] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [resolvedHeadings, setResolvedHeadings] = useState<ResolvedHeading[]>([]);
   const observerRef = useRef<IntersectionObserver | null>(null);
 
-  // Scroll spy using IntersectionObserver
+  // Resolve actual heading IDs from the DOM after render
   useEffect(() => {
     const container = contentRef.current;
     if (!container || headings.length === 0) return;
 
-    // Find the scrollable ancestor (the chat messages container)
+    // Small delay to ensure ReactMarkdown has rendered heading elements
+    const timer = setTimeout(() => {
+      const domHeadings = container.querySelectorAll<HTMLElement>(
+        'h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]'
+      );
+      const resolved: ResolvedHeading[] = Array.from(domHeadings).map((el) => ({
+        level: parseInt(el.tagName[1], 10),
+        text: el.textContent ?? '',
+        id: el.id,
+      }));
+      setResolvedHeadings(resolved);
+    }, 50);
+
+    return () => clearTimeout(timer);
+  }, [headings, contentRef]);
+
+  // Scroll spy using IntersectionObserver
+  useEffect(() => {
+    const container = contentRef.current;
+    if (!container || resolvedHeadings.length === 0) return;
+
     const scrollParent =
       container.closest('[data-chat-scroll]') ?? container.closest('.overflow-y-auto');
 
     observerRef.current?.disconnect();
 
     const headingElements: HTMLElement[] = [];
-    for (const h of headings) {
+    for (const h of resolvedHeadings) {
       const el = container.querySelector<HTMLElement>(`#${CSS.escape(h.id)}`);
       if (el) headingElements.push(el);
     }
@@ -33,7 +60,6 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({ headings, contentRef 
 
     const observer = new IntersectionObserver(
       (entries) => {
-        // Find the topmost visible heading
         const visible = entries
           .filter((e) => e.isIntersecting)
           .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
@@ -54,7 +80,7 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({ headings, contentRef 
     }
 
     return () => observer.disconnect();
-  }, [headings, contentRef]);
+  }, [resolvedHeadings, contentRef]);
 
   const handleClick = useCallback((id: string) => {
     const el = document.getElementById(id);
@@ -63,13 +89,13 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({ headings, contentRef 
     }
   }, []);
 
-  if (headings.length === 0) return null;
+  if (resolvedHeadings.length === 0 && headings.length === 0) return null;
 
-  // Find minimum heading level to normalize indentation
-  const minLevel = Math.min(...headings.map((h) => h.level));
+  const displayHeadings = resolvedHeadings.length > 0 ? resolvedHeadings : headings;
+  const minLevel = Math.min(...displayHeadings.map((h) => h.level));
 
   return (
-    <div className="message-toc-panel absolute -right-2 top-0 translate-x-full w-48 hidden xl:block">
+    <div className="message-toc-panel w-44 flex-shrink-0 hidden xl:block">
       <div className="sticky top-4 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm border border-gray-200/60 dark:border-gray-700/60 rounded-lg shadow-sm text-xs">
         {/* Header */}
         <button
@@ -90,7 +116,7 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({ headings, contentRef 
         {/* Heading list */}
         {!collapsed && (
           <ul className="px-2 pb-2 max-h-[60vh] overflow-y-auto space-y-0.5">
-            {headings.map((h) => {
+            {displayHeadings.map((h) => {
               const indent = (h.level - minLevel) * 12;
               const isActive = activeId === h.id;
               return (
