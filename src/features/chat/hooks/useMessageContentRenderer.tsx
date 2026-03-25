@@ -88,8 +88,9 @@ export function useMessageContentRenderer(
       resetHeadingCounter();
 
       return (
-        <div className={showToc ? 'flex gap-4 xl:gap-6' : ''} ref={contentRef}>
-          <div className="prose prose-sm max-w-none dark:prose-invert prose-gray min-w-0 flex-1">
+        <div ref={contentRef}>
+          {showToc && <MessageTocPanel headings={headings} contentRef={contentRef} />}
+          <div className="prose prose-sm max-w-none dark:prose-invert prose-gray">
             <ReactMarkdown
               remarkPlugins={[remarkGfm, remarkMath]}
               rehypePlugins={[rehypeKatex]}
@@ -98,7 +99,6 @@ export function useMessageContentRenderer(
               {content}
             </ReactMarkdown>
           </div>
-          {showToc && <MessageTocPanel headings={headings} contentRef={contentRef} />}
         </div>
       );
     }
