@@ -523,11 +523,12 @@ function ChatInput({
     setInput('');
     setIsTextareaExpanded(false);
     resetCommandMenu();
+    clearImages();
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
       textareaRef.current.focus();
     }
-  }, [setInput, setIsTextareaExpanded, resetCommandMenu]);
+  }, [setInput, setIsTextareaExpanded, resetCommandMenu, clearImages]);
 
   return (
     <form onSubmit={handleSubmit} className="relative max-w-4xl mx-auto">
@@ -603,7 +604,7 @@ function ChatInput({
             onTranscript={handleTranscript}
             onSubmit={handleSubmit}
             isLoading={isLoading}
-            hasInput={input.trim()}
+            hasInput={input.trim() || attachedImages.length > 0}
             sendByCtrlEnter={sendByCtrlEnter}
           />
         </TextareaWithHighlight>
