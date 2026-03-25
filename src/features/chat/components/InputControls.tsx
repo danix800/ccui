@@ -146,15 +146,15 @@ const InputControls: React.FC<InputControlsProps> = ({
         </button>
       )}
 
-      {/* Clear input button - only visible when there's input and not recording */}
-      {hasInput && !isBusy && (
+      {/* Clear input button - positioned left of mic button when mic is visible */}
+      {hasInput && (
         <button
           type="button"
           onMouseDown={(e) => {
             e.preventDefault();
             onClear?.();
           }}
-          className="absolute right-16 top-1/2 transform -translate-y-1/2 p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+          className={`absolute top-1/2 transform -translate-y-1/2 p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors ${isSupported ? 'right-[6.5rem]' : 'right-16'}`}
           title={t('input.clear', 'Clear input')}
         >
           <svg
