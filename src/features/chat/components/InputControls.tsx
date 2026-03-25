@@ -47,7 +47,7 @@ const InputControls: React.FC<InputControlsProps> = ({
 
   const whisper = useSpeechRecognition({ onResult: onTranscript });
   const streaming = useStreamingASR({
-    onResult: onTranscript,
+    onResult: onStreamingUpdate,
     onPartial: (confirmed, pending) => {
       onStreamingUpdate?.(confirmed + pending);
     },

@@ -35,10 +35,8 @@ export const MicButton: React.FC<MicButtonProps> = ({ onTranscript, className = 
 
   // Streaming ASR hook (always called, React rules of hooks)
   const streaming = useStreamingASR({
-    onResult: (text) => {
-      if (text && onTranscript) {
-        onTranscript(text);
-      }
+    onResult: () => {
+      // Text is already in the input via onPartial — just reset state
       setState('idle');
     },
     onPartial: (confirmed, pending) => {
