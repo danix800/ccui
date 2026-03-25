@@ -56,6 +56,7 @@ class AsrSession {
   private taskId: string = '';
   private sentenceIdx = 0;
   private finished = false;
+  private stopped = false;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private pcmBuffer = Buffer.alloc(0);
   private bytesFromClient = 0;
@@ -93,7 +94,7 @@ class AsrSession {
     }
 
     // Binary frame: webm/opus audio chunk → feed to ffmpeg stdin
-    if (this.ffmpeg?.stdin && !this.ffmpeg.stdin.destroyed) {
+    if (!this.stopped && this.ffmpeg?.stdin && !this.ffmpeg.stdin.destroyed) {
       this.bytesFromClient += (data as Buffer).length;
       this.bytesToFfmpeg += (data as Buffer).length;
       this.ffmpeg.stdin.write(data);
@@ -101,6 +102,8 @@ class AsrSession {
   }
 
   private onStop(): void {
+    if (this.stopped) return;
+    this.stopped = true;
     console.log(
       `[DEBUG] ASR stream stop: client→${this.bytesFromClient}B, →ffmpeg=${this.bytesToFfmpeg}B, ffmpeg→${this.bytesFromFfmpeg}B, →dashscope=${this.chunksToDashScope} chunks`
     );
