@@ -58,6 +58,10 @@ class AsrSession {
   private finished = false;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private pcmBuffer = Buffer.alloc(0);
+  private bytesFromClient = 0;
+  private bytesToFfmpeg = 0;
+  private bytesFromFfmpeg = 0;
+  private chunksToDashScope = 0;
 
   private static readonly IDLE_TIMEOUT_MS = 60_000;
   private static readonly PCM_CHUNK_SIZE = 3200; // 100ms @ 16kHz 16-bit mono
@@ -66,7 +70,7 @@ class AsrSession {
     this.clientWs = ws;
     this.resetIdleTimer();
 
-    ws.on('message', (data: Buffer | string) => this.onClientMessage(data));
+    ws.on('message', (data: Buffer, isBinary: boolean) => this.onClientMessage(data, isBinary));
     ws.on('close', () => this.cleanup());
     ws.on('error', () => this.cleanup());
 
@@ -76,24 +80,30 @@ class AsrSession {
 
   // ---- Client message handling ----
 
-  private onClientMessage(data: Buffer | string): void {
+  private onClientMessage(data: Buffer, isBinary: boolean): void {
     this.resetIdleTimer();
 
-    if (typeof data === 'string') {
-      const msg = safeJsonParse(data);
+    // Text frame: JSON control messages (e.g. { type: "stop" })
+    if (!isBinary) {
+      const msg = safeJsonParse(data.toString());
       if (isRecord(msg) && msg.type === 'stop') {
         this.onStop();
       }
       return;
     }
 
-    // Binary: webm/opus audio chunk → feed to ffmpeg stdin
+    // Binary frame: webm/opus audio chunk → feed to ffmpeg stdin
     if (this.ffmpeg?.stdin && !this.ffmpeg.stdin.destroyed) {
+      this.bytesFromClient += (data as Buffer).length;
+      this.bytesToFfmpeg += (data as Buffer).length;
       this.ffmpeg.stdin.write(data);
     }
   }
 
   private onStop(): void {
+    console.log(
+      `[DEBUG] ASR stream stop: client→${this.bytesFromClient}B, →ffmpeg=${this.bytesToFfmpeg}B, ffmpeg→${this.bytesFromFfmpeg}B, →dashscope=${this.chunksToDashScope} chunks`
+    );
     // Close ffmpeg stdin to flush remaining data
     if (this.ffmpeg?.stdin && !this.ffmpeg.stdin.destroyed) {
       this.ffmpeg.stdin.end();
@@ -116,7 +126,7 @@ class AsrSession {
         'ffmpeg',
         ['-i', 'pipe:0', '-f', 's16le', '-ar', '16000', '-ac', '1', 'pipe:1'],
         {
-          stdio: ['pipe', 'pipe', 'ignore'], // stdin, stdout, stderr(ignore)
+          stdio: ['pipe', 'pipe', 'pipe'], // stdin, stdout, stderr
         }
       );
 
@@ -126,8 +136,14 @@ class AsrSession {
         this.cleanup();
       });
 
+      // Log ffmpeg stderr for diagnostics
+      this.ffmpeg.stderr!.on('data', (chunk: Buffer) => {
+        console.log(`[DEBUG] ffmpeg stderr: ${chunk.toString().trim()}`);
+      });
+
       // 2. Read PCM from ffmpeg stdout, buffer into chunks, forward to DashScope
       this.ffmpeg.stdout!.on('data', (chunk: Buffer) => {
+        this.bytesFromFfmpeg += chunk.length;
         this.pcmBuffer = Buffer.concat([this.pcmBuffer, chunk]);
         this.flushPcmChunks();
       });
@@ -191,6 +207,7 @@ class AsrSession {
 
       this.dashScopeWs.on('message', (raw: Buffer | string) => {
         const str = typeof raw === 'string' ? raw : raw.toString();
+        console.log(`[DEBUG] DashScope msg: ${str.substring(0, 200)}`);
         const msg = safeJsonParse(str);
         if (!isRecord(msg) || !isRecord(msg.header)) return;
 
@@ -252,7 +269,9 @@ class AsrSession {
   private onDashScopeFinished(): void {
     if (this.finished) return;
     this.finished = true;
-    console.log(`[OK] ASR stream: session finished, ${this.sentenceIdx} sentences`);
+    console.log(
+      `[OK] ASR stream: session finished, ${this.sentenceIdx} sentences | client→${this.bytesFromClient}B, ffmpeg→${this.bytesFromFfmpeg}B, ${this.chunksToDashScope} PCM chunks sent`
+    );
     this.sendToClient({ type: 'done' });
     this.cleanup();
   }
@@ -279,6 +298,7 @@ class AsrSession {
       const chunk = this.pcmBuffer.subarray(0, AsrSession.PCM_CHUNK_SIZE);
       this.pcmBuffer = this.pcmBuffer.subarray(AsrSession.PCM_CHUNK_SIZE);
       if (this.dashScopeWs?.readyState === WebSocket.OPEN) {
+        this.chunksToDashScope++;
         this.dashScopeWs.send(chunk);
       }
     }

@@ -43,7 +43,12 @@ const InputControls: React.FC<InputControlsProps> = ({
   }, []);
 
   const whisper = useSpeechRecognition({ onResult: onTranscript });
-  const streaming = useStreamingASR({ onResult: onTranscript });
+  const streaming = useStreamingASR({
+    onResult: onTranscript,
+    onPartial: (confirmed, pending) => {
+      onTranscript?.(confirmed + pending);
+    },
+  });
   const asr = asrEngine === 'dashscope' ? streaming : whisper;
 
   const { isListening, isTranscribing, isSupported, startListening, stopListening, error } = asr;

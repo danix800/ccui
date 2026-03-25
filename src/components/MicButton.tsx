@@ -41,6 +41,11 @@ export const MicButton: React.FC<MicButtonProps> = ({ onTranscript, className = 
       }
       setState('idle');
     },
+    onPartial: (confirmed, pending) => {
+      if (onTranscript) {
+        onTranscript(confirmed + pending);
+      }
+    },
   });
 
   // Check microphone support on mount
