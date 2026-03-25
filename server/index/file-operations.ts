@@ -128,6 +128,101 @@ function asyncRoute<TReq extends Request>(handler: AsyncRouteHandler<TReq>) {
   };
 }
 
+async function transcribeWithDashScope(
+  _fileBuffer: Buffer,
+  _fileMimetype: string
+): Promise<string> {
+  throw new Error(
+    'DashScope ASR not yet implemented. Set ASR_ENGINE=whisper or implement DashScope support.'
+  );
+}
+
+async function transcribeWithWhisper(
+  fileBuffer: Buffer,
+  fileMimetype: string,
+  fileOriginalname: string
+): Promise<string> {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) {
+    throw new Error(
+      'OpenAI API key not configured. Please set OPENAI_API_KEY in server environment.'
+    );
+  }
+
+  const baseUrl = (
+    process.env.WHISPER_API_URL ||
+    process.env.OPENAI_BASE_URL ||
+    'https://api.openai.com/v1'
+  ).replace(/\/+$/, '');
+  const transcriptionUrl = `${baseUrl}/audio/transcriptions`;
+
+  const fileBlob = new Blob([new Uint8Array(fileBuffer)], {
+    type: fileMimetype,
+  });
+
+  const envModel = process.env.WHISPER_MODEL;
+  const modelCandidates = envModel
+    ? [envModel]
+    : ['whisper-1', 'whisper-large-v3', 'whisper-large-v2', 'whisper-large'];
+
+  let lastError = '';
+  let transcribedText = '';
+
+  for (const model of modelCandidates) {
+    const formData = new FormData();
+    formData.append('file', fileBlob, fileOriginalname);
+    formData.append('model', model);
+    formData.append('response_format', 'json');
+
+    const response = await fetch(transcriptionUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: formData,
+    });
+
+    if (response.ok) {
+      const data: unknown = await response.json();
+      const text = isRecord(data) ? data.text : undefined;
+      transcribedText = typeof text === 'string' ? text : '';
+      if (envModel !== model) {
+        console.log(
+          `[INFO] Whisper model "${model}" works. Set WHISPER_MODEL=${model} to skip probing.`
+        );
+      }
+      break;
+    }
+
+    const errorData: unknown = await response.json().catch(() => null);
+    const errorMessage = (() => {
+      if (!isRecord(errorData)) return `Whisper API error: ${response.status}`;
+      const err = errorData.error;
+      if (!isRecord(err)) return `Whisper API error: ${response.status}`;
+      return typeof err.message === 'string'
+        ? err.message
+        : `Whisper API error: ${response.status}`;
+    })();
+
+    const isModelError =
+      errorMessage.toLowerCase().includes('model') ||
+      errorMessage.toLowerCase().includes('channel');
+    if (isModelError && modelCandidates.indexOf(model) < modelCandidates.length - 1) {
+      console.log(`[INFO] Whisper model "${model}" not available, trying next...`);
+      lastError = errorMessage;
+      continue;
+    }
+
+    throw new Error(errorMessage);
+  }
+
+  if (!transcribedText && lastError) {
+    throw new Error(`No working Whisper model found. Last error: ${lastError}`);
+  }
+
+  return transcribedText;
+}
+
 /**
  * Mount file operation routes on the Express app
  */
@@ -151,90 +246,18 @@ export function mountFileOperationRoutes(app: Express): void {
             return res.status(400).json({ error: 'No audio file provided' });
           }
 
-          const apiKey = process.env.OPENAI_API_KEY;
-          if (!apiKey) {
-            return res.status(500).json({
-              error:
-                'OpenAI API key not configured. Please set OPENAI_API_KEY in server environment.',
-            });
-          }
-
           try {
-            // Use configurable API URL (supports local Whisper servers, proxies, etc.)
-            const baseUrl = (
-              process.env.WHISPER_API_URL ||
-              process.env.OPENAI_BASE_URL ||
-              'https://api.openai.com/v1'
-            ).replace(/\/+$/, '');
-            const transcriptionUrl = `${baseUrl}/audio/transcriptions`;
+            const engine = process.env.ASR_ENGINE || 'whisper';
 
-            const fileBlob = new Blob([new Uint8Array(req.file.buffer)], {
-              type: req.file.mimetype,
-            });
-
-            // Model candidates: env var first, then common Whisper model names
-            const envModel = process.env.WHISPER_MODEL;
-            const modelCandidates = envModel
-              ? [envModel]
-              : ['whisper-1', 'whisper-large-v3', 'whisper-large-v2', 'whisper-large'];
-
-            let lastError = '';
-            let transcribedText = '';
-
-            for (const model of modelCandidates) {
-              const formData = new FormData();
-              formData.append('file', fileBlob, req.file.originalname);
-              formData.append('model', model);
-              formData.append('response_format', 'json');
-              // Omit language to let Whisper auto-detect (supports Chinese, English, etc.)
-
-              const response = await fetch(transcriptionUrl, {
-                method: 'POST',
-                headers: {
-                  Authorization: `Bearer ${apiKey}`,
-                },
-                body: formData,
-              });
-
-              if (response.ok) {
-                const data: unknown = await response.json();
-                const text = isRecord(data) ? data.text : undefined;
-                transcribedText = typeof text === 'string' ? text : '';
-                if (envModel !== model) {
-                  console.log(
-                    `[INFO] Whisper model "${model}" works. Set WHISPER_MODEL=${model} to skip probing.`
-                  );
-                }
-                break;
-              }
-
-              // Parse error for this model
-              const errorData: unknown = await response.json().catch(() => null);
-              const errorMessage = (() => {
-                if (!isRecord(errorData)) return `Whisper API error: ${response.status}`;
-                const err = errorData.error;
-                if (!isRecord(err)) return `Whisper API error: ${response.status}`;
-                return typeof err.message === 'string'
-                  ? err.message
-                  : `Whisper API error: ${response.status}`;
-              })();
-
-              // If error is about the model not being available, try next
-              const isModelError =
-                errorMessage.toLowerCase().includes('model') ||
-                errorMessage.toLowerCase().includes('channel');
-              if (isModelError && modelCandidates.indexOf(model) < modelCandidates.length - 1) {
-                console.log(`[INFO] Whisper model "${model}" not available, trying next...`);
-                lastError = errorMessage;
-                continue;
-              }
-
-              // Non-model error or last candidate - throw
-              throw new Error(errorMessage);
-            }
-
-            if (!transcribedText && lastError) {
-              throw new Error(`No working Whisper model found. Last error: ${lastError}`);
+            let transcribedText: string;
+            if (engine === 'dashscope') {
+              transcribedText = await transcribeWithDashScope(req.file.buffer, req.file.mimetype);
+            } else {
+              transcribedText = await transcribeWithWhisper(
+                req.file.buffer,
+                req.file.mimetype,
+                req.file.originalname
+              );
             }
 
             // Check if enhancement mode is enabled
@@ -252,8 +275,12 @@ export function mountFileOperationRoutes(app: Express): void {
 
             // Handle different enhancement modes
             try {
+              const enhanceApiKey = process.env.OPENAI_API_KEY;
+              if (!enhanceApiKey) {
+                return res.json({ text: transcribedText });
+              }
               const openaiModule = (await import('openai')) as { default: OpenAIConstructor };
-              const openai = new openaiModule.default({ apiKey });
+              const openai = new openaiModule.default({ apiKey: enhanceApiKey });
 
               let prompt: string;
               let systemMessage: string;
