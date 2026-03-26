@@ -4,6 +4,7 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react';
 export type ShortcutAction =
   // Bottom-right FAB area
   | 'toggle-outline'
+  | 'toggle-editor'
   | 'toggle-debug'
   | 'toggle-notebook'
   | 'toggle-canvas'
@@ -61,6 +62,12 @@ export const DEFAULT_SHORTCUTS: ShortcutEntry[] = [
     label: 'Outline',
     group: 'fab',
     config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'o' },
+  },
+  {
+    action: 'toggle-editor',
+    label: 'Editor',
+    group: 'fab',
+    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 't' },
   },
   {
     action: 'toggle-debug',

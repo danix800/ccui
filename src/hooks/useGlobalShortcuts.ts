@@ -18,6 +18,9 @@ const ACTION_HANDLERS: Record<ShortcutAction, (callbacks: GlobalShortcutCallback
   'toggle-outline': () => {
     window.dispatchEvent(new Event('toggle-outline'));
   },
+  'toggle-editor': () => {
+    window.dispatchEvent(new Event('toggle-editor'));
+  },
   'toggle-debug': () => {
     window.dispatchEvent(new Event('toggle-debug'));
   },
