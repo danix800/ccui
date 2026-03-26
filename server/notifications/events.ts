@@ -3,6 +3,7 @@
  * Handles de-duplication and user config resolution.
  */
 
+import { appSessionDb } from '@server/database/app-sessions';
 import { userDb } from '@server/database/users';
 import { sendNotification } from '@server/notifications/ntfy';
 
@@ -107,16 +108,34 @@ async function trySendEvent(
   ).catch(() => {});
 }
 
+/**
+ * Try to get a human-readable session title from the app_sessions table.
+ * Falls back to the project folder name.
+ */
+function getSessionTitle(sessionId: string, projectPath: string): string {
+  const projectName = projectPath.split('/').pop() || projectPath;
+  try {
+    const appSession = appSessionDb.getAppSessionByProviderSession(sessionId);
+    const label = appSession?.title || appSession?.summary;
+    if (label && label.trim().length > 0) {
+      return label.trim();
+    }
+  } catch {
+    // DB lookup failed — fall back to project name
+  }
+  return projectName;
+}
+
 // ========================
 // Public notification triggers
 // ========================
 
 function notifyPermissionRequest(sessionId: string, projectPath: string, toolName: string): void {
-  const projectName = projectPath.split('/').pop() || projectPath;
+  const sessionTitle = getSessionTitle(sessionId, projectPath);
   trySendEvent(
     'permission_request',
     sessionId,
-    `${projectName} — needs your approval`,
+    `${sessionTitle} — needs approval`,
     `Waiting for you to approve: ${toolName}`,
     4, // high priority
     ['warning']
@@ -124,14 +143,13 @@ function notifyPermissionRequest(sessionId: string, projectPath: string, toolNam
 }
 
 function notifySessionCompleted(sessionId: string, projectPath: string, summary?: string): void {
+  const sessionTitle = getSessionTitle(sessionId, projectPath);
   const projectName = projectPath.split('/').pop() || projectPath;
-  const message = summary
-    ? `${projectName} done — ${summary}`
-    : `${projectName} has finished running.`;
+  const message = summary ? `${projectName} done — ${summary}` : `${projectName} has finished.`;
   trySendEvent(
     'session_completed',
     sessionId,
-    'Session done',
+    sessionTitle,
     message,
     3, // default priority
     ['white_check_mark']
@@ -139,6 +157,7 @@ function notifySessionCompleted(sessionId: string, projectPath: string, summary?
 }
 
 function notifySessionError(sessionId: string, projectPath: string, error?: string): void {
+  const sessionTitle = getSessionTitle(sessionId, projectPath);
   const projectName = projectPath.split('/').pop() || projectPath;
   const message = error
     ? `${projectName} hit an error — ${error}`
@@ -146,7 +165,7 @@ function notifySessionError(sessionId: string, projectPath: string, error?: stri
   trySendEvent(
     'session_error',
     sessionId,
-    'Session failed',
+    sessionTitle,
     message,
     4, // high priority
     ['x']
