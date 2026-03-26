@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useTheme } from '@/contexts/useTheme';
 import { authenticatedFetch } from '@/utils/api';
 
 interface EditorPanelProps {
@@ -38,12 +39,21 @@ export default function EditorPanel({
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const { isDarkMode } = useTheme();
 
   const ensureEditor = useCallback(async () => {
     setStatus('starting');
     setErrorMessage('');
 
     try {
+      // Set the theme before ensuring the editor is ready,
+      // so code-server picks up the correct theme on first launch
+      await authenticatedFetch('/api/editor/theme', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isDark: isDarkMode }),
+      });
+
       const res = await authenticatedFetch('/api/editor/ensure', {
         method: 'POST',
       });
@@ -59,7 +69,7 @@ export default function EditorPanel({
       setErrorMessage(message);
       setStatus('error');
     }
-  }, []);
+  }, [isDarkMode]);
 
   // Ensure code-server is running when panel becomes visible
   useEffect(() => {
@@ -80,6 +90,24 @@ export default function EditorPanel({
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   }, [isFullscreen]);
+
+  // Sync code-server theme with CCUI dark/light mode
+  const themeSyncedRef = useRef(false);
+  useEffect(() => {
+    if (status !== 'ready') return;
+    void authenticatedFetch('/api/editor/theme', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isDark: isDarkMode }),
+    }).then(() => {
+      // code-server doesn't detect external settings.json changes,
+      // so reload the iframe to apply the new theme
+      if (themeSyncedRef.current && iframeRef.current?.contentWindow) {
+        iframeRef.current.contentWindow.location.reload();
+      }
+      themeSyncedRef.current = true;
+    });
+  }, [isDarkMode, status]);
 
   if (!visible) return null;
 

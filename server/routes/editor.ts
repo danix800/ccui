@@ -8,7 +8,7 @@
 import express from 'express';
 import httpProxy from 'http-proxy';
 
-import { ensureEditor, getEditorPort } from '@server/editor/manager';
+import { ensureEditor, getEditorPort, setEditorTheme } from '@server/editor/manager';
 import { getServer } from '@server/index/shared-state';
 import { authenticateToken } from '@server/middleware/auth';
 import { c } from '@server/utils/logger';
@@ -67,6 +67,23 @@ router.get('/status', authenticateToken, (_req: Request, res: Response): void =>
     res.json({ running: true, port });
   } else {
     res.json({ running: false });
+  }
+});
+
+/**
+ * POST /api/editor/theme
+ * Sync the code-server theme with CCUI's dark/light mode.
+ * Body: { isDark: boolean }
+ */
+router.post('/theme', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { isDark } = req.body as { isDark: boolean };
+    await setEditorTheme(isDark);
+    res.json({ ok: true });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`${c.error('[ERROR]')} Failed to set editor theme:`, message);
+    res.status(500).json({ error: message });
   }
 });
 

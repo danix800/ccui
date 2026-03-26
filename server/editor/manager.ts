@@ -12,7 +12,7 @@
 
 import { execSync, spawn } from 'child_process';
 import { createWriteStream } from 'fs';
-import { mkdir, access, chmod, unlink } from 'fs/promises';
+import { mkdir, access, chmod, unlink, readFile, writeFile, rename } from 'fs/promises';
 import { get as httpsGet } from 'https';
 import { createServer } from 'net';
 import { arch, platform } from 'os';
@@ -95,6 +95,38 @@ function getDownloadUrl(): string {
  */
 function getInstallDir(): string {
   return join(process.cwd(), '.claude-code-ui', 'code-server');
+}
+
+/**
+ * Get the user-data-dir for code-server (managed by CCUI).
+ */
+function getUserDataDir(): string {
+  return join(process.cwd(), '.claude-code-ui', 'code-server-data');
+}
+
+/**
+ * Write VS Code theme to code-server's user settings.
+ * code-server watches settings.json and applies changes live.
+ */
+export async function setEditorTheme(isDark: boolean): Promise<void> {
+  const theme = isDark ? 'Default Dark Modern' : 'Default Light Modern';
+  const userDir = join(getUserDataDir(), 'User');
+  await mkdir(userDir, { recursive: true });
+  const settingsPath = join(userDir, 'settings.json');
+  const tmpPath = settingsPath + '.tmp';
+  let settings: Record<string, unknown> = {};
+  try {
+    const raw = await readFile(settingsPath, 'utf-8');
+    settings = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    // File doesn't exist or invalid JSON — start fresh
+  }
+  settings['workbench.colorTheme'] = theme;
+  // Atomic write: write to temp file then rename, so the file watcher
+  // sees a rename event (same as how editors save files)
+  await writeFile(tmpPath, JSON.stringify(settings, null, 2), 'utf-8');
+  await rename(tmpPath, settingsPath);
+  console.log(`${c.info('[INFO]')} Editor theme set to "${theme}" at ${settingsPath}`);
 }
 
 /**
@@ -256,6 +288,8 @@ async function doStart(): Promise<EditorInstance> {
         `127.0.0.1:${port}`,
         '--disable-telemetry',
         '--disable-update-check',
+        '--user-data-dir',
+        getUserDataDir(),
       ],
       {
         stdio: ['ignore', 'pipe', 'pipe'],
