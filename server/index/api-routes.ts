@@ -51,6 +51,7 @@ import codexRoutes from '@server/routes/codex';
 import commandsRoutes from '@server/routes/commands';
 import cursorRoutes from '@server/routes/cursor';
 import debugRoutes from '@server/routes/debug';
+import editorRoutes from '@server/routes/editor';
 import gitRoutes from '@server/routes/git';
 import internalApiRoutes from '@server/routes/internal-api';
 import mcpRoutes from '@server/routes/mcp';
@@ -559,6 +560,9 @@ export function mountRoutes(app: Application, _PORT: number): void {
 
   // Codex API Routes (protected)
   app.use('/api/codex', authenticateToken, codexRoutes);
+
+  // Editor API Routes (openvscode-server management + proxy)
+  app.use('/api/editor', editorRoutes);
 
   // Search API Routes (protected)
   app.use('/api', authenticateToken, searchRoutes);

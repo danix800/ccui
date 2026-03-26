@@ -48,12 +48,6 @@ interface SessionInfo {
 //   exitCode?: number;
 // }
 
-interface VerifyClientInfo {
-  req: AuthenticatedRequest;
-  origin?: string;
-  secure?: boolean;
-}
-
 // interface WebSocketData {
 //   type: string;
 //   sessionId?: string;
@@ -412,48 +406,54 @@ export function createWebSocketServer(
   handleShellConnection: (ws: WebSocket) => void,
   handleAsrConnection: (ws: WebSocket) => void
 ): WebSocketServer {
-  const wss = new WebSocketServer({
-    server,
-    verifyClient: (info: VerifyClientInfo): boolean => {
-      console.log('WebSocket connection attempt to:', info.req.url);
+  // Use noServer mode so we can selectively route upgrade requests.
+  // This prevents the WSS from intercepting WebSocket upgrades meant
+  // for other handlers (e.g. code-server editor proxy).
+  const wss = new WebSocketServer({ noServer: true });
 
-      // Platform mode: always allow connection
-      if (process.env.VITE_IS_PLATFORM === 'true') {
-        const user = authenticateWebSocket(''); // Platform mode handles empty string
-        if (!user) {
-          console.log('[WARN] Platform mode: No user found in database');
-          return false;
-        }
-        // Map JwtPayload to User interface
-        info.req.user = {
-          id: user.userId,
-          username: user.username,
-        } as User;
-        console.log('[OK] Platform mode WebSocket authenticated for user:', user.username);
-        return true;
+  // Manually handle upgrade requests on the HTTP server
+  server.on('upgrade', (request, socket, head) => {
+    const url = request.url || '';
+
+    // Skip editor proxy WebSocket requests — handled by setupEditorWebSocketProxy()
+    if (url.startsWith('/api/editor/proxy')) return;
+
+    console.log('WebSocket connection attempt to:', url);
+
+    // Authenticate the WebSocket connection
+    let user;
+
+    if (process.env.VITE_IS_PLATFORM === 'true') {
+      user = authenticateWebSocket('');
+      if (!user) {
+        console.log('[WARN] Platform mode: No user found in database');
+        socket.destroy();
+        return;
       }
+      console.log('[OK] Platform mode WebSocket authenticated for user:', user.username);
+    } else {
+      const parsedUrl = new URL(url, 'http://localhost');
+      const token =
+        parsedUrl.searchParams.get('token') || request.headers.authorization?.split(' ')[1];
 
-      // Normal mode: verify token
-      // Extract token from query parameters or headers
-      const url = new URL(info.req.url!, 'http://localhost');
-      const token = url.searchParams.get('token') || info.req.headers.authorization?.split(' ')[1];
-
-      // Verify token
-      const user = authenticateWebSocket(token || '');
+      user = authenticateWebSocket(token || '');
       if (!user) {
         console.log('[WARN] WebSocket authentication failed');
-        return false;
+        socket.destroy();
+        return;
       }
-
-      // Store user info in the request for later use
-      // Map JwtPayload to User interface
-      info.req.user = {
-        id: user.userId,
-        username: user.username,
-      } as User;
       console.log('[OK] WebSocket authenticated for user:', user.username);
-      return true;
-    },
+    }
+
+    // Store user info in the request
+    (request as AuthenticatedRequest).user = {
+      id: user.userId,
+      username: user.username,
+    } as User;
+
+    wss.handleUpgrade(request, socket, head, (ws) => {
+      wss.emit('connection', ws, request);
+    });
   });
 
   setWss(wss);

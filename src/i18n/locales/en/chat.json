@@ -246,7 +246,8 @@
     "debug": "Debug",
     "split": "Split",
     "splitEnable": "Split view",
-    "splitDisable": "Exit split view"
+    "splitDisable": "Exit split view",
+    "editor": "Editor"
   },
   "outline": {
     "title": "Outline",

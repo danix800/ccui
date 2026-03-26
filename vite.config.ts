@@ -23,6 +23,11 @@ export default defineConfig(({ command: _command, mode }) => {
     server: {
       port: parseInt(clientPort),
       proxy: {
+        // Editor proxy needs WebSocket support for code-server
+        '/api/editor/proxy': {
+          target: `http://localhost:${serverPort}`,
+          ws: true,
+        },
         '/api': `http://localhost:${serverPort}`,
         '/ws': {
           target: `ws://localhost:${serverPort}`,

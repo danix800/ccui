@@ -48,6 +48,7 @@ import {
   createWebSocketServer,
   detectSessionStatus,
 } from '@server/index/websocket-handler';
+import { setupEditorWebSocketProxy } from '@server/routes/editor';
 import { startArchiveCleanup } from '@server/services/archive-cleanup';
 
 import type { Express } from 'express';
@@ -76,6 +77,10 @@ const wss: WebSocketServer = createWebSocketServer(server);
 
 // Make WebSocket server available to routes
 app.locals.wss = wss;
+
+// Setup editor WebSocket proxy — must be after server creation and after
+// createWebSocketServer (which skips /api/editor/proxy paths via early return)
+setupEditorWebSocketProxy();
 
 // Setup static files
 setupStaticFiles(app);

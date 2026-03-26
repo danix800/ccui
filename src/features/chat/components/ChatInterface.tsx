@@ -27,6 +27,7 @@ import RewindMessageSelector from '@/components/RewindMessageSelector';
 import { BranchBanner } from '@/features/chat/components/BranchBanner';
 import ChatInput from '@/features/chat/components/ChatInput';
 import { CompactBoundaryDivider } from '@/features/chat/components/CompactBoundaryDivider';
+import EditorPanel from '@/features/chat/components/EditorPanel';
 import EmptyStateView from '@/features/chat/components/EmptyStateView';
 import IdleSessionBar from '@/features/chat/components/IdleSessionBar';
 import ImagePreviewModal from '@/features/chat/components/ImagePreviewModal';
@@ -355,6 +356,44 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   useEffect(() => {
     localStorage.setItem('showNotebook', String(showNotebook));
   }, [showNotebook]);
+
+  // Editor panel state
+  const [showEditor, setShowEditor] = useState(false);
+  const [editorWidth, setEditorWidth] = useState(() =>
+    parseInt(localStorage.getItem('editorPanelWidth') || '600', 10)
+  );
+  const [isResizingEditor, setIsResizingEditor] = useState(false);
+
+  useEffect(() => {
+    localStorage.setItem('editorPanelWidth', String(editorWidth));
+  }, [editorWidth]);
+
+  // Editor resize handlers
+  const handleEditorResizeStart = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    setIsResizingEditor(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isResizingEditor) return;
+
+    const handleMove = (e: MouseEvent) => {
+      const container = outlineContainerRef.current;
+      if (!container) return;
+      const containerRect = container.getBoundingClientRect();
+      const newWidth = containerRect.right - e.clientX;
+      setEditorWidth(Math.max(300, Math.min(newWidth, containerRect.width * 0.8)));
+    };
+
+    const handleEnd = () => setIsResizingEditor(false);
+
+    document.addEventListener('mousemove', handleMove);
+    document.addEventListener('mouseup', handleEnd);
+    return () => {
+      document.removeEventListener('mousemove', handleMove);
+      document.removeEventListener('mouseup', handleEnd);
+    };
+  }, [isResizingEditor]);
 
   // Canvas state
   const {
@@ -1511,6 +1550,32 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                       </svg>
                     </button>
 
+                    {/* Editor */}
+                    <button
+                      onClick={() => setShowEditor((v) => !v)}
+                      className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
+                        showEditor
+                          ? 'bg-blue-500 border-blue-500 text-white'
+                          : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                      }`}
+                      title="Toggle VS Code editor"
+                    >
+                      <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
+                        {t('fab.editor', 'Editor')}
+                      </span>
+                      <svg
+                        className="w-4 h-4 flex-shrink-0"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+                      </svg>
+                    </button>
+
                     {/* Split View */}
                     <button
                       onClick={() => onSplitChange?.(!isSplitEnabled)}
@@ -1827,6 +1892,29 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           isRawLoading={isOutlineRawLoading}
           onFetchRaw={outlineFetchRawEntries}
           onLoadMoreRaw={outlineLoadMoreRawEntries}
+        />
+
+        {/* Editor resize handle */}
+        {showEditor && (
+          <div
+            className={`h-full w-1 cursor-col-resize flex-shrink-0 group ${
+              isResizingEditor ? 'bg-primary' : 'hover:bg-primary/50'
+            }`}
+            onMouseDown={handleEditorResizeStart}
+            title="Drag to resize editor"
+          >
+            <div
+              className={`h-full w-full ${isResizingEditor ? '' : 'group-hover:bg-primary/30'}`}
+            />
+          </div>
+        )}
+
+        {/* Editor Panel - right side, full height */}
+        <EditorPanel
+          visible={showEditor}
+          workspacePath={selectedProject?.path ?? null}
+          onClose={() => setShowEditor(false)}
+          width={editorWidth}
         />
       </div>
 

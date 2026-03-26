@@ -14,6 +14,7 @@ import {
   getAllSessions,
 } from '@server/claude-sdk';
 import { initializeDatabase } from '@server/database/db';
+import { stopAllEditors } from '@server/editor/manager';
 import { ensureAIMasterWorkspace, loadAIMasterTemplate } from '@server/index/ai-master';
 import { getServerDir } from '@server/index/config';
 import { setupProjectsWatcher } from '@server/index/projects-watcher';
@@ -102,10 +103,13 @@ async function gracefulCleanup(): Promise<void> {
   // 1. Stop periodic indexer
   indexer.stop();
 
-  // 2. Close persistent browser MCP queries
+  // 2. Stop all openvscode-server editor instances
+  stopAllEditors();
+
+  // 3. Close persistent browser MCP queries
   await closeAllPersistentQueries();
 
-  // 3. Abort all active Claude SDK sessions (kills child processes)
+  // 4. Abort all active Claude SDK sessions (kills child processes)
   const sessionIds = getAllSessions();
   for (const sessionId of sessionIds) {
     try {
@@ -115,7 +119,7 @@ async function gracefulCleanup(): Promise<void> {
     }
   }
 
-  // 4. Kill PTY sessions and clear timeouts
+  // 5. Kill PTY sessions and clear timeouts
   const ptySessionsMap = getPtySessionsMap();
   for (const [key, session] of ptySessionsMap) {
     try {
@@ -127,7 +131,7 @@ async function gracefulCleanup(): Promise<void> {
   }
   ptySessionsMap.clear();
 
-  // 5. Close chokidar file watcher
+  // 6. Close chokidar file watcher
   const watcher = getProjectsWatcher();
   if (watcher) {
     try {
@@ -137,13 +141,13 @@ async function gracefulCleanup(): Promise<void> {
     }
   }
 
-  // 6. Close WebSocket server
+  // 7. Close WebSocket server
   const wss = getWss();
   if (wss) {
     wss.close();
   }
 
-  // 7. Close HTTP server
+  // 8. Close HTTP server
   const server = getServer();
   if (server) {
     server.close();

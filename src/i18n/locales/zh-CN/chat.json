@@ -246,7 +246,8 @@
     "debug": "调试",
     "split": "分屏",
     "splitEnable": "分屏视图",
-    "splitDisable": "退出分屏视图"
+    "splitDisable": "退出分屏视图",
+    "editor": "编辑器"
   },
   "outline": {
     "title": "目录",
