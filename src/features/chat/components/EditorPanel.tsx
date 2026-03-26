@@ -14,11 +14,18 @@ interface EditorPanelProps {
   workspacePath: string | null;
   onClose: () => void;
   width: number;
+  isResizing?: boolean;
 }
 
 type EditorStatus = 'idle' | 'starting' | 'ready' | 'error';
 
-export default function EditorPanel({ visible, workspacePath, onClose, width }: EditorPanelProps) {
+export default function EditorPanel({
+  visible,
+  workspacePath,
+  onClose,
+  width,
+  isResizing,
+}: EditorPanelProps) {
   const [status, setStatus] = useState<EditorStatus>('idle');
   const [errorMessage, setErrorMessage] = useState<string>('');
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -138,7 +145,7 @@ export default function EditorPanel({ visible, workspacePath, onClose, width }: 
           <iframe
             ref={iframeRef}
             src={editorUrl}
-            className="w-full h-full border-0"
+            className={`w-full h-full border-0${isResizing ? ' pointer-events-none' : ''}`}
             title="VS Code Editor"
             allow="clipboard-read; clipboard-write"
           />

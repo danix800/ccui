@@ -1862,6 +1862,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           workspacePath={selectedProject?.path ?? null}
           onClose={() => setShowEditor(false)}
           width={editorWidth}
+          isResizing={isResizingEditor}
         />
       </div>
 
