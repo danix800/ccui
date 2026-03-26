@@ -295,25 +295,30 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   });
   const [isResizingOutline, setIsResizingOutline] = useState(false);
   const outlineContainerRef = useRef<HTMLDivElement>(null);
+  const outlineResizeStartRef = useRef({ x: 0, width: 0 });
 
   useEffect(() => {
     localStorage.setItem('outlineWidth', String(outlineWidth));
   }, [outlineWidth]);
 
-  const handleOutlineResizeStart = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    setIsResizingOutline(true);
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-  }, []);
+  const handleOutlineResizeStart = useCallback(
+    (e: React.MouseEvent) => {
+      e.preventDefault();
+      outlineResizeStartRef.current = { x: e.clientX, width: outlineWidth };
+      setIsResizingOutline(true);
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+    },
+    [outlineWidth]
+  );
 
   const handleOutlineResizeMove = useCallback(
     (e: MouseEvent) => {
-      if (!isResizingOutline || !outlineContainerRef.current) return;
-      const containerRect = outlineContainerRef.current.getBoundingClientRect();
+      if (!isResizingOutline) return;
+      const { x: startX, width: startWidth } = outlineResizeStartRef.current;
       const newWidth = Math.min(
         OUTLINE_MAX_WIDTH,
-        Math.max(OUTLINE_MIN_WIDTH, containerRect.right - e.clientX)
+        Math.max(OUTLINE_MIN_WIDTH, startWidth + (startX - e.clientX))
       );
       setOutlineWidth(newWidth);
     },
@@ -363,26 +368,29 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     parseInt(localStorage.getItem('editorPanelWidth') || '600', 10)
   );
   const [isResizingEditor, setIsResizingEditor] = useState(false);
+  const editorResizeStartRef = useRef({ x: 0, width: 0 });
 
   useEffect(() => {
     localStorage.setItem('editorPanelWidth', String(editorWidth));
   }, [editorWidth]);
 
   // Editor resize handlers
-  const handleEditorResizeStart = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    setIsResizingEditor(true);
-  }, []);
+  const handleEditorResizeStart = useCallback(
+    (e: React.MouseEvent) => {
+      e.preventDefault();
+      editorResizeStartRef.current = { x: e.clientX, width: editorWidth };
+      setIsResizingEditor(true);
+    },
+    [editorWidth]
+  );
 
   useEffect(() => {
     if (!isResizingEditor) return;
 
     const handleMove = (e: MouseEvent) => {
-      const container = outlineContainerRef.current;
-      if (!container) return;
-      const containerRect = container.getBoundingClientRect();
-      const newWidth = containerRect.right - e.clientX;
-      setEditorWidth(Math.max(300, Math.min(newWidth, containerRect.width * 0.8)));
+      const { x: startX, width: startWidth } = editorResizeStartRef.current;
+      const newWidth = startWidth + (startX - e.clientX);
+      setEditorWidth(Math.max(300, Math.min(newWidth, window.innerWidth * 0.7)));
     };
 
     const handleEnd = () => setIsResizingEditor(false);
