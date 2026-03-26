@@ -3,6 +3,10 @@
  *
  * Embeds a single code-server instance in an iframe alongside the chat.
  * Switches workspaces via the ?folder= URL parameter.
+ *
+ * Two expansion modes:
+ * - Panel maximize (controlled by parent): fills the chat area, hides outline
+ * - Viewport fullscreen (internal state): fixed overlay covering entire viewport
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -32,6 +36,7 @@ export default function EditorPanel({
 }: EditorPanelProps) {
   const [status, setStatus] = useState<EditorStatus>('idle');
   const [errorMessage, setErrorMessage] = useState<string>('');
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const ensureEditor = useCallback(async () => {
@@ -63,6 +68,19 @@ export default function EditorPanel({
     }
   }, [visible, workspacePath, status, ensureEditor]);
 
+  // Escape key exits fullscreen
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [isFullscreen]);
+
   if (!visible) return null;
 
   // Build the iframe URL with ?folder= for workspace switching
@@ -71,8 +89,19 @@ export default function EditorPanel({
       ? `/api/editor/proxy/?folder=${encodeURIComponent(workspacePath)}`
       : null;
 
+  // Determine container styling
+  const containerStyle: React.CSSProperties = isFullscreen
+    ? {} // fullscreen uses className for fixed positioning
+    : isMaximized
+      ? { flex: 1 }
+      : { width };
+
+  const containerClassName = isFullscreen
+    ? 'fixed inset-0 z-50 flex flex-col bg-gray-900'
+    : 'h-full flex flex-col bg-gray-900';
+
   return (
-    <div className="h-full flex flex-col bg-gray-900" style={isMaximized ? { flex: 1 } : { width }}>
+    <div className={containerClassName} style={containerStyle}>
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-1.5 bg-gray-800 border-b border-gray-700 flex-shrink-0">
         <div className="flex items-center gap-2 min-w-0">
@@ -92,7 +121,8 @@ export default function EditorPanel({
           <span className="text-xs text-gray-300 truncate">{workspacePath || 'No workspace'}</span>
         </div>
         <div className="flex items-center gap-1">
-          {onMaximizeToggle && (
+          {/* Panel maximize (fill chat area) - only when not in viewport fullscreen */}
+          {onMaximizeToggle && !isFullscreen && (
             <button
               onClick={onMaximizeToggle}
               className="p-1 rounded hover:bg-gray-700 text-gray-400 hover:text-gray-200 transition-colors"
@@ -119,8 +149,37 @@ export default function EditorPanel({
               )}
             </button>
           )}
+          {/* Viewport fullscreen */}
           <button
-            onClick={onClose}
+            onClick={() => setIsFullscreen((v) => !v)}
+            className="p-1 rounded hover:bg-gray-700 text-gray-400 hover:text-gray-200 transition-colors"
+            title={isFullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen'}
+          >
+            {isFullscreen ? (
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M6 9V4h5M18 9V4h-5M6 15v5h5M18 15v5h-5"
+                />
+              </svg>
+            ) : (
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M3 7V3h4M21 7V3h-4M3 17v4h4M21 17v4h-4"
+                />
+              </svg>
+            )}
+          </button>
+          <button
+            onClick={() => {
+              setIsFullscreen(false);
+              onClose();
+            }}
             className="p-1 rounded hover:bg-gray-700 text-gray-400 hover:text-gray-200 transition-colors"
             title="Close editor"
           >
@@ -178,7 +237,7 @@ export default function EditorPanel({
           <iframe
             ref={iframeRef}
             src={editorUrl}
-            className={`w-full h-full border-0${isResizing ? ' pointer-events-none' : ''}`}
+            className={`w-full h-full border-0${isResizing && !isFullscreen ? ' pointer-events-none' : ''}`}
             title="VS Code Editor"
             allow="clipboard-read; clipboard-write"
           />
