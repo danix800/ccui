@@ -47,7 +47,6 @@ async function sendNotification(
 ): Promise<NtfyResult> {
   const { serverUrl, authToken } = options;
   const baseUrl = (serverUrl || DEFAULT_NTFY_SERVER).replace(/\/+$/, '');
-  const url = `${baseUrl}/${encodeURIComponent(ntfyMessage.topic)}`;
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -57,7 +56,9 @@ async function sendNotification(
     headers['Authorization'] = buildAuthHeader(authToken);
   }
 
+  // ntfy JSON publish: POST to base URL with topic in the body
   const body: Record<string, unknown> = {
+    topic: ntfyMessage.topic,
     message: ntfyMessage.message,
   };
   if (ntfyMessage.title) body.title = ntfyMessage.title;
@@ -65,7 +66,7 @@ async function sendNotification(
   if (ntfyMessage.tags && ntfyMessage.tags.length > 0) body.tags = ntfyMessage.tags;
 
   try {
-    const response = await fetch(url, {
+    const response = await fetch(baseUrl, {
       method: 'POST',
       headers,
       body: JSON.stringify(body),

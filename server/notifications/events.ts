@@ -115,8 +115,8 @@ function notifyPermissionRequest(sessionId: string, projectPath: string, toolNam
   trySendEvent(
     'permission_request',
     sessionId,
-    'Permission Required',
-    `Session in ${projectName} needs approval for: ${toolName}`,
+    `${projectName} — needs your approval`,
+    `Waiting for you to approve: ${toolName}`,
     4, // high priority
     ['warning']
   ).catch(() => {});
@@ -125,12 +125,12 @@ function notifyPermissionRequest(sessionId: string, projectPath: string, toolNam
 function notifySessionCompleted(sessionId: string, projectPath: string, summary?: string): void {
   const projectName = projectPath.split('/').pop() || projectPath;
   const message = summary
-    ? `Session in ${projectName} completed: ${summary}`
-    : `Session in ${projectName} has completed.`;
+    ? `${projectName} done — ${summary}`
+    : `${projectName} has finished running.`;
   trySendEvent(
     'session_completed',
     sessionId,
-    'Session Completed',
+    'Session done',
     message,
     3, // default priority
     ['white_check_mark']
@@ -140,12 +140,12 @@ function notifySessionCompleted(sessionId: string, projectPath: string, summary?
 function notifySessionError(sessionId: string, projectPath: string, error?: string): void {
   const projectName = projectPath.split('/').pop() || projectPath;
   const message = error
-    ? `Session in ${projectName} failed: ${error}`
-    : `Session in ${projectName} encountered an error.`;
+    ? `${projectName} hit an error — ${error}`
+    : `${projectName} stopped with an error.`;
   trySendEvent(
     'session_error',
     sessionId,
-    'Session Error',
+    'Session failed',
     message,
     4, // high priority
     ['x']
@@ -163,8 +163,9 @@ async function sendTestNotification(
   return sendNotification(
     {
       topic,
-      title: 'Claude Code UI - Test',
-      message: 'If you see this, ntfy notifications are working!',
+      title: 'Claude Code UI',
+      message:
+        'Notifications are working! You will receive alerts here when sessions need attention.',
       priority: 3,
       tags: ['bell'],
     },
