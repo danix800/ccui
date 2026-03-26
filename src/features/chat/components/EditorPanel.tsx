@@ -15,6 +15,8 @@ interface EditorPanelProps {
   onClose: () => void;
   width: number;
   isResizing?: boolean;
+  isMaximized?: boolean;
+  onMaximizeToggle?: () => void;
 }
 
 type EditorStatus = 'idle' | 'starting' | 'ready' | 'error';
@@ -25,6 +27,8 @@ export default function EditorPanel({
   onClose,
   width,
   isResizing,
+  isMaximized,
+  onMaximizeToggle,
 }: EditorPanelProps) {
   const [status, setStatus] = useState<EditorStatus>('idle');
   const [errorMessage, setErrorMessage] = useState<string>('');
@@ -68,7 +72,7 @@ export default function EditorPanel({
       : null;
 
   return (
-    <div className="h-full flex flex-col bg-gray-900" style={{ width }}>
+    <div className="h-full flex flex-col bg-gray-900" style={isMaximized ? { flex: 1 } : { width }}>
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-1.5 bg-gray-800 border-b border-gray-700 flex-shrink-0">
         <div className="flex items-center gap-2 min-w-0">
@@ -87,20 +91,49 @@ export default function EditorPanel({
           </svg>
           <span className="text-xs text-gray-300 truncate">{workspacePath || 'No workspace'}</span>
         </div>
-        <button
-          onClick={onClose}
-          className="p-1 rounded hover:bg-gray-700 text-gray-400 hover:text-gray-200 transition-colors"
-          title="Close editor"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M6 18L18 6M6 6l12 12"
-            />
-          </svg>
-        </button>
+        <div className="flex items-center gap-1">
+          {onMaximizeToggle && (
+            <button
+              onClick={onMaximizeToggle}
+              className="p-1 rounded hover:bg-gray-700 text-gray-400 hover:text-gray-200 transition-colors"
+              title={isMaximized ? 'Restore' : 'Maximize'}
+            >
+              {isMaximized ? (
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M9 9L4 4m0 0v4m0-4h4m6 6l5 5m0 0v-4m0 4h-4"
+                  />
+                </svg>
+              ) : (
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M15 3h6m0 0v6m0-6l-7 7M9 21H3m0 0v-6m0 6l7-7"
+                  />
+                </svg>
+              )}
+            </button>
+          )}
+          <button
+            onClick={onClose}
+            className="p-1 rounded hover:bg-gray-700 text-gray-400 hover:text-gray-200 transition-colors"
+            title="Close editor"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
+            </svg>
+          </button>
+        </div>
       </div>
 
       {/* Content */}

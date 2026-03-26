@@ -364,6 +364,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   // Editor panel state
   const [showEditor, setShowEditor] = useState(false);
+  const [isEditorMaximized, setIsEditorMaximized] = useState(false);
   const [editorWidth, setEditorWidth] = useState(() =>
     parseInt(localStorage.getItem('editorPanelWidth') || '600', 10)
   );
@@ -1279,7 +1280,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       </style>
       <div ref={outlineContainerRef} className="h-full flex flex-row relative">
         {/* Left column: messages + input */}
-        <div className="flex-1 flex flex-col min-w-0 relative">
+        <div
+          className={`flex-1 flex flex-col min-w-0 relative${isEditorMaximized ? ' hidden' : ''}`}
+        >
           {/* Messages Area - Scrollable */}
           <div className="flex-1 flex flex-col min-h-0 relative border-b border-gray-200 dark:border-gray-700">
             <div className="flex-1 flex flex-col min-w-0 min-h-0">
@@ -1809,7 +1812,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         </div>
 
         {/* Outline resize handle */}
-        {showOutline && (
+        {showOutline && !isEditorMaximized && (
           <div
             className={`h-full w-1 cursor-col-resize flex-shrink-0 group ${
               isResizingOutline ? 'bg-primary' : 'hover:bg-primary/50'
@@ -1826,7 +1829,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
         {/* Outline Panel - right side, full height */}
         <SessionOutlinePanel
-          visible={showOutline}
+          visible={showOutline && !isEditorMaximized}
           entries={outlineEntries}
           detail={outlineDetail}
           onDetailChange={setOutlineDetail}
@@ -1850,7 +1853,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         />
 
         {/* Editor resize handle */}
-        {showEditor && (
+        {showEditor && !isEditorMaximized && (
           <div
             className={`h-full w-1 cursor-col-resize flex-shrink-0 group ${
               isResizingEditor ? 'bg-primary' : 'hover:bg-primary/50'
@@ -1868,9 +1871,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         <EditorPanel
           visible={showEditor}
           workspacePath={selectedProject?.path ?? null}
-          onClose={() => setShowEditor(false)}
+          onClose={() => {
+            setIsEditorMaximized(false);
+            setShowEditor(false);
+          }}
           width={editorWidth}
           isResizing={isResizingEditor}
+          isMaximized={isEditorMaximized}
+          onMaximizeToggle={() => setIsEditorMaximized((v) => !v)}
         />
       </div>
 
