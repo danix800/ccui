@@ -14,7 +14,7 @@
 
 import { spawn, execSync } from 'child_process';
 import fs from 'fs/promises';
-import net from 'net';
+import fsSync from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -22,6 +22,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PROJECT_ROOT = path.resolve(__dirname, '..');
 const STATE_FILE = path.join(PROJECT_ROOT, '.dev-server.json');
+const LOG_FILE = path.join(PROJECT_ROOT, 'server.log');
 
 // Port ranges
 const SERVER_PORT_START = 3000;
@@ -35,7 +36,10 @@ async function isPortAvailable(port) {
   return new Promise((resolve) => {
     // Use lsof to check if ANY process is listening on this port
     try {
-      const result = execSync(`lsof -ti:${port}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+      const result = execSync(`lsof -ti:${port}`, {
+        encoding: 'utf8',
+        stdio: ['pipe', 'pipe', 'pipe'],
+      }).trim();
       // If lsof returns any PIDs, the port is in use
       resolve(!result);
     } catch {
@@ -136,7 +140,62 @@ function generateId() {
 }
 
 /**
- * Start the development server
+ * Poll the log file for a pattern, printing new content to terminal.
+ * Returns the regex match and final file position.
+ */
+function waitForLogPattern(pattern, startPos, timeoutMs, processToWatch) {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      clearInterval(interval);
+      reject(new Error(`Timeout waiting for ready signal (${timeoutMs / 1000}s)`));
+    }, timeoutMs);
+
+    let pos = startPos;
+    let exited = false;
+
+    if (processToWatch) {
+      processToWatch.on('exit', (code) => {
+        exited = true;
+        clearTimeout(timeout);
+        clearInterval(interval);
+        reject(new Error(`Process exited with code ${code} before becoming ready`));
+      });
+    }
+
+    const check = () => {
+      if (exited) return;
+      try {
+        const stat = fsSync.statSync(LOG_FILE);
+        if (stat.size > pos) {
+          const buf = Buffer.alloc(stat.size - pos);
+          const fd = fsSync.openSync(LOG_FILE, 'r');
+          fsSync.readSync(fd, buf, 0, buf.length, pos);
+          fsSync.closeSync(fd);
+          const text = buf.toString();
+          pos += buf.length;
+
+          // Print to terminal during startup
+          process.stdout.write(text);
+
+          const match = text.match(pattern);
+          if (match) {
+            clearTimeout(timeout);
+            clearInterval(interval);
+            resolve({ match, pos });
+          }
+        }
+      } catch {
+        // File might not exist yet or be locked, retry
+      }
+    };
+
+    const interval = setInterval(check, 200);
+    check(); // Run immediately first
+  });
+}
+
+/**
+ * Start the development server (detached background mode)
  */
 async function start() {
   console.log('Starting development server...\n');
@@ -149,8 +208,12 @@ async function start() {
 
     if (serverRunning || clientRunning) {
       console.error('Error: Development server is already running!');
-      console.error(`  Server: PID ${existingState.server?.pid}, port ${existingState.server?.port}, http://localhost:${existingState.server?.port}`);
-      console.error(`  Client: PID ${existingState.client?.pid}, port ${existingState.client?.port}, http://localhost:${existingState.client?.port}`);
+      console.error(
+        `  Server: PID ${existingState.server?.pid}, port ${existingState.server?.port}, http://localhost:${existingState.server?.port}`
+      );
+      console.error(
+        `  Client: PID ${existingState.client?.pid}, port ${existingState.client?.port}, http://localhost:${existingState.client?.port}`
+      );
       console.error('\nUse "npm run dev:stop" to stop the existing server first.');
       process.exit(1);
     }
@@ -167,6 +230,37 @@ async function start() {
   console.log(`Worktree: ${worktreeName}`);
   console.log(`Starting server...\n`);
 
+  // Write separator to log file
+  const timestamp = new Date().toISOString();
+  fsSync.appendFileSync(LOG_FILE, `\n=== Dev server started at ${timestamp} ===\n`);
+  const startPos = fsSync.statSync(LOG_FILE).size;
+
+  // Open log file fd (inherited by child processes for direct writing)
+  const logFd = fsSync.openSync(LOG_FILE, 'a');
+
+  // Track spawned processes for cleanup on startup failure
+  let serverProcess = null;
+  let clientProcess = null;
+
+  const startupCleanup = (signal) => {
+    console.log(`\nStartup interrupted (${signal}), cleaning up...`);
+    if (serverProcess)
+      try {
+        process.kill(-serverProcess.pid, 'SIGTERM');
+      } catch {}
+    if (clientProcess)
+      try {
+        process.kill(-clientProcess.pid, 'SIGTERM');
+      } catch {}
+    try {
+      fsSync.closeSync(logFd);
+    } catch {}
+    deleteState().then(() => process.exit(1));
+  };
+
+  process.on('SIGINT', () => startupCleanup('SIGINT'));
+  process.on('SIGTERM', () => startupCleanup('SIGTERM'));
+
   // Prepare environment for server
   // Include --expose-gc so the /api/debug/memory/gc endpoint can trigger GC
   const existingNodeOptions = process.env.NODE_OPTIONS || '';
@@ -181,67 +275,43 @@ async function start() {
     WORKTREE_NAME: worktreeName,
     WORKTREE_ID: worktreeId,
     NODE_OPTIONS: nodeOptions,
-    CLAUDE_CODE_UI_DEV: 'true'
+    CLAUDE_CODE_UI_DEV: 'true',
   };
 
-  // Step 1: Start server first and wait for it to be ready
-  const serverProcess = spawn('npx', ['tsx', 'server/index.ts'], {
+  // Step 1: Start server (detached, output to log file)
+  serverProcess = spawn('npx', ['tsx', 'server/index.ts'], {
     cwd: PROJECT_ROOT,
     env: serverEnv,
-    stdio: ['ignore', 'pipe', 'pipe'],  // ignore stdin for background compatibility
-    shell: false
+    stdio: ['ignore', logFd, logFd],
+    detached: true,
+    shell: false,
   });
 
-  let actualServerPort = null;
-  let serverPid = serverProcess.pid;
+  const serverPid = serverProcess.pid;
 
-  // Promise to wait for server ready
-  const serverReady = new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      reject(new Error('Server startup timeout (30s)'));
-    }, 30000);
-
-    const checkOutput = (data) => {
-      const output = data.toString();
-      process.stdout.write(output); // Pass through output
-
-      // Look for the ready marker
-      const match = output.match(/\[SERVER_READY\] port=(\d+)/);
-      if (match) {
-        clearTimeout(timeout);
-        actualServerPort = parseInt(match[1]);
-        resolve(actualServerPort);
-      }
-    };
-
-    serverProcess.stdout.on('data', checkOutput);
-    serverProcess.stderr.on('data', (data) => {
-      process.stderr.write(data.toString());
-    });
-
-    serverProcess.on('error', (err) => {
-      clearTimeout(timeout);
-      reject(err);
-    });
-
-    serverProcess.on('exit', (code) => {
-      if (!actualServerPort) {
-        clearTimeout(timeout);
-        reject(new Error(`Server exited with code ${code} before becoming ready`));
-      }
-    });
-  });
-
+  // Wait for server ready by polling the log file
+  let actualServerPort;
   try {
-    actualServerPort = await serverReady;
+    const result = await waitForLogPattern(
+      /\[SERVER_READY\] port=(\d+)/,
+      startPos,
+      30000,
+      serverProcess
+    );
+    actualServerPort = parseInt(result.match[1]);
     console.log(`\nServer ready on port ${actualServerPort}`);
   } catch (err) {
     console.error(`\nError: ${err.message}`);
-    serverProcess.kill();
+    try {
+      process.kill(-serverProcess.pid, 'SIGTERM');
+    } catch {}
+    try {
+      fsSync.closeSync(logFd);
+    } catch {}
     process.exit(1);
   }
 
-  // Step 2: Find available client port and start Vite
+  // Step 2: Find available client port and start Vite (detached, output to log file)
   const initialClientPort = await findAvailablePort(CLIENT_PORT_START);
   console.log(`Starting client...\n`);
 
@@ -250,68 +320,33 @@ async function start() {
     PORT: String(actualServerPort), // Use actual server port for proxy
     VITE_PORT: String(initialClientPort),
     WORKTREE_NAME: worktreeName,
-    WORKTREE_ID: worktreeId
+    WORKTREE_ID: worktreeId,
   };
 
   const viteBin = path.join(PROJECT_ROOT, 'node_modules', '.bin', 'vite');
-  const clientProcess = spawn(viteBin, ['--host', '--port', String(initialClientPort)], {
+  clientProcess = spawn(viteBin, ['--host', '--port', String(initialClientPort)], {
     cwd: PROJECT_ROOT,
     env: clientEnv,
-    stdio: ['pipe', 'pipe', 'pipe']  // use pipe for stdin to keep vite running
+    stdio: ['ignore', logFd, logFd],
+    detached: true,
   });
 
+  const clientPid = clientProcess.pid;
+
+  // Wait for Vite ready by polling the log file
   let actualClientPort = initialClientPort;
-  let clientPid = clientProcess.pid;
-
-  // Wait for Vite to be ready and get actual port
-  const clientReady = new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      // If timeout, assume initial port worked
-      resolve(initialClientPort);
-    }, 15000);
-
-    const checkOutput = (data) => {
-      const output = data.toString();
-      process.stdout.write(output);
-
-      // Vite outputs: "Local:   http://localhost:5174/"
-      const match = output.match(/Local:\s+http:\/\/localhost:(\d+)/);
-      if (match) {
-        clearTimeout(timeout);
-        actualClientPort = parseInt(match[1]);
-        resolve(actualClientPort);
-      }
-    };
-
-    // Check both stdout and stderr (Vite may use either)
-    clientProcess.stdout.on('data', checkOutput);
-    clientProcess.stderr.on('data', (data) => {
-      const output = data.toString();
-      process.stderr.write(output);
-
-      // Also check stderr for the port
-      const match = output.match(/Local:\s+http:\/\/localhost:(\d+)/);
-      if (match) {
-        clearTimeout(timeout);
-        actualClientPort = parseInt(match[1]);
-        resolve(actualClientPort);
-      }
-    });
-
-    clientProcess.on('error', (err) => {
-      clearTimeout(timeout);
-      reject(new Error(`Failed to start Vite: ${err.message}`));
-    });
-
-    clientProcess.on('exit', (code) => {
-      if (code !== 0 && code !== null) {
-        clearTimeout(timeout);
-        reject(new Error(`Vite exited with code ${code}`));
-      }
-    });
-  });
-
-  actualClientPort = await clientReady;
+  try {
+    const currentPos = fsSync.statSync(LOG_FILE).size;
+    const result = await waitForLogPattern(
+      /Local:\s+http:\/\/localhost:(\d+)/,
+      currentPos,
+      15000,
+      clientProcess
+    );
+    actualClientPort = parseInt(result.match[1]);
+  } catch {
+    // Timeout is OK, assume initial port worked
+  }
 
   // Write state file with actual ports
   const state = {
@@ -320,59 +355,32 @@ async function start() {
       port: actualServerPort,
       startedAt: new Date().toISOString(),
       worktree: worktreeName,
-      command: 'npm run dev'
+      command: 'npm run dev',
     },
     client: {
       pid: clientPid,
       port: actualClientPort,
-      startedAt: new Date().toISOString()
+      startedAt: new Date().toISOString(),
     },
     env: {
       WORKTREE_NAME: worktreeName,
-      WORKTREE_ID: worktreeId
-    }
+      WORKTREE_ID: worktreeId,
+    },
   };
 
   await writeState(state);
   console.log(`\nState saved to ${STATE_FILE}`);
   console.log(`Server: http://localhost:${actualServerPort}`);
-  console.log(`Client: http://localhost:${actualClientPort}\n`);
+  console.log(`Client: http://localhost:${actualClientPort}`);
+  console.log(`Log: ${LOG_FILE}`);
+  console.log('\nDev server is running in background. Use "npm run dev:stop" to stop.');
 
-  // Handle exit - use flag to prevent multiple cleanup attempts
-  let cleaningUp = false;
-  const cleanup = async (signal) => {
-    if (cleaningUp) return;
-    cleaningUp = true;
-    console.log(`\nShutting down (${signal || 'exit'})...`);
-    try { serverProcess.kill(); } catch {}
-    try { clientProcess.kill(); } catch {}
-    await deleteState();
-    process.exit(0);
-  };
+  // Detach child processes so dev-manager can exit
+  serverProcess.unref();
+  clientProcess.unref();
+  fsSync.closeSync(logFd);
 
-  // Handle all termination signals
-  process.on('SIGINT', () => cleanup('SIGINT'));
-  process.on('SIGTERM', () => cleanup('SIGTERM'));
-  process.on('SIGHUP', () => cleanup('SIGHUP'));
-
-  // If either process exits, kill the other
-  serverProcess.on('exit', async (code) => {
-    if (cleaningUp) return;
-    cleaningUp = true;
-    console.log(`Server exited with code ${code}`);
-    try { clientProcess.kill(); } catch {}
-    await deleteState();
-    process.exit(code || 0);
-  });
-
-  clientProcess.on('exit', async (code) => {
-    if (cleaningUp) return;
-    cleaningUp = true;
-    console.log(`Client exited with code ${code}`);
-    try { serverProcess.kill(); } catch {}
-    await deleteState();
-    process.exit(code || 0);
-  });
+  // dev-manager exits, child processes continue in background
 }
 
 /**
