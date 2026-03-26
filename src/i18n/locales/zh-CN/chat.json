@@ -132,7 +132,15 @@
     "clickToChangeMode": "点击更改权限模式（或在输入框中按 Tab）",
     "showAllCommands": "显示所有命令",
     "editImage": "在画布中编辑",
-    "clear": "清除输入"
+    "clear": "清除输入",
+    "startRecording": "开始录音",
+    "stopRecording": "停止录音",
+    "recording": "录音中...",
+    "transcribing": "转录中...",
+    "speechNotAllowed": "麦克风权限被拒绝",
+    "speechNoMic": "未找到麦克风",
+    "speechNoHttps": "麦克风需要 HTTPS",
+    "speechTranscriptionFailed": "转录失败"
   },
   "thinkingMode": {
     "selector": {

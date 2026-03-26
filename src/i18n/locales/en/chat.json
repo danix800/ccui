@@ -132,7 +132,15 @@
     "clickToChangeMode": "Click to change permission mode (or press Tab in input)",
     "showAllCommands": "Show all commands",
     "editImage": "Edit in Canvas",
-    "clear": "Clear input"
+    "clear": "Clear input",
+    "startRecording": "Start recording",
+    "stopRecording": "Stop recording",
+    "recording": "Recording...",
+    "transcribing": "Transcribing...",
+    "speechNotAllowed": "Mic access denied",
+    "speechNoMic": "No microphone found",
+    "speechNoHttps": "HTTPS required for mic",
+    "speechTranscriptionFailed": "Transcription failed"
   },
   "thinkingMode": {
     "selector": {
