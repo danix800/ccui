@@ -36,6 +36,7 @@ interface NtfyConfig {
   ntfy_topic?: string | null;
   ntfy_auth_token?: string | null;
   ntfy_events?: string | null;
+  ntfy_enabled?: number | null;
 }
 
 // User onboarding status interface
@@ -118,7 +119,7 @@ const userDb = {
   getNtfyConfig: (userId: number): NtfyConfig | undefined => {
     const row = db
       .prepare(
-        'SELECT ntfy_server_url, ntfy_topic, ntfy_auth_token, ntfy_events FROM users WHERE id = ?'
+        'SELECT ntfy_server_url, ntfy_topic, ntfy_auth_token, ntfy_events, ntfy_enabled FROM users WHERE id = ?'
       )
       .get(userId) as NtfyConfig | undefined;
     return row;
@@ -140,10 +141,14 @@ const userDb = {
   getFirstNtfyConfig: (): (NtfyConfig & { id: number }) | undefined => {
     const row = db
       .prepare(
-        'SELECT id, ntfy_server_url, ntfy_topic, ntfy_auth_token, ntfy_events FROM users WHERE is_active = 1 LIMIT 1'
+        'SELECT id, ntfy_server_url, ntfy_topic, ntfy_auth_token, ntfy_events, ntfy_enabled FROM users WHERE is_active = 1 LIMIT 1'
       )
       .get() as (NtfyConfig & { id: number }) | undefined;
     return row;
+  },
+
+  updateNtfyEnabled: (userId: number, enabled: boolean): void => {
+    db.prepare('UPDATE users SET ntfy_enabled = ? WHERE id = ?').run(enabled ? 1 : 0, userId);
   },
 };
 

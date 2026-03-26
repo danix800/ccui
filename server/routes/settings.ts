@@ -215,6 +215,7 @@ router.get('/ntfy', async (req: Request, res: Response): Promise<void> => {
     const user = (req as Request & { user: UserInfo }).user;
     const config = userDb.getNtfyConfig(user.id);
     res.json({
+      enabled: !!config?.ntfy_enabled,
       server_url: config?.ntfy_server_url || '',
       topic: config?.ntfy_topic || '',
       has_token: !!config?.ntfy_auth_token,
@@ -264,6 +265,25 @@ router.post('/ntfy', async (req: Request, res: Response): Promise<void> => {
   } catch (error) {
     console.error('Error saving ntfy config:', error);
     res.status(500).json({ error: 'Failed to save ntfy configuration' });
+  }
+});
+
+// Toggle ntfy enabled/disabled
+router.patch('/ntfy/enabled', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const user = (req as Request & { user: UserInfo }).user;
+    const { enabled } = req.body as { enabled?: boolean };
+
+    if (typeof enabled !== 'boolean') {
+      res.status(400).json({ error: 'enabled must be a boolean' });
+      return;
+    }
+
+    userDb.updateNtfyEnabled(user.id, enabled);
+    res.json({ success: true, enabled });
+  } catch (error) {
+    console.error('Error toggling ntfy enabled:', error);
+    res.status(500).json({ error: 'Failed to toggle ntfy' });
   }
 });
 

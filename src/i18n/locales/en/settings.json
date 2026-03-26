@@ -68,6 +68,8 @@
     "sendByCtrlEnter": "Send by Ctrl+Enter",
     "sendByCtrlEnterDescription": "When enabled, pressing Ctrl+Enter will send the message instead of just Enter. This is useful for IME users to avoid accidental sends.",
     "browserNotifications": "Browser Notifications",
+    "ntfyNotifications": "ntfy Push",
+    "ntfyNotConfigured": "Configure in Settings → Notifications",
     "notificationsDenied": "Notifications blocked. Please enable in browser settings.",
     "requestPermission": "Request Permission",
     "dragHandle": {

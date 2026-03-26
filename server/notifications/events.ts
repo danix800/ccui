@@ -58,6 +58,7 @@ function resolveNtfyConfig(): {
 } | null {
   const config = userDb.getFirstNtfyConfig();
   if (!config?.ntfy_topic) return null;
+  if (!config.ntfy_enabled) return null;
 
   let events: NtfyEvents = {
     permission_request: true,

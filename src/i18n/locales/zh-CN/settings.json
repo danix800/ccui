@@ -68,6 +68,8 @@
     "sendByCtrlEnter": "使用 Ctrl+Enter 发送",
     "sendByCtrlEnterDescription": "启用后，按 Ctrl+Enter 发送消息，而不是仅按 Enter。这对于使用输入法的用户可以避免意外发送。",
     "browserNotifications": "浏览器通知",
+    "ntfyNotifications": "ntfy 推送",
+    "ntfyNotConfigured": "请先在 设置 → 通知 中配置",
     "notificationsDenied": "通知已被阻止。请在浏览器设置中启用。",
     "requestPermission": "请求权限",
     "dragHandle": {

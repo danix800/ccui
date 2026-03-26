@@ -1,6 +1,9 @@
-import { Bell } from 'lucide-react';
-import React from 'react';
+import { Bell, Radio } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+
+import { authenticatedFetch } from '@/utils/api';
+
 interface NotificationSettingsProps {
   enableNotifications?: boolean;
   notificationPermission?: NotificationPermission;
@@ -15,6 +18,33 @@ const NotificationSettings: React.FC<NotificationSettingsProps> = ({
   onRequestNotificationPermission,
 }: NotificationSettingsProps) => {
   const { t } = useTranslation('settings');
+  const [ntfyEnabled, setNtfyEnabled] = useState(false);
+  const [ntfyConfigured, setNtfyConfigured] = useState(false);
+
+  useEffect(() => {
+    authenticatedFetch('/api/settings/ntfy')
+      .then((res) => {
+        if (res.ok) return res.json();
+        return null;
+      })
+      .then((data) => {
+        if (data) {
+          setNtfyEnabled(!!data.enabled);
+          setNtfyConfigured(!!data.topic);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleNtfyToggle = useCallback((enabled: boolean) => {
+    setNtfyEnabled(enabled);
+    authenticatedFetch('/api/settings/ntfy/enabled', {
+      method: 'PATCH',
+      body: JSON.stringify({ enabled }),
+    }).catch(() => {
+      setNtfyEnabled(!enabled);
+    });
+  }, []);
 
   return (
     <div className="space-y-2">
@@ -33,7 +63,6 @@ const NotificationSettings: React.FC<NotificationSettingsProps> = ({
             checked={enableNotifications}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
               onEnableNotificationsChange?.(e.target.checked);
-              // Request permission when enabled for the first time
               if (
                 e.target.checked &&
                 notificationPermission === 'default' &&
@@ -57,6 +86,29 @@ const NotificationSettings: React.FC<NotificationSettingsProps> = ({
           >
             {t('quickSettings.requestPermission')}
           </button>
+        )}
+      </div>
+
+      <div className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors border border-transparent hover:border-gray-300 dark:hover:border-gray-600">
+        <label className="flex items-center justify-between cursor-pointer">
+          <span className="flex items-center gap-2 text-sm text-gray-900 dark:text-white">
+            <Radio className="h-4 w-4 text-gray-600 dark:text-gray-400" />
+            {t('quickSettings.ntfyNotifications', 'ntfy Push')}
+          </span>
+          <input
+            type="checkbox"
+            checked={ntfyEnabled}
+            disabled={!ntfyConfigured}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+              handleNtfyToggle(e.target.checked)
+            }
+            className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-blue-600 dark:text-blue-500 focus:ring-blue-500 focus:ring-2 dark:focus:ring-blue-400 bg-gray-100 dark:bg-gray-800 checked:bg-blue-600 dark:checked:bg-blue-600 disabled:opacity-50"
+          />
+        </label>
+        {!ntfyConfigured && (
+          <p className="text-xs text-muted-foreground mt-2">
+            {t('quickSettings.ntfyNotConfigured', 'Configure in Settings → Notifications')}
+          </p>
         )}
       </div>
     </div>
