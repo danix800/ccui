@@ -1318,6 +1318,15 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                           showThinking={showThinking}
                           selectedProject={selectedProject}
                           provider={provider}
+                          model={
+                            provider === 'cursor'
+                              ? cursorModel
+                              : provider === 'codex'
+                                ? codexModel
+                                : provider === 'opencode'
+                                  ? opencodeModel
+                                  : claudeModel
+                          }
                           onRegisterImage={registerImagePath}
                           onPreviewImage={setGlobalPreviewImage}
                         />

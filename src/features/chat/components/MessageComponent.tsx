@@ -107,6 +107,7 @@ interface MessageComponentProps {
   permissionSuggestion?: unknown;
   prevMessage?: MessageType;
   provider?: string;
+  model?: string;
   renderMessageContent?: () => unknown;
   selectedProject?: Parameters<typeof renderEditToolInput>[3];
   showRawParameters?: boolean;
@@ -153,6 +154,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
     showThinking,
     selectedProject,
     provider,
+    model,
     onRegisterImage,
     onPreviewImage,
     pendingPermissionRequests,
@@ -989,6 +991,11 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                     : provider === 'opencode'
                       ? 'OpenCode'
                       : 'Claude'}
+                {model && (
+                  <span className="ml-2 text-xs font-normal text-gray-400 dark:text-gray-500">
+                    {model}
+                  </span>
+                )}
               </div>
             </div>
           )}
