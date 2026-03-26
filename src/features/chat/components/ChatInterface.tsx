@@ -1030,15 +1030,18 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     const onToggleDebug = () => setShowDebug((v) => !v);
     const onToggleNotebook = () => setShowNotebook((v) => !v);
     const onToggleCanvas = () => toggleCanvas();
+    const onToggleEditor = () => setShowEditor((v) => !v);
     window.addEventListener('toggle-outline', onToggleOutline);
     window.addEventListener('toggle-debug', onToggleDebug);
     window.addEventListener('toggle-notebook', onToggleNotebook);
     window.addEventListener('toggle-canvas', onToggleCanvas);
+    window.addEventListener('toggle-editor', onToggleEditor);
     return () => {
       window.removeEventListener('toggle-outline', onToggleOutline);
       window.removeEventListener('toggle-debug', onToggleDebug);
       window.removeEventListener('toggle-notebook', onToggleNotebook);
       window.removeEventListener('toggle-canvas', onToggleCanvas);
+      window.removeEventListener('toggle-editor', onToggleEditor);
     };
   }, [toggleCanvas]);
 
@@ -1436,36 +1439,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
                   {/* Sub-buttons - hidden by default, shown on hover of FAB button */}
                   <div className="absolute bottom-full right-0 pb-2 flex flex-col items-end gap-2 transition-all duration-200 opacity-0 scale-95 translate-y-2 pointer-events-none group-hover/fab:opacity-100 group-hover/fab:scale-100 group-hover/fab:translate-y-0 group-hover/fab:pointer-events-auto">
-                    {/* Terminal */}
-                    <button
-                      onClick={() => {
-                        window.dispatchEvent(new Event('toggle-floating-terminal'));
-                      }}
-                      className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
-                        showTerminal
-                          ? 'bg-blue-500 border-blue-500 text-white'
-                          : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
-                      }`}
-                      title="Toggle terminal"
-                    >
-                      <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
-                        {t('fab.terminal')}
-                      </span>
-                      <svg
-                        className="w-4 h-4 flex-shrink-0"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                        />
-                      </svg>
-                    </button>
-
                     {/* Outline */}
                     <button
                       onClick={() => setShowOutline((v) => !v)}
@@ -1547,32 +1520,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                         strokeLinejoin="round"
                       >
                         <path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
-                      </svg>
-                    </button>
-
-                    {/* Editor */}
-                    <button
-                      onClick={() => setShowEditor((v) => !v)}
-                      className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
-                        showEditor
-                          ? 'bg-blue-500 border-blue-500 text-white'
-                          : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
-                      }`}
-                      title="Toggle VS Code editor"
-                    >
-                      <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
-                        {t('fab.editor', 'Editor')}
-                      </span>
-                      <svg
-                        className="w-4 h-4 flex-shrink-0"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
                       </svg>
                     </button>
 

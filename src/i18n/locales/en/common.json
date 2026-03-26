@@ -23,6 +23,7 @@
     "shell": "Terminal",
     "files": "Files",
     "git": "Source Control",
+    "editor": "Editor",
     "tasks": "Tasks",
     "archives": "Archives",
     "split": "Split"

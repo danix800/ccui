@@ -240,14 +240,12 @@
   },
   "fab": {
     "canvas": "Canvas",
-    "terminal": "Terminal",
     "outline": "Outline",
     "notebook": "Notebook",
     "debug": "Debug",
     "split": "Split",
     "splitEnable": "Split view",
-    "splitDisable": "Exit split view",
-    "editor": "Editor"
+    "splitDisable": "Exit split view"
   },
   "outline": {
     "title": "Outline",

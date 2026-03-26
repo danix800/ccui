@@ -23,6 +23,7 @@
     "shell": "终端",
     "files": "文件",
     "git": "源码",
+    "editor": "编辑",
     "tasks": "任务",
     "archives": "归档",
     "split": "分屏"

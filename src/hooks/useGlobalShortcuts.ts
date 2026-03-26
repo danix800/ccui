@@ -18,9 +18,6 @@ const ACTION_HANDLERS: Record<ShortcutAction, (callbacks: GlobalShortcutCallback
   'toggle-outline': () => {
     window.dispatchEvent(new Event('toggle-outline'));
   },
-  'toggle-terminal': () => {
-    window.dispatchEvent(new Event('toggle-floating-terminal'));
-  },
   'toggle-debug': () => {
     window.dispatchEvent(new Event('toggle-debug'));
   },
@@ -32,8 +29,6 @@ const ACTION_HANDLERS: Record<ShortcutAction, (callbacks: GlobalShortcutCallback
   },
   // Tab navigation
   'tab-chat': (cb) => cb.setActiveTab('chat'),
-  'tab-files': (cb) => cb.setActiveTab('files'),
-  'tab-git': (cb) => cb.setActiveTab('git'),
   'tab-archives': (cb) => cb.setActiveTab('archives'),
   'toggle-split-view': (cb) => {
     if (cb.activeTab === 'chat') {

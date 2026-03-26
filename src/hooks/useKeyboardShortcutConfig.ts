@@ -4,14 +4,11 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react';
 export type ShortcutAction =
   // Bottom-right FAB area
   | 'toggle-outline'
-  | 'toggle-terminal'
   | 'toggle-debug'
   | 'toggle-notebook'
   | 'toggle-canvas'
   // Top-right tabs
   | 'tab-chat'
-  | 'tab-files'
-  | 'tab-git'
   | 'tab-archives'
   | 'toggle-split-view'
   // Top-left sidebar
@@ -66,12 +63,6 @@ export const DEFAULT_SHORTCUTS: ShortcutEntry[] = [
     config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'o' },
   },
   {
-    action: 'toggle-terminal',
-    label: 'Terminal',
-    group: 'fab',
-    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 't' },
-  },
-  {
     action: 'toggle-debug',
     label: 'Debug',
     group: 'fab',
@@ -95,18 +86,6 @@ export const DEFAULT_SHORTCUTS: ShortcutEntry[] = [
     label: 'Chat Tab',
     group: 'tabs',
     config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'c' },
-  },
-  {
-    action: 'tab-files',
-    label: 'Files Tab',
-    group: 'tabs',
-    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'f' },
-  },
-  {
-    action: 'tab-git',
-    label: 'Source Control',
-    group: 'tabs',
-    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'g' },
   },
   {
     action: 'tab-archives',
