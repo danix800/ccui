@@ -278,16 +278,18 @@ router.post('/ntfy/test', async (req: Request, res: Response): Promise<void> => 
       return;
     }
 
-    const success = await sendTestNotification(
+    const result = await sendTestNotification(
       config.ntfy_server_url ?? null,
       config.ntfy_topic,
       config.ntfy_auth_token ?? null
     );
 
-    if (success) {
+    if (result.success) {
       res.json({ success: true, message: 'Test notification sent' });
     } else {
-      res.status(502).json({ error: 'Failed to send test notification to ntfy server' });
+      res.status(502).json({
+        error: `ntfy server error: ${result.error || 'unknown'}`,
+      });
     }
   } catch (error) {
     console.error('Error sending test notification:', error);

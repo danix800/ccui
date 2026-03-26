@@ -6,6 +6,8 @@
 import { userDb } from '@server/database/users';
 import { sendNotification } from '@server/notifications/ntfy';
 
+import type { NtfyResult } from '@server/notifications/ntfy';
+
 // De-duplication: key = `${eventType}:${sessionId}`, value = timestamp
 const recentNotifications = new Map<string, number>();
 const DEDUP_WINDOW_MS = 5 * 60 * 1000; // 5 minutes
@@ -157,7 +159,7 @@ async function sendTestNotification(
   serverUrl: string | null,
   topic: string,
   authToken: string | null
-): Promise<boolean> {
+): Promise<NtfyResult> {
   return sendNotification(
     {
       topic,

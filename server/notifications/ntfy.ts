@@ -18,6 +18,24 @@ interface NtfySendOptions {
   authToken?: string | null;
 }
 
+interface NtfyResult {
+  success: boolean;
+  error?: string;
+}
+
+/**
+ * Build the Authorization header value from a user-provided token.
+ * Accepts: raw token, "Bearer xxx", "Basic xxx", or "tk_xxx" formats.
+ */
+function buildAuthHeader(token: string): string {
+  const trimmed = token.trim();
+  // Already has a scheme prefix
+  if (/^(Bearer|Basic)\s+/i.test(trimmed)) {
+    return trimmed;
+  }
+  return `Bearer ${trimmed}`;
+}
+
 /**
  * Send a notification to an ntfy endpoint.
  * Async, non-blocking — errors are silently caught so they never
@@ -26,7 +44,7 @@ interface NtfySendOptions {
 async function sendNotification(
   ntfyMessage: NtfyMessage,
   options: NtfySendOptions = {}
-): Promise<boolean> {
+): Promise<NtfyResult> {
   const { serverUrl, authToken } = options;
   const baseUrl = (serverUrl || DEFAULT_NTFY_SERVER).replace(/\/+$/, '');
   const url = `${baseUrl}/${encodeURIComponent(ntfyMessage.topic)}`;
@@ -36,7 +54,7 @@ async function sendNotification(
   };
 
   if (authToken) {
-    headers['Authorization'] = `Bearer ${authToken}`;
+    headers['Authorization'] = buildAuthHeader(authToken);
   }
 
   const body: Record<string, unknown> = {
@@ -54,15 +72,23 @@ async function sendNotification(
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) {
-      console.warn(`[WARN] ntfy push failed (HTTP ${response.status}) to server [REDACTED]`);
-      return false;
+      let detail = '';
+      try {
+        detail = await response.text();
+      } catch {
+        // ignore
+      }
+      const errorMsg = `HTTP ${response.status}${detail ? ': ' + detail.slice(0, 200) : ''}`;
+      console.warn(`[WARN] ntfy push failed (${errorMsg}) to server [REDACTED]`);
+      return { success: false, error: errorMsg };
     }
-    return true;
-  } catch {
-    console.warn('[WARN] ntfy push failed (network error) to server [REDACTED]');
-    return false;
+    return { success: true };
+  } catch (err) {
+    const errorMsg = err instanceof Error ? err.message : 'network error';
+    console.warn(`[WARN] ntfy push failed (${errorMsg}) to server [REDACTED]`);
+    return { success: false, error: errorMsg };
   }
 }
 
 export { sendNotification };
-export type { NtfyMessage, NtfySendOptions };
+export type { NtfyMessage, NtfySendOptions, NtfyResult };
