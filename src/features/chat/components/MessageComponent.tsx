@@ -972,7 +972,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
         <div className="w-full group">
           {!isGrouped && (
             <div className="flex items-center space-x-3 mb-2">
-              <div className="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm flex-shrink-0 p-1">
+              <div className="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm flex-shrink-0 p-1">
                 {isAssistant && provider === 'cursor' && <CursorLogo className="w-full h-full" />}
                 {isAssistant && provider === 'codex' && <CodexLogo className="w-full h-full" />}
                 {isAssistant && provider === 'opencode' && (
