@@ -2,6 +2,8 @@ import { Bell, RefreshCw, Send, Check, X } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { authenticatedFetch } from '@/utils/api';
+
 interface NtfyEvents {
   permission_request: boolean;
   session_completed: boolean;
@@ -36,7 +38,7 @@ const NtfySettings: React.FC = () => {
 
   const loadConfig = useCallback(async () => {
     try {
-      const response = await fetch('/api/settings/ntfy', { credentials: 'include' });
+      const response = await authenticatedFetch('/api/settings/ntfy');
       if (response.ok) {
         const config: NtfyConfig = await response.json();
         setServerUrl(config.server_url || '');
@@ -75,10 +77,8 @@ const NtfySettings: React.FC = () => {
         body.auth_token = authToken;
       }
 
-      const response = await fetch('/api/settings/ntfy', {
+      const response = await authenticatedFetch('/api/settings/ntfy', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
         body: JSON.stringify(body),
       });
 
@@ -103,9 +103,8 @@ const NtfySettings: React.FC = () => {
     setTestStatus('sending');
     setTestError('');
     try {
-      const response = await fetch('/api/settings/ntfy/test', {
+      const response = await authenticatedFetch('/api/settings/ntfy/test', {
         method: 'POST',
-        credentials: 'include',
       });
 
       if (response.ok) {
