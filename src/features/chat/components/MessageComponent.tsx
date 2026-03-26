@@ -983,16 +983,18 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                   provider !== 'codex' &&
                   provider !== 'opencode' && <ClaudeLogo className="w-full h-full" />}
               </div>
-              <div className="text-sm font-medium text-gray-900 dark:text-white">
-                {provider === 'cursor'
-                  ? 'Cursor'
-                  : provider === 'codex'
-                    ? 'Codex'
-                    : provider === 'opencode'
-                      ? 'OpenCode'
-                      : 'Claude'}
+              <div className="flex flex-col">
+                <span className="text-sm font-medium text-gray-900 dark:text-white">
+                  {provider === 'cursor'
+                    ? 'Cursor'
+                    : provider === 'codex'
+                      ? 'Codex'
+                      : provider === 'opencode'
+                        ? 'OpenCode'
+                        : 'Claude'}
+                </span>
                 {model && (
-                  <span className="ml-2 text-xs font-normal text-gray-400 dark:text-gray-500">
+                  <span className="text-xs font-normal text-gray-400 dark:text-gray-500 -mt-0.5">
                     {model}
                   </span>
                 )}
