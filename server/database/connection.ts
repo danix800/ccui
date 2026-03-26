@@ -409,6 +409,21 @@ const runMigrations = (): void => {
       }
     }
 
+    // Migration: Add ntfy notification columns to users table
+    {
+      const userCols = db.pragma('table_info(users)') as ColumnInfo[];
+      const userColNames = userCols.map((col) => col.name);
+      if (!userColNames.includes('ntfy_server_url')) {
+        console.log('Running migration: Adding ntfy notification columns to users');
+        db.exec(`
+          ALTER TABLE users ADD COLUMN ntfy_server_url TEXT;
+          ALTER TABLE users ADD COLUMN ntfy_topic TEXT;
+          ALTER TABLE users ADD COLUMN ntfy_auth_token TEXT;
+          ALTER TABLE users ADD COLUMN ntfy_events TEXT DEFAULT '{"permission_request":true,"session_completed":true,"session_error":true}';
+        `);
+      }
+    }
+
     console.log('Database migrations completed successfully');
   } catch (error) {
     const err = error as Error;

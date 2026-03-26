@@ -94,6 +94,7 @@
     "git": "Git",
     "apiTokens": "API 和令牌",
     "tasks": "任务",
+    "notifications": "通知",
     "shortcuts": "快捷键"
   },
   "appearanceSettings": {
@@ -464,5 +465,37 @@
       "title": "快捷键一览",
       "footer": "按 Escape 或点击外部关闭。可在 设置 → 快捷键 中自定义。"
     }
+  },
+  "ntfy": {
+    "title": "推送通知 (ntfy)",
+    "description": "通过 ntfy 接收推送通知，在会话需要关注时及时获知。支持任何 ntfy 兼容客户端。",
+    "serverUrl": "服务器地址",
+    "serverUrlHelp": "留空则使用默认的 ntfy.sh 服务器",
+    "topic": "主题",
+    "topicHelp": "请使用唯一且难以猜测的主题名。任何知道主题名的人都可以阅读您的通知。",
+    "generateTopic": "生成随机主题",
+    "generate": "生成",
+    "authToken": "认证令牌",
+    "optional": "可选",
+    "tokenPlaceholder": "Bearer 认证令牌",
+    "tokenPlaceholderExisting": "令牌已保存 - 输入新令牌以替换",
+    "authTokenHelp": "仅在使用需要认证的自托管 ntfy 服务器时需要",
+    "eventTypes": "通知事件",
+    "events": {
+      "permissionRequest": "权限请求",
+      "permissionRequestDesc": "会话需要审批时通知",
+      "sessionCompleted": "会话完成",
+      "sessionCompletedDesc": "会话运行完成时通知",
+      "sessionError": "会话出错",
+      "sessionErrorDesc": "会话遇到错误时通知"
+    },
+    "save": "保存",
+    "saving": "保存中...",
+    "saved": "已保存",
+    "saveError": "保存失败",
+    "sendTest": "发送测试",
+    "sendingTest": "发送中...",
+    "testSent": "已发送！",
+    "testFailed": "失败"
   }
 }

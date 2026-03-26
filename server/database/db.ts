@@ -6,7 +6,7 @@ export { db, initializeDatabase } from '@server/database/connection';
 
 // Import and re-export all database modules
 export { userDb } from '@server/database/users';
-export type { User } from '@server/database/users';
+export type { User, NtfyConfig } from '@server/database/users';
 export { apiKeysDb } from '@server/database/api-keys';
 export { credentialsDb, githubTokensDb } from '@server/database/credentials';
 export { sessionMetadataDb, messageIndexDb } from '@server/database/sessions';

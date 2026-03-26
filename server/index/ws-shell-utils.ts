@@ -10,6 +10,7 @@ import { WebSocket } from 'ws';
 
 import { SESSION_STATUS } from '@server/index/config';
 import { detectSessionStatus, broadcastSessionStatus } from '@server/index/ws-connection-manager';
+import { notifySessionCompleted, notifySessionError } from '@server/notifications/events';
 
 import type { IPty } from 'node-pty';
 
@@ -256,6 +257,19 @@ export function setupShellProcessHandlers(
       }
       if (session.timeoutId) {
         clearTimeout(session.timeoutId);
+      }
+
+      // Fire ntfy push notification for session completion/error (non-blocking)
+      if (session.sessionId && session.projectPath) {
+        if (session.status === SESSION_STATUS.COMPLETED) {
+          notifySessionCompleted(session.sessionId, session.projectPath);
+        } else if (session.status === SESSION_STATUS.FAILED) {
+          notifySessionError(
+            session.sessionId,
+            session.projectPath,
+            `Exit code ${exitCode.exitCode}`
+          );
+        }
       }
     }
     // Broadcast before deleting (fire-and-forget)

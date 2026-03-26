@@ -1,6 +1,7 @@
 import express from 'express';
 
-import { apiKeysDb, credentialsDb } from '@server/database/db';
+import { apiKeysDb, credentialsDb, userDb } from '@server/database/db';
+import { sendTestNotification } from '@server/notifications/events';
 import { toAPIKeyViewModel } from '@shared/models/core/settings';
 
 import type { Request, Response } from 'express';
@@ -203,5 +204,95 @@ router.patch(
     }
   }
 );
+
+// ===============================
+// Ntfy Notification Settings
+// ===============================
+
+// Get ntfy configuration (never returns auth_token plaintext)
+router.get('/ntfy', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const user = (req as Request & { user: UserInfo }).user;
+    const config = userDb.getNtfyConfig(user.id);
+    res.json({
+      server_url: config?.ntfy_server_url || '',
+      topic: config?.ntfy_topic || '',
+      has_token: !!config?.ntfy_auth_token,
+      events: config?.ntfy_events
+        ? JSON.parse(config.ntfy_events)
+        : {
+            permission_request: true,
+            session_completed: true,
+            session_error: true,
+          },
+    });
+  } catch (error) {
+    console.error('Error fetching ntfy config:', error);
+    res.status(500).json({ error: 'Failed to fetch ntfy configuration' });
+  }
+});
+
+// Save ntfy configuration
+router.post('/ntfy', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const user = (req as Request & { user: UserInfo }).user;
+    const { server_url, topic, auth_token, events } = req.body as {
+      server_url?: string;
+      topic?: string;
+      auth_token?: string | null;
+      events?: Record<string, boolean>;
+    };
+
+    // If auth_token is undefined, preserve existing token
+    let tokenToSave: string | null;
+    if (auth_token === undefined) {
+      const existing = userDb.getNtfyConfig(user.id);
+      tokenToSave = existing?.ntfy_auth_token ?? null;
+    } else {
+      tokenToSave = auth_token || null;
+    }
+
+    userDb.updateNtfyConfig(
+      user.id,
+      server_url || null,
+      topic || null,
+      tokenToSave,
+      events ? JSON.stringify(events) : null
+    );
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error saving ntfy config:', error);
+    res.status(500).json({ error: 'Failed to save ntfy configuration' });
+  }
+});
+
+// Send test notification
+router.post('/ntfy/test', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const user = (req as Request & { user: UserInfo }).user;
+    const config = userDb.getNtfyConfig(user.id);
+
+    if (!config?.ntfy_topic) {
+      res.status(400).json({ error: 'ntfy topic is not configured' });
+      return;
+    }
+
+    const success = await sendTestNotification(
+      config.ntfy_server_url ?? null,
+      config.ntfy_topic,
+      config.ntfy_auth_token ?? null
+    );
+
+    if (success) {
+      res.json({ success: true, message: 'Test notification sent' });
+    } else {
+      res.status(502).json({ error: 'Failed to send test notification to ntfy server' });
+    }
+  } catch (error) {
+    console.error('Error sending test notification:', error);
+    res.status(500).json({ error: 'Failed to send test notification' });
+  }
+});
 
 export default router;

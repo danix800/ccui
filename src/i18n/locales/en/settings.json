@@ -94,6 +94,7 @@
     "git": "Git",
     "apiTokens": "API & Tokens",
     "tasks": "Tasks",
+    "notifications": "Notifications",
     "shortcuts": "Shortcuts"
   },
   "appearanceSettings": {
@@ -464,5 +465,37 @@
       "title": "Keyboard Shortcuts",
       "footer": "Press Escape or click outside to close. Customize in Settings → Shortcuts."
     }
+  },
+  "ntfy": {
+    "title": "Push Notifications (ntfy)",
+    "description": "Receive push notifications via ntfy when sessions need attention. Works with any ntfy-compatible client.",
+    "serverUrl": "Server URL",
+    "serverUrlHelp": "Leave empty to use the default ntfy.sh server",
+    "topic": "Topic",
+    "topicHelp": "Use a unique, hard-to-guess topic. Anyone with the topic name can read your notifications.",
+    "generateTopic": "Generate random topic",
+    "generate": "Generate",
+    "authToken": "Auth Token",
+    "optional": "optional",
+    "tokenPlaceholder": "Bearer token for authentication",
+    "tokenPlaceholderExisting": "Token saved - enter new to replace",
+    "authTokenHelp": "Required only for self-hosted ntfy servers with authentication",
+    "eventTypes": "Notification Events",
+    "events": {
+      "permissionRequest": "Permission Requests",
+      "permissionRequestDesc": "Notify when a session needs approval",
+      "sessionCompleted": "Session Completed",
+      "sessionCompletedDesc": "Notify when a session finishes",
+      "sessionError": "Session Error",
+      "sessionErrorDesc": "Notify when a session encounters an error"
+    },
+    "save": "Save",
+    "saving": "Saving...",
+    "saved": "Saved",
+    "saveError": "Save Failed",
+    "sendTest": "Send Test",
+    "sendingTest": "Sending...",
+    "testSent": "Sent!",
+    "testFailed": "Failed"
   }
 }

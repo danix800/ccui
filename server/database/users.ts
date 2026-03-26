@@ -30,6 +30,14 @@ interface GitConfig {
   git_email?: string;
 }
 
+// Ntfy notification config interface
+interface NtfyConfig {
+  ntfy_server_url?: string | null;
+  ntfy_topic?: string | null;
+  ntfy_auth_token?: string | null;
+  ntfy_events?: string | null;
+}
+
 // User onboarding status interface
 interface OnboardingStatus {
   has_completed_onboarding?: number;
@@ -106,7 +114,38 @@ const userDb = {
       .get(userId) as OnboardingStatus | undefined;
     return row?.has_completed_onboarding === 1;
   },
+
+  getNtfyConfig: (userId: number): NtfyConfig | undefined => {
+    const row = db
+      .prepare(
+        'SELECT ntfy_server_url, ntfy_topic, ntfy_auth_token, ntfy_events FROM users WHERE id = ?'
+      )
+      .get(userId) as NtfyConfig | undefined;
+    return row;
+  },
+
+  updateNtfyConfig: (
+    userId: number,
+    serverUrl: string | null,
+    topic: string | null,
+    authToken: string | null,
+    events: string | null
+  ): void => {
+    const stmt = db.prepare(
+      'UPDATE users SET ntfy_server_url = ?, ntfy_topic = ?, ntfy_auth_token = ?, ntfy_events = ? WHERE id = ?'
+    );
+    stmt.run(serverUrl, topic, authToken, events, userId);
+  },
+
+  getFirstNtfyConfig: (): (NtfyConfig & { id: number }) | undefined => {
+    const row = db
+      .prepare(
+        'SELECT id, ntfy_server_url, ntfy_topic, ntfy_auth_token, ntfy_events FROM users WHERE is_active = 1 LIMIT 1'
+      )
+      .get() as (NtfyConfig & { id: number }) | undefined;
+    return row;
+  },
 };
 
 export { userDb };
-export type { User, GitConfig };
+export type { User, GitConfig, NtfyConfig };

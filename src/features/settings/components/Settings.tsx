@@ -8,6 +8,7 @@ import CodexMcpServerFormModal from '@/features/settings/components/CodexMcpServ
 import CredentialsSettings from '@/features/settings/components/CredentialsSettings';
 import KeyboardShortcutsSettings from '@/features/settings/components/KeyboardShortcutsSettings';
 import McpServerFormModal from '@/features/settings/components/McpServerFormModal';
+import NtfySettings from '@/features/settings/components/NtfySettings';
 import SettingsHeader from '@/features/settings/components/SettingsHeader';
 import TabNavigation from '@/features/settings/components/TabNavigation';
 import TasksSettings from '@/features/taskmaster/components/TasksSettings';
@@ -461,6 +462,13 @@ const Settings: React.FC<SettingsProps> = ({
             {activeTab === 'api' && (
               <div className="space-y-6 md:space-y-8">
                 <CredentialsSettings />
+              </div>
+            )}
+
+            {/* Notifications Tab */}
+            {activeTab === 'notifications' && (
+              <div className="space-y-6 md:space-y-8">
+                <NtfySettings />
               </div>
             )}
 

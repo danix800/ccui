@@ -1,0 +1,179 @@
+/**
+ * Notification event definitions and trigger functions.
+ * Handles de-duplication and user config resolution.
+ */
+
+import { userDb } from '@server/database/users';
+import { sendNotification } from '@server/notifications/ntfy';
+
+// De-duplication: key = `${eventType}:${sessionId}`, value = timestamp
+const recentNotifications = new Map<string, number>();
+const DEDUP_WINDOW_MS = 5 * 60 * 1000; // 5 minutes
+
+type NtfyEventType = 'permission_request' | 'session_completed' | 'session_error';
+
+interface NtfyEvents {
+  permission_request?: boolean;
+  session_completed?: boolean;
+  session_error?: boolean;
+}
+
+/**
+ * Check if a notification was already sent recently for this event.
+ */
+function isDuplicate(eventType: string, sessionId: string): boolean {
+  const key = `${eventType}:${sessionId}`;
+  const lastSent = recentNotifications.get(key);
+  if (lastSent && Date.now() - lastSent < DEDUP_WINDOW_MS) {
+    return true;
+  }
+  return false;
+}
+
+function markSent(eventType: string, sessionId: string): void {
+  const key = `${eventType}:${sessionId}`;
+  recentNotifications.set(key, Date.now());
+
+  // Periodic cleanup of expired entries
+  if (recentNotifications.size > 500) {
+    const now = Date.now();
+    for (const [k, ts] of recentNotifications) {
+      if (now - ts > DEDUP_WINDOW_MS) {
+        recentNotifications.delete(k);
+      }
+    }
+  }
+}
+
+/**
+ * Resolve the first user's ntfy config. Returns null if ntfy is not configured.
+ */
+function resolveNtfyConfig(): {
+  serverUrl: string | null;
+  topic: string;
+  authToken: string | null;
+  events: NtfyEvents;
+} | null {
+  const config = userDb.getFirstNtfyConfig();
+  if (!config?.ntfy_topic) return null;
+
+  let events: NtfyEvents = {
+    permission_request: true,
+    session_completed: true,
+    session_error: true,
+  };
+  if (config.ntfy_events) {
+    try {
+      events = JSON.parse(config.ntfy_events) as NtfyEvents;
+    } catch {
+      // Use defaults
+    }
+  }
+
+  return {
+    serverUrl: config.ntfy_server_url ?? null,
+    topic: config.ntfy_topic,
+    authToken: config.ntfy_auth_token ?? null,
+    events,
+  };
+}
+
+/**
+ * Check if an event type is enabled and send notification if so.
+ */
+async function trySendEvent(
+  eventType: NtfyEventType,
+  sessionId: string,
+  title: string,
+  message: string,
+  priority?: 1 | 2 | 3 | 4 | 5,
+  tags?: string[]
+): Promise<void> {
+  if (isDuplicate(eventType, sessionId)) return;
+
+  const config = resolveNtfyConfig();
+  if (!config) return;
+  if (!config.events[eventType]) return;
+
+  markSent(eventType, sessionId);
+
+  // Fire and forget — never block
+  sendNotification(
+    { topic: config.topic, title, message, priority, tags },
+    { serverUrl: config.serverUrl, authToken: config.authToken }
+  ).catch(() => {});
+}
+
+// ========================
+// Public notification triggers
+// ========================
+
+function notifyPermissionRequest(sessionId: string, projectPath: string, toolName: string): void {
+  const projectName = projectPath.split('/').pop() || projectPath;
+  trySendEvent(
+    'permission_request',
+    sessionId,
+    'Permission Required',
+    `Session in ${projectName} needs approval for: ${toolName}`,
+    4, // high priority
+    ['warning']
+  ).catch(() => {});
+}
+
+function notifySessionCompleted(sessionId: string, projectPath: string, summary?: string): void {
+  const projectName = projectPath.split('/').pop() || projectPath;
+  const message = summary
+    ? `Session in ${projectName} completed: ${summary}`
+    : `Session in ${projectName} has completed.`;
+  trySendEvent(
+    'session_completed',
+    sessionId,
+    'Session Completed',
+    message,
+    3, // default priority
+    ['white_check_mark']
+  ).catch(() => {});
+}
+
+function notifySessionError(sessionId: string, projectPath: string, error?: string): void {
+  const projectName = projectPath.split('/').pop() || projectPath;
+  const message = error
+    ? `Session in ${projectName} failed: ${error}`
+    : `Session in ${projectName} encountered an error.`;
+  trySendEvent(
+    'session_error',
+    sessionId,
+    'Session Error',
+    message,
+    4, // high priority
+    ['x']
+  ).catch(() => {});
+}
+
+/**
+ * Send a test notification to verify config.
+ */
+async function sendTestNotification(
+  serverUrl: string | null,
+  topic: string,
+  authToken: string | null
+): Promise<boolean> {
+  return sendNotification(
+    {
+      topic,
+      title: 'Claude Code UI - Test',
+      message: 'If you see this, ntfy notifications are working!',
+      priority: 3,
+      tags: ['bell'],
+    },
+    { serverUrl, authToken }
+  );
+}
+
+export {
+  notifyPermissionRequest,
+  notifySessionCompleted,
+  notifySessionError,
+  sendTestNotification,
+};
+export type { NtfyEventType, NtfyEvents };

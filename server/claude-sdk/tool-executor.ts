@@ -11,6 +11,7 @@ import {
 } from '@server/claude-sdk/permission-approval';
 import { updateSessionStatus } from '@server/claude-sdk/session-management';
 import { createRequestId } from '@server/claude-sdk/utilities';
+import { notifyPermissionRequest } from '@server/notifications/events';
 import { evaluator as permissionEvaluator } from '@server/permission-evaluator';
 
 import type { ClaudeOptions, SDKOptions, MessageWriter } from '@server/claude-sdk/core';
@@ -410,6 +411,11 @@ async function handleUIPermission({
     input,
     sessionId: currentSessionId,
   });
+
+  // Fire ntfy push notification for permission request (non-blocking)
+  if (currentSessionId) {
+    notifyPermissionRequest(currentSessionId, sdkOptions.cwd || process.cwd(), safeToolName);
+  }
 
   // Wait for the UI; if the SDK cancels, notify the UI so it can dismiss the banner.
   // This does not retry or resurface the prompt; it just reflects the cancellation.
