@@ -15,6 +15,7 @@ import {
 import { registerActiveAgent, deregisterSession } from '@server/claude-sdk/sidechain-poller';
 import { appSessionDb } from '@server/database/app-sessions';
 import { tokenUsageDb } from '@server/database/token-usage';
+import { notifySessionCompleted, notifySessionError } from '@server/notifications/events';
 import { resolveModelPricing, calculateCost } from '@shared/pricing';
 import { isPlainRecord } from '@shared/utils/record';
 
@@ -559,6 +560,7 @@ export function handleQueryCompletion({
     // This allows frontend to see 'completed' status before removal
     if (capturedSessionId) {
       scheduleSessionRemoval(capturedSessionId, 'completed');
+      notifySessionCompleted(capturedSessionId, options.cwd || process.cwd());
     }
   }
 }
@@ -591,6 +593,7 @@ export function handleQueryError({
     // This allows frontend to see 'failed' status before removal
     if (capturedSessionId) {
       scheduleSessionRemoval(capturedSessionId, 'failed');
+      notifySessionError(capturedSessionId, options.cwd || process.cwd());
     }
   }
 }
