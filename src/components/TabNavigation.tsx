@@ -2,6 +2,7 @@
  * TabNavigation.jsx - Tab navigation component
  */
 
+import { GitBranch } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -13,6 +14,7 @@ import Tooltip from '@/components/Tooltip';
 
 type SelectedProject = {
   displayName?: string;
+  gitInfo?: { branch: string; isWorktree: boolean };
 };
 
 type SelectedSession = {
@@ -85,6 +87,14 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
                 </h2>
                 <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
                   {selectedProject!.displayName}
+                  {selectedProject?.gitInfo && (
+                    <span
+                      className={`ml-1 text-gray-400 dark:text-gray-500${selectedProject.gitInfo.isWorktree ? ' italic' : ''}`}
+                    >
+                      • <GitBranch className="w-3 h-3 inline -mt-px" />{' '}
+                      {selectedProject.gitInfo.branch}
+                    </span>
+                  )}
                 </div>
               </div>
             ) : activeTab === 'chat' && !selectedSession ? (
@@ -94,6 +104,14 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
                 </h2>
                 <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
                   {selectedProject!.displayName}
+                  {selectedProject?.gitInfo && (
+                    <span
+                      className={`ml-1 text-gray-400 dark:text-gray-500${selectedProject.gitInfo.isWorktree ? ' italic' : ''}`}
+                    >
+                      • <GitBranch className="w-3 h-3 inline -mt-px" />{' '}
+                      {selectedProject.gitInfo.branch}
+                    </span>
+                  )}
                 </div>
               </div>
             ) : (
@@ -111,6 +129,14 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
                 </h2>
                 <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
                   {selectedProject!.displayName}
+                  {selectedProject?.gitInfo && (
+                    <span
+                      className={`ml-1 text-gray-400 dark:text-gray-500${selectedProject.gitInfo.isWorktree ? ' italic' : ''}`}
+                    >
+                      • <GitBranch className="w-3 h-3 inline -mt-px" />{' '}
+                      {selectedProject.gitInfo.branch}
+                    </span>
+                  )}
                 </div>
               </div>
             )}
