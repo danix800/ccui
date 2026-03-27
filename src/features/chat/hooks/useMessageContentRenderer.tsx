@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
@@ -20,6 +20,9 @@ interface Message {
 const MIN_CONTENT_LENGTH = 2000;
 const MIN_HEADING_COUNT = 2;
 
+// TOC panel width (w-48 = 192px) + gap (ml-4 = 16px)
+const TOC_MARGIN_PX = 208;
+
 /**
  * Hook to render message content based on message type and properties
  * @param message - The message object
@@ -31,6 +34,10 @@ export function useMessageContentRenderer(
   showThinking: boolean
 ): () => JSX.Element {
   const contentRef = useRef<HTMLDivElement | null>(null);
+  const proseRef = useRef<HTMLDivElement | null>(null);
+  const tocStickyRef = useRef<HTMLDivElement | null>(null);
+  const tocExpandedRef = useRef(false);
+  const rafRef = useRef<number | null>(null);
 
   const content = useMemo(
     () => formatUsageLimitText(String(message.content || '')),
@@ -43,6 +50,83 @@ export function useMessageContentRenderer(
   }, [content, message.type]);
 
   const showToc = headings.length >= MIN_HEADING_COUNT;
+
+  // Remove dynamic margin-right from all prose direct children
+  const clearMargins = useCallback(() => {
+    const proseEl = proseRef.current;
+    if (!proseEl) return;
+    for (const child of Array.from(proseEl.children) as HTMLElement[]) {
+      child.style.marginRight = '';
+    }
+  }, []);
+
+  // Apply margin-right to prose children that visually overlap the sticky TOC panel
+  const updateMargins = useCallback(() => {
+    const proseEl = proseRef.current;
+    if (!proseEl) return;
+
+    if (!tocExpandedRef.current || !tocStickyRef.current || window.innerWidth < 1280) {
+      clearMargins();
+      return;
+    }
+
+    const tocRect = tocStickyRef.current.getBoundingClientRect();
+
+    for (const child of Array.from(proseEl.children) as HTMLElement[]) {
+      const childRect = child.getBoundingClientRect();
+      const overlapsVertically = childRect.top < tocRect.bottom && childRect.bottom > tocRect.top;
+      (child as HTMLElement).style.transition = 'margin-right 0.2s ease';
+      (child as HTMLElement).style.marginRight = overlapsVertically ? `${TOC_MARGIN_PX}px` : '';
+    }
+  }, [clearMargins]);
+
+  // Throttle scroll updates via rAF
+  const handleScroll = useCallback(() => {
+    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(updateMargins);
+  }, [updateMargins]);
+
+  // Called by MessageTocPanel when its expanded state changes
+  const handleTocExpandedChange = useCallback(
+    (expanded: boolean) => {
+      tocExpandedRef.current = expanded;
+      if (!expanded) {
+        clearMargins();
+      } else {
+        requestAnimationFrame(updateMargins);
+      }
+    },
+    [clearMargins, updateMargins]
+  );
+
+  // Attach scroll listener to the chat scroll container
+  useEffect(() => {
+    if (!showToc) {
+      clearMargins();
+      return;
+    }
+
+    const container = contentRef.current;
+    if (!container) return;
+
+    const scrollParent =
+      container.closest<HTMLElement>('[data-chat-scroll]') ??
+      container.closest<HTMLElement>('.overflow-y-auto');
+    if (!scrollParent) return;
+
+    scrollParent.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('resize', handleScroll, { passive: true });
+
+    return () => {
+      scrollParent.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', handleScroll);
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      clearMargins();
+    };
+  }, [showToc, handleScroll, clearMargins]);
 
   const renderRegularMessage = (): JSX.Element => {
     // Detect if content is pure JSON (starts with { or [)
@@ -88,9 +172,20 @@ export function useMessageContentRenderer(
       resetHeadingCounter();
 
       return (
-        <div ref={contentRef}>
-          <div className="prose prose-sm max-w-none dark:prose-invert prose-gray min-w-0">
-            {showToc && <MessageTocPanel headings={headings} contentRef={contentRef} />}
+        // position: relative so the absolutely-positioned TOC panel is contained within
+        <div ref={contentRef} className="relative">
+          {showToc && (
+            <MessageTocPanel
+              headings={headings}
+              contentRef={contentRef}
+              stickyRef={tocStickyRef}
+              onExpandedChange={handleTocExpandedChange}
+            />
+          )}
+          <div
+            ref={proseRef}
+            className="prose prose-sm max-w-none dark:prose-invert prose-gray min-w-0"
+          >
             <ReactMarkdown
               remarkPlugins={[remarkGfm, remarkMath]}
               rehypePlugins={[rehypeKatex]}

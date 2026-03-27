@@ -17,6 +17,8 @@ function getSavedMode(): TocMode {
 interface MessageTocPanelProps {
   headings: HeadingItem[];
   contentRef: React.RefObject<HTMLDivElement | null>;
+  stickyRef: React.MutableRefObject<HTMLDivElement | null>;
+  onExpandedChange?: (expanded: boolean) => void;
 }
 
 interface ResolvedHeading {
@@ -25,7 +27,12 @@ interface ResolvedHeading {
   id: string;
 }
 
-const MessageTocPanel: React.FC<MessageTocPanelProps> = ({ headings, contentRef }) => {
+const MessageTocPanel: React.FC<MessageTocPanelProps> = ({
+  headings,
+  contentRef,
+  stickyRef,
+  onExpandedChange,
+}) => {
   const [mode, setMode] = useState<TocMode>(getSavedMode);
   const [hoverExpanded, setHoverExpanded] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -34,6 +41,11 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({ headings, contentRef 
   const collapseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const expanded = mode === 'pinned' || hoverExpanded;
+
+  // Notify parent when expanded state changes
+  useEffect(() => {
+    onExpandedChange?.(expanded);
+  }, [expanded, onExpandedChange]);
 
   // Resolve actual heading IDs from the DOM after render
   useEffect(() => {
@@ -138,22 +150,19 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({ headings, contentRef 
   const hoverHandlers =
     mode === 'hover' ? { onMouseEnter: handleMouseEnter, onMouseLeave: handleMouseLeave } : {};
 
-  // When collapsed: zero width, no float — content has full width
-  // When expanded: float right + sticky so content reflows around it
+  // Collapsed: absolutely positioned button at top-right, no margin effects on content
   if (!expanded) {
     return (
-      <div
-        className="hidden xl:block float-right clear-right sticky top-4 z-10 ml-2"
-        {...(mode === 'hover' ? { onMouseEnter: handleMouseEnter } : {})}
-      >
+      <div className="hidden xl:block absolute right-0 top-0 z-10 pointer-events-none">
         <button
-          className="flex items-center gap-1 px-2 py-1.5 rounded-md text-xs
+          className="pointer-events-auto flex items-center gap-1 px-2 py-1.5 rounded-md text-xs
             bg-white dark:bg-gray-800
             border border-gray-200/50 dark:border-gray-700/50
             text-gray-400 dark:text-gray-500
             hover:text-gray-600 dark:hover:text-gray-300
             shadow-sm transition-all"
           title="目录"
+          {...(mode === 'hover' ? { onMouseEnter: handleMouseEnter } : {})}
         >
           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
@@ -168,66 +177,77 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({ headings, contentRef 
     );
   }
 
+  // Expanded: absolute container spanning full message height, sticky inner panel
+  // The outer div is pointer-events-none so content behind is still clickable.
+  // The inner sticky div has pointer-events-auto for TOC interaction.
   return (
     <div
-      className="hidden xl:block float-right clear-right sticky top-4 z-10 ml-3 mb-2 w-48"
-      {...hoverHandlers}
+      className="hidden xl:block absolute right-0 top-0 bottom-0 z-10 pointer-events-none"
+      style={{ width: '208px' }}
     >
-      <div className="bg-white dark:bg-gray-800 border border-gray-200/60 dark:border-gray-700/60 rounded-lg shadow-sm text-xs">
-        {/* Header with pin toggle */}
-        <div className="flex items-center justify-between px-3 py-2 border-b border-gray-100 dark:border-gray-700/50">
-          <span className="text-gray-500 dark:text-gray-400 font-medium">目录</span>
-          <button
-            onClick={toggleMode}
-            className={`p-0.5 rounded transition-colors ${
-              mode === 'pinned'
-                ? 'text-blue-500 dark:text-blue-400'
-                : 'text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300'
-            }`}
-            title={mode === 'pinned' ? '取消固定' : '固定展开'}
-          >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24">
-              {mode === 'pinned' ? (
-                <path
-                  fill="currentColor"
-                  d="M16 12V4h1V2H7v2h1v8l-2 2v2h5v6l1 1 1-1v-6h5v-2l-2-2z"
-                />
-              ) : (
-                <path
-                  stroke="currentColor"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M16 12V4h1V2H7v2h1v8l-2 2v2h5v6l1 1 1-1v-6h5v-2l-2-2z"
-                />
-              )}
-            </svg>
-          </button>
-        </div>
+      <div
+        ref={(el) => {
+          stickyRef.current = el;
+        }}
+        className="sticky top-4 ml-4 w-48 pointer-events-auto"
+        {...hoverHandlers}
+      >
+        <div className="bg-white dark:bg-gray-800 border border-gray-200/60 dark:border-gray-700/60 rounded-lg shadow-sm text-xs">
+          {/* Header with pin toggle */}
+          <div className="flex items-center justify-between px-3 py-2 border-b border-gray-100 dark:border-gray-700/50">
+            <span className="text-gray-500 dark:text-gray-400 font-medium">目录</span>
+            <button
+              onClick={toggleMode}
+              className={`p-0.5 rounded transition-colors ${
+                mode === 'pinned'
+                  ? 'text-blue-500 dark:text-blue-400'
+                  : 'text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300'
+              }`}
+              title={mode === 'pinned' ? '取消固定' : '固定展开'}
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24">
+                {mode === 'pinned' ? (
+                  <path
+                    fill="currentColor"
+                    d="M16 12V4h1V2H7v2h1v8l-2 2v2h5v6l1 1 1-1v-6h5v-2l-2-2z"
+                  />
+                ) : (
+                  <path
+                    stroke="currentColor"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M16 12V4h1V2H7v2h1v8l-2 2v2h5v6l1 1 1-1v-6h5v-2l-2-2z"
+                  />
+                )}
+              </svg>
+            </button>
+          </div>
 
-        {/* Heading list */}
-        <ul className="px-2 py-1.5 max-h-[60vh] overflow-y-auto space-y-0.5">
-          {displayHeadings.map((h) => {
-            const indent = (h.level - minLevel) * 12;
-            const isActive = activeId === h.id;
-            return (
-              <li key={h.id}>
-                <button
-                  onClick={() => handleClick(h.id)}
-                  className={`w-full text-left px-2 py-1 rounded transition-colors truncate block ${
-                    isActive
-                      ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 font-medium'
-                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700/50'
-                  }`}
-                  style={{ paddingLeft: `${8 + indent}px` }}
-                  title={h.text}
-                >
-                  {h.text}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+          {/* Heading list */}
+          <ul className="px-2 py-1.5 max-h-[60vh] overflow-y-auto space-y-0.5">
+            {displayHeadings.map((h) => {
+              const indent = (h.level - minLevel) * 12;
+              const isActive = activeId === h.id;
+              return (
+                <li key={h.id}>
+                  <button
+                    onClick={() => handleClick(h.id)}
+                    className={`w-full text-left px-2 py-1 rounded transition-colors truncate block ${
+                      isActive
+                        ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 font-medium'
+                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700/50'
+                    }`}
+                    style={{ paddingLeft: `${8 + indent}px` }}
+                    title={h.text}
+                  >
+                    {h.text}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       </div>
     </div>
   );
