@@ -195,10 +195,13 @@ function waitForLogPattern(pattern, startPos, timeoutMs, processToWatch) {
 }
 
 /**
- * Start the development server (detached background mode)
+ * Start the server in background (detached mode).
+ * @param {object} options
+ * @param {boolean} options.prod - Production mode: build frontend first, server-only (no Vite client)
  */
-async function start() {
-  console.log('Starting development server...\n');
+async function start({ prod = false } = {}) {
+  const mode = prod ? 'production' : 'development';
+  console.log(`Starting ${mode} server...\n`);
 
   // Check if already running
   const existingState = await readState();
@@ -207,13 +210,15 @@ async function start() {
     const clientRunning = existingState.client?.pid && isProcessRunning(existingState.client.pid);
 
     if (serverRunning || clientRunning) {
-      console.error('Error: Development server is already running!');
+      console.error('Error: Server is already running!');
       console.error(
         `  Server: PID ${existingState.server?.pid}, port ${existingState.server?.port}, http://localhost:${existingState.server?.port}`
       );
-      console.error(
-        `  Client: PID ${existingState.client?.pid}, port ${existingState.client?.port}, http://localhost:${existingState.client?.port}`
-      );
+      if (existingState.client?.port) {
+        console.error(
+          `  Client: PID ${existingState.client?.pid}, port ${existingState.client?.port}, http://localhost:${existingState.client?.port}`
+        );
+      }
       console.error('\nUse "npm run dev:stop" to stop the existing server first.');
       process.exit(1);
     }
@@ -221,6 +226,21 @@ async function start() {
     // Stale state file, clean it up
     console.log('Cleaning up stale state file...');
     await deleteState();
+  }
+
+  // In production mode, build frontend first
+  if (prod) {
+    console.log('Building frontend...\n');
+    try {
+      execSync('npx vite build', {
+        cwd: PROJECT_ROOT,
+        stdio: 'inherit',
+      });
+      console.log('');
+    } catch {
+      console.error('Build failed. Aborting.');
+      process.exit(1);
+    }
   }
 
   const worktreeName = await getWorktreeName();
@@ -232,7 +252,7 @@ async function start() {
 
   // Write separator to log file
   const timestamp = new Date().toISOString();
-  fsSync.appendFileSync(LOG_FILE, `\n=== Dev server started at ${timestamp} ===\n`);
+  fsSync.appendFileSync(LOG_FILE, `\n=== Server started (${mode}) at ${timestamp} ===\n`);
   const startPos = fsSync.statSync(LOG_FILE).size;
 
   // Open log file fd (inherited by child processes for direct writing)
@@ -275,10 +295,14 @@ async function start() {
     WORKTREE_NAME: worktreeName,
     WORKTREE_ID: worktreeId,
     NODE_OPTIONS: nodeOptions,
-    CLAUDE_CODE_UI_DEV: 'true',
   };
 
-  // Step 1: Start server (detached, output to log file)
+  // In dev mode, set CLAUDE_CODE_UI_DEV so server proxies to Vite
+  if (!prod) {
+    serverEnv.CLAUDE_CODE_UI_DEV = 'true';
+  }
+
+  // Start server (detached, output to log file)
   serverProcess = spawn('npx', ['tsx', 'server/index.ts'], {
     cwd: PROJECT_ROOT,
     env: serverEnv,
@@ -311,56 +335,57 @@ async function start() {
     process.exit(1);
   }
 
-  // Step 2: Find available client port and start Vite (detached, output to log file)
-  const initialClientPort = await findAvailablePort(CLIENT_PORT_START);
-  console.log(`Starting client...\n`);
+  // In dev mode, also start Vite client
+  let clientPid = null;
+  let actualClientPort = null;
 
-  const clientEnv = {
-    ...process.env,
-    PORT: String(actualServerPort), // Use actual server port for proxy
-    VITE_PORT: String(initialClientPort),
-    WORKTREE_NAME: worktreeName,
-    WORKTREE_ID: worktreeId,
-  };
+  if (!prod) {
+    const initialClientPort = await findAvailablePort(CLIENT_PORT_START);
+    console.log(`Starting client...\n`);
 
-  const viteBin = path.join(PROJECT_ROOT, 'node_modules', '.bin', 'vite');
-  clientProcess = spawn(viteBin, ['--host', '--port', String(initialClientPort)], {
-    cwd: PROJECT_ROOT,
-    env: clientEnv,
-    stdio: ['ignore', logFd, logFd],
-    detached: true,
-  });
+    const clientEnv = {
+      ...process.env,
+      PORT: String(actualServerPort), // Use actual server port for proxy
+      VITE_PORT: String(initialClientPort),
+      WORKTREE_NAME: worktreeName,
+      WORKTREE_ID: worktreeId,
+    };
 
-  const clientPid = clientProcess.pid;
+    const viteBin = path.join(PROJECT_ROOT, 'node_modules', '.bin', 'vite');
+    clientProcess = spawn(viteBin, ['--host', '--port', String(initialClientPort)], {
+      cwd: PROJECT_ROOT,
+      env: clientEnv,
+      stdio: ['ignore', logFd, logFd],
+      detached: true,
+    });
 
-  // Wait for Vite ready by polling the log file
-  let actualClientPort = initialClientPort;
-  try {
-    const currentPos = fsSync.statSync(LOG_FILE).size;
-    const result = await waitForLogPattern(
-      /Local:\s+http:\/\/localhost:(\d+)/,
-      currentPos,
-      15000,
-      clientProcess
-    );
-    actualClientPort = parseInt(result.match[1]);
-  } catch {
-    // Timeout is OK, assume initial port worked
+    clientPid = clientProcess.pid;
+
+    // Wait for Vite ready by polling the log file
+    actualClientPort = initialClientPort;
+    try {
+      const currentPos = fsSync.statSync(LOG_FILE).size;
+      const result = await waitForLogPattern(
+        /Local:\s+http:\/\/localhost:(\d+)/,
+        currentPos,
+        15000,
+        clientProcess
+      );
+      actualClientPort = parseInt(result.match[1]);
+    } catch {
+      // Timeout is OK, assume initial port worked
+    }
   }
 
-  // Write state file with actual ports
+  // Write state file
   const state = {
     server: {
       pid: serverPid,
       port: actualServerPort,
       startedAt: new Date().toISOString(),
       worktree: worktreeName,
-      command: 'npm run dev',
-    },
-    client: {
-      pid: clientPid,
-      port: actualClientPort,
-      startedAt: new Date().toISOString(),
+      command: prod ? 'npm run start' : 'npm run dev',
+      mode,
     },
     env: {
       WORKTREE_NAME: worktreeName,
@@ -368,18 +393,35 @@ async function start() {
     },
   };
 
+  if (!prod) {
+    state.client = {
+      pid: clientPid,
+      port: actualClientPort,
+      startedAt: new Date().toISOString(),
+    };
+  }
+
   await writeState(state);
+
+  // Print summary
+  const url = prod
+    ? `http://localhost:${actualServerPort}`
+    : `http://localhost:${actualClientPort}`;
   console.log(`\nState saved to ${STATE_FILE}`);
+  console.log(`Mode: ${mode}`);
+  console.log(`URL: ${url}`);
   console.log(`Server: http://localhost:${actualServerPort}`);
-  console.log(`Client: http://localhost:${actualClientPort}`);
+  if (!prod) {
+    console.log(`Client: http://localhost:${actualClientPort}`);
+  }
   console.log(`Log: ${LOG_FILE}`);
-  console.log('\nDev server is running in background. Use "npm run dev:stop" to stop.');
+  console.log('\nServer is running in background. Use "npm run dev:stop" to stop.');
 
   // Detach child processes and exit immediately.
   // Explicit process.exit(0) is required because the SIGINT/SIGTERM
   // signal handlers registered during startup keep the event loop alive.
   serverProcess.unref();
-  clientProcess.unref();
+  if (clientProcess) clientProcess.unref();
   fsSync.closeSync(logFd);
   process.exit(0);
 }
@@ -466,62 +508,74 @@ async function status() {
 
   const serverRunning = state.server?.pid && isProcessRunning(state.server.pid);
   const clientRunning = state.client?.pid && isProcessRunning(state.client.pid);
+  const isRunning = serverRunning || clientRunning;
+  const mode = state.server?.mode || 'development';
 
-  console.log(`Status: ${serverRunning || clientRunning ? 'Running' : 'Stopped (stale state)'}`);
+  console.log(`Status: ${isRunning ? 'Running' : 'Stopped (stale state)'}`);
+  console.log(`Mode: ${mode}`);
   console.log('');
   console.log('Server:');
   console.log(`  Port: ${state.server?.port}`);
   console.log(`  PID: ${state.server?.pid} (${serverRunning ? 'running' : 'not running'})`);
   console.log(`  Started: ${state.server?.startedAt}`);
   console.log(`  Worktree: ${state.server?.worktree}`);
-  console.log('');
-  console.log('Client:');
-  console.log(`  URL: http://localhost:${state.client?.port}`);
-  console.log(`  Port: ${state.client?.port}`);
-  console.log(`  PID: ${state.client?.pid} (${clientRunning ? 'running' : 'not running'})`);
+
+  if (state.client) {
+    console.log('');
+    console.log('Client:');
+    console.log(`  URL: http://localhost:${state.client?.port}`);
+    console.log(`  Port: ${state.client?.port}`);
+    console.log(`  PID: ${state.client?.pid} (${clientRunning ? 'running' : 'not running'})`);
+  }
+
   console.log('');
   console.log('Environment:');
   console.log(`  WORKTREE_NAME: ${state.env?.WORKTREE_NAME}`);
   console.log(`  WORKTREE_ID: ${state.env?.WORKTREE_ID}`);
 
-  if (!serverRunning && !clientRunning) {
+  if (!isRunning) {
     console.log('\nNote: State file exists but processes are not running.');
     console.log('Run "npm run dev:stop" to clean up, or "npm run dev:start" to start fresh.');
   }
 }
 
 /**
- * Restart the development server (stop then start)
+ * Restart the server (stop then start)
  */
-async function restart() {
+async function restart({ prod = false } = {}) {
   await stop();
   console.log('');
-  await start();
+  await start({ prod });
 }
 
 // Main
 const command = process.argv[2];
+const flags = process.argv.slice(3);
+const prod = flags.includes('--prod');
 
 switch (command) {
   case 'start':
-    start();
+    start({ prod });
     break;
   case 'stop':
     stop();
     break;
   case 'restart':
-    restart();
+    restart({ prod });
     break;
   case 'status':
     status();
     break;
   default:
-    console.log('Usage: node scripts/dev-manager.js <command>');
+    console.log('Usage: node scripts/dev-manager.js <command> [--prod]');
     console.log('');
     console.log('Commands:');
-    console.log('  start     Start the development server');
-    console.log('  stop      Stop the development server');
-    console.log('  restart   Restart the development server');
+    console.log('  start     Start the server (background)');
+    console.log('  stop      Stop the server');
+    console.log('  restart   Restart the server');
     console.log('  status    Show server status');
+    console.log('');
+    console.log('Flags:');
+    console.log('  --prod    Production mode (build frontend, server-only, no Vite)');
     process.exit(1);
 }
