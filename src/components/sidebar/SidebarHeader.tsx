@@ -53,7 +53,10 @@ const SidebarHeader: React.FC<SidebarHeaderProps> = ({
             </div>
           </a>
         ) : (
-          <div className="flex min-w-0 items-center gap-3">
+          <a
+            href="/"
+            className="flex min-w-0 items-center gap-3 hover:opacity-80 transition-opacity"
+          >
             <div className="w-8 h-8 shrink-0 bg-primary rounded-lg flex items-center justify-center shadow-sm">
               <MessageSquare className="w-4 h-4 text-primary-foreground" />
             </div>
@@ -63,7 +66,7 @@ const SidebarHeader: React.FC<SidebarHeaderProps> = ({
                 {versionText || t('app.subtitle')}
               </p>
             </div>
-          </div>
+          </a>
         )}
         {onToggleSidebar && (
           <Button
@@ -111,20 +114,19 @@ const SidebarHeader: React.FC<SidebarHeaderProps> = ({
               </div>
             </a>
           ) : (
-            <div className="flex items-center gap-3">
+            <a href="/" className="flex items-center gap-3 active:opacity-70 transition-opacity">
               <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
                 <MessageSquare className="w-4 h-4 text-primary-foreground" />
               </div>
               <div>
                 <h1 className="text-lg font-semibold text-foreground">{t('app.title')}</h1>
-                <p className="text-sm text-muted-foreground">{t('app.subtitle')}</p>
                 {versionText && (
                   <p className="text-[10px] font-mono text-muted-foreground/60 truncate">
                     {versionText}
                   </p>
                 )}
               </div>
-            </div>
+            </a>
           )}
           <div className="flex gap-2">
             <button
