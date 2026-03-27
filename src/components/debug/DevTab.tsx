@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/contexts/useTheme';
 
+type ServerMode = 'dev' | 'prod';
+
 interface WorktreeServer {
   running: boolean;
   pid: number;
@@ -27,6 +29,7 @@ const DevTab: React.FC = () => {
   const [worktrees, setWorktrees] = useState<WorktreeInfo[]>([]);
   const [currentPath, setCurrentPath] = useState<string>('');
   const [loading, setLoading] = useState(true);
+  // Track loading state as "name:mode" to distinguish dev vs prod actions
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
   const fetchWorktrees = useCallback(async () => {
@@ -50,11 +53,12 @@ const DevTab: React.FC = () => {
   }, [fetchWorktrees]);
 
   const handleStart = useCallback(
-    async (name: string) => {
-      setActionLoading(name);
+    async (name: string, mode: ServerMode) => {
+      setActionLoading(`${name}:${mode}`);
       try {
-        await fetch(`/api/debug/worktrees/${encodeURIComponent(name)}/start`, { method: 'POST' });
-        // Wait briefly for server to initialize
+        await fetch(`/api/debug/worktrees/${encodeURIComponent(name)}/start?mode=${mode}`, {
+          method: 'POST',
+        });
         await new Promise((resolve) => setTimeout(resolve, 2000));
         await fetchWorktrees();
       } catch {
@@ -67,10 +71,12 @@ const DevTab: React.FC = () => {
   );
 
   const handleStop = useCallback(
-    async (name: string) => {
-      setActionLoading(name);
+    async (name: string, mode: ServerMode) => {
+      setActionLoading(`${name}:${mode}`);
       try {
-        await fetch(`/api/debug/worktrees/${encodeURIComponent(name)}/stop`, { method: 'POST' });
+        await fetch(`/api/debug/worktrees/${encodeURIComponent(name)}/stop?mode=${mode}`, {
+          method: 'POST',
+        });
         await new Promise((resolve) => setTimeout(resolve, 1000));
         await fetchWorktrees();
       } catch {
@@ -107,18 +113,18 @@ const DevTab: React.FC = () => {
       };
 
   const btnBase: React.CSSProperties = {
-    padding: '4px 10px',
+    padding: '3px 8px',
     color: colors.text,
     border: 'none',
     borderRadius: 4,
     cursor: 'pointer',
-    fontSize: 11,
+    fontSize: 10,
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 3,
     background: colors.buttonBg,
-    minWidth: 60,
+    minWidth: 50,
   };
 
   if (loading) {
@@ -158,7 +164,7 @@ const DevTab: React.FC = () => {
         </span>
         <button
           onClick={() => void fetchWorktrees()}
-          style={btnBase}
+          style={{ ...btnBase, fontSize: 11 }}
           title={t('debug.dev.refresh')}
         >
           <RefreshCw size={12} />
@@ -200,10 +206,71 @@ const DevTab: React.FC = () => {
           <tbody>
             {worktrees.map((wt) => {
               const isRunning = wt.server?.running ?? false;
-              const isLoading = actionLoading === wt.name;
+              const serverMode = wt.server?.mode;
+              // Map backend mode values to our dev/prod labels
+              const runningAsDev = serverMode === 'development' || serverMode === 'dev';
               const isCurrent = wt.path === currentPath;
-              // In dev mode, client port is the user-facing URL; otherwise use server port
               const displayPort = wt.server?.clientPort ?? wt.server?.port;
+
+              const renderModeButton = (mode: ServerMode) => {
+                const key = `${wt.name}:${mode}`;
+                const isThisLoading = actionLoading === key;
+                const isThisModeRunning =
+                  isRunning && (mode === 'dev' ? runningAsDev : !runningAsDev);
+                const label = mode === 'dev' ? 'Dev' : 'Prod';
+
+                if (isThisLoading) {
+                  return (
+                    <span
+                      key={mode}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 3,
+                        fontSize: 10,
+                        color: colors.textSecondary,
+                        minWidth: 50,
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Loader2 size={10} className="animate-spin" />
+                    </span>
+                  );
+                }
+
+                if (isThisModeRunning) {
+                  return (
+                    <button
+                      key={mode}
+                      onClick={() => void handleStop(wt.name, mode)}
+                      style={{ ...btnBase, background: '#991b1b', color: '#fecaca' }}
+                      disabled={actionLoading !== null}
+                    >
+                      <Square size={9} />
+                      {label}
+                    </button>
+                  );
+                }
+
+                // If the other mode is running, disable this start button
+                const otherModeRunning = isRunning && !isThisModeRunning;
+                return (
+                  <button
+                    key={mode}
+                    onClick={() => void handleStart(wt.name, mode)}
+                    style={{
+                      ...btnBase,
+                      background: '#065f46',
+                      color: '#a7f3d0',
+                      ...(otherModeRunning ? { opacity: 0.4, cursor: 'not-allowed' } : {}),
+                    }}
+                    disabled={actionLoading !== null || otherModeRunning}
+                  >
+                    <Play size={9} />
+                    {label}
+                  </button>
+                );
+              };
 
               return (
                 <tr key={wt.name} style={{ borderBottom: `1px solid ${colors.rowBorder}` }}>
@@ -238,7 +305,7 @@ const DevTab: React.FC = () => {
                         color: isRunning ? colors.runningText : colors.stoppedText,
                       }}
                     >
-                      {isRunning ? t('debug.dev.running') : t('debug.dev.stopped')}
+                      {isRunning ? (runningAsDev ? 'Dev' : 'Prod') : t('debug.dev.stopped')}
                     </span>
                   </td>
                   <td style={{ padding: '6px 8px', textAlign: 'center' }}>
@@ -266,37 +333,11 @@ const DevTab: React.FC = () => {
                   <td style={{ padding: '6px 8px', textAlign: 'right' }}>
                     {isCurrent ? (
                       <span style={{ fontSize: 10, color: colors.textSecondary }}>—</span>
-                    ) : isLoading ? (
-                      <span
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4,
-                          fontSize: 11,
-                          color: colors.textSecondary,
-                        }}
-                      >
-                        <Loader2 size={12} className="animate-spin" />
-                        {isRunning ? t('debug.dev.stopping') : t('debug.dev.starting')}
-                      </span>
-                    ) : isRunning ? (
-                      <button
-                        onClick={() => void handleStop(wt.name)}
-                        style={{ ...btnBase, background: '#991b1b', color: '#fecaca' }}
-                        disabled={actionLoading !== null}
-                      >
-                        <Square size={10} />
-                        {t('debug.dev.stop')}
-                      </button>
                     ) : (
-                      <button
-                        onClick={() => void handleStart(wt.name)}
-                        style={{ ...btnBase, background: '#065f46', color: '#a7f3d0' }}
-                        disabled={actionLoading !== null}
-                      >
-                        <Play size={10} />
-                        {t('debug.dev.start')}
-                      </button>
+                      <div style={{ display: 'inline-flex', gap: 4 }}>
+                        {renderModeButton('dev')}
+                        {renderModeButton('prod')}
+                      </div>
                     )}
                   </td>
                 </tr>

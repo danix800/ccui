@@ -362,10 +362,11 @@ async function resolveWorktreePath(name: string): Promise<string | null> {
   return match?.path ?? null;
 }
 
-// POST /api/debug/worktrees/:name/start — start dev server in a worktree
+// POST /api/debug/worktrees/:name/start — start server in a worktree
 router.post('/worktrees/:name/start', async (req: Request, res: Response): Promise<void> => {
   try {
     const { name } = req.params;
+    const mode = req.query.mode === 'prod' ? 'prod' : 'dev';
     const wtPath = await resolveWorktreePath(name);
 
     if (!wtPath) {
@@ -373,22 +374,24 @@ router.post('/worktrees/:name/start', async (req: Request, res: Response): Promi
       return;
     }
 
-    const { stdout, stderr } = await execAsync('npm run dev:start', {
+    const cmd = mode === 'prod' ? 'npm run prod:start' : 'npm run dev:start';
+    const { stdout, stderr } = await execAsync(cmd, {
       cwd: wtPath,
       timeout: 30000,
     });
 
-    res.json({ success: true, stdout: stdout.trim(), stderr: stderr.trim() });
+    res.json({ success: true, mode, stdout: stdout.trim(), stderr: stderr.trim() });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    res.status(500).json({ error: 'Failed to start dev server', details: message });
+    res.status(500).json({ error: 'Failed to start server', details: message });
   }
 });
 
-// POST /api/debug/worktrees/:name/stop — stop dev server in a worktree
+// POST /api/debug/worktrees/:name/stop — stop server in a worktree
 router.post('/worktrees/:name/stop', async (req: Request, res: Response): Promise<void> => {
   try {
     const { name } = req.params;
+    const mode = req.query.mode === 'prod' ? 'prod' : 'dev';
     const wtPath = await resolveWorktreePath(name);
 
     if (!wtPath) {
@@ -396,15 +399,16 @@ router.post('/worktrees/:name/stop', async (req: Request, res: Response): Promis
       return;
     }
 
-    const { stdout, stderr } = await execAsync('npm run dev:stop', {
+    const cmd = mode === 'prod' ? 'npm run prod:stop' : 'npm run dev:stop';
+    const { stdout, stderr } = await execAsync(cmd, {
       cwd: wtPath,
       timeout: 15000,
     });
 
-    res.json({ success: true, stdout: stdout.trim(), stderr: stderr.trim() });
+    res.json({ success: true, mode, stdout: stdout.trim(), stderr: stderr.trim() });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    res.status(500).json({ error: 'Failed to stop dev server', details: message });
+    res.status(500).json({ error: 'Failed to stop server', details: message });
   }
 });
 
