@@ -262,7 +262,9 @@ const DevTab: React.FC = () => {
                     )}
                   </td>
                   <td style={{ padding: '6px 8px', textAlign: 'right' }}>
-                    {isLoading ? (
+                    {isCurrent ? (
+                      <span style={{ fontSize: 10, color: colors.textSecondary }}>—</span>
+                    ) : isLoading ? (
                       <span
                         style={{
                           display: 'inline-flex',
