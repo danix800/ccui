@@ -11,11 +11,12 @@
  */
 
 import { execSync, spawn } from 'child_process';
+import { createHash } from 'crypto';
 import { createWriteStream } from 'fs';
 import { mkdir, access, chmod, unlink, readFile, writeFile, rename } from 'fs/promises';
 import { get as httpsGet } from 'https';
 import { createServer } from 'net';
-import { arch, platform } from 'os';
+import { arch, platform, tmpdir } from 'os';
 import { join } from 'path';
 import { pipeline } from 'stream/promises';
 
@@ -102,6 +103,16 @@ function getInstallDir(): string {
  */
 function getUserDataDir(): string {
   return join(process.cwd(), '.claude-code-ui', 'code-server', 'user-data');
+}
+
+/**
+ * Get the session socket path for code-server IPC.
+ * Uses os.tmpdir() to keep the path short — macOS has a 104-byte limit
+ * on Unix socket paths, and user-data-dir paths easily exceed that.
+ */
+function getSessionSocketPath(): string {
+  const hash = createHash('md5').update(process.cwd()).digest('hex').slice(0, 8);
+  return join(tmpdir(), `ccui-cs-${hash}.sock`);
 }
 
 /**
@@ -296,6 +307,8 @@ async function doStart(): Promise<EditorInstance> {
         '--disable-update-check',
         '--user-data-dir',
         getUserDataDir(),
+        '--session-socket',
+        getSessionSocketPath(),
         process.cwd(),
       ],
       {
