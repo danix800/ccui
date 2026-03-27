@@ -375,12 +375,13 @@ async function start() {
   console.log(`Log: ${LOG_FILE}`);
   console.log('\nDev server is running in background. Use "npm run dev:stop" to stop.');
 
-  // Detach child processes so dev-manager can exit
+  // Detach child processes and exit immediately.
+  // Explicit process.exit(0) is required because the SIGINT/SIGTERM
+  // signal handlers registered during startup keep the event loop alive.
   serverProcess.unref();
   clientProcess.unref();
   fsSync.closeSync(logFd);
-
-  // dev-manager exits, child processes continue in background
+  process.exit(0);
 }
 
 /**
