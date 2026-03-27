@@ -22,6 +22,8 @@ const MIN_HEADING_COUNT = 2;
 
 // TOC panel width (w-48 = 192px) + gap (ml-4 = 16px)
 const TOC_MARGIN_PX = 208;
+// Must match Tailwind's `xl:` breakpoint used in TOC's `hidden xl:block`
+const XL_BREAKPOINT = 1280;
 
 /**
  * Hook to render message content based on message type and properties
@@ -56,7 +58,9 @@ export function useMessageContentRenderer(
     const proseEl = proseRef.current;
     if (!proseEl) return;
     for (const child of Array.from(proseEl.children) as HTMLElement[]) {
+      if (child.hasAttribute('data-toc')) continue;
       child.style.marginRight = '';
+      child.style.transition = '';
     }
   }, []);
 
@@ -65,7 +69,7 @@ export function useMessageContentRenderer(
     const proseEl = proseRef.current;
     if (!proseEl) return;
 
-    if (!tocExpandedRef.current || !tocStickyRef.current || window.innerWidth < 1280) {
+    if (!tocExpandedRef.current || !tocStickyRef.current || window.innerWidth < XL_BREAKPOINT) {
       clearMargins();
       return;
     }
@@ -73,10 +77,11 @@ export function useMessageContentRenderer(
     const tocRect = tocStickyRef.current.getBoundingClientRect();
 
     for (const child of Array.from(proseEl.children) as HTMLElement[]) {
+      if (child.hasAttribute('data-toc')) continue;
       const childRect = child.getBoundingClientRect();
       const overlapsVertically = childRect.top < tocRect.bottom && childRect.bottom > tocRect.top;
-      (child as HTMLElement).style.transition = 'margin-right 0.2s ease';
-      (child as HTMLElement).style.marginRight = overlapsVertically ? `${TOC_MARGIN_PX}px` : '';
+      child.style.transition = 'margin-right 0.2s ease';
+      child.style.marginRight = overlapsVertically ? `${TOC_MARGIN_PX}px` : '';
     }
   }, [clearMargins]);
 
@@ -172,20 +177,19 @@ export function useMessageContentRenderer(
       resetHeadingCounter();
 
       return (
-        // position: relative so the absolutely-positioned TOC panel is contained within
         <div ref={contentRef} className="relative">
-          {showToc && (
-            <MessageTocPanel
-              headings={headings}
-              contentRef={contentRef}
-              stickyRef={tocStickyRef}
-              onExpandedChange={handleTocExpandedChange}
-            />
-          )}
           <div
             ref={proseRef}
             className="prose prose-sm max-w-none dark:prose-invert prose-gray min-w-0"
           >
+            {showToc && (
+              <MessageTocPanel
+                headings={headings}
+                contentRef={contentRef}
+                stickyRef={tocStickyRef}
+                onExpandedChange={handleTocExpandedChange}
+              />
+            )}
             <ReactMarkdown
               remarkPlugins={[remarkGfm, remarkMath]}
               rehypePlugins={[rehypeKatex]}
