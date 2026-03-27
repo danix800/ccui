@@ -26,6 +26,7 @@
     "dev": "node scripts/dev-manager.js start",
     "dev:start": "node scripts/dev-manager.js start",
     "dev:stop": "node scripts/dev-manager.js stop",
+    "dev:restart": "node scripts/dev-manager.js restart",
     "dev:status": "node scripts/dev-manager.js status",
     "dev:raw": "concurrently --kill-others \"npm run server\" \"npm run client\"",
     "worktree:create": "node scripts/worktree-manager.js create",

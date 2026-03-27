@@ -490,6 +490,15 @@ async function status() {
   }
 }
 
+/**
+ * Restart the development server (stop then start)
+ */
+async function restart() {
+  await stop();
+  console.log('');
+  await start();
+}
+
 // Main
 const command = process.argv[2];
 
@@ -500,6 +509,9 @@ switch (command) {
   case 'stop':
     stop();
     break;
+  case 'restart':
+    restart();
+    break;
   case 'status':
     status();
     break;
@@ -507,8 +519,9 @@ switch (command) {
     console.log('Usage: node scripts/dev-manager.js <command>');
     console.log('');
     console.log('Commands:');
-    console.log('  start   Start the development server');
-    console.log('  stop    Stop the development server');
-    console.log('  status  Show server status');
+    console.log('  start     Start the development server');
+    console.log('  stop      Stop the development server');
+    console.log('  restart   Restart the development server');
+    console.log('  status    Show server status');
     process.exit(1);
 }
