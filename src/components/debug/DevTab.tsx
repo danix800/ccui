@@ -115,8 +115,10 @@ const DevTab: React.FC = () => {
     fontSize: 11,
     display: 'inline-flex',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 4,
     background: colors.buttonBg,
+    minWidth: 60,
   };
 
   if (loading) {

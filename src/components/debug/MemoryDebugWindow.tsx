@@ -28,8 +28,6 @@ const TAB_IDS: TabId[] = ['memory', 'gc', 'listeners', 'stress', 'dev', 'costs']
 const STORAGE_KEY = 'memory-debug-window-state';
 const MIN_W = 400;
 const MIN_H = 300;
-const MAX_W = 900;
-const MAX_H = 700;
 
 interface WindowState {
   x: number;
@@ -171,8 +169,8 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
         const dh = ev.clientY - ref.startY;
         setPos((p) => ({
           ...p,
-          w: Math.min(MAX_W, Math.max(MIN_W, ref.startW + dw)),
-          h: Math.min(MAX_H, Math.max(MIN_H, ref.startH + dh)),
+          w: Math.max(MIN_W, ref.startW + dw),
+          h: Math.max(MIN_H, ref.startH + dh),
         }));
       };
       const onUp = () => {
