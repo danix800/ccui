@@ -1,5 +1,5 @@
 import { ExternalLink, FileText, Loader2, Play, RefreshCw, Square } from 'lucide-react';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/contexts/useTheme';
@@ -32,6 +32,33 @@ const DevTab: React.FC = () => {
   const [expandedLog, setExpandedLog] = useState<string | null>(null);
   const [logContent, setLogContent] = useState<string>('');
   const [logLoading, setLogLoading] = useState(false);
+  const logRef = useRef<HTMLPreElement>(null);
+
+  const fetchLog = useCallback(async (name: string) => {
+    try {
+      const res = await fetch(`/api/debug/worktrees/${encodeURIComponent(name)}/log?lines=80`);
+      if (res.ok) {
+        const data = (await res.json()) as { content: string; exists: boolean };
+        setLogContent(data.exists ? data.content : '(no server.log)');
+      }
+    } catch {
+      // Ignore polling errors
+    }
+  }, []);
+
+  // Auto-poll log content every 3s while expanded
+  useEffect(() => {
+    if (!expandedLog) return;
+    const id = setInterval(() => void fetchLog(expandedLog), 3000);
+    return () => clearInterval(id);
+  }, [expandedLog, fetchLog]);
+
+  // Auto-scroll log to bottom on content change
+  useEffect(() => {
+    if (logRef.current) {
+      logRef.current.scrollTop = logRef.current.scrollHeight;
+    }
+  }, [logContent]);
 
   const fetchWorktrees = useCallback(async () => {
     try {
@@ -93,21 +120,10 @@ const DevTab: React.FC = () => {
       }
       setLogLoading(true);
       setExpandedLog(name);
-      try {
-        const res = await fetch(`/api/debug/worktrees/${encodeURIComponent(name)}/log?lines=80`);
-        if (res.ok) {
-          const data = (await res.json()) as { content: string; exists: boolean };
-          setLogContent(data.exists ? data.content : '(no server.log)');
-        } else {
-          setLogContent('(failed to load)');
-        }
-      } catch {
-        setLogContent('(failed to load)');
-      } finally {
-        setLogLoading(false);
-      }
+      await fetchLog(name);
+      setLogLoading(false);
     },
-    [expandedLog]
+    [expandedLog, fetchLog]
   );
 
   const colors = isDarkMode
@@ -362,6 +378,7 @@ const DevTab: React.FC = () => {
                     <tr>
                       <td colSpan={colCount} style={{ padding: 0 }}>
                         <pre
+                          ref={logRef}
                           style={{
                             margin: 0,
                             padding: 8,
