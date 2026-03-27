@@ -135,12 +135,19 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({
     });
   }, []);
 
-  const handleClick = useCallback((id: string) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, []);
+  // Scope to contentRef to avoid ID collisions across messages
+  const handleClick = useCallback(
+    (id: string) => {
+      const container = contentRef.current;
+      const el = container
+        ? container.querySelector<HTMLElement>(`#${CSS.escape(id)}`)
+        : document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    },
+    [contentRef]
+  );
 
   if (resolvedHeadings.length === 0 && headings.length === 0) return null;
 
