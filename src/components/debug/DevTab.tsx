@@ -25,6 +25,7 @@ const DevTab: React.FC = () => {
   const { isDarkMode } = useTheme();
   const { t } = useTranslation('chat');
   const [worktrees, setWorktrees] = useState<WorktreeInfo[]>([]);
+  const [currentPath, setCurrentPath] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
@@ -33,8 +34,9 @@ const DevTab: React.FC = () => {
       setLoading(true);
       const res = await fetch('/api/debug/worktrees');
       if (res.ok) {
-        const data = (await res.json()) as { worktrees: WorktreeInfo[] };
+        const data = (await res.json()) as { worktrees: WorktreeInfo[]; currentPath: string };
         setWorktrees(data.worktrees);
+        setCurrentPath(data.currentPath);
       }
     } catch {
       // Ignore fetch errors
@@ -197,14 +199,30 @@ const DevTab: React.FC = () => {
             {worktrees.map((wt) => {
               const isRunning = wt.server?.running ?? false;
               const isLoading = actionLoading === wt.name;
+              const isCurrent = wt.path === currentPath;
               // In dev mode, client port is the user-facing URL; otherwise use server port
               const displayPort = wt.server?.clientPort ?? wt.server?.port;
 
               return (
                 <tr key={wt.name} style={{ borderBottom: `1px solid ${colors.rowBorder}` }}>
                   <td style={{ padding: '6px 8px' }}>
-                    <div style={{ color: colors.text, fontWeight: 500 }}>{wt.name}</div>
-                    <div style={{ color: colors.textSecondary, fontSize: 10 }}>{wt.branch}</div>
+                    <div
+                      style={{
+                        color: isCurrent ? '#22c55e' : colors.text,
+                        fontWeight: isCurrent ? 600 : 500,
+                      }}
+                    >
+                      {isCurrent ? '* ' : ''}
+                      {wt.name}
+                    </div>
+                    <div
+                      style={{
+                        color: isCurrent ? '#4ade80' : colors.textSecondary,
+                        fontSize: 10,
+                      }}
+                    >
+                      {wt.branch}
+                    </div>
                   </td>
                   <td style={{ padding: '6px 8px', textAlign: 'center' }}>
                     <span

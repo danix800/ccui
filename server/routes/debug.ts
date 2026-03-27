@@ -337,6 +337,7 @@ function readServerStatus(wtPath: string): WorktreeInfo['server'] {
 router.get('/worktrees', async (_req: Request, res: Response): Promise<void> => {
   try {
     const gitWorktrees = await listGitWorktrees();
+    const currentPath = path.resolve(getProjectRoot());
     const worktrees: WorktreeInfo[] = gitWorktrees.map((wt) => ({
       name: wt.isMain ? '(main)' : path.basename(wt.path),
       path: wt.path,
@@ -345,7 +346,7 @@ router.get('/worktrees', async (_req: Request, res: Response): Promise<void> => 
       server: readServerStatus(wt.path),
     }));
 
-    res.json({ worktrees });
+    res.json({ worktrees, currentPath });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     res.status(500).json({ error: 'Failed to list worktrees', details: message });
