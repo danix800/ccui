@@ -245,6 +245,7 @@ interface WorktreeInfo {
   path: string;
   branch: string;
   isMain: boolean;
+  hasLog: boolean;
   server: {
     running: boolean;
     pid: number;
@@ -343,6 +344,7 @@ router.get('/worktrees', async (_req: Request, res: Response): Promise<void> => 
       path: wt.path,
       branch: wt.branch,
       isMain: wt.isMain,
+      hasLog: fs.existsSync(path.join(wt.path, 'server.log')),
       server: readServerStatus(wt.path),
     }));
 
@@ -402,6 +404,36 @@ router.post('/worktrees/:name/stop', async (req: Request, res: Response): Promis
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     res.status(500).json({ error: 'Failed to stop server', details: message });
+  }
+});
+
+// GET /api/debug/worktrees/:name/log — read tail of server.log
+router.get('/worktrees/:name/log', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { name } = req.params;
+    const lines = parseInt(String(req.query.lines ?? '100'), 10);
+    const worktrees = await listGitWorktrees();
+    const match = worktrees.find((wt) => path.basename(wt.path) === name);
+
+    if (!match) {
+      res.status(404).json({ error: `Worktree "${name}" not found` });
+      return;
+    }
+
+    const logPath = path.join(match.path, 'server.log');
+    if (!fs.existsSync(logPath)) {
+      res.json({ content: '', exists: false });
+      return;
+    }
+
+    const content = fs.readFileSync(logPath, 'utf8');
+    const allLines = content.split('\n');
+    const tail = allLines.slice(-lines).join('\n');
+
+    res.json({ content: tail, exists: true, totalLines: allLines.length });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    res.status(500).json({ error: 'Failed to read log', details: message });
   }
 });
 

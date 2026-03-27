@@ -1,4 +1,4 @@
-import { ExternalLink, Loader2, Play, RefreshCw, Square } from 'lucide-react';
+import { ExternalLink, FileText, Loader2, Play, RefreshCw, Square } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -18,6 +18,7 @@ interface WorktreeInfo {
   path: string;
   branch: string;
   isMain: boolean;
+  hasLog: boolean;
   server: WorktreeServer | null;
 }
 
@@ -28,6 +29,9 @@ const DevTab: React.FC = () => {
   const [currentPath, setCurrentPath] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [expandedLog, setExpandedLog] = useState<string | null>(null);
+  const [logContent, setLogContent] = useState<string>('');
+  const [logLoading, setLogLoading] = useState(false);
 
   const fetchWorktrees = useCallback(async () => {
     try {
@@ -81,6 +85,31 @@ const DevTab: React.FC = () => {
     [fetchWorktrees]
   );
 
+  const toggleLog = useCallback(
+    async (name: string) => {
+      if (expandedLog === name) {
+        setExpandedLog(null);
+        return;
+      }
+      setLogLoading(true);
+      setExpandedLog(name);
+      try {
+        const res = await fetch(`/api/debug/worktrees/${encodeURIComponent(name)}/log?lines=80`);
+        if (res.ok) {
+          const data = (await res.json()) as { content: string; exists: boolean };
+          setLogContent(data.exists ? data.content : '(no server.log)');
+        } else {
+          setLogContent('(failed to load)');
+        }
+      } catch {
+        setLogContent('(failed to load)');
+      } finally {
+        setLogLoading(false);
+      }
+    },
+    [expandedLog]
+  );
+
   const colors = isDarkMode
     ? {
         text: '#e5e7eb',
@@ -92,6 +121,8 @@ const DevTab: React.FC = () => {
         runningText: '#6ee7b7',
         stoppedBg: '#1f2937',
         stoppedText: '#6b7280',
+        logBg: '#0d1117',
+        logBorder: '#21262d',
       }
     : {
         text: '#1e1e1e',
@@ -103,6 +134,8 @@ const DevTab: React.FC = () => {
         runningText: '#065f46',
         stoppedBg: '#f3f4f6',
         stoppedText: '#6b7280',
+        logBg: '#f6f8fa',
+        logBorder: '#d0d7de',
       };
 
   const btnBase: React.CSSProperties = {
@@ -138,6 +171,8 @@ const DevTab: React.FC = () => {
       </div>
     );
   }
+
+  const colCount = 5;
 
   return (
     <div
@@ -191,6 +226,9 @@ const DevTab: React.FC = () => {
               <th style={{ padding: '4px 8px', textAlign: 'center', color: colors.textSecondary }}>
                 {t('debug.dev.port')}
               </th>
+              <th style={{ padding: '4px 8px', textAlign: 'center', color: colors.textSecondary }}>
+                Log
+              </th>
               <th style={{ padding: '4px 8px', textAlign: 'right', color: colors.textSecondary }}>
                 {t('debug.dev.actions')}
               </th>
@@ -203,102 +241,153 @@ const DevTab: React.FC = () => {
               const isCurrent = wt.path === currentPath;
               const displayPort = wt.server?.clientPort ?? wt.server?.port;
               const displayName = wt.isMain ? `${wt.name} (main)` : wt.name;
+              const isLogExpanded = expandedLog === wt.name;
 
               return (
-                <tr key={wt.name} style={{ borderBottom: `1px solid ${colors.rowBorder}` }}>
-                  <td style={{ padding: '6px 8px' }}>
-                    <div
-                      style={{
-                        color: isCurrent ? '#22c55e' : colors.text,
-                        fontWeight: isCurrent ? 600 : 500,
-                      }}
-                    >
-                      {isCurrent ? '* ' : ''}
-                      {displayName}
-                    </div>
-                    <div
-                      style={{
-                        color: isCurrent ? '#4ade80' : colors.textSecondary,
-                        fontSize: 10,
-                      }}
-                    >
-                      {wt.branch}
-                    </div>
-                  </td>
-                  <td style={{ padding: '6px 8px', textAlign: 'center' }}>
-                    <span
-                      style={{
-                        display: 'inline-block',
-                        padding: '2px 8px',
-                        borderRadius: 9999,
-                        fontSize: 10,
-                        fontWeight: 600,
-                        background: isRunning ? colors.runningBg : colors.stoppedBg,
-                        color: isRunning ? colors.runningText : colors.stoppedText,
-                      }}
-                    >
-                      {isRunning ? t('debug.dev.running') : t('debug.dev.stopped')}
-                    </span>
-                  </td>
-                  <td style={{ padding: '6px 8px', textAlign: 'center' }}>
-                    {isRunning && displayPort ? (
-                      <a
-                        href={`http://localhost:${displayPort}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                <React.Fragment key={wt.name}>
+                  <tr style={{ borderBottom: `1px solid ${colors.rowBorder}` }}>
+                    <td style={{ padding: '6px 8px' }}>
+                      <div
                         style={{
-                          color: '#3b82f6',
-                          textDecoration: 'none',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4,
+                          color: isCurrent ? '#22c55e' : colors.text,
+                          fontWeight: isCurrent ? 600 : 500,
                         }}
-                        title={t('debug.dev.openInBrowser')}
                       >
-                        {displayPort}
-                        <ExternalLink size={10} />
-                      </a>
-                    ) : (
-                      <span style={{ color: colors.textSecondary }}>—</span>
-                    )}
-                  </td>
-                  <td style={{ padding: '6px 8px', textAlign: 'right' }}>
-                    {isCurrent ? (
-                      <span style={{ fontSize: 10, color: colors.textSecondary }}>—</span>
-                    ) : isLoading ? (
+                        {isCurrent ? '* ' : ''}
+                        {displayName}
+                      </div>
+                      <div
+                        style={{
+                          color: isCurrent ? '#4ade80' : colors.textSecondary,
+                          fontSize: 10,
+                        }}
+                      >
+                        {wt.branch}
+                      </div>
+                    </td>
+                    <td style={{ padding: '6px 8px', textAlign: 'center' }}>
                       <span
                         style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4,
-                          fontSize: 11,
-                          color: colors.textSecondary,
+                          display: 'inline-block',
+                          padding: '2px 8px',
+                          borderRadius: 9999,
+                          fontSize: 10,
+                          fontWeight: 600,
+                          background: isRunning ? colors.runningBg : colors.stoppedBg,
+                          color: isRunning ? colors.runningText : colors.stoppedText,
                         }}
                       >
-                        <Loader2 size={12} className="animate-spin" />
-                        {isRunning ? t('debug.dev.stopping') : t('debug.dev.starting')}
+                        {isRunning ? t('debug.dev.running') : t('debug.dev.stopped')}
                       </span>
-                    ) : isRunning ? (
-                      <button
-                        onClick={() => void handleStop(wt.name)}
-                        style={{ ...btnBase, background: '#991b1b', color: '#fecaca' }}
-                        disabled={actionLoading !== null}
-                      >
-                        <Square size={10} />
-                        {t('debug.dev.stop')}
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => void handleStart(wt.name)}
-                        style={{ ...btnBase, background: '#065f46', color: '#a7f3d0' }}
-                        disabled={actionLoading !== null}
-                      >
-                        <Play size={10} />
-                        {t('debug.dev.start')}
-                      </button>
-                    )}
-                  </td>
-                </tr>
+                    </td>
+                    <td style={{ padding: '6px 8px', textAlign: 'center' }}>
+                      {isRunning && displayPort ? (
+                        <a
+                          href={`http://localhost:${displayPort}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            color: '#3b82f6',
+                            textDecoration: 'none',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                          }}
+                          title={t('debug.dev.openInBrowser')}
+                        >
+                          {displayPort}
+                          <ExternalLink size={10} />
+                        </a>
+                      ) : (
+                        <span style={{ color: colors.textSecondary }}>—</span>
+                      )}
+                    </td>
+                    <td style={{ padding: '6px 8px', textAlign: 'center' }}>
+                      {wt.hasLog ? (
+                        <button
+                          onClick={() => void toggleLog(wt.name)}
+                          style={{
+                            ...btnBase,
+                            minWidth: 'auto',
+                            padding: '3px 6px',
+                            background: isLogExpanded ? '#1d4ed8' : colors.buttonBg,
+                            color: isLogExpanded ? '#fff' : colors.textSecondary,
+                          }}
+                          title="server.log"
+                        >
+                          <FileText size={11} />
+                        </button>
+                      ) : (
+                        <span style={{ color: colors.textSecondary }}>—</span>
+                      )}
+                    </td>
+                    <td style={{ padding: '6px 8px', textAlign: 'right' }}>
+                      {isCurrent ? (
+                        <span style={{ fontSize: 10, color: colors.textSecondary }}>—</span>
+                      ) : isLoading ? (
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            fontSize: 11,
+                            color: colors.textSecondary,
+                          }}
+                        >
+                          <Loader2 size={12} className="animate-spin" />
+                          {isRunning ? t('debug.dev.stopping') : t('debug.dev.starting')}
+                        </span>
+                      ) : isRunning ? (
+                        <button
+                          onClick={() => void handleStop(wt.name)}
+                          style={{ ...btnBase, background: '#991b1b', color: '#fecaca' }}
+                          disabled={actionLoading !== null}
+                        >
+                          <Square size={10} />
+                          {t('debug.dev.stop')}
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => void handleStart(wt.name)}
+                          style={{ ...btnBase, background: '#065f46', color: '#a7f3d0' }}
+                          disabled={actionLoading !== null}
+                        >
+                          <Play size={10} />
+                          {t('debug.dev.start')}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                  {isLogExpanded && (
+                    <tr>
+                      <td colSpan={colCount} style={{ padding: 0 }}>
+                        <pre
+                          style={{
+                            margin: 0,
+                            padding: 8,
+                            fontSize: 10,
+                            lineHeight: 1.4,
+                            fontFamily: 'ui-monospace, monospace',
+                            background: colors.logBg,
+                            border: `1px solid ${colors.logBorder}`,
+                            borderRadius: 2,
+                            maxHeight: 200,
+                            overflow: 'auto',
+                            whiteSpace: 'pre-wrap',
+                            wordBreak: 'break-all',
+                            color: colors.text,
+                          }}
+                        >
+                          {logLoading ? (
+                            <span style={{ color: colors.textSecondary }}>Loading...</span>
+                          ) : (
+                            logContent || '(empty)'
+                          )}
+                        </pre>
+                      </td>
+                    </tr>
+                  )}
+                </React.Fragment>
               );
             })}
           </tbody>
