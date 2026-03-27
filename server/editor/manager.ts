@@ -14,6 +14,7 @@ import { execSync, spawn } from 'child_process';
 import { createHash } from 'crypto';
 import { createWriteStream } from 'fs';
 import { mkdir, access, chmod, unlink, readFile, writeFile, rename } from 'fs/promises';
+import http from 'http';
 import { get as httpsGet } from 'https';
 import { createServer } from 'net';
 import { arch, platform, tmpdir } from 'os';
@@ -305,6 +306,7 @@ async function doStart(): Promise<EditorInstance> {
         `127.0.0.1:${port}`,
         '--disable-telemetry',
         '--disable-update-check',
+        '--disable-workspace-trust',
         '--user-data-dir',
         getUserDataDir(),
         '--session-socket',
@@ -395,6 +397,143 @@ export function stopAllEditors(): void {
     // Process may already be dead
   }
   editorInstance = null;
+}
+
+/**
+ * Open a file in the running code-server instance.
+ *
+ * Uses code-server's session manager protocol:
+ * 1. Query the session socket (HTTP) at GET /session?filePath=<path>
+ *    to discover the VS Code IPC socket registered by the extensionHost.
+ * 2. POST an "open" command to the VS Code IPC socket, which tells
+ *    the running VS Code web workbench to open the file.
+ *
+ * The extensionHost registers its IPC socket with the session manager
+ * when a browser client connects and the workspace loads.
+ */
+export async function openFileInEditor(filePath: string): Promise<void> {
+  await ensureEditor();
+
+  const sessionSocket = getSessionSocketPath();
+
+  // Retry a few times — the extensionHost may still be initializing
+  // after the browser first loads the VS Code workbench in the iframe.
+  const maxAttempts = 6;
+  const delayMs = 2000;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const vscodeIpcSocket = await querySessionManager(sessionSocket, filePath);
+
+    if (vscodeIpcSocket) {
+      await sendOpenFileCommand(vscodeIpcSocket, filePath);
+      console.log(`${c.ok('[OK]')} Sent open-file command for: ${filePath}`);
+      return;
+    }
+
+    if (attempt < maxAttempts) {
+      console.log(
+        `${c.info('[INFO]')} No VS Code session yet (attempt ${attempt}/${maxAttempts}), retrying in ${delayMs}ms...`
+      );
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
+  }
+
+  throw new Error(
+    'No VS Code session registered after multiple attempts. ' +
+      'The editor must be loaded in the browser before files can be opened programmatically.'
+  );
+}
+
+/**
+ * Query the code-server session manager to find the VS Code IPC socket
+ * that can handle the given file path.
+ *
+ * The session manager listens on the --session-socket Unix socket
+ * as an HTTP server. GET /session?filePath=<path> returns { socketPath }
+ * pointing to the VS Code IPC socket for the matching workspace.
+ */
+async function querySessionManager(
+  sessionSocket: string,
+  filePath: string
+): Promise<string | null> {
+  return new Promise((resolve) => {
+    const req = http.request(
+      {
+        socketPath: sessionSocket,
+        path: `/session?filePath=${encodeURIComponent(filePath)}`,
+        method: 'GET',
+      },
+      (res) => {
+        let data = '';
+        res.setEncoding('utf-8');
+        res.on('data', (chunk: string) => {
+          data += chunk;
+        });
+        res.on('end', () => {
+          try {
+            const parsed = JSON.parse(data) as { socketPath?: string };
+            if (parsed.socketPath) {
+              console.log(
+                `${c.info('[INFO]')} Session manager returned VS Code IPC socket: ${parsed.socketPath}`
+              );
+              resolve(parsed.socketPath);
+            } else {
+              console.log(
+                `${c.warn('[WARN]')} Session manager has no registered VS Code instances`
+              );
+              resolve(null);
+            }
+          } catch {
+            console.log(`${c.warn('[WARN]')} Failed to parse session manager response`);
+            resolve(null);
+          }
+        });
+      }
+    );
+    req.on('error', (err) => {
+      console.log(`${c.warn('[WARN]')} Session manager query failed: ${err.message}`);
+      resolve(null);
+    });
+    req.end();
+  });
+}
+
+/**
+ * Send an "open file" command to the VS Code IPC socket.
+ *
+ * This is the same protocol used by code-server's `openInExistingInstance`:
+ * POST / to the Unix socket with JSON body:
+ *   { type: "open", fileURIs: [<path>], forceReuseWindow: true, gotoLineMode: true }
+ */
+async function sendOpenFileCommand(vscodeIpcSocket: string, filePath: string): Promise<void> {
+  const pipeArgs = {
+    type: 'open',
+    folderURIs: [] as string[],
+    fileURIs: [filePath],
+    forceReuseWindow: true,
+    gotoLineMode: true,
+  };
+
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      {
+        socketPath: vscodeIpcSocket,
+        path: '/',
+        method: 'POST',
+      },
+      (res) => {
+        res.on('data', () => {
+          // Drain response
+        });
+        res.on('end', () => resolve());
+      }
+    );
+    req.on('error', (err) => {
+      reject(new Error(`Failed to send open command to VS Code: ${err.message}`));
+    });
+    req.write(JSON.stringify(pipeArgs));
+    req.end();
+  });
 }
 
 /**

@@ -831,10 +831,45 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   // File management hook
   useFileManagement(selectedProject, setFileList);
 
+  // Wrap onFileOpen to open code files in VS Code (code-server) instead of CodeMirror
+  const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico'];
+
+  const handleFileOpenViaVSCode = useCallback(
+    (filePath: string, diffInfo?: DiffInfo | null, imageList?: string[]) => {
+      const isImage = IMAGE_EXTENSIONS.some((ext) => filePath.toLowerCase().endsWith(ext));
+
+      if (isImage) {
+        // Images still use the original handler (image viewer)
+        onFileOpen(filePath, diffInfo, imageList);
+        return;
+      }
+
+      // For code files, open in VS Code editor panel
+      setShowEditor(true);
+      void (async () => {
+        try {
+          const res = await authenticatedFetch('/api/editor/open-file', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ filePath }),
+          });
+          if (!res.ok) {
+            const data = (await res.json()) as { error?: string };
+            console.warn('Failed to open file in VS Code:', data.error);
+          }
+        } catch (err: unknown) {
+          console.warn('Failed to open file in VS Code:', err);
+        }
+      })();
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [onFileOpen]
+  );
+
   // Image tracking hook
   const { registerImagePath, handleFileOpenWithImages } = useImageTracking({
     selectedSession,
-    onFileOpen,
+    onFileOpen: handleFileOpenViaVSCode,
   });
 
   // Reset streaming state helper

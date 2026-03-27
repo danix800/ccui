@@ -8,7 +8,12 @@
 import express from 'express';
 import httpProxy from 'http-proxy';
 
-import { ensureEditor, getEditorPort, setEditorTheme } from '@server/editor/manager';
+import {
+  ensureEditor,
+  getEditorPort,
+  openFileInEditor,
+  setEditorTheme,
+} from '@server/editor/manager';
 import { getServer } from '@server/index/shared-state';
 import { authenticateToken } from '@server/middleware/auth';
 import { c } from '@server/utils/logger';
@@ -83,6 +88,27 @@ router.post('/theme', authenticateToken, async (req: Request, res: Response): Pr
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error(`${c.error('[ERROR]')} Failed to set editor theme:`, message);
+    res.status(500).json({ error: message });
+  }
+});
+
+/**
+ * POST /api/editor/open-file
+ * Open a specific file in the running code-server instance.
+ * Body: { filePath: string }
+ */
+router.post('/open-file', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+  const { filePath } = req.body as { filePath: string };
+  if (!filePath || typeof filePath !== 'string') {
+    res.status(400).json({ error: 'filePath is required' });
+    return;
+  }
+  try {
+    await openFileInEditor(filePath);
+    res.json({ ok: true });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`${c.error('[ERROR]')} Failed to open file in editor:`, message);
     res.status(500).json({ error: message });
   }
 });
