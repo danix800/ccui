@@ -1,11 +1,15 @@
 import React from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 
 import CopyButton from '@/components/shared/CopyButton';
 import LazyImage from '@/components/shared/LazyImage';
+import CodeBlock from '@/features/chat/components/CodeBlock';
 import MessageMetadataTooltip from '@/features/chat/components/MessageMetadataTooltip';
 
 import type { ProjectViewModel } from '@shared/models';
 import type { UnknownRecord } from '@shared/models/core/common';
+import type { Components } from 'react-markdown';
 
 /** Image data for display */
 interface ImageData {
@@ -53,6 +57,43 @@ interface UserMessageProps {
   onPreviewImage?: (img?: PreviewImageArg) => void;
   selectedProject?: ProjectType | null;
 }
+
+/** Markdown component config for white text on colored bubble backgrounds */
+const userMarkdownComponents: Components = {
+  h1: ({ children }) => <h1 className="text-lg font-bold mb-1">{children}</h1>,
+  h2: ({ children }) => <h2 className="text-base font-bold mb-1">{children}</h2>,
+  h3: ({ children }) => <h3 className="text-sm font-bold mb-1">{children}</h3>,
+  h4: ({ children }) => <h4 className="text-sm font-semibold mb-1">{children}</h4>,
+  h5: ({ children }) => <h5 className="text-sm font-semibold mb-1">{children}</h5>,
+  h6: ({ children }) => <h6 className="text-sm font-medium mb-1">{children}</h6>,
+  code: CodeBlock as Components['code'],
+  blockquote: ({ children }) => (
+    <blockquote className="border-l-2 border-white/50 pl-3 my-2 opacity-90">{children}</blockquote>
+  ),
+  a: ({ href, children }) => (
+    <a
+      href={href}
+      className="underline underline-offset-2 opacity-90 hover:opacity-100"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {children}
+    </a>
+  ),
+  p: ({ children }) => <div className="mb-1 last:mb-0">{children}</div>,
+  ul: ({ children }) => <ul className="list-disc list-inside mb-1 space-y-0.5">{children}</ul>,
+  ol: ({ children }) => <ol className="list-decimal list-inside mb-1 space-y-0.5">{children}</ol>,
+  table: ({ children }) => (
+    <div className="overflow-x-auto my-2">
+      <table className="border-collapse text-xs">{children}</table>
+    </div>
+  ),
+  thead: ({ children }) => <thead className="border-b border-white/30">{children}</thead>,
+  th: ({ children }) => (
+    <th className="px-2 py-1 text-left font-semibold border border-white/20">{children}</th>
+  ),
+  td: ({ children }) => <td className="px-2 py-1 border border-white/20">{children}</td>,
+};
 
 /**
  * UserMessage component - Displays user messages with images
@@ -110,8 +151,10 @@ const UserMessage: React.FC<UserMessageProps> = ({
       <div
         className={`${message.isFromAIMaster ? 'bg-purple-600' : 'bg-blue-600'} text-white rounded-2xl rounded-br-md px-3 sm:px-4 py-2 shadow-sm flex-1 sm:flex-initial`}
       >
-        <div className="text-sm whitespace-pre-wrap break-words">
-          {String(message.content ?? '')}
+        <div className="text-sm break-words">
+          <ReactMarkdown remarkPlugins={[remarkGfm]} components={userMarkdownComponents}>
+            {String(message.content ?? '')}
+          </ReactMarkdown>
         </div>
 
         {/* Display base64 images (from current session) */}
