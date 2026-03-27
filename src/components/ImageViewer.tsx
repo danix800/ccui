@@ -1,5 +1,5 @@
 import { X, ChevronLeft, ChevronRight } from 'lucide-react';
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { authenticatedFetch } from '@/utils/api';
@@ -18,6 +18,8 @@ interface ImageViewerProps {
   totalImages?: number;
 }
 
+const SWIPE_THRESHOLD = 50;
+
 const ImageViewer: React.FC<ImageViewerProps> = ({
   file,
   onClose,
@@ -31,6 +33,37 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
   const [loading, setLoading] = useState<boolean>(true);
 
   const hasNavigation = totalImages > 1 && onNavigate;
+
+  // Swipe gesture tracking
+  const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
+
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
+  }, []);
+
+  const handleTouchEnd = useCallback(
+    (e: React.TouchEvent) => {
+      if (touchStartX.current === null || touchStartY.current === null || !hasNavigation) return;
+
+      const deltaX = e.changedTouches[0].clientX - touchStartX.current;
+      const deltaY = e.changedTouches[0].clientY - touchStartY.current;
+
+      // Only trigger if horizontal swipe is dominant
+      if (Math.abs(deltaX) > SWIPE_THRESHOLD && Math.abs(deltaX) > Math.abs(deltaY)) {
+        if (deltaX > 0) {
+          onNavigate?.('prev');
+        } else {
+          onNavigate?.('next');
+        }
+      }
+
+      touchStartX.current = null;
+      touchStartY.current = null;
+    },
+    [hasNavigation, onNavigate]
+  );
 
   // Handle keyboard events
   const handleKeyDown = useCallback(
@@ -158,7 +191,11 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
           </div>
         </div>
 
-        <div className="p-4 flex justify-center items-center bg-gray-50 dark:bg-gray-900 min-h-[400px] relative">
+        <div
+          className="p-4 flex justify-center items-center bg-gray-50 dark:bg-gray-900 min-h-[400px] relative"
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+        >
           {loading && (
             <div className="text-center text-gray-500 dark:text-gray-400">
               <p>Loading image…</p>
@@ -183,7 +220,8 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
           <p className="text-sm text-gray-600 dark:text-gray-400 truncate">{file?.path}</p>
           {hasNavigation && (
             <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
-              Use ↑/↓ or ←/→ to navigate
+              <span className="hidden md:inline">Use ↑/↓ or ←/→ to navigate</span>
+              <span className="md:hidden">Swipe left/right to navigate</span>
             </p>
           )}
         </div>
