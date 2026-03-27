@@ -91,17 +91,17 @@ function getDownloadUrl(): string {
 }
 
 /**
- * Get the local code-server installation directory.
+ * Get the local code-server installation directory (program binaries).
  */
 function getInstallDir(): string {
-  return join(process.cwd(), '.claude-code-ui', 'code-server');
+  return join(process.cwd(), '.claude-code-ui', 'code-server', 'program');
 }
 
 /**
  * Get the user-data-dir for code-server (managed by CCUI).
  */
 function getUserDataDir(): string {
-  return join(process.cwd(), '.claude-code-ui', 'code-server-data');
+  return join(process.cwd(), '.claude-code-ui', 'code-server', 'user-data');
 }
 
 /**
