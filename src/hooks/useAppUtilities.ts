@@ -433,8 +433,8 @@ export function useBrowserNotification({
           `${notificationConfig.icon} ${notificationConfig.title}`,
           {
             body: notificationBody,
-            icon: '/icon-192x192.png',
-            badge: '/icon-192x192.png',
+            icon: '/icons/icon-192x192.png',
+            badge: '/icons/icon-192x192.png',
             tag: `session-${sessionId}`,
             requireInteraction:
               currentStatus === SESSION_STATUS.WAITING_INPUT ||
