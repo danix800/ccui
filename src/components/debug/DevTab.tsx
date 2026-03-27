@@ -9,11 +9,15 @@ interface WorktreeServer {
   pid: number;
   port: number;
   startedAt: string;
+  mode: string;
+  clientPort: number | null;
 }
 
 interface WorktreeInfo {
   name: string;
   path: string;
+  branch: string;
+  isMain: boolean;
   server: WorktreeServer | null;
 }
 
@@ -193,11 +197,14 @@ const DevTab: React.FC = () => {
             {worktrees.map((wt) => {
               const isRunning = wt.server?.running ?? false;
               const isLoading = actionLoading === wt.name;
+              // In dev mode, client port is the user-facing URL; otherwise use server port
+              const displayPort = wt.server?.clientPort ?? wt.server?.port;
 
               return (
                 <tr key={wt.name} style={{ borderBottom: `1px solid ${colors.rowBorder}` }}>
-                  <td style={{ padding: '6px 8px', color: colors.text, fontWeight: 500 }}>
-                    {wt.name}
+                  <td style={{ padding: '6px 8px' }}>
+                    <div style={{ color: colors.text, fontWeight: 500 }}>{wt.name}</div>
+                    <div style={{ color: colors.textSecondary, fontSize: 10 }}>{wt.branch}</div>
                   </td>
                   <td style={{ padding: '6px 8px', textAlign: 'center' }}>
                     <span
@@ -215,9 +222,9 @@ const DevTab: React.FC = () => {
                     </span>
                   </td>
                   <td style={{ padding: '6px 8px', textAlign: 'center' }}>
-                    {isRunning && wt.server?.port ? (
+                    {isRunning && displayPort ? (
                       <a
-                        href={`http://localhost:${wt.server.port}`}
+                        href={`http://localhost:${displayPort}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         style={{
@@ -229,7 +236,7 @@ const DevTab: React.FC = () => {
                         }}
                         title={t('debug.dev.openInBrowser')}
                       >
-                        {wt.server.port}
+                        {displayPort}
                         <ExternalLink size={10} />
                       </a>
                     ) : (

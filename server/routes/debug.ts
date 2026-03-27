@@ -226,12 +226,13 @@ router.get('/memory/event-listeners', (_req: Request, res: Response): void => {
 
 const execAsync = promisify(exec);
 
-interface WorktreeServerState {
+interface DevServerState {
   server?: {
     pid: number;
     port: number;
     startedAt: string;
     worktree?: string;
+    mode?: 'development' | 'production';
   };
   client?: {
     pid: number;
@@ -242,7 +243,16 @@ interface WorktreeServerState {
 interface WorktreeInfo {
   name: string;
   path: string;
-  server: { running: boolean; pid: number; port: number; startedAt: string } | null;
+  branch: string;
+  isMain: boolean;
+  server: {
+    running: boolean;
+    pid: number;
+    port: number;
+    startedAt: string;
+    mode: string;
+    clientPort: number | null;
+  } | null;
 }
 
 function isProcessRunning(pid: number): boolean {
@@ -254,48 +264,86 @@ function isProcessRunning(pid: number): boolean {
   }
 }
 
+/**
+ * Parse `git worktree list --porcelain` output into structured data.
+ * Works from any worktree — always returns the full list.
+ */
+async function listGitWorktrees(): Promise<
+  Array<{ path: string; branch: string; isMain: boolean }>
+> {
+  const { stdout } = await execAsync('git worktree list --porcelain', {
+    cwd: getProjectRoot(),
+    timeout: 5000,
+  });
+
+  const result: Array<{ path: string; branch: string; isMain: boolean }> = [];
+  let current: { path: string; branch: string } | null = null;
+  let isFirst = true;
+
+  for (const line of stdout.split('\n')) {
+    if (line.startsWith('worktree ')) {
+      if (current) {
+        result.push({ ...current, isMain: isFirst && result.length === 0 });
+        isFirst = false;
+      }
+      current = { path: line.slice('worktree '.length), branch: '' };
+    } else if (line.startsWith('branch ') && current) {
+      // e.g. "branch refs/heads/feature/foo" -> "feature/foo"
+      current.branch = line.slice('branch '.length).replace('refs/heads/', '');
+    } else if (line === '' && current) {
+      result.push({ ...current, isMain: result.length === 0 });
+      current = null;
+      isFirst = false;
+    }
+  }
+  if (current) {
+    result.push({ ...current, isMain: result.length === 0 });
+  }
+
+  return result;
+}
+
+/**
+ * Read server status from a worktree's .dev-server.json,
+ * matching the logic in dev-manager.js's status() function.
+ */
+function readServerStatus(wtPath: string): WorktreeInfo['server'] {
+  const stateFile = path.join(wtPath, '.dev-server.json');
+  if (!fs.existsSync(stateFile)) return null;
+
+  try {
+    const raw = fs.readFileSync(stateFile, 'utf8');
+    const state = JSON.parse(raw) as DevServerState;
+    if (!state.server?.pid || !state.server?.port) return null;
+
+    const serverAlive = isProcessRunning(state.server.pid);
+    const clientAlive = state.client?.pid ? isProcessRunning(state.client.pid) : false;
+    const running = serverAlive || clientAlive;
+
+    return {
+      running,
+      pid: state.server.pid,
+      port: state.server.port,
+      startedAt: state.server.startedAt ?? '',
+      mode: state.server.mode ?? 'development',
+      clientPort: running && state.client?.port ? state.client.port : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 // GET /api/debug/worktrees — list all worktrees and their server status
 router.get('/worktrees', async (_req: Request, res: Response): Promise<void> => {
   try {
-    const projectRoot = getProjectRoot();
-    const worktreesDir = path.join(projectRoot, '.worktrees');
-
-    if (!fs.existsSync(worktreesDir)) {
-      res.json({ worktrees: [] });
-      return;
-    }
-
-    const entries = fs.readdirSync(worktreesDir, { withFileTypes: true });
-    const worktrees: WorktreeInfo[] = [];
-
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
-
-      const wtPath = path.join(worktreesDir, entry.name);
-      const serverJsonPath = path.join(wtPath, '.dev-server.json');
-
-      let server: WorktreeInfo['server'] = null;
-
-      if (fs.existsSync(serverJsonPath)) {
-        try {
-          const raw = fs.readFileSync(serverJsonPath, 'utf8');
-          const state = JSON.parse(raw) as WorktreeServerState;
-          if (state.server?.pid && state.server?.port) {
-            const running = isProcessRunning(state.server.pid);
-            server = {
-              running,
-              pid: state.server.pid,
-              port: state.server.port,
-              startedAt: state.server.startedAt ?? '',
-            };
-          }
-        } catch {
-          // Ignore invalid JSON
-        }
-      }
-
-      worktrees.push({ name: entry.name, path: wtPath, server });
-    }
+    const gitWorktrees = await listGitWorktrees();
+    const worktrees: WorktreeInfo[] = gitWorktrees.map((wt) => ({
+      name: wt.isMain ? '(main)' : path.basename(wt.path),
+      path: wt.path,
+      branch: wt.branch,
+      isMain: wt.isMain,
+      server: readServerStatus(wt.path),
+    }));
 
     res.json({ worktrees });
   } catch (error) {
@@ -304,14 +352,22 @@ router.get('/worktrees', async (_req: Request, res: Response): Promise<void> => 
   }
 });
 
+/**
+ * Find the absolute path for a worktree by name from git worktree list.
+ */
+async function resolveWorktreePath(name: string): Promise<string | null> {
+  const worktrees = await listGitWorktrees();
+  const match = worktrees.find((wt) => path.basename(wt.path) === name);
+  return match?.path ?? null;
+}
+
 // POST /api/debug/worktrees/:name/start — start dev server in a worktree
 router.post('/worktrees/:name/start', async (req: Request, res: Response): Promise<void> => {
   try {
     const { name } = req.params;
-    const projectRoot = getProjectRoot();
-    const wtPath = path.join(projectRoot, '.worktrees', name);
+    const wtPath = await resolveWorktreePath(name);
 
-    if (!fs.existsSync(wtPath)) {
+    if (!wtPath) {
       res.status(404).json({ error: `Worktree "${name}" not found` });
       return;
     }
@@ -332,10 +388,9 @@ router.post('/worktrees/:name/start', async (req: Request, res: Response): Promi
 router.post('/worktrees/:name/stop', async (req: Request, res: Response): Promise<void> => {
   try {
     const { name } = req.params;
-    const projectRoot = getProjectRoot();
-    const wtPath = path.join(projectRoot, '.worktrees', name);
+    const wtPath = await resolveWorktreePath(name);
 
-    if (!fs.existsSync(wtPath)) {
+    if (!wtPath) {
       res.status(404).json({ error: `Worktree "${name}" not found` });
       return;
     }
