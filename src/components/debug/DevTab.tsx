@@ -202,6 +202,7 @@ const DevTab: React.FC = () => {
               const isLoading = actionLoading === wt.name;
               const isCurrent = wt.path === currentPath;
               const displayPort = wt.server?.clientPort ?? wt.server?.port;
+              const displayName = wt.isMain ? `${wt.name} (main)` : wt.name;
 
               return (
                 <tr key={wt.name} style={{ borderBottom: `1px solid ${colors.rowBorder}` }}>
@@ -213,7 +214,7 @@ const DevTab: React.FC = () => {
                       }}
                     >
                       {isCurrent ? '* ' : ''}
-                      {wt.name}
+                      {displayName}
                     </div>
                     <div
                       style={{

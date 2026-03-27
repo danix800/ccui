@@ -339,7 +339,7 @@ router.get('/worktrees', async (_req: Request, res: Response): Promise<void> => 
     const gitWorktrees = await listGitWorktrees();
     const currentPath = path.resolve(getProjectRoot());
     const worktrees: WorktreeInfo[] = gitWorktrees.map((wt) => ({
-      name: wt.isMain ? '(main)' : path.basename(wt.path),
+      name: path.basename(wt.path),
       path: wt.path,
       branch: wt.branch,
       isMain: wt.isMain,
