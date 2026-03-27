@@ -187,7 +187,15 @@ const CostsTab: React.FC = () => {
       </div>
 
       {/* Scrollable content */}
-      <div style={{ flex: 1, overflow: 'auto', padding: '6px 10px' }}>
+      <div
+        style={{
+          flex: 1,
+          overflow: 'hidden',
+          padding: '6px 10px',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
         {loading ? (
           <div
             style={{
@@ -299,8 +307,9 @@ const CostsTab: React.FC = () => {
                     background: colors.cardBg,
                     borderRadius: 2,
                     padding: '4px 8px',
-                    maxHeight: 160,
+                    flex: 1,
                     overflow: 'auto',
+                    minHeight: 0,
                   }}
                 >
                   {data.timeline.map((entry) => (
