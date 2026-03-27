@@ -1,4 +1,4 @@
-import { MessageSquare, Folder, GitBranch, Archive, CheckSquare } from 'lucide-react';
+import { Archive, CheckSquare, Code, MessageSquare } from 'lucide-react';
 import React from 'react';
 
 import { useTasksSettings } from '@/features/taskmaster/contexts/useTasksSettings';
@@ -18,19 +18,9 @@ const MobileNav: React.FC<MobileNavProps> = ({ activeTab, setActiveTab, isInputF
       onClick: () => setActiveTab('chat'),
     },
     {
-      id: 'files',
-      icon: Folder,
-      onClick: () => setActiveTab('files'),
-    },
-    {
-      id: 'git',
-      icon: GitBranch,
-      onClick: () => setActiveTab('git'),
-    },
-    {
-      id: 'archives',
-      icon: Archive,
-      onClick: () => setActiveTab('archives'),
+      id: 'editor',
+      icon: Code,
+      onClick: () => window.dispatchEvent(new Event('toggle-editor')),
     },
     // Conditionally add tasks tab if enabled
     ...(tasksEnabled
@@ -42,6 +32,11 @@ const MobileNav: React.FC<MobileNavProps> = ({ activeTab, setActiveTab, isInputF
           },
         ]
       : []),
+    {
+      id: 'archives',
+      icon: Archive,
+      onClick: () => setActiveTab('archives'),
+    },
   ];
 
   return (
@@ -59,10 +54,6 @@ const MobileNav: React.FC<MobileNavProps> = ({ activeTab, setActiveTab, isInputF
             <button
               key={item.id}
               onClick={item.onClick}
-              onTouchStart={(e: React.TouchEvent) => {
-                e.preventDefault();
-                item.onClick();
-              }}
               className={`flex items-center justify-center p-2 rounded-lg min-h-[40px] min-w-[40px] relative touch-manipulation ${
                 isActive
                   ? 'text-blue-600 dark:text-blue-400'
