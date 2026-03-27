@@ -333,7 +333,8 @@
       "gc": "GC",
       "listeners": "监听器",
       "stress": "压力测试",
-      "costs": "开销"
+      "costs": "开销",
+      "dev": "开发"
     },
     "window": {
       "expand": "展开",
@@ -413,6 +414,24 @@
       "cacheWrite": "缓存写入",
       "byModel": "按模型",
       "timeline": "时间线"
+    },
+    "dev": {
+      "title": "工作树",
+      "loading": "加载中...",
+      "empty": "未找到工作树",
+      "emptyHint": "使用以下命令创建工作树：npm run worktree:create <name>",
+      "refresh": "刷新",
+      "name": "名称",
+      "status": "状态",
+      "port": "端口",
+      "actions": "操作",
+      "running": "运行中",
+      "stopped": "已停止",
+      "start": "启动",
+      "stop": "停止",
+      "starting": "启动中...",
+      "stopping": "停止中...",
+      "openInBrowser": "在浏览器中打开"
     }
   }
 }

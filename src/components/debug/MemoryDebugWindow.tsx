@@ -3,6 +3,7 @@ import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import CostsTab from '@/components/debug/CostsTab';
+import DevTab from '@/components/debug/DevTab';
 import GCTab from '@/components/debug/GCTab';
 import ListenersTab from '@/components/debug/ListenersTab';
 import MemoryTab from '@/components/debug/MemoryTab';
@@ -16,13 +17,13 @@ import {
 } from '@/hooks/useMemoryDebug';
 import { bringToFront } from '@/utils/windowZIndex';
 
-type TabId = 'memory' | 'gc' | 'listeners' | 'stress' | 'costs';
+type TabId = 'memory' | 'gc' | 'listeners' | 'stress' | 'dev' | 'costs';
 
 interface MemoryDebugWindowProps {
   onClose: () => void;
 }
 
-const TAB_IDS: TabId[] = ['memory', 'gc', 'listeners', 'stress', 'costs'];
+const TAB_IDS: TabId[] = ['memory', 'gc', 'listeners', 'stress', 'dev', 'costs'];
 
 const STORAGE_KEY = 'memory-debug-window-state';
 const MIN_W = 400;
@@ -67,6 +68,7 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
     gc: t('debug.tabs.gc'),
     listeners: t('debug.tabs.listeners'),
     stress: t('debug.tabs.stress'),
+    dev: t('debug.tabs.dev'),
     costs: t('debug.tabs.costs'),
   };
   const [tab, setTab] = useState<TabId>('memory');
@@ -366,6 +368,7 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
               onClear={stress.clearResults}
             />
           )}
+          {tab === 'dev' && <DevTab />}
           {tab === 'costs' && <CostsTab />}
         </div>
       )}

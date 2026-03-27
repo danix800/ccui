@@ -2,17 +2,19 @@
  * Debug API Routes
  *
  * Memory diagnostics and debugging endpoints.
- * Only available in development mode (when dist/index.html does not exist).
+ * Available in all environments.
  */
 
+import { exec } from 'child_process';
 import { EventEmitter } from 'events';
 import fs from 'fs';
 import path from 'path';
+import { promisify } from 'util';
 import v8 from 'v8';
 
 import express from 'express';
 
-import { getServerDir } from '@server/index/config';
+import { getProjectRoot, getServerDir } from '@server/index/config';
 import { getConnectedClients, getPtySessionsMap, getWss } from '@server/index/shared-state';
 import {
   getCurrentMemory,
@@ -29,26 +31,10 @@ declare const gc: (() => void) | undefined;
 const router = express.Router();
 
 // ──────────────────────────────────────────────────────────────────────────────
-// Guard: only enable in development mode
-// ──────────────────────────────────────────────────────────────────────────────
-
-function isDevelopment(): boolean {
-  // When started via dev-manager, this env var is always set
-  if (process.env.CLAUDE_CODE_UI_DEV === 'true') return true;
-  const distIndexPath = path.join(getServerDir(), '../dist/index.html');
-  return !fs.existsSync(distIndexPath);
-}
-
-// ──────────────────────────────────────────────────────────────────────────────
 // GET /api/debug/memory — current memory snapshot
 // ──────────────────────────────────────────────────────────────────────────────
 
 router.get('/memory', (_req: Request, res: Response): void => {
-  if (!isDevelopment()) {
-    res.status(404).json({ error: 'Not available in production' });
-    return;
-  }
-
   const memUsage = process.memoryUsage();
   const heapStats = v8.getHeapStatistics();
 
@@ -82,11 +68,6 @@ router.get('/memory', (_req: Request, res: Response): void => {
 // ──────────────────────────────────────────────────────────────────────────────
 
 router.get('/memory/samples', (_req: Request, res: Response): void => {
-  if (!isDevelopment()) {
-    res.status(404).json({ error: 'Not available in production' });
-    return;
-  }
-
   res.json({
     samples: getMemorySamples(),
     current: getCurrentMemory(),
@@ -98,11 +79,6 @@ router.get('/memory/samples', (_req: Request, res: Response): void => {
 // ──────────────────────────────────────────────────────────────────────────────
 
 router.get('/memory/sample', (req: Request, res: Response): void => {
-  if (!isDevelopment()) {
-    res.status(404).json({ error: 'Not available in production' });
-    return;
-  }
-
   const duration = Math.min(Number(req.query.duration) || 60, 300); // max 5 min
   const interval = Math.max(Number(req.query.interval) || 5, 1); // min 1s
   const totalSamples = Math.floor(duration / interval);
@@ -141,11 +117,6 @@ router.get('/memory/sample', (req: Request, res: Response): void => {
 // ──────────────────────────────────────────────────────────────────────────────
 
 router.post('/memory/gc', (_req: Request, res: Response): void => {
-  if (!isDevelopment()) {
-    res.status(404).json({ error: 'Not available in production' });
-    return;
-  }
-
   if (typeof gc !== 'function') {
     res.status(400).json({
       error: 'GC not exposed. Start the server with --expose-gc flag.',
@@ -182,11 +153,6 @@ router.post('/memory/gc', (_req: Request, res: Response): void => {
 // ──────────────────────────────────────────────────────────────────────────────
 
 router.post('/memory/heap-snapshot', (_req: Request, res: Response): void => {
-  if (!isDevelopment()) {
-    res.status(404).json({ error: 'Not available in production' });
-    return;
-  }
-
   try {
     const snapshotDir = path.join(getServerDir(), '../.debug');
     if (!fs.existsSync(snapshotDir)) {
@@ -216,11 +182,6 @@ router.post('/memory/heap-snapshot', (_req: Request, res: Response): void => {
 // ──────────────────────────────────────────────────────────────────────────────
 
 router.get('/memory/event-listeners', (_req: Request, res: Response): void => {
-  if (!isDevelopment()) {
-    res.status(404).json({ error: 'Not available in production' });
-    return;
-  }
-
   const stats: Record<string, unknown> = {};
 
   // Process-level listeners
@@ -260,11 +221,141 @@ router.get('/memory/event-listeners', (_req: Request, res: Response): void => {
 });
 
 // ──────────────────────────────────────────────────────────────────────────────
-// Initialization: start background monitor when routes are mounted in dev mode
+// Worktree management endpoints
 // ──────────────────────────────────────────────────────────────────────────────
 
-if (isDevelopment()) {
-  startMemoryMonitor();
+const execAsync = promisify(exec);
+
+interface WorktreeServerState {
+  server?: {
+    pid: number;
+    port: number;
+    startedAt: string;
+    worktree?: string;
+  };
+  client?: {
+    pid: number;
+    port: number;
+  };
 }
+
+interface WorktreeInfo {
+  name: string;
+  path: string;
+  server: { running: boolean; pid: number; port: number; startedAt: string } | null;
+}
+
+function isProcessRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// GET /api/debug/worktrees — list all worktrees and their server status
+router.get('/worktrees', async (_req: Request, res: Response): Promise<void> => {
+  try {
+    const projectRoot = getProjectRoot();
+    const worktreesDir = path.join(projectRoot, '.worktrees');
+
+    if (!fs.existsSync(worktreesDir)) {
+      res.json({ worktrees: [] });
+      return;
+    }
+
+    const entries = fs.readdirSync(worktreesDir, { withFileTypes: true });
+    const worktrees: WorktreeInfo[] = [];
+
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+
+      const wtPath = path.join(worktreesDir, entry.name);
+      const serverJsonPath = path.join(wtPath, '.dev-server.json');
+
+      let server: WorktreeInfo['server'] = null;
+
+      if (fs.existsSync(serverJsonPath)) {
+        try {
+          const raw = fs.readFileSync(serverJsonPath, 'utf8');
+          const state = JSON.parse(raw) as WorktreeServerState;
+          if (state.server?.pid && state.server?.port) {
+            const running = isProcessRunning(state.server.pid);
+            server = {
+              running,
+              pid: state.server.pid,
+              port: state.server.port,
+              startedAt: state.server.startedAt ?? '',
+            };
+          }
+        } catch {
+          // Ignore invalid JSON
+        }
+      }
+
+      worktrees.push({ name: entry.name, path: wtPath, server });
+    }
+
+    res.json({ worktrees });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    res.status(500).json({ error: 'Failed to list worktrees', details: message });
+  }
+});
+
+// POST /api/debug/worktrees/:name/start — start dev server in a worktree
+router.post('/worktrees/:name/start', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { name } = req.params;
+    const projectRoot = getProjectRoot();
+    const wtPath = path.join(projectRoot, '.worktrees', name);
+
+    if (!fs.existsSync(wtPath)) {
+      res.status(404).json({ error: `Worktree "${name}" not found` });
+      return;
+    }
+
+    const { stdout, stderr } = await execAsync('npm run dev:start', {
+      cwd: wtPath,
+      timeout: 30000,
+    });
+
+    res.json({ success: true, stdout: stdout.trim(), stderr: stderr.trim() });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    res.status(500).json({ error: 'Failed to start dev server', details: message });
+  }
+});
+
+// POST /api/debug/worktrees/:name/stop — stop dev server in a worktree
+router.post('/worktrees/:name/stop', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { name } = req.params;
+    const projectRoot = getProjectRoot();
+    const wtPath = path.join(projectRoot, '.worktrees', name);
+
+    if (!fs.existsSync(wtPath)) {
+      res.status(404).json({ error: `Worktree "${name}" not found` });
+      return;
+    }
+
+    const { stdout, stderr } = await execAsync('npm run dev:stop', {
+      cwd: wtPath,
+      timeout: 15000,
+    });
+
+    res.json({ success: true, stdout: stdout.trim(), stderr: stderr.trim() });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    res.status(500).json({ error: 'Failed to stop dev server', details: message });
+  }
+});
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Initialization: start background memory monitor
+// ──────────────────────────────────────────────────────────────────────────────
+
+startMemoryMonitor();
 
 export default router;

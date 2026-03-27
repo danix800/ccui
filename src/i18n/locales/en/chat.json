@@ -333,7 +333,8 @@
       "gc": "GC",
       "listeners": "Listeners",
       "stress": "Stress",
-      "costs": "Costs"
+      "costs": "Costs",
+      "dev": "Dev"
     },
     "window": {
       "expand": "Expand",
@@ -413,6 +414,24 @@
       "cacheWrite": "Cache Write",
       "byModel": "By Model",
       "timeline": "Timeline"
+    },
+    "dev": {
+      "title": "Worktrees",
+      "loading": "Loading...",
+      "empty": "No worktrees found",
+      "emptyHint": "Create a worktree with: npm run worktree:create <name>",
+      "refresh": "Refresh",
+      "name": "Name",
+      "status": "Status",
+      "port": "Port",
+      "actions": "Actions",
+      "running": "Running",
+      "stopped": "Stopped",
+      "start": "Start",
+      "stop": "Stop",
+      "starting": "Starting...",
+      "stopping": "Stopping...",
+      "openInBrowser": "Open in browser"
     }
   }
 }

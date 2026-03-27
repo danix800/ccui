@@ -1,0 +1,283 @@
+import { ExternalLink, Loader2, Play, RefreshCw, Square } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { useTheme } from '@/contexts/useTheme';
+
+interface WorktreeServer {
+  running: boolean;
+  pid: number;
+  port: number;
+  startedAt: string;
+}
+
+interface WorktreeInfo {
+  name: string;
+  path: string;
+  server: WorktreeServer | null;
+}
+
+const DevTab: React.FC = () => {
+  const { isDarkMode } = useTheme();
+  const { t } = useTranslation('chat');
+  const [worktrees, setWorktrees] = useState<WorktreeInfo[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
+
+  const fetchWorktrees = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await fetch('/api/debug/worktrees');
+      if (res.ok) {
+        const data = (await res.json()) as { worktrees: WorktreeInfo[] };
+        setWorktrees(data.worktrees);
+      }
+    } catch {
+      // Ignore fetch errors
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchWorktrees();
+  }, [fetchWorktrees]);
+
+  const handleStart = useCallback(
+    async (name: string) => {
+      setActionLoading(name);
+      try {
+        await fetch(`/api/debug/worktrees/${encodeURIComponent(name)}/start`, { method: 'POST' });
+        // Wait briefly for server to initialize
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        await fetchWorktrees();
+      } catch {
+        // Ignore errors
+      } finally {
+        setActionLoading(null);
+      }
+    },
+    [fetchWorktrees]
+  );
+
+  const handleStop = useCallback(
+    async (name: string) => {
+      setActionLoading(name);
+      try {
+        await fetch(`/api/debug/worktrees/${encodeURIComponent(name)}/stop`, { method: 'POST' });
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        await fetchWorktrees();
+      } catch {
+        // Ignore errors
+      } finally {
+        setActionLoading(null);
+      }
+    },
+    [fetchWorktrees]
+  );
+
+  const colors = isDarkMode
+    ? {
+        text: '#e5e7eb',
+        textSecondary: '#9ca3af',
+        border: '#374151',
+        rowBorder: '#1f2937',
+        buttonBg: '#374151',
+        runningBg: '#064e3b',
+        runningText: '#6ee7b7',
+        stoppedBg: '#1f2937',
+        stoppedText: '#6b7280',
+      }
+    : {
+        text: '#1e1e1e',
+        textSecondary: '#666666',
+        border: '#d0d0d0',
+        rowBorder: '#ebebeb',
+        buttonBg: '#e0e0e0',
+        runningBg: '#d1fae5',
+        runningText: '#065f46',
+        stoppedBg: '#f3f4f6',
+        stoppedText: '#6b7280',
+      };
+
+  const btnBase: React.CSSProperties = {
+    padding: '4px 10px',
+    color: colors.text,
+    border: 'none',
+    borderRadius: 4,
+    cursor: 'pointer',
+    fontSize: 11,
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 4,
+    background: colors.buttonBg,
+  };
+
+  if (loading) {
+    return (
+      <div
+        style={{
+          padding: 12,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8,
+          color: colors.textSecondary,
+          height: '100%',
+        }}
+      >
+        <Loader2 size={14} className="animate-spin" />
+        {t('debug.dev.loading')}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      style={{
+        padding: 12,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 12,
+        overflow: 'auto',
+        height: '100%',
+      }}
+    >
+      {/* Header with refresh */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span style={{ fontSize: 12, fontWeight: 600, color: colors.text }}>
+          {t('debug.dev.title')}
+        </span>
+        <button
+          onClick={() => void fetchWorktrees()}
+          style={btnBase}
+          title={t('debug.dev.refresh')}
+        >
+          <RefreshCw size={12} />
+          {t('debug.dev.refresh')}
+        </button>
+      </div>
+
+      {worktrees.length === 0 ? (
+        <div
+          style={{
+            color: colors.textSecondary,
+            fontSize: 12,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 4,
+          }}
+        >
+          <span>{t('debug.dev.empty')}</span>
+          <code style={{ fontSize: 11, opacity: 0.7 }}>{t('debug.dev.emptyHint')}</code>
+        </div>
+      ) : (
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+          <thead>
+            <tr style={{ borderBottom: `1px solid ${colors.border}` }}>
+              <th style={{ padding: '4px 8px', textAlign: 'left', color: colors.textSecondary }}>
+                {t('debug.dev.name')}
+              </th>
+              <th style={{ padding: '4px 8px', textAlign: 'center', color: colors.textSecondary }}>
+                {t('debug.dev.status')}
+              </th>
+              <th style={{ padding: '4px 8px', textAlign: 'center', color: colors.textSecondary }}>
+                {t('debug.dev.port')}
+              </th>
+              <th style={{ padding: '4px 8px', textAlign: 'right', color: colors.textSecondary }}>
+                {t('debug.dev.actions')}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {worktrees.map((wt) => {
+              const isRunning = wt.server?.running ?? false;
+              const isLoading = actionLoading === wt.name;
+
+              return (
+                <tr key={wt.name} style={{ borderBottom: `1px solid ${colors.rowBorder}` }}>
+                  <td style={{ padding: '6px 8px', color: colors.text, fontWeight: 500 }}>
+                    {wt.name}
+                  </td>
+                  <td style={{ padding: '6px 8px', textAlign: 'center' }}>
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        padding: '2px 8px',
+                        borderRadius: 9999,
+                        fontSize: 10,
+                        fontWeight: 600,
+                        background: isRunning ? colors.runningBg : colors.stoppedBg,
+                        color: isRunning ? colors.runningText : colors.stoppedText,
+                      }}
+                    >
+                      {isRunning ? t('debug.dev.running') : t('debug.dev.stopped')}
+                    </span>
+                  </td>
+                  <td style={{ padding: '6px 8px', textAlign: 'center' }}>
+                    {isRunning && wt.server?.port ? (
+                      <a
+                        href={`http://localhost:${wt.server.port}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{
+                          color: '#3b82f6',
+                          textDecoration: 'none',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                        }}
+                        title={t('debug.dev.openInBrowser')}
+                      >
+                        {wt.server.port}
+                        <ExternalLink size={10} />
+                      </a>
+                    ) : (
+                      <span style={{ color: colors.textSecondary }}>—</span>
+                    )}
+                  </td>
+                  <td style={{ padding: '6px 8px', textAlign: 'right' }}>
+                    {isLoading ? (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          fontSize: 11,
+                          color: colors.textSecondary,
+                        }}
+                      >
+                        <Loader2 size={12} className="animate-spin" />
+                        {isRunning ? t('debug.dev.stopping') : t('debug.dev.starting')}
+                      </span>
+                    ) : isRunning ? (
+                      <button
+                        onClick={() => void handleStop(wt.name)}
+                        style={{ ...btnBase, background: '#991b1b', color: '#fecaca' }}
+                        disabled={actionLoading !== null}
+                      >
+                        <Square size={10} />
+                        {t('debug.dev.stop')}
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => void handleStart(wt.name)}
+                        style={{ ...btnBase, background: '#065f46', color: '#a7f3d0' }}
+                        disabled={actionLoading !== null}
+                      >
+                        <Play size={10} />
+                        {t('debug.dev.start')}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+};
+
+export default DevTab;
