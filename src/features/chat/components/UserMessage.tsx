@@ -96,6 +96,77 @@ const userMarkdownComponents: Components = {
 };
 
 /**
+ * Code component for bubble mode.
+ * Inline code uses translucent white background to blend with the colored bubble.
+ * Block code delegates to the standard CodeBlock (dark background works fine).
+ */
+const BubbleCode: Components['code'] = ({ node, className, children, ...props }) => {
+  const raw = Array.isArray(children) ? children.join('') : String(children ?? '');
+  const looksMultiline = /[\r\n]/.test(raw);
+  const isInlineNode =
+    typeof node === 'object' &&
+    node !== null &&
+    'type' in node &&
+    (node as { type: string }).type === 'inlineCode';
+  const shouldInline = isInlineNode || !looksMultiline;
+
+  if (shouldInline) {
+    return (
+      <code
+        className={`font-mono text-[0.9em] px-1.5 py-0.5 rounded-md bg-white/20 border border-white/20 whitespace-pre-wrap break-words ${className || ''}`}
+        {...props}
+      >
+        {children}
+      </code>
+    );
+  }
+
+  // Block code: delegate to CodeBlock (its dark bg works well in bubbles)
+  return (
+    <CodeBlock node={node} className={className} {...props}>
+      {children}
+    </CodeBlock>
+  );
+};
+
+/** Markdown components for bubble mode (white text on colored background) */
+const bubbleMarkdownComponents: Components = {
+  code: BubbleCode,
+  h1: ({ children }) => <h1 className="text-lg font-bold mb-1">{children}</h1>,
+  h2: ({ children }) => <h2 className="text-base font-bold mb-1">{children}</h2>,
+  h3: ({ children }) => <h3 className="text-sm font-bold mb-1">{children}</h3>,
+  h4: ({ children }) => <h4 className="text-sm font-semibold mb-1">{children}</h4>,
+  h5: ({ children }) => <h5 className="text-sm font-semibold mb-1">{children}</h5>,
+  h6: ({ children }) => <h6 className="text-sm font-medium mb-1">{children}</h6>,
+  blockquote: ({ children }) => (
+    <blockquote className="border-l-2 border-white/50 pl-3 my-2 opacity-90">{children}</blockquote>
+  ),
+  a: ({ href, children }) => (
+    <a
+      href={href}
+      className="underline underline-offset-2 opacity-90 hover:opacity-100"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {children}
+    </a>
+  ),
+  p: ({ children }) => <div className="mb-1 last:mb-0">{children}</div>,
+  ul: ({ children }) => <ul className="list-disc list-inside mb-1 space-y-0.5">{children}</ul>,
+  ol: ({ children }) => <ol className="list-decimal list-inside mb-1 space-y-0.5">{children}</ol>,
+  table: ({ children }) => (
+    <div className="overflow-x-auto my-2">
+      <table className="border-collapse text-xs">{children}</table>
+    </div>
+  ),
+  thead: ({ children }) => <thead className="border-b border-white/30">{children}</thead>,
+  th: ({ children }) => (
+    <th className="px-2 py-1 text-left font-semibold border border-white/20">{children}</th>
+  ),
+  td: ({ children }) => <td className="px-2 py-1 border border-white/20">{children}</td>,
+};
+
+/**
  * UserMessage component - Displays user messages with images
  * @component
  */
@@ -146,14 +217,17 @@ const UserMessage: React.FC<UserMessageProps> = ({
     );
   }
 
+  const contentStr = String(message.content ?? '');
+  const isAIMaster = Boolean(message.isFromAIMaster);
+
   return (
     <div className="flex items-end space-x-0 sm:space-x-3 w-full sm:w-auto sm:max-w-[85%] md:max-w-md lg:max-w-lg xl:max-w-xl group">
       <div
-        className={`${message.isFromAIMaster ? 'bg-purple-600' : 'bg-blue-600'} text-white rounded-2xl rounded-br-md px-3 sm:px-4 py-2 shadow-sm flex-1 sm:flex-initial`}
+        className={`${isAIMaster ? 'bg-purple-600' : 'bg-blue-600'} text-white rounded-2xl rounded-br-md px-3 sm:px-4 py-2 shadow-sm flex-1 sm:flex-initial`}
       >
         <div className="text-sm break-words">
-          <ReactMarkdown remarkPlugins={[remarkGfm]} components={userMarkdownComponents}>
-            {String(message.content ?? '')}
+          <ReactMarkdown remarkPlugins={[remarkGfm]} components={bubbleMarkdownComponents}>
+            {contentStr}
           </ReactMarkdown>
         </div>
 
@@ -210,14 +284,14 @@ const UserMessage: React.FC<UserMessageProps> = ({
         )}
 
         <div
-          className={`flex items-center justify-end gap-2 text-xs ${message.isFromAIMaster ? 'text-purple-100' : 'text-blue-100'} mt-1`}
+          className={`flex items-center justify-end gap-2 text-xs ${isAIMaster ? 'text-purple-100' : 'text-blue-100'} mt-1`}
         >
           <MessageMetadataTooltip message={message}>
             <span>{message.timestamp ? new Date(message.timestamp).toLocaleTimeString() : ''}</span>
           </MessageMetadataTooltip>
           {Boolean(message.content) && (
             <CopyButton
-              text={String(message.content)}
+              text={contentStr}
               variant="user"
               className="opacity-0 group-hover:opacity-100 transition-opacity"
             />
@@ -227,10 +301,10 @@ const UserMessage: React.FC<UserMessageProps> = ({
 
       {!isGrouped && (
         <div
-          className={`hidden sm:flex w-8 h-8 ${message.isFromAIMaster ? 'bg-purple-600' : 'bg-blue-600'} rounded-full items-center justify-center text-white text-sm flex-shrink-0`}
-          title={message.isFromAIMaster ? 'Message from AI Master' : 'User message'}
+          className={`hidden sm:flex w-8 h-8 ${isAIMaster ? 'bg-purple-600' : 'bg-blue-600'} rounded-full items-center justify-center text-white text-sm flex-shrink-0`}
+          title={isAIMaster ? 'Message from AI Master' : 'User message'}
         >
-          {message.isFromAIMaster ? 'M' : 'U'}
+          {isAIMaster ? 'M' : 'U'}
         </div>
       )}
     </div>
