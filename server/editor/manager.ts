@@ -5,7 +5,7 @@
  * Users switch between workspaces via the ?folder= URL parameter.
  *
  * Binary resolution order:
- *   1. `code-server` in PATH (globally installed)
+ *   1. CCUI_CODE_SERVER env var (explicit override)
  *   2. Local binary at `.claude-code-ui/code-server/bin/code-server`
  *   3. Auto-download from GitHub releases to the local path
  */
@@ -186,24 +186,27 @@ async function downloadCodeServer(): Promise<string> {
 
 /**
  * Resolve the code-server binary path.
- * Checks PATH first, then local installation, then auto-downloads.
+ * Resolution order:
+ *   1. CCUI_CODE_SERVER env var (explicit override)
+ *   2. Local binary at .claude-code-ui/code-server/bin/code-server
+ *   3. Auto-download from GitHub releases
  */
 async function resolveCodeServerBinary(): Promise<string> {
   if (resolvedBinary) return resolvedBinary;
 
-  // 1. Check PATH
-  try {
-    const pathBinary = execSync('command -v code-server', {
-      stdio: 'pipe',
-      encoding: 'utf-8',
-    }).trim();
-    if (pathBinary) {
-      console.log(`${c.info('[INFO]')} Using code-server from PATH: ${pathBinary}`);
-      resolvedBinary = pathBinary;
-      return pathBinary;
+  // 1. Check CCUI_CODE_SERVER env var
+  const envBinary = process.env.CCUI_CODE_SERVER;
+  if (envBinary) {
+    try {
+      await access(envBinary);
+      console.log(`${c.info('[INFO]')} Using code-server from CCUI_CODE_SERVER: ${envBinary}`);
+      resolvedBinary = envBinary;
+      return envBinary;
+    } catch {
+      console.log(
+        `${c.warn('[WARN]')} CCUI_CODE_SERVER set to "${envBinary}" but file not found, ignoring`
+      );
     }
-  } catch {
-    // Not in PATH
   }
 
   // 2. Check local installation
@@ -226,12 +229,15 @@ async function resolveCodeServerBinary(): Promise<string> {
 
 /**
  * Build a clean environment for code-server.
- * Strips variables like PORT that would hijack its binding behavior.
+ * Strips variables that would interfere with independent instance startup.
  */
 function buildCodeServerEnv(): NodeJS.ProcessEnv {
   const env = { ...process.env };
   // Remove PORT — code-server's VS Code subprocess reads it and overrides --bind-addr
   delete env.PORT;
+  // Remove VSCODE_IPC_HOOK_CLI — if set by a parent code-server instance,
+  // a new code-server will delegate to that instance and exit immediately
+  delete env.VSCODE_IPC_HOOK_CLI;
   env.BROWSER = 'none';
   return env;
 }
@@ -290,6 +296,7 @@ async function doStart(): Promise<EditorInstance> {
         '--disable-update-check',
         '--user-data-dir',
         getUserDataDir(),
+        process.cwd(),
       ],
       {
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -353,7 +360,12 @@ async function doStart(): Promise<EditorInstance> {
     };
 
     child.stdout?.on('data', onOutput);
-    child.stderr?.on('data', onOutput);
+    child.stderr?.on('data', (data: Buffer) => {
+      const output = data.toString();
+      // Log stderr for debugging startup failures
+      console.log(`${c.warn('[WARN]')} code-server stderr: ${output.trimEnd()}`);
+      onOutput(data);
+    });
   });
 }
 
