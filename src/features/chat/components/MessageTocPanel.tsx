@@ -162,7 +162,7 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({
       {/* Float button — scrolls with content, becomes sticky at top */}
       <div
         data-toc
-        className="hidden xl:block float-right clear-right sticky top-4 z-10 ml-2"
+        className="hidden xl:block float-right clear-right sticky top-4 z-20 ml-2"
         onMouseEnter={mode === 'hover' ? handleMouseEnter : undefined}
         onMouseLeave={mode === 'hover' ? handleMouseLeave : undefined}
       >
@@ -190,7 +190,7 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({
       {expanded && (
         <div
           data-toc
-          className="hidden xl:block absolute right-0 top-0 bottom-0 z-10 pointer-events-none"
+          className="hidden xl:block absolute right-0 top-0 bottom-0 z-20 pointer-events-none"
           style={{ width: '208px' }}
         >
           <div
