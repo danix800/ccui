@@ -353,34 +353,26 @@ router.get('/worktrees', async (_req: Request, res: Response): Promise<void> => 
   }
 });
 
-/**
- * Find the absolute path for a worktree by name from git worktree list.
- */
-async function resolveWorktreePath(name: string): Promise<string | null> {
-  const worktrees = await listGitWorktrees();
-  const match = worktrees.find((wt) => path.basename(wt.path) === name);
-  return match?.path ?? null;
-}
-
 // POST /api/debug/worktrees/:name/start — start server in a worktree
+// Main worktree uses prod:start, other worktrees use dev:start
 router.post('/worktrees/:name/start', async (req: Request, res: Response): Promise<void> => {
   try {
     const { name } = req.params;
-    const mode = req.query.mode === 'prod' ? 'prod' : 'dev';
-    const wtPath = await resolveWorktreePath(name);
+    const worktrees = await listGitWorktrees();
+    const match = worktrees.find((wt) => path.basename(wt.path) === name);
 
-    if (!wtPath) {
+    if (!match) {
       res.status(404).json({ error: `Worktree "${name}" not found` });
       return;
     }
 
-    const cmd = mode === 'prod' ? 'npm run prod:start' : 'npm run dev:start';
+    const cmd = match.isMain ? 'npm run prod:start' : 'npm run dev:start';
     const { stdout, stderr } = await execAsync(cmd, {
-      cwd: wtPath,
+      cwd: match.path,
       timeout: 30000,
     });
 
-    res.json({ success: true, mode, stdout: stdout.trim(), stderr: stderr.trim() });
+    res.json({ success: true, stdout: stdout.trim(), stderr: stderr.trim() });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     res.status(500).json({ error: 'Failed to start server', details: message });
@@ -388,24 +380,25 @@ router.post('/worktrees/:name/start', async (req: Request, res: Response): Promi
 });
 
 // POST /api/debug/worktrees/:name/stop — stop server in a worktree
+// Main worktree uses prod:stop, other worktrees use dev:stop
 router.post('/worktrees/:name/stop', async (req: Request, res: Response): Promise<void> => {
   try {
     const { name } = req.params;
-    const mode = req.query.mode === 'prod' ? 'prod' : 'dev';
-    const wtPath = await resolveWorktreePath(name);
+    const worktrees = await listGitWorktrees();
+    const match = worktrees.find((wt) => path.basename(wt.path) === name);
 
-    if (!wtPath) {
+    if (!match) {
       res.status(404).json({ error: `Worktree "${name}" not found` });
       return;
     }
 
-    const cmd = mode === 'prod' ? 'npm run prod:stop' : 'npm run dev:stop';
+    const cmd = match.isMain ? 'npm run prod:stop' : 'npm run dev:stop';
     const { stdout, stderr } = await execAsync(cmd, {
-      cwd: wtPath,
+      cwd: match.path,
       timeout: 15000,
     });
 
-    res.json({ success: true, mode, stdout: stdout.trim(), stderr: stderr.trim() });
+    res.json({ success: true, stdout: stdout.trim(), stderr: stderr.trim() });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     res.status(500).json({ error: 'Failed to stop server', details: message });
