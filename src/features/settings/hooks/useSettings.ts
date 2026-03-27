@@ -51,8 +51,6 @@ interface UseSettingsReturn {
   setIsSplitEnabled: (enabled: boolean) => void;
 
   // UI state
-  showVersionModal: boolean;
-  setShowVersionModal: Dispatch<SetStateAction<boolean>>;
   showGlobalSearch: boolean;
   setShowGlobalSearch: Dispatch<SetStateAction<boolean>>;
   isResizing: boolean;
@@ -100,7 +98,6 @@ export const useSettings = (): UseSettingsReturn => {
   const [isSplitEnabled, setIsSplitEnabled] = useLocalStorage<boolean>('splitViewEnabled', false);
 
   // UI state (not persisted)
-  const [showVersionModal, setShowVersionModal] = useState<boolean>(false);
   const [showGlobalSearch, setShowGlobalSearch] = useState<boolean>(false);
   const [isResizing, setIsResizing] = useState<boolean>(false);
 
@@ -191,8 +188,6 @@ export const useSettings = (): UseSettingsReturn => {
     setIsSplitEnabled,
 
     // UI state
-    showVersionModal,
-    setShowVersionModal,
     showGlobalSearch,
     setShowGlobalSearch,
     isResizing,

@@ -67,21 +67,6 @@ export interface OverwriteConfirmModalProps {
 }
 
 /**
- * Version upgrade modal with changelog and update progress
- */
-export interface VersionUpgradeModalProps {
-  showVersionModal: boolean;
-  setShowVersionModal: (show: boolean) => void;
-  currentVersion: string;
-  latestVersion: string;
-  releaseInfo?: {
-    title?: string;
-    body?: string;
-    htmlUrl?: string;
-  };
-}
-
-/**
  * Project deletion confirmation modal
  */
 export interface DeleteConfirmationModalProps {

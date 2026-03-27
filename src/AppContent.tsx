@@ -8,7 +8,6 @@ import MobileNav from '@/components/MobileNav';
 import MobileSidebarOverlay from '@/components/MobileSidebarOverlay';
 import ShortcutHelpOverlay from '@/components/ShortcutHelpOverlay';
 import Sidebar from '@/components/Sidebar';
-import { VersionUpgradeModal } from '@/components/VersionUpgradeModal';
 import { useWebSocketContext } from '@/contexts/useWebSocketContext';
 import { useAppWebSocket } from '@/features/chat/hooks/useAppWebSocket';
 import { useSessionHandlers } from '@/features/chat/hooks/useSessionHandlers';
@@ -22,7 +21,6 @@ import Settings from '@/features/settings/components/Settings';
 import { useSettings } from '@/features/settings/hooks/useSettings';
 import { useAppUIState } from '@/hooks/useAppUIState';
 import useDocumentTitle, {
-  useVersionCheck,
   useBrowserNotification,
   useDeviceDetection,
 } from '@/hooks/useAppUtilities';
@@ -38,11 +36,6 @@ import type { ProjectViewModel, SessionListItem } from '@shared/models';
 function AppContent(): JSX.Element {
   // Keep useNavigate for future routing needs
   useNavigate();
-
-  const { updateAvailable, latestVersion, currentVersion, releaseInfo } = useVersionCheck(
-    'siteboon',
-    'claudecodeui'
-  );
 
   // Device detection
   const { isMobile, isPWA } = useDeviceDetection();
@@ -124,8 +117,6 @@ function AppContent(): JSX.Element {
     setEnableNotifications,
     isSplitEnabled,
     setIsSplitEnabled,
-    showVersionModal,
-    setShowVersionModal,
     showGlobalSearch,
     setShowGlobalSearch,
     isResizing,
@@ -311,11 +302,6 @@ function AppContent(): JSX.Element {
                   loadingProgress={loadingProgress ?? wsLoadingProgress ?? undefined}
                   onRefresh={handleSidebarRefresh}
                   onShowSettings={() => setShowSettings(true)}
-                  updateAvailable={updateAvailable}
-                  latestVersion={latestVersion ?? undefined}
-                  currentVersion={currentVersion ?? undefined}
-                  releaseInfo={releaseInfo}
-                  onShowVersionModal={() => setShowVersionModal(true)}
                   isPWA={isPWA}
                   isMobile={isMobile}
                   onToggleSidebar={() => setSidebarVisible(false)}
@@ -339,8 +325,6 @@ function AppContent(): JSX.Element {
                 <CollapsedSidebar
                   onExpandSidebar={() => setSidebarVisible(true)}
                   onShowSettings={() => setShowSettings(true)}
-                  updateAvailable={updateAvailable}
-                  onShowVersionModal={() => setShowVersionModal(true)}
                 />
               )}
             </div>
@@ -383,11 +367,6 @@ function AppContent(): JSX.Element {
           loadingProgress={loadingProgress ?? wsLoadingProgress ?? undefined}
           handleSidebarRefresh={handleSidebarRefresh}
           setShowSettings={setShowSettings}
-          updateAvailable={updateAvailable}
-          latestVersion={latestVersion ?? undefined}
-          currentVersion={currentVersion ?? undefined}
-          releaseInfo={releaseInfo}
-          setShowVersionModal={setShowVersionModal}
           isPWA={isPWA}
           isMobile={isMobile}
           setSidebarVisible={setSidebarVisible}
@@ -457,15 +436,6 @@ function AppContent(): JSX.Element {
         onClose={() => setShowSettings(false)}
         projects={projects}
         initialTab={settingsInitialTab}
-      />
-
-      {/* Version Upgrade Modal */}
-      <VersionUpgradeModal
-        showVersionModal={showVersionModal}
-        setShowVersionModal={setShowVersionModal}
-        currentVersion={currentVersion}
-        latestVersion={latestVersion}
-        releaseInfo={releaseInfo}
       />
 
       {/* Global Search Modal */}

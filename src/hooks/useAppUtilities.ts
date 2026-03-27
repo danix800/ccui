@@ -5,10 +5,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 
-import { version } from '@root/package.json';
-
 import type { SessionStatus } from '@/features/chat/hooks/useSessions';
-import type { ReleaseInfo } from '@/types/hooks';
 import type { LoadingProgress } from '@/types/loading-progress';
 import type { SessionListItem } from '@shared/models';
 
@@ -147,62 +144,6 @@ export function useDeviceDetection() {
     isPWA,
   };
 }
-
-// ============================================================
-// useVersionCheck
-// ============================================================
-
-export const useVersionCheck = (owner: string, repo: string) => {
-  const [updateAvailable, setUpdateAvailable] = useState<boolean>(false);
-  const [latestVersion, setLatestVersion] = useState<string | null>(null);
-  const [releaseInfo, setReleaseInfo] = useState<ReleaseInfo | null>(null);
-
-  useEffect(() => {
-    if (import.meta.env.DEV) {
-      setUpdateAvailable(false);
-      setLatestVersion(null);
-      setReleaseInfo(null);
-      return;
-    }
-
-    const checkVersion = async () => {
-      try {
-        const response = await fetch(
-          `https://api.github.com/repos/${owner}/${repo}/releases/latest`
-        );
-        const data = await response.json();
-
-        if (data.tag_name) {
-          const latest = data.tag_name.replace(/^v/, '');
-          setLatestVersion(latest);
-          setUpdateAvailable(version !== latest);
-
-          setReleaseInfo({
-            title: data.name || data.tag_name,
-            body: data.body || '',
-            htmlUrl: data.html_url || `https://github.com/${owner}/${repo}/releases/latest`,
-            publishedAt: data.published_at,
-          });
-        } else {
-          setUpdateAvailable(false);
-          setLatestVersion(null);
-          setReleaseInfo(null);
-        }
-      } catch (error) {
-        console.warn('Version check skipped:', error);
-        setUpdateAvailable(false);
-        setLatestVersion(null);
-        setReleaseInfo(null);
-      }
-    };
-
-    checkVersion();
-    const interval = setInterval(checkVersion, 5 * 60 * 1000);
-    return () => clearInterval(interval);
-  }, [owner, repo]);
-
-  return { updateAvailable, latestVersion, currentVersion: version, releaseInfo };
-};
 
 // ============================================================
 // useDocumentTitle

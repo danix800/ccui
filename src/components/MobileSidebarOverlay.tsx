@@ -1,15 +1,12 @@
 import React from 'react';
-import { useTranslation } from 'react-i18next';
 
 import Sidebar from '@/components/Sidebar';
 
 import type { SessionStatus } from '@/features/chat/hooks/useSessions';
-import type { ReleaseInfo } from '@/types/hooks';
 import type { LoadingProgress } from '@/types/loading-progress';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface MobileSidebarOverlayProps {
-  currentVersion?: string;
   handleNewSession?: (projectName: string) => void;
   handleProjectDelete?: (projectName: string) => void;
   handleProjectSelect?: (project: ProjectViewModel) => void;
@@ -19,18 +16,14 @@ interface MobileSidebarOverlayProps {
   isLoadingProjects?: boolean;
   isMobile?: boolean;
   isPWA?: boolean;
-  latestVersion?: string;
   loadingProgress?: LoadingProgress;
   projects?: ProjectViewModel[];
-  releaseInfo?: ReleaseInfo | null;
   selectedProject?: ProjectViewModel | null;
   selectedSession?: SessionListItem | null;
   setShowSettings?: (show: boolean) => void;
-  setShowVersionModal?: (show: boolean) => void;
   setSidebarOpen: (open: boolean | ((prev: boolean) => boolean)) => void;
   setSidebarVisible?: (visible: boolean) => void;
   sidebarOpen: boolean;
-  updateAvailable?: boolean;
   wsLoadingProgress?: LoadingProgress;
   activeSessions: Record<string, SessionStatus>;
   onAcknowledgeSession?: (sessionId: string) => void;
@@ -61,11 +54,6 @@ const MobileSidebarOverlay: React.FC<MobileSidebarOverlayProps> = ({
   wsLoadingProgress,
   handleSidebarRefresh,
   setShowSettings,
-  updateAvailable,
-  latestVersion,
-  currentVersion,
-  releaseInfo,
-  setShowVersionModal,
   isPWA,
   isMobile,
   setSidebarVisible,
@@ -77,8 +65,6 @@ const MobileSidebarOverlay: React.FC<MobileSidebarOverlayProps> = ({
   currentTime,
   loadMoreSessions,
 }) => {
-  const { t } = useTranslation('common');
-
   return (
     <div
       className={`fixed inset-0 z-50 flex transition-all duration-150 ease-out ${
@@ -96,7 +82,7 @@ const MobileSidebarOverlay: React.FC<MobileSidebarOverlayProps> = ({
           e.stopPropagation();
           setSidebarOpen(false);
         }}
-        aria-label={t('versionUpdate.ariaLabels.closeSidebar')}
+        aria-label="Close sidebar"
       />
       <div
         className={`relative w-[85vw] max-w-sm sm:w-80 h-full bg-card border-r border-border transform transition-transform duration-150 ease-out ${
@@ -118,11 +104,6 @@ const MobileSidebarOverlay: React.FC<MobileSidebarOverlayProps> = ({
           loadingProgress={loadingProgress || wsLoadingProgress}
           onRefresh={handleSidebarRefresh}
           onShowSettings={() => setShowSettings?.(true)}
-          updateAvailable={updateAvailable}
-          latestVersion={latestVersion}
-          currentVersion={currentVersion}
-          releaseInfo={releaseInfo}
-          onShowVersionModal={() => setShowVersionModal?.(true)}
           isPWA={isPWA}
           isMobile={isMobile}
           onToggleSidebar={() => setSidebarVisible && setSidebarVisible(false)}

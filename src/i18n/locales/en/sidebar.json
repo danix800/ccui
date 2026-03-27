@@ -117,9 +117,6 @@
     "copyRawId": "Copy Raw ID",
     "copied": "Copied!"
   },
-  "version": {
-    "updateAvailable": "Update available"
-  },
   "deleteConfirmation": {
     "deleteProject": "Delete Project",
     "deleteSession": "Delete Session",

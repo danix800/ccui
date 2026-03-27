@@ -7,7 +7,6 @@ import SearchFilter from '@/components/sidebar/SearchFilter';
 import SidebarHeader from '@/components/sidebar/SidebarHeader';
 import SidebarModals from '@/components/sidebar/SidebarModals';
 import SidebarSettings from '@/components/sidebar/SidebarSettings';
-import VersionUpdateNotification from '@/components/sidebar/VersionUpdateNotification';
 import { useSessionManagement } from '@/features/chat/hooks/useSessionManagement';
 import { useTaskMaster } from '@/features/taskmaster/contexts/useTaskMaster';
 import { useTasksSettings } from '@/features/taskmaster/contexts/useTasksSettings';
@@ -23,16 +22,13 @@ import {
 } from '@/utils/sidebarUtils';
 
 import type { SessionStatus } from '@/features/chat/hooks/useSessions';
-import type { ReleaseInfo } from '@/types/hooks';
 import type { LoadingProgress } from '@/types/loading-progress';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface SidebarProps {
-  currentVersion?: string;
   isLoading?: boolean;
   isMobile?: boolean;
   isPWA?: boolean;
-  latestVersion?: string;
   loadingProgress?: LoadingProgress;
   onNewSession?: (projectName: string) => void;
   onProjectDelete?: (projectName: string) => void;
@@ -41,13 +37,10 @@ interface SidebarProps {
   onSessionDelete?: (sessionId: string) => void;
   onSessionSelect?: (session: SessionListItem) => void;
   onShowSettings?: () => void;
-  onShowVersionModal?: () => void;
   onToggleSidebar?: () => void;
   projects?: ProjectViewModel[];
-  releaseInfo?: ReleaseInfo | null;
   selectedProject?: ProjectViewModel | null;
   selectedSession?: SessionListItem | null;
-  updateAvailable?: boolean;
   activeSessions?: Record<string, SessionStatus>;
   onAcknowledgeSession?: (sessionId: string) => void;
   additionalSessions: Record<string, SessionListItem[]>;
@@ -70,11 +63,6 @@ const Sidebar: React.FC<SidebarProps> = ({
   loadingProgress,
   onRefresh,
   onShowSettings,
-  updateAvailable,
-  latestVersion,
-  currentVersion: _currentVersion,
-  releaseInfo,
-  onShowVersionModal,
   isPWA,
   isMobile,
   onToggleSidebar,
@@ -382,14 +370,6 @@ const Sidebar: React.FC<SidebarProps> = ({
           isMobile={isMobile}
           isProjectStarred={isProjectStarred}
           providerFilter={sidebarState.providerFilter}
-        />
-
-        {/* Version Update Notification */}
-        <VersionUpdateNotification
-          updateAvailable={updateAvailable}
-          onShowVersionModal={onShowVersionModal}
-          releaseInfo={releaseInfo}
-          latestVersion={latestVersion}
         />
 
         {/* Settings Section */}

@@ -117,9 +117,6 @@
     "copyRawId": "复制会话 Raw ID",
     "copied": "已复制！"
   },
-  "version": {
-    "updateAvailable": "有可用更新"
-  },
   "deleteConfirmation": {
     "deleteProject": "删除项目",
     "deleteSession": "删除会话",

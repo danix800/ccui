@@ -1,20 +1,16 @@
 /**
  * Sidebar hooks consolidation
- * Contains: useSidebarState, useSidebarProps
+ * Contains: useSidebarState
  */
 
 import { useState, useEffect } from 'react';
 
-import type { SessionStatus } from '@/features/chat/hooks/useSessions';
 import type {
   ContextMenuState,
   CopyToastState,
   DeleteMultiSessionsConfirmation,
-  ReleaseInfo,
   SessionDeleteConfirmation,
 } from '@/types/hooks';
-import type { LoadingProgress } from '@/types/loading-progress';
-import type { ProjectViewModel, SessionListItem } from '@shared/models';
 import type { SessionProvider } from '@shared/models/core/session';
 import type { Dispatch, SetStateAction } from 'react';
 
@@ -186,102 +182,3 @@ export const useSidebarState = (): UseSidebarReturn => {
     setProviderFilter,
   };
 };
-
-// ============================================================
-// useSidebarProps
-// ============================================================
-
-interface UseSidebarPropsArgs {
-  projects: ProjectViewModel[];
-  selectedProject: ProjectViewModel | null;
-  selectedSession: SessionListItem | null;
-  handleProjectSelect: (project: ProjectViewModel) => void;
-  handleSessionSelect: (session: SessionListItem, projectName?: string) => void;
-  handleNewSession: () => void;
-  handleSessionDeleteWrapper: (sessionId: string, projectName: string) => Promise<void>;
-  handleProjectDelete: (projectName: string) => void;
-  isLoadingProjects: boolean;
-  loadingProgress?: LoadingProgress;
-  wsLoadingProgress?: LoadingProgress;
-  handleSidebarRefresh: () => void;
-  setShowSettings: (show: boolean) => void;
-  updateAvailable: boolean;
-  latestVersion: string;
-  currentVersion: string;
-  releaseInfo: ReleaseInfo | null;
-  setShowVersionModal: (show: boolean) => void;
-  isPWA: boolean;
-  isMobile: boolean;
-  setSidebarVisible: (visible: boolean) => void;
-  activeSessions: Record<string, SessionStatus>;
-  additionalSessions: Record<string, SessionListItem[]>;
-  loadingSessions: Record<string, boolean>;
-  initialSessionsLoaded: Record<string, boolean>;
-  currentTime: Date;
-  loadMoreSessions: (project: ProjectViewModel) => Promise<void>;
-}
-
-/**
- * Hook for organizing Sidebar component props
- * Groups sidebar-related props for both desktop and mobile sidebars
- */
-export function useSidebarProps({
-  projects,
-  selectedProject,
-  selectedSession,
-  handleProjectSelect,
-  handleSessionSelect,
-  handleNewSession,
-  handleSessionDeleteWrapper,
-  handleProjectDelete,
-  isLoadingProjects,
-  loadingProgress,
-  wsLoadingProgress,
-  handleSidebarRefresh,
-  setShowSettings,
-  updateAvailable,
-  latestVersion,
-  currentVersion,
-  releaseInfo,
-  setShowVersionModal,
-  isPWA,
-  isMobile,
-  setSidebarVisible,
-  activeSessions,
-  additionalSessions,
-  loadingSessions,
-  initialSessionsLoaded,
-  currentTime,
-  loadMoreSessions,
-}: UseSidebarPropsArgs) {
-  const sidebarProps = {
-    projects,
-    selectedProject,
-    selectedSession,
-    onProjectSelect: handleProjectSelect,
-    onSessionSelect: handleSessionSelect,
-    onNewSession: handleNewSession,
-    onSessionDelete: handleSessionDeleteWrapper,
-    onProjectDelete: handleProjectDelete,
-    isLoading: isLoadingProjects,
-    loadingProgress: loadingProgress || wsLoadingProgress,
-    onRefresh: handleSidebarRefresh,
-    onShowSettings: () => setShowSettings(true),
-    updateAvailable,
-    latestVersion,
-    currentVersion,
-    releaseInfo,
-    onShowVersionModal: () => setShowVersionModal(true),
-    isPWA,
-    isMobile,
-    onToggleSidebar: () => setSidebarVisible(false),
-    activeSessions,
-    additionalSessions,
-    loadingSessions,
-    initialSessionsLoaded,
-    currentTime,
-    loadMoreSessions,
-  };
-
-  return { sidebarProps };
-}

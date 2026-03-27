@@ -7,7 +7,6 @@ import CredentialSection from '@/features/settings/components/CredentialSection'
 import GitHubCredentialForm from '@/features/settings/components/GitHubCredentialForm';
 import NewApiKeyAlert from '@/features/settings/components/NewApiKeyAlert';
 import VersionInfo from '@/features/settings/components/VersionInfo';
-import { useVersionCheck } from '@/hooks/useAppUtilities';
 import { authenticatedFetch } from '@/utils/api';
 import { version } from '@root/package.json';
 
@@ -33,12 +32,6 @@ function CredentialsSettings() {
   const [showToken, setShowToken] = useState<Record<string, boolean>>({});
   const [copiedKey, setCopiedKey] = useState<string | number | null>(null);
   const [newlyCreatedKey, setNewlyCreatedKey] = useState<CreateApiKeyResult | null>(null);
-
-  // Version check hook
-  const { updateAvailable, latestVersion, releaseInfo } = useVersionCheck(
-    'siteboon',
-    'claudecodeui'
-  );
 
   useEffect(() => {
     fetchData();
@@ -259,12 +252,7 @@ function CredentialsSettings() {
         onDeleteCredential={(credentialId: string | number) => deleteGithubCredential(credentialId)}
       />
 
-      <VersionInfo
-        version={version}
-        updateAvailable={updateAvailable}
-        latestVersion={latestVersion}
-        releaseInfo={releaseInfo}
-      />
+      <VersionInfo version={version} />
     </div>
   );
 }

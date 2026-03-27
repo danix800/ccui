@@ -32,10 +32,3 @@ export interface ContextMenuState {
   x: number;
   y: number;
 }
-
-export interface ReleaseInfo {
-  title: string;
-  body: string;
-  htmlUrl: string;
-  publishedAt: string;
-}
