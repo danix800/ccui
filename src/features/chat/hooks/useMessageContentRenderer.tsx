@@ -5,9 +5,11 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 
 import MessageTocPanel from '@/features/chat/components/MessageTocPanel';
+import SessionIdentityCard from '@/features/chat/components/SessionIdentityCard';
 import { extractHeadings } from '@/utils/extractHeadings';
 import { markdownComponents, resetHeadingCounter } from '@/utils/markdownComponents';
 import { formatUsageLimitText } from '@/utils/messageUtils';
+import { extractSessionIdentities } from '@/utils/sessionIdentityParser';
 
 import type { Components } from 'react-markdown';
 
@@ -39,9 +41,14 @@ export function useMessageContentRenderer(
   const tocExpandedRef = useRef(false);
   const rafRef = useRef<number | null>(null);
 
-  const content = useMemo(
+  const rawContent = useMemo(
     () => formatUsageLimitText(String(message.content || '')),
     [message.content]
+  );
+
+  const { cleanText: content, identities } = useMemo(
+    () => extractSessionIdentities(rawContent),
+    [rawContent]
   );
 
   const headings = useMemo(() => {
@@ -196,11 +203,29 @@ export function useMessageContentRenderer(
               {content}
             </ReactMarkdown>
           </div>
+          {identities.length > 0 && (
+            <div className="not-prose mt-1">
+              {identities.map((identity, idx) => (
+                <SessionIdentityCard key={idx} identity={identity} />
+              ))}
+            </div>
+          )}
         </div>
       );
     }
 
-    return <div className="whitespace-pre-wrap">{content}</div>;
+    return (
+      <>
+        <div className="whitespace-pre-wrap">{content}</div>
+        {identities.length > 0 && (
+          <div className="mt-1">
+            {identities.map((identity, idx) => (
+              <SessionIdentityCard key={idx} identity={identity} />
+            ))}
+          </div>
+        )}
+      </>
+    );
   };
 
   const renderContentWithThinking = (): JSX.Element => {

@@ -6,6 +6,8 @@ import CopyButton from '@/components/shared/CopyButton';
 import LazyImage from '@/components/shared/LazyImage';
 import CodeBlock from '@/features/chat/components/CodeBlock';
 import MessageMetadataTooltip from '@/features/chat/components/MessageMetadataTooltip';
+import SessionIdentityCard from '@/features/chat/components/SessionIdentityCard';
+import { extractSessionIdentities } from '@/utils/sessionIdentityParser';
 
 import type { ProjectViewModel } from '@shared/models';
 import type { UnknownRecord } from '@shared/models/core/common';
@@ -217,7 +219,8 @@ const UserMessage: React.FC<UserMessageProps> = ({
     );
   }
 
-  const contentStr = String(message.content ?? '');
+  const rawContentStr = String(message.content ?? '');
+  const { cleanText: contentStr, identities } = extractSessionIdentities(rawContentStr);
   const isAIMaster = Boolean(message.isFromAIMaster);
 
   return (
@@ -229,6 +232,13 @@ const UserMessage: React.FC<UserMessageProps> = ({
           <ReactMarkdown remarkPlugins={[remarkGfm]} components={bubbleMarkdownComponents}>
             {contentStr}
           </ReactMarkdown>
+          {identities.length > 0 && (
+            <div className="mt-1.5">
+              {identities.map((identity, idx) => (
+                <SessionIdentityCard key={idx} identity={identity} />
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Display base64 images (from current session) */}
@@ -291,7 +301,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
           </MessageMetadataTooltip>
           {Boolean(message.content) && (
             <CopyButton
-              text={contentStr}
+              text={rawContentStr}
               variant="user"
               className="opacity-0 group-hover:opacity-100 transition-opacity"
             />
