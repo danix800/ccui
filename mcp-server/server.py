@@ -202,7 +202,7 @@ async def create_session(
     import asyncio
 
     try:
-        # Append parent session context to initial_message if provided
+        # Append parent session context and reply instructions to initial_message
         final_message = initial_message
         if parent_session_id or parent_project_path:
             parent_parts = []
@@ -210,7 +210,27 @@ async def create_session(
                 parent_parts.append(f"    <parent-session-id>{parent_session_id}</parent-session-id>")
             if parent_project_path:
                 parent_parts.append(f"    <parent-project-path>{parent_project_path}</parent-project-path>")
-            parent_context = "\n```\n<parent-session>\n" + "\n".join(parent_parts) + "\n</parent-session>\n```"
+            parent_xml = "\n".join(parent_parts)
+            parent_context = (
+                "\n\n```\n"
+                "<parent-session>\n"
+                f"{parent_xml}\n"
+                "</parent-session>\n"
+                "\n"
+                "To reply to the parent session, use the send_message MCP tool:\n"
+                "- project_path: use <parent-project-path> above\n"
+                "- session_id: use <parent-session-id> above\n"
+                "- message: MUST start with a <from> block containing your own identity\n"
+                "  from <session-context> in your system prompt, followed by your reply:\n"
+                "\n"
+                "    <from>\n"
+                "        <child-session-id>{your app-session-id from session-context}</child-session-id>\n"
+                "        <child-project-path>{your project-path from session-context}</child-project-path>\n"
+                "    </from>\n"
+                "\n"
+                "    {your actual reply content}\n"
+                "```"
+            )
             final_message = initial_message + parent_context
 
         async with httpx.AsyncClient() as client:
