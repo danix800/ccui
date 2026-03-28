@@ -22,8 +22,6 @@ const MIN_HEADING_COUNT = 2;
 
 // TOC panel width (w-48 = 192px) + gap (ml-4 = 16px)
 const TOC_MARGIN_PX = 208;
-// Must match Tailwind's `xl:` breakpoint used in TOC's `hidden xl:block`
-const XL_BREAKPOINT = 1280;
 
 /**
  * Hook to render message content based on message type and properties
@@ -69,7 +67,7 @@ export function useMessageContentRenderer(
     const proseEl = proseRef.current;
     if (!proseEl) return;
 
-    if (!tocExpandedRef.current || !tocStickyRef.current || window.innerWidth < XL_BREAKPOINT) {
+    if (!tocExpandedRef.current || !tocStickyRef.current) {
       clearMargins();
       return;
     }

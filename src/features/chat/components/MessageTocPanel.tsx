@@ -123,6 +123,11 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({
     }, 300);
   }, []);
 
+  // Toggle for touch/click (mobile)
+  const handleButtonClick = useCallback(() => {
+    setHoverExpanded((prev) => !prev);
+  }, []);
+
   const toggleMode = useCallback(() => {
     setMode((prev) => {
       const next: TocMode = prev === 'pinned' ? 'hover' : 'pinned';
@@ -169,11 +174,12 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({
       {/* Float button — scrolls with content, becomes sticky at top */}
       <div
         data-toc
-        className="hidden xl:block float-right clear-right sticky top-4 z-20 ml-2"
+        className="float-right clear-right sticky top-4 z-20 ml-2"
         onMouseEnter={mode === 'hover' ? handleMouseEnter : undefined}
         onMouseLeave={mode === 'hover' ? handleMouseLeave : undefined}
       >
         <button
+          onClick={mode === 'hover' ? handleButtonClick : undefined}
           className={`flex items-center gap-1 px-2 py-1.5 rounded-md text-xs
             bg-white dark:bg-gray-800
             border border-gray-200/50 dark:border-gray-700/50
@@ -197,7 +203,7 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({
       {expanded && (
         <div
           data-toc
-          className="hidden xl:block absolute right-0 top-0 bottom-0 z-20 pointer-events-none"
+          className="absolute right-0 top-0 bottom-0 z-20 pointer-events-none"
           style={{ width: '208px' }}
         >
           <div
@@ -241,7 +247,7 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({
               </div>
 
               {/* Heading list */}
-              <ul className="px-2 py-1.5 max-h-[60vh] overflow-y-auto space-y-0.5">
+              <ul className="px-2 py-1.5 max-h-[50vh] overflow-y-auto space-y-0.5">
                 {displayHeadings.map((h) => {
                   const indent = (h.level - minLevel) * 12;
                   const isActive = activeId === h.id;
