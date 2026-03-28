@@ -169,7 +169,9 @@ async def create_session(
     provider: Optional[str] = "claude",
     permission_mode: Optional[str] = "auto_safe",
     enable_permission_hook: Optional[bool] = False,
-    wait_for_session_id: Optional[bool] = True
+    wait_for_session_id: Optional[bool] = True,
+    parent_session_id: Optional[str] = None,
+    parent_project_path: Optional[str] = None
 ) -> str:
     """
     Create a new Claude Code session in a project and send an initial message.
@@ -190,10 +192,27 @@ async def create_session(
         enable_permission_hook: If True, setup PermissionRequest hook for AI Master
             to approve/deny permissions (default: False, not recommended as LLMs can't monitor)
         wait_for_session_id: If True, poll until sessionId is available (default: True)
+        parent_session_id: Optional session ID of the parent (caller) session.
+            Pass your own app-session-id from <session-context> so the child session
+            can send messages back to you via send_message.
+        parent_project_path: Optional project path of the parent (caller) session.
+            Pass your own project-path from <session-context> so the child session
+            knows where to reach you.
     """
     import asyncio
 
     try:
+        # Prepend parent session context to initial_message if provided
+        final_message = initial_message
+        if parent_session_id or parent_project_path:
+            parent_parts = []
+            if parent_session_id:
+                parent_parts.append(f"<parent-session-id>{parent_session_id}</parent-session-id>")
+            if parent_project_path:
+                parent_parts.append(f"<parent-project-path>{parent_project_path}</parent-project-path>")
+            parent_context = f"<parent-session>\n" + "\n".join(parent_parts) + "\n</parent-session>\n\n"
+            final_message = parent_context + initial_message
+
         async with httpx.AsyncClient() as client:
             # Step 1: Start session creation (returns immediately with requestId)
             response = await client.post(
@@ -201,7 +220,7 @@ async def create_session(
                 headers=get_headers(),
                 json={
                     "projectPath": project_path,
-                    "message": initial_message,
+                    "message": final_message,
                     "model": model,
                     "provider": provider,
                     "permissionPolicy": {"mode": permission_mode},
