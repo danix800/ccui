@@ -78,6 +78,7 @@ export interface SDKOptions {
   systemPrompt?: {
     type: string;
     preset: string;
+    append?: string;
   };
   settingSources?: string[];
   resume?: string;
@@ -207,9 +208,22 @@ function mapCliOptionsToSDK(options: ClaudeOptions = {}): SDKOptions {
   console.log(`Using model: ${sdkOptions.model}`);
 
   // Map system prompt configuration
+  // When appSessionId is available, inject session context so the session
+  // knows its own IDs and can pass them to child sessions via create_session.
+  const sessionContextParts: string[] = [];
+  if (options.appSessionId) {
+    sessionContextParts.push(`<app-session-id>${options.appSessionId}</app-session-id>`);
+  }
+  if (options.cwd) {
+    sessionContextParts.push(`<project-path>${options.cwd}</project-path>`);
+  }
+
   sdkOptions.systemPrompt = {
     type: 'preset',
     preset: 'claude_code', // Required to use CLAUDE.md
+    ...(sessionContextParts.length > 0 && {
+      append: `<session-context>\n${sessionContextParts.join('\n')}\n</session-context>`,
+    }),
   };
 
   // Map setting sources for CLAUDE.md loading
