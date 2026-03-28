@@ -202,16 +202,16 @@ async def create_session(
     import asyncio
 
     try:
-        # Prepend parent session context to initial_message if provided
+        # Append parent session context to initial_message if provided
         final_message = initial_message
         if parent_session_id or parent_project_path:
             parent_parts = []
             if parent_session_id:
-                parent_parts.append(f"<parent-session-id>{parent_session_id}</parent-session-id>")
+                parent_parts.append(f"    <parent-session-id>{parent_session_id}</parent-session-id>")
             if parent_project_path:
-                parent_parts.append(f"<parent-project-path>{parent_project_path}</parent-project-path>")
-            parent_context = f"<parent-session>\n" + "\n".join(parent_parts) + "\n</parent-session>\n\n"
-            final_message = parent_context + initial_message
+                parent_parts.append(f"    <parent-project-path>{parent_project_path}</parent-project-path>")
+            parent_context = "\n```\n<parent-session>\n" + "\n".join(parent_parts) + "\n</parent-session>\n```"
+            final_message = initial_message + parent_context
 
         async with httpx.AsyncClient() as client:
             # Step 1: Start session creation (returns immediately with requestId)
