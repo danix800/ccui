@@ -204,40 +204,36 @@ async def create_session(
     try:
         # Append parent session context and reply instructions to initial_message
         final_message = initial_message
-        if parent_session_id or parent_project_path:
-            parent_parts = []
-            if parent_session_id:
-                parent_parts.append(f"    <parent-session-id>{parent_session_id}</parent-session-id>")
-            if parent_project_path:
-                parent_parts.append(f"    <parent-project-path>{parent_project_path}</parent-project-path>")
-            parent_xml = "\n".join(parent_parts)
+        if parent_session_id and parent_project_path:
             parent_context = (
-                "\n\n=== PARENT SESSION CONTEXT ===\n"
+                "\n\n---\n"
                 "\n"
-                "The following are context from parent session (might not be related to your work):\n"
+                "# PARENT SESSION IDENTITY\n"
+                "\n"
+                "The following is the identity of the parent session (who created this session):\n"
+                "\n"
+                f"- `parent-session-id`: `{parent_session_id}`\n"
+                f"- `parent-project-path`: `{parent_project_path}`\n"
+                "\n"
+                "If you need to reply to the parent session, use the `send_message` MCP tool:\n"
+                "\n"
+                "- `project_path`: use `parent-project-path` above\n"
+                "- `session_id`: use `parent-session-id` above\n"
+                "- `message`: your actual reply content first, then append a `CHILD SESSION IDENTITY`\n"
+                "   section containing your own identity from `session-context` in your system prompt:\n"
                 "\n"
                 "```\n"
-                "<parent-session>\n"
-                f"{parent_xml}\n"
-                "</parent-session>\n"
+                "{your actual reply content}\n"
+                "\n"
+                "---\n"
+                "\n"
+                "# CHILD SESSION IDENTITY\n"
+                "\n"
+                "The following is the identity of the child session (who sent this message):\n"
+                "\n"
+                "- `child-session-id`: `{your app-session-id from session-context}`\n"
+                "- `child-project-path`: `{your project-path from session-context}`\n"
                 "```\n"
-                "\n"
-                "To reply to the parent session, use the send_message MCP tool:\n"
-                "- project_path: use <parent-project-path> above\n"
-                "- session_id: use <parent-session-id> above\n"
-                "- message: your actual reply content first, then append a <from> block"
-                "  containing your own identity from <session-context> in your system prompt:\n"
-                "\n"
-                "    {your actual reply content}\n"
-                "\n"
-                "    ```\n"
-                "    <from>\n"
-                "        <child-session-id>{your app-session-id from session-context}</child-session-id>\n"
-                "        <child-project-path>{your project-path from session-context}</child-project-path>\n"
-                "    </from>\n"
-                "    ```\n"
-                "\n"
-                "=== END OF PARENT SESSION CONTEXT ===\n"
             )
             final_message = initial_message + parent_context
 
