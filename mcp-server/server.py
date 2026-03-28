@@ -206,7 +206,9 @@ async def create_session(
         final_message = initial_message
         if parent_session_id and parent_project_path:
             parent_context = (
-                "\n\n---\n"
+                "\n\n<!-- session-identity:parent-start -->\n"
+                "\n"
+                "---\n"
                 "\n"
                 "# PARENT SESSION IDENTITY\n"
                 "\n"
@@ -225,6 +227,8 @@ async def create_session(
                 "```\n"
                 "{your actual reply content}\n"
                 "\n"
+                "<!-- session-identity:child-start -->\n"
+                "\n"
                 "---\n"
                 "\n"
                 "# CHILD SESSION IDENTITY\n"
@@ -233,7 +237,11 @@ async def create_session(
                 "\n"
                 "- `child-session-id`: `{your app-session-id from session-context}`\n"
                 "- `child-project-path`: `{your project-path from session-context}`\n"
+                "\n"
+                "<!-- session-identity:child-end -->\n"
                 "```\n"
+                "\n"
+                "<!-- session-identity:parent-end -->\n"
             )
             final_message = initial_message + parent_context
 
