@@ -283,12 +283,18 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
             ) {
               console.log('[MCP Internal] Session created:', data.sessionId);
               capturedSessionId = data.sessionId;
-              // Update pending request with real sessionId
+              // Update pending request with real sessionId (use appSessionId)
               const pending = pendingSessionRequests.get(requestId);
               if (pending) {
-                pending.sessionId = data.sessionId;
+                pending.sessionId = appSessionId;
                 pending.status = 'running';
               }
+              // Bind appSessionId → providerSessionId for send_message resolution
+              void appSessionService.bindProviderSession({
+                appSessionId,
+                providerSessionId: data.sessionId as string,
+                provider: resolvedProvider,
+              });
             }
             // Log errors
             if (
@@ -310,9 +316,15 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
                 capturedSessionId = data.sessionId;
                 const pending = pendingSessionRequests.get(requestId);
                 if (pending) {
-                  pending.sessionId = data.sessionId;
+                  pending.sessionId = appSessionId;
                   pending.status = 'running';
                 }
+                // Bind appSessionId → providerSessionId
+                void appSessionService.bindProviderSession({
+                  appSessionId,
+                  providerSessionId: data.sessionId as string,
+                  provider: resolvedProvider,
+                });
               }
             }
             // Track completion
@@ -354,9 +366,15 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
             capturedSessionId = id;
             const pending = pendingSessionRequests.get(requestId);
             if (pending) {
-              pending.sessionId = id;
+              pending.sessionId = appSessionId;
               pending.status = 'running';
             }
+            // Bind appSessionId → providerSessionId
+            void appSessionService.bindProviderSession({
+              appSessionId,
+              providerSessionId: id,
+              provider: resolvedProvider,
+            });
             // Persist session metadata to database for later retrieval
             try {
               sessionMetadataDb.saveSessionMetadata(id, projectPath, {
@@ -375,9 +393,12 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         };
 
         // Build options
+        // Generate appSessionId for session self-awareness (injected into system prompt)
+        const appSessionId = `app-${crypto.randomUUID()}`;
         const options = {
           cwd: projectPath,
           projectPath: projectPath,
+          appSessionId: appSessionId,
           sessionId: sessionId,
           resume: !!sessionId,
           model: model,
@@ -465,7 +486,8 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         res.json({
           success: true,
           requestId: requestId,
-          sessionId: sessionId || null,
+          sessionId: sessionId ? appSessionId : null,
+          appSessionId: appSessionId,
           projectPath: projectPath,
           provider: resolvedProvider,
           message: 'Session creation started. Use requestId to track or poll get_active_sessions.',
