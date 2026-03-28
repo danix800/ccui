@@ -32,6 +32,7 @@ const DevTab: React.FC = () => {
   const [expandedLog, setExpandedLog] = useState<string | null>(null);
   const [logContent, setLogContent] = useState<string>('');
   const [logLoading, setLogLoading] = useState(false);
+  const [hoveredRow, setHoveredRow] = useState<string | null>(null);
   const logRef = useRef<HTMLPreElement>(null);
 
   const fetchLog = useCallback(async (name: string) => {
@@ -188,6 +189,8 @@ const DevTab: React.FC = () => {
     );
   }
 
+  const hoverBg = isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)';
+
   const colCount = 5;
 
   return (
@@ -258,10 +261,19 @@ const DevTab: React.FC = () => {
               const displayPort = wt.server?.clientPort ?? wt.server?.port;
               const displayName = wt.isMain ? `${wt.name} (main)` : wt.name;
               const isLogExpanded = expandedLog === wt.name;
+              const isHovered = hoveredRow === wt.name;
 
               return (
                 <React.Fragment key={wt.name}>
-                  <tr style={{ borderBottom: `1px solid ${colors.rowBorder}` }}>
+                  <tr
+                    style={{
+                      borderBottom: `1px solid ${colors.rowBorder}`,
+                      background: isHovered ? hoverBg : 'transparent',
+                      transition: 'background 0.15s ease',
+                    }}
+                    onMouseEnter={() => setHoveredRow(wt.name)}
+                    onMouseLeave={() => setHoveredRow(null)}
+                  >
                     <td style={{ padding: '6px 8px' }}>
                       <div
                         style={{
