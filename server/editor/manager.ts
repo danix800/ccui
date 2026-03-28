@@ -309,6 +309,8 @@ async function doStart(): Promise<EditorInstance> {
         '--disable-workspace-trust',
         '--user-data-dir',
         getUserDataDir(),
+        '--extensions-dir',
+        join(getUserDataDir(), 'extensions'),
         '--session-socket',
         getSessionSocketPath(),
         process.cwd(),
