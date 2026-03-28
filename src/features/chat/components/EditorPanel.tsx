@@ -149,23 +149,6 @@ export default function EditorPanel({
           <span className="text-xs text-gray-300 truncate">{workspacePath || 'No workspace'}</span>
         </div>
         <div className="flex items-center gap-1">
-          {/* Open in new tab */}
-          {editorUrl && (
-            <button
-              onClick={() => window.open(editorUrl, '_blank')}
-              className="p-1 rounded hover:bg-gray-700 text-gray-400 hover:text-gray-200 transition-colors"
-              title="Open in new tab"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                />
-              </svg>
-            </button>
-          )}
           {/* Panel maximize (fill chat area) - only when not in viewport fullscreen */}
           {onMaximizeToggle && !isFullscreen && (
             <button

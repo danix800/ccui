@@ -32,6 +32,10 @@ interface SetIsUserScrolledUpFunction {
   (value: boolean): void;
 }
 
+interface SetIsAtTopFunction {
+  (value: boolean): void;
+}
+
 interface ScrollPosition {
   height: number;
   top: number;
@@ -45,6 +49,7 @@ interface ChatScrollParams {
   loadSessionMessages: LoadSessionMessagesFunction;
   setSessionMessages: SetSessionMessagesFunction;
   setIsUserScrolledUp: SetIsUserScrolledUpFunction;
+  setIsAtTop?: SetIsAtTopFunction;
   chatMessages: Message[];
   autoScrollToBottom: boolean;
   isUserScrolledUp: boolean;
@@ -77,6 +82,7 @@ export function useChatScroll({
   loadSessionMessages,
   setSessionMessages,
   setIsUserScrolledUp,
+  setIsAtTop,
   chatMessages,
   autoScrollToBottom,
   isUserScrolledUp,
@@ -110,12 +116,24 @@ export function useChatScroll({
     }
   }, []);
 
+  const scrollToTop = useCallback(() => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
+  }, []);
+
   // Check if user is near the bottom of the scroll container
   const isNearBottom = useCallback(() => {
     if (!scrollContainerRef.current) return false;
     const { scrollTop, scrollHeight, clientHeight } = scrollContainerRef.current;
     // Consider "near bottom" if within 50px of the bottom
     return scrollHeight - scrollTop - clientHeight < 50;
+  }, []);
+
+  // Check if user is near the top of the scroll container
+  const isNearTop = useCallback(() => {
+    if (!scrollContainerRef.current) return false;
+    return scrollContainerRef.current.scrollTop < 50;
   }, []);
 
   const loadOlderMessages = useCallback(
@@ -308,6 +326,7 @@ export function useChatScroll({
       const container = scrollContainerRef.current;
       const nearBottom = isNearBottom();
       setIsUserScrolledUp(!nearBottom);
+      setIsAtTop?.(isNearTop());
 
       // Track all messages currently visible in the viewport
       if (onVisibleMessageIdsChange) {
@@ -339,7 +358,14 @@ export function useChatScroll({
         }
       }
     }
-  }, [isNearBottom, loadOlderMessages, setIsUserScrolledUp, onVisibleMessageIdsChange]);
+  }, [
+    isNearBottom,
+    isNearTop,
+    loadOlderMessages,
+    setIsAtTop,
+    setIsUserScrolledUp,
+    onVisibleMessageIdsChange,
+  ]);
 
   // Restore scroll position after paginated messages render
   useLayoutEffect(() => {
@@ -529,7 +555,9 @@ export function useChatScroll({
   return {
     scrollContainerRef,
     scrollToBottom,
+    scrollToTop,
     isNearBottom,
+    isNearTop,
     navigateUserMessages,
     handleScroll,
     loadingTargetSessionIdRef,

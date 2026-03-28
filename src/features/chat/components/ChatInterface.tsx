@@ -528,11 +528,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   // Scroll management hook (consolidated from useScrollManagement + useScrollEffects)
   const [isUserScrolledUp, setIsUserScrolledUp] = useState<boolean>(false);
+  const [isAtTop, setIsAtTop] = useState<boolean>(false);
   const [isNavigatingToMessage, setIsNavigatingToMessage] = useState<boolean>(false);
   const [visibleMessageIds, setVisibleMessageIds] = useState<Set<string>>(new Set());
   const {
     scrollContainerRef,
     scrollToBottom,
+    scrollToTop,
     isNearBottom,
     navigateUserMessages: _navigateUserMessages,
     handleScroll,
@@ -546,6 +548,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     loadSessionMessages: loadSessionMessagesForScroll,
     setSessionMessages: setSessionMessagesForScroll,
     setIsUserScrolledUp,
+    setIsAtTop,
     chatMessages,
     autoScrollToBottom,
     isUserScrolledUp,
@@ -1428,28 +1431,58 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                 <div ref={messagesEndRef} />
               </div>
 
-              {/* Scroll to latest button */}
-              {isUserScrolledUp && chatMessages.length > 0 && (
-                <button
-                  onClick={() => {
-                    scrollToBottom();
-                    setIsUserScrolledUp(false);
-                  }}
-                  className="absolute bottom-4 right-4 z-20 w-9 h-9 rounded-full shadow-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:shadow-xl transition-all duration-200 flex items-center justify-center"
-                  aria-label="Scroll to latest message"
-                >
-                  <svg
-                    className="w-4 h-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M12 5v14M19 12l-7 7-7-7" />
-                  </svg>
-                </button>
+              {/* Scroll navigation FAB — buttons appear on hover */}
+              {chatMessages.length > 0 && (
+                <div className="absolute bottom-4 right-0 z-20 group/scroll-fab">
+                  <div className="flex items-center gap-1.5 pr-4 opacity-0 group-hover/scroll-fab:opacity-100 transition-all duration-200">
+                    {/* Scroll up — shown when not at top */}
+                    {!isAtTop && (
+                      <button
+                        onClick={scrollToTop}
+                        className="w-9 h-9 rounded-full shadow-lg border bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:shadow-xl transition-all flex items-center justify-center flex-shrink-0"
+                        aria-label="Scroll to top"
+                        title="Scroll to top"
+                      >
+                        <svg
+                          className="w-4 h-4"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M12 19V5M5 12l7-7 7 7" />
+                        </svg>
+                      </button>
+                    )}
+
+                    {/* Scroll down — shown when not at bottom */}
+                    {isUserScrolledUp && (
+                      <button
+                        onClick={() => {
+                          scrollToBottom();
+                          setIsUserScrolledUp(false);
+                        }}
+                        className="w-9 h-9 rounded-full shadow-lg border bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:shadow-xl transition-all flex items-center justify-center flex-shrink-0"
+                        aria-label="Scroll to bottom"
+                        title="Scroll to bottom"
+                      >
+                        <svg
+                          className="w-4 h-4"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M12 5v14M19 12l-7 7-7-7" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
+                </div>
               )}
             </div>
 
