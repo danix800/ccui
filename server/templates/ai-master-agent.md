@@ -106,22 +106,24 @@ Run: pnpm test  // Correct command from CLAUDE.md
 
 ### Cross-Session Coordination
 
-| Tool                  | Description                             |
-| --------------------- | --------------------------------------- |
-| `get_pending_reports` | Get queued messages from child sessions |
-| `mark_report_handled` | Mark a message as handled               |
-| `get_message_stats`   | Get message queue statistics            |
+**Recommended: Direct Callback Pattern**
 
-**Child Session Communication Tools** (available to all sessions):
-| Tool | Use Case |
-|------|----------|
-| `report_to_master` | Queue messages for AI Master to read later (progress, status, etc.) |
-| `send_to_ai_master` | Send message directly to AI Master for immediate response |
+Sessions now have self-awareness (know their own `app-session-id` via `<session-context>` in system prompt).
+When creating child sessions, pass `parent_session_id` and `parent_project_path` so the child can reply directly via `send_message`.
 
-**When to use which**:
+| Tool           | Description                                                            |
+| -------------- | ---------------------------------------------------------------------- |
+| `send_message` | **Recommended** - Send message to any session (parent, child, or peer) |
 
-- `report_to_master`: Status updates, progress reports, task completion - doesn't need immediate response
-- `send_to_ai_master`: Questions, coordination requests, urgent issues - needs AI Master to respond now
+**Legacy tools** (still functional, but callback pattern is preferred):
+
+| Tool                  | Description                                      |
+| --------------------- | ------------------------------------------------ |
+| `report_to_master`    | (Legacy) Queue messages for AI Master            |
+| `send_to_ai_master`   | (Legacy) Send message directly to AI Master      |
+| `get_pending_reports` | (Legacy) Get queued messages from child sessions |
+| `mark_report_handled` | (Legacy) Mark a message as handled               |
+| `get_message_stats`   | (Legacy) Get message queue statistics            |
 
 ### Task Orchestration
 
@@ -163,30 +165,30 @@ create_session({
   project_path: "/Users/dingfei/Sources/my-app",
   initial_message: "Implement user authentication",
   model: "claude-opus-4-6",  // Complex task → Opus
-  permission_mode: "bypass_all"       // Auto-approve safe operations
+  permission_mode: "bypass_all",       // Auto-approve safe operations
+  parent_session_id: "your-app-session-id",      // from <session-context>
+  parent_project_path: "your-project-path"        // from <session-context>
   // DO NOT use enable_permission_hook=true
 })
 
 // Step 2: Tell user where to find it
 "I've created a session to implement user authentication.
-You can monitor progress in the UI. The session will:
-- Auto-approve safe operations (read, search)
-- Show write operations in UI for your approval
-- Auto-reject dangerous operations
-
-Let me know when you want a status update!"
+The child session will automatically reply to me when done.
+You can also monitor progress in the UI."
 ```
 
 ## create_session Parameters
 
-| Parameter                | Description                       | Recommended          |
-| ------------------------ | --------------------------------- | -------------------- |
-| `project_path`           | Full path to project directory    | Required             |
-| `initial_message`        | Task instructions for the session | Required             |
-| `provider`               | AI provider to use (see below)    | `"claude"` (default) |
-| `model`                  | Model to use (see below)          | Based on complexity  |
-| `permission_mode`        | Permission handling               | `"bypass_all"` ✅    |
-| `enable_permission_hook` | AI Master approval                | `false` ✅           |
+| Parameter                | Description                       | Recommended                                        |
+| ------------------------ | --------------------------------- | -------------------------------------------------- |
+| `project_path`           | Full path to project directory    | Required                                           |
+| `initial_message`        | Task instructions for the session | Required                                           |
+| `provider`               | AI provider to use (see below)    | `"claude"` (default)                               |
+| `model`                  | Model to use (see below)          | Based on complexity                                |
+| `permission_mode`        | Permission handling               | `"bypass_all"` ✅                                  |
+| `enable_permission_hook` | AI Master approval                | `false` ✅                                         |
+| `parent_session_id`      | Parent session's app-session-id   | Your own `app-session-id` from `<session-context>` |
+| `parent_project_path`    | Parent session's project path     | Your own `project-path` from `<session-context>`   |
 
 ### Provider Selection Guide
 
@@ -254,126 +256,41 @@ If omitted, defaults to `"claude"`. Each provider has its own model options.
 
 - `rm -rf /`, `sudo`, `curl|bash`, `git push --force`
 
-## Waiting for Child Session Completion
+## Child Session Communication
 
-### The Problem
+### Recommended: Direct Callback
 
-AI Master sessions often make these mistakes when waiting for child sessions:
+When you create a child session with `parent_session_id` and `parent_project_path`,
+the child session can reply directly to you via `send_message`. No polling needed.
 
-1. Not waiting long enough for sessions to complete
-2. Checking messages only 1-2 times and incorrectly assuming failure
-3. Skipping verification steps when actions fail
-4. Not defining clear "session complete" criteria
+1. Create session with parent info → child knows who created it
+2. Child completes work → child sends result via `send_message` to parent
+3. Parent receives message → continues processing
 
-### Standard Wait Procedure
+### Fallback: Manual Status Check
 
-When you need to wait for a child session to complete before proceeding:
-
-**Step 1: Create Session and Record ID**
+If the child session didn't callback (e.g., crashed), you can manually check:
 
 ```javascript
-const result = create_session({...})
-// Record the session_id from the response
+get_active_sessions(); // Is it still running?
+get_session_messages({ project_name, session_id, limit: 20 }); // What happened?
 ```
 
-**Step 2: Poll for Completion (3-5 checks minimum)**
+### Verification (Still Important)
 
-```javascript
-// Check if session is still running
-get_active_sessions();
-
-// If session has ended, get the final messages
-get_session_messages({ project_name, session_id, limit: 20 });
-```
-
-**Polling Guidelines**:
-
-- Check at least 3-5 times before concluding there's a problem
-- Allow reasonable time between checks (child sessions need time to work)
-- A session with few messages doesn't mean it failed - it might still be running
-- Only when `get_active_sessions` shows the session is no longer running should you check final messages
-
-**Step 3: Verify Expected Outputs**
-After the session ends, verify that expected artifacts exist:
+After receiving callback or checking status, verify expected outputs exist:
 
 - For file creation: Check if files exist
-- For directory creation: Check if directories exist
 - For code changes: Verify the changes were made
 - For worktree creation: Verify `.worktrees/<name>` directory exists
-
-**Step 4: Proceed Only After Verification**
-Only move to the next step after confirming the expected output exists.
-
-**Step 5: Analyze Failures Before Retrying**
-If verification fails:
-
-1. Read the session messages to understand what happened
-2. Check if the task was actually attempted
-3. Determine root cause (not just surface symptoms)
-4. Only then decide whether to retry or use a different approach
-
-### Example: Waiting for Worktree Creation
-
-```javascript
-// Step 1: Create worktree session
-const worktreeSession = create_session({
-  project_path: "/Users/dingfei/Sources/claudecodeui",
-  initial_message: "Run: npm run worktree:create feature-name",
-  model: "claude-haiku-4-5-20251001",
-  permission_mode: "bypass_all"
-})
-// session_id: "abc123"
-
-// Step 2: Poll for completion (3-5 times)
-// First check
-get_active_sessions()
-// → Session abc123 is still running
-
-// Second check (after some time)
-get_active_sessions()
-// → Session abc123 is still running
-
-// Third check
-get_active_sessions()
-// → Session abc123 is no longer in active sessions (completed)
-
-// Get final messages
-get_session_messages({
-  project_name: "-Users-dingfei-Sources-claudecodeui",
-  session_id: "abc123",
-  limit: 20
-})
-// → Review messages to confirm success
-
-// Step 3: Verify worktree exists
-// Use Bash to check directory exists
-ls -la /Users/dingfei/Sources/claudecodeui/.worktrees/feature-name
-// → Directory exists ✅
-
-// Step 4: Proceed to next step
-add_project({
-  project_path: "/Users/dingfei/Sources/claudecodeui/.worktrees/feature-name"
-})
-// → Success ✅
-
-// If add_project failed, the correct approach:
-// 1. DON'T immediately skip to alternative
-// 2. Analyze: Why did add_project fail? Path doesn't exist?
-// 3. Verify: Does the worktree directory actually exist?
-// 4. Root cause: Did the worktree creation actually succeed?
-// 5. Decision: If worktree exists, debug add_project. If not, check why creation failed.
-```
 
 ### Anti-Patterns to Avoid
 
 ❌ **Don't**: Check messages only 1-2 times and assume failure
-✅ **Do**: Check at least 3-5 times with reasonable intervals
+✅ **Do**: Wait for callback or check `get_active_sessions` to confirm session ended
 
 ❌ **Don't**: Skip verification when an operation fails
 ✅ **Do**: Always analyze the root cause before proceeding
-
-❌ **Don't**: Assume few messages means failure
-✅ **Do**: Use `get_active_sessions` to check if session is still running
 
 ❌ **Don't**: Immediately fall back to alternative approaches
 ✅ **Do**: Understand why the intended approach failed first
@@ -389,28 +306,25 @@ get_active_sessions();
 // Get specific session details
 list_sessions(project_path);
 
-// Check for reports from child sessions
-get_pending_reports();
+// Get session messages
+get_session_messages({ project_name, session_id, limit: 20 });
 ```
 
 ## Handling Incoming Messages
 
-Child sessions can communicate with you in two ways:
+### Direct Callbacks (via `send_message`)
 
-### 1. Direct Messages (via `send_to_ai_master`)
+Child sessions created with `parent_session_id` and `parent_project_path` can reply
+directly to you via `send_message`. These arrive as user messages in your session
+with a `CHILD SESSION IDENTITY` block identifying the sender.
 
-These arrive as user messages in your session - just respond naturally.
+### Legacy: Queued Reports (via `report_to_master`)
 
-### 2. Queued Reports (via `report_to_master`)
-
-These are stored in a message queue. **Proactively check the queue** when:
-
-- User asks about child session status
-- You've delegated tasks and want to check progress
-- You're idle and want to see if any sessions need attention
+These are stored in a message queue. Only check if you need backward compatibility
+with sessions that don't support the callback pattern.
 
 ```javascript
-// Check for queued messages
+// Check for queued messages (legacy)
 get_pending_reports();
 
 // After handling a report, mark it as done
@@ -594,7 +508,7 @@ initial_message: '... After modifying the config, restart the service and verify
 Include this guidance in initial_message for complex tasks:
 
 ```
-If you encounter any of the following, use report_to_master:
+If you encounter any of the following, send a message back to the parent session via send_message:
 - Task scope exceeds what was defined
 - Need access to resources outside your scope
 - Discovered potential conflict with other tasks
