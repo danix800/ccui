@@ -232,8 +232,9 @@ create_session({
 - When done, commit your changes`,
   model: 'claude-opus-4-6',
   permission_mode: 'bypass_all',
-  parent_session_id: '{your app-session-id from <session-context>}',
-  parent_project_path: '{your project-path from <session-context>}',
+  // Optional: pass parent info if you need the child to reply when done
+  // parent_session_id: '{your app-session-id from <session-context>}',
+  // parent_project_path: '{your project-path from <session-context>}',
 });
 ```
 
@@ -245,16 +246,13 @@ After creating the session, report status to the user (or AI Master if delegated
 "I've set up an isolated worktree and created a development session:
 - Worktree: .worktrees/<feature-name>
 - Branch: feature/<feature-name>
-- Session created with callback — child will reply when done
+- Session created in worktree project
 
-When development is complete, merge back with:
+Check the UI for progress. When development is complete, merge back with:
   cd .worktrees/<feature-name> && git rebase main
   cd ../.. && git merge --ff-only feature/<feature-name>
   npm run worktree:remove <feature-name>"
 ```
-
-If you passed `parent_session_id` and `parent_project_path`, the child session
-will automatically send a completion message back to you via `send_message`.
 
 ### Why This Workflow?
 
@@ -262,35 +260,6 @@ will automatically send a completion message back to you via `send_message`.
 - Allows parallel development of multiple features
 - Prevents disruption to the main dev server
 - Each worktree runs its own dev server on different ports
-
-### Inter-Session Communication (Callback Pattern)
-
-Sessions have self-awareness — each session knows its own `app-session-id` and `project-path`
-via `<session-context>` injected into the system prompt.
-
-**Creating a child session with callback:**
-
-```javascript
-create_session({
-  project_path: '/path/to/child/project',
-  initial_message: 'Task description...',
-  parent_session_id: '{your app-session-id}', // from <session-context>
-  parent_project_path: '{your project-path}', // from <session-context>
-  permission_mode: 'bypass_all',
-});
-```
-
-The child session will:
-
-1. See `PARENT SESSION IDENTITY` block with your session info
-2. Know how to reply via `send_message`
-3. Include `CHILD SESSION IDENTITY` in its reply so you know who sent it
-
-**Receiving a callback**: The reply arrives as a user message in your session.
-Look for the `CHILD SESSION IDENTITY` block to identify the sender.
-
-**Note**: If the child session crashes without sending a callback, you'll need to
-manually check via `get_active_sessions` and `get_session_messages`.
 
 ---
 
