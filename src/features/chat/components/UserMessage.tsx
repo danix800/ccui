@@ -235,7 +235,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
           {identities.length > 0 && (
             <div className="mt-1.5">
               {identities.map((identity, idx) => (
-                <SessionIdentityCard key={idx} identity={identity} variant="bubble" />
+                <SessionIdentityCard key={idx} identity={identity} />
               ))}
             </div>
           )}
