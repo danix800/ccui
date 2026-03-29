@@ -906,6 +906,12 @@ async def report_to_master(
     task_id: Optional[str] = None
 ) -> str:
     """
+    **[DEPRECATED]** Use `send_message` with parent session info instead.
+    Child sessions can reply directly to parent sessions via `send_message`
+    when created with `parent_session_id` and `parent_project_path`.
+
+    ---
+
     Report an issue or request coordination from AI Master.
     Use this tool when a child session discovers a problem that needs
     to be handled by another session or requires AI Master's coordination.
@@ -992,6 +998,12 @@ async def send_to_ai_master(
     create_if_not_exists: bool = True
 ) -> str:
     """
+    **[DEPRECATED]** Use `send_message` to communicate directly with any session.
+    Sessions now have self-awareness and can use `send_message` to reach
+    any session by its `app-session-id`.
+
+    ---
+
     Send a message directly to AI Master for immediate processing.
 
     Use this when you need AI Master to respond immediately (e.g., asking questions,
@@ -1052,6 +1064,11 @@ async def get_pending_reports(
     type: Optional[str] = None
 ) -> str:
     """
+    **[DEPRECATED]** With the callback pattern, child sessions reply directly
+    via `send_message`. Polling is no longer needed.
+
+    ---
+
     Get pending messages from child sessions (for AI Master to poll).
     AI Master should call this periodically to check for new reports.
 
@@ -1108,6 +1125,10 @@ async def mark_report_handled(
     response: Optional[str] = None
 ) -> str:
     """
+    **[DEPRECATED]** With the callback pattern, message handling is implicit.
+
+    ---
+
     Mark a message as processed by AI Master.
 
     Args:
@@ -1142,6 +1163,11 @@ async def mark_report_handled(
 @mcp.tool()
 async def get_message_stats() -> str:
     """
+    **[DEPRECATED]** With the callback pattern, the message queue is no longer
+    the primary communication mechanism.
+
+    ---
+
     Get statistics about master messages.
     Useful for AI Master to understand the current queue state.
     """
