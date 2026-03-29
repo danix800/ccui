@@ -345,9 +345,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       };
     }
   }, [isResizingOutline, handleOutlineResizeMove, handleOutlineResizeEnd]);
-  const [showTerminal, setShowTerminal] = useState(
-    () => localStorage.getItem('floatingTerminalVisible') === 'true'
-  );
   const debugAvailable = useMemoryDebugAvailable();
   const [showDebug, setShowDebug] = useState(
     () => localStorage.getItem('showMemoryDebug') === 'true'
@@ -476,16 +473,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     },
     [openCanvas]
   );
-
-  // Sync terminal state from MainContent (covers close button, keyboard shortcuts, etc.)
-  useEffect(() => {
-    const onTerminalState = (e: Event) => {
-      const detail = (e as CustomEvent<{ visible: boolean }>).detail;
-      setShowTerminal(detail.visible);
-    };
-    window.addEventListener('floating-terminal-state', onTerminalState);
-    return () => window.removeEventListener('floating-terminal-state', onTerminalState);
-  }, []);
 
   // Use the extracted useSessionMessages hook
   const {

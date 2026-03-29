@@ -60,43 +60,6 @@ interface UserMessageProps {
   selectedProject?: ProjectType | null;
 }
 
-/** Markdown component config for white text on colored bubble backgrounds */
-const userMarkdownComponents: Components = {
-  h1: ({ children }) => <h1 className="text-lg font-bold mb-1">{children}</h1>,
-  h2: ({ children }) => <h2 className="text-base font-bold mb-1">{children}</h2>,
-  h3: ({ children }) => <h3 className="text-sm font-bold mb-1">{children}</h3>,
-  h4: ({ children }) => <h4 className="text-sm font-semibold mb-1">{children}</h4>,
-  h5: ({ children }) => <h5 className="text-sm font-semibold mb-1">{children}</h5>,
-  h6: ({ children }) => <h6 className="text-sm font-medium mb-1">{children}</h6>,
-  code: CodeBlock as Components['code'],
-  blockquote: ({ children }) => (
-    <blockquote className="border-l-2 border-white/50 pl-3 my-2 opacity-90">{children}</blockquote>
-  ),
-  a: ({ href, children }) => (
-    <a
-      href={href}
-      className="underline underline-offset-2 opacity-90 hover:opacity-100"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      {children}
-    </a>
-  ),
-  p: ({ children }) => <div className="mb-1 last:mb-0">{children}</div>,
-  ul: ({ children }) => <ul className="list-disc list-inside mb-1 space-y-0.5">{children}</ul>,
-  ol: ({ children }) => <ol className="list-decimal list-inside mb-1 space-y-0.5">{children}</ol>,
-  table: ({ children }) => (
-    <div className="overflow-x-auto my-2">
-      <table className="border-collapse text-xs">{children}</table>
-    </div>
-  ),
-  thead: ({ children }) => <thead className="border-b border-white/30">{children}</thead>,
-  th: ({ children }) => (
-    <th className="px-2 py-1 text-left font-semibold border border-white/20">{children}</th>
-  ),
-  td: ({ children }) => <td className="px-2 py-1 border border-white/20">{children}</td>,
-};
-
 /**
  * Code component for bubble mode.
  * Inline code uses translucent white background to blend with the colored bubble.
