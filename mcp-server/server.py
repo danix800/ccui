@@ -225,13 +225,14 @@ async def create_session(
         # Append parent session context and reply instructions to initial_message
         final_message = initial_message
         if parent_session_id and parent_project_path:
-            # Validate parent_session_id matches app-{uuid} format
+            # Validate parent_session_id: must start with "app-" followed by alphanumeric/hyphen chars
+            # Accepts multiple ID formats: app-{uuid}, app-{timestamp}-{random}, app-{hex}
             if not re.match(
-                r'^app-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+                r'^app-[a-z0-9-]+$',
                 parent_session_id,
-            ):
+            ) or len(parent_session_id) < 10 or len(parent_session_id) > 80:
                 raise ValueError(
-                    f"Invalid parent_session_id format: {parent_session_id}. Expected: app-{{uuid}}"
+                    f"Invalid parent_session_id format: {parent_session_id}. Expected: app-<identifier>"
                 )
 
             # Sanitize parent_project_path: strip newlines, reject markdown/HTML injection
