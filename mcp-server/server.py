@@ -176,6 +176,13 @@ async def create_session(
     """
     Create a new Claude Code session in a project and send an initial message.
 
+    Supports a **parent session callback** pattern: pass `parent_session_id` and
+    `parent_project_path` (your own identity from `<session-context>`) so the child
+    session receives instructions on how to reply back to you via `send_message`.
+    The child will use `message_prefix=""` when calling `send_message` to avoid the
+    default "[AI Master]" prefix, ensuring the parent sees the message as coming from
+    the child, not from AI Master.
+
     Args:
         project_path: The full path to the project directory
         initial_message: The initial message/task to send to the session
@@ -198,6 +205,18 @@ async def create_session(
         parent_project_path: Optional project path of the parent (caller) session.
             Pass your own project-path from <session-context> so the child session
             knows where to reach you.
+
+    Example (callback pattern)::
+
+        # Parent session spawns a child and expects a reply
+        result = await create_session(
+            project_path="/path/to/child/project",
+            initial_message="Analyze the logs and report findings.",
+            parent_session_id="app-<your-session-id>",   # from your <session-context>
+            parent_project_path="/path/to/parent/project",
+        )
+        # The child will call send_message(message_prefix="") to reply without
+        # the "[AI Master]" prefix, so the parent sees it as a child reply.
     """
     import asyncio
 
