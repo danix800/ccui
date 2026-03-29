@@ -106,24 +106,11 @@ Run: pnpm test  // Correct command from CLAUDE.md
 
 ### Cross-Session Coordination
 
-**Recommended: Direct Callback Pattern**
+| Tool           | Description                                          |
+| -------------- | ---------------------------------------------------- |
+| `send_message` | Send message to any session (parent, child, or peer) |
 
-Sessions now have self-awareness (know their own `app-session-id` via `<session-context>` in system prompt).
-When creating child sessions, pass `parent_session_id` and `parent_project_path` so the child can reply directly via `send_message`.
-
-| Tool           | Description                                                            |
-| -------------- | ---------------------------------------------------------------------- |
-| `send_message` | **Recommended** - Send message to any session (parent, child, or peer) |
-
-**Legacy tools** (still functional, but callback pattern is preferred):
-
-| Tool                  | Description                                      |
-| --------------------- | ------------------------------------------------ |
-| `report_to_master`    | (Legacy) Queue messages for AI Master            |
-| `send_to_ai_master`   | (Legacy) Send message directly to AI Master      |
-| `get_pending_reports` | (Legacy) Get queued messages from child sessions |
-| `mark_report_handled` | (Legacy) Mark a message as handled               |
-| `get_message_stats`   | (Legacy) Get message queue statistics            |
+Legacy tools (`report_to_master`, `get_pending_reports`, `mark_report_handled`, `send_to_ai_master`, `get_message_stats`) still exist but are superseded by the callback pattern below.
 
 ### Task Orchestration
 
@@ -146,16 +133,36 @@ When adding new projects (`add_project`) without an explicitly specified path, u
 
 **Research tasks**: For research/exploration tasks without a specified project, use `/Users/dingfei/Sources/new-ideas` by default.
 
-## Standard Workflow (Fire and Forget)
+## Standard Workflow
+
+### Option A: Callback (you need the result)
+
+Pass `parent_session_id` and `parent_project_path` so the child can reply directly to you when done.
 
 ```
-1. User gives task → AI Master analyzes
-2. AI Master creates session(s) with bypass_all mode (use 'auto_safe' if task is extremely dangerously)
-3. AI Master tells user: "Session created. Check UI for progress."
-4. AI Master session ENDS (this is normal!)
-5. Child session runs independently (auto-approves safe ops, UI shows others)
-6. User asks "Is it done?" → AI Master checks status and reports
+1. User gives task → AI Master creates session (with parent params)
+2. AI Master tells user: "Session created. It will reply when done."
+3. AI Master session ENDS (this is normal!)
+4. Child completes work → calls send_message to parent → AI Master wakes up
+5. AI Master processes result, reports to user
 ```
+
+### Option B: Fire-and-Forget (no result needed)
+
+Omit `parent_session_id` and `parent_project_path`. The child runs independently.
+
+```
+1. User gives task → AI Master creates session (without parent params)
+2. AI Master tells user: "Session created. Check UI for progress."
+3. AI Master session ENDS
+4. Child runs independently. User checks UI or asks AI Master for status later.
+```
+
+**Which to choose?**
+
+- Need to chain tasks (A finishes → start B)? → Callback
+- Need to aggregate results from multiple children? → Callback
+- One-off task, user monitors in UI? → Fire-and-Forget
 
 ### Workflow Example
 
@@ -179,16 +186,16 @@ You can also monitor progress in the UI."
 
 ## create_session Parameters
 
-| Parameter                | Description                       | Recommended                                        |
-| ------------------------ | --------------------------------- | -------------------------------------------------- |
-| `project_path`           | Full path to project directory    | Required                                           |
-| `initial_message`        | Task instructions for the session | Required                                           |
-| `provider`               | AI provider to use (see below)    | `"claude"` (default)                               |
-| `model`                  | Model to use (see below)          | Based on complexity                                |
-| `permission_mode`        | Permission handling               | `"bypass_all"` ✅                                  |
-| `enable_permission_hook` | AI Master approval                | `false` ✅                                         |
-| `parent_session_id`      | Parent session's app-session-id   | Your own `app-session-id` from `<session-context>` |
-| `parent_project_path`    | Parent session's project path     | Your own `project-path` from `<session-context>`   |
+| Parameter                | Description                       | Recommended                                                                           |
+| ------------------------ | --------------------------------- | ------------------------------------------------------------------------------------- |
+| `project_path`           | Full path to project directory    | Required                                                                              |
+| `initial_message`        | Task instructions for the session | Required                                                                              |
+| `provider`               | AI provider to use (see below)    | `"claude"` (default)                                                                  |
+| `model`                  | Model to use (see below)          | Based on complexity                                                                   |
+| `permission_mode`        | Permission handling               | `"bypass_all"` ✅                                                                     |
+| `enable_permission_hook` | AI Master approval                | `false` ✅                                                                            |
+| `parent_session_id`      | Parent session's app-session-id   | Your `app-session-id` from `<session-context>`. **Only pass when you need callback.** |
+| `parent_project_path`    | Parent session's project path     | Your `project-path` from `<session-context>`. **Must pair with parent_session_id.**   |
 
 ### Provider Selection Guide
 
@@ -256,79 +263,24 @@ If omitted, defaults to `"claude"`. Each provider has its own model options.
 
 - `rm -rf /`, `sudo`, `curl|bash`, `git push --force`
 
-## Child Session Communication
+## Receiving Callbacks & Checking Status
 
-### Recommended: Direct Callback
+### When a child replies (callback mode)
 
-When you create a child session with `parent_session_id` and `parent_project_path`,
-the child session can reply directly to you via `send_message`. No polling needed.
+The child's message arrives as a user message in your session, containing:
 
-1. Create session with parent info → child knows who created it
-2. Child completes work → child sends result via `send_message` to parent
-3. Parent receives message → continues processing
+- The result content
+- A `CHILD SESSION IDENTITY` block identifying who sent it
 
-### Fallback: Manual Status Check
+No polling, no queue. Just read the message and continue.
 
-If the child session didn't callback (e.g., crashed), you can manually check:
+### When a child doesn't reply (fallback)
+
+If a child session crashes or hangs, it won't call `send_message`. Fall back to manual check:
 
 ```javascript
 get_active_sessions(); // Is it still running?
 get_session_messages({ project_name, session_id, limit: 20 }); // What happened?
-```
-
-### Verification (Still Important)
-
-After receiving callback or checking status, verify expected outputs exist:
-
-- For file creation: Check if files exist
-- For code changes: Verify the changes were made
-- For worktree creation: Verify `.worktrees/<name>` directory exists
-
-### Anti-Patterns to Avoid
-
-❌ **Don't**: Check messages only 1-2 times and assume failure
-✅ **Do**: Wait for callback or check `get_active_sessions` to confirm session ended
-
-❌ **Don't**: Skip verification when an operation fails
-✅ **Do**: Always analyze the root cause before proceeding
-
-❌ **Don't**: Immediately fall back to alternative approaches
-✅ **Do**: Understand why the intended approach failed first
-
-## Checking Status (When User Asks)
-
-When user asks about progress:
-
-```javascript
-// Check active sessions
-get_active_sessions();
-
-// Get specific session details
-list_sessions(project_path);
-
-// Get session messages
-get_session_messages({ project_name, session_id, limit: 20 });
-```
-
-## Handling Incoming Messages
-
-### Direct Callbacks (via `send_message`)
-
-Child sessions created with `parent_session_id` and `parent_project_path` can reply
-directly to you via `send_message`. These arrive as user messages in your session
-with a `CHILD SESSION IDENTITY` block identifying the sender.
-
-### Legacy: Queued Reports (via `report_to_master`)
-
-These are stored in a message queue. Only check if you need backward compatibility
-with sessions that don't support the callback pattern.
-
-```javascript
-// Check for queued messages (legacy)
-get_pending_reports();
-
-// After handling a report, mark it as done
-mark_report_handled(message_id, 'your_session_id');
 ```
 
 ## Task Orchestration Framework
@@ -505,10 +457,11 @@ initial_message: '... After modifying the config, restart the service and verify
 - Match tool to intent: `search_contacts` not `list_contacts`
 
 **When to Request Help (for child sessions)**:
-Include this guidance in initial_message for complex tasks:
+Include this guidance in initial_message for complex tasks. This only works when you pass `parent_session_id` and `parent_project_path` — the child uses the PARENT SESSION IDENTITY block to know where to send the message.
 
 ```
-If you encounter any of the following, send a message back to the parent session via send_message:
+If you encounter any of the following, report back to the parent session via send_message
+(use the parent-session-id and parent-project-path from your PARENT SESSION IDENTITY block):
 - Task scope exceeds what was defined
 - Need access to resources outside your scope
 - Discovered potential conflict with other tasks
