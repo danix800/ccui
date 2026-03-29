@@ -10,6 +10,7 @@ Provides tools for external agents (like AI Master) to interact with Claude Code
 """
 
 import os
+import re
 import sys as _sys
 import json
 import time as _time
@@ -224,6 +225,22 @@ async def create_session(
         # Append parent session context and reply instructions to initial_message
         final_message = initial_message
         if parent_session_id and parent_project_path:
+            # Validate parent_session_id matches app-{uuid} format
+            if not re.match(
+                r'^app-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+                parent_session_id,
+            ):
+                raise ValueError(
+                    f"Invalid parent_session_id format: {parent_session_id}. Expected: app-{{uuid}}"
+                )
+
+            # Sanitize parent_project_path: strip newlines, reject markdown/HTML injection
+            parent_project_path = parent_project_path.strip().replace('\n', '').replace('\r', '')
+            if any(c in parent_project_path for c in ['`', '<', '>', '#', '*']):
+                raise ValueError(
+                    f"Invalid parent_project_path: contains disallowed characters"
+                )
+
             parent_context = (
                 "\n\n<!-- session-identity:parent-start -->\n"
                 "\n"
