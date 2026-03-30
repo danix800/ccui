@@ -384,7 +384,7 @@ function processMessage({
   );
 
   // Handle result messages
-  let shouldBreak = false;
+  const shouldBreak = false;
   if (msg.type === 'result') {
     handleTokenBudget(
       ws as { send?: (data: unknown) => void },
@@ -394,10 +394,11 @@ function processMessage({
     );
 
     if (isPersistent) {
-      // For persistent queries, result means this turn is complete
-      // but we keep the Query alive for next messages
+      // For persistent queries, result means this turn is complete.
+      // Do NOT break — keep the loop alive so that messages pushed via
+      // input.push() (e.g. from send_message) are consumed by the same
+      // iterator without needing a second queryClaudeSDK call.
       console.log('📍 Result received - turn complete, keeping Query alive');
-      shouldBreak = true;
     }
   }
 

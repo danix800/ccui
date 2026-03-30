@@ -10,8 +10,7 @@ import {
   getActiveClaudeSDKSessions,
   setSessionSummary,
   getSessionPermissionPolicy,
-  isClaudeSDKSessionActive,
-  getSessionInput,
+  getSession,
   textToSDKUserMessage,
 } from '@server/claude-sdk';
 import { spawnCursor } from '@server/cursor-cli';
@@ -650,33 +649,30 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           markedMessage.substring(0, 100) + '...'
         );
 
-        // Check if the session is currently active with a Pushable input stream.
+        // Check if the session has a Pushable input stream (persistent query).
         // If so, inject the message via input.push() to avoid creating a second
         // Query instance that would fork the conversation history.
         // Note: activeSessions may be keyed by either app session ID (app-xxx)
         // or provider session ID depending on session lifecycle stage, so check both.
-        const activeKey = isClaudeSDKSessionActive(rawSessionId)
-          ? rawSessionId
-          : isClaudeSDKSessionActive(sessionId)
-            ? sessionId
-            : null;
+        // We use getSession() (not isClaudeSDKSessionActive) because persistent
+        // queries remain pushable even after their message loop completes a turn
+        // and the status transitions to 'completed'.
+        const sessionByApp = getSession(rawSessionId);
+        const sessionByProvider = rawSessionId !== sessionId ? getSession(sessionId) : null;
+        const pushableInput = sessionByApp?.input || sessionByProvider?.input || null;
 
-        if (activeKey) {
-          const input = getSessionInput(activeKey);
-          if (input) {
-            const sdkMessage = textToSDKUserMessage(markedMessage, sessionId, [], 'next');
-            input.push(sdkMessage);
-            console.log(
-              `[MCP Internal] Pushed message to active session ${activeKey} via input.push()`
-            );
+        if (pushableInput) {
+          const activeKey = sessionByApp?.input ? rawSessionId : sessionId;
+          const sdkMessage = textToSDKUserMessage(markedMessage, sessionId, [], 'next');
+          pushableInput.push(sdkMessage);
+          console.log(`[MCP Internal] Pushed message to session ${activeKey} via input.push()`);
 
-            res.json({
-              success: true,
-              sessionId: rawSessionId,
-              message: 'Message pushed to active session',
-            });
-            return;
-          }
+          res.json({
+            success: true,
+            sessionId: rawSessionId,
+            message: 'Message pushed to active session',
+          });
+          return;
         }
 
         // Session is idle — resume with a new query (existing behavior)
