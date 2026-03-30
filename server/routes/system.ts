@@ -1,4 +1,6 @@
 import { execSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
 
 import express from 'express';
 
@@ -20,23 +22,46 @@ router.get('/health', (req: Request, res: Response): void => {
 });
 
 // Public version endpoint (no authentication required)
+// Returns startup commit (from .dev-server.json) + current HEAD commit + dirty state
 router.get('/api/version', (req: Request, res: Response): void => {
   try {
-    // Get git branch or tag
+    // Get current git branch
     let branch = '';
     try {
       branch = execSync('git rev-parse --abbrev-ref HEAD', { encoding: 'utf-8' }).trim();
     } catch {
-      // Fallback if git command fails
       branch = 'unknown';
     }
 
-    // Get short commit SHA
-    let commitSha = '';
+    // Get current HEAD commit (what's on disk now)
+    let headCommit = '';
     try {
-      commitSha = execSync('git rev-parse --short=7 HEAD', { encoding: 'utf-8' }).trim();
+      headCommit = execSync('git rev-parse --short=7 HEAD', { encoding: 'utf-8' }).trim();
     } catch {
-      commitSha = 'unknown';
+      headCommit = 'unknown';
+    }
+
+    // Check if working tree is dirty
+    let dirty = false;
+    try {
+      const status = execSync('git status --porcelain', { encoding: 'utf-8' }).trim();
+      dirty = status.length > 0;
+    } catch {
+      // Ignore
+    }
+
+    // Read startup commit from .dev-server.json (what the running server was started from)
+    let startedCommit = headCommit; // fallback: assume same as HEAD
+    try {
+      const stateFile = path.resolve('.dev-server.json');
+      if (fs.existsSync(stateFile)) {
+        const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+        if (state.server?.commitSha) {
+          startedCommit = state.server.commitSha;
+        }
+      }
+    } catch {
+      // Ignore
     }
 
     // Optionally get tag if on a tagged commit
@@ -44,12 +69,24 @@ router.get('/api/version', (req: Request, res: Response): void => {
     try {
       tag = execSync('git describe --exact-match --tags 2>/dev/null', { encoding: 'utf-8' }).trim();
     } catch {
-      // Not on a tagged commit, tag remains undefined
+      // Not on a tagged commit
     }
 
-    const response: { branch: string; commitSha: string; tag?: string } = {
+    const drifted = startedCommit !== headCommit;
+
+    const response: {
+      branch: string;
+      startedCommit: string;
+      headCommit: string;
+      dirty: boolean;
+      drifted: boolean;
+      tag?: string;
+    } = {
       branch,
-      commitSha,
+      startedCommit,
+      headCommit,
+      dirty,
+      drifted,
     };
 
     if (tag) {

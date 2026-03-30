@@ -2,7 +2,10 @@ import { useState, useEffect } from 'react';
 
 interface VersionInfo {
   branch: string;
-  commitSha: string;
+  startedCommit: string;
+  headCommit: string;
+  dirty: boolean;
+  drifted: boolean;
   tag?: string;
 }
 

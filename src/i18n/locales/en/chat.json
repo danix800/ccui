@@ -431,7 +431,8 @@
       "stop": "Stop",
       "starting": "Starting...",
       "stopping": "Stopping...",
-      "openInBrowser": "Open in browser"
+      "openInBrowser": "Open in browser",
+      "version": "Version"
     }
   }
 }

@@ -431,7 +431,8 @@
       "stop": "停止",
       "starting": "启动中...",
       "stopping": "停止中...",
-      "openInBrowser": "在浏览器中打开"
+      "openInBrowser": "在浏览器中打开",
+      "version": "版本"
     }
   }
 }

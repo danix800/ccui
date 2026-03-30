@@ -11,6 +11,14 @@ interface WorktreeServer {
   startedAt: string;
   mode: string;
   clientPort: number | null;
+  commitSha: string | null;
+}
+
+interface WorktreeGitInfo {
+  headCommit: string;
+  dirty: boolean;
+  startedCommit: string | null;
+  drifted: boolean;
 }
 
 interface WorktreeInfo {
@@ -20,6 +28,7 @@ interface WorktreeInfo {
   isMain: boolean;
   hasLog: boolean;
   server: WorktreeServer | null;
+  git: WorktreeGitInfo | null;
 }
 
 const DevTab: React.FC = () => {
@@ -191,7 +200,7 @@ const DevTab: React.FC = () => {
 
   const hoverBg = isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)';
 
-  const colCount = 5;
+  const colCount = 6;
 
   return (
     <div
@@ -238,6 +247,9 @@ const DevTab: React.FC = () => {
             <tr style={{ borderBottom: `1px solid ${colors.border}` }}>
               <th style={{ padding: '4px 8px', textAlign: 'left', color: colors.textSecondary }}>
                 {t('debug.dev.name')}
+              </th>
+              <th style={{ padding: '4px 8px', textAlign: 'center', color: colors.textSecondary }}>
+                {t('debug.dev.version')}
               </th>
               <th style={{ padding: '4px 8px', textAlign: 'center', color: colors.textSecondary }}>
                 {t('debug.dev.status')}
@@ -292,6 +304,57 @@ const DevTab: React.FC = () => {
                       >
                         {wt.branch}
                       </div>
+                    </td>
+                    <td style={{ padding: '6px 8px', textAlign: 'center' }}>
+                      {(() => {
+                        if (!isRunning || !wt.git) {
+                          return <span style={{ color: colors.textSecondary }}>—</span>;
+                        }
+                        const { headCommit, dirty, startedCommit, drifted } = wt.git;
+                        const dirtySuffix = dirty ? '*' : '';
+                        if (drifted && startedCommit) {
+                          return (
+                            <span
+                              style={{
+                                fontFamily: 'ui-monospace, monospace',
+                                fontSize: 10,
+                                color: '#ef4444',
+                              }}
+                              title={`Started: ${startedCommit}, Current: ${headCommit}${dirty ? ' (dirty)' : ''}`}
+                            >
+                              {startedCommit}→{headCommit}
+                              {dirtySuffix}
+                            </span>
+                          );
+                        }
+                        if (dirty) {
+                          return (
+                            <span
+                              style={{
+                                fontFamily: 'ui-monospace, monospace',
+                                fontSize: 10,
+                                color: '#ef4444',
+                              }}
+                              title={`${headCommit} (dirty)`}
+                            >
+                              {headCommit}
+                              {dirtySuffix}
+                            </span>
+                          );
+                        }
+                        return (
+                          <span
+                            style={{
+                              fontFamily: 'ui-monospace, monospace',
+                              fontSize: 10,
+                              color: '#22c55e',
+                            }}
+                            title={headCommit}
+                          >
+                            {headCommit}
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td style={{ padding: '6px 8px', textAlign: 'center' }}>
                       <span

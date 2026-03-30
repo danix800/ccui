@@ -377,6 +377,14 @@ async function start({ prod = false } = {}) {
     }
   }
 
+  // Capture git commit at startup for drift detection
+  let startCommitSha = 'unknown';
+  try {
+    startCommitSha = execSync('git rev-parse --short=7 HEAD', { encoding: 'utf-8' }).trim();
+  } catch {
+    // Git not available or not a git repo
+  }
+
   // Write state file
   const state = {
     server: {
@@ -386,6 +394,7 @@ async function start({ prod = false } = {}) {
       worktree: worktreeName,
       command: prod ? 'npm run start' : 'npm run dev',
       mode,
+      commitSha: startCommitSha,
     },
     env: {
       WORKTREE_NAME: worktreeName,

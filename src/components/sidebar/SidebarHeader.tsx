@@ -30,7 +30,23 @@ const SidebarHeader: React.FC<SidebarHeaderProps> = ({
   const { versionInfo } = useVersionInfo();
 
   // Format version string for display
-  const versionText = versionInfo ? `${versionInfo.branch}:${versionInfo.commitSha}` : '';
+  // Normal: "branch:commit" | Drifted/dirty: "branch:oldCommit→newCommit*"
+  let versionText = '';
+  let versionColor = 'text-muted-foreground/60';
+  if (versionInfo) {
+    const { branch, startedCommit, headCommit, dirty, drifted } = versionInfo;
+    const dirtySuffix = dirty ? '*' : '';
+    if (drifted) {
+      versionText = `${branch}:${startedCommit}→${headCommit}${dirtySuffix}`;
+      versionColor = 'text-red-500';
+    } else if (dirty) {
+      versionText = `${branch}:${headCommit}${dirtySuffix}`;
+      versionColor = 'text-red-500';
+    } else {
+      versionText = `${branch}:${headCommit}`;
+      versionColor = 'text-emerald-500/70';
+    }
+  }
 
   return (
     <div className="md:p-2 md:border-b md:border-border">
@@ -47,7 +63,7 @@ const SidebarHeader: React.FC<SidebarHeaderProps> = ({
             </div>
             <div className="min-w-0">
               <h1 className="text-lg font-bold text-foreground">{t('app.title')}</h1>
-              <p className="text-[10px] font-mono text-muted-foreground/60 truncate">
+              <p className={`text-[10px] font-mono ${versionColor} truncate`}>
                 {versionText || t('app.subtitle')}
               </p>
             </div>
@@ -62,7 +78,7 @@ const SidebarHeader: React.FC<SidebarHeaderProps> = ({
             </div>
             <div className="min-w-0">
               <h1 className="text-lg font-bold text-foreground">{t('app.title')}</h1>
-              <p className="text-[10px] font-mono text-muted-foreground/60 truncate">
+              <p className={`text-[10px] font-mono ${versionColor} truncate`}>
                 {versionText || t('app.subtitle')}
               </p>
             </div>
@@ -107,9 +123,7 @@ const SidebarHeader: React.FC<SidebarHeaderProps> = ({
                 <h1 className="text-lg font-semibold text-foreground">{t('app.title')}</h1>
                 <p className="text-sm text-muted-foreground">{t('app.subtitle')}</p>
                 {versionText && (
-                  <p className="text-[10px] font-mono text-muted-foreground/60 truncate">
-                    {versionText}
-                  </p>
+                  <p className={`text-[10px] font-mono ${versionColor} truncate`}>{versionText}</p>
                 )}
               </div>
             </a>
@@ -121,9 +135,7 @@ const SidebarHeader: React.FC<SidebarHeaderProps> = ({
               <div>
                 <h1 className="text-lg font-semibold text-foreground">{t('app.title')}</h1>
                 {versionText && (
-                  <p className="text-[10px] font-mono text-muted-foreground/60 truncate">
-                    {versionText}
-                  </p>
+                  <p className={`text-[10px] font-mono ${versionColor} truncate`}>{versionText}</p>
                 )}
               </div>
             </a>

@@ -5,7 +5,7 @@
  * Available in all environments.
  */
 
-import { exec } from 'child_process';
+import { exec, execSync } from 'child_process';
 import { EventEmitter } from 'events';
 import fs from 'fs';
 import path from 'path';
@@ -233,11 +233,19 @@ interface DevServerState {
     startedAt: string;
     worktree?: string;
     mode?: 'development' | 'production';
+    commitSha?: string;
   };
   client?: {
     pid: number;
     port: number;
   };
+}
+
+interface WorktreeGitInfo {
+  headCommit: string;
+  dirty: boolean;
+  startedCommit: string | null;
+  drifted: boolean;
 }
 
 interface WorktreeInfo {
@@ -253,7 +261,9 @@ interface WorktreeInfo {
     startedAt: string;
     mode: string;
     clientPort: number | null;
+    commitSha: string | null;
   } | null;
+  git: WorktreeGitInfo | null;
 }
 
 function isProcessRunning(pid: number): boolean {
@@ -328,7 +338,37 @@ function readServerStatus(wtPath: string): WorktreeInfo['server'] {
       startedAt: state.server.startedAt ?? '',
       mode: state.server.mode ?? 'development',
       clientPort: running && state.client?.port ? state.client.port : null,
+      commitSha: state.server.commitSha ?? null,
     };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Get git HEAD commit and dirty status for a worktree path.
+ */
+function getWorktreeGitInfo(wtPath: string, startedCommit: string | null): WorktreeGitInfo | null {
+  try {
+    const headCommit = execSync('git rev-parse --short=7 HEAD', {
+      cwd: wtPath,
+      encoding: 'utf-8',
+    }).trim();
+
+    let dirty = false;
+    try {
+      const status = execSync('git status --porcelain', {
+        cwd: wtPath,
+        encoding: 'utf-8',
+      }).trim();
+      dirty = status.length > 0;
+    } catch {
+      // Ignore
+    }
+
+    const drifted = startedCommit !== null && startedCommit !== headCommit;
+
+    return { headCommit, dirty, startedCommit, drifted };
   } catch {
     return null;
   }
@@ -339,14 +379,21 @@ router.get('/worktrees', async (_req: Request, res: Response): Promise<void> => 
   try {
     const gitWorktrees = await listGitWorktrees();
     const currentPath = path.resolve(getProjectRoot());
-    const worktrees: WorktreeInfo[] = gitWorktrees.map((wt) => ({
-      name: path.basename(wt.path),
-      path: wt.path,
-      branch: wt.branch,
-      isMain: wt.isMain,
-      hasLog: fs.existsSync(path.join(wt.path, 'server.log')),
-      server: readServerStatus(wt.path),
-    }));
+    const worktrees: WorktreeInfo[] = gitWorktrees.map((wt) => {
+      const server = readServerStatus(wt.path);
+      const startedCommit = server?.running ? (server.commitSha ?? null) : null;
+      const git = getWorktreeGitInfo(wt.path, startedCommit);
+
+      return {
+        name: path.basename(wt.path),
+        path: wt.path,
+        branch: wt.branch,
+        isMain: wt.isMain,
+        hasLog: fs.existsSync(path.join(wt.path, 'server.log')),
+        server,
+        git,
+      };
+    });
 
     res.json({ worktrees, currentPath });
   } catch (error) {
