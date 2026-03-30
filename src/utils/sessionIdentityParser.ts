@@ -45,9 +45,7 @@ export function extractSessionIdentities(text: string): ParsedMessageContent {
     .trim();
 
   // Filter out template/example entries with placeholder values
-  const validIdentities = identities.filter(
-    (id) => !id.sessionId.includes('{') && id.sessionId !== 'unknown'
-  );
+  const validIdentities = identities.filter((id) => !id.sessionId.includes('{'));
 
   return { cleanText, identities: validIdentities };
 }

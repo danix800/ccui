@@ -296,8 +296,13 @@ const UserMessage: React.FC<UserMessageProps> = ({
 
   const senderType: SenderType = message.senderType ?? (message.isFromAIMaster ? 'master' : 'user');
 
-  // For session type, derive avatar letter and tooltip from identity info
-  const senderIdentity = identities.find((id) => id.type === 'child' || id.type === 'master');
+  // For session type, derive avatar letter and tooltip from identity info.
+  // Priority: child/master identity (from send_message) → parent identity (from create_session).
+  // In create_session, the sender IS the parent, so use its info for the avatar.
+  const senderIdentity =
+    identities.find((id) => id.type === 'child' || id.type === 'master') ||
+    identities.find((id) => id.type === 'parent') ||
+    null;
   const senderProjectName = senderIdentity ? projectNameFromPath(senderIdentity.projectPath) : null;
 
   const SENDER_STYLES: Record<

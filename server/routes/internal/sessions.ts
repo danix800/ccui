@@ -450,24 +450,12 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
             ? 'master'
             : 'session';
 
-        // Auto-append sender identity block so the receiving session knows who sent this
-        let senderIdentityBlock = '';
-        if (fromProjectPath) {
-          const role = senderType === 'master' ? 'AI Master' : 'child';
-          const idLabel = senderType === 'master' ? 'master' : 'child';
-          // For create_session, the new session hasn't started yet, so we can't look up
-          // the caller's appSessionId from active sessions. Use fromProjectPath only.
-          senderIdentityBlock =
-            `\n\n<!-- session-identity:${idLabel}-start -->\n` +
-            '\n---\n\n' +
-            `# ${role.toUpperCase()} SESSION IDENTITY\n\n` +
-            `The following is the identity of the ${role} session (who created this session):\n\n` +
-            `- \`${idLabel}-session-id\`: \`unknown\`\n` +
-            `- \`${idLabel}-project-path\`: \`${fromProjectPath}\`\n` +
-            `\n<!-- session-identity:${idLabel}-end -->\n`;
-        }
+        // Note: Do NOT inject a sender identity block here. The MCP server's
+        // create_session already injects a parent identity block (with parent_session_id
+        // and parent_project_path) when provided. Adding a "child" block here would be
+        // semantically wrong — the caller IS the parent, not a child.
 
-        const markedMessage = `<!-- sender-type:${senderType} -->` + message + senderIdentityBlock;
+        const markedMessage = `<!-- sender-type:${senderType} -->` + message;
         console.log(
           `[MCP Internal] Sending initial message (senderType=${senderType}):`,
           markedMessage.substring(0, 100) + '...'
