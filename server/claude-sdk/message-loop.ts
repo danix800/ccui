@@ -391,8 +391,26 @@ function processMessage({
     currentSessionId || null
   );
 
-  // Handle result messages
+  // For persistent queries, detect the end of a turn as early as possible.
+  // An assistant message with stop_reason 'end_turn' means the LLM finished
+  // its reply and won't invoke any more tools — we can signal completion
+  // immediately instead of waiting for the delayed 'result' summary message.
   const shouldBreak = false;
+  if (isPersistent && msg.type === 'assistant') {
+    const assistantMsg = msg as { message?: { stop_reason?: string } };
+    if (assistantMsg.message?.stop_reason === 'end_turn' && currentSessionId) {
+      updateSessionStatus(currentSessionId, 'idle');
+      const maybeSender = ws as { send?: (data: unknown) => void };
+      maybeSender.send?.({
+        type: 'claude-complete',
+        sessionId: currentSessionId,
+        exitCode: 0,
+        isNewSession: false,
+      });
+    }
+  }
+
+  // Handle result messages (token accounting)
   if (msg.type === 'result') {
     handleTokenBudget(
       ws as { send?: (data: unknown) => void },
@@ -401,23 +419,20 @@ function processMessage({
       options
     );
 
-    if (isPersistent) {
-      // For persistent queries, result means this turn is complete.
-      // Do NOT break — keep the loop alive so that messages pushed via
-      // input.push() (e.g. from send_message) are consumed by the same
-      // iterator without needing a second queryClaudeSDK call.
-      if (currentSessionId) {
-        updateSessionStatus(currentSessionId, 'waiting_input');
+    if (isPersistent && currentSessionId) {
+      // Ensure status is idle even if we didn't see an end_turn assistant
+      // message (e.g. error results, max turns, etc.)
+      const session = getSession(currentSessionId);
+      if (session?.status === 'running') {
+        updateSessionStatus(currentSessionId, 'idle');
+        const maybeSender = ws as { send?: (data: unknown) => void };
+        maybeSender.send?.({
+          type: 'claude-complete',
+          sessionId: currentSessionId,
+          exitCode: 0,
+          isNewSession: false,
+        });
       }
-      // Send claude-complete so the frontend receives session.status
-      // { isProcessing: false } and stops showing "Thinking...".
-      const maybeSender = ws as { send?: (data: unknown) => void };
-      maybeSender.send?.({
-        type: 'claude-complete',
-        sessionId: currentSessionId,
-        exitCode: 0,
-        isNewSession: false,
-      });
     }
   }
 

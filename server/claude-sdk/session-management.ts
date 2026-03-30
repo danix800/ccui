@@ -23,7 +23,7 @@ export interface QueryInstance {
 export interface SessionData {
   instance: QueryInstance;
   startTime: number;
-  status: 'running' | 'waiting_input' | 'completed' | 'failed';
+  status: 'running' | 'idle' | 'waiting_input' | 'completed' | 'failed';
   aborted: boolean;
   tempImagePaths: string[];
   tempDir: string | null;
@@ -213,8 +213,7 @@ function markSessionAborted(sessionId: string): void {
 function isClaudeSDKSessionActive(sessionId: string): boolean {
   const session = getSession(sessionId);
   // Only 'running' means the session is actively processing a turn.
-  // 'waiting_input' means the persistent loop is idle between turns
-  // (waiting for send_message) — not actively processing.
+  // 'idle' means the persistent loop is between turns — not actively processing.
   return session ? session.status === 'running' : false;
 }
 

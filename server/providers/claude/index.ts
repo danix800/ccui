@@ -290,7 +290,12 @@ class ClaudeProvider extends BaseProvider {
   async deleteSession(sessionId: string, _options: SessionOperationOptions = {}): Promise<boolean> {
     // First try to abort if running
     const session = getActiveSession(sessionId);
-    if (session && (session.status === 'running' || session.status === 'waiting_input')) {
+    if (
+      session &&
+      (session.status === 'running' ||
+        session.status === 'waiting_input' ||
+        session.status === 'idle')
+    ) {
       await this.abortSession(sessionId);
     }
 
