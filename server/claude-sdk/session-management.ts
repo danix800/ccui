@@ -60,7 +60,7 @@ function addSession(
   input?: Pushable<SDKUserMessage>
 ): void {
   console.log(
-    `[addSession] Storing session ${sessionId} with permissionPolicy:`,
+    `[addSession:diag] key=${sessionId}, hasInput=${!!input}, permissionPolicy:`,
     JSON.stringify(permissionPolicy)
   );
   activeSessions.set(sessionId, {

@@ -649,23 +649,28 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           markedMessage.substring(0, 100) + '...'
         );
 
-        // Check if the session has a Pushable input stream (persistent query).
-        // If so, inject the message via input.push() to avoid creating a second
-        // Query instance that would fork the conversation history.
-        // Note: activeSessions may be keyed by either app session ID (app-xxx)
-        // or provider session ID depending on session lifecycle stage, so check both.
-        // We use getSession() (not isClaudeSDKSessionActive) because persistent
-        // queries remain pushable even after their message loop completes a turn
-        // and the status transitions to 'completed'.
+        // === DIAGNOSTIC: send_message push-vs-resume decision ===
+        console.log(
+          `[send_message:diag] rawSessionId=${rawSessionId}, resolvedSessionId=${sessionId}`
+        );
         const sessionByApp = getSession(rawSessionId);
         const sessionByProvider = rawSessionId !== sessionId ? getSession(sessionId) : null;
+        console.log(
+          `[send_message:diag] sessionByApp=${sessionByApp ? `found(status=${sessionByApp.status}, hasInput=${!!sessionByApp.input})` : 'null'}`
+        );
+        console.log(
+          `[send_message:diag] sessionByProvider=${sessionByProvider ? `found(status=${sessionByProvider.status}, hasInput=${!!sessionByProvider.input})` : 'null'}`
+        );
         const pushableInput = sessionByApp?.input || sessionByProvider?.input || null;
+        console.log(`[send_message:diag] pushableInput=${pushableInput ? 'found' : 'null'}`);
 
         if (pushableInput) {
           const activeKey = sessionByApp?.input ? rawSessionId : sessionId;
           const sdkMessage = textToSDKUserMessage(markedMessage, sessionId, [], 'next');
           pushableInput.push(sdkMessage);
-          console.log(`[MCP Internal] Pushed message to session ${activeKey} via input.push()`);
+          console.log(
+            `[send_message:diag] ✅ PUSHED message to session ${activeKey} via input.push()`
+          );
 
           res.json({
             success: true,
@@ -675,8 +680,10 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           return;
         }
 
-        // Session is idle — resume with a new query (existing behavior)
-        console.log(`[MCP Internal] Session ${sessionId} is idle, resuming with queryClaudeSDK`);
+        // Session has no pushable input — resume with a new query (existing behavior)
+        console.log(
+          `[send_message:diag] ❌ NO pushable input found, falling through to queryClaudeSDK`
+        );
 
         // Start the query in the background
         queryClaudeSDK(markedMessage, options, minimalWriter).catch((err) =>

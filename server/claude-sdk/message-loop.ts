@@ -7,6 +7,7 @@ import { transformMessage, extractTokenBudget } from '@server/claude-sdk/message
 import { resetQueryTimeout } from '@server/claude-sdk/persistent-queries';
 import {
   addSession,
+  getSession,
   removeSession,
   updateSessionStatus,
   scheduleSessionRemoval,
@@ -276,6 +277,12 @@ function handleSessionCapture({
   }
 
   const newCapturedSessionId = msg.session_id;
+
+  // Carry over the Pushable input from the early-registered session (app-xxx key)
+  // so that send_message can still push to the input stream after re-registration.
+  const previousSession = options.appSessionId ? getSession(options.appSessionId) : null;
+  const previousInput = previousSession?.input;
+
   addSession(
     newCapturedSessionId,
     queryInstance as QueryInstance,
@@ -283,7 +290,8 @@ function handleSessionCapture({
     tempDir,
     options.cwd || null,
     finalCommand,
-    options.permissionPolicy || null
+    options.permissionPolicy || null,
+    previousInput
   );
 
   // Remove the early-registered app-session-id entry now that the real
@@ -439,9 +447,14 @@ export async function runPersistentMessageLoop({
     const { value: message, done } = await iterator.next();
 
     if (done || !message) {
-      console.log('📍 Query iteration done or no message');
+      console.log('[msgloop:diag] iterator returned done=true or no message — loop exiting');
       loopCompleted = true;
       break;
+    }
+
+    const msg = message as { type?: string; session_id?: string };
+    if (msg.type === 'result') {
+      console.log('[msgloop:diag] received result message — turn complete, loop continues');
     }
 
     const result = processMessage({
