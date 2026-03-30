@@ -406,7 +406,10 @@ function processMessage({
       // Do NOT break — keep the loop alive so that messages pushed via
       // input.push() (e.g. from send_message) are consumed by the same
       // iterator without needing a second queryClaudeSDK call.
-      // Result = turn complete; loop stays alive for future input.push() calls
+      // Mark session as waiting_input so the UI knows the turn is done.
+      if (currentSessionId) {
+        updateSessionStatus(currentSessionId, 'waiting_input');
+      }
     }
   }
 

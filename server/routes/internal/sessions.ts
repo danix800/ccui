@@ -12,6 +12,7 @@ import {
   getSessionPermissionPolicy,
   getSession,
   textToSDKUserMessage,
+  updateSessionStatus,
 } from '@server/claude-sdk';
 import { spawnCursor } from '@server/cursor-cli';
 import { sessionMetadataDb } from '@server/database/db';
@@ -656,8 +657,12 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         const pushableInput = sessionByApp?.input || sessionByProvider?.input || null;
 
         if (pushableInput) {
+          const activeKey = sessionByApp?.input ? rawSessionId : sessionId;
           const sdkMessage = textToSDKUserMessage(markedMessage, sessionId, [], 'next');
           pushableInput.push(sdkMessage);
+
+          // Mark session as running again (it was waiting_input after the last turn)
+          updateSessionStatus(activeKey, 'running');
 
           // Note: The SDK does NOT write pushed user messages to JSONL or emit
           // them over WebSocket. The message enters Claude's API context (the
