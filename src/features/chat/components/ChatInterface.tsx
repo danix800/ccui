@@ -360,14 +360,22 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   }, [showNotebook]);
 
   // Editor panel state
-  const [showEditor, setShowEditor] = useState(false);
-  const [isEditorMaximized, setIsEditorMaximized] = useState(false);
+  const [showEditor, setShowEditor] = useState(() => localStorage.getItem('showEditor') === 'true');
+  const [isEditorMaximized, setIsEditorMaximized] = useState(
+    () => localStorage.getItem('isEditorMaximized') === 'true'
+  );
   const [editorWidth, setEditorWidth] = useState(() =>
     parseInt(localStorage.getItem('editorPanelWidth') || '600', 10)
   );
   const [isResizingEditor, setIsResizingEditor] = useState(false);
   const editorResizeStartRef = useRef({ x: 0, width: 0 });
 
+  useEffect(() => {
+    localStorage.setItem('showEditor', String(showEditor));
+  }, [showEditor]);
+  useEffect(() => {
+    localStorage.setItem('isEditorMaximized', String(isEditorMaximized));
+  }, [isEditorMaximized]);
   useEffect(() => {
     localStorage.setItem('editorPanelWidth', String(editorWidth));
   }, [editorWidth]);

@@ -37,7 +37,9 @@ export default function EditorPanel({
 }: EditorPanelProps) {
   const [status, setStatus] = useState<EditorStatus>('idle');
   const [errorMessage, setErrorMessage] = useState<string>('');
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(
+    () => localStorage.getItem('isEditorFullscreen') === 'true'
+  );
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const { isDarkMode } = useTheme();
 
@@ -89,6 +91,10 @@ export default function EditorPanel({
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
+  }, [isFullscreen]);
+
+  useEffect(() => {
+    localStorage.setItem('isEditorFullscreen', String(isFullscreen));
   }, [isFullscreen]);
 
   // Sync code-server theme with CCUI dark/light mode
