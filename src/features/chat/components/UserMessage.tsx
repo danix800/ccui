@@ -141,25 +141,36 @@ function projectNameFromPath(projectPath: string): string {
   return parts[parts.length - 1] || 'unknown';
 }
 
-/** Truncate a session ID for display */
-function truncateSessionId(id: string): string {
-  if (id.length <= 16) return id;
-  return `${id.slice(0, 8)}...${id.slice(-4)}`;
-}
-
-/** Link icon SVG */
-const LinkIcon: React.FC<{ className?: string }> = ({ className }) => (
-  <svg className={className} viewBox="0 0 16 16" fill="currentColor" width="14" height="14">
-    <path d="M6.354 5.5H4a3 3 0 0 0 0 6h3a3 3 0 0 0 2.83-4H9.874a2 2 0 0 1-1.874 2H5a2 2 0 1 1 0-4h1.354a4 4 0 0 1 0-1v1zM9.646 10.5H12a3 3 0 0 0 0-6H9a3 3 0 0 0-2.83 4h.957A2 2 0 0 1 9 6.5h3a2 2 0 1 1 0 4h-1.354a4 4 0 0 1 0 1v-1z" />
+/** External link icon - for parent identity (outgoing link to parent) */
+const ExternalLinkIcon: React.FC = () => (
+  <svg viewBox="0 0 16 16" fill="currentColor" width="14" height="14">
+    <path d="M8.636 3.5a.5.5 0 0 0-.5-.5H1.5A1.5 1.5 0 0 0 0 4.5v10A1.5 1.5 0 0 0 1.5 16h10a1.5 1.5 0 0 0 1.5-1.5V7.864a.5.5 0 0 0-1 0V14.5a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5h6.636a.5.5 0 0 0 .5-.5z" />
+    <path d="M16 .5a.5.5 0 0 0-.5-.5h-5a.5.5 0 0 0 0 1h3.793L6.146 9.146a.5.5 0 1 0 .708.708L15 1.707V5.5a.5.5 0 0 0 1 0v-5z" />
   </svg>
 );
+
+/** Reply/return icon - for child/master identity (incoming message from child) */
+const ReplyIcon: React.FC = () => (
+  <svg viewBox="0 0 16 16" fill="currentColor" width="14" height="14">
+    <path d="M6.598 5.5a.5.5 0 0 0-.354-.854H2.707l3.147-3.146a.5.5 0 1 0-.708-.708l-4 4a.5.5 0 0 0 0 .708l4 4a.5.5 0 0 0 .708-.708L2.707 5.646h3.537a.5.5 0 0 0 .354-.146zM7 5.5a4.5 4.5 0 0 1 4.5 4.5v3.5a.5.5 0 0 1-1 0V10A3.5 3.5 0 0 0 7 6.5H6.5a.5.5 0 0 1 0-1H7z" />
+  </svg>
+);
+
+/** Pick the right icon based on identity types */
+function identityIcon(identities: SessionIdentity[]): React.ReactNode {
+  const hasIncoming = identities.some((id) => id.type === 'child' || id.type === 'master');
+  if (hasIncoming) return <ReplyIcon />;
+  return <ExternalLinkIcon />;
+}
 
 /** Identity popover shown on hover of the link icon */
 const IdentityPopover: React.FC<{
   identities: SessionIdentity[];
   visible: boolean;
   anchorRef: React.RefObject<HTMLButtonElement | null>;
-}> = ({ identities, visible, anchorRef }) => {
+  onMouseEnter: () => void;
+  onMouseLeave: () => void;
+}> = ({ identities, visible, anchorRef, onMouseEnter, onMouseLeave }) => {
   const [position, setPosition] = useState<{ bottom: number; right: number } | null>(null);
 
   useEffect(() => {
@@ -178,6 +189,8 @@ const IdentityPopover: React.FC<{
     <div
       className="fixed z-50 min-w-[240px] max-w-[360px] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg p-3 text-xs"
       style={{ bottom: position.bottom, right: position.right }}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
     >
       {identities.map((identity, idx) => {
         const projName = projectNameFromPath(identity.projectPath);
@@ -202,7 +215,16 @@ const IdentityPopover: React.FC<{
               </div>
               <div>
                 <span className="text-gray-400 dark:text-gray-500">Session: </span>
-                <span className="font-mono">{truncateSessionId(identity.sessionId)}</span>
+                {identity.sessionId !== 'unknown' ? (
+                  <a
+                    href={`/session/${identity.sessionId}`}
+                    className={`font-mono ${colorMap[identity.type]} hover:underline`}
+                  >
+                    {identity.sessionId}
+                  </a>
+                ) : (
+                  <span className="font-mono">{identity.sessionId}</span>
+                )}
               </div>
             </div>
           </div>
@@ -226,6 +248,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
   // Hooks must be called unconditionally, before any early returns
   const [showIdentityPopover, setShowIdentityPopover] = useState(false);
   const linkIconRef = useRef<HTMLButtonElement>(null);
+  const hideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   if (!message) {
     return null;
@@ -293,7 +316,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
       text: 'text-teal-100',
       avatar: senderProjectName ? senderProjectName[0].toUpperCase() : 'S',
       title: senderIdentity
-        ? `Message from ${senderProjectName}:${truncateSessionId(senderIdentity.sessionId)}`
+        ? `Message from ${senderProjectName}:${senderIdentity.sessionId}`
         : 'Message from another session',
     },
   };
@@ -380,6 +403,22 @@ const UserMessage: React.FC<UserMessageProps> = ({
           <MessageMetadataTooltip message={message}>
             <span>{message.timestamp ? new Date(message.timestamp).toLocaleTimeString() : ''}</span>
           </MessageMetadataTooltip>
+          {identities.length > 0 && (
+            <button
+              ref={linkIconRef}
+              type="button"
+              className="opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
+              onMouseEnter={() => {
+                if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
+                setShowIdentityPopover(true);
+              }}
+              onMouseLeave={() => {
+                hideTimeoutRef.current = setTimeout(() => setShowIdentityPopover(false), 150);
+              }}
+            >
+              {identityIcon(identities)}
+            </button>
+          )}
           {Boolean(message.content) && (
             <CopyButton
               text={rawContentStr}
@@ -387,23 +426,19 @@ const UserMessage: React.FC<UserMessageProps> = ({
               className="opacity-0 group-hover:opacity-100 transition-opacity"
             />
           )}
-          {identities.length > 0 && (
-            <button
-              ref={linkIconRef}
-              type="button"
-              className="opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
-              onMouseEnter={() => setShowIdentityPopover(true)}
-              onMouseLeave={() => setShowIdentityPopover(false)}
-            >
-              <LinkIcon />
-            </button>
-          )}
         </div>
         {identities.length > 0 && (
           <IdentityPopover
             identities={identities}
             visible={showIdentityPopover}
             anchorRef={linkIconRef}
+            onMouseEnter={() => {
+              if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
+              setShowIdentityPopover(true);
+            }}
+            onMouseLeave={() => {
+              hideTimeoutRef.current = setTimeout(() => setShowIdentityPopover(false), 150);
+            }}
           />
         )}
       </div>

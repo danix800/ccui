@@ -393,6 +393,14 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         // Build options
         // Generate appSessionId for session self-awareness (injected into system prompt)
         const appSessionId = `app-${crypto.randomUUID()}`;
+        // Create app session row in database immediately so that bindProviderSession
+        // (called later in setSessionId) can update it, and so that the WebSocket handler
+        // won't create a second row for the same provider session.
+        await appSessionService.ensureAppSession({
+          appSessionId,
+          projectPath: projectPath,
+          provider: resolvedProvider,
+        });
         const options = {
           cwd: projectPath,
           projectPath: projectPath,
@@ -441,7 +449,25 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           fromProjectPath && path.resolve(fromProjectPath) === path.resolve(AI_MASTER_WORKSPACE)
             ? 'master'
             : 'session';
-        const markedMessage = `<!-- sender-type:${senderType} -->` + message;
+
+        // Auto-append sender identity block so the receiving session knows who sent this
+        let senderIdentityBlock = '';
+        if (fromProjectPath) {
+          const role = senderType === 'master' ? 'AI Master' : 'child';
+          const idLabel = senderType === 'master' ? 'master' : 'child';
+          // For create_session, the new session hasn't started yet, so we can't look up
+          // the caller's appSessionId from active sessions. Use fromProjectPath only.
+          senderIdentityBlock =
+            `\n\n<!-- session-identity:${idLabel}-start -->\n` +
+            '\n---\n\n' +
+            `# ${role.toUpperCase()} SESSION IDENTITY\n\n` +
+            `The following is the identity of the ${role} session (who created this session):\n\n` +
+            `- \`${idLabel}-session-id\`: \`unknown\`\n` +
+            `- \`${idLabel}-project-path\`: \`${fromProjectPath}\`\n` +
+            `\n<!-- session-identity:${idLabel}-end -->\n`;
+        }
+
+        const markedMessage = `<!-- sender-type:${senderType} -->` + message + senderIdentityBlock;
         console.log(
           `[MCP Internal] Sending initial message (senderType=${senderType}):`,
           markedMessage.substring(0, 100) + '...'
@@ -600,10 +626,13 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         let senderIdentityBlock = '';
         if (fromProjectPath) {
           // Look up the caller's app session ID from active sessions
+          // Skip the target session (sessionId) to avoid matching the receiver when
+          // caller and receiver share the same projectPath
           let callerAppSessionId: string | null = null;
           const activeSessions = getActiveClaudeSDKSessions();
           const resolvedFromPath = path.resolve(fromProjectPath);
           for (const s of activeSessions) {
+            if (s.sessionId === sessionId) continue;
             if (s.projectPath && path.resolve(s.projectPath) === resolvedFromPath) {
               callerAppSessionId = await appSessionService.getAppSessionIdByProviderSession(
                 s.sessionId

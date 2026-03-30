@@ -166,6 +166,16 @@ class AppSessionService {
     const { appSessionId, providerSessionId, provider } = input;
     if (!appSessionId || !providerSessionId) return null;
 
+    // Check if this provider session is already bound to an app session.
+    // This prevents double-binding when the internal API creates the session
+    // (with one appSessionId) and the WebSocket handler later tries to bind
+    // the same provider session with a different appSessionId.
+    const existingAppSessionId = await this.getAppSessionIdByProviderSession(providerSessionId);
+    if (existingAppSessionId && existingAppSessionId !== appSessionId) {
+      // Already bound to a different appSessionId — keep the original binding
+      return appSessionRepository.findById(existingAppSessionId);
+    }
+
     await appSessionRepository.update(appSessionId, {
       provider_session_id: providerSessionId,
       provider: provider ?? 'claude',
