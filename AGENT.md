@@ -308,6 +308,49 @@ Multiple worktrees may be running dev servers simultaneously. Bulk operations li
 
 ---
 
+## CRITICAL: Debugging Discipline — No Blind Fixes
+
+**DO NOT guess-and-fix.** When encountering a bug:
+
+### Phase 1: Gather Evidence FIRST
+
+1. **Add diagnostic logging at every boundary** — confirm which code path is actually executing at runtime, not which path you _think_ is executing.
+2. **Reproduce and read the logs** — one run with evidence beats five runs with guesses.
+3. **Trace data flow backward** — start from the symptom (e.g., forked JSONL), identify where the bad state was produced, trace back to the root cause.
+
+### Phase 2: Verify Assumptions
+
+Before writing ANY fix, explicitly state and verify each assumption:
+
+- "I assume function X is called" → Add a `console.log` to confirm
+- "I assume variable Y has value Z" → Log it
+- "I assume this code path runs" → Log entry and exit
+
+**If you cannot show evidence that your assumption is true, it is NOT true.**
+
+### Phase 3: Fix Once, Fix Right
+
+- Fix the **root cause**, not symptoms
+- Make **ONE change** at a time
+- **Verify** each change fixes the specific issue before moving on
+- If a fix doesn't work, **don't add another fix on top** — go back to Phase 1
+
+### Anti-Patterns (PROHIBITED)
+
+| Anti-Pattern                              | What To Do Instead                                                                                            |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| "I think the problem is X, let me fix it" | Add a log to confirm X is actually the problem                                                                |
+| "Let me also fix Y while I'm here"        | Fix ONE thing, verify, then address Y                                                                         |
+| Fix didn't work → try another guess       | STOP. Add more logging. Understand WHY                                                                        |
+| 3+ failed fix attempts                    | **STOP. Question whether the entire approach is correct.** Discuss with the user before attempting more fixes |
+| Assuming code runs on server X            | Check `npm run dev:status` and `.dev-server.json` to confirm                                                  |
+
+### Why This Matters
+
+Blind fix attempts waste time exponentially. Each failed fix adds noise, makes the codebase harder to reason about, and may introduce new bugs. One hour of investigation saves five hours of thrashing.
+
+---
+
 ## Code Style
 
 - Use ES modules (import/export)
