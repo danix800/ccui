@@ -653,13 +653,21 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         // Check if the session is currently active with a Pushable input stream.
         // If so, inject the message via input.push() to avoid creating a second
         // Query instance that would fork the conversation history.
-        if (isClaudeSDKSessionActive(sessionId)) {
-          const input = getSessionInput(sessionId);
+        // Note: activeSessions may be keyed by either app session ID (app-xxx)
+        // or provider session ID depending on session lifecycle stage, so check both.
+        const activeKey = isClaudeSDKSessionActive(rawSessionId)
+          ? rawSessionId
+          : isClaudeSDKSessionActive(sessionId)
+            ? sessionId
+            : null;
+
+        if (activeKey) {
+          const input = getSessionInput(activeKey);
           if (input) {
             const sdkMessage = textToSDKUserMessage(markedMessage, sessionId, [], 'next');
             input.push(sdkMessage);
             console.log(
-              `[MCP Internal] Pushed message to active session ${sessionId} via input.push()`
+              `[MCP Internal] Pushed message to active session ${activeKey} via input.push()`
             );
 
             res.json({
