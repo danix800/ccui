@@ -3,6 +3,8 @@
  */
 
 import type { PermissionPolicy } from '@server/claude-sdk/core';
+import type { SDKUserMessage } from '@server/claude-sdk/message-handling';
+import type { Pushable } from '@server/claude-sdk/utilities';
 
 // Type definitions
 export interface QueryInstance {
@@ -28,6 +30,7 @@ export interface SessionData {
   projectPath: string | null;
   lastUserInput: string | null;
   permissionPolicy: PermissionPolicy | null;
+  input?: Pushable<SDKUserMessage>;
   completedAt?: number;
   summary?: string;
 }
@@ -53,7 +56,8 @@ function addSession(
   tempDir: string | null = null,
   projectPath: string | null = null,
   lastUserInput: string | null = null,
-  permissionPolicy: PermissionPolicy | null = null
+  permissionPolicy: PermissionPolicy | null = null,
+  input?: Pushable<SDKUserMessage>
 ): void {
   console.log(
     `[addSession] Storing session ${sessionId} with permissionPolicy:`,
@@ -69,6 +73,7 @@ function addSession(
     projectPath,
     lastUserInput,
     permissionPolicy,
+    input,
   });
 }
 
@@ -174,6 +179,14 @@ function getSessionPermissionPolicy(sessionId: string): PermissionPolicy | null 
 }
 
 /**
+ * Gets the Pushable input stream for a session (if available)
+ */
+function getSessionInput(sessionId: string): Pushable<SDKUserMessage> | undefined {
+  const session = activeSessions.get(sessionId);
+  return session?.input;
+}
+
+/**
  * Gets all active session IDs
  */
 function getAllSessions(): string[] {
@@ -234,6 +247,7 @@ export {
   getSession,
   setSessionSummary,
   getSessionPermissionPolicy,
+  getSessionInput,
   getAllSessions,
   isClaudeSDKSessionActive,
   isSessionAborted,

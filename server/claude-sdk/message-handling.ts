@@ -16,6 +16,7 @@ export interface SDKUserMessage {
   };
   session_id: string;
   parent_tool_use_id: null;
+  priority?: 'now' | 'next' | 'later';
 }
 
 export interface TokenBudget {
@@ -55,7 +56,8 @@ export interface ResultMessage {
 function textToSDKUserMessage(
   text: string,
   sessionId: string,
-  imageContentBlocks: ImageContentBlock[] = []
+  imageContentBlocks: ImageContentBlock[] = [],
+  priority?: 'now' | 'next' | 'later'
 ): SDKUserMessage {
   // Build content array: images first, then text
   const content: Array<ImageContentBlock | { type: 'text'; text: string }> = [];
@@ -70,7 +72,7 @@ function textToSDKUserMessage(
     content.push({ type: 'text', text: text });
   }
 
-  return {
+  const msg: SDKUserMessage = {
     type: 'user',
     message: {
       role: 'user',
@@ -79,6 +81,12 @@ function textToSDKUserMessage(
     session_id: sessionId,
     parent_tool_use_id: null,
   };
+
+  if (priority) {
+    msg.priority = priority;
+  }
+
+  return msg;
 }
 
 /**

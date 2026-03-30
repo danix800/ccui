@@ -11,7 +11,6 @@ import { handleImages, cleanupTempFiles } from '@server/claude-sdk/image-handlin
 import { loadMcpConfig, hasBrowserMCP } from '@server/claude-sdk/mcp-config';
 import {
   runPersistentMessageLoop,
-  runRegularMessageLoop,
   handleQueryCompletion,
   handleQueryError,
 } from '@server/claude-sdk/message-loop';
@@ -23,7 +22,6 @@ import {
   type QueryInstance,
 } from '@server/claude-sdk/session-management';
 import {
-  createRegularQuery,
   createPersistentQuerySession,
   sendCompletionEvent,
   sendErrorEvent,
@@ -38,7 +36,9 @@ import { CLAUDE_MODELS } from '@shared/modelConstants';
 
 import type { ImageData } from '@server/claude-sdk/image-handling';
 import type { PersistentQueryWrapper } from '@server/claude-sdk/index';
+import type { SDKUserMessage } from '@server/claude-sdk/message-handling';
 import type { MessageLoopResult } from '@server/claude-sdk/message-loop';
+import type { Pushable } from '@server/claude-sdk/utilities';
 import type { PermissionPolicy } from '@server/domain/session/permission-policy';
 import type { WebSocket } from 'ws';
 
@@ -314,14 +314,15 @@ async function queryClaudeSDK(
       getSessionId: () => capturedSessionId || sessionId || null,
     });
 
-    // Check if we should use persistent Query for browser MCPs
+    // Check if browser MCP is present (still needed for timeout management)
     browserMCP = hasBrowserMCP(mcpServers);
     let queryInstance: unknown;
     let _input: unknown = null;
     let tempSessionKey: string | null = null;
 
-    if (browserMCP) {
-      // For browser MCPs, use Pushable-based persistent Query
+    // All sessions use Pushable-based persistent Query so that send_message
+    // can inject messages via input.push() without creating a new Query instance.
+    {
       const result = createPersistentQuerySession({
         finalCommand,
         imageContentBlocks,
@@ -334,13 +335,6 @@ async function queryClaudeSDK(
       _input = result.input;
       persistentWrapper = result.persistentWrapper;
       tempSessionKey = result.tempSessionKey;
-    } else {
-      // Regular non-persistent Query for non-browser MCPs
-      queryInstance = createRegularQuery({
-        finalCommand,
-        imageContentBlocks,
-        sdkOptions,
-      });
     }
 
     // Track the query instance for abort capability
@@ -356,49 +350,32 @@ async function queryClaudeSDK(
         tempDir,
         options.cwd,
         finalCommand || command,
-        options.permissionPolicy
+        options.permissionPolicy,
+        _input as Pushable<SDKUserMessage> | undefined
       );
     }
 
     // Process streaming messages
     console.log('Starting async generator loop for session:', capturedSessionId || 'NEW');
-    console.log(`📌 Is browser MCP: ${browserMCP}, Is persistent: ${!!persistentWrapper}`);
+    console.log(`📌 Is browser MCP: ${browserMCP}, persistent query: active`);
 
-    // Run the appropriate message loop
-    let loopResult: MessageLoopResult;
-    if (persistentWrapper) {
-      loopResult = await runPersistentMessageLoop({
-        queryInstance,
-        ws: ws as (WebSocket | MessageWriter) & {
-          send?: (data: unknown) => void;
-          setSessionId?: (id: string) => void;
-        },
-        options,
-        finalCommand: finalCommand || command,
-        sessionId,
-        capturedSessionId,
-        sessionCreatedSent,
-        tempImagePaths,
-        tempDir,
-        persistentWrapper,
-        tempSessionKey,
-      });
-    } else {
-      loopResult = await runRegularMessageLoop({
-        queryInstance,
-        ws: ws as (WebSocket | MessageWriter) & {
-          send?: (data: unknown) => void;
-          setSessionId?: (id: string) => void;
-        },
-        options,
-        finalCommand: finalCommand || command,
-        sessionId,
-        capturedSessionId,
-        sessionCreatedSent,
-        tempImagePaths,
-        tempDir,
-      });
-    }
+    // Run the persistent message loop (all sessions use persistent queries)
+    const loopResult: MessageLoopResult = await runPersistentMessageLoop({
+      queryInstance,
+      ws: ws as (WebSocket | MessageWriter) & {
+        send?: (data: unknown) => void;
+        setSessionId?: (id: string) => void;
+      },
+      options,
+      finalCommand: finalCommand || command,
+      sessionId,
+      capturedSessionId,
+      sessionCreatedSent,
+      tempImagePaths,
+      tempDir,
+      persistentWrapper: persistentWrapper!,
+      tempSessionKey,
+    });
 
     capturedSessionId = loopResult.capturedSessionId;
     sessionCreatedSent = loopResult.sessionCreatedSent;

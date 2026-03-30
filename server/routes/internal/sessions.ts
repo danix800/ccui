@@ -10,6 +10,9 @@ import {
   getActiveClaudeSDKSessions,
   setSessionSummary,
   getSessionPermissionPolicy,
+  isClaudeSDKSessionActive,
+  getSessionInput,
+  textToSDKUserMessage,
 } from '@server/claude-sdk';
 import { spawnCursor } from '@server/cursor-cli';
 import { sessionMetadataDb } from '@server/database/db';
@@ -646,6 +649,30 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           `[MCP Internal] Sending message (senderType=${senderType}):`,
           markedMessage.substring(0, 100) + '...'
         );
+
+        // Check if the session is currently active with a Pushable input stream.
+        // If so, inject the message via input.push() to avoid creating a second
+        // Query instance that would fork the conversation history.
+        if (isClaudeSDKSessionActive(sessionId)) {
+          const input = getSessionInput(sessionId);
+          if (input) {
+            const sdkMessage = textToSDKUserMessage(markedMessage, sessionId, [], 'next');
+            input.push(sdkMessage);
+            console.log(
+              `[MCP Internal] Pushed message to active session ${sessionId} via input.push()`
+            );
+
+            res.json({
+              success: true,
+              sessionId: rawSessionId,
+              message: 'Message pushed to active session',
+            });
+            return;
+          }
+        }
+
+        // Session is idle — resume with a new query (existing behavior)
+        console.log(`[MCP Internal] Session ${sessionId} is idle, resuming with queryClaudeSDK`);
 
         // Start the query in the background
         queryClaudeSDK(markedMessage, options, minimalWriter).catch((err) =>

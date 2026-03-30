@@ -62,6 +62,7 @@ export {
   getSession,
   setSessionSummary,
   getSessionPermissionPolicy,
+  getSessionInput,
   getAllSessions,
   isClaudeSDKSessionActive,
   getActiveClaudeSDKSessions,
