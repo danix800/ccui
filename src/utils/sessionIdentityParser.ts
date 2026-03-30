@@ -1,5 +1,5 @@
 export interface SessionIdentity {
-  type: 'parent' | 'child';
+  type: 'parent' | 'child' | 'master';
   sessionId: string;
   projectPath: string;
   rawContent: string;
@@ -12,22 +12,22 @@ export interface ParsedMessageContent {
 
 /**
  * Extract session identity blocks from message text.
- * Detects <!-- session-identity:parent-start --> ... <!-- session-identity:parent-end -->
- * and <!-- session-identity:child-start --> ... <!-- session-identity:child-end -->
+ * Detects <!-- session-identity:TYPE-start --> ... <!-- session-identity:TYPE-end -->
+ * where TYPE is parent, child, or master.
  */
 export function extractSessionIdentities(text: string): ParsedMessageContent {
   const identities: SessionIdentity[] = [];
 
   const regex =
-    /<!-- session-identity:(parent|child)-start -->([\s\S]*?)<!-- session-identity:\1-end -->/g;
+    /<!-- session-identity:(parent|child|master)-start -->([\s\S]*?)<!-- session-identity:\1-end -->/g;
 
   let match;
   while ((match = regex.exec(text)) !== null) {
-    const type = match[1] as 'parent' | 'child';
+    const type = match[1] as 'parent' | 'child' | 'master';
     const content = match[2];
 
-    const idMatch = content.match(/`(?:parent|child|app)-session-id`:\s*`([^`]+)`/);
-    const pathMatch = content.match(/`(?:parent|child)-project-path`:\s*`([^`]+)`/);
+    const idMatch = content.match(/`(?:parent|child|master|app)-session-id`:\s*`([^`]+)`/);
+    const pathMatch = content.match(/`(?:parent|child|master)-project-path`:\s*`([^`]+)`/);
 
     identities.push({
       type,
@@ -39,7 +39,7 @@ export function extractSessionIdentities(text: string): ParsedMessageContent {
 
   const cleanText = text
     .replace(
-      /<!-- session-identity:(parent|child)-start -->[\s\S]*?<!-- session-identity:\1-end -->/g,
+      /<!-- session-identity:(parent|child|master)-start -->[\s\S]*?<!-- session-identity:\1-end -->/g,
       ''
     )
     .trim();
