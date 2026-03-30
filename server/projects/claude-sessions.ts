@@ -20,6 +20,15 @@ import type {
 
 // ======================= Interfaces ========================
 
+/** Strip sender-type markers and legacy AI Master prefix from message text */
+function stripSenderMarkers(text: string): string {
+  let result = text.replace(/^<!-- sender-type:(?:user|master|session) -->/, '');
+  if (result.startsWith('[AI Master] ')) {
+    result = result.slice('[AI Master] '.length);
+  }
+  return result;
+}
+
 interface SessionMessage {
   role: 'user' | 'assistant' | 'system';
   content: string | Array<{ type: string; text?: string }>;
@@ -347,7 +356,7 @@ async function parseJsonlSessions(filePath: string): Promise<ClaudeParseJsonlSes
                   textContent === 'Continue from where you left off.'); // Filter CLI resume prompt
 
               if (typeof textContent === 'string' && textContent.length > 0 && !isSystemMessage) {
-                session.lastUserMessage = textContent;
+                session.lastUserMessage = stripSenderMarkers(textContent);
               }
             } else if (entry.message?.role === 'assistant' && entry.message?.content) {
               // Skip API error messages using the isApiErrorMessage flag

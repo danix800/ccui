@@ -55,9 +55,6 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
 
   const router = express.Router();
 
-  // Special prefix marker for AI Master messages
-  const AI_MASTER_MESSAGE_MARKER = '[AI Master] ';
-
   // Track pending session requests (requestId -> sessionId mapping)
   const pendingSessionRequests = new Map<
     string,
@@ -204,6 +201,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         provider,
         permissionPolicy,
         enablePermissionHook,
+        fromProjectPath,
       } = req.body;
 
       const resolvedProvider: string = provider || 'claude';
@@ -438,10 +436,14 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           enablePermissionHook: options.enablePermissionHook,
         });
 
-        // Add AI Master marker to the initial message
-        const markedMessage = AI_MASTER_MESSAGE_MARKER + message;
+        // Determine sender type from caller's project path
+        const senderType =
+          fromProjectPath && path.resolve(fromProjectPath) === path.resolve(AI_MASTER_WORKSPACE)
+            ? 'master'
+            : 'session';
+        const markedMessage = `<!-- sender-type:${senderType} -->` + message;
         console.log(
-          '[MCP Internal] Sending AI Master initial message:',
+          `[MCP Internal] Sending initial message (senderType=${senderType}):`,
           markedMessage.substring(0, 100) + '...'
         );
 
@@ -526,7 +528,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
     express.json(),
     async (req: Request, res: Response) => {
       const { sessionId: rawSessionId } = req.params;
-      const { projectPath, message, permissionMode, prefix } = req.body;
+      const { projectPath, message, permissionMode, fromProjectPath } = req.body;
 
       if (!projectPath || !message) {
         return res.status(400).json({ error: 'projectPath and message are required' });
@@ -588,11 +590,16 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           permissionPolicy: permissionPolicy,
         };
 
-        // Apply prefix: use caller-supplied prefix if provided (empty string = no prefix),
-        // otherwise default to the AI Master marker.
-        const resolvedPrefix = prefix !== undefined ? (prefix as string) : AI_MASTER_MESSAGE_MARKER;
-        const markedMessage = resolvedPrefix + message;
-        console.log('[MCP Internal] Sending message:', markedMessage.substring(0, 100) + '...');
+        // Determine sender type from caller's project path
+        const senderType =
+          fromProjectPath && path.resolve(fromProjectPath) === path.resolve(AI_MASTER_WORKSPACE)
+            ? 'master'
+            : 'session';
+        const markedMessage = `<!-- sender-type:${senderType} -->` + message;
+        console.log(
+          `[MCP Internal] Sending message (senderType=${senderType}):`,
+          markedMessage.substring(0, 100) + '...'
+        );
 
         // Start the query in the background
         queryClaudeSDK(markedMessage, options, minimalWriter).catch((err) =>

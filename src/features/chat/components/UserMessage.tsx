@@ -10,6 +10,7 @@ import SessionIdentityCard from '@/features/chat/components/SessionIdentityCard'
 import { useBubbleResize } from '@/hooks/useBubbleResize';
 import { extractSessionIdentities } from '@/utils/sessionIdentityParser';
 
+import type { SenderType } from '@/utils/messageConverter';
 import type { ProjectViewModel } from '@shared/models';
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { Components } from 'react-markdown';
@@ -39,7 +40,9 @@ type UserMessageType = {
   timestamp?: string;
   isSkillContent?: boolean;
   skillName?: string;
+  /** @deprecated Use senderType instead */
   isFromAIMaster?: boolean;
+  senderType?: SenderType;
   images?: ImageData[];
   imagePaths?: ImagePath[];
   base64Images?: Base64Image[];
@@ -187,7 +190,27 @@ const UserMessage: React.FC<UserMessageProps> = ({
 
   const rawContentStr = String(message.content ?? '');
   const { cleanText: contentStr, identities } = extractSessionIdentities(rawContentStr);
-  const isAIMaster = Boolean(message.isFromAIMaster);
+
+  const SENDER_STYLES: Record<
+    SenderType,
+    { bg: string; text: string; avatar: string; title: string }
+  > = {
+    user: { bg: 'bg-blue-600', text: 'text-blue-100', avatar: 'U', title: 'User message' },
+    master: {
+      bg: 'bg-purple-600',
+      text: 'text-purple-100',
+      avatar: 'M',
+      title: 'Message from AI Master',
+    },
+    session: {
+      bg: 'bg-teal-600',
+      text: 'text-teal-100',
+      avatar: 'S',
+      title: 'Message from another session',
+    },
+  };
+  const senderType: SenderType = message.senderType ?? (message.isFromAIMaster ? 'master' : 'user');
+  const style = SENDER_STYLES[senderType];
 
   return (
     <div
@@ -206,7 +229,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
       </div>
 
       <div
-        className={`${isAIMaster ? 'bg-purple-600' : 'bg-blue-600'} text-white rounded-2xl rounded-br-md px-3 sm:px-4 py-2 shadow-sm flex-1 sm:flex-initial`}
+        className={`${style.bg} text-white rounded-2xl rounded-br-md px-3 sm:px-4 py-2 shadow-sm flex-1 sm:flex-initial`}
       >
         <div className="text-sm break-words">
           <ReactMarkdown remarkPlugins={[remarkGfm]} components={bubbleMarkdownComponents}>
@@ -273,9 +296,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
           </div>
         )}
 
-        <div
-          className={`flex items-center justify-end gap-2 text-xs ${isAIMaster ? 'text-purple-100' : 'text-blue-100'} mt-1`}
-        >
+        <div className={`flex items-center justify-end gap-2 text-xs ${style.text} mt-1`}>
           <MessageMetadataTooltip message={message}>
             <span>{message.timestamp ? new Date(message.timestamp).toLocaleTimeString() : ''}</span>
           </MessageMetadataTooltip>
@@ -291,10 +312,10 @@ const UserMessage: React.FC<UserMessageProps> = ({
 
       {!isGrouped && (
         <div
-          className={`hidden sm:flex w-8 h-8 ${isAIMaster ? 'bg-purple-600' : 'bg-blue-600'} rounded-full items-center justify-center text-white text-sm flex-shrink-0`}
-          title={isAIMaster ? 'Message from AI Master' : 'User message'}
+          className={`hidden sm:flex w-8 h-8 ${style.bg} rounded-full items-center justify-center text-white text-sm flex-shrink-0`}
+          title={style.title}
         >
-          {isAIMaster ? 'M' : 'U'}
+          {style.avatar}
         </div>
       )}
     </div>

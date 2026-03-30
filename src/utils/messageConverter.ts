@@ -82,6 +82,8 @@ export interface ToolResultDisplay {
   toolUseResult?: unknown;
 }
 
+export type SenderType = 'user' | 'master' | 'session';
+
 export interface ConvertedMessage {
   type: 'user' | 'assistant';
   content: string;
@@ -100,7 +102,9 @@ export interface ConvertedMessage {
   toolResultTimestamp?: Date;
   isSkillContent?: boolean;
   skillName?: string | null;
+  /** @deprecated Use senderType instead */
   isFromAIMaster?: boolean;
+  senderType?: SenderType;
   imagePaths?: ImagePath[];
   base64Images?: Base64Image[];
   parentToolUseId?: string;
@@ -478,13 +482,23 @@ function processUserMessage(msg: RawMessage): ConvertedMessage | null {
     content = decodeHtmlEntities(String(msg.message?.content || ''));
   }
 
-  // Check if this message is from AI Master (has special marker)
-  const AI_MASTER_MARKER = '[AI Master] ';
-  const isFromAIMaster = content.startsWith(AI_MASTER_MARKER);
-  if (isFromAIMaster) {
-    // Remove the marker from content
-    content = content.slice(AI_MASTER_MARKER.length);
+  // Detect sender type from structured marker (new approach)
+  const SENDER_TYPE_REGEX = /^<!-- sender-type:(user|master|session) -->/;
+  const senderTypeMatch = content.match(SENDER_TYPE_REGEX);
+  let senderType: SenderType = 'user';
+
+  if (senderTypeMatch) {
+    senderType = senderTypeMatch[1] as SenderType;
+    content = content.slice(senderTypeMatch[0].length);
+  } else {
+    // Backward compatibility: detect AI Master from legacy prefix
+    const AI_MASTER_MARKER = '[AI Master] ';
+    if (content.startsWith(AI_MASTER_MARKER)) {
+      senderType = 'master';
+      content = content.slice(AI_MASTER_MARKER.length);
+    }
   }
+  const isFromAIMaster = senderType === 'master';
 
   // Skip command messages, system messages, and empty content
   const shouldSkip =
@@ -536,6 +550,7 @@ function processUserMessage(msg: RawMessage): ConvertedMessage | null {
     isSkillContent: isSkillContent,
     skillName: skillName,
     isFromAIMaster: isFromAIMaster,
+    senderType: senderType,
     // Include extracted image paths for lazy loading
     imagePaths: extractedImages.length > 0 ? extractedImages : undefined,
     // Include base64 images extracted from content blocks

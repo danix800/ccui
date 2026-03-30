@@ -29,6 +29,10 @@ _log(f"server.py loading (pid={os.getpid()})...")
 _log(f"  python: {_sys.executable}")
 _log(f"  cwd:    {os.getcwd()}")
 
+# Caller identity: the project path of whoever started this MCP server.
+# Used by the backend to determine sender type (master vs session) automatically.
+FROM_PROJECT_PATH = os.getcwd()
+
 # Initialize FastMCP server
 mcp = FastMCP("claude-code-ui")
 
@@ -180,9 +184,6 @@ async def create_session(
     Supports a **parent session callback** pattern: pass `parent_session_id` and
     `parent_project_path` (your own identity from `<session-context>`) so the child
     session receives instructions on how to reply back to you via `send_message`.
-    The child will use `message_prefix=""` when calling `send_message` to avoid the
-    default "[AI Master]" prefix, ensuring the parent sees the message as coming from
-    the child, not from AI Master.
 
     Args:
         project_path: The full path to the project directory
@@ -216,8 +217,8 @@ async def create_session(
             parent_session_id="app-<your-session-id>",   # from your <session-context>
             parent_project_path="/path/to/parent/project",
         )
-        # The child will call send_message(message_prefix="") to reply without
-        # the "[AI Master]" prefix, so the parent sees it as a child reply.
+        # The child will call send_message() to reply. The backend automatically
+        # determines sender type based on the caller's project path.
     """
     import asyncio
 
@@ -258,7 +259,6 @@ async def create_session(
                 "\n"
                 "- `project_path`: use `parent-project-path` above\n"
                 "- `session_id`: use `parent-session-id` above\n"
-                "- `message_prefix`: `\"\"` (empty string — do NOT use the default, it would add a misleading `[AI Master]` prefix)\n"
                 "- `message`: your result summary, followed by a `CHILD SESSION IDENTITY` block\n"
                 "   containing your own identity from `<session-context>` in your system prompt:\n"
                 "\n"
@@ -294,7 +294,8 @@ async def create_session(
                     "model": model,
                     "provider": provider,
                     "permissionPolicy": {"mode": permission_mode},
-                    "enablePermissionHook": enable_permission_hook
+                    "enablePermissionHook": enable_permission_hook,
+                    "fromProjectPath": FROM_PROJECT_PATH
                 },
                 timeout=30.0
             )
@@ -391,8 +392,7 @@ async def send_message(
     project_path: str,
     session_id: str,
     message: str,
-    permission_mode: Optional[str] = None,
-    message_prefix: Optional[str] = None
+    permission_mode: Optional[str] = None
 ) -> str:
     """
     Send a message to an existing Claude Code session.
@@ -403,22 +403,16 @@ async def send_message(
         message: The message to send
         permission_mode: Optional permission mode to use for this message (auto_safe, manual, bypass_all).
                         If not provided, uses the stored permission policy from session creation.
-        message_prefix: Optional prefix to prepend to the message. Pass an empty string ""
-                        to send without any prefix. If not provided, the backend default
-                        "[AI Master] " prefix is used. Child sessions replying to a parent
-                        should pass their own identity prefix or "" to avoid misleading the
-                        parent into thinking the message came from AI Master.
     """
     try:
         async with httpx.AsyncClient() as client:
             payload = {
                 "projectPath": project_path,
-                "message": message
+                "message": message,
+                "fromProjectPath": FROM_PROJECT_PATH
             }
             if permission_mode:
                 payload["permissionMode"] = permission_mode
-            if message_prefix is not None:
-                payload["prefix"] = message_prefix
 
             response = await client.post(
                 f"{CLAUDE_CODE_UI_URL}/api/internal/sessions/{session_id}/message",
