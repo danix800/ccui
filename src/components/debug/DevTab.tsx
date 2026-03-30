@@ -1,8 +1,9 @@
-import { ExternalLink, FileText, Loader2, Play, RefreshCw, Square } from 'lucide-react';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ExternalLink, FileText, Loader2, Play, RefreshCw, Square, Star } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/contexts/useTheme';
+import { useStarredProjects } from '@/hooks/useProjects';
 
 interface WorktreeServer {
   running: boolean;
@@ -43,6 +44,32 @@ const DevTab: React.FC = () => {
   const [logLoading, setLogLoading] = useState(false);
   const [hoveredRow, setHoveredRow] = useState<string | null>(null);
   const logRef = useRef<HTMLPreElement>(null);
+  const { starredProjects } = useStarredProjects();
+
+  const isWorktreeStarred = useCallback(
+    (wt: WorktreeInfo) => {
+      // Claude CLI encodes project paths by replacing / and . with -
+      const projectName = wt.path.replace(/[/.]/g, '-');
+      return starredProjects.has(projectName);
+    },
+    [starredProjects]
+  );
+
+  // Sort: main first, then starred (alpha), then non-starred (alpha)
+  const sortedWorktrees = useMemo(() => {
+    const main: WorktreeInfo[] = [];
+    const starred: WorktreeInfo[] = [];
+    const rest: WorktreeInfo[] = [];
+    for (const wt of worktrees) {
+      if (wt.isMain) main.push(wt);
+      else if (isWorktreeStarred(wt)) starred.push(wt);
+      else rest.push(wt);
+    }
+    const byName = (a: WorktreeInfo, b: WorktreeInfo) => a.name.localeCompare(b.name);
+    starred.sort(byName);
+    rest.sort(byName);
+    return { main, starred, rest };
+  }, [worktrees, isWorktreeStarred]);
 
   const fetchLog = useCallback(async (name: string) => {
     try {
@@ -202,6 +229,230 @@ const DevTab: React.FC = () => {
 
   const colCount = 6;
 
+  const renderWorktreeRow = (wt: WorktreeInfo, showStar: boolean) => {
+    const isRunning = wt.server?.running ?? false;
+    const isLoading = actionLoading === wt.name;
+    const isCurrent = wt.path === currentPath;
+    const displayPort = wt.server?.clientPort ?? wt.server?.port;
+    const displayName = wt.isMain ? `${wt.name} (main)` : wt.name;
+    const isLogExpanded = expandedLog === wt.name;
+    const isHovered = hoveredRow === wt.name;
+    const starred = !wt.isMain && showStar && isWorktreeStarred(wt);
+
+    return (
+      <React.Fragment key={wt.name}>
+        <tr
+          style={{
+            borderBottom: `1px solid ${colors.rowBorder}`,
+            background: isHovered ? hoverBg : 'transparent',
+            transition: 'background 0.15s ease',
+          }}
+          onMouseEnter={() => setHoveredRow(wt.name)}
+          onMouseLeave={() => setHoveredRow(null)}
+        >
+          <td style={{ padding: '6px 8px' }}>
+            <div
+              style={{
+                color: isCurrent ? '#22c55e' : colors.text,
+                fontWeight: isCurrent ? 600 : 500,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+              }}
+            >
+              {isCurrent ? '* ' : ''}
+              {displayName}
+              {starred && (
+                <Star size={10} style={{ color: '#eab308', fill: '#eab308', flexShrink: 0 }} />
+              )}
+            </div>
+            <div
+              style={{
+                color: isCurrent ? '#4ade80' : colors.textSecondary,
+                fontSize: 10,
+              }}
+            >
+              {wt.branch}
+            </div>
+          </td>
+          <td style={{ padding: '6px 8px', textAlign: 'center' }}>
+            {(() => {
+              if (!isRunning || !wt.git) {
+                return <span style={{ color: colors.textSecondary }}>—</span>;
+              }
+              const { headCommit, dirty, startedCommit, drifted } = wt.git;
+              const dirtySuffix = dirty ? '*' : '';
+              if (drifted && startedCommit) {
+                return (
+                  <span
+                    style={{
+                      fontFamily: 'ui-monospace, monospace',
+                      fontSize: 10,
+                      color: '#ef4444',
+                    }}
+                    title={`Started: ${startedCommit}, Current: ${headCommit}${dirty ? ' (dirty)' : ''}`}
+                  >
+                    {startedCommit}:{headCommit}
+                    {dirtySuffix}
+                  </span>
+                );
+              }
+              if (dirty) {
+                return (
+                  <span
+                    style={{
+                      fontFamily: 'ui-monospace, monospace',
+                      fontSize: 10,
+                      color: '#ef4444',
+                    }}
+                    title={`${headCommit} (dirty)`}
+                  >
+                    {headCommit}
+                    {dirtySuffix}
+                  </span>
+                );
+              }
+              return (
+                <span
+                  style={{
+                    fontFamily: 'ui-monospace, monospace',
+                    fontSize: 10,
+                    color: '#22c55e',
+                  }}
+                  title={headCommit}
+                >
+                  {headCommit}
+                </span>
+              );
+            })()}
+          </td>
+          <td style={{ padding: '6px 8px', textAlign: 'center' }}>
+            <span
+              style={{
+                display: 'inline-block',
+                padding: '2px 8px',
+                borderRadius: 9999,
+                fontSize: 10,
+                fontWeight: 600,
+                background: isRunning ? colors.runningBg : colors.stoppedBg,
+                color: isRunning ? colors.runningText : colors.stoppedText,
+              }}
+            >
+              {isRunning ? t('debug.dev.running') : t('debug.dev.stopped')}
+            </span>
+          </td>
+          <td style={{ padding: '6px 8px', textAlign: 'center' }}>
+            {isRunning && displayPort ? (
+              <a
+                href={`http://localhost:${displayPort}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  color: '#3b82f6',
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+                title={t('debug.dev.openInBrowser')}
+              >
+                {displayPort}
+                <ExternalLink size={10} />
+              </a>
+            ) : (
+              <span style={{ color: colors.textSecondary }}>—</span>
+            )}
+          </td>
+          <td style={{ padding: '6px 8px', textAlign: 'center' }}>
+            {wt.hasLog ? (
+              <button
+                onClick={() => void toggleLog(wt.name)}
+                style={{
+                  ...btnBase,
+                  minWidth: 'auto',
+                  padding: '3px 6px',
+                  background: isLogExpanded ? '#1d4ed8' : colors.buttonBg,
+                  color: isLogExpanded ? '#fff' : colors.textSecondary,
+                }}
+                title="server.log"
+              >
+                <FileText size={11} />
+              </button>
+            ) : (
+              <span style={{ color: colors.textSecondary }}>—</span>
+            )}
+          </td>
+          <td style={{ padding: '6px 8px', textAlign: 'right' }}>
+            {isCurrent ? (
+              <span style={{ fontSize: 10, color: colors.textSecondary }}>—</span>
+            ) : isLoading ? (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  fontSize: 11,
+                  color: colors.textSecondary,
+                }}
+              >
+                <Loader2 size={12} className="animate-spin" />
+                {isRunning ? t('debug.dev.stopping') : t('debug.dev.starting')}
+              </span>
+            ) : isRunning ? (
+              <button
+                onClick={() => void handleStop(wt.name)}
+                style={{ ...btnBase, background: '#991b1b', color: '#fecaca' }}
+                disabled={actionLoading !== null}
+              >
+                <Square size={10} />
+                {t('debug.dev.stop')}
+              </button>
+            ) : (
+              <button
+                onClick={() => void handleStart(wt.name)}
+                style={{ ...btnBase, background: '#065f46', color: '#a7f3d0' }}
+                disabled={actionLoading !== null}
+              >
+                <Play size={10} />
+                {t('debug.dev.start')}
+              </button>
+            )}
+          </td>
+        </tr>
+        {isLogExpanded && (
+          <tr>
+            <td colSpan={colCount} style={{ padding: 0 }}>
+              <pre
+                ref={logRef}
+                style={{
+                  margin: 0,
+                  padding: 8,
+                  fontSize: 10,
+                  lineHeight: 1.4,
+                  fontFamily: 'ui-monospace, monospace',
+                  background: colors.logBg,
+                  border: `1px solid ${colors.logBorder}`,
+                  borderRadius: 2,
+                  maxHeight: 200,
+                  overflow: 'auto',
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-all',
+                  color: colors.text,
+                }}
+              >
+                {logLoading ? (
+                  <span style={{ color: colors.textSecondary }}>Loading...</span>
+                ) : (
+                  logContent || '(empty)'
+                )}
+              </pre>
+            </td>
+          </tr>
+        )}
+      </React.Fragment>
+    );
+  };
+
   return (
     <div
       style={{
@@ -266,222 +517,22 @@ const DevTab: React.FC = () => {
             </tr>
           </thead>
           <tbody>
-            {worktrees.map((wt) => {
-              const isRunning = wt.server?.running ?? false;
-              const isLoading = actionLoading === wt.name;
-              const isCurrent = wt.path === currentPath;
-              const displayPort = wt.server?.clientPort ?? wt.server?.port;
-              const displayName = wt.isMain ? `${wt.name} (main)` : wt.name;
-              const isLogExpanded = expandedLog === wt.name;
-              const isHovered = hoveredRow === wt.name;
-
-              return (
-                <React.Fragment key={wt.name}>
-                  <tr
-                    style={{
-                      borderBottom: `1px solid ${colors.rowBorder}`,
-                      background: isHovered ? hoverBg : 'transparent',
-                      transition: 'background 0.15s ease',
-                    }}
-                    onMouseEnter={() => setHoveredRow(wt.name)}
-                    onMouseLeave={() => setHoveredRow(null)}
-                  >
-                    <td style={{ padding: '6px 8px' }}>
-                      <div
-                        style={{
-                          color: isCurrent ? '#22c55e' : colors.text,
-                          fontWeight: isCurrent ? 600 : 500,
-                        }}
-                      >
-                        {isCurrent ? '* ' : ''}
-                        {displayName}
-                      </div>
-                      <div
-                        style={{
-                          color: isCurrent ? '#4ade80' : colors.textSecondary,
-                          fontSize: 10,
-                        }}
-                      >
-                        {wt.branch}
-                      </div>
-                    </td>
-                    <td style={{ padding: '6px 8px', textAlign: 'center' }}>
-                      {(() => {
-                        if (!isRunning || !wt.git) {
-                          return <span style={{ color: colors.textSecondary }}>—</span>;
-                        }
-                        const { headCommit, dirty, startedCommit, drifted } = wt.git;
-                        const dirtySuffix = dirty ? '*' : '';
-                        if (drifted && startedCommit) {
-                          return (
-                            <span
-                              style={{
-                                fontFamily: 'ui-monospace, monospace',
-                                fontSize: 10,
-                                color: '#ef4444',
-                              }}
-                              title={`Started: ${startedCommit}, Current: ${headCommit}${dirty ? ' (dirty)' : ''}`}
-                            >
-                              {startedCommit}:{headCommit}
-                              {dirtySuffix}
-                            </span>
-                          );
-                        }
-                        if (dirty) {
-                          return (
-                            <span
-                              style={{
-                                fontFamily: 'ui-monospace, monospace',
-                                fontSize: 10,
-                                color: '#ef4444',
-                              }}
-                              title={`${headCommit} (dirty)`}
-                            >
-                              {headCommit}
-                              {dirtySuffix}
-                            </span>
-                          );
-                        }
-                        return (
-                          <span
-                            style={{
-                              fontFamily: 'ui-monospace, monospace',
-                              fontSize: 10,
-                              color: '#22c55e',
-                            }}
-                            title={headCommit}
-                          >
-                            {headCommit}
-                          </span>
-                        );
-                      })()}
-                    </td>
-                    <td style={{ padding: '6px 8px', textAlign: 'center' }}>
-                      <span
-                        style={{
-                          display: 'inline-block',
-                          padding: '2px 8px',
-                          borderRadius: 9999,
-                          fontSize: 10,
-                          fontWeight: 600,
-                          background: isRunning ? colors.runningBg : colors.stoppedBg,
-                          color: isRunning ? colors.runningText : colors.stoppedText,
-                        }}
-                      >
-                        {isRunning ? t('debug.dev.running') : t('debug.dev.stopped')}
-                      </span>
-                    </td>
-                    <td style={{ padding: '6px 8px', textAlign: 'center' }}>
-                      {isRunning && displayPort ? (
-                        <a
-                          href={`http://localhost:${displayPort}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          style={{
-                            color: '#3b82f6',
-                            textDecoration: 'none',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 4,
-                          }}
-                          title={t('debug.dev.openInBrowser')}
-                        >
-                          {displayPort}
-                          <ExternalLink size={10} />
-                        </a>
-                      ) : (
-                        <span style={{ color: colors.textSecondary }}>—</span>
-                      )}
-                    </td>
-                    <td style={{ padding: '6px 8px', textAlign: 'center' }}>
-                      {wt.hasLog ? (
-                        <button
-                          onClick={() => void toggleLog(wt.name)}
-                          style={{
-                            ...btnBase,
-                            minWidth: 'auto',
-                            padding: '3px 6px',
-                            background: isLogExpanded ? '#1d4ed8' : colors.buttonBg,
-                            color: isLogExpanded ? '#fff' : colors.textSecondary,
-                          }}
-                          title="server.log"
-                        >
-                          <FileText size={11} />
-                        </button>
-                      ) : (
-                        <span style={{ color: colors.textSecondary }}>—</span>
-                      )}
-                    </td>
-                    <td style={{ padding: '6px 8px', textAlign: 'right' }}>
-                      {isCurrent ? (
-                        <span style={{ fontSize: 10, color: colors.textSecondary }}>—</span>
-                      ) : isLoading ? (
-                        <span
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 4,
-                            fontSize: 11,
-                            color: colors.textSecondary,
-                          }}
-                        >
-                          <Loader2 size={12} className="animate-spin" />
-                          {isRunning ? t('debug.dev.stopping') : t('debug.dev.starting')}
-                        </span>
-                      ) : isRunning ? (
-                        <button
-                          onClick={() => void handleStop(wt.name)}
-                          style={{ ...btnBase, background: '#991b1b', color: '#fecaca' }}
-                          disabled={actionLoading !== null}
-                        >
-                          <Square size={10} />
-                          {t('debug.dev.stop')}
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => void handleStart(wt.name)}
-                          style={{ ...btnBase, background: '#065f46', color: '#a7f3d0' }}
-                          disabled={actionLoading !== null}
-                        >
-                          <Play size={10} />
-                          {t('debug.dev.start')}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                  {isLogExpanded && (
-                    <tr>
-                      <td colSpan={colCount} style={{ padding: 0 }}>
-                        <pre
-                          ref={logRef}
-                          style={{
-                            margin: 0,
-                            padding: 8,
-                            fontSize: 10,
-                            lineHeight: 1.4,
-                            fontFamily: 'ui-monospace, monospace',
-                            background: colors.logBg,
-                            border: `1px solid ${colors.logBorder}`,
-                            borderRadius: 2,
-                            maxHeight: 200,
-                            overflow: 'auto',
-                            whiteSpace: 'pre-wrap',
-                            wordBreak: 'break-all',
-                            color: colors.text,
-                          }}
-                        >
-                          {logLoading ? (
-                            <span style={{ color: colors.textSecondary }}>Loading...</span>
-                          ) : (
-                            logContent || '(empty)'
-                          )}
-                        </pre>
-                      </td>
-                    </tr>
-                  )}
-                </React.Fragment>
-              );
-            })}
+            {[...sortedWorktrees.main, ...sortedWorktrees.starred].map((wt) =>
+              renderWorktreeRow(wt, true)
+            )}
+            {sortedWorktrees.starred.length > 0 && sortedWorktrees.rest.length > 0 && (
+              <tr>
+                <td
+                  colSpan={colCount}
+                  style={{
+                    padding: 0,
+                    height: 1,
+                    background: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)',
+                  }}
+                />
+              </tr>
+            )}
+            {sortedWorktrees.rest.map((wt) => renderWorktreeRow(wt, false))}
           </tbody>
         </table>
       )}
