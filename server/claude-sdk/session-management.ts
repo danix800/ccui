@@ -212,9 +212,10 @@ function markSessionAborted(sessionId: string): void {
  */
 function isClaudeSDKSessionActive(sessionId: string): boolean {
   const session = getSession(sessionId);
-  // Check for 'running' status (session is actively processing)
-  // Also check 'waiting_input' for sessions waiting for permission approval
-  return session ? session.status === 'running' || session.status === 'waiting_input' : false;
+  // Only 'running' means the session is actively processing a turn.
+  // 'waiting_input' means the persistent loop is idle between turns
+  // (waiting for send_message) — not actively processing.
+  return session ? session.status === 'running' : false;
 }
 
 /**

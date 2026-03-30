@@ -406,10 +406,18 @@ function processMessage({
       // Do NOT break — keep the loop alive so that messages pushed via
       // input.push() (e.g. from send_message) are consumed by the same
       // iterator without needing a second queryClaudeSDK call.
-      // Mark session as waiting_input so the UI knows the turn is done.
       if (currentSessionId) {
         updateSessionStatus(currentSessionId, 'waiting_input');
       }
+      // Send claude-complete so the frontend receives session.status
+      // { isProcessing: false } and stops showing "Thinking...".
+      const maybeSender = ws as { send?: (data: unknown) => void };
+      maybeSender.send?.({
+        type: 'claude-complete',
+        sessionId: currentSessionId,
+        exitCode: 0,
+        isNewSession: false,
+      });
     }
   }
 
