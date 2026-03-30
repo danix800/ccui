@@ -23,7 +23,7 @@ interface MemoryDebugWindowProps {
   onClose: () => void;
 }
 
-const TAB_IDS: TabId[] = ['memory', 'gc', 'listeners', 'stress', 'dev', 'costs'];
+const TAB_IDS: TabId[] = ['dev', 'memory', 'gc', 'listeners', 'stress', 'costs'];
 
 const STORAGE_KEY = 'memory-debug-window-state';
 const MIN_W = 400;
@@ -69,7 +69,7 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
     dev: t('debug.tabs.dev'),
     costs: t('debug.tabs.costs'),
   };
-  const [tab, setTab] = useState<TabId>('memory');
+  const [tab, setTab] = useState<TabId>('dev');
   const [minimized, setMinimized] = useState(false);
   const [maximized, setMaximized] = useState(false);
   const [beforeMaximize, setBeforeMaximize] = useState<WindowState | null>(null);
