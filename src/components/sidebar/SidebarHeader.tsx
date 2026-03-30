@@ -37,7 +37,7 @@ const SidebarHeader: React.FC<SidebarHeaderProps> = ({
     const { branch, startedCommit, headCommit, dirty, drifted } = versionInfo;
     const dirtySuffix = dirty ? '*' : '';
     if (drifted) {
-      versionText = `${branch}:${startedCommit}→${headCommit}${dirtySuffix}`;
+      versionText = `${branch}:${startedCommit}:${headCommit}${dirtySuffix}`;
       versionColor = 'text-red-500';
     } else if (dirty) {
       versionText = `${branch}:${headCommit}${dirtySuffix}`;

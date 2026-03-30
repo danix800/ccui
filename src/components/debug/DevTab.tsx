@@ -322,7 +322,7 @@ const DevTab: React.FC = () => {
                               }}
                               title={`Started: ${startedCommit}, Current: ${headCommit}${dirty ? ' (dirty)' : ''}`}
                             >
-                              {startedCommit}→{headCommit}
+                              {startedCommit}:{headCommit}
                               {dirtySuffix}
                             </span>
                           );
