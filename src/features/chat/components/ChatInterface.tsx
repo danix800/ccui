@@ -1314,7 +1314,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       <div ref={outlineContainerRef} className="h-full flex flex-row relative">
         {/* Left column: messages + input */}
         <div
-          className={`flex-1 flex flex-col min-w-0 relative${isEditorMaximized ? ' hidden' : ''}`}
+          className={`flex-1 flex flex-col min-w-0 relative${isEditorMaximized && showEditor ? ' hidden' : ''}`}
         >
           {/* Messages Area - Scrollable */}
           <div className="flex-1 flex flex-col min-h-0 relative border-b border-gray-200 dark:border-gray-700">
@@ -1875,7 +1875,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         </div>
 
         {/* Outline resize handle */}
-        {showOutline && !isEditorMaximized && (
+        {showOutline && !(isEditorMaximized && showEditor) && (
           <div
             className={`h-full w-1 cursor-col-resize flex-shrink-0 group ${
               isResizingOutline ? 'bg-primary' : 'hover:bg-primary/50'
@@ -1892,7 +1892,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
         {/* Outline Panel - right side, full height */}
         <SessionOutlinePanel
-          visible={showOutline && !isEditorMaximized}
+          visible={showOutline && !(isEditorMaximized && showEditor)}
           entries={outlineEntries}
           detail={outlineDetail}
           onDetailChange={setOutlineDetail}
