@@ -659,25 +659,11 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           const sdkMessage = textToSDKUserMessage(markedMessage, sessionId, [], 'next');
           pushableInput.push(sdkMessage);
 
-          // Broadcast the injected user message to WebSocket clients so it appears in the UI.
-          // The SDK processes input.push() internally but doesn't write a user message to the
-          // JSONL or emit it over WebSocket, so the frontend wouldn't display it otherwise.
-          const wsServer = req.app.locals.wss as WebSocketServer | undefined;
-          if (wsServer) {
-            const userEvent = JSON.stringify({
-              type: 'chat.message',
-              role: 'user',
-              content: markedMessage,
-              sessionId: rawSessionId,
-              timestamp: Date.now(),
-              _contract: true,
-            });
-            for (const client of wsServer.clients) {
-              if (client.readyState === WebSocket.OPEN) {
-                client.send(userEvent);
-              }
-            }
-          }
+          // Note: The SDK does NOT write pushed user messages to JSONL or emit
+          // them over WebSocket. The message enters Claude's API context (the
+          // assistant sees and responds to it) but is not persisted. We
+          // intentionally do NOT broadcast here — showing a message that
+          // disappears on refresh is worse than not showing it at all.
 
           res.json({
             success: true,
