@@ -26,6 +26,7 @@ interface MemoryDebugWindowProps {
 const TAB_IDS: TabId[] = ['dev', 'memory', 'gc', 'listeners', 'stress', 'costs'];
 
 const STORAGE_KEY = 'memory-debug-window-state';
+const TAB_STORAGE_KEY = 'memory-debug-window-tab';
 const MIN_W = 400;
 const MIN_H = 300;
 
@@ -34,6 +35,8 @@ interface WindowState {
   y: number;
   w: number;
   h: number;
+  minimized?: boolean;
+  maximized?: boolean;
 }
 
 function loadState(): WindowState {
@@ -69,11 +72,28 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
     dev: t('debug.tabs.dev'),
     costs: t('debug.tabs.costs'),
   };
-  const [tab, setTab] = useState<TabId>('dev');
-  const [minimized, setMinimized] = useState(false);
-  const [maximized, setMaximized] = useState(false);
+  const [tab, setTabRaw] = useState<TabId>(() => {
+    try {
+      const saved = localStorage.getItem(TAB_STORAGE_KEY) as TabId | null;
+      if (saved && TAB_IDS.includes(saved)) return saved;
+    } catch {
+      // ignore
+    }
+    return 'dev';
+  });
+  const setTab = useCallback((id: TabId) => {
+    setTabRaw(id);
+    try {
+      localStorage.setItem(TAB_STORAGE_KEY, id);
+    } catch {
+      // ignore
+    }
+  }, []);
+  const [initialState] = useState(loadState);
+  const [minimized, setMinimized] = useState(() => !!initialState.minimized);
+  const [maximized, setMaximized] = useState(() => !!initialState.maximized);
   const [beforeMaximize, setBeforeMaximize] = useState<WindowState | null>(null);
-  const [pos, setPos] = useState<WindowState>(loadState);
+  const [pos, setPos] = useState<WindowState>(initialState);
   const [zIndex, setZIndex] = useState(() => bringToFront());
 
   const handleFocus = useCallback(() => {
@@ -103,10 +123,10 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
   const listeners = useEventListeners();
   const stress = useStressTest();
 
-  // Save position/size to localStorage on change
+  // Save position/size/view state to localStorage on change
   useEffect(() => {
-    saveState(pos);
-  }, [pos]);
+    saveState({ ...pos, minimized, maximized });
+  }, [pos, minimized, maximized]);
 
   // ── Drag logic ───────────────────────────────────────────────────────────
   const dragRef = useRef<{
