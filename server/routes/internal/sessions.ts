@@ -649,28 +649,35 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           markedMessage.substring(0, 100) + '...'
         );
 
-        // === DIAGNOSTIC: send_message push-vs-resume decision ===
-        console.log(
-          `[send_message:diag] rawSessionId=${rawSessionId}, resolvedSessionId=${sessionId}`
-        );
+        // Check if the target session has an active Pushable input stream.
+        // If so, inject the message directly instead of creating a new query (which would fork).
         const sessionByApp = getSession(rawSessionId);
         const sessionByProvider = rawSessionId !== sessionId ? getSession(sessionId) : null;
-        console.log(
-          `[send_message:diag] sessionByApp=${sessionByApp ? `found(status=${sessionByApp.status}, hasInput=${!!sessionByApp.input})` : 'null'}`
-        );
-        console.log(
-          `[send_message:diag] sessionByProvider=${sessionByProvider ? `found(status=${sessionByProvider.status}, hasInput=${!!sessionByProvider.input})` : 'null'}`
-        );
         const pushableInput = sessionByApp?.input || sessionByProvider?.input || null;
-        console.log(`[send_message:diag] pushableInput=${pushableInput ? 'found' : 'null'}`);
 
         if (pushableInput) {
-          const activeKey = sessionByApp?.input ? rawSessionId : sessionId;
           const sdkMessage = textToSDKUserMessage(markedMessage, sessionId, [], 'next');
           pushableInput.push(sdkMessage);
-          console.log(
-            `[send_message:diag] ✅ PUSHED message to session ${activeKey} via input.push()`
-          );
+
+          // Broadcast the injected user message to WebSocket clients so it appears in the UI.
+          // The SDK processes input.push() internally but doesn't write a user message to the
+          // JSONL or emit it over WebSocket, so the frontend wouldn't display it otherwise.
+          const wsServer = req.app.locals.wss as WebSocketServer | undefined;
+          if (wsServer) {
+            const userEvent = JSON.stringify({
+              type: 'chat.message',
+              role: 'user',
+              content: markedMessage,
+              sessionId: rawSessionId,
+              timestamp: Date.now(),
+              _contract: true,
+            });
+            for (const client of wsServer.clients) {
+              if (client.readyState === WebSocket.OPEN) {
+                client.send(userEvent);
+              }
+            }
+          }
 
           res.json({
             success: true,
@@ -681,9 +688,6 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         }
 
         // Session has no pushable input — resume with a new query (existing behavior)
-        console.log(
-          `[send_message:diag] ❌ NO pushable input found, falling through to queryClaudeSDK`
-        );
 
         // Start the query in the background
         queryClaudeSDK(markedMessage, options, minimalWriter).catch((err) =>

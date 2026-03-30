@@ -59,10 +59,6 @@ function addSession(
   permissionPolicy: PermissionPolicy | null = null,
   input?: Pushable<SDKUserMessage>
 ): void {
-  console.log(
-    `[addSession:diag] key=${sessionId}, hasInput=${!!input}, permissionPolicy:`,
-    JSON.stringify(permissionPolicy)
-  );
   activeSessions.set(sessionId, {
     instance: queryInstance,
     startTime: Date.now(),

@@ -406,7 +406,7 @@ function processMessage({
       // Do NOT break — keep the loop alive so that messages pushed via
       // input.push() (e.g. from send_message) are consumed by the same
       // iterator without needing a second queryClaudeSDK call.
-      console.log('📍 Result received - turn complete, keeping Query alive');
+      // Result = turn complete; loop stays alive for future input.push() calls
     }
   }
 
@@ -447,14 +447,8 @@ export async function runPersistentMessageLoop({
     const { value: message, done } = await iterator.next();
 
     if (done || !message) {
-      console.log('[msgloop:diag] iterator returned done=true or no message — loop exiting');
       loopCompleted = true;
       break;
-    }
-
-    const msg = message as { type?: string; session_id?: string };
-    if (msg.type === 'result') {
-      console.log('[msgloop:diag] received result message — turn complete, loop continues');
     }
 
     const result = processMessage({
