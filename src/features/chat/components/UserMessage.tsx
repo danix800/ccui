@@ -7,6 +7,7 @@ import LazyImage from '@/components/shared/LazyImage';
 import CodeBlock from '@/features/chat/components/CodeBlock';
 import MessageMetadataTooltip from '@/features/chat/components/MessageMetadataTooltip';
 import SessionIdentityCard from '@/features/chat/components/SessionIdentityCard';
+import { useBubbleResize } from '@/hooks/useBubbleResize';
 import { extractSessionIdentities } from '@/utils/sessionIdentityParser';
 
 import type { ProjectViewModel } from '@shared/models';
@@ -141,6 +142,8 @@ const UserMessage: React.FC<UserMessageProps> = ({
   selectedProject,
   onPreviewImage,
 }: UserMessageProps) => {
+  const { customWidth, isResizing, handleMouseDown, resetWidth } = useBubbleResize();
+
   if (!message) {
     return null;
   }
@@ -187,7 +190,21 @@ const UserMessage: React.FC<UserMessageProps> = ({
   const isAIMaster = Boolean(message.isFromAIMaster);
 
   return (
-    <div className="flex items-end space-x-0 sm:space-x-3 w-full sm:w-auto sm:max-w-[85%] md:max-w-md lg:max-w-lg xl:max-w-xl group">
+    <div
+      className="flex items-end space-x-0 sm:space-x-3 w-full sm:w-auto sm:max-w-[85%] md:max-w-md lg:max-w-lg xl:max-w-xl group"
+      data-bubble-resizable
+      style={customWidth ? { maxWidth: `${customWidth}px` } : undefined}
+    >
+      {/* Drag handle on the left edge */}
+      <div
+        className={`hidden sm:flex items-center self-stretch cursor-col-resize select-none opacity-0 group-hover:opacity-100 transition-opacity ${isResizing ? '!opacity-100' : ''}`}
+        onMouseDown={handleMouseDown}
+        onDoubleClick={resetWidth}
+        title="Drag to resize / Double-click to reset"
+      >
+        <div className="w-1 h-8 rounded-full bg-gray-400 dark:bg-gray-500 hover:bg-blue-400 dark:hover:bg-blue-400 transition-colors" />
+      </div>
+
       <div
         className={`${isAIMaster ? 'bg-purple-600' : 'bg-blue-600'} text-white rounded-2xl rounded-br-md px-3 sm:px-4 py-2 shadow-sm flex-1 sm:flex-initial`}
       >
