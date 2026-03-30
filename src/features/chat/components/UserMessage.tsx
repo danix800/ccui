@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
@@ -6,11 +6,11 @@ import CopyButton from '@/components/shared/CopyButton';
 import LazyImage from '@/components/shared/LazyImage';
 import CodeBlock from '@/features/chat/components/CodeBlock';
 import MessageMetadataTooltip from '@/features/chat/components/MessageMetadataTooltip';
-import SessionIdentityCard from '@/features/chat/components/SessionIdentityCard';
 import { useBubbleResize } from '@/hooks/useBubbleResize';
 import { extractSessionIdentities } from '@/utils/sessionIdentityParser';
 
 import type { SenderType } from '@/utils/messageConverter';
+import type { SessionIdentity } from '@/utils/sessionIdentityParser';
 import type { ProjectViewModel } from '@shared/models';
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { Components } from 'react-markdown';
@@ -135,6 +135,83 @@ const bubbleMarkdownComponents: Components = {
   td: ({ children }) => <td className="px-2 py-1 border border-white/20">{children}</td>,
 };
 
+/** Extract project name from a project path */
+function projectNameFromPath(projectPath: string): string {
+  const parts = projectPath.replace(/\/+$/, '').split('/');
+  return parts[parts.length - 1] || 'unknown';
+}
+
+/** Truncate a session ID for display */
+function truncateSessionId(id: string): string {
+  if (id.length <= 16) return id;
+  return `${id.slice(0, 8)}...${id.slice(-4)}`;
+}
+
+/** Link icon SVG */
+const LinkIcon: React.FC<{ className?: string }> = ({ className }) => (
+  <svg className={className} viewBox="0 0 16 16" fill="currentColor" width="14" height="14">
+    <path d="M6.354 5.5H4a3 3 0 0 0 0 6h3a3 3 0 0 0 2.83-4H9.874a2 2 0 0 1-1.874 2H5a2 2 0 1 1 0-4h1.354a4 4 0 0 1 0-1v1zM9.646 10.5H12a3 3 0 0 0 0-6H9a3 3 0 0 0-2.83 4h.957A2 2 0 0 1 9 6.5h3a2 2 0 1 1 0 4h-1.354a4 4 0 0 1 0 1v-1z" />
+  </svg>
+);
+
+/** Identity popover shown on hover of the link icon */
+const IdentityPopover: React.FC<{
+  identities: SessionIdentity[];
+  visible: boolean;
+  anchorRef: React.RefObject<HTMLButtonElement | null>;
+}> = ({ identities, visible, anchorRef }) => {
+  const [position, setPosition] = useState<{ bottom: number; right: number } | null>(null);
+
+  useEffect(() => {
+    if (visible && anchorRef.current) {
+      const rect = anchorRef.current.getBoundingClientRect();
+      setPosition({
+        bottom: window.innerHeight - rect.top + 4,
+        right: window.innerWidth - rect.right,
+      });
+    }
+  }, [visible, anchorRef]);
+
+  if (!visible || !position) return null;
+
+  return (
+    <div
+      className="fixed z-50 min-w-[240px] max-w-[360px] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg p-3 text-xs"
+      style={{ bottom: position.bottom, right: position.right }}
+    >
+      {identities.map((identity, idx) => {
+        const projName = projectNameFromPath(identity.projectPath);
+        const labelMap = { parent: 'Parent Session', child: 'Child Session', master: 'AI Master' };
+        const colorMap = {
+          parent: 'text-blue-600 dark:text-blue-400',
+          child: 'text-emerald-600 dark:text-emerald-400',
+          master: 'text-purple-600 dark:text-purple-400',
+        };
+        return (
+          <div
+            key={idx}
+            className={idx > 0 ? 'mt-2 pt-2 border-t border-gray-200 dark:border-gray-700' : ''}
+          >
+            <div className={`font-semibold mb-1 ${colorMap[identity.type]}`}>
+              {labelMap[identity.type]}
+            </div>
+            <div className="flex flex-col gap-0.5 text-gray-600 dark:text-gray-400">
+              <div>
+                <span className="text-gray-400 dark:text-gray-500">Project: </span>
+                <span className="font-mono">{projName}</span>
+              </div>
+              <div>
+                <span className="text-gray-400 dark:text-gray-500">Session: </span>
+                <span className="font-mono">{truncateSessionId(identity.sessionId)}</span>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
 /**
  * UserMessage component - Displays user messages with images
  * @component
@@ -146,6 +223,9 @@ const UserMessage: React.FC<UserMessageProps> = ({
   onPreviewImage,
 }: UserMessageProps) => {
   const { customWidth, isResizing, handleMouseDown, resetWidth } = useBubbleResize();
+  // Hooks must be called unconditionally, before any early returns
+  const [showIdentityPopover, setShowIdentityPopover] = useState(false);
+  const linkIconRef = useRef<HTMLButtonElement>(null);
 
   if (!message) {
     return null;
@@ -191,6 +271,12 @@ const UserMessage: React.FC<UserMessageProps> = ({
   const rawContentStr = String(message.content ?? '');
   const { cleanText: contentStr, identities } = extractSessionIdentities(rawContentStr);
 
+  const senderType: SenderType = message.senderType ?? (message.isFromAIMaster ? 'master' : 'user');
+
+  // For session type, derive avatar letter and tooltip from identity info
+  const senderIdentity = identities.find((id) => id.type === 'child' || id.type === 'master');
+  const senderProjectName = senderIdentity ? projectNameFromPath(senderIdentity.projectPath) : null;
+
   const SENDER_STYLES: Record<
     SenderType,
     { bg: string; text: string; avatar: string; title: string }
@@ -205,11 +291,12 @@ const UserMessage: React.FC<UserMessageProps> = ({
     session: {
       bg: 'bg-teal-600',
       text: 'text-teal-100',
-      avatar: 'S',
-      title: 'Message from another session',
+      avatar: senderProjectName ? senderProjectName[0].toUpperCase() : 'S',
+      title: senderIdentity
+        ? `Message from ${senderProjectName}:${truncateSessionId(senderIdentity.sessionId)}`
+        : 'Message from another session',
     },
   };
-  const senderType: SenderType = message.senderType ?? (message.isFromAIMaster ? 'master' : 'user');
   const style = SENDER_STYLES[senderType];
 
   return (
@@ -235,13 +322,6 @@ const UserMessage: React.FC<UserMessageProps> = ({
           <ReactMarkdown remarkPlugins={[remarkGfm]} components={bubbleMarkdownComponents}>
             {contentStr}
           </ReactMarkdown>
-          {identities.length > 0 && (
-            <div className="mt-1.5">
-              {identities.map((identity, idx) => (
-                <SessionIdentityCard key={idx} identity={identity} />
-              ))}
-            </div>
-          )}
         </div>
 
         {/* Display base64 images (from current session) */}
@@ -307,7 +387,25 @@ const UserMessage: React.FC<UserMessageProps> = ({
               className="opacity-0 group-hover:opacity-100 transition-opacity"
             />
           )}
+          {identities.length > 0 && (
+            <button
+              ref={linkIconRef}
+              type="button"
+              className="opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
+              onMouseEnter={() => setShowIdentityPopover(true)}
+              onMouseLeave={() => setShowIdentityPopover(false)}
+            >
+              <LinkIcon />
+            </button>
+          )}
         </div>
+        {identities.length > 0 && (
+          <IdentityPopover
+            identities={identities}
+            visible={showIdentityPopover}
+            anchorRef={linkIconRef}
+          />
+        )}
       </div>
 
       {!isGrouped && (
