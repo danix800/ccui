@@ -20,13 +20,18 @@ import type {
 
 // ======================= Interfaces ========================
 
-/** Strip sender-type markers and legacy AI Master prefix from message text */
+/** Strip sender-type markers, identity blocks, and legacy AI Master prefix from message text */
 function stripSenderMarkers(text: string): string {
   let result = text.replace(/^<!-- sender-type:(?:user|master|session) -->/, '');
+  // Remove session identity blocks (parent/child/master)
+  result = result.replace(
+    /<!-- session-identity:(?:parent|child|master)-start -->[\s\S]*?<!-- session-identity:(?:parent|child|master)-end -->/g,
+    ''
+  );
   if (result.startsWith('[AI Master] ')) {
     result = result.slice('[AI Master] '.length);
   }
-  return result;
+  return result.trim();
 }
 
 interface SessionMessage {

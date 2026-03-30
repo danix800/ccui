@@ -595,7 +595,36 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           fromProjectPath && path.resolve(fromProjectPath) === path.resolve(AI_MASTER_WORKSPACE)
             ? 'master'
             : 'session';
-        const markedMessage = `<!-- sender-type:${senderType} -->` + message;
+
+        // Auto-append sender identity block so the receiving session knows who sent this
+        let senderIdentityBlock = '';
+        if (fromProjectPath) {
+          // Look up the caller's app session ID from active sessions
+          let callerAppSessionId: string | null = null;
+          const activeSessions = getActiveClaudeSDKSessions();
+          const resolvedFromPath = path.resolve(fromProjectPath);
+          for (const s of activeSessions) {
+            if (s.projectPath && path.resolve(s.projectPath) === resolvedFromPath) {
+              callerAppSessionId = await appSessionService.getAppSessionIdByProviderSession(
+                s.sessionId
+              );
+              if (callerAppSessionId) break;
+            }
+          }
+
+          const role = senderType === 'master' ? 'AI Master' : 'child';
+          const idLabel = senderType === 'master' ? 'master' : 'child';
+          senderIdentityBlock =
+            `\n\n<!-- session-identity:${idLabel}-start -->\n` +
+            '\n---\n\n' +
+            `# ${role.toUpperCase()} SESSION IDENTITY\n\n` +
+            `The following is the identity of the ${role} session (who sent this message):\n\n` +
+            `- \`${idLabel}-session-id\`: \`${callerAppSessionId || 'unknown'}\`\n` +
+            `- \`${idLabel}-project-path\`: \`${fromProjectPath}\`\n` +
+            `\n<!-- session-identity:${idLabel}-end -->\n`;
+        }
+
+        const markedMessage = `<!-- sender-type:${senderType} -->` + message + senderIdentityBlock;
         console.log(
           `[MCP Internal] Sending message (senderType=${senderType}):`,
           markedMessage.substring(0, 100) + '...'
