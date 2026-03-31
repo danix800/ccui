@@ -859,6 +859,10 @@ function handleProjectsUpdated(
   event: WsEvent & { type: 'projects.updated' },
   deps: MessageHandlerDeps
 ): void {
+  console.log(
+    `[DEBUG] projects.updated received: changedFile=${event.changedFile ?? '(none)'} time=${new Date().toISOString()}`,
+    { selectedSession: deps.selectedSession?.id, selectedProject: deps.selectedProject?.id }
+  );
   const {
     onProjectsUpdated,
     updateProjectsFromWebSocket,
@@ -896,6 +900,9 @@ function handleProjectsUpdated(
 
         if ((!isSessionActive || !isLoading) && setExternalMessageUpdate) {
           // Session is not active - safe to reload messages
+          console.log(
+            `[DEBUG] projects.updated triggering setExternalMessageUpdate: changedSessionId=${changedSessionId} isSessionActive=${isSessionActive} isLoading=${isLoading} time=${new Date().toISOString()}`
+          );
           setExternalMessageUpdate((prev) => prev + 1);
         }
       }

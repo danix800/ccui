@@ -97,8 +97,14 @@ export async function setupProjectsWatcher(): Promise<void> {
     // Debounce function to prevent excessive notifications
     let debounceTimer: NodeJS.Timeout;
     const debouncedUpdate = async (eventType: string, filePath: string): Promise<void> => {
+      console.log(
+        `[DEBUG] projects-watcher triggered: event=${eventType} path=${filePath} time=${new Date().toISOString()}`
+      );
       clearTimeout(debounceTimer);
       debounceTimer = setTimeout(async () => {
+        console.log(
+          `[DEBUG] projects-watcher debounce fired: event=${eventType} path=${filePath} time=${new Date().toISOString()}`
+        );
         // Prevent reentrant calls and avoid duplicate loads while API request is in-flight
         if (getIsGetProjectsRunning() || getPendingGetProjectsPromise()) {
           return;
@@ -129,6 +135,10 @@ export async function setupProjectsWatcher(): Promise<void> {
             timestamp: Date.now(),
             changedFile: path.relative(claudeProjectsPath, filePath),
           };
+
+          console.log(
+            `[DEBUG] projects-watcher broadcasting projects.updated: changedFile=${contractEvent.changedFile} clients=${connectedClients.size ?? 0} time=${new Date().toISOString()}`
+          );
 
           connectedClients.forEach((client) => {
             if (client.readyState === WebSocket.OPEN) {
