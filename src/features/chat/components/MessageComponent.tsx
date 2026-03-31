@@ -125,31 +125,58 @@ type RenderGenericToolInputArgs = Parameters<typeof renderGenericToolInput>;
 
 type RenderReadToolArgs = Parameters<typeof renderReadTool>;
 
-function extractCreatedSessionId(toolName: unknown, toolResult: unknown): string | null {
-  if (toolName !== 'mcp__claude-code-ui__create_session') return null;
-  const result = toolResult as { isError?: boolean; content?: string } | undefined;
-  if (!result || result.isError === true || !result.content) return null;
+function extractJumpSessionId(
+  toolName: unknown,
+  toolResult: unknown,
+  toolInput: unknown
+): string | null {
+  // Handle create_session: extract session ID from result
+  if (toolName === 'mcp__claude-code-ui__create_session') {
+    const result = toolResult as { isError?: boolean; content?: string } | undefined;
+    if (!result || result.isError === true || !result.content) return null;
 
-  const content = result.content;
+    const content = result.content;
 
-  // Try JSON with direct sessionId/appSessionId fields
-  try {
-    const parsed = JSON.parse(content) as Record<string, unknown>;
-    const directId = parsed.appSessionId ?? parsed.sessionId;
-    if (typeof directId === 'string') return directId;
+    // Try JSON with direct sessionId/appSessionId fields
+    try {
+      const parsed = JSON.parse(content) as Record<string, unknown>;
+      const directId = parsed.appSessionId ?? parsed.sessionId;
+      if (typeof directId === 'string') return directId;
 
-    // Handle {"result": "Session created successfully!\n\nSession ID: app-xxx\n..."}
-    if (typeof parsed.result === 'string') {
-      const match = parsed.result.match(/Session ID:\s*(app-[a-f0-9-]+)/);
-      if (match) return match[1];
+      // Handle {"result": "Session created successfully!\n\nSession ID: app-xxx\n..."}
+      if (typeof parsed.result === 'string') {
+        const match = parsed.result.match(/Session ID:\s*(app-[a-f0-9-]+)/);
+        if (match) return match[1];
+      }
+    } catch {
+      // Not JSON — fall through to text extraction
     }
-  } catch {
-    // Not JSON — fall through to text extraction
+
+    // Extract from plain text: "Session ID: app-xxx"
+    const match = content.match(/Session ID:\s*(app-[a-f0-9-]+)/);
+    return match ? match[1] : null;
   }
 
-  // Extract from plain text: "Session ID: app-xxx"
-  const match = content.match(/Session ID:\s*(app-[a-f0-9-]+)/);
-  return match ? match[1] : null;
+  // Handle send_message: extract target session ID from input
+  if (toolName === 'mcp__claude-code-ui__send_message') {
+    const result = toolResult as { isError?: boolean } | undefined;
+    if (!result || result.isError === true) return null;
+
+    // session_id is in the tool input
+    let input = toolInput;
+    if (typeof input === 'string') {
+      try {
+        input = JSON.parse(input);
+      } catch {
+        return null;
+      }
+    }
+    const inputRecord = input as Record<string, unknown> | null;
+    const sessionId = inputRecord?.session_id;
+    return typeof sessionId === 'string' ? sessionId : null;
+  }
+
+  return null;
 }
 
 /**
@@ -1073,7 +1100,11 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                 message={message as React.ComponentProps<typeof MessageTimestamp>['message']}
                 isGrouped={isGrouped}
                 CopyButton={CopyButton}
-                jumpLink={extractCreatedSessionId(message.toolName, message.toolResult)}
+                jumpLink={extractJumpSessionId(
+                  message.toolName,
+                  message.toolResult,
+                  message.toolInput
+                )}
               />
             )}
           </div>
