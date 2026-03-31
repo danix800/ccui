@@ -318,7 +318,7 @@ async function queryClaudeSDK(
     // Check if browser MCP is present (still needed for timeout management)
     browserMCP = hasBrowserMCP(mcpServers);
     let queryInstance: unknown;
-    let _input: unknown = null;
+    let sessionInput: unknown = null;
     let tempSessionKey: string | null = null;
 
     // All sessions use Pushable-based persistent Query so that send_message
@@ -333,7 +333,7 @@ async function queryClaudeSDK(
         ws,
       });
       queryInstance = result.queryInstance;
-      _input = result.input;
+      sessionInput = result.input;
       persistentWrapper = result.persistentWrapper;
       tempSessionKey = result.tempSessionKey;
 
@@ -368,13 +368,12 @@ async function queryClaudeSDK(
         options.cwd,
         finalCommand || command,
         options.permissionPolicy,
-        _input as Pushable<SDKUserMessage> | undefined
+        sessionInput as Pushable<SDKUserMessage> | undefined
       );
     }
 
     // Process streaming messages
-    console.log('Starting async generator loop for session:', capturedSessionId || 'NEW');
-    console.log(`📌 Is browser MCP: ${browserMCP}, persistent query: active`);
+    console.log('Starting persistent message loop for session:', capturedSessionId || 'NEW');
 
     // Run the persistent message loop (all sessions use persistent queries)
     const loopResult: MessageLoopResult = await runPersistentMessageLoop({

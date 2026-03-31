@@ -288,9 +288,11 @@ class ClaudeProvider extends BaseProvider {
    * @returns True if deleted successfully
    */
   async deleteSession(sessionId: string, _options: SessionOperationOptions = {}): Promise<boolean> {
-    // First try to abort if still in the active sessions map
+    // Abort if still active (running, waiting_input, or completed-but-loop-alive)
+    // For persistent queries, 'completed' means the turn finished but the loop
+    // may still be alive waiting for the next push — abort is safe and idempotent.
     const session = getActiveSession(sessionId);
-    if (session) {
+    if (session && session.status !== 'failed') {
       await this.abortSession(sessionId);
     }
 

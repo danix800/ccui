@@ -28,7 +28,6 @@ export {
 // Message processing loops
 export {
   runPersistentMessageLoop,
-  runRegularMessageLoop,
   handleQueryCompletion,
   handleQueryError,
   type MessageLoopParams,
@@ -40,12 +39,10 @@ export {
 
 // Stream handling and query creation
 export {
-  createRegularQuery,
   createPersistentQuerySession,
   sendCompletionEvent,
   sendErrorEvent,
   type ImageContentBlock,
-  type CreateRegularQueryParams,
   type CreatePersistentQuerySessionParams,
   type PersistentQueryResult,
   type CompletionEventParams,
@@ -70,7 +67,7 @@ export {
   type ActiveSessionInfo,
 } from '@server/claude-sdk/session-management';
 
-// Persistent queries for browser MCPs
+// Persistent queries for persistent sessions
 export {
   getPersistentQuery,
   createPersistentQuery,

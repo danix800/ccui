@@ -28,12 +28,6 @@ export interface ImageContentBlock {
   };
 }
 
-export interface CreateRegularQueryParams {
-  finalCommand: string;
-  imageContentBlocks: ImageContentBlock[];
-  sdkOptions: SDKOptions;
-}
-
 export interface CreatePersistentQuerySessionParams {
   finalCommand: string;
   imageContentBlocks: ImageContentBlock[];
@@ -67,53 +61,7 @@ export interface ErrorEventParams {
 }
 
 /**
- * Creates a regular (non-persistent) query instance
- */
-export function createRegularQuery({
-  finalCommand,
-  imageContentBlocks,
-  sdkOptions,
-}: CreateRegularQueryParams): Query {
-  console.log('🔍 Creating regular query instance (non-browser MCP)');
-
-  // If we have images, we need to use a message format instead of simple string
-  // The SDK query function accepts either a string or an async generator of messages
-  if (imageContentBlocks.length > 0) {
-    // Build content array with images and text
-    const content: Array<ImageContentBlock | { type: 'text'; text: string }> = [
-      ...imageContentBlocks,
-    ];
-    if (finalCommand) {
-      content.push({ type: 'text', text: finalCommand });
-    }
-
-    // Create an async generator that yields the message with images
-    async function* messageGenerator(): AsyncGenerator<SDKUserMessage> {
-      yield {
-        type: 'user',
-        message: {
-          role: 'user',
-          content: content,
-        },
-        session_id: 'pending',
-        parent_tool_use_id: null,
-      };
-    }
-
-    return query({
-      prompt: messageGenerator(),
-      options: sdkOptions as Options,
-    });
-  }
-
-  return query({
-    prompt: finalCommand,
-    options: sdkOptions as Options,
-  });
-}
-
-/**
- * Creates or reuses a persistent query for browser MCP sessions
+ * Creates or reuses a persistent query session
  */
 export function createPersistentQuerySession({
   finalCommand,
@@ -131,7 +79,7 @@ export function createPersistentQuerySession({
   let tempSessionKey: string | null = null;
   if (!sessionId) {
     tempSessionKey = sessionKey;
-    console.log(`🆕 Creating persistent Query for NEW browser MCP session: ${sessionKey}`);
+    console.log(`🆕 Creating persistent Query for NEW session: ${sessionKey}`);
   }
 
   let persistentWrapper: PersistentQueryWrapper | null = sessionId
@@ -143,7 +91,7 @@ export function createPersistentQuerySession({
 
   if (persistentWrapper && persistentWrapper.isActive) {
     // Reuse existing Query instance - push new message to input stream
-    console.log(`♻️ Reusing persistent Query for browser MCP session: ${sessionKey}`);
+    console.log(`♻️ Reusing persistent Query for session: ${sessionKey}`);
     queryInstance = persistentWrapper.query;
     input = persistentWrapper.input as Pushable<SDKUserMessage>;
     persistentWrapper.lastUsed = Date.now();
@@ -162,7 +110,7 @@ export function createPersistentQuerySession({
     console.log(`📤 Pushed new SDKUserMessage to persistent Query input stream`);
   } else {
     // Create new persistent Query with Pushable input
-    console.log(`🆕 Creating new persistent Query for browser MCP session: ${sessionKey}`);
+    console.log(`🆕 Creating new persistent Query for session: ${sessionKey}`);
     input = new Pushable<SDKUserMessage>();
 
     // Push the first message in SDKUserMessage format

@@ -1,5 +1,5 @@
 /**
- * Persistent Query management for browser MCPs
+ * Persistent Query management for persistent sessions
  * Based on claude-code-acp-local-repo implementation
  */
 
@@ -30,21 +30,21 @@ export interface PersistentQueryStats {
   }[];
 }
 
-// Persistent Query management for browser MCPs
+// Persistent Query management for persistent sessions
 const persistentQueries = new Map<string, PersistentQueryWrapper>();
 const queryTimeouts = new Map<string, NodeJS.Timeout>();
 const BROWSER_KEEP_ALIVE_MS =
   parseInt(process.env.BROWSER_SESSION_KEEP_ALIVE_MS || '300000', 10) || 300000; // 5 minutes
 
 /**
- * Gets a persistent Query for browser MCPs
+ * Gets a persistent Query for persistent sessions
  */
 function getPersistentQuery(sessionKey: string): PersistentQueryWrapper | null {
   return persistentQueries.get(sessionKey) || null;
 }
 
 /**
- * Creates or updates a persistent Query for browser MCPs
+ * Creates or updates a persistent Query for persistent sessions
  */
 function createPersistentQuery(
   sessionKey: string,
@@ -65,7 +65,7 @@ function createPersistentQuery(
   persistentQueries.set(sessionKey, wrapper);
   resetQueryTimeout(sessionKey);
 
-  console.log(`🔒 Created persistent Query for browser MCP session: ${sessionKey}`);
+  console.log(`🔒 Created persistent Query for session: ${sessionKey}`);
   return wrapper;
 }
 
@@ -111,7 +111,7 @@ async function closePersistentQuery(sessionKey: string): Promise<void> {
 
 /**
  * Closes all persistent Query instances
- * Call this during process shutdown to clean up browser MCP connections
+ * Call this during process shutdown to clean up persistent session connections
  */
 async function closeAllPersistentQueries(): Promise<void> {
   console.log('🔚 Closing all persistent Query instances...');

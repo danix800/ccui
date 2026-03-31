@@ -515,57 +515,6 @@ export async function runPersistentMessageLoop({
 }
 
 /**
- * Runs the message processing loop for regular (non-persistent) queries
- * Uses standard for-await iteration
- */
-export async function runRegularMessageLoop({
-  queryInstance,
-  ws,
-  options,
-  finalCommand,
-  sessionId,
-  capturedSessionId,
-  sessionCreatedSent,
-  tempImagePaths,
-  tempDir,
-}: MessageLoopParams): Promise<MessageLoopResult> {
-  let currentCapturedSessionId = capturedSessionId;
-  let currentSessionCreatedSent = sessionCreatedSent;
-
-  // Cast queryInstance to async iterable
-  const iterable = queryInstance as AsyncIterable<SDKMessage>;
-
-  for await (const message of iterable) {
-    const result = processMessage({
-      message,
-      ws,
-      queryInstance,
-      options,
-      finalCommand,
-      sessionId,
-      capturedSessionId: currentCapturedSessionId,
-      sessionCreatedSent: currentSessionCreatedSent,
-      tempImagePaths,
-      tempDir,
-      isPersistent: false,
-    });
-
-    currentCapturedSessionId = result.capturedSessionId;
-    currentSessionCreatedSent = result.sessionCreatedSent;
-
-    if (result.shouldBreak) {
-      break;
-    }
-  }
-
-  return {
-    capturedSessionId: currentCapturedSessionId,
-    sessionCreatedSent: currentSessionCreatedSent,
-    loopCompleted: true,
-  };
-}
-
-/**
  * Handles completion logic for both persistent and regular queries
  */
 export function handleQueryCompletion({
@@ -581,7 +530,7 @@ export function handleQueryCompletion({
 
   if (isPersistent && persistentWrapper) {
     // For persistent queries, don't cleanup - just reset timeout
-    console.log(`🔒 Keeping persistent Query alive for browser MCP`);
+    console.log(`🔒 Keeping persistent Query alive for session`);
     const sessionKey = `${options.cwd || 'global'}-${sessionId}`;
     resetQueryTimeout(sessionKey);
 
@@ -614,7 +563,7 @@ export function handleQueryError({
 
   if (isPersistent) {
     // For persistent queries, keep them alive even after error
-    console.log(`🔒 Error occurred, but keeping persistent Query alive for browser MCP`);
+    console.log(`🔒 Error occurred, but keeping persistent Query alive for session`);
     const sessionKey = `${options.cwd || 'global'}-${sessionId}`;
     resetQueryTimeout(sessionKey);
 

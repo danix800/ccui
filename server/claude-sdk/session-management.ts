@@ -23,7 +23,7 @@ export interface QueryInstance {
 export interface SessionData {
   instance: QueryInstance;
   startTime: number;
-  status: 'running' | 'idle' | 'waiting_input' | 'completed' | 'failed';
+  status: 'running' | 'waiting_input' | 'completed' | 'failed';
   aborted: boolean;
   tempImagePaths: string[];
   tempDir: string | null;
