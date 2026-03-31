@@ -9,6 +9,7 @@
  * - Viewport fullscreen (internal state): fixed overlay covering entire viewport
  */
 
+import { Cable, Zap } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useTheme } from '@/contexts/useTheme';
@@ -183,6 +184,32 @@ export default function EditorPanel({
           <span className="text-xs text-gray-300 truncate">{workspacePath || 'No workspace'}</span>
         </div>
         <div className="flex items-center gap-1">
+          {/* Connection mode toggle */}
+          {status === 'ready' && (
+            <button
+              onClick={() => {
+                const newMode = connectionMode === 'proxy' ? 'direct' : 'proxy';
+                setConnectionMode(newMode);
+                localStorage.setItem('editorConnectionMode', newMode);
+                window.dispatchEvent(
+                  new CustomEvent('editorConnectionModeChanged', { detail: newMode })
+                );
+                setIframeKey((k) => k + 1);
+              }}
+              className="p-1 rounded hover:bg-gray-700 text-gray-400 hover:text-gray-200 transition-colors"
+              title={
+                connectionMode === 'direct'
+                  ? 'Direct mode (click for proxy)'
+                  : 'Proxy mode (click for direct)'
+              }
+            >
+              {connectionMode === 'direct' ? (
+                <Zap className="w-4 h-4 text-yellow-400" />
+              ) : (
+                <Cable className="w-4 h-4" />
+              )}
+            </button>
+          )}
           {/* Open in new tab */}
           {editorUrl && (
             <button
