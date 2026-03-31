@@ -42,6 +42,11 @@ export default function EditorPanel({
   );
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const { isDarkMode } = useTheme();
+  const [editorPort, setEditorPort] = useState<number | null>(null);
+  const [connectionMode, setConnectionMode] = useState(
+    () => localStorage.getItem('editorConnectionMode') || 'proxy'
+  );
+  const [iframeKey, setIframeKey] = useState(0);
 
   const ensureEditor = useCallback(async () => {
     setStatus('starting');
@@ -65,6 +70,8 @@ export default function EditorPanel({
         throw new Error(data.error || 'Failed to start editor');
       }
 
+      const data = (await res.json()) as { port: number };
+      setEditorPort(data.port);
       setStatus('ready');
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
@@ -97,6 +104,27 @@ export default function EditorPanel({
     localStorage.setItem('isEditorFullscreen', String(isFullscreen));
   }, [isFullscreen]);
 
+  // Listen for connection mode changes from Settings or other tabs
+  useEffect(() => {
+    const handleModeChange = (e: Event) => {
+      const mode = (e as CustomEvent).detail as string;
+      setConnectionMode(mode);
+      setIframeKey((k) => k + 1);
+    };
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'editorConnectionMode' && e.newValue) {
+        setConnectionMode(e.newValue);
+        setIframeKey((k) => k + 1);
+      }
+    };
+    window.addEventListener('editorConnectionModeChanged', handleModeChange);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener('editorConnectionModeChanged', handleModeChange);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
+
   // Sync code-server theme with CCUI dark/light mode
   const themeSyncedRef = useRef(false);
   useEffect(() => {
@@ -106,10 +134,8 @@ export default function EditorPanel({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ isDark: isDarkMode }),
     }).then(() => {
-      // code-server doesn't detect external settings.json changes,
-      // so reload the iframe to apply the new theme
-      if (themeSyncedRef.current && iframeRef.current?.contentWindow) {
-        iframeRef.current.contentWindow.location.reload();
+      if (themeSyncedRef.current) {
+        setIframeKey((k) => k + 1); // Works for both proxy and direct mode
       }
       themeSyncedRef.current = true;
     });
@@ -120,7 +146,9 @@ export default function EditorPanel({
   // Build the iframe URL with ?folder= for workspace switching
   const editorUrl =
     status === 'ready' && workspacePath
-      ? `/api/editor/proxy/?folder=${encodeURIComponent(workspacePath)}`
+      ? connectionMode === 'direct' && editorPort
+        ? `http://127.0.0.1:${editorPort}/?folder=${encodeURIComponent(workspacePath)}`
+        : `/api/editor/proxy/?folder=${encodeURIComponent(workspacePath)}`
       : null;
 
   // Determine container styling
@@ -286,6 +314,7 @@ export default function EditorPanel({
 
         {editorUrl && (
           <iframe
+            key={iframeKey}
             ref={iframeRef}
             src={editorUrl}
             className={`w-full h-full border-0${isResizing && !isFullscreen ? ' pointer-events-none' : ''}`}
