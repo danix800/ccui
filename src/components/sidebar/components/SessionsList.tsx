@@ -1,5 +1,5 @@
 import { Plus, ChevronDown } from 'lucide-react';
-import React from 'react';
+import React, { useMemo } from 'react';
 
 import SessionItem from '@/components/sidebar/components/SessionItem';
 
@@ -23,6 +23,7 @@ interface SessionsListProps {
   getAllSessions: (project: ProjectViewModel) => SessionListItem[];
   handleTouchClick?: (handler: () => void) => (e: React.TouchEvent) => void;
   initialSessionsLoaded: Record<string, boolean>;
+  isPinned: (sessionId: string) => boolean;
   loadMoreSessions: (projectName: string) => void;
   loadingSessions: Record<string, boolean>;
   onCancelEditingSession: () => void;
@@ -37,7 +38,9 @@ interface SessionsListProps {
   onProjectSelect: (project: ProjectViewModel) => void;
   onSessionClick: (session: SessionListItem, projectName: string) => void;
   onStartEditingSession: (session: SessionListItem) => void;
+  onTogglePin: (sessionId: string) => void;
   onUpdateSessionSummary: (projectName: string, sessionId: string, newSummary: string) => void;
+  pinnedMap: Record<string, number>;
   processSessionData: (session: SessionListItem) => SessionData;
   project: ProjectViewModel;
   selectedSession?: SessionListItem | null;
@@ -54,6 +57,7 @@ const SessionsList: React.FC<SessionsListProps> = ({
   currentTime,
   editingSession,
   editingSessionName,
+  isPinned,
   onSessionClick,
   onDeleteSession,
   onEditingSessionNameChange,
@@ -61,14 +65,31 @@ const SessionsList: React.FC<SessionsListProps> = ({
   onStartEditingSession,
   onCancelEditingSession,
   onProjectSelect,
+  onTogglePin,
   handleTouchClick,
   loadMoreSessions,
   onNewSession,
+  pinnedMap,
   processSessionData,
   formatTimeAgo,
   t,
 }) => {
-  const sessions = getAllSessions(project);
+  const rawSessions = getAllSessions(project);
+
+  // Sort: pinned sessions first (by pinned timestamp descending), then unpinned in original order
+  const sessions = useMemo(() => {
+    const pinned: SessionListItem[] = [];
+    const unpinned: SessionListItem[] = [];
+    for (const s of rawSessions) {
+      if (s.id in pinnedMap) {
+        pinned.push(s);
+      } else {
+        unpinned.push(s);
+      }
+    }
+    pinned.sort((a, b) => (pinnedMap[b.id] ?? 0) - (pinnedMap[a.id] ?? 0));
+    return [...pinned, ...unpinned];
+  }, [rawSessions, pinnedMap]);
 
   return (
     <div data-testid="sessions-list" className="ml-3 space-y-1 border-l border-border pl-3">
@@ -104,8 +125,10 @@ const SessionsList: React.FC<SessionsListProps> = ({
               sessionData={sessionData}
               selectedSession={selectedSession}
               currentTime={currentTime}
+              isPinned={isPinned(session.id)}
               onSessionClick={onSessionClick}
               onDeleteSession={onDeleteSession}
+              onTogglePin={onTogglePin}
               handleTouchClick={handleTouchClick || ((h) => () => h())}
               formatTimeAgo={formatTimeAgo || ((ts) => ts)}
               onProjectSelect={onProjectSelect}

@@ -1,4 +1,4 @@
-import { Clock, Trash2, Edit2, Check, X, Copy } from 'lucide-react';
+import { Clock, Trash2, Edit2, Check, X, Copy, Pin } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -21,6 +21,7 @@ interface SessionItemProps {
   editingSessionName?: string;
   formatTimeAgo: (timestamp: string, currentTime: Date, t: TFunction) => string;
   handleTouchClick: (handler: () => void) => (e: React.TouchEvent) => void;
+  isPinned: boolean;
   onCancelEditingSession: () => void;
   onDeleteSession: (
     projectName: string,
@@ -32,6 +33,7 @@ interface SessionItemProps {
   onProjectSelect: (project: ProjectViewModel) => void;
   onSessionClick: (session: SessionListItem, projectName: string) => void;
   onStartEditingSession: (session: SessionListItem) => void;
+  onTogglePin: (sessionId: string) => void;
   onUpdateSessionSummary: (projectName: string, sessionId: string, newSummary: string) => void;
   project: ProjectViewModel;
   selectedSession?: SessionListItem | null;
@@ -51,8 +53,10 @@ const SessionItem: React.FC<SessionItemProps> = ({
   sessionData,
   selectedSession,
   currentTime,
+  isPinned,
   onSessionClick,
   onDeleteSession,
+  onTogglePin,
   handleTouchClick,
   formatTimeAgo,
   onProjectSelect,
@@ -149,6 +153,11 @@ const SessionItem: React.FC<SessionItemProps> = ({
     }
   }, [session.provider_session_id, closeContextMenu, tSidebar]);
 
+  const handleTogglePin = useCallback(() => {
+    closeContextMenu();
+    onTogglePin(sessionId);
+  }, [closeContextMenu, onTogglePin, sessionId]);
+
   const renderContextMenu = () => {
     if (!contextMenu) return null;
 
@@ -172,6 +181,15 @@ const SessionItem: React.FC<SessionItemProps> = ({
             {tSidebar('contextMenu.sessionRename')}
           </button>
         )}
+
+        {/* Pin / Unpin */}
+        <button
+          className="w-full px-3 py-2 text-sm text-left hover:bg-accent flex items-center gap-2"
+          onClick={handleTogglePin}
+        >
+          <Pin className={cn('w-4 h-4', isPinned && 'fill-current')} />
+          {isPinned ? tSidebar('contextMenu.sessionUnpin') : tSidebar('contextMenu.sessionPin')}
+        </button>
 
         {/* Delete */}
         <button
@@ -328,11 +346,11 @@ const SessionItem: React.FC<SessionItemProps> = ({
       </div>
 
       {/* Desktop Session Item */}
-      <div className="hidden md:block">
+      <div className="hidden md:flex items-center">
         <Button
           variant="ghost"
           className={cn(
-            'w-full justify-start p-2 h-auto font-normal text-left hover:bg-accent/50 transition-colors duration-200',
+            'flex-1 min-w-0 justify-start p-2 h-auto font-normal text-left hover:bg-accent/50 transition-colors duration-200',
             selectedSessionId === sessionId &&
               'bg-primary/15 text-primary border-l-2 border-primary font-medium'
           )}
@@ -380,6 +398,22 @@ const SessionItem: React.FC<SessionItemProps> = ({
             </div>
           </div>
         </Button>
+
+        {/* Pin icon — sibling of Button, never nested inside it */}
+        <button
+          className={cn(
+            'flex-shrink-0 w-6 h-6 flex items-center justify-center rounded-md transition-all duration-150',
+            isPinned
+              ? 'text-primary opacity-80 hover:opacity-100'
+              : 'text-muted-foreground/40 opacity-0 group-hover:opacity-100 hover:text-muted-foreground'
+          )}
+          onClick={() => onTogglePin(sessionId)}
+          title={
+            isPinned ? tSidebar('contextMenu.sessionUnpin') : tSidebar('contextMenu.sessionPin')
+          }
+        >
+          <Pin className={cn('w-3 h-3', isPinned && 'fill-current')} />
+        </button>
         {/* Inline edit mode (triggered by context menu Rename) */}
         {!isCursorSession && editingSession === sessionId && !isCodexSession && (
           <div className="absolute right-2 top-1/2 transform -translate-y-1/2 flex items-center gap-1">

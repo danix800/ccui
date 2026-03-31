@@ -31,6 +31,7 @@ interface ProjectsListProps {
   initialSessionsLoaded?: Record<string, boolean>;
   isLoading?: boolean;
   isMobile?: boolean;
+  isPinned: (sessionId: string) => boolean;
   isProjectStarred?: (projectId: string) => boolean;
   providerFilter?: ProviderFilter;
   loadMoreSessions: (projectName: string) => void;
@@ -49,9 +50,11 @@ interface ProjectsListProps {
   onSessionClick: (session: SessionListItem, projectName: string) => void;
   onStartEditing: (projectName: string) => void;
   onStartEditingSession: (session: SessionListItem) => void;
+  onTogglePin: (sessionId: string) => void;
   onToggleProject: (projectName: string) => void;
   onToggleStarProject?: (projectName: string) => void;
   onUpdateSessionSummary: (projectName: string, sessionId: string, newSummary: string) => void;
+  pinnedMap: Record<string, number>;
   projects?: ProjectViewModel[];
   selectedProject?: ProjectViewModel | null;
   selectedSession?: SessionListItem | null;
@@ -85,6 +88,7 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
   mcpServerStatus = {},
   currentTime,
   getAllSessions,
+  isPinned,
   onToggleProject,
   onProjectSelect,
   onSessionClick,
@@ -92,12 +96,14 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
   onSaveProjectName,
   onCancelEditing,
   onToggleStarProject,
+  onTogglePin,
   onDeleteProject,
   onStartEditing,
   onContextMenu,
   handleTouchClick,
   onNewSession,
   loadingSessions = {},
+  pinnedMap,
   showDeleteSessionConfirmation,
   initialSessionsLoaded = {},
   loadMoreSessions,
@@ -165,6 +171,7 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
                 mcpServerStatus={mcpServerStatus}
                 currentTime={currentTime}
                 getAllSessions={getFilteredSessions}
+                isPinned={isPinned}
                 onToggleProject={onToggleProject}
                 onProjectSelect={onProjectSelect}
                 onSessionClick={onSessionClick}
@@ -172,12 +179,14 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
                 onSaveProjectName={onSaveProjectName}
                 onCancelEditing={onCancelEditing}
                 onToggleStarProject={onToggleStarProject}
+                onTogglePin={onTogglePin}
                 onDeleteProject={onDeleteProject}
                 onStartEditing={onStartEditing}
                 onContextMenu={onContextMenu}
                 handleTouchClick={handleTouchClick}
                 onNewSession={onNewSession}
                 loadingSessions={loadingSessions || {}}
+                pinnedMap={pinnedMap}
                 showDeleteSessionConfirmation={showDeleteSessionConfirmation}
                 initialSessionsLoaded={initialSessionsLoaded || {}}
                 loadMoreSessions={loadMoreSessions}

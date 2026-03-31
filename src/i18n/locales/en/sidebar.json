@@ -115,7 +115,9 @@
     "sessionDelete": "Delete",
     "copyAppId": "Copy App ID",
     "copyRawId": "Copy Raw ID",
-    "copied": "Copied!"
+    "copied": "Copied!",
+    "sessionPin": "Pin Session",
+    "sessionUnpin": "Unpin Session"
   },
   "deleteConfirmation": {
     "deleteProject": "Delete Project",

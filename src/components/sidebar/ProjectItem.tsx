@@ -30,6 +30,7 @@ interface ProjectItemProps {
   isDeleting?: boolean;
   isExpanded?: boolean;
   isMobile?: boolean;
+  isPinned: (sessionId: string) => boolean;
   isSelected?: boolean;
   isSessionFiltered?: boolean;
   isStarred?: boolean;
@@ -48,9 +49,11 @@ interface ProjectItemProps {
   onSessionClick: (session: SessionListItem, projectName: string) => void;
   onStartEditing: (projectName: string) => void;
   onStartEditingSession: (session: SessionListItem) => void;
+  onTogglePin: (sessionId: string) => void;
   onToggleProject: (projectName: string) => void;
   onToggleStarProject?: (projectName: string) => void;
   onUpdateSessionSummary: (projectName: string, sessionId: string, name: string) => void;
+  pinnedMap: Record<string, number>;
   project: ProjectViewModel;
   selectedProject?: ProjectViewModel | null;
   selectedSession?: SessionListItem | null;
@@ -80,6 +83,7 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
   mcpServerStatus,
   currentTime,
   getAllSessions,
+  isPinned,
   onToggleProject,
   onProjectSelect,
   onSessionClick,
@@ -87,12 +91,14 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
   onSaveProjectName,
   onCancelEditing,
   onToggleStarProject,
+  onTogglePin,
   onDeleteProject,
   onStartEditing,
   onContextMenu,
   handleTouchClick,
   onNewSession,
   loadingSessions,
+  pinnedMap,
   showDeleteSessionConfirmation,
   initialSessionsLoaded,
   loadMoreSessions,
@@ -187,6 +193,7 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
           currentTime={currentTime}
           editingSession={editingSession}
           editingSessionName={editingSessionName}
+          isPinned={isPinned}
           onSessionClick={onSessionClick || (() => {})}
           onDeleteSession={showDeleteSessionConfirmation || (() => {})}
           onEditingSessionNameChange={onEditingSessionNameChange || (() => {})}
@@ -194,9 +201,11 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
           onStartEditingSession={onStartEditingSession || (() => {})}
           onCancelEditingSession={onCancelEditingSession || (() => {})}
           onProjectSelect={onProjectSelect || (() => {})}
+          onTogglePin={onTogglePin}
           handleTouchClick={handleTouchClick}
           loadMoreSessions={loadMoreSessions || (() => {})}
           onNewSession={onNewSession || (() => {})}
+          pinnedMap={pinnedMap}
           processSessionData={processSessionData}
           formatTimeAgo={formatTimeAgo}
           t={t}

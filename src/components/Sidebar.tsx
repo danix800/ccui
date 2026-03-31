@@ -12,6 +12,7 @@ import { useTaskMaster } from '@/features/taskmaster/contexts/useTaskMaster';
 import { useTasksSettings } from '@/features/taskmaster/contexts/useTasksSettings';
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation';
 import { useContextMenu } from '@/hooks/useMenuOperations';
+import { usePinnedSessions } from '@/hooks/usePinnedSessions';
 import { useStarredProjects, useProjectManagement } from '@/hooks/useProjects';
 import { useSidebarState } from '@/hooks/useSidebar';
 import {
@@ -82,6 +83,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   // Custom hooks
   const sidebarState = useSidebarState();
   const { starredProjects, isProjectStarred, toggleStarProject } = useStarredProjects();
+  const { pinnedMap, isPinned, togglePin } = usePinnedSessions();
 
   // Project management
   const projectManagement = useProjectManagement({
@@ -323,6 +325,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           mcpServerStatus={(mcpServerStatus || {}) as Record<string, boolean>}
           currentTime={currentTime}
           getAllSessions={getAllSessionsForProject}
+          isPinned={isPinned}
           onToggleProject={projectManagement.toggleProject}
           onProjectSelect={handleProjectSelect}
           onSessionClick={(session: SessionListItem, projectName: string) => {
@@ -342,6 +345,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           onSaveProjectName={projectManagement.saveProjectName}
           onCancelEditing={projectManagement.cancelEditing}
           onToggleStarProject={toggleStarProject}
+          onTogglePin={togglePin}
           onDeleteProject={(_projectName: string) => {
             const project = projects?.find((p) => p.name === _projectName);
             if (project) projectManagement.deleteProject(project, getAllSessionsForProject);
@@ -351,6 +355,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           handleTouchClick={handleTouchClick}
           onNewSession={onNewSession || (() => {})}
           loadingSessions={loadingSessions}
+          pinnedMap={pinnedMap}
           showDeleteSessionConfirmation={sessionManagement.showDeleteSessionConfirmation}
           initialSessionsLoaded={initialSessionsLoaded || {}}
           loadMoreSessions={(projectName: string) => {
