@@ -342,47 +342,38 @@ const DevTab: React.FC = () => {
           </td>
           <td style={{ padding: '6px 8px', textAlign: 'center' }}>
             {isRunning && wt.server?.port ? (
-              <a
-                href={`http://localhost:${wt.server.port}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{
-                  color: '#3b82f6',
-                  textDecoration: 'none',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 4,
-                }}
-                title={t('debug.dev.openInBrowser')}
-              >
+              <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 11 }}>
                 {wt.server.port}
-                <ExternalLink size={10} />
-              </a>
+              </span>
             ) : (
               <span style={{ color: colors.textSecondary }}>—</span>
             )}
           </td>
           <td style={{ padding: '6px 8px', textAlign: 'center' }}>
-            {isRunning && wt.server?.clientPort ? (
-              <a
-                href={`http://localhost:${wt.server.clientPort}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{
-                  color: '#3b82f6',
-                  textDecoration: 'none',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 4,
-                }}
-                title={t('debug.dev.openInBrowser')}
-              >
-                {wt.server.clientPort}
-                <ExternalLink size={10} />
-              </a>
-            ) : (
-              <span style={{ color: colors.textSecondary }}>—</span>
-            )}
+            {(() => {
+              const frontendPort = wt.server?.clientPort ?? wt.server?.port;
+              if (!isRunning || !frontendPort) {
+                return <span style={{ color: colors.textSecondary }}>—</span>;
+              }
+              return (
+                <a
+                  href={`http://localhost:${frontendPort}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    color: '#3b82f6',
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                  }}
+                  title={t('debug.dev.openInBrowser')}
+                >
+                  {frontendPort}
+                  <ExternalLink size={10} />
+                </a>
+              );
+            })()}
           </td>
           <td style={{ padding: '6px 8px', textAlign: 'center' }}>
             {wt.hasLog ? (
