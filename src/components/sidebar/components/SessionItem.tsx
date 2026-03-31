@@ -367,10 +367,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
             if ((e.target as HTMLElement).closest('[data-pin-star]')) return;
             onSessionClick(session, project.name);
           }}
-          onTouchEnd={(e: React.TouchEvent) => {
-            if ((e.target as HTMLElement).closest('[data-pin-star]')) return;
-            handleTouchClick(() => onSessionClick(session, project.name))(e);
-          }}
+          onTouchEnd={handleTouchClick(() => onSessionClick(session, project.name))}
           onContextMenu={handleContextMenu}
         >
           <div className="flex items-start gap-2 min-w-0 w-full">
@@ -400,15 +397,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
                       ? 'opacity-100'
                       : 'opacity-0 group-hover:opacity-60 hover:!opacity-100'
                   )}
-                  onMouseDown={(e) => {
-                    e.stopPropagation();
-                  }}
                   onClick={handleStarClick}
-                  onTouchEnd={(e) => {
-                    e.stopPropagation();
-                    e.preventDefault();
-                    onPinSession(sessionId, !session.isPinned);
-                  }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
