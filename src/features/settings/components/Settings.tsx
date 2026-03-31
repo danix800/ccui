@@ -58,6 +58,16 @@ const Settings: React.FC<SettingsProps> = ({
     setFontSize: setCodeEditorFontSize,
   } = useCodeEditorSettings();
 
+  // Editor connection mode (proxy vs direct)
+  const [editorConnectionMode, setEditorConnectionModeState] = useState(
+    () => localStorage.getItem('editorConnectionMode') || 'proxy'
+  );
+  const setEditorConnectionMode = (mode: string) => {
+    setEditorConnectionModeState(mode);
+    localStorage.setItem('editorConnectionMode', mode);
+    window.dispatchEvent(new CustomEvent('editorConnectionModeChanged', { detail: mode }));
+  };
+
   // Convert boolean dark mode to theme string for compatibility
   const codeEditorTheme = codeEditorThemeIsDark ? 'dark' : 'light';
   const setCodeEditorTheme = (theme: string) => setCodeEditorThemeIsDark(theme === 'dark');
@@ -368,6 +378,8 @@ const Settings: React.FC<SettingsProps> = ({
                 setCodeEditorLineNumbers={setCodeEditorLineNumbers}
                 codeEditorFontSize={parseInt(codeEditorFontSize, 10) || 14}
                 setCodeEditorFontSize={(size: number) => setCodeEditorFontSize(String(size))}
+                editorConnectionMode={editorConnectionMode}
+                setEditorConnectionMode={setEditorConnectionMode}
               />
             )}
 

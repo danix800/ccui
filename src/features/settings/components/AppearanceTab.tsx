@@ -10,12 +10,14 @@ interface AppearanceTabProps {
   codeEditorShowMinimap?: boolean;
   codeEditorTheme?: string;
   codeEditorWordWrap?: boolean;
+  editorConnectionMode?: string;
   projectSortOrder?: string;
   setCodeEditorFontSize?: (size: number) => void;
   setCodeEditorLineNumbers?: (show: boolean) => void;
   setCodeEditorShowMinimap?: (show: boolean) => void;
   setCodeEditorTheme?: (theme: string) => void;
   setCodeEditorWordWrap?: (wrap: boolean) => void;
+  setEditorConnectionMode?: (mode: string) => void;
   setProjectSortOrder?: (order: string) => void;
 }
 
@@ -32,6 +34,8 @@ const AppearanceTab: React.FC<AppearanceTabProps> = ({
   setCodeEditorLineNumbers,
   codeEditorFontSize,
   setCodeEditorFontSize,
+  editorConnectionMode,
+  setEditorConnectionMode,
 }) => {
   const { isDarkMode, toggleDarkMode } = useTheme();
   const { t } = useTranslation('settings');
@@ -256,6 +260,34 @@ const AppearanceTab: React.FC<AppearanceTabProps> = ({
               <option value="16">16px</option>
               <option value="18">18px</option>
               <option value="20">20px</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Connection Mode */}
+        <div className="bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="font-medium text-foreground">
+                {t('appearanceSettings.codeEditor.connectionMode.label')}
+              </div>
+              <div className="text-sm text-muted-foreground">
+                {t('appearanceSettings.codeEditor.connectionMode.description')}
+              </div>
+            </div>
+            <select
+              value={editorConnectionMode || 'proxy'}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+                setEditorConnectionMode?.(e.target.value)
+              }
+              className="text-sm bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500 p-2 w-24"
+            >
+              <option value="proxy">
+                {t('appearanceSettings.codeEditor.connectionMode.proxy')}
+              </option>
+              <option value="direct">
+                {t('appearanceSettings.codeEditor.connectionMode.direct')}
+              </option>
             </select>
           </div>
         </div>
