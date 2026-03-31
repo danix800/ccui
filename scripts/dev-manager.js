@@ -36,7 +36,7 @@ async function isPortAvailable(port) {
   return new Promise((resolve) => {
     // Use lsof to check if ANY process is listening on this port
     try {
-      const result = execSync(`lsof -ti:${port}`, {
+      const result = execSync(`lsof -ti:${port} -sTCP:LISTEN`, {
         encoding: 'utf8',
         stdio: ['pipe', 'pipe', 'pipe'],
       }).trim();
@@ -440,8 +440,13 @@ async function start({ prod = false } = {}) {
  */
 function killByPort(port) {
   try {
-    // Use lsof to find PIDs listening on the port, then kill them
-    const result = execSync(`lsof -ti:${port}`, { encoding: 'utf8' }).trim();
+    // Use lsof to find PIDs LISTENING on the port, then kill them.
+    // The -sTCP:LISTEN filter is critical: without it, lsof returns ALL
+    // processes with connections to this port, including browser processes
+    // (e.g. Chrome's Network Service). Killing Chrome's Network Service
+    // drops ALL WebSocket connections across ALL tabs, causing Vite HMR
+    // disconnects and full-page reloads in unrelated worktree dev servers.
+    const result = execSync(`lsof -ti:${port} -sTCP:LISTEN`, { encoding: 'utf8' }).trim();
     if (result) {
       const pids = result.split('\n').filter(Boolean);
       for (const pid of pids) {
