@@ -158,6 +158,11 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
                     )}
                   >
                     • <GitBranch className="w-3 h-3 inline -mt-px" /> {project.gitInfo.branch}
+                    {project.gitInfo.commitSha && (
+                      <span className="text-muted-foreground/40 text-[10px] ml-1">
+                        • {project.gitInfo.commitSha}
+                      </span>
+                    )}
                   </span>
                 )}
                 {!project.gitInfo && !project.isVirtual && (

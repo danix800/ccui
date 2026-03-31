@@ -64,12 +64,14 @@ export async function getGitInfo(dirPath: string): Promise<GitInfo | undefined> 
   const execOpts = { cwd: dirPath, timeout: 5000 };
 
   try {
-    const [branchResult, statusResult] = await Promise.all([
+    const [branchResult, statusResult, shaResult] = await Promise.all([
       execAsync('git rev-parse --abbrev-ref HEAD', execOpts).catch(() => null),
       execAsync('git status --porcelain', execOpts).catch(() => null),
+      execAsync('git rev-parse --short HEAD', execOpts).catch(() => null),
     ]);
 
     const branch = branchResult?.stdout.trim() || 'HEAD';
+    const commitSha = shaResult?.stdout.trim() || undefined;
 
     // Parse change markers
     let markers: GitStatus | undefined;
@@ -97,7 +99,12 @@ export async function getGitInfo(dirPath: string): Promise<GitInfo | undefined> 
       }
     }
 
-    return { branch, isWorktree, ...(markers ? { markers } : {}) };
+    return {
+      branch,
+      isWorktree,
+      ...(markers ? { markers } : {}),
+      ...(commitSha ? { commitSha } : {}),
+    };
   } catch {
     return undefined;
   }

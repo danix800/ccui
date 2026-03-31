@@ -113,6 +113,7 @@ export const GitInfoSchema = z
     branch: z.string(), // Current branch name (e.g. "main", "feature/foo")
     isWorktree: z.boolean(), // Whether this directory is a linked worktree
     markers: GitStatusSchema.optional(), // U/M/A/D change markers
+    commitSha: z.string().optional(), // Short commit SHA (e.g. "abc1234")
   })
   .strict();
 
