@@ -19,6 +19,7 @@ import {
   getSession,
   markSessionAborted,
   removeSession,
+  updateSessionStatus,
   type QueryInstance,
 } from '@server/claude-sdk/session-management';
 import {
@@ -335,6 +336,22 @@ async function queryClaudeSDK(
       _input = result.input;
       persistentWrapper = result.persistentWrapper;
       tempSessionKey = result.tempSessionKey;
+
+      // If the persistent query was reused, the message has already been pushed
+      // to the existing input stream.  The original message loop (from the first
+      // queryClaudeSDK call) is still running on this iterator and will pick up
+      // the pushed message.  Starting a second loop here would create two
+      // competing consumers on the same async iterator — only one would receive
+      // each SDK message, causing lost/stuck responses.
+      if (result.reused) {
+        console.log('📎 Persistent query reused — skipping duplicate message loop');
+        // Mark session as running again so the sidebar shows blue
+        const activeKey = capturedSessionId || options.appSessionId;
+        if (activeKey) {
+          updateSessionStatus(activeKey, 'running');
+        }
+        return;
+      }
     }
 
     // Track the query instance for abort capability

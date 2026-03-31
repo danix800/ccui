@@ -48,6 +48,8 @@ export interface PersistentQueryResult {
   input: Pushable<SDKUserMessage>;
   persistentWrapper: PersistentQueryWrapper | null;
   tempSessionKey: string | null;
+  /** true when an existing persistent query was reused (message already pushed) */
+  reused: boolean;
 }
 
 export interface CompletionEventParams {
@@ -137,6 +139,7 @@ export function createPersistentQuerySession({
     : null;
   let queryInstance: Query;
   let input: Pushable<SDKUserMessage>;
+  let reused = false;
 
   if (persistentWrapper && persistentWrapper.isActive) {
     // Reuse existing Query instance - push new message to input stream
@@ -145,6 +148,7 @@ export function createPersistentQuerySession({
     input = persistentWrapper.input as Pushable<SDKUserMessage>;
     persistentWrapper.lastUsed = Date.now();
     resetQueryTimeout(sessionKey);
+    reused = true;
 
     // Update ws.sessionId so canUseTool can get the correct session ID
     if (ws.setSessionId && typeof ws.setSessionId === 'function') {
@@ -184,6 +188,7 @@ export function createPersistentQuerySession({
     input,
     persistentWrapper,
     tempSessionKey,
+    reused,
   };
 }
 
