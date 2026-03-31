@@ -123,7 +123,7 @@ export const RawEntryCard = React.memo(function RawEntryCard({
       data-raw-index={entry.globalIndex}
       className={`border rounded text-[11px] ${
         isHighlighted
-          ? 'bg-yellow-100/60 dark:bg-yellow-900/30 border-yellow-300 dark:border-yellow-700/50 animate-pulse-once'
+          ? 'bg-yellow-100/60 dark:bg-yellow-500/15 border-yellow-300 dark:border-yellow-500/40 animate-pulse-once'
           : 'bg-gray-50 dark:bg-gray-800/30 border-gray-200 dark:border-gray-700/50'
       }`}
     >

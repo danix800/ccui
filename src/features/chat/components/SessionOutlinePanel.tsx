@@ -529,7 +529,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                         onClick={() => onNavigate(entry.id)}
                         className={`w-full text-left px-3 py-1 border-b transition-colors ${
                           isActive
-                            ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-100 dark:border-blue-900/50'
+                            ? 'bg-blue-50 dark:bg-blue-500/15 border-blue-100 dark:border-blue-500/30'
                             : 'hover:bg-gray-100 dark:hover:bg-gray-800 border-gray-100 dark:border-gray-800'
                         }`}
                       >
