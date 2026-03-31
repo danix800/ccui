@@ -108,17 +108,31 @@ export function useChatScroll({
     initialScrollDoneForSessionRef.current = null;
   }, [selectedSession?.id]);
 
-  const scrollToBottom = useCallback(() => {
+  const scrollToBottom = useCallback((smooth?: boolean) => {
     if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight;
+      if (smooth) {
+        scrollContainerRef.current.scrollTo({
+          top: scrollContainerRef.current.scrollHeight,
+          behavior: 'smooth',
+        });
+      } else {
+        scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight;
+      }
       // Don't reset isUserScrolledUp here - let the scroll handler manage it
       // This prevents fighting with user's scroll position during streaming
     }
   }, []);
 
-  const scrollToTop = useCallback(() => {
+  const scrollToTop = useCallback((smooth?: boolean) => {
     if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTop = 0;
+      if (smooth) {
+        scrollContainerRef.current.scrollTo({
+          top: 0,
+          behavior: 'smooth',
+        });
+      } else {
+        scrollContainerRef.current.scrollTop = 0;
+      }
     }
   }, []);
 

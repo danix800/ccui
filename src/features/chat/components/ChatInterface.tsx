@@ -1433,7 +1433,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                     {/* Scroll up — shown when not at top */}
                     {!isAtTop && (
                       <button
-                        onClick={scrollToTop}
+                        onClick={() => scrollToTop(true)}
                         className="w-9 h-9 rounded-full shadow-lg border bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:shadow-xl transition-all flex items-center justify-center flex-shrink-0"
                         aria-label="Scroll to top"
                         title="Scroll to top"
@@ -1456,8 +1456,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                     {isUserScrolledUp && (
                       <button
                         onClick={() => {
-                          scrollToBottom();
-                          setIsUserScrolledUp(false);
+                          scrollToBottom(true);
                         }}
                         className="w-9 h-9 rounded-full shadow-lg border bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:shadow-xl transition-all flex items-center justify-center flex-shrink-0"
                         aria-label="Scroll to bottom"
@@ -1811,7 +1810,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                     setIsTextareaExpanded={setIsTextareaExpanded}
                     isUserScrolledUp={isUserScrolledUp}
                     chatMessagesCount={chatMessages.length}
-                    onScrollToBottom={scrollToBottom}
+                    onScrollToBottom={() => scrollToBottom(true)}
                   />
                 )}
             </div>
