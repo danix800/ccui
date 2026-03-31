@@ -129,13 +129,27 @@ function extractCreatedSessionId(toolName: unknown, toolResult: unknown): string
   if (toolName !== 'mcp__claude-code-ui__create_session') return null;
   const result = toolResult as { isError?: boolean; content?: string } | undefined;
   if (!result || result.isError === true || !result.content) return null;
+
+  const content = result.content;
+
+  // Try JSON with direct sessionId/appSessionId fields
   try {
-    const parsed = JSON.parse(result.content) as Record<string, unknown>;
-    const sessionId = parsed.appSessionId ?? parsed.sessionId;
-    return typeof sessionId === 'string' ? sessionId : null;
+    const parsed = JSON.parse(content) as Record<string, unknown>;
+    const directId = parsed.appSessionId ?? parsed.sessionId;
+    if (typeof directId === 'string') return directId;
+
+    // Handle {"result": "Session created successfully!\n\nSession ID: app-xxx\n..."}
+    if (typeof parsed.result === 'string') {
+      const match = parsed.result.match(/Session ID:\s*(app-[a-f0-9-]+)/);
+      if (match) return match[1];
+    }
   } catch {
-    return null;
+    // Not JSON — fall through to text extraction
   }
+
+  // Extract from plain text: "Session ID: app-xxx"
+  const match = content.match(/Session ID:\s*(app-[a-f0-9-]+)/);
+  return match ? match[1] : null;
 }
 
 /**
