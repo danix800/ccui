@@ -290,12 +290,20 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
                 pending.sessionId = appSessionId;
                 pending.status = 'running';
               }
-              // Bind appSessionId → providerSessionId for send_message resolution
-              void appSessionService.bindProviderSession({
-                appSessionId,
-                providerSessionId: data.sessionId as string,
-                provider: resolvedProvider,
-              });
+              // Bind appSessionId → providerSessionId BEFORE broadcasting to clients.
+              // This prevents a race where the frontend refreshes the session list
+              // and creates a duplicate app_sessions row because the binding hasn't
+              // been persisted yet.
+              void appSessionService
+                .bindProviderSession({
+                  appSessionId,
+                  providerSessionId: data.sessionId as string,
+                  provider: resolvedProvider,
+                })
+                .then(() => {
+                  broadcastToClients(data);
+                });
+              return;
             }
             // Log errors
             if (
@@ -320,12 +328,17 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
                   pending.sessionId = appSessionId;
                   pending.status = 'running';
                 }
-                // Bind appSessionId → providerSessionId
-                void appSessionService.bindProviderSession({
-                  appSessionId,
-                  providerSessionId: data.sessionId as string,
-                  provider: resolvedProvider,
-                });
+                // Bind appSessionId → providerSessionId, then broadcast
+                void appSessionService
+                  .bindProviderSession({
+                    appSessionId,
+                    providerSessionId: data.sessionId as string,
+                    provider: resolvedProvider,
+                  })
+                  .then(() => {
+                    broadcastToClients(data);
+                  });
+                return;
               }
             }
             // Track completion
