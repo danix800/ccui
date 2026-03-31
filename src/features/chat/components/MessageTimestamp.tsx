@@ -14,6 +14,7 @@ interface MessageTimestampProps {
   CopyButton?: CopyButtonComponent;
   isGrouped?: boolean;
   message?: UiMessage;
+  jumpLink?: string | null;
 }
 
 /**
@@ -24,6 +25,7 @@ const MessageTimestamp: React.FC<MessageTimestampProps> = ({
   message,
   isGrouped,
   CopyButton,
+  jumpLink,
 }: MessageTimestampProps) => {
   // Guard against undefined message
   if (!message) {
@@ -37,14 +39,32 @@ const MessageTimestamp: React.FC<MessageTimestampProps> = ({
       <MessageMetadataTooltip message={message}>
         <span>{message.timestamp ? new Date(message.timestamp).toLocaleTimeString() : ''}</span>
       </MessageMetadataTooltip>
-      {/* Copy button for assistant messages with content */}
-      {message.type === 'assistant' && message.content && !message.isToolUse && CopyButton && (
-        <CopyButton
-          text={String(message.content)}
-          variant="message"
-          className="opacity-0 group-hover:opacity-100 transition-opacity"
-        />
-      )}
+      <div className="flex items-center gap-1">
+        {jumpLink && (
+          <a
+            href={`/session/${jumpLink}`}
+            title="Jump to session"
+            className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-400 hover:text-blue-500 dark:hover:text-blue-400"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+              />
+            </svg>
+          </a>
+        )}
+        {/* Copy button for assistant messages with content */}
+        {message.type === 'assistant' && message.content && !message.isToolUse && CopyButton && (
+          <CopyButton
+            text={String(message.content)}
+            variant="message"
+            className="opacity-0 group-hover:opacity-100 transition-opacity"
+          />
+        )}
+      </div>
     </div>
   );
 };

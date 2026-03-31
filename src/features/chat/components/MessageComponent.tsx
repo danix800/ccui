@@ -125,6 +125,19 @@ type RenderGenericToolInputArgs = Parameters<typeof renderGenericToolInput>;
 
 type RenderReadToolArgs = Parameters<typeof renderReadTool>;
 
+function extractCreatedSessionId(toolName: unknown, toolResult: unknown): string | null {
+  if (toolName !== 'mcp__claude-code-ui__create_session') return null;
+  const result = toolResult as { isError?: boolean; content?: string } | undefined;
+  if (!result || result.isError === true || !result.content) return null;
+  try {
+    const parsed = JSON.parse(result.content) as Record<string, unknown>;
+    const sessionId = parsed.appSessionId ?? parsed.sessionId;
+    return typeof sessionId === 'string' ? sessionId : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * MessageComponent - Displays a single message in the chat interface
  *
@@ -1046,6 +1059,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                 message={message as React.ComponentProps<typeof MessageTimestamp>['message']}
                 isGrouped={isGrouped}
                 CopyButton={CopyButton}
+                jumpLink={extractCreatedSessionId(message.toolName, message.toolResult)}
               />
             )}
           </div>
