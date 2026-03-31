@@ -307,6 +307,8 @@ async function doStart(): Promise<EditorInstance> {
         '--disable-telemetry',
         '--disable-update-check',
         '--disable-workspace-trust',
+        '--trusted-origins',
+        '*',
         '--user-data-dir',
         getUserDataDir(),
         '--extensions-dir',
