@@ -6,7 +6,7 @@
  * the main chat stream.
  */
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 
 import { isRecord } from '@shared/utils/record';
 
@@ -139,6 +139,30 @@ const TaskSubagentMessages: React.FC<TaskSubagentMessagesProps> = ({
 }) => {
   const stepCount = childMessages.filter((m) => m.isToolUse).length;
   const textMessages = childMessages.filter((m) => !m.isToolUse && m.content);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const userScrolledUpRef = useRef(false);
+
+  // Auto-scroll to bottom when running and new messages arrive
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || !isRunning || userScrolledUpRef.current) return;
+    el.scrollTop = el.scrollHeight;
+  }, [childMessages.length, isRunning]);
+
+  // Track whether user has scrolled up (to pause auto-scroll)
+  const handleScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    userScrolledUpRef.current = !atBottom;
+  };
+
+  // Reset scroll tracking when agent starts running
+  useEffect(() => {
+    if (isRunning) {
+      userScrolledUpRef.current = false;
+    }
+  }, [isRunning]);
 
   return (
     <details open={isRunning || undefined}>
@@ -162,7 +186,11 @@ const TaskSubagentMessages: React.FC<TaskSubagentMessagesProps> = ({
         )}
       </summary>
 
-      <div className="mt-1 px-3 py-2 space-y-1 max-h-[400px] overflow-y-auto border border-purple-200/40 dark:border-purple-800/40 rounded-lg">
+      <div
+        ref={scrollRef}
+        onScroll={handleScroll}
+        className="mt-1 px-3 py-2 space-y-1 max-h-[400px] overflow-y-auto border border-purple-200/40 dark:border-purple-800/40 rounded-lg"
+      >
         {childMessages.map((child, idx) => {
           if (child.isToolUse) {
             return renderChildToolCard(child, idx);
