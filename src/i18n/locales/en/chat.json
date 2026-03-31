@@ -424,6 +424,8 @@
       "name": "Name",
       "status": "Status",
       "port": "Port",
+      "frontendPort": "Frontend",
+      "backendPort": "Backend",
       "actions": "Actions",
       "running": "Running",
       "stopped": "Stopped",

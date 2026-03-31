@@ -227,13 +227,12 @@ const DevTab: React.FC = () => {
 
   const hoverBg = isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)';
 
-  const colCount = 6;
+  const colCount = 7;
 
   const renderWorktreeRow = (wt: WorktreeInfo, showStar: boolean) => {
     const isRunning = wt.server?.running ?? false;
     const isLoading = actionLoading === wt.name;
     const isCurrent = wt.path === currentPath;
-    const displayPort = wt.server?.clientPort ?? wt.server?.port;
     const displayName = wt.isMain ? `${wt.name} (main)` : wt.name;
     const isLogExpanded = expandedLog === wt.name;
     const isHovered = hoveredRow === wt.name;
@@ -342,9 +341,9 @@ const DevTab: React.FC = () => {
             </span>
           </td>
           <td style={{ padding: '6px 8px', textAlign: 'center' }}>
-            {isRunning && displayPort ? (
+            {isRunning && wt.server?.port ? (
               <a
-                href={`http://localhost:${displayPort}`}
+                href={`http://localhost:${wt.server.port}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{
@@ -356,7 +355,29 @@ const DevTab: React.FC = () => {
                 }}
                 title={t('debug.dev.openInBrowser')}
               >
-                {displayPort}
+                {wt.server.port}
+                <ExternalLink size={10} />
+              </a>
+            ) : (
+              <span style={{ color: colors.textSecondary }}>—</span>
+            )}
+          </td>
+          <td style={{ padding: '6px 8px', textAlign: 'center' }}>
+            {isRunning && wt.server?.clientPort ? (
+              <a
+                href={`http://localhost:${wt.server.clientPort}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  color: '#3b82f6',
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+                title={t('debug.dev.openInBrowser')}
+              >
+                {wt.server.clientPort}
                 <ExternalLink size={10} />
               </a>
             ) : (
@@ -506,7 +527,10 @@ const DevTab: React.FC = () => {
                 {t('debug.dev.status')}
               </th>
               <th style={{ padding: '4px 8px', textAlign: 'center', color: colors.textSecondary }}>
-                {t('debug.dev.port')}
+                {t('debug.dev.backendPort')}
+              </th>
+              <th style={{ padding: '4px 8px', textAlign: 'center', color: colors.textSecondary }}>
+                {t('debug.dev.frontendPort')}
               </th>
               <th style={{ padding: '4px 8px', textAlign: 'center', color: colors.textSecondary }}>
                 Log

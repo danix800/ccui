@@ -424,6 +424,8 @@
       "name": "名称",
       "status": "状态",
       "port": "端口",
+      "frontendPort": "前端",
+      "backendPort": "后端",
       "actions": "操作",
       "running": "运行中",
       "stopped": "已停止",
