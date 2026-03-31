@@ -131,6 +131,12 @@
       "fontSize": {
         "label": "字体大小",
         "description": "编辑器字体大小（px）"
+      },
+      "connectionMode": {
+        "label": "连接模式",
+        "description": "直连模式绕过代理直接连接编辑器，性能更好",
+        "proxy": "代理",
+        "direct": "直连"
       }
     }
   },

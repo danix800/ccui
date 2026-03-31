@@ -131,6 +131,12 @@
       "fontSize": {
         "label": "Font Size",
         "description": "Editor font size in pixels"
+      },
+      "connectionMode": {
+        "label": "Connection Mode",
+        "description": "Direct mode connects to the editor without proxy for better performance",
+        "proxy": "Proxy",
+        "direct": "Direct"
       }
     }
   },
