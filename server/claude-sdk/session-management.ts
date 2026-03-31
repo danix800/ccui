@@ -213,7 +213,7 @@ function markSessionAborted(sessionId: string): void {
 function isClaudeSDKSessionActive(sessionId: string): boolean {
   const session = getSession(sessionId);
   // Only 'running' means the session is actively processing a turn.
-  // 'idle' means the persistent loop is between turns — not actively processing.
+  // 'completed' for persistent queries means the turn finished — not actively processing.
   return session ? session.status === 'running' : false;
 }
 

@@ -288,14 +288,9 @@ class ClaudeProvider extends BaseProvider {
    * @returns True if deleted successfully
    */
   async deleteSession(sessionId: string, _options: SessionOperationOptions = {}): Promise<boolean> {
-    // First try to abort if running
+    // First try to abort if still in the active sessions map
     const session = getActiveSession(sessionId);
-    if (
-      session &&
-      (session.status === 'running' ||
-        session.status === 'waiting_input' ||
-        session.status === 'idle')
-    ) {
+    if (session) {
       await this.abortSession(sessionId);
     }
 

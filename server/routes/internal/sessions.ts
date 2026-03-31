@@ -661,7 +661,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           const sdkMessage = textToSDKUserMessage(markedMessage, sessionId, [], 'next');
           pushableInput.push(sdkMessage);
 
-          // Mark session as running again (it was idle after the last turn)
+          // Mark session as running again (it was completed after the last turn)
           updateSessionStatus(activeKey, 'running');
 
           // Note: The SDK does NOT write pushed user messages to JSONL or emit

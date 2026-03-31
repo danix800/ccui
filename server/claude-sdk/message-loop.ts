@@ -399,7 +399,7 @@ function processMessage({
   if (isPersistent && msg.type === 'assistant') {
     const assistantMsg = msg as { message?: { stop_reason?: string } };
     if (assistantMsg.message?.stop_reason === 'end_turn' && currentSessionId) {
-      updateSessionStatus(currentSessionId, 'idle');
+      updateSessionStatus(currentSessionId, 'completed');
       const maybeSender = ws as { send?: (data: unknown) => void };
       maybeSender.send?.({
         type: 'claude-complete',
@@ -420,11 +420,11 @@ function processMessage({
     );
 
     if (isPersistent && currentSessionId) {
-      // Ensure status is idle even if we didn't see an end_turn assistant
+      // Ensure status is completed even if we didn't see an end_turn assistant
       // message (e.g. error results, max turns, etc.)
       const session = getSession(currentSessionId);
       if (session?.status === 'running') {
-        updateSessionStatus(currentSessionId, 'idle');
+        updateSessionStatus(currentSessionId, 'completed');
         const maybeSender = ws as { send?: (data: unknown) => void };
         maybeSender.send?.({
           type: 'claude-complete',
