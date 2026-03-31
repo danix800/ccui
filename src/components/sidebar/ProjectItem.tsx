@@ -43,6 +43,7 @@ interface ProjectItemProps {
   onEditingNameChange: (name: string) => void;
   onEditingSessionNameChange: (name: string) => void;
   onNewSession: (projectName: string) => void;
+  onPinSession: (sessionId: string, pinned: boolean) => void;
   onProjectSelect: (project: ProjectViewModel) => void;
   onSaveProjectName: (projectName: string, newName: string) => void;
   onSessionClick: (session: SessionListItem, projectName: string) => void;
@@ -92,6 +93,7 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
   onContextMenu,
   handleTouchClick,
   onNewSession,
+  onPinSession,
   loadingSessions,
   showDeleteSessionConfirmation,
   initialSessionsLoaded,
@@ -197,6 +199,7 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
           handleTouchClick={handleTouchClick}
           loadMoreSessions={loadMoreSessions || (() => {})}
           onNewSession={onNewSession || (() => {})}
+          onPinSession={onPinSession || (() => {})}
           processSessionData={processSessionData}
           formatTimeAgo={formatTimeAgo}
           t={t}

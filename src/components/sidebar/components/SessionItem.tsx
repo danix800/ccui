@@ -29,6 +29,7 @@ interface SessionItemProps {
     provider: string
   ) => void;
   onEditingSessionNameChange: (name: string) => void;
+  onPinSession: (sessionId: string, pinned: boolean) => void;
   onProjectSelect: (project: ProjectViewModel) => void;
   onSessionClick: (session: SessionListItem, projectName: string) => void;
   onStartEditingSession: (session: SessionListItem) => void;
@@ -63,6 +64,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
   onUpdateSessionSummary,
   onStartEditingSession,
   onCancelEditingSession,
+  onPinSession,
 }) => {
   const { t: tSidebar } = useTranslation('sidebar');
   const {
@@ -149,6 +151,20 @@ const SessionItem: React.FC<SessionItemProps> = ({
     }
   }, [session.provider_session_id, closeContextMenu, tSidebar]);
 
+  const handleTogglePin = useCallback(() => {
+    closeContextMenu();
+    onPinSession(sessionId, !session.isPinned);
+  }, [closeContextMenu, onPinSession, sessionId, session.isPinned]);
+
+  const handleStarClick = useCallback(
+    (e: React.MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      onPinSession(sessionId, !session.isPinned);
+    },
+    [onPinSession, sessionId, session.isPinned]
+  );
+
   const renderContextMenu = () => {
     if (!contextMenu) return null;
 
@@ -162,6 +178,17 @@ const SessionItem: React.FC<SessionItemProps> = ({
         onClick={(e) => e.stopPropagation()}
         onContextMenu={(e) => e.preventDefault()}
       >
+        {/* Pin/Unpin */}
+        <button
+          className="w-full px-3 py-2 text-sm text-left hover:bg-accent flex items-center gap-2"
+          onClick={handleTogglePin}
+        >
+          <span className="w-4 h-4 flex items-center justify-center text-xs">📌</span>
+          {session.isPinned
+            ? tSidebar('contextMenu.sessionUnpin')
+            : tSidebar('contextMenu.sessionPin')}
+        </button>
+
         {/* Rename */}
         {!isCodexSession && (
           <button
@@ -336,7 +363,10 @@ const SessionItem: React.FC<SessionItemProps> = ({
             selectedSessionId === sessionId &&
               'bg-primary/15 text-primary border-l-2 border-primary font-medium'
           )}
-          onClick={() => onSessionClick(session, project.name)}
+          onClick={(e: React.MouseEvent) => {
+            if ((e.target as HTMLElement).closest('[data-pin-star]')) return;
+            onSessionClick(session, project.name);
+          }}
           onTouchEnd={handleTouchClick(() => onSessionClick(session, project.name))}
           onContextMenu={handleContextMenu}
         >
@@ -357,6 +387,32 @@ const SessionItem: React.FC<SessionItemProps> = ({
                 <span className="text-xs text-muted-foreground">
                   {formatTimeAgo(sessionTime, currentTime, t)}
                 </span>
+                <div
+                  data-pin-star
+                  role="button"
+                  tabIndex={0}
+                  className={cn(
+                    'flex-shrink-0 transition-opacity cursor-pointer leading-none text-[10px]',
+                    session.isPinned
+                      ? 'opacity-100'
+                      : 'opacity-0 group-hover:opacity-60 hover:!opacity-100'
+                  )}
+                  onClick={handleStarClick}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onPinSession(sessionId, !session.isPinned);
+                    }
+                  }}
+                  title={
+                    session.isPinned
+                      ? tSidebar('contextMenu.sessionUnpin')
+                      : tSidebar('contextMenu.sessionPin')
+                  }
+                >
+                  📌
+                </div>
                 {messageCount > 0 && (
                   <Badge variant="secondary" className="text-xs px-1 py-0 ml-auto">
                     {messageCount}

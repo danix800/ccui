@@ -329,7 +329,13 @@ class SessionService {
       ]);
 
       const allSessions = [...claudeItems, ...cursorItems, ...codexItems, ...opencodeItems].sort(
-        (a, b) => new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime()
+        (a, b) => {
+          // Pinned sessions come first
+          const aPinned = a.isPinned ? 1 : 0;
+          const bPinned = b.isPinned ? 1 : 0;
+          if (aPinned !== bPinned) return bPinned - aPinned;
+          return new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime();
+        }
       );
 
       const total = allSessions.length;

@@ -14,6 +14,7 @@ import mime from 'mime-types';
 // Route imports
 
 import { getActiveClaudeSDKSessions, acknowledgeSessionCompletion } from '@server/claude-sdk';
+import { appSessionDb } from '@server/database/app-sessions';
 import { archiveDb } from '@server/database/archive';
 import { messageIndexDb, sessionMetadataDb } from '@server/database/sessions';
 import { SESSION_STATUS, AI_MASTER_WORKSPACE } from '@server/index/config';
@@ -706,6 +707,24 @@ export function mountRoutes(app: Application, _PORT: number): void {
       }
     }
   );
+
+  // Pin/unpin a session
+  app.patch('/api/sessions/:sessionId/pin', authenticateToken, (req: Request, res: Response) => {
+    try {
+      const { sessionId } = req.params;
+      const { pinned } = req.body;
+      if (typeof pinned !== 'boolean') {
+        return res.status(400).json({ error: 'pinned (boolean) is required' });
+      }
+      const success = appSessionDb.pinSession(sessionId!, pinned);
+      if (!success) {
+        return res.status(404).json({ error: 'Session not found' });
+      }
+      res.json({ success: true, isPinned: pinned });
+    } catch (error: unknown) {
+      res.status(500).json({ error: getErrorMessage(error) });
+    }
+  });
 
   // Get messages for a specific session
   app.get(
