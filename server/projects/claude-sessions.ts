@@ -857,6 +857,24 @@ function detectMessageType(entry: ClaudeProviderSessionEntry): {
   messageType: 'text' | 'tool_use' | 'tool_result' | 'thinking';
   toolName?: string;
 } {
+  const contentBlocks = Array.isArray(entry.message?.content) ? entry.message.content : null;
+
+  if (contentBlocks) {
+    for (const block of contentBlocks) {
+      if (block.type === 'tool_use') {
+        const toolName =
+          typeof (block as Record<string, unknown>).name === 'string'
+            ? String((block as Record<string, unknown>).name)
+            : undefined;
+        return { messageType: 'tool_use', toolName };
+      }
+      if (block.type === 'tool_result') return { messageType: 'tool_result' };
+      if (block.type === 'thinking' || block.type === 'reasoning') {
+        return { messageType: 'thinking' };
+      }
+    }
+  }
+
   if (entry.type === 'tool_use') {
     // Tool name may be stored in the first content block's `name` field (not in the TS interface)
     const firstBlock = Array.isArray(entry.message?.content) ? entry.message.content[0] : undefined;

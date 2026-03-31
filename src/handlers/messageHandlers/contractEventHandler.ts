@@ -149,6 +149,73 @@ function handleChatDelta(event: WsEvent & { type: 'chat.delta' }, deps: MessageH
   if (event.kind === 'thinking') {
     // Update thinking state for current streaming message
     setStreamingThinking(event.delta);
+
+    // If this thinking delta belongs to a subagent, route it into the parent Task card.
+    if (event.parentToolUseId) {
+      setChatMessages((prev) => {
+        const parentIdx = findParentTaskIndex(prev, event.parentToolUseId!);
+        if (parentIdx === -1) return prev;
+
+        const updated = [...prev];
+        const parentMsg = { ...updated[parentIdx] };
+        const children = [...(parentMsg.childMessages || [])];
+        const lastChild = children[children.length - 1];
+
+        if (
+          lastChild &&
+          lastChild.type === 'assistant' &&
+          lastChild.isThinking &&
+          lastChild.isStreaming &&
+          !lastChild.isToolUse
+        ) {
+          children[children.length - 1] = {
+            ...lastChild,
+            content: (lastChild.content || '') + event.delta,
+          };
+        } else if (event.delta) {
+          children.push({
+            type: 'assistant',
+            content: event.delta,
+            timestamp: new Date(),
+            isThinking: true,
+            isStreaming: true,
+          });
+        }
+
+        parentMsg.childMessages = children;
+        updated[parentIdx] = parentMsg;
+        return updated;
+      });
+      return;
+    }
+
+    // Append thinking in main stream as a dedicated thinking message.
+    setChatMessages((prev) => {
+      const updated = [...prev];
+      const lastMessage = updated[updated.length - 1];
+
+      if (
+        lastMessage &&
+        lastMessage.type === 'assistant' &&
+        lastMessage.isThinking &&
+        lastMessage.isStreaming &&
+        !lastMessage.isToolUse
+      ) {
+        lastMessage.content += event.delta;
+        return updated;
+      }
+
+      if (!event.delta) return prev;
+
+      updated.push({
+        type: 'assistant',
+        content: event.delta,
+        timestamp: new Date(),
+        isThinking: true,
+        isStreaming: true,
+      });
+      return updated;
+    });
   } else {
     // If this delta belongs to a subagent, route it into the parent Task's childMessages
     if (event.parentToolUseId) {
@@ -364,6 +431,7 @@ function handleChatMessage(
       lastMessage &&
       lastMessage.type === event.role &&
       lastMessage.isStreaming &&
+      !lastMessage.isThinking &&
       !lastMessage.isToolUse
     ) {
       lastMessage.content = event.content;

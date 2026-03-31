@@ -588,6 +588,28 @@ function processAssistantMessage(
           parentToolUseId,
           agentId,
         });
+      } else if (part.type === 'thinking' || part.type === 'reasoning') {
+        const thinkingCandidate = (part as { thinking?: unknown }).thinking;
+        const textCandidate = (part as { text?: unknown }).text;
+        const maybeThinking =
+          typeof thinkingCandidate === 'string'
+            ? thinkingCandidate
+            : typeof textCandidate === 'string'
+              ? textCandidate
+              : '';
+
+        if (maybeThinking) {
+          converted.push({
+            type: 'assistant',
+            content: unescapeWithMathProtection(maybeThinking),
+            timestamp: msg.timestamp || new Date().toISOString(),
+            sourceId,
+            parentUuid,
+            parentToolUseId,
+            agentId,
+            isThinking: true,
+          });
+        }
       } else if (part.type === 'tool_use' && part.id && part.name) {
         // Get the corresponding tool result
         const toolResult = toolResults.get(part.id);

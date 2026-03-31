@@ -9,6 +9,26 @@ function getStringField(record: UnknownRecord, key: string): string | undefined 
   return typeof value === 'string' ? value : undefined;
 }
 
+function extractThinkingText(value: unknown): string | null {
+  if (!isPlainRecord(value)) return null;
+
+  const directKeys = ['thinking', 'text', 'reasoning'];
+  for (const key of directKeys) {
+    const maybe = value[key];
+    if (typeof maybe === 'string' && maybe.length > 0) return maybe;
+  }
+
+  const delta = isPlainRecord(value.delta) ? value.delta : null;
+  if (delta) {
+    for (const key of directKeys) {
+      const maybe = delta[key];
+      if (typeof maybe === 'string' && maybe.length > 0) return maybe;
+    }
+  }
+
+  return null;
+}
+
 /**
  * Transform Claude provider events to unified WsEvent contract
  */
@@ -71,6 +91,23 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
         });
       } else if (
         effective &&
+        effective.type === 'content_block_delta' &&
+        isPlainRecord(effective.delta) &&
+        (effective.delta.type === 'thinking_delta' || effective.delta.type === 'reasoning_delta')
+      ) {
+        const thinkingText = extractThinkingText(effective.delta);
+        if (thinkingText) {
+          events.push({
+            type: 'chat.delta',
+            kind: 'thinking',
+            delta: thinkingText,
+            parentToolUseId,
+            sessionId,
+            timestamp,
+          });
+        }
+      } else if (
+        effective &&
         effective.type === 'content_block_start' &&
         isPlainRecord(effective.content_block) &&
         effective.content_block.type === 'text'
@@ -86,6 +123,24 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
             type: 'chat.delta',
             kind: 'message',
             delta: blockText,
+            parentToolUseId,
+            sessionId,
+            timestamp,
+          });
+        }
+      } else if (
+        effective &&
+        effective.type === 'content_block_start' &&
+        isPlainRecord(effective.content_block) &&
+        (effective.content_block.type === 'thinking' ||
+          effective.content_block.type === 'reasoning')
+      ) {
+        const thinkingText = extractThinkingText(effective.content_block);
+        if (thinkingText) {
+          events.push({
+            type: 'chat.delta',
+            kind: 'thinking',
+            delta: thinkingText,
             parentToolUseId,
             sessionId,
             timestamp,
@@ -140,12 +195,18 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
       if (assistantMessage && Array.isArray(assistantMessage.content)) {
         // Collect text from text blocks to emit as a single chat.message
         const textParts: string[] = [];
+        const thinkingParts: string[] = [];
 
         for (const block of assistantMessage.content) {
           if (!isPlainRecord(block)) continue;
 
           if (block.type === 'text' && typeof block.text === 'string') {
             textParts.push(block.text);
+          } else if (block.type === 'thinking' || block.type === 'reasoning') {
+            const thinkingText = extractThinkingText(block);
+            if (thinkingText) {
+              thinkingParts.push(thinkingText);
+            }
           } else if (block.type === 'tool_use' && typeof block.id === 'string') {
             events.push({
               type: 'chat.tool_call',
@@ -167,6 +228,17 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
               timestamp,
             });
           }
+        }
+
+        if (thinkingParts.length > 0) {
+          events.push({
+            type: 'chat.delta',
+            kind: 'thinking',
+            delta: thinkingParts.join('\n'),
+            parentToolUseId,
+            sessionId,
+            timestamp,
+          });
         }
 
         // Emit collected text as a chat.message event
