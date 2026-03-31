@@ -337,9 +337,9 @@ const CodeBlock: React.FC<CodeBlockProps> = ({
     const showPreview = !showSource && !mermaidError;
 
     return (
-      <div className="relative group my-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 overflow-hidden">
+      <div className="relative group my-2 overflow-hidden">
         {/* Toolbar */}
-        <div className="flex items-center justify-between px-3 py-1.5 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
+        <div className="flex items-center justify-between px-3 py-1.5 bg-gray-50 dark:bg-gray-800/50 rounded-t-lg">
           <div className="flex items-center gap-2">
             <span className="text-xs text-gray-400 font-medium uppercase">mermaid</span>
             {mermaidError && <span className="text-xs text-red-500">Render error</span>}

@@ -428,6 +428,19 @@ const runMigrations = (): void => {
       }
     }
 
+    // Migration: Remove leftover is_pinned/pinned_at columns from app_sessions (feature reverted)
+    {
+      const appSessionCols = db.pragma('table_info(app_sessions)') as ColumnInfo[];
+      const appSessionColNames = appSessionCols.map((col) => col.name);
+      if (appSessionColNames.includes('is_pinned')) {
+        console.log('Running migration: Removing is_pinned/pinned_at columns from app_sessions');
+        db.exec(`ALTER TABLE app_sessions DROP COLUMN is_pinned`);
+        if (appSessionColNames.includes('pinned_at')) {
+          db.exec(`ALTER TABLE app_sessions DROP COLUMN pinned_at`);
+        }
+      }
+    }
+
     console.log('Database migrations completed successfully');
   } catch (error) {
     const err = error as Error;
