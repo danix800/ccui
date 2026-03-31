@@ -409,19 +409,6 @@ const runMigrations = (): void => {
       }
     }
 
-    // Migration: Add pin columns to app_sessions
-    {
-      const appSessionCols2 = db.pragma('table_info(app_sessions)') as ColumnInfo[];
-      const appSessionColNames2 = appSessionCols2.map((col) => col.name);
-      if (!appSessionColNames2.includes('is_pinned')) {
-        console.log('Running migration: Adding pin columns to app_sessions');
-        db.exec(`
-          ALTER TABLE app_sessions ADD COLUMN is_pinned INTEGER DEFAULT 0;
-          ALTER TABLE app_sessions ADD COLUMN pinned_at DATETIME;
-        `);
-      }
-    }
-
     // Migration: Add ntfy notification columns to users table
     {
       const userCols = db.pragma('table_info(users)') as ColumnInfo[];

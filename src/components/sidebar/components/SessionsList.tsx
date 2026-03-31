@@ -34,7 +34,6 @@ interface SessionsListProps {
   ) => void;
   onEditingSessionNameChange: (name: string) => void;
   onNewSession: (projectName: string) => void;
-  onPinSession: (sessionId: string, pinned: boolean) => void;
   onProjectSelect: (project: ProjectViewModel) => void;
   onSessionClick: (session: SessionListItem, projectName: string) => void;
   onStartEditingSession: (session: SessionListItem) => void;
@@ -65,7 +64,6 @@ const SessionsList: React.FC<SessionsListProps> = ({
   handleTouchClick,
   loadMoreSessions,
   onNewSession,
-  onPinSession,
   processSessionData,
   formatTimeAgo,
   t,
@@ -118,7 +116,6 @@ const SessionsList: React.FC<SessionsListProps> = ({
               onUpdateSessionSummary={onUpdateSessionSummary}
               onStartEditingSession={onStartEditingSession}
               onCancelEditingSession={onCancelEditingSession}
-              onPinSession={onPinSession}
             />
           );
         })

@@ -99,7 +99,6 @@ export const SessionListItemSchema = z
     projectName: z.string(),
     totalTokens: z.number().optional(),
     costUsd: z.number().optional(),
-    isPinned: z.boolean().optional(),
   })
   .strict();
 

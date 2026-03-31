@@ -113,8 +113,6 @@
     "delete": "Delete project",
     "sessionRename": "Rename",
     "sessionDelete": "Delete",
-    "sessionPin": "Pin Session",
-    "sessionUnpin": "Unpin Session",
     "copyAppId": "Copy App ID",
     "copyRawId": "Copy Raw ID",
     "copied": "Copied!"

@@ -113,8 +113,6 @@
     "delete": "删除项目",
     "sessionRename": "重命名",
     "sessionDelete": "删除",
-    "sessionPin": "置顶会话",
-    "sessionUnpin": "取消置顶",
     "copyAppId": "复制会话 App ID",
     "copyRawId": "复制会话 Raw ID",
     "copied": "已复制！"

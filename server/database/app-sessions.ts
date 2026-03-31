@@ -17,8 +17,6 @@ export interface DbAppSessionRow {
   total_tokens: number;
   cost_usd: number;
   model?: string | null;
-  is_pinned: number;
-  pinned_at: string | null;
   last_activity: string;
   created_at: string;
   updated_at: string;
@@ -299,20 +297,6 @@ const appSessionDb = {
   deleteAppSession: (appSessionId: string): boolean => {
     const stmt = db.prepare('DELETE FROM app_sessions WHERE app_session_id = ?');
     const result = stmt.run(appSessionId) as RunResult;
-    return result.changes > 0;
-  },
-
-  pinSession: (appSessionId: string, pinned: boolean): boolean => {
-    const stmt = db.prepare(`
-      UPDATE app_sessions
-      SET is_pinned = ?, pinned_at = ?, updated_at = CURRENT_TIMESTAMP
-      WHERE app_session_id = ?
-    `);
-    const result = stmt.run(
-      pinned ? 1 : 0,
-      pinned ? new Date().toISOString() : null,
-      appSessionId
-    ) as RunResult;
     return result.changes > 0;
   },
 };

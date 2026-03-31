@@ -44,7 +44,6 @@ interface ProjectsListProps {
   onEditingNameChange: (name: string) => void;
   onEditingSessionNameChange: (name: string) => void;
   onNewSession: (projectName: string) => void;
-  onPinSession: (sessionId: string, pinned: boolean) => void;
   onProjectSelect: (project: ProjectViewModel) => void;
   onSaveProjectName: (projectName: string, newName: string) => void;
   onSessionClick: (session: SessionListItem, projectName: string) => void;
@@ -98,7 +97,6 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
   onContextMenu,
   handleTouchClick,
   onNewSession,
-  onPinSession,
   loadingSessions = {},
   showDeleteSessionConfirmation,
   initialSessionsLoaded = {},
@@ -179,7 +177,6 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
                 onContextMenu={onContextMenu}
                 handleTouchClick={handleTouchClick}
                 onNewSession={onNewSession}
-                onPinSession={onPinSession}
                 loadingSessions={loadingSessions || {}}
                 showDeleteSessionConfirmation={showDeleteSessionConfirmation}
                 initialSessionsLoaded={initialSessionsLoaded || {}}

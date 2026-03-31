@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 
 import ActionButtons from '@/components/sidebar/ActionButtons';
@@ -14,7 +14,6 @@ import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation';
 import { useContextMenu } from '@/hooks/useMenuOperations';
 import { useStarredProjects, useProjectManagement } from '@/hooks/useProjects';
 import { useSidebarState } from '@/hooks/useSidebar';
-import { authenticatedFetch } from '@/utils/api';
 import {
   getAllSessions,
   sortProjects,
@@ -155,30 +154,10 @@ const Sidebar: React.FC<SidebarProps> = ({
   const { setCurrentProject, mcpServerStatus } = useTaskMaster();
   const { tasksEnabled } = useTasksSettings();
 
-  // Pin overrides for optimistic UI updates
-  const [pinOverrides, setPinOverrides] = useState<Map<string, boolean>>(new Map());
-
   // Helper function wrapper - standardized to accept project name for child components
-  const getAllSessionsForProject = useCallback(
-    (project: ProjectViewModel): SessionListItem[] => {
-      const sessions = getAllSessions(project, additionalSessions);
-      if (pinOverrides.size === 0) return sessions;
-      const mapped = sessions.map((s) => {
-        const override = pinOverrides.get(s.id);
-        if (override !== undefined) {
-          return { ...s, isPinned: override };
-        }
-        return s;
-      });
-      return mapped.sort((a, b) => {
-        const aPinned = a.isPinned ? 1 : 0;
-        const bPinned = b.isPinned ? 1 : 0;
-        if (aPinned !== bPinned) return bPinned - aPinned;
-        return new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime();
-      });
-    },
-    [additionalSessions, pinOverrides]
-  );
+  const getAllSessionsForProject = (project: ProjectViewModel): SessionListItem[] => {
+    return getAllSessions(project, additionalSessions);
+  };
 
   const handleContextMenuRename = (
     _project: ProjectViewModel,
@@ -242,47 +221,6 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   // Touch handler
   const handleTouchClick = createTouchHandler;
-
-  // Pin/unpin session handler with optimistic update
-  const handlePinSession = useCallback(
-    async (sessionId: string, pinned: boolean) => {
-      // Optimistic update
-      setPinOverrides((prev) => new Map(prev).set(sessionId, pinned));
-
-      try {
-        const response = await authenticatedFetch(`/api/sessions/${sessionId}/pin`, {
-          method: 'PATCH',
-          body: JSON.stringify({ pinned }),
-        });
-        if (response.ok) {
-          // Clear override so next data refresh uses server state
-          setPinOverrides((prev) => {
-            const next = new Map(prev);
-            next.delete(sessionId);
-            return next;
-          });
-          // Refresh to pick up server-side pin state
-          onRefresh?.();
-        } else {
-          // Revert on failure
-          setPinOverrides((prev) => {
-            const next = new Map(prev);
-            next.delete(sessionId);
-            return next;
-          });
-        }
-      } catch (error) {
-        console.error('Failed to pin/unpin session:', error);
-        // Revert on error
-        setPinOverrides((prev) => {
-          const next = new Map(prev);
-          next.delete(sessionId);
-          return next;
-        });
-      }
-    },
-    [setPinOverrides, onRefresh]
-  );
 
   return (
     <>
@@ -412,7 +350,6 @@ const Sidebar: React.FC<SidebarProps> = ({
           onContextMenu={handleProjectContextMenu}
           handleTouchClick={handleTouchClick}
           onNewSession={onNewSession || (() => {})}
-          onPinSession={handlePinSession}
           loadingSessions={loadingSessions}
           showDeleteSessionConfirmation={sessionManagement.showDeleteSessionConfirmation}
           initialSessionsLoaded={initialSessionsLoaded || {}}

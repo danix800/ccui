@@ -72,6 +72,5 @@ export function toSessionListItem(input: {
     projectName,
     totalTokens: appSession.total_tokens || undefined,
     costUsd: appSession.cost_usd || undefined,
-    isPinned: appSession.is_pinned === 1 ? true : undefined,
   };
 }
