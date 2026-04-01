@@ -832,7 +832,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   const handleFileOpenViaVSCode = useCallback(
     (filePath: string, diffInfo?: DiffInfo | null, imageList?: UnifiedImage[]) => {
-      const isImage = IMAGE_EXTENSIONS.some((ext) => filePath.toLowerCase().endsWith(ext));
+      const isDataUrl = filePath.startsWith('__data_url__:');
+      const isImage =
+        isDataUrl || IMAGE_EXTENSIONS.some((ext) => filePath.toLowerCase().endsWith(ext));
 
       if (isImage) {
         // Images still use the original handler (image viewer)
