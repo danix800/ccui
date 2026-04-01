@@ -1922,6 +1922,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           isRawLoading={isOutlineRawLoading}
           onFetchRaw={outlineFetchRawEntries}
           onLoadMoreRaw={outlineLoadMoreRawEntries}
+          onClose={() => setShowOutline(false)}
         />
 
         {/* Editor resize handle */}

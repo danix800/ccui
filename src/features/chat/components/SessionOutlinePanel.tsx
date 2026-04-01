@@ -50,6 +50,7 @@ interface SessionOutlinePanelProps {
     limit?: number;
   }) => void;
   onLoadMoreRaw?: () => void;
+  onClose?: () => void;
 }
 
 const DETAIL_VALUES: OutlineDetail[] = ['user_only', 'with_reply', 'with_all_text', 'full'];
@@ -136,6 +137,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   isRawLoading,
   onFetchRaw,
   onLoadMoreRaw,
+  onClose,
 }) => {
   const { t } = useTranslation('chat');
   const [viewMode, setViewMode] = useState<OutlineViewMode>('linear');
@@ -439,6 +441,17 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
             </>
           )}
         </div>
+
+        {/* Close button */}
+        {onClose && (
+          <button
+            onClick={onClose}
+            className="text-[10px] p-1 rounded text-gray-400 hover:text-gray-200 hover:bg-gray-700 transition-colors ml-1 flex-shrink-0"
+            title="Close"
+          >
+            ×
+          </button>
+        )}
       </div>
 
       {/* Tree stats bar - pinned below header */}
