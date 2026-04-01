@@ -256,7 +256,6 @@ export default function EditorPanel({
           </button>
           <button
             onClick={() => {
-              setIsFullscreen(false);
               onClose();
             }}
             className="p-1 rounded hover:bg-gray-700 text-gray-400 hover:text-gray-200 transition-colors"

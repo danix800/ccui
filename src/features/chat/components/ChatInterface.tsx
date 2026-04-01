@@ -1956,7 +1956,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           visible={showEditor}
           workspacePath={selectedProject?.path ?? null}
           onClose={() => {
-            setIsEditorMaximized(false);
             setShowEditor(false);
           }}
           width={editorWidth}
