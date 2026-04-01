@@ -69,7 +69,13 @@ export const useSidebarState = (): UseSidebarReturn => {
   const [editingSession, setEditingSession] = useState<string | null>(null);
   const [editingSessionName, setEditingSessionName] = useState<string>('');
   const [generatingSummary, setGeneratingSummary] = useState<Record<string, boolean>>({});
-  const [searchFilter, setSearchFilter] = useState<string>('');
+  const [searchFilter, setSearchFilter] = useState<string>(() => {
+    try {
+      return localStorage.getItem('sidebar-search-filter') || '';
+    } catch {
+      return '';
+    }
+  });
   const [deletingProjects, setDeletingProjects] = useState<Set<string>>(() => new Set());
   const [deleteConfirmation, setDeleteConfirmation] =
     useState<DeleteMultiSessionsConfirmation | null>(null);
@@ -99,6 +105,15 @@ export const useSidebarState = (): UseSidebarReturn => {
       // ignore
     }
   }, [providerFilter]);
+
+  // Persist search filter to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem('sidebar-search-filter', searchFilter);
+    } catch {
+      // ignore
+    }
+  }, [searchFilter]);
 
   // Listen for global keyboard shortcut event to toggle new project dialog
   useEffect(() => {
