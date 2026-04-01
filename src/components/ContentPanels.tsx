@@ -14,6 +14,7 @@ import TaskList from '@/features/taskmaster/components/TaskList';
 
 import type { PRDFile, Task } from '@/features/taskmaster/types';
 import type { DiffInfo } from '@/hooks/useCodeEditor';
+import type { UnifiedImage } from '@/hooks/useImageOperations';
 import type { InboundWsEventWithMeta } from '@/utils/websocket';
 import type { SessionListItem, WsCommand, ProjectViewModel } from '@shared/models';
 
@@ -31,7 +32,11 @@ interface ContentPanelsProps {
   isSplitEnabled: boolean;
 
   // File handling
-  handleFileOpen: (filePath: string, diffInfo?: DiffInfo | null, imageList?: string[]) => void;
+  handleFileOpen: (
+    filePath: string,
+    diffInfo?: DiffInfo | null,
+    imageList?: UnifiedImage[]
+  ) => void;
 
   // Input focus
   onInputFocusChange: (focused: boolean) => void;

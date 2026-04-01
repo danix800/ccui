@@ -23,6 +23,7 @@ import { useEditorState } from '@/hooks/useEditorState';
 import { useTerminalState } from '@/hooks/useTerminalState';
 
 import type { DiffInfo } from '@/hooks/useCodeEditor';
+import type { UnifiedImage } from '@/hooks/useImageOperations';
 import type { InboundWsEventWithMeta } from '@/utils/websocket';
 import type { WsCommand, ProjectViewModel, SessionListItem } from '@shared/models';
 
@@ -155,7 +156,7 @@ const MainContent: React.FC<MainContentProps> = ({
   const handleFileOpen = (
     filePath: string,
     diffInfo: DiffInfo | null = null,
-    imageList: string[] | null = null
+    imageList: UnifiedImage[] | null = null
   ) => {
     editorState.handleFileOpen(filePath, diffInfo, imageList, selectedProject);
   };

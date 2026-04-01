@@ -5,6 +5,7 @@ import PanelHeader from '@/components/split-view/PanelHeader';
 import ChatInterface from '@/features/chat/components/ChatInterface';
 
 import type { DiffInfo } from '@/hooks/useCodeEditor';
+import type { UnifiedImage } from '@/hooks/useImageOperations';
 import type { InboundWsEventWithMeta } from '@/utils/websocket';
 import type { WsCommand, ProjectViewModel, SessionListItem } from '@shared/models';
 
@@ -40,7 +41,7 @@ interface SessionPanelProps {
 
   // Navigation and file handling
   onNavigateToSession: (projectId: string, sessionId: string) => void;
-  onFileOpen: (filePath: string, diffInfo?: DiffInfo | null, imageList?: string[]) => void;
+  onFileOpen: (filePath: string, diffInfo?: DiffInfo | null, imageList?: UnifiedImage[]) => void;
   onShowSettings: () => void;
 
   // Chat settings

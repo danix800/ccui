@@ -5,6 +5,7 @@
 import { useState, useRef, useEffect } from 'react';
 
 import type { DiffInfo } from '@/hooks/useCodeEditor';
+import type { UnifiedImage } from '@/hooks/useImageOperations';
 import type { ProjectViewModel } from '@shared/models';
 import type { MutableRefObject } from 'react';
 
@@ -13,12 +14,14 @@ interface FileObject {
   path: string;
   projectName?: string;
   diffInfo?: DiffInfo | null;
+  /** Direct image source URL (for base64/data-url images) */
+  src?: string;
 }
 
 interface UseEditorStateReturn {
   editingFile: FileObject | null;
   editingImage: FileObject | null;
-  allImages: string[];
+  allImages: UnifiedImage[];
   editorWidth: number;
   isResizing: boolean;
   editorExpanded: boolean;
@@ -26,7 +29,7 @@ interface UseEditorStateReturn {
   handleFileOpen: (
     filePath: string,
     diffInfo?: DiffInfo | null,
-    imageList?: string[] | null,
+    imageList?: UnifiedImage[] | null,
     selectedProject?: ProjectViewModel | null
   ) => void;
   handleImageNavigate: (
@@ -41,7 +44,7 @@ interface UseEditorStateReturn {
 export function useEditorState(): UseEditorStateReturn {
   const [editingFile, setEditingFile] = useState<FileObject | null>(null);
   const [editingImage, setEditingImage] = useState<FileObject | null>(null);
-  const [allImages, setAllImages] = useState<string[]>([]); // Track all images in conversation
+  const [allImages, setAllImages] = useState<UnifiedImage[]>([]); // Track all images in conversation
   const [editorWidth, setEditorWidth] = useState<number>(600);
   const [isResizing, setIsResizing] = useState<boolean>(false);
   const [editorExpanded, setEditorExpanded] = useState<boolean>(false);
@@ -50,20 +53,33 @@ export function useEditorState(): UseEditorStateReturn {
   const handleFileOpen = (
     filePath: string,
     diffInfo: DiffInfo | null = null,
-    imageList: string[] | null = null,
+    imageList: UnifiedImage[] | null = null,
     selectedProject?: ProjectViewModel | null
   ): void => {
+    // Check if this is a synthetic data-url path
+    const isDataUrl = filePath.startsWith('__data_url__:');
+
     // Create a file object
     const file: FileObject = {
-      name: filePath.split('/').pop() || '',
+      name: isDataUrl ? filePath.replace('__data_url__:', '') : filePath.split('/').pop() || '',
       path: filePath,
       projectName: selectedProject?.name,
-      diffInfo: diffInfo, // Pass along diff information if available
+      diffInfo: diffInfo,
     };
+
+    // For data-url images, find the matching UnifiedImage to get the src
+    if (isDataUrl && imageList) {
+      const altName = filePath.replace('__data_url__:', '');
+      const match = imageList.find((img) => img.type === 'data-url' && img.alt === altName);
+      if (match?.src) {
+        file.src = match.src;
+      }
+    }
 
     // Check if the file is an image
     const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico'];
-    const isImage = imageExtensions.some((ext) => filePath.toLowerCase().endsWith(ext));
+    const isImage =
+      isDataUrl || imageExtensions.some((ext) => filePath.toLowerCase().endsWith(ext));
 
     if (isImage && !diffInfo) {
       // Open in image viewer (no diff support for images)
@@ -87,7 +103,16 @@ export function useEditorState(): UseEditorStateReturn {
   ): void => {
     if (!editingImage || allImages.length === 0) return;
 
-    const currentIndex = allImages.findIndex((img) => img === editingImage.path);
+    // Find current index by matching path or src
+    const currentIndex = allImages.findIndex((img) => {
+      if (editingImage.src && img.type === 'data-url') {
+        return img.src === editingImage.src;
+      }
+      if (img.type === 'file') {
+        return img.filePath === editingImage.path;
+      }
+      return false;
+    });
     if (currentIndex === -1) return;
 
     let newIndex: number;
@@ -97,12 +122,20 @@ export function useEditorState(): UseEditorStateReturn {
       newIndex = currentIndex > 0 ? currentIndex - 1 : allImages.length - 1;
     }
 
-    const newPath = allImages[newIndex];
-    setEditingImage({
-      name: newPath.split('/').pop() || '',
-      path: newPath,
-      projectName: selectedProject?.name,
-    });
+    const newImage = allImages[newIndex];
+    if (newImage.type === 'file') {
+      setEditingImage({
+        name: newImage.filePath?.split('/').pop() || '',
+        path: newImage.filePath ?? '',
+        projectName: selectedProject?.name,
+      });
+    } else {
+      setEditingImage({
+        name: newImage.alt,
+        path: `__data_url__:${newImage.alt}`,
+        src: newImage.src,
+      });
+    }
   };
 
   const handleCloseEditor = (): void => {

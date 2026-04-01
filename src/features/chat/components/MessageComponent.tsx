@@ -34,6 +34,7 @@ import { shouldGroupMessages } from '@/utils/messageGrouping';
 import { isRecord } from '@shared/utils/record';
 
 import type { PreviewImageArg } from '@/features/chat/components/UserMessage';
+import type { UnifiedImage } from '@/hooks/useImageOperations';
 import type { PermissionRequest } from '@/types/messageHandlers';
 import type { UnknownRecord } from '@shared/models/core/common';
 
@@ -101,6 +102,7 @@ interface MessageComponentProps {
   ) => void;
   onPreviewImage?: (img?: PreviewImageArg) => void;
   onRegisterImage?: (path: string) => void;
+  onRegisterUnifiedImage?: (image: UnifiedImage) => void;
   onShowSettings?: () => void;
   pendingPermissionRequests?: PermissionRequest[];
   permissionGrantState?: unknown;
@@ -210,6 +212,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
     provider,
     model,
     onRegisterImage,
+    onRegisterUnifiedImage,
     onPreviewImage,
     pendingPermissionRequests,
   }) => {
@@ -962,6 +965,29 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
       // Skip for skill content which should be full width
       const isSkillContent = message?.isSkillContent;
       const userMessage = message as React.ComponentProps<typeof UserMessage>['message'];
+
+      // Register user images into the unified image tracking sequence
+      if (onRegisterUnifiedImage && userMessage) {
+        if (userMessage.images) {
+          for (const img of userMessage.images) {
+            onRegisterUnifiedImage({
+              type: 'data-url',
+              src: img.data,
+              alt: img.name,
+            });
+          }
+        }
+        if (userMessage.base64Images) {
+          for (let idx = 0; idx < userMessage.base64Images.length; idx++) {
+            const img = userMessage.base64Images[idx];
+            onRegisterUnifiedImage({
+              type: 'data-url',
+              src: `data:${img.mediaType};base64,${img.data}`,
+              alt: `Image ${idx + 1}`,
+            });
+          }
+        }
+      }
       return (
         <div
           ref={messageRef}

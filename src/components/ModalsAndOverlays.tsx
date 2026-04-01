@@ -13,6 +13,8 @@ import PRDEditor from '@/features/taskmaster/components/PRDEditor';
 import TaskDetail from '@/features/taskmaster/components/TaskDetail';
 import { isRecord } from '@shared/utils/record';
 
+import type { UnifiedImage } from '@/hooks/useImageOperations';
+
 function getPath(value: unknown): string | undefined {
   if (!isRecord(value)) return undefined;
   return typeof value.path === 'string' ? value.path : undefined;
@@ -27,7 +29,7 @@ interface ModalsAndOverlaysProps {
   shouldShowTasksTab?: boolean;
   // Terminal state
   showFloatingTerminal?: boolean;
-  allImages?: string[];
+  allImages?: UnifiedImage[];
   currentProject?: unknown | null;
   editingImage?: unknown | null;
   editorExpanded?: boolean;
@@ -144,8 +146,16 @@ const ModalsAndOverlays: React.FC<ModalsAndOverlaysProps> = ({
           onClose={handleCloseEditor}
           onNavigate={handleImageNavigate}
           currentIndex={
-            editingImageFile?.path
-              ? allImages.findIndex((img) => img === editingImageFile.path)
+            editingImageFile
+              ? allImages.findIndex((img) => {
+                  if (editingImageFile.src && img.type === 'data-url') {
+                    return img.src === editingImageFile.src;
+                  }
+                  if (img.type === 'file') {
+                    return img.filePath === editingImageFile.path;
+                  }
+                  return false;
+                })
               : -1
           }
           totalImages={allImages.length}

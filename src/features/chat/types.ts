@@ -3,6 +3,7 @@
  * Provides typed interfaces for chat components and hooks
  */
 
+import type { UnifiedImage } from '@/hooks/useImageOperations';
 import type {
   Message,
   SessionListItem,
@@ -49,7 +50,7 @@ export interface FileOpenParams {
     oldContent: string;
     newContent: string;
   };
-  imageList?: string[];
+  imageList?: UnifiedImage[];
 }
 
 // Chat interface props types

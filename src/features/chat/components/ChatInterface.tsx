@@ -30,7 +30,6 @@ import { CompactBoundaryDivider } from '@/features/chat/components/CompactBounda
 import EditorPanel from '@/features/chat/components/EditorPanel';
 import EmptyStateView from '@/features/chat/components/EmptyStateView';
 import IdleSessionBar from '@/features/chat/components/IdleSessionBar';
-import ImagePreviewModal from '@/features/chat/components/ImagePreviewModal';
 import MessageComponent from '@/features/chat/components/MessageComponent';
 import ModeControlsRow from '@/features/chat/components/ModeControlsRow';
 import PaginationIndicators from '@/features/chat/components/PaginationIndicators';
@@ -65,6 +64,7 @@ import { isRecord } from '@shared/utils/record';
 
 import type { PendingViewSession, TokenBudget } from '@/features/chat/types';
 import type { DiffInfo } from '@/hooks/useCodeEditor';
+import type { UnifiedImage } from '@/hooks/useImageOperations';
 import type { ChatMessage as BuiltInChatMessage } from '@/utils/builtInCommands';
 import type { Command as GrouperCommand } from '@/utils/commandGrouper';
 import type { InboundWsEventWithMeta } from '@/utils/websocket';
@@ -78,7 +78,7 @@ interface ChatInterfaceProps {
   messages: InboundWsEventWithMeta[];
 
   // File handling
-  onFileOpen: (filePath: string, diffInfo?: DiffInfo | null, imageList?: string[]) => void;
+  onFileOpen: (filePath: string, diffInfo?: DiffInfo | null, imageList?: UnifiedImage[]) => void;
 
   // Input focus
   onInputFocusChange?: (focused: boolean) => void;
@@ -576,8 +576,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     enabled: showOutline,
   });
 
-  // Global image preview state for unified preview experience
-  const [globalPreviewImage, setGlobalPreviewImage] = useState<unknown | null>(null);
   // Track whether we've done the initial message load for this component instance
   const hasInitialLoadRef = useRef<boolean>(false);
   const [isInputFocused, _setIsInputFocused] = useState<boolean>(false);
@@ -833,7 +831,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico'];
 
   const handleFileOpenViaVSCode = useCallback(
-    (filePath: string, diffInfo?: DiffInfo | null, imageList?: string[]) => {
+    (filePath: string, diffInfo?: DiffInfo | null, imageList?: UnifiedImage[]) => {
       const isImage = IMAGE_EXTENSIONS.some((ext) => filePath.toLowerCase().endsWith(ext));
 
       if (isImage) {
@@ -865,10 +863,11 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   );
 
   // Image tracking hook
-  const { registerImagePath, handleFileOpenWithImages } = useImageTracking({
-    selectedSession,
-    onFileOpen: handleFileOpenViaVSCode,
-  });
+  const { registerImage, registerImagePath, handleFileOpenWithImages, handleUnifiedImageOpen } =
+    useImageTracking({
+      selectedSession,
+      onFileOpen: handleFileOpenViaVSCode,
+    });
 
   // Reset streaming state helper
   const resetStreamingState = useCallback(() => {
@@ -1414,7 +1413,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                                   : claudeModel
                           }
                           onRegisterImage={registerImagePath}
-                          onPreviewImage={setGlobalPreviewImage}
+                          onRegisterUnifiedImage={registerImage}
+                          onPreviewImage={(img) => {
+                            if (img) {
+                              handleUnifiedImageOpen({
+                                type: 'data-url',
+                                src: img.src,
+                                alt: img.alt || 'Image',
+                              });
+                            }
+                          }}
                         />
                       );
                     })}
@@ -1943,9 +1951,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           onMaximizeToggle={() => setIsEditorMaximized((v) => !v)}
         />
       </div>
-
-      {/* Global image preview modal - unified style with ImageViewer */}
-      <ImagePreviewModal image={globalPreviewImage} onClose={() => setGlobalPreviewImage(null)} />
 
       {/* Rewind message selector modal */}
       {showRewindSelector && (

@@ -8,6 +8,8 @@ interface FileItem {
   name: string;
   path: string;
   projectName: string;
+  /** Direct image source URL (for base64/data-url images that don't need API fetch) */
+  src?: string;
 }
 
 interface ImageViewerProps {
@@ -27,10 +29,13 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
   currentIndex = -1,
   totalImages = 0,
 }) => {
-  const imagePath = `/api/projects/${file?.projectName}/files/content?path=${encodeURIComponent(file?.path ?? '')}`;
+  const hasDirectSrc = Boolean(file?.src);
+  const imagePath = hasDirectSrc
+    ? ''
+    : `/api/projects/${file?.projectName}/files/content?path=${encodeURIComponent(file?.path ?? '')}`;
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(!hasDirectSrc);
 
   const hasNavigation = totalImages > 1 && onNavigate;
 
@@ -98,6 +103,14 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
   };
 
   useEffect(() => {
+    // For direct src images (base64/data-url), use the src directly
+    if (file?.src) {
+      setImageUrl(file.src);
+      setLoading(false);
+      setError(null);
+      return;
+    }
+
     let objectUrl: string | undefined;
     const controller = new AbortController();
 
@@ -137,7 +150,7 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [imagePath]);
+  }, [imagePath, file?.src]);
 
   return (
     <div
@@ -217,7 +230,9 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
         </div>
 
         <div className="p-4 border-t bg-gray-50 dark:bg-gray-800">
-          <p className="text-sm text-gray-600 dark:text-gray-400 truncate">{file?.path}</p>
+          {!hasDirectSrc && (
+            <p className="text-sm text-gray-600 dark:text-gray-400 truncate">{file?.path}</p>
+          )}
           {hasNavigation && (
             <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
               <span className="hidden md:inline">Use ↑/↓ or ←/→ to navigate</span>

@@ -21,6 +21,7 @@ import { useProjectSessionSync } from '@/hooks/useProjects';
 import { useSplitViewState } from '@/hooks/useSplitViewState';
 
 import type { DiffInfo } from '@/hooks/useCodeEditor';
+import type { UnifiedImage } from '@/hooks/useImageOperations';
 import type { InboundWsEventWithMeta } from '@/utils/websocket';
 import type { WsCommand, ProjectViewModel, SessionListItem } from '@shared/models';
 
@@ -36,7 +37,7 @@ interface SplitSessionViewProps {
   messages: InboundWsEventWithMeta[];
 
   // File handling
-  onFileOpen: (filePath: string, diffInfo?: DiffInfo | null, imageList?: string[]) => void;
+  onFileOpen: (filePath: string, diffInfo?: DiffInfo | null, imageList?: UnifiedImage[]) => void;
 
   // Input focus
   onInputFocusChange: (focused: boolean) => void;

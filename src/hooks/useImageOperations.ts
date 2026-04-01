@@ -164,41 +164,81 @@ export function useImageAttachments() {
 }
 
 // ============================================================
+// UnifiedImage type
+// ============================================================
+
+/**
+ * Represents an image that can be displayed in the unified ImageViewer.
+ * Supports both file-path-based images (loaded via API) and data-url images (inline base64).
+ */
+export interface UnifiedImage {
+  type: 'file' | 'data-url';
+  /** File path for 'file' type images (used to load via API) */
+  filePath?: string;
+  /** Direct image source URL for 'data-url' type images (e.g. base64 data URL) */
+  src?: string;
+  /** Display name / alt text */
+  alt: string;
+}
+
+/** Unique key for deduplication */
+function unifiedImageKey(image: UnifiedImage): string {
+  return image.type === 'file' ? `file:${image.filePath}` : `data-url:${image.src}`;
+}
+
+// ============================================================
 // useImageTracking
 // ============================================================
 
 /**
- * Custom hook to track and manage image paths from Read tool results
- * Extracted from ChatInterface.jsx to reduce component complexity
+ * Custom hook to track and manage images from Read tool results and user messages.
+ * Supports both file-path images and data-url (base64) images in a unified sequence.
  */
 export function useImageTracking({
   selectedSession,
   onFileOpen,
 }: {
   selectedSession: SessionListItem | null;
-  onFileOpen: (filePath: string, diffInfo?: DiffInfo | null, imageList?: string[]) => void;
+  onFileOpen: (filePath: string, diffInfo?: DiffInfo | null, imageList?: UnifiedImage[]) => void;
 }) {
-  // Ref to store image paths as they're rendered
-  const imagePathsRef = useRef<string[]>([]);
+  // Ref to store unified images as they're rendered
+  const imagesRef = useRef<UnifiedImage[]>([]);
+  const imageKeysRef = useRef<Set<string>>(new Set());
 
-  // Clear image paths when session changes
+  // Clear images when session changes
   useEffect(() => {
-    imagePathsRef.current = [];
+    imagesRef.current = [];
+    imageKeysRef.current = new Set();
   }, [selectedSession?.id]);
 
-  // Function to register an image path when a Read tool renders
-  const registerImagePath = useCallback((filePath: string): void => {
-    const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico'];
-    const isImage = imageExtensions.some((ext) => filePath.toLowerCase().endsWith(ext));
-
-    if (isImage && !imagePathsRef.current.includes(filePath)) {
-      imagePathsRef.current = [...imagePathsRef.current, filePath];
+  // Register a unified image
+  const registerImage = useCallback((image: UnifiedImage): void => {
+    const key = unifiedImageKey(image);
+    if (!imageKeysRef.current.has(key)) {
+      imageKeysRef.current.add(key);
+      imagesRef.current = [...imagesRef.current, image];
     }
   }, []);
 
-  // Get all registered image paths
-  const getImagePaths = useCallback((): string[] => {
-    return [...imagePathsRef.current];
+  // Register an image by file path (backward-compatible wrapper)
+  const registerImagePath = useCallback(
+    (filePath: string): void => {
+      const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico'];
+      const isImage = imageExtensions.some((ext) => filePath.toLowerCase().endsWith(ext));
+      if (isImage) {
+        registerImage({
+          type: 'file',
+          filePath,
+          alt: filePath.split('/').pop() || filePath,
+        });
+      }
+    },
+    [registerImage]
+  );
+
+  // Get all registered images
+  const getImages = useCallback((): UnifiedImage[] => {
+    return [...imagesRef.current];
   }, []);
 
   // Wrapped onFileOpen that includes image list for navigation
@@ -210,20 +250,34 @@ export function useImageTracking({
       const isImage = imageExtensions.some((ext) => filePath.toLowerCase().endsWith(ext));
 
       if (isImage && !diffInfo) {
-        // Register this image path
         registerImagePath(filePath);
-        const imageList = getImagePaths();
+        const imageList = getImages();
         onFileOpen(filePath, diffInfo, imageList);
       } else {
         onFileOpen(filePath, diffInfo);
       }
     },
-    [onFileOpen, getImagePaths, registerImagePath]
+    [onFileOpen, getImages, registerImagePath]
+  );
+
+  // Open a unified image (for data-url images from user messages)
+  const handleUnifiedImageOpen = useCallback(
+    (image: UnifiedImage): void => {
+      if (!onFileOpen) return;
+      registerImage(image);
+      const imageList = getImages();
+      // Use a synthetic path for data-url images; for file images, use the actual path
+      const filePath = image.type === 'file' ? (image.filePath ?? '') : `__data_url__:${image.alt}`;
+      onFileOpen(filePath, null, imageList);
+    },
+    [onFileOpen, getImages, registerImage]
   );
 
   return {
+    registerImage,
     registerImagePath,
-    getImagePaths,
+    getImages,
     handleFileOpenWithImages,
+    handleUnifiedImageOpen,
   };
 }
