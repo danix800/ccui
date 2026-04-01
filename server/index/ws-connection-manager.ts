@@ -342,7 +342,6 @@ export class WebSocketWriter {
       'permission.cancelled',
       'permission.auto_allowed',
       'permission.auto_denied',
-      'permission.timeout_fallback',
       'system.progress',
       'error',
     ]);

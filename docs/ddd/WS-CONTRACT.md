@@ -162,13 +162,6 @@ export type WsPermissionEvents =
       provider?: 'claude' | 'cursor' | 'codex';
       toolName: string;
       reason?: string;
-    }
-  | {
-      type: 'permission.timeout_fallback';
-      provider?: 'claude' | 'cursor' | 'codex';
-      originalRequestId: string;
-      toolName?: string;
-      message?: string;
     };
 
 export type WsTaskMasterEvents =

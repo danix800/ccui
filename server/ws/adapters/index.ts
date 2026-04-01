@@ -335,20 +335,6 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
       break;
     }
 
-    case 'claude-permission-timeout-fallback': {
-      events.push({
-        type: 'permission.timeout_fallback',
-        provider: 'claude',
-        originalRequestId:
-          getStringField(event, 'originalRequestId') || getStringField(event, 'requestId') || '',
-        toolName: getStringField(event, 'toolName'),
-        message: getStringField(event, 'message'),
-        sessionId,
-        timestamp,
-      });
-      break;
-    }
-
     case 'claude-complete': {
       // Session completed
       events.push({

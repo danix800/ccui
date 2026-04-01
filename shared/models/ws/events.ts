@@ -221,14 +221,6 @@ export const WsPermissionAutoDeniedEventSchema = WsBaseEventSchema.extend({
   reason: z.string().optional(),
 });
 
-export const WsPermissionTimeoutFallbackEventSchema = WsBaseEventSchema.extend({
-  type: z.literal('permission.timeout_fallback'),
-  provider: z.enum(['claude', 'cursor', 'codex', 'opencode']).optional(),
-  originalRequestId: z.string(),
-  toolName: z.string().optional(),
-  message: z.string().optional(),
-});
-
 // ============================================================================
 // UNION TYPE
 // ============================================================================
@@ -253,7 +245,6 @@ export const WsEventSchema = z.discriminatedUnion('type', [
   WsPermissionCancelledEventSchema,
   WsPermissionAutoAllowedEventSchema,
   WsPermissionAutoDeniedEventSchema,
-  WsPermissionTimeoutFallbackEventSchema,
 ]);
 
 // ============================================================================
@@ -282,7 +273,4 @@ export type WsPermissionRequestEvent = z.infer<typeof WsPermissionRequestEventSc
 export type WsPermissionCancelledEvent = z.infer<typeof WsPermissionCancelledEventSchema>;
 export type WsPermissionAutoAllowedEvent = z.infer<typeof WsPermissionAutoAllowedEventSchema>;
 export type WsPermissionAutoDeniedEvent = z.infer<typeof WsPermissionAutoDeniedEventSchema>;
-export type WsPermissionTimeoutFallbackEvent = z.infer<
-  typeof WsPermissionTimeoutFallbackEventSchema
->;
 export type WsEvent = z.infer<typeof WsEventSchema>;

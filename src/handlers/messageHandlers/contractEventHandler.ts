@@ -89,10 +89,6 @@ export function handleWsEvent(event: WsEvent, deps: MessageHandlerDeps): void {
       handlePermissionCancelled(event, deps);
       break;
 
-    case 'permission.timeout_fallback':
-      handlePermissionTimeoutFallback(event, deps);
-      break;
-
     case 'token.budget':
       handleTokenBudget(event, deps);
       break;
@@ -637,8 +633,8 @@ function handleSessionStatus(
       onSessionInactive?.(event.sessionId);
       // NOTE: Do NOT clear pending permission requests here.
       // Permission requests have their own lifecycle events
-      // (permission.cancelled, permission.timeout_fallback) and a
-      // countdown timer in the UI.  Clearing them on session-idle
+      // (permission.cancelled) and a countdown timer in the UI.
+      // Clearing them on session-idle
       // causes a race where the banner is wiped before the user can act.
     }
 
@@ -788,16 +784,6 @@ function handlePermissionCancelled(
 ): void {
   const { setPendingPermissionRequests } = deps;
   setPendingPermissionRequests((prev) => prev.filter((req) => req.requestId !== event.requestId));
-}
-
-function handlePermissionTimeoutFallback(
-  event: WsEvent & { type: 'permission.timeout_fallback' },
-  deps: MessageHandlerDeps
-): void {
-  const { setPendingPermissionRequests } = deps;
-  setPendingPermissionRequests((prev) =>
-    prev.filter((req) => req.requestId !== event.originalRequestId)
-  );
 }
 
 /**

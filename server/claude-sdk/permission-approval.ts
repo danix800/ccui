@@ -10,7 +10,6 @@ import { isPlainRecord } from '@shared/utils/record';
 
 // Type definitions
 export interface WaitForApprovalOptions {
-  timeoutMs?: number;
   signal?: AbortSignal;
   onCancel?: (reason: string) => void;
 }
@@ -45,12 +44,6 @@ export interface FilePermissionRequest {
 // SDK can pause tool execution while the UI decides what to do.
 const pendingToolApprovals = new Map<string, (decision: ApprovalDecision) => void>();
 
-// Default approval timeout kept under the SDK's 60s control timeout.
-// This does not change SDK limits; it only defines how long we wait for the UI,
-// introduced to avoid hanging the run when no decision arrives.
-const TOOL_APPROVAL_TIMEOUT_MS =
-  parseInt(process.env.CLAUDE_TOOL_APPROVAL_TIMEOUT_MS || '55000', 10) || 55000;
-
 /**
  * Wait for a UI approval decision, honoring SDK cancellation.
  * This does not auto-approve or auto-deny; it only resolves with UI input,
@@ -61,7 +54,7 @@ function waitForToolApproval(
   requestId: string,
   options: WaitForApprovalOptions = {}
 ): Promise<ApprovalDecision | null> {
-  const { timeoutMs = TOOL_APPROVAL_TIMEOUT_MS, signal, onCancel } = options;
+  const { signal, onCancel } = options;
 
   return new Promise((resolve) => {
     let settled = false;
@@ -75,18 +68,10 @@ function waitForToolApproval(
 
     const cleanup = () => {
       pendingToolApprovals.delete(requestId);
-      clearTimeout(timeout);
       if (signal && abortHandler) {
         signal.removeEventListener('abort', abortHandler);
       }
     };
-
-    // Timeout is local to this process; it does not override SDK timing.
-    // It exists to prevent the UI prompt from lingering indefinitely.
-    const timeout = setTimeout(() => {
-      onCancel?.('timeout');
-      finalize(null);
-    }, timeoutMs);
 
     const abortHandler = () => {
       // If the SDK cancels the control request, stop waiting to avoid
@@ -125,9 +110,6 @@ function resolveToolApproval(requestId: string, decision: ApprovalDecision): voi
 // AI Master workspace for file-based permission hooks
 const AI_MASTER_WORKSPACE = path.join(process.cwd(), '.claude-code-ui', 'ai-master');
 
-// File-based permission timeout (slightly less than hook timeout)
-const FILE_PERMISSION_TIMEOUT_MS =
-  parseInt(process.env.FILE_PERMISSION_TIMEOUT_MS || '55000', 10) || 55000;
 const FILE_PERMISSION_POLL_INTERVAL_MS = 500;
 
 /**
@@ -172,11 +154,12 @@ async function writePendingPermission(
 }
 
 /**
- * Wait for a decision file from AI Master
+ * Wait for a decision file from AI Master, polling indefinitely until
+ * a decision arrives or the signal is aborted.
  */
 async function waitForFileDecision(
   requestId: string,
-  timeoutMs: number = FILE_PERMISSION_TIMEOUT_MS
+  signal?: AbortSignal
 ): Promise<FileDecision | null> {
   const decisionsDir = path.join(AI_MASTER_WORKSPACE, 'permissions', 'decisions');
   await fs.mkdir(decisionsDir, { recursive: true });
@@ -184,9 +167,7 @@ async function waitForFileDecision(
   const decisionFile = path.join(decisionsDir, `${requestId}.json`);
   const pendingFile = path.join(AI_MASTER_WORKSPACE, 'permissions', 'pending', `${requestId}.json`);
 
-  const startTime = Date.now();
-
-  while (Date.now() - startTime < timeoutMs) {
+  while (!signal?.aborted) {
     try {
       const content = await fs.readFile(decisionFile, 'utf8');
       const decision: FileDecision = JSON.parse(content);
@@ -212,14 +193,14 @@ async function waitForFileDecision(
     await new Promise((resolve) => setTimeout(resolve, FILE_PERMISSION_POLL_INTERVAL_MS));
   }
 
-  // Timeout - clean up pending file
+  // Aborted - clean up pending file
   try {
     await fs.unlink(pendingFile);
   } catch {
     /* ignore */
   }
 
-  console.log(`[FilePermission] Timeout waiting for decision: ${requestId}`);
+  console.log(`[FilePermission] Cancelled waiting for decision: ${requestId}`);
   return null;
 }
 
@@ -235,37 +216,35 @@ async function waitForFileBasedApproval(
   cwd?: string,
   options: WaitForApprovalOptions = {}
 ): Promise<ApprovalDecision | null> {
-  const { timeoutMs = FILE_PERMISSION_TIMEOUT_MS, signal, onCancel } = options;
+  const { signal, onCancel } = options;
 
   // Write the pending request
   await writePendingPermission(requestId, sessionId, toolName, toolInput, cwd);
 
-  // Create a promise that can be cancelled
-  let cancelled = false;
+  if (signal?.aborted) {
+    onCancel?.('cancelled');
+    return { cancelled: true };
+  }
+
   const abortHandler = () => {
-    cancelled = true;
     onCancel?.('cancelled');
   };
 
   if (signal) {
-    if (signal.aborted) {
-      onCancel?.('cancelled');
-      return { cancelled: true };
-    }
     signal.addEventListener('abort', abortHandler, { once: true });
   }
 
   try {
-    // Wait for the decision with polling
-    const decision = await waitForFileDecision(requestId, timeoutMs);
+    // Poll for the decision; pass the signal so the loop stops on abort
+    const decision = await waitForFileDecision(requestId, signal);
 
-    if (cancelled) {
+    if (signal?.aborted) {
       return { cancelled: true };
     }
 
     if (!decision) {
-      onCancel?.('timeout');
-      return null; // Timeout
+      // Cancelled via signal
+      return { cancelled: true };
     }
 
     // Convert file decision format to SDK format

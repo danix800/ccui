@@ -358,24 +358,15 @@ async function handleFileBasedPermission({
   }
 
   if (!fileDecision) {
-    // Timeout - fall back to normal permission flow
-    console.log(`[PERMISSION] File-based hook timeout, falling back to UI flow`);
+    // Cancelled via signal - fall back to normal permission flow
+    console.log(`[PERMISSION] File-based hook cancelled, falling back to UI flow`);
 
     // Cancel the file-based request so UI can remove it from pending list
     sendEvent(ws, {
       type: 'claude-permission-cancelled',
       requestId: fileRequestId,
-      reason: 'timeout_fallback_to_ui',
+      reason: 'cancelled_fallback_to_ui',
       sessionId: currentSessionId,
-    });
-
-    // Send a notification to help users understand what happened
-    sendEvent(ws, {
-      type: 'claude-permission-timeout-fallback',
-      originalRequestId: fileRequestId,
-      toolName: safeToolName,
-      sessionId: currentSessionId,
-      message: 'AI Master did not respond in time. Please approve manually.',
     });
 
     return null; // Fall through to UI-based approval
@@ -437,15 +428,8 @@ async function handleUIPermission({
   }
 
   if (!decision) {
-    // Notify the frontend so the stale permission card is removed
-    sendEvent(ws, {
-      type: 'claude-permission-timeout-fallback',
-      originalRequestId: requestId,
-      toolName: safeToolName,
-      sessionId: currentSessionId,
-      message: 'Permission request timed out',
-    });
-    return { behavior: 'deny', message: 'Permission request timed out' };
+    // This should not normally happen (only if signal aborted without cancelled flag)
+    return { behavior: 'deny', message: 'Permission request cancelled' };
   }
 
   if (decision.cancelled) {
