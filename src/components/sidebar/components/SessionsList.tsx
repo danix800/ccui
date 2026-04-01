@@ -76,7 +76,7 @@ const SessionsList: React.FC<SessionsListProps> = ({
 }) => {
   const rawSessions = getAllSessions(project);
 
-  // Sort: pinned sessions first (by pinned timestamp descending), then unpinned in original order
+  // Sort: pinned sessions first (by lastActivity descending), then unpinned in original order
   const sessions = useMemo(() => {
     const pinned: SessionListItem[] = [];
     const unpinned: SessionListItem[] = [];
@@ -87,7 +87,7 @@ const SessionsList: React.FC<SessionsListProps> = ({
         unpinned.push(s);
       }
     }
-    pinned.sort((a, b) => (pinnedMap[b.id] ?? 0) - (pinnedMap[a.id] ?? 0));
+    pinned.sort((a, b) => new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime());
     return [...pinned, ...unpinned];
   }, [rawSessions, pinnedMap]);
 
