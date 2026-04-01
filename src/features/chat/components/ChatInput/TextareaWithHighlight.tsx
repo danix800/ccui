@@ -66,7 +66,7 @@ const TextareaWithHighlight = forwardRef<HTMLTextAreaElement, TextareaWithHighli
       onFocus,
       onBlur,
       onClick,
-      isLoading,
+      isLoading: _isLoading,
       provider,
       isTextareaExpanded: _isTextareaExpanded,
       setIsTextareaExpanded,
@@ -159,7 +159,7 @@ const TextareaWithHighlight = forwardRef<HTMLTextAreaElement, TextareaWithHighli
                       ? t('messageTypes.opencode')
                       : t('messageTypes.claude'),
             })}
-            disabled={isLoading || disabled}
+            disabled={disabled}
             className="chat-input-placeholder block w-full pl-4 pr-20 sm:pr-44 py-1.5 sm:py-4 bg-transparent rounded-2xl focus:outline-none text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 disabled:opacity-50 resize-none min-h-[50px] sm:min-h-[80px] max-h-[40vh] sm:max-h-[300px] overflow-y-auto text-base leading-6 transition-all duration-200"
           />
           {children}

@@ -394,10 +394,11 @@ function ChatInput({
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
-      if (isLoading) return;
+
+      const trimmedInput = input.trim();
+      if (!trimmedInput) return;
 
       // Intercept slash commands — execute through the command pipeline
-      const trimmedInput = input.trim();
       if (trimmedInput.startsWith('/')) {
         const commandName = trimmedInput.split(/\s/)[0];
         const matchingCommand = slashCommands.find((c) => c.name === commandName);
@@ -407,9 +408,66 @@ function ChatInput({
         }
       }
 
+      // When agent is running, inject message via REST API instead of WebSocket
+      if (isLoading && currentSessionId && selectedProject) {
+        const userMessage: AppChatMessage = {
+          type: 'user',
+          content: trimmedInput,
+          timestamp: new Date(),
+        };
+        setChatMessages((prev) => [...prev, userMessage]);
+        setInput('');
+        setIsTextareaExpanded(false);
+        if (textareaRef.current) {
+          textareaRef.current.style.height = 'auto';
+        }
+        setTimeout(() => scrollToBottom(), 100);
+
+        try {
+          const response = await authenticatedFetch(
+            `/api/internal/sessions/${currentSessionId}/message`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                projectPath: selectedProject.path,
+                message: trimmedInput,
+              }),
+            }
+          );
+          if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}));
+            throw new Error((errorData as { error?: string }).error || 'Failed to inject message');
+          }
+        } catch (error) {
+          setChatMessages((prev) => [
+            ...prev,
+            {
+              type: 'error',
+              content: `Failed to inject message: ${error instanceof Error ? error.message : 'Unknown error'}`,
+              timestamp: new Date(),
+            },
+          ]);
+        }
+        return;
+      }
+
       await submitMessage(e, input, attachedImages);
     },
-    [isLoading, submitMessage, input, attachedImages, slashCommands, executeCommand]
+    [
+      isLoading,
+      currentSessionId,
+      selectedProject,
+      submitMessage,
+      input,
+      attachedImages,
+      slashCommands,
+      executeCommand,
+      setChatMessages,
+      setInput,
+      setIsTextareaExpanded,
+      scrollToBottom,
+    ]
   );
 
   const { handleKeyDown } = useKeyboardHandlers({

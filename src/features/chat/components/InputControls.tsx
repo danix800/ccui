@@ -28,7 +28,7 @@ const InputControls: React.FC<InputControlsProps> = ({
   onTranscript,
   onStreamingUpdate,
   onSubmit,
-  isLoading,
+  isLoading: _isLoading,
   hasInput,
   sendByCtrlEnter,
 }) => {
@@ -162,7 +162,7 @@ const InputControls: React.FC<InputControlsProps> = ({
         <button
           data-testid="send-button"
           type="submit"
-          disabled={!hasInput || isLoading || isBusy}
+          disabled={!hasInput || isBusy}
           onMouseDown={(e) => {
             e.preventDefault();
             onSubmit?.(e);
