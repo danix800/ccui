@@ -505,6 +505,10 @@ const CodeBlock: React.FC<CodeBlockProps> = ({
     );
   }
 
+  // Count meaningful lines to decide whether to show line numbers
+  const lineCount = raw.split('\n').filter((l) => l.trim().length > 0).length;
+  const showLineNumbers = lineCount > 2;
+
   // Code block with syntax highlighting
   return (
     <div className="relative group my-2">
@@ -557,6 +561,16 @@ const CodeBlock: React.FC<CodeBlockProps> = ({
       <SyntaxHighlighter
         language={language}
         style={oneDark}
+        showLineNumbers={showLineNumbers}
+        lineNumberStyle={{
+          color: '#636d83',
+          borderRight: '1px solid #3e4451',
+          paddingRight: '0.8em',
+          marginRight: '0.8em',
+          minWidth: '2em',
+          textAlign: 'right',
+          userSelect: 'none',
+        }}
         customStyle={{
           margin: 0,
           borderRadius: '0.5rem',
