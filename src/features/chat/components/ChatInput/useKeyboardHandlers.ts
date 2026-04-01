@@ -25,6 +25,10 @@ interface UseKeyboardHandlersParams {
   selectedSession: SessionListItem | null;
   sendByCtrlEnter: boolean;
   handleSubmit: (e: React.FormEvent | React.KeyboardEvent) => void;
+  promptSuggestion?: string | null;
+  onAcceptSuggestion?: () => string | null;
+  input: string;
+  setInput: React.Dispatch<React.SetStateAction<string>>;
 }
 
 interface UseKeyboardHandlersReturn {
@@ -52,6 +56,10 @@ export function useKeyboardHandlers({
   selectedSession,
   sendByCtrlEnter,
   handleSubmit,
+  promptSuggestion,
+  onAcceptSuggestion,
+  input,
+  setInput,
 }: UseKeyboardHandlersParams): UseKeyboardHandlersReturn {
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -97,9 +105,18 @@ export function useKeyboardHandlers({
         }
       }
 
-      // Handle Tab key for mode switching
+      // Handle Tab key — suggestion acceptance takes priority over mode switching
       if (e.key === 'Tab' && !showFileDropdown && !showCommandMenu) {
         e.preventDefault();
+        // If input is empty and we have a suggestion, accept it
+        if (!input.trim() && promptSuggestion && onAcceptSuggestion) {
+          const text = onAcceptSuggestion();
+          if (text) {
+            setInput(text);
+            return;
+          }
+        }
+        // Fallback: cycle permission modes
         const modes =
           provider === 'codex' || provider === 'opencode'
             ? ['default', 'acceptEdits', 'bypassPermissions']
@@ -113,6 +130,16 @@ export function useKeyboardHandlers({
           localStorage.setItem(`permissionMode-${selectedSession.id}`, newMode);
         }
         return;
+      }
+
+      // Handle Right Arrow — accept suggestion when input is empty
+      if (e.key === 'ArrowRight' && !input.trim() && promptSuggestion && onAcceptSuggestion) {
+        const text = onAcceptSuggestion();
+        if (text) {
+          e.preventDefault();
+          setInput(text);
+          return;
+        }
       }
 
       // Handle Enter key
@@ -148,6 +175,10 @@ export function useKeyboardHandlers({
       selectedSession,
       sendByCtrlEnter,
       handleSubmit,
+      promptSuggestion,
+      onAcceptSuggestion,
+      input,
+      setInput,
     ]
   );
 

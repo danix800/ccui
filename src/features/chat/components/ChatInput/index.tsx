@@ -113,6 +113,12 @@ interface ChatInputProps {
   }) => void;
   /** Disable input (e.g. when viewing an abandoned branch) */
   disabled?: boolean;
+  /** Prompt suggestion text to display as gray placeholder */
+  promptSuggestion?: string | null;
+  /** Called when suggestion should be cleared (user starts typing) */
+  onClearSuggestion?: () => void;
+  /** Called when user accepts suggestion (Tab/Right Arrow) — returns text */
+  onAcceptSuggestion?: () => string | null;
 }
 
 function ChatInput({
@@ -158,6 +164,9 @@ function ChatInput({
   onEditImage,
   onImageFilesHandlerReady,
   disabled,
+  promptSuggestion,
+  onClearSuggestion,
+  onAcceptSuggestion,
 }: ChatInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [isInputFocused, setIsInputFocused] = useState<boolean>(false);
@@ -488,6 +497,10 @@ function ChatInput({
     selectedSession: selectedSession,
     sendByCtrlEnter,
     handleSubmit,
+    promptSuggestion,
+    onAcceptSuggestion,
+    input,
+    setInput,
   });
 
   useEffect(() => {
@@ -573,8 +586,12 @@ function ChatInput({
         setIsTextareaExpanded(false);
       }
       detectCommand(newValue, cursorPos);
+      // Clear suggestion when user starts typing
+      if (newValue && onClearSuggestion) {
+        onClearSuggestion();
+      }
     },
-    [setInput, setIsTextareaExpanded, detectCommand]
+    [setInput, setIsTextareaExpanded, detectCommand, onClearSuggestion]
   );
 
   const handleClearInput = useCallback(() => {
@@ -640,6 +657,7 @@ function ChatInput({
         <TextareaWithHighlight
           ref={textareaRef}
           input={input}
+          promptSuggestion={!input && promptSuggestion ? promptSuggestion : undefined}
           onInputChange={handleInputChange}
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}

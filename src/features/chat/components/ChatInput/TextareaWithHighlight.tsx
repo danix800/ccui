@@ -16,6 +16,7 @@ interface TextareaWithHighlightProps {
   onKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   onPaste?: (e: React.ClipboardEvent<HTMLTextAreaElement>) => void;
   provider?: string;
+  promptSuggestion?: string;
   setIsTextareaExpanded?: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
@@ -68,6 +69,7 @@ const TextareaWithHighlight = forwardRef<HTMLTextAreaElement, TextareaWithHighli
       onClick,
       isLoading: _isLoading,
       provider,
+      promptSuggestion,
       isTextareaExpanded: _isTextareaExpanded,
       setIsTextareaExpanded,
       fileMentionRegex,
@@ -149,18 +151,21 @@ const TextareaWithHighlight = forwardRef<HTMLTextAreaElement, TextareaWithHighli
             onFocus={onFocus}
             onBlur={onBlur}
             onInput={handleInput}
-            placeholder={t('input.placeholder', {
-              provider:
-                provider === 'cursor'
-                  ? t('messageTypes.cursor')
-                  : provider === 'codex'
-                    ? t('messageTypes.codex')
-                    : provider === 'opencode'
-                      ? t('messageTypes.opencode')
-                      : t('messageTypes.claude'),
-            })}
+            placeholder={
+              promptSuggestion ||
+              t('input.placeholder', {
+                provider:
+                  provider === 'cursor'
+                    ? t('messageTypes.cursor')
+                    : provider === 'codex'
+                      ? t('messageTypes.codex')
+                      : provider === 'opencode'
+                        ? t('messageTypes.opencode')
+                        : t('messageTypes.claude'),
+              })
+            }
             disabled={disabled}
-            className="chat-input-placeholder block w-full pl-4 pr-20 sm:pr-44 py-1.5 sm:py-4 bg-transparent rounded-2xl focus:outline-none text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 disabled:opacity-50 resize-none min-h-[50px] sm:min-h-[80px] max-h-[40vh] sm:max-h-[300px] overflow-y-auto text-base leading-6 transition-all duration-200"
+            className={`chat-input-placeholder block w-full pl-4 pr-20 sm:pr-44 py-1.5 sm:py-4 bg-transparent rounded-2xl focus:outline-none text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 disabled:opacity-50 resize-none min-h-[50px] sm:min-h-[80px] max-h-[40vh] sm:max-h-[300px] overflow-y-auto text-base leading-6 transition-all duration-200${promptSuggestion ? ' placeholder-suggestion' : ''}`}
           />
           {children}
         </div>

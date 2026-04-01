@@ -14,6 +14,11 @@ import {
   isSessionAborted,
 } from '@server/claude-sdk/session-management';
 import { registerActiveAgent, deregisterSession } from '@server/claude-sdk/sidechain-poller';
+import {
+  generateSuggestion,
+  abortSuggestion,
+  trackAssistantMessage,
+} from '@server/claude-sdk/suggestion';
 import { appSessionDb } from '@server/database/app-sessions';
 import { tokenUsageDb } from '@server/database/token-usage';
 import { notifySessionCompleted, notifySessionError } from '@server/notifications/events';
@@ -341,6 +346,14 @@ function processMessage({
 }: ProcessMessageParams): ProcessMessageResult {
   const msg = message as SDKMessage;
 
+  // Abort any in-flight suggestion when a new user message comes in
+  {
+    const earlySessionId = capturedSessionId || sessionId || null;
+    if (isPersistent && msg.type === 'user' && earlySessionId) {
+      abortSuggestion(earlySessionId);
+    }
+  }
+
   // Register sidechain poller when we detect a subagent message
   {
     const ptui = typeof msg.parent_tool_use_id === 'string' ? msg.parent_tool_use_id : null;
@@ -397,7 +410,17 @@ function processMessage({
   // immediately instead of waiting for the delayed 'result' summary message.
   const shouldBreak = false;
   if (isPersistent && msg.type === 'assistant') {
-    const assistantMsg = msg as { message?: { stop_reason?: string } };
+    // Track assistant message text for suggestion context
+    const assistantMsg = msg as {
+      message?: { stop_reason?: string; content?: Array<{ type: string; text?: string }> };
+    };
+    if (currentSessionId && assistantMsg.message?.content) {
+      const textBlock = assistantMsg.message.content.find((b) => b.type === 'text');
+      if (textBlock?.text) {
+        trackAssistantMessage(currentSessionId, textBlock.text);
+      }
+    }
+
     if (assistantMsg.message?.stop_reason === 'end_turn' && currentSessionId) {
       updateSessionStatus(currentSessionId, 'completed');
       const maybeSender = ws as { send?: (data: unknown) => void };
@@ -407,6 +430,9 @@ function processMessage({
         exitCode: 0,
         isNewSession: false,
       });
+
+      // Generate prompt suggestion asynchronously (best-effort)
+      generateSuggestion(currentSessionId, maybeSender).catch(() => {});
     }
   }
 
@@ -432,6 +458,9 @@ function processMessage({
           exitCode: 0,
           isNewSession: false,
         });
+
+        // Generate prompt suggestion asynchronously (fallback)
+        generateSuggestion(currentSessionId, maybeSender).catch(() => {});
       }
     }
   }

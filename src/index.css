@@ -501,6 +501,18 @@
     opacity: 1 !important;
     -webkit-text-fill-color: rgb(75 85 99) !important;
   }
+
+  /* Prompt suggestion placeholder — slightly more visible and italic */
+  .placeholder-suggestion::placeholder {
+    color: rgb(156 163 175) !important;
+    opacity: 0.8;
+    font-style: italic;
+  }
+
+  .dark .placeholder-suggestion::placeholder {
+    color: rgb(156 163 175) !important;
+    opacity: 0.6;
+  }
   
   /* WebKit specific placeholder styles */
   textarea::-webkit-input-placeholder {

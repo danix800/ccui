@@ -53,6 +53,7 @@ import { useFileManagement } from '@/hooks/useFileOperations';
 import { useImageTracking } from '@/hooks/useImageOperations';
 import { useMemoryDebugAvailable } from '@/hooks/useMemoryDebug';
 import { usePermissionHandling } from '@/hooks/usePermissions';
+import { usePromptSuggestion } from '@/hooks/usePromptSuggestion';
 import { useProviderState } from '@/hooks/useProviderState';
 import { authenticatedFetch } from '@/utils/api';
 import { calculateDiff } from '@/utils/diffUtils';
@@ -1060,6 +1061,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     onSessionNotProcessing,
   });
 
+  // Prompt suggestion hook
+  const {
+    suggestion: promptSuggestion,
+    clearSuggestion,
+    acceptSuggestion,
+  } = usePromptSuggestion(messages, currentSessionId, isLoading);
+
   // Textarea effects hook
   useTextareaEffects({
     textareaRef,
@@ -1879,6 +1887,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               onEditImage={handleEditImage}
               onImageFilesHandlerReady={handleImageFilesHandlerReady}
               disabled={!!outlineViewingBranch}
+              promptSuggestion={promptSuggestion}
+              onClearSuggestion={clearSuggestion}
+              onAcceptSuggestion={acceptSuggestion}
             />
           </div>
         </div>
