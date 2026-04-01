@@ -79,9 +79,7 @@
     "allowOnce": "允许一次",
     "allowAndRemember": "允许并记住",
     "allowSaved": "允许（已保存）",
-    "deny": "拒绝",
-    "countdown": "{{seconds}}秒",
-    "expired": "已过期"
+    "deny": "拒绝"
   },
   "askUser": {
     "title": "向你提问",

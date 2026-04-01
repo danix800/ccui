@@ -79,9 +79,7 @@
     "allowOnce": "Allow once",
     "allowAndRemember": "Allow & remember",
     "allowSaved": "Allow (saved)",
-    "deny": "Deny",
-    "countdown": "{{seconds}}s",
-    "expired": "Expired"
+    "deny": "Deny"
   },
   "askUser": {
     "title": "Question for You",

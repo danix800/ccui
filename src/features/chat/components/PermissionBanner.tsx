@@ -1,8 +1,6 @@
 import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { PERMISSION_TIMEOUT_SECONDS, useCountdown } from '@/hooks/useCountdown';
-
 import type { PermissionRequest } from '@/types/messageHandlers';
 import type { SessionListItem } from '@shared/models';
 import type { UnknownRecord } from '@shared/models/core/common';
@@ -118,7 +116,7 @@ function grantClaudeToolPermission(entry: string): {
   }
 }
 
-/** Per-request card with its own countdown state. */
+/** Per-request card. */
 const PermissionCard: React.FC<{
   request: PermissionRequest;
   currentSessionRequests: PermissionRequest[];
@@ -134,10 +132,6 @@ const PermissionCard: React.FC<{
   handleGrantToolPermission,
   t,
 }) => {
-  const remaining = useCountdown(request.createdAt);
-  const expired = remaining === 0;
-  const fraction = remaining / PERMISSION_TIMEOUT_SECONDS;
-
   const rawInput = formatToolInputForDisplay(request.input);
   const permissionEntry = buildClaudeToolPermissionEntry(request.toolName, rawInput);
   const settings = getClaudeSettings();
@@ -156,30 +150,8 @@ const PermissionCard: React.FC<{
         .map((item: PermissionRequest) => item.requestId)
     : [request.requestId];
 
-  // Color for countdown badge: amber when > 10s, red when <= 10s
-  const urgentThreshold = 10;
-  const isUrgent = remaining <= urgentThreshold && !expired;
-
   return (
-    <div
-      className={`relative overflow-hidden rounded-lg border p-3 shadow-sm transition-opacity ${
-        expired
-          ? 'border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/20 opacity-60'
-          : 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20'
-      }`}
-    >
-      {/* Countdown progress bar at top */}
-      {!expired && (
-        <div className="absolute top-0 left-0 right-0 h-0.5 bg-gray-200 dark:bg-gray-700">
-          <div
-            className={`h-full transition-all duration-1000 ease-linear ${
-              isUrgent ? 'bg-red-500' : 'bg-amber-500'
-            }`}
-            style={{ width: `${fraction * 100}%` }}
-          />
-        </div>
-      )}
-
+    <div className="relative overflow-hidden rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-3 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="text-sm font-semibold text-amber-900 dark:text-amber-100">
@@ -189,28 +161,12 @@ const PermissionCard: React.FC<{
             {t('permission.tool', 'Tool')}: <span className="font-mono">{request.toolName}</span>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          {permissionEntry && (
-            <div className="text-xs text-amber-700 dark:text-amber-300">
-              {t('permission.allowRule', 'Allow rule')}:{' '}
-              <span className="font-mono">{permissionEntry}</span>
-            </div>
-          )}
-          {/* Countdown badge */}
-          <div
-            className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${
-              expired
-                ? 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400'
-                : isUrgent
-                  ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300'
-                  : 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300'
-            }`}
-          >
-            {expired
-              ? t('permission.expired', 'Expired')
-              : t('permission.countdown', '{{seconds}}s').replace('{{seconds}}', String(remaining))}
+        {permissionEntry && (
+          <div className="text-xs text-amber-700 dark:text-amber-300">
+            {t('permission.allowRule', 'Allow rule')}:{' '}
+            <span className="font-mono">{permissionEntry}</span>
           </div>
-        </div>
+        )}
       </div>
 
       {rawInput && (
@@ -227,19 +183,14 @@ const PermissionCard: React.FC<{
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="button"
-          disabled={expired}
           onClick={() => handlePermissionDecision?.(request.requestId, { allow: true })}
-          className={`inline-flex items-center gap-2 rounded-md text-xs font-medium px-3 py-1.5 transition-colors ${
-            expired
-              ? 'bg-gray-400 text-white cursor-not-allowed'
-              : 'bg-amber-600 text-white hover:bg-amber-700'
-          }`}
+          className="inline-flex items-center gap-2 rounded-md text-xs font-medium px-3 py-1.5 transition-colors bg-amber-600 text-white hover:bg-amber-700"
         >
           {t('permission.allowOnce', 'Allow once')}
         </button>
         <button
           type="button"
-          disabled={expired || !permissionEntry}
+          disabled={!permissionEntry}
           onClick={() => {
             if (permissionEntry && !alreadyAllowed) {
               handleGrantToolPermission({
@@ -253,7 +204,7 @@ const PermissionCard: React.FC<{
             });
           }}
           className={`inline-flex items-center gap-2 rounded-md text-xs font-medium px-3 py-1.5 border transition-colors ${
-            expired || !permissionEntry
+            !permissionEntry
               ? 'border-gray-300 text-gray-400 cursor-not-allowed'
               : 'border-amber-300 text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:text-amber-100 dark:hover:bg-amber-900/30'
           }`}
@@ -262,18 +213,13 @@ const PermissionCard: React.FC<{
         </button>
         <button
           type="button"
-          disabled={expired}
           onClick={() =>
             handlePermissionDecision?.(request.requestId, {
               allow: false,
               message: 'User denied tool use',
             })
           }
-          className={`inline-flex items-center gap-2 rounded-md text-xs font-medium px-3 py-1.5 border transition-colors ${
-            expired
-              ? 'border-gray-300 text-gray-400 cursor-not-allowed'
-              : 'border-red-300 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-200 dark:hover:bg-red-900/30'
-          }`}
+          className="inline-flex items-center gap-2 rounded-md text-xs font-medium px-3 py-1.5 border transition-colors border-red-300 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-200 dark:hover:bg-red-900/30"
         >
           {t('permission.deny', 'Deny')}
         </button>
