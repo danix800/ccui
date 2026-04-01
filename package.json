@@ -32,6 +32,7 @@
     "worktree:create": "node scripts/worktree-manager.js create",
     "worktree:list": "node scripts/worktree-manager.js list",
     "worktree:remove": "node scripts/worktree-manager.js remove",
+    "worktree:purge": "node scripts/worktree-manager.js purge",
     "server": "npx tsx server/index.ts",
     "client": "vite --host",
     "build": "vite build",

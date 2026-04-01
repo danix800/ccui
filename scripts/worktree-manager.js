@@ -9,6 +9,7 @@
  *   node scripts/worktree-manager.js create <name> [--branch <branch>]
  *   node scripts/worktree-manager.js list
  *   node scripts/worktree-manager.js remove <name>
+ *   node scripts/worktree-manager.js purge <name>
  */
 
 import { spawn, execSync } from 'child_process';
@@ -199,6 +200,32 @@ async function remove(name) {
 }
 
 /**
+ * Remove a worktree and delete its feature branch
+ */
+async function purge(name) {
+  if (!name) {
+    console.error('Error: Worktree name is required');
+    console.error('Usage: npm run worktree:purge <name>');
+    process.exit(1);
+  }
+
+  // Step 1: Remove the worktree
+  await remove(name);
+
+  // Step 2: Delete the feature branch
+  const branch = `feature/${name}`;
+  console.log(`\nDeleting branch: ${branch}`);
+  try {
+    run(`git branch -d "${branch}"`, { silent: false });
+    console.log('Branch deleted successfully.');
+  } catch {
+    // Branch might not exist or might not be fully merged
+    console.warn(`Warning: Could not delete branch "${branch}".`);
+    console.warn('It may not exist, or it has unmerged changes (use git branch -D to force).');
+  }
+}
+
+/**
  * Show help
  */
 function showHelp() {
@@ -210,12 +237,14 @@ Usage:
   npm run worktree:create <name> -- --branch <branch>  Create with specific branch
   npm run worktree:list                       List all worktrees
   npm run worktree:remove <name>              Remove a worktree
+  npm run worktree:purge <name>               Remove worktree + delete feature branch
 
 Examples:
   npm run worktree:create fix-login-bug
   npm run worktree:create feature-auth -- --branch feature/authentication
   npm run worktree:list
   npm run worktree:remove fix-login-bug
+  npm run worktree:purge fix-login-bug
 `);
 }
 
@@ -234,6 +263,9 @@ switch (command) {
     break;
   case 'remove':
     remove(name);
+    break;
+  case 'purge':
+    purge(name);
     break;
   case 'help':
   case '--help':
