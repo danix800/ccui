@@ -248,11 +248,34 @@ After creating the session, report status to the user (or AI Master if delegated
 - Branch: feature/<feature-name>
 - Session created in worktree project
 
-Check the UI for progress. When development is complete, merge back with:
-  cd .worktrees/<feature-name> && git rebase main
-  cd ../.. && git merge --ff-only feature/<feature-name>
-  npm run worktree:remove <feature-name>"
+Check the UI for progress."
 ```
+
+**DO NOT** include merge commands in the report or proceed to merge. Wait for the user to review the work and explicitly approve merging.
+
+**Step 5: Merge and Cleanup (Only After Explicit User Approval)**
+
+**⚠️ MANDATORY**: You MUST NOT merge a worktree branch into main or delete a worktree until the user has **explicitly confirmed** they want to merge. "The child session reported completion" is NOT approval. You must wait for a clear message from the user such as "merge it", "looks good, merge", "合并吧", etc.
+
+Once the user explicitly approves:
+
+```bash
+# 1. Rebase onto latest main
+cd .worktrees/<feature-name> && git rebase main
+
+# 2. Fast-forward merge
+cd ../.. && git merge --ff-only feature/<feature-name>
+
+# 3. Clean up worktree and branch
+npm run worktree:remove <feature-name>
+git branch -d feature/<feature-name>
+```
+
+**Prohibited without explicit user approval:**
+
+- `git merge` / `git rebase` into main
+- `npm run worktree:remove`
+- `git branch -d feature/<name>`
 
 ### Why This Workflow?
 
