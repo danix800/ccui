@@ -1027,20 +1027,20 @@ async function getSessionOutline(
       break;
 
     case 'with_reply': {
-      // user messages + last assistant text message before each new user message
+      // user messages + all assistant text messages between user messages
       const result: OutlineEntryDto[] = [];
-      let lastAssistantText: (typeof candidates)[number] | null = null;
+      const pendingAssistants: (typeof candidates)[number][] = [];
       for (const c of candidates) {
         if (c.role === 'assistant' && c.messageType === 'text') {
-          lastAssistantText = c;
+          pendingAssistants.push(c);
         } else if (c.role === 'user' && c.messageType === 'text') {
-          if (lastAssistantText) {
-            result.push(stripInternal(lastAssistantText));
-            lastAssistantText = null;
-          }
+          result.push(...pendingAssistants.map(stripInternal));
+          pendingAssistants.length = 0;
           result.push(stripInternal(c));
         }
       }
+      // Flush trailing assistant messages at end of conversation
+      result.push(...pendingAssistants.map(stripInternal));
       entries = result;
       break;
     }
