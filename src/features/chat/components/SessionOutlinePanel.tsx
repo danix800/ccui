@@ -446,7 +446,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
         {onClose && (
           <button
             onClick={onClose}
-            className="text-[10px] p-1 rounded text-gray-400 hover:text-gray-200 hover:bg-gray-700 transition-colors ml-1 flex-shrink-0"
+            className="text-[10px] p-1 rounded text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors ml-1 flex-shrink-0"
             title="Close"
           >
             ×
