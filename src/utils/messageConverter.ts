@@ -780,6 +780,7 @@ export function filterActiveBranch<
     parentUuid?: string;
     agentId?: string;
     subtype?: string;
+    type?: string;
     logicalParentUuid?: string;
   },
 >(messages: T[]): T[] {
@@ -790,10 +791,17 @@ export function filterActiveBranch<
   // chains and must not participate in main chain tracing
   const isSC = (m: T) => !!m.agentId;
 
-  // Build uuid → message map (only main entries with id)
+  // Non-conversation entry types (progress hooks, queue ops, etc.) must not
+  // participate in tree traversal. They carry uuid/parentUuid but produce no
+  // visible output, and when they share a parentUuid with a conversation entry
+  // they create accidental forks that cause real messages to be filtered out.
+  const NON_CONVERSATION_TYPES = new Set(['progress', 'queue-operation', 'last-prompt']);
+  const isNonConversation = (m: T) => !!m.type && NON_CONVERSATION_TYPES.has(m.type);
+
+  // Build uuid → message map (only main conversation entries with id)
   const byUuid = new Map<string, T>();
   for (const msg of messages) {
-    if (msg.id && !isSC(msg)) byUuid.set(msg.id, msg);
+    if (msg.id && !isSC(msg) && !isNonConversation(msg)) byUuid.set(msg.id, msg);
   }
 
   // If no main entries have parentUuid, no fork detection is possible — return as-is
@@ -808,7 +816,7 @@ export function filterActiveBranch<
   const pendingSegmentBridges: string[] = [];
 
   for (let i = messages.length - 1; i >= 0; i--) {
-    if (messages[i].id && !isSC(messages[i])) {
+    if (messages[i].id && !isSC(messages[i]) && !isNonConversation(messages[i])) {
       let current: T | undefined = messages[i];
       while (current) {
         if (current.id) activeUuids.add(current.id);
@@ -923,8 +931,10 @@ export function filterActiveBranch<
   // If chain broke due to incomplete data, return all messages unfiltered
   if (chainBroken) return messages;
 
-  // Keep: active chain entries, metadata (no id), and all sidechain entries
-  return messages.filter((msg) => !msg.id || isSC(msg) || activeUuids.has(msg.id));
+  // Keep: active chain entries, metadata (no id), non-conversation entries, and all sidechain entries
+  return messages.filter(
+    (msg) => !msg.id || isSC(msg) || isNonConversation(msg) || activeUuids.has(msg.id)
+  );
 }
 
 /**
