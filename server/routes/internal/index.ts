@@ -1,5 +1,6 @@
 import express from 'express';
 
+import { authenticateToken } from '@server/middleware/auth';
 import createAiMasterRouter from '@server/routes/internal/ai-master';
 import createArchiveRouter from '@server/routes/internal/archive';
 import createMessagesRouter from '@server/routes/internal/messages';
@@ -49,7 +50,15 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
   const orchestrationRouter = createOrchestrationRouter(extendedDependencies);
   const archiveRouter = createArchiveRouter(extendedDependencies);
   const notebooksRouter = createNotebooksRouter(extendedDependencies);
-  const tokenUsageRouter = createTokenUsageRouter(extendedDependencies);
+  // For token-usage routes, allow either localhost OR authenticated requests (LAN access)
+  const localhostOrAuthenticated = (req: Request, res: Response, next: NextFunction): void => {
+    if (isLocalhost(req)) {
+      return next();
+    }
+    void authenticateToken(req, res, next);
+  };
+
+  const tokenUsageRouter = createTokenUsageRouter({ localhostOnly: localhostOrAuthenticated });
 
   // Use the routers
   router.use('/', projectsRouter);
