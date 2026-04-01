@@ -350,6 +350,16 @@ async function queryClaudeSDK(
         const activeKey = capturedSessionId || options.appSessionId;
         if (activeKey) {
           updateSessionStatus(activeKey, 'running');
+          // Broadcast session.status(isProcessing: true) so the frontend clears
+          // its abortedSessionIds set and renders events from the new turn.
+          const maybeSender = ws as { send?: (data: unknown) => void };
+          maybeSender.send?.({
+            type: 'session.status',
+            provider: 'claude',
+            sessionId: activeKey,
+            isProcessing: true,
+            timestamp: Date.now(),
+          });
         }
         return;
       }

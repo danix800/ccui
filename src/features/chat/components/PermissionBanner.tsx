@@ -252,6 +252,7 @@ const PermissionBanner: React.FC<PermissionBannerProps> = ({
   // Filter permission requests to only show those for the current session
   const currentViewSessionId = selectedSession?.id || currentSessionId;
   const pendingSessionId = pendingViewSessionRef?.current?.sessionId;
+
   const currentSessionRequests = (pendingPermissionRequests ?? []).filter(
     (req: PermissionRequest) =>
       // AskUserQuestion is rendered inline within the chat message, not in the permission banner

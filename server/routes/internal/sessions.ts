@@ -257,11 +257,31 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         // Converts raw provider events (claude-*, cursor-*, codex-*) to contract
         // events (chat.*, session.*, etc.) before sending, matching the behavior
         // of the WebSocket connection manager's send() method.
+        // Rewrites sessionId from provider ID to appSessionId so the frontend
+        // can match events to the correct session (mirrors wrapWriterWithAppSession).
         const broadcastToClients = (data: unknown): void => {
-          if (!wsServer) return;
+          if (!wsServer) {
+            return;
+          }
 
-          const contractEvents = transformToContractEvents(data);
-          if (contractEvents.length === 0) return;
+          // Rewrite sessionId: provider → app, matching wrapWriterWithAppSession behavior
+          let rewrittenData = data;
+          if (isPlainRecord(data) && typeof data.sessionId === 'string') {
+            const providerSessionId = data.sessionId as string;
+            if (providerSessionId !== appSessionId) {
+              rewrittenData = {
+                ...data,
+                sessionId: appSessionId,
+                providerSessionId,
+                appSessionId,
+              };
+            }
+          }
+
+          const contractEvents = transformToContractEvents(rewrittenData);
+          if (contractEvents.length === 0) {
+            return;
+          }
 
           for (const client of wsServer.clients) {
             if (client.readyState === WebSocket.OPEN) {
@@ -568,11 +588,77 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         // Resolve app-{uuid} to the raw provider session ID used by the SDK
         const sessionId = await resolveToProviderSessionId(rawSessionId);
 
-        // Create a minimal writer
+        // Get WebSocket server for broadcasting events to frontend clients
+        const wsServer = req.app.locals.wss as WebSocketServer | undefined;
+
+        // Broadcast a message to all connected WebSocket clients.
+        // Mirrors the create-session handler's broadcastToClients so that events
+        // emitted during a resumed query (session.status, permission.request, etc.)
+        // reach the frontend instead of being silently dropped.
+        const broadcastToClients = (data: unknown): void => {
+          if (!wsServer) return;
+
+          // Rewrite sessionId: provider → app, so the frontend can match events
+          let rewrittenData = data;
+          if (isPlainRecord(data) && typeof data.sessionId === 'string') {
+            const providerSessionId = data.sessionId as string;
+            if (providerSessionId !== rawSessionId) {
+              rewrittenData = {
+                ...data,
+                sessionId: rawSessionId,
+                providerSessionId,
+                appSessionId: rawSessionId,
+              };
+            }
+          }
+
+          const contractEvents = transformToContractEvents(rewrittenData);
+          if (contractEvents.length === 0) return;
+
+          for (const client of wsServer.clients) {
+            if (client.readyState === WebSocket.OPEN) {
+              for (const evt of contractEvents) {
+                client.send(JSON.stringify({ ...evt, _contract: true }));
+              }
+            }
+          }
+        };
+
+        // Create a writer that broadcasts important events to WebSocket clients.
+        // Without this, the queryClaudeSDK fallback path (when no pushable input
+        // is available) would silently drop all events including permission requests.
         const minimalWriter = {
           send: (data: unknown): void => {
-            if ((data as { type?: string; error?: string }).type === 'error') {
+            const type = isPlainRecord(data) ? data.type : undefined;
+
+            if (type === 'error' || type === 'claude-error') {
               console.error('[MCP Internal] Error:', (data as { error?: string }).error);
+            }
+
+            // Broadcast important messages to all WebSocket clients
+            const broadcastTypes = [
+              // Claude events
+              'claude-permission-request',
+              'claude-permission-cancelled',
+              'claude-permission-auto-allowed',
+              'claude-permission-auto-denied',
+              'claude-permission-timeout-fallback',
+              'claude-response',
+              'claude-complete',
+              'claude-error',
+              // Shared events
+              'session-created',
+              'session.created',
+              'error',
+              // Provider-agnostic chat events
+              'session.status',
+              'chat.delta',
+              'chat.message',
+              'chat.tool_call',
+              'chat.tool_result',
+            ];
+            if (typeof type === 'string' && broadcastTypes.includes(type)) {
+              broadcastToClients(data);
             }
           },
           setSessionId: (): void => {},
@@ -676,6 +762,26 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
 
           // Mark session as running again (it was completed after the last turn)
           updateSessionStatus(activeKey, 'running');
+
+          // Broadcast session.status(isProcessing: true) so the frontend clears
+          // its abortedSessionIds set. Without this, chat.delta / chat.tool_call
+          // events from the resumed turn are silently dropped.
+          const wsServer = req.app.locals.wss as WebSocketServer | undefined;
+          if (wsServer) {
+            const statusEvent = JSON.stringify({
+              type: 'session.status',
+              provider: 'claude',
+              sessionId: rawSessionId,
+              isProcessing: true,
+              timestamp: Date.now(),
+              _contract: true,
+            });
+            for (const client of wsServer.clients) {
+              if (client.readyState === WebSocket.OPEN) {
+                client.send(statusEvent);
+              }
+            }
+          }
 
           // Note: The SDK does NOT write pushed user messages to JSONL or emit
           // them over WebSocket. The message enters Claude's API context (the
