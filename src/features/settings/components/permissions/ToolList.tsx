@@ -43,12 +43,14 @@ export const ToolList: React.FC<ToolListProps> = ({
           key={item}
           className={`flex items-center justify-between ${classes.bg} border ${classes.border} rounded-lg p-3`}
         >
-          <span className={`font-mono text-sm ${classes.text}`}>{item}</span>
+          <span className={`font-mono text-sm ${classes.text} truncate min-w-0`} title={item}>
+            {item}
+          </span>
           <Button
             variant="ghost"
             size="sm"
             onClick={() => onRemove?.(item)}
-            className={classes.button}
+            className={`${classes.button} flex-shrink-0 ml-2`}
           >
             <X className="w-4 h-4" />
           </Button>
