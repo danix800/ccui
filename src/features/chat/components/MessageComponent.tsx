@@ -504,7 +504,10 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                     </svg>
                     View full output ({content.length} chars)
                   </summary>
-                  <pre className="whitespace-pre-wrap break-words font-mono">{content}</pre>
+                  <div className="relative">
+                    <CopyButton text={content} className="absolute top-1 right-1 z-10" />
+                    <pre className="whitespace-pre-wrap break-words font-mono">{content}</pre>
+                  </div>
                 </details>
               );
             })()}
