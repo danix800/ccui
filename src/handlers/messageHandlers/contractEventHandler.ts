@@ -124,6 +124,10 @@ export function handleWsEvent(event: WsEvent, deps: MessageHandlerDeps): void {
       handleSystemProgress(event, deps);
       break;
 
+    case 'suggestion.result':
+      // Handled by usePromptSuggestion hook directly from messages array
+      break;
+
     default: {
       // TypeScript exhaustiveness check - this should never happen
       const _exhaustive: never = event;

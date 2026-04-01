@@ -188,6 +188,15 @@ export const WsSystemProgressEventSchema = WsBaseEventSchema.extend({
 });
 
 // ============================================================================
+// SUGGESTION EVENTS
+// ============================================================================
+
+export const WsSuggestionResultEventSchema = WsBaseEventSchema.extend({
+  type: z.literal('suggestion.result'),
+  suggestion: z.string(),
+});
+
+// ============================================================================
 // PERMISSION EVENTS
 // ============================================================================
 
@@ -241,6 +250,7 @@ export const WsEventSchema = z.discriminatedUnion('type', [
   WsTokenBudgetEventSchema,
   WsErrorEventSchema,
   WsSystemProgressEventSchema,
+  WsSuggestionResultEventSchema,
   WsPermissionRequestEventSchema,
   WsPermissionCancelledEventSchema,
   WsPermissionAutoAllowedEventSchema,
@@ -269,6 +279,7 @@ export type WsSessionsActiveEvent = z.infer<typeof WsSessionsActiveEventSchema>;
 export type WsTokenBudgetEvent = z.infer<typeof WsTokenBudgetEventSchema>;
 export type WsErrorEvent = z.infer<typeof WsErrorEventSchema>;
 export type WsSystemProgressEvent = z.infer<typeof WsSystemProgressEventSchema>;
+export type WsSuggestionResultEvent = z.infer<typeof WsSuggestionResultEventSchema>;
 export type WsPermissionRequestEvent = z.infer<typeof WsPermissionRequestEventSchema>;
 export type WsPermissionCancelledEvent = z.infer<typeof WsPermissionCancelledEventSchema>;
 export type WsPermissionAutoAllowedEvent = z.infer<typeof WsPermissionAutoAllowedEventSchema>;
