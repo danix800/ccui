@@ -437,6 +437,14 @@ async function handleUIPermission({
   }
 
   if (!decision) {
+    // Notify the frontend so the stale permission card is removed
+    sendEvent(ws, {
+      type: 'claude-permission-timeout-fallback',
+      originalRequestId: requestId,
+      toolName: safeToolName,
+      sessionId: currentSessionId,
+      message: 'Permission request timed out',
+    });
     return { behavior: 'deny', message: 'Permission request timed out' };
   }
 

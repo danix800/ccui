@@ -612,8 +612,6 @@ function handleSessionStatus(
     setClaudeStatus,
     setStreamingMessage,
     setStreamingThinking,
-    setShowPermissionBanner,
-    setPendingPermissionRequests,
     activeViewSessionId,
     onSessionInactive,
     onSessionNotProcessing,
@@ -637,16 +635,19 @@ function handleSessionStatus(
       abortedSessionIds.add(event.sessionId);
       onSessionNotProcessing?.(event.sessionId);
       onSessionInactive?.(event.sessionId);
-      setPendingPermissionRequests((prev) =>
-        prev.filter((req) => req.sessionId !== event.sessionId)
-      );
+      // NOTE: Do NOT clear pending permission requests here.
+      // Permission requests have their own lifecycle events
+      // (permission.cancelled, permission.timeout_fallback) and a
+      // countdown timer in the UI.  Clearing them on session-idle
+      // causes a race where the banner is wiped before the user can act.
     }
 
     // Clear any lingering streaming UI for the active view (or when sessionId is missing).
     if (!event.sessionId || !activeViewSessionId || activeViewSessionId === event.sessionId) {
       setStreamingMessage('');
       setStreamingThinking('');
-      setShowPermissionBanner(false);
+      // Don't reset showPermissionBanner — PermissionBanner visibility is
+      // driven by currentSessionRequests.length, so it self-hides when empty.
     }
   }
 }
