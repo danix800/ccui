@@ -14,6 +14,7 @@ import {
   handleQueryCompletion,
   handleQueryError,
 } from '@server/claude-sdk/message-loop';
+import { closePersistentQuery } from '@server/claude-sdk/persistent-queries';
 import {
   addSession,
   getSession,
@@ -504,6 +505,12 @@ async function abortClaudeSDKSession(sessionId: string): Promise<boolean> {
     // Clean up temporary image files
     await cleanupTempFiles(session.tempImagePaths, session.tempDir);
 
+    // Clean up persistent query to prevent stale reuse after abort
+    if (session.projectPath) {
+      const sessionKey = `${session.projectPath}-${sessionId}`;
+      await closePersistentQuery(sessionKey);
+    }
+
     // Remove from in-memory active sessions so it no longer appears as "active"
     // in sessions.active broadcasts and sidebar after refresh
     removeSession(sessionId);
@@ -521,6 +528,10 @@ async function abortClaudeSDKSession(sessionId: string): Promise<boolean> {
     // Even on error, try to clean up the session state
     try {
       await cleanupTempFiles(session.tempImagePaths, session.tempDir);
+      if (session.projectPath) {
+        const sessionKey = `${session.projectPath}-${sessionId}`;
+        await closePersistentQuery(sessionKey);
+      }
       removeSession(sessionId);
       try {
         await appSessionRepository.update(sessionId, { status: 'aborted' });
