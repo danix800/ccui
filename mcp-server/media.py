@@ -25,7 +25,7 @@ import httpx
 # MuleRouter helpers
 # ---------------------------------------------------------------------------
 
-MULEROUTER_BASE = "https://api.mulerouter.ai"
+MULEROUTER_BASE_URL = os.environ.get("MULEROUTER_BASE_URL", "https://api.mulerouter.ai")
 
 
 def _mulerouter_key() -> str:
@@ -160,7 +160,7 @@ def register(mcp_instance, url, headers_fn, log_fn):
             async with httpx.AsyncClient() as client:
                 # Submit task
                 resp = await client.post(
-                    f"{MULEROUTER_BASE}{model_info['endpoint']}",
+                    f"{MULEROUTER_BASE_URL}{model_info['endpoint']}",
                     headers=headers,
                     json=body,
                     timeout=30.0,
@@ -174,7 +174,7 @@ def register(mcp_instance, url, headers_fn, log_fn):
                     return f"Error: No task_id in response: {json.dumps(submit_data)}"
 
                 # Poll for completion
-                task_url = f"{MULEROUTER_BASE}{model_info['endpoint']}/{task_id}"
+                task_url = f"{MULEROUTER_BASE_URL}{model_info['endpoint']}/{task_id}"
                 result = await _poll_task(client, task_url, headers, log_fn=log_fn)
 
                 # Extract image URLs
@@ -247,7 +247,7 @@ def register(mcp_instance, url, headers_fn, log_fn):
             async with httpx.AsyncClient() as client:
                 # Submit task
                 resp = await client.post(
-                    f"{MULEROUTER_BASE}{model_info['endpoint']}",
+                    f"{MULEROUTER_BASE_URL}{model_info['endpoint']}",
                     headers=headers,
                     json=body,
                     timeout=30.0,
@@ -261,7 +261,7 @@ def register(mcp_instance, url, headers_fn, log_fn):
                     return f"Error: No task_id in response: {json.dumps(submit_data)}"
 
                 # Poll for completion (videos take longer)
-                task_url = f"{MULEROUTER_BASE}{model_info['endpoint']}/{task_id}"
+                task_url = f"{MULEROUTER_BASE_URL}{model_info['endpoint']}/{task_id}"
                 result = await _poll_task(
                     client, task_url, headers, timeout_sec=900, poll_interval=10.0, log_fn=log_fn
                 )
