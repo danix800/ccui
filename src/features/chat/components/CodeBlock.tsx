@@ -158,6 +158,20 @@ const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children })
     setPanX(0);
     setPanY(0);
   }, []);
+  const layoutReset = React.useCallback(() => {
+    setZoom(1);
+    setPanX(0);
+    setPanY(0);
+    userResized.current = false;
+    // Re-measure content height
+    const el = contentRef.current;
+    if (el) {
+      const h = el.scrollHeight;
+      if (h > 0) {
+        setHeight(Math.min(MAX_AUTO_HEIGHT, Math.max(MIN_HEIGHT, h)));
+      }
+    }
+  }, []);
 
   const zoomPercent = Math.round(zoom * 100);
 
@@ -219,7 +233,30 @@ const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children })
         >
           <div className="w-8 h-0.5 rounded-full bg-gray-300 dark:bg-gray-600" />
         </div>
-        <div className="min-w-[3rem]" />
+        <div className="min-w-[3rem] flex justify-end">
+          <button
+            type="button"
+            onClick={layoutReset}
+            className="px-1 py-0.5 rounded text-xs text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+            title="Reset layout"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M3 2v6h6" />
+              <path d="M3 8a9 9 0 0 1 15.36-5.36" />
+              <path d="M21 22v-6h-6" />
+              <path d="M21 16A9 9 0 0 1 5.64 21.36" />
+            </svg>
+          </button>
+        </div>
       </div>
     </div>
   );
