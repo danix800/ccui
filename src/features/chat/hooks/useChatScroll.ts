@@ -70,7 +70,7 @@ interface TextareaEffectsParams {
  *
  * Handles:
  * - Auto-scrolling to bottom on new messages
- * - User navigation through messages (Cmd+U)
+ * - User navigation through messages (Cmd+K / Cmd+J)
  * - Infinite loading (load more messages when scrolling up)
  * - Scroll position preservation during paginated loading
  */
@@ -222,7 +222,7 @@ export function useChatScroll({
     ]
   );
 
-  // Navigate through user messages (Cmd+U for backward, Cmd+Shift+U for forward)
+  // Navigate through user messages (Cmd+K for backward, Cmd+J for forward)
   const navigateUserMessages = useCallback(
     async (direction: 'backward' | 'forward' = 'backward') => {
       if (!scrollContainerRef.current) return;
@@ -358,7 +358,7 @@ export function useChatScroll({
         onVisibleMessageIdsChange(visibleIds);
       }
 
-      // Skip loading more messages during programmatic navigation (Cmd+U)
+      // Skip loading more messages during programmatic navigation (Cmd+K/J)
       if (isNavigatingRef.current) return;
 
       // Check if we should load more messages (scrolled near top)
@@ -476,20 +476,17 @@ export function useChatScroll({
     }
   }, [handleScroll]);
 
-  // Global keyboard shortcut: Cmd/Ctrl + U to navigate user messages
-  // Cmd/Ctrl + U: go to previous (older) user message
-  // Cmd/Ctrl + Shift + U: go to next (newer) user message
+  // Global keyboard shortcuts to navigate user messages
+  // Cmd/Ctrl + K: go to previous (older) user message
+  // Cmd/Ctrl + J: go to next (newer) user message
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'u') {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
-        if (e.shiftKey) {
-          // Cmd/Ctrl + Shift + U: go forward (to newer messages)
-          navigateUserMessages('forward');
-        } else {
-          // Cmd/Ctrl + U: go backward (to older messages)
-          navigateUserMessages('backward');
-        }
+        navigateUserMessages('backward');
+      } else if ((e.metaKey || e.ctrlKey) && e.key === 'j') {
+        e.preventDefault();
+        navigateUserMessages('forward');
       }
     };
 
