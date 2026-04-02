@@ -5,6 +5,7 @@
 
 import {
   waitForToolApproval,
+  registerPendingRequest,
   generateFileRequestId,
   waitForFileBasedApproval,
   matchesToolPermission,
@@ -402,6 +403,16 @@ async function handleUIPermission({
     input,
     sessionId: currentSessionId,
   });
+
+  // Register metadata so the request can be re-emitted on reconnect/refresh
+  if (currentSessionId) {
+    registerPendingRequest({
+      requestId,
+      sessionId: currentSessionId,
+      toolName: safeToolName,
+      input,
+    });
+  }
 
   // Fire ntfy push notification for permission request (non-blocking)
   if (currentSessionId) {

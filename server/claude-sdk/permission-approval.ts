@@ -44,6 +44,49 @@ export interface FilePermissionRequest {
 // SDK can pause tool execution while the UI decides what to do.
 const pendingToolApprovals = new Map<string, (decision: ApprovalDecision) => void>();
 
+// Parallel metadata registry so we can re-emit pending permission.request events
+// after page refresh, WebSocket reconnect, or session switching.
+// Maps sessionId → array of pending request metadata.
+export interface PendingRequestMeta {
+  requestId: string;
+  sessionId: string;
+  toolName: string;
+  input: unknown;
+}
+
+const pendingRequestMetadata = new Map<string, PendingRequestMeta[]>();
+
+/**
+ * Register metadata for a pending tool approval so it can be re-emitted later.
+ */
+function registerPendingRequest(meta: PendingRequestMeta): void {
+  const list = pendingRequestMetadata.get(meta.sessionId) || [];
+  list.push(meta);
+  pendingRequestMetadata.set(meta.sessionId, list);
+}
+
+/**
+ * Remove metadata for a resolved/cancelled pending request.
+ */
+function unregisterPendingRequest(requestId: string): void {
+  for (const [sessionId, list] of pendingRequestMetadata.entries()) {
+    const filtered = list.filter((m) => m.requestId !== requestId);
+    if (filtered.length === 0) {
+      pendingRequestMetadata.delete(sessionId);
+    } else if (filtered.length !== list.length) {
+      pendingRequestMetadata.set(sessionId, filtered);
+    }
+  }
+}
+
+/**
+ * Get all pending permission requests for a given session.
+ * Used to re-emit permission.request events on reconnect.
+ */
+function getPendingPermissionRequests(sessionId: string): PendingRequestMeta[] {
+  return pendingRequestMetadata.get(sessionId) || [];
+}
+
 /**
  * Wait for a UI approval decision, honoring SDK cancellation.
  * This does not auto-approve or auto-deny; it only resolves with UI input,
@@ -68,6 +111,7 @@ function waitForToolApproval(
 
     const cleanup = () => {
       pendingToolApprovals.delete(requestId);
+      unregisterPendingRequest(requestId);
       if (signal && abortHandler) {
         signal.removeEventListener('abort', abortHandler);
       }
@@ -299,6 +343,8 @@ function matchesToolPermission(entry: string, toolName: string, input: unknown):
 export {
   waitForToolApproval,
   resolveToolApproval,
+  registerPendingRequest,
+  getPendingPermissionRequests,
   generateFileRequestId,
   writePendingPermission,
   waitForFileDecision,

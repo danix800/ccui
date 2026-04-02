@@ -83,6 +83,8 @@ export {
 export {
   waitForToolApproval,
   resolveToolApproval,
+  registerPendingRequest,
+  getPendingPermissionRequests,
   generateFileRequestId,
   writePendingPermission,
   waitForFileDecision,
@@ -92,6 +94,7 @@ export {
   type ApprovalDecision,
   type FileDecision,
   type FilePermissionRequest,
+  type PendingRequestMeta,
 } from '@server/claude-sdk/permission-approval';
 
 // Message handling and transformation

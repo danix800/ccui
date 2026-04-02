@@ -11,6 +11,7 @@ import {
   isClaudeSDKSessionActive,
   getActiveClaudeSDKSessions,
   resolveToolApproval,
+  getPendingPermissionRequests,
 } from '@server/claude-sdk';
 import {
   spawnCursor,
@@ -641,6 +642,28 @@ async function handleCheckSessionStatus(
     isProcessing: isActive,
     timestamp: Date.now(),
   });
+
+  // Re-emit any pending permission requests for this session so the frontend
+  // can restore the submit button after page refresh, WebSocket reconnect, or
+  // session switching.
+  // Check both the app session ID and the resolved provider session ID since
+  // the metadata may be stored under either depending on the session setup.
+  const seen = new Set<string>();
+  const pendingRequests = [
+    ...getPendingPermissionRequests(sessionId),
+    ...(resolvedSessionId !== sessionId ? getPendingPermissionRequests(resolvedSessionId) : []),
+  ];
+  for (const req of pendingRequests) {
+    if (seen.has(req.requestId)) continue;
+    seen.add(req.requestId);
+    writer.send({
+      type: 'claude-permission-request',
+      requestId: req.requestId,
+      toolName: req.toolName,
+      input: req.input,
+      sessionId: sessionId, // Always use the app session ID for the frontend
+    });
+  }
 }
 
 /**
