@@ -1351,6 +1351,11 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                 ) : (
                   <Virtuoso
                     ref={virtuosoRef}
+                    scrollerRef={(el) => {
+                      if (el instanceof HTMLElement) {
+                        el.setAttribute('data-chat-scroll', '');
+                      }
+                    }}
                     data={visibleMessages}
                     overscan={600}
                     followOutput={(isAtBottom) => {
