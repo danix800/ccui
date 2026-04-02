@@ -1,5 +1,6 @@
-import { RotateCcw } from 'lucide-react';
+import { Maximize2, RotateCcw, X } from 'lucide-react';
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
@@ -42,11 +43,221 @@ function svgToBlob(svgEl: SVGSVGElement): Promise<Blob> {
   });
 }
 
+const FULLSCREEN_PADDING = 64;
+const FULLSCREEN_MAX_ZOOM = 5;
+
 const MIN_HEIGHT = 100;
 const MAX_AUTO_HEIGHT = 800;
 const ZOOM_STEP = 0.1;
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 3;
+
+const MermaidFullscreenOverlay: React.FC<{ svgHtml: string; onClose: () => void }> = ({
+  svgHtml,
+  onClose,
+}) => {
+  const overlayRef = React.useRef<HTMLDivElement>(null);
+  const viewportRef = React.useRef<HTMLDivElement>(null);
+  const contentRef = React.useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = React.useState(1);
+  const [panX, setPanX] = React.useState(0);
+  const [panY, setPanY] = React.useState(0);
+  const [ready, setReady] = React.useState(false);
+  const initialZoom = React.useRef(1);
+  const panning = React.useRef(false);
+  const panStartX = React.useRef(0);
+  const panStartY = React.useRef(0);
+  const panStartPanX = React.useRef(0);
+  const panStartPanY = React.useRef(0);
+
+  // ESC key handler (for fallback non-native-fullscreen mode)
+  React.useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, [onClose]);
+
+  // Handle native fullscreen exit (browser ESC or other means)
+  React.useEffect(() => {
+    const handler = () => {
+      if (!document.fullscreenElement) onClose();
+    };
+    document.addEventListener('fullscreenchange', handler);
+    return () => document.removeEventListener('fullscreenchange', handler);
+  }, [onClose]);
+
+  // Exit native fullscreen on unmount
+  React.useEffect(() => {
+    return () => {
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+    };
+  }, []);
+
+  // Auto-fit: measure SVG and compute initial zoom to fit viewport
+  React.useEffect(() => {
+    requestAnimationFrame(() => {
+      const viewport = viewportRef.current;
+      const content = contentRef.current;
+      if (!viewport || !content) return;
+      const svg = content.querySelector('svg');
+      if (!svg) {
+        setReady(true);
+        return;
+      }
+      const vw = viewport.clientWidth;
+      const vh = viewport.clientHeight;
+      const { width: sw, height: sh } = svg.getBoundingClientRect();
+      if (sw > 0 && sh > 0) {
+        const fitZoom = Math.min(
+          FULLSCREEN_MAX_ZOOM,
+          (vw - FULLSCREEN_PADDING) / sw,
+          (vh - FULLSCREEN_PADDING) / sh
+        );
+        initialZoom.current = fitZoom;
+        setZoom(fitZoom);
+      }
+      setReady(true);
+    });
+  }, []);
+
+  // Ctrl/Cmd+wheel zoom
+  React.useEffect(() => {
+    const el = overlayRef.current;
+    if (!el) return;
+    const handler = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        setZoom((z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z - e.deltaY * 0.005)));
+      }
+    };
+    el.addEventListener('wheel', handler, { passive: false });
+    return () => el.removeEventListener('wheel', handler);
+  }, []);
+
+  const onPanDown = React.useCallback(
+    (e: React.PointerEvent) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      panning.current = true;
+      panStartX.current = e.clientX;
+      panStartY.current = e.clientY;
+      panStartPanX.current = panX;
+      panStartPanY.current = panY;
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    },
+    [panX, panY]
+  );
+
+  const onPanMove = React.useCallback((e: React.PointerEvent) => {
+    if (!panning.current) return;
+    setPanX(panStartPanX.current + e.clientX - panStartX.current);
+    setPanY(panStartPanY.current + e.clientY - panStartY.current);
+  }, []);
+
+  const onPanUp = React.useCallback(() => {
+    panning.current = false;
+  }, []);
+
+  const zoomIn = React.useCallback(() => setZoom((z) => Math.min(MAX_ZOOM, z + ZOOM_STEP)), []);
+  const zoomOut = React.useCallback(() => setZoom((z) => Math.max(MIN_ZOOM, z - ZOOM_STEP)), []);
+  const resetView = React.useCallback(() => {
+    setZoom(initialZoom.current);
+    setPanX(0);
+    setPanY(0);
+  }, []);
+
+  const zoomPercent = Math.round(zoom * 100);
+
+  return createPortal(
+    <div ref={overlayRef} className="fixed inset-0 z-[9999] bg-gray-950 flex flex-col select-none">
+      {/* Top-right buttons */}
+      <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            resetView();
+          }}
+          onPointerDown={(e) => e.stopPropagation()}
+          className="p-2 rounded-full bg-gray-800/80 text-gray-300 hover:text-white hover:bg-gray-700 transition-colors"
+          title="Reset layout"
+        >
+          <RotateCcw size={16} />
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onClose();
+          }}
+          onPointerDown={(e) => e.stopPropagation()}
+          className="p-2 rounded-full bg-gray-800/80 text-gray-300 hover:text-white hover:bg-gray-700 transition-colors"
+          title="Exit fullscreen (ESC)"
+        >
+          <X size={18} />
+        </button>
+      </div>
+
+      {/* Diagram viewport */}
+      <div
+        ref={viewportRef}
+        className="flex-1 overflow-hidden flex items-center justify-center"
+        style={{ cursor: panning.current ? 'grabbing' : 'grab' }}
+        onPointerDown={onPanDown}
+        onPointerMove={onPanMove}
+        onPointerUp={onPanUp}
+      >
+        <div
+          ref={contentRef}
+          style={{
+            transform: `translate(${panX}px, ${panY}px) scale(${zoom})`,
+            transformOrigin: 'center center',
+            opacity: ready ? 1 : 0,
+            transition: 'opacity 0.15s ease-in',
+          }}
+          className="inline-block [&>svg]:max-w-none"
+          dangerouslySetInnerHTML={{ __html: svgHtml }}
+        />
+      </div>
+
+      {/* Zoom controls */}
+      <div className="flex items-center justify-center gap-1 py-3 bg-gray-900/60 text-xs text-gray-400">
+        <button
+          type="button"
+          onClick={zoomOut}
+          onPointerDown={(e) => e.stopPropagation()}
+          className="px-2 py-1 rounded hover:bg-gray-800 hover:text-gray-200 transition-colors"
+          title="Zoom out"
+        >
+          −
+        </button>
+        <button
+          type="button"
+          onClick={resetView}
+          onPointerDown={(e) => e.stopPropagation()}
+          className="px-2 py-1 rounded hover:bg-gray-800 hover:text-gray-200 transition-colors tabular-nums min-w-[3rem] text-center"
+          title="Reset view"
+        >
+          {zoomPercent}%
+        </button>
+        <button
+          type="button"
+          onClick={zoomIn}
+          onPointerDown={(e) => e.stopPropagation()}
+          className="px-2 py-1 rounded hover:bg-gray-800 hover:text-gray-200 transition-colors"
+          title="Zoom in"
+        >
+          +
+        </button>
+      </div>
+    </div>,
+    document.body
+  );
+};
 
 const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [height, setHeight] = React.useState<number | null>(null);
@@ -277,6 +488,8 @@ const CodeBlock: React.FC<CodeBlockProps> = ({
   const [copiedImage, setCopiedImage] = React.useState<'svg' | 'png' | null>(null);
   const [showSource, setShowSource] = React.useState(false);
   const [mermaidError, setMermaidError] = React.useState(false);
+  const [isFullscreen, setIsFullscreen] = React.useState(false);
+  const fullscreenSvgHtml = React.useRef('');
   const mermaidRef = React.useRef<MermaidPreviewHandle>(null);
   const raw = Array.isArray(children) ? children.join('') : String(children ?? '');
   const looksMultiline = /[\r\n]/.test(raw);
@@ -520,6 +733,22 @@ const CodeBlock: React.FC<CodeBlockProps> = ({
                 </span>
               )}
             </button>
+            {/* Fullscreen button */}
+            <button
+              type="button"
+              onClick={() => {
+                const svg = mermaidRef.current?.getSvgElement();
+                if (!svg) return;
+                fullscreenSvgHtml.current = svg.outerHTML;
+                // Request native fullscreen in user gesture context
+                document.documentElement.requestFullscreen?.().catch(() => {});
+                setIsFullscreen(true);
+              }}
+              className="text-xs px-2 py-1 rounded-md text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+              title="Fullscreen"
+            >
+              <Maximize2 size={14} />
+            </button>
           </div>
         </div>
 
@@ -547,6 +776,14 @@ const CodeBlock: React.FC<CodeBlockProps> = ({
           >
             {raw}
           </SyntaxHighlighter>
+        )}
+
+        {/* Fullscreen overlay */}
+        {isFullscreen && (
+          <MermaidFullscreenOverlay
+            svgHtml={fullscreenSvgHtml.current}
+            onClose={() => setIsFullscreen(false)}
+          />
         )}
       </div>
     );
