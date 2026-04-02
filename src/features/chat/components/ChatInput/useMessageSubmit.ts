@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { authenticatedFetch } from '@/utils/api';
 
 import type { AttachedImageItem } from '@/hooks/useImageOperations';
+import type { AttachedVideoItem } from '@/hooks/useVideoAttachments';
 import type { AppChatMessage } from '@/types/ui-message';
 import type { ProjectViewModel, SessionListItem, WsCommand } from '@shared/models';
 
@@ -58,10 +59,15 @@ interface UseMessageSubmitParams {
   pendingViewSessionRef: React.MutableRefObject<PendingViewSession | null>;
   safeLocalStorage: SafeLocalStorage;
   clearImages: () => void;
+  clearVideo: () => void;
   setFileMentions: React.Dispatch<React.SetStateAction<string[]>>;
   textareaRef: React.RefObject<HTMLTextAreaElement>;
   pendingResumeSessionAt?: string | null;
   clearPendingResumeSessionAt?: () => void;
+  attachedVideo: AttachedVideoItem | null;
+  setVideoUploading: (v: boolean) => void;
+  setVideoError: (v: string | null) => void;
+  setVideoProcessingStatus: (v: string | null) => void;
 }
 
 // Use the canonical type from useImageOperations
@@ -69,7 +75,8 @@ interface UseMessageSubmitReturn {
   handleSubmit: (
     e: React.FormEvent | React.KeyboardEvent,
     input: string,
-    attachedImages: AttachedImageItem[]
+    attachedImages: AttachedImageItem[],
+    attachedVideo?: AttachedVideoItem | null
   ) => Promise<boolean>;
 }
 
@@ -100,16 +107,22 @@ export function useMessageSubmit({
   pendingViewSessionRef,
   safeLocalStorage,
   clearImages,
+  clearVideo,
   setFileMentions,
   textareaRef,
   pendingResumeSessionAt,
   clearPendingResumeSessionAt,
+  attachedVideo,
+  setVideoUploading,
+  setVideoError,
+  setVideoProcessingStatus,
 }: UseMessageSubmitParams): UseMessageSubmitReturn {
   const handleSubmit = useCallback(
     async (
       e: React.FormEvent | React.KeyboardEvent,
       input: string,
-      attachedImages: AttachedImageItem[]
+      attachedImages: AttachedImageItem[],
+      videoAttachment?: AttachedVideoItem | null
     ): Promise<boolean> => {
       e.preventDefault();
       if (!input.trim() || !selectedProject) return false;
@@ -157,6 +170,64 @@ export function useMessageSubmit({
             },
           ]);
           return false;
+        }
+      }
+
+      // Upload video and extract frames if attached
+      const activeVideo = videoAttachment ?? attachedVideo;
+      if (activeVideo) {
+        setVideoUploading(true);
+        setVideoProcessingStatus('Extracting frames...');
+        const formData = new FormData();
+        formData.append('video', activeVideo.file);
+
+        try {
+          const response = await authenticatedFetch(
+            `/api/projects/${selectedProject.name}/upload-videos`,
+            {
+              method: 'POST',
+              headers: {},
+              body: formData,
+            }
+          );
+
+          if (!response.ok) {
+            throw new Error('Failed to process video');
+          }
+
+          const result = await response.json();
+          // Add extracted frames to the image array — they're just images to the LLM
+          if (result.frames && Array.isArray(result.frames)) {
+            const frameImages = result.frames.map(
+              (frame: { data: string; name: string; size: number }) => ({
+                url: frame.data,
+                filename: frame.name,
+              })
+            );
+            uploadedImages = [...uploadedImages, ...frameImages];
+          }
+
+          // Prepend transcription if available
+          if (result.transcription) {
+            messageContent = `[Video transcription: "${result.transcription}"]\n\n${messageContent}`;
+          }
+        } catch (error) {
+          console.error('Video upload failed:', error);
+          setVideoError(error instanceof Error ? error.message : 'Failed to process video');
+          setChatMessages((prev) => [
+            ...prev,
+            {
+              type: 'error',
+              content: `Failed to process video: ${error instanceof Error ? error.message : 'Unknown error'}`,
+              timestamp: new Date(),
+            },
+          ]);
+          setVideoUploading(false);
+          setVideoProcessingStatus(null);
+          return false;
+        } finally {
+          setVideoUploading(false);
+          setVideoProcessingStatus(null);
         }
       }
 
@@ -327,6 +398,7 @@ export function useMessageSubmit({
 
       setInput('');
       clearImages();
+      clearVideo();
       setIsTextareaExpanded(false);
       setThinkingMode('none');
 
@@ -360,11 +432,16 @@ export function useMessageSubmit({
       pendingViewSessionRef,
       safeLocalStorage,
       clearImages,
+      clearVideo,
       setFileMentions,
       textareaRef,
       onNavigateToSession,
       pendingResumeSessionAt,
       clearPendingResumeSessionAt,
+      attachedVideo,
+      setVideoUploading,
+      setVideoError,
+      setVideoProcessingStatus,
     ]
   );
 

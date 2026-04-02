@@ -78,6 +78,25 @@ interface ProcessedImage {
   mimeType: string;
 }
 
+interface VideoFrame {
+  name: string;
+  data: string;
+  size: number;
+}
+
+interface VideoUploadResponse {
+  frames: VideoFrame[];
+  duration: number;
+  frameCount: number;
+  transcription: string | null;
+}
+
+interface UploadVideosRequest extends AuthenticatedRequest {
+  params: {
+    projectName: string;
+  };
+}
+
 interface TokenUsageResponse {
   used: number;
   total: number;
@@ -643,6 +662,169 @@ Agent instructions:`;
         });
       } catch (_error) {
         console.error('Error in image upload endpoint:', _error);
+        res.status(500).json({ error: 'Internal server error' });
+      }
+    })
+  );
+
+  // Video upload + frame extraction endpoint
+  app.post(
+    '/api/projects/:projectName/upload-videos',
+    authenticateToken,
+    asyncRoute(async (req: UploadVideosRequest, res: Response) => {
+      try {
+        const multer = (await import('multer')).default;
+        const fs = (await import('fs')).promises;
+
+        const storage = multer.diskStorage({
+          destination: async (
+            req: Request,
+            _file: Express.Multer.File,
+            cb: DestinationCallback
+          ) => {
+            const authReq = req as MulterRequest;
+            const uploadDir = path.join(os.tmpdir(), 'claude-ui-uploads', String(authReq.user?.id));
+            await fs.mkdir(uploadDir, { recursive: true });
+            cb(null, uploadDir);
+          },
+          filename: (_req: Request, file: Express.Multer.File, cb: FileNameCallback) => {
+            const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
+            const sanitizedName = file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_');
+            cb(null, uniqueSuffix + '-' + sanitizedName);
+          },
+        });
+
+        const fileFilter = (req: Request, file: Express.Multer.File, cb: FileFilterCallback) => {
+          void req;
+          const allowedMimes = ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-msvideo'];
+          if (allowedMimes.includes(file.mimetype)) {
+            cb(null, true);
+          } else {
+            cb(new Error('Invalid file type. Only MP4, WebM, MOV, and AVI are allowed.'));
+          }
+        };
+
+        const upload = multer({
+          storage,
+          fileFilter,
+          limits: {
+            fileSize: 100 * 1024 * 1024, // 100MB
+            files: 1,
+          },
+        });
+
+        upload.single('video')(req, res, async (_err: unknown) => {
+          if (_err) {
+            return res.status(400).json({ error: getErrorMessage(_err) });
+          }
+
+          if (!req.file) {
+            return res.status(400).json({ error: 'No video file provided' });
+          }
+
+          const videoPath = req.file.path;
+          const maxFrames = 8;
+
+          try {
+            // Get video duration via ffprobe
+            let duration = 0;
+            try {
+              const durationResult = await new Promise<string>((resolve, reject) => {
+                execFile(
+                  'ffprobe',
+                  ['-v', 'quiet', '-show_entries', 'format=duration', '-of', 'csv=p=0', videoPath],
+                  { timeout: 15000 },
+                  (error, stdout) => {
+                    if (error) reject(error);
+                    else resolve(stdout.trim());
+                  }
+                );
+              });
+              duration = parseFloat(durationResult) || 0;
+            } catch (_probeErr) {
+              console.log('[WARN] ffprobe failed, proceeding with default frame extraction');
+            }
+
+            // Extract frames using ffmpeg
+            const tmpFrameDir = path.join(os.tmpdir(), `claude-ui-frames-${Date.now()}`);
+            await fs.mkdir(tmpFrameDir, { recursive: true });
+
+            const framePattern = path.join(tmpFrameDir, 'frame_%04d.jpg');
+            const ffmpegArgs: string[] = [];
+
+            if (duration > 0 && maxFrames > 1) {
+              const interval = duration / maxFrames;
+              ffmpegArgs.push(
+                '-i',
+                videoPath,
+                '-vf',
+                `fps=1/${interval.toFixed(2)}`,
+                '-frames:v',
+                String(maxFrames),
+                '-q:v',
+                '3',
+                framePattern
+              );
+            } else {
+              ffmpegArgs.push(
+                '-i',
+                videoPath,
+                '-frames:v',
+                String(maxFrames),
+                '-q:v',
+                '3',
+                framePattern
+              );
+            }
+
+            await new Promise<void>((resolve, reject) => {
+              execFile('ffmpeg', ffmpegArgs, { timeout: 60000 }, (error) => {
+                if (error) reject(new Error(`ffmpeg frame extraction failed: ${error.message}`));
+                else resolve();
+              });
+            });
+
+            // Read extracted frames and convert to base64
+            const frameFiles = (await fs.readdir(tmpFrameDir))
+              .filter((f) => f.startsWith('frame_') && f.endsWith('.jpg'))
+              .sort()
+              .slice(0, maxFrames);
+
+            const frames: VideoFrame[] = await Promise.all(
+              frameFiles.map(async (filename): Promise<VideoFrame> => {
+                const framePath = path.join(tmpFrameDir, filename);
+                const buffer = await fs.readFile(framePath);
+                return {
+                  name: filename,
+                  data: `data:image/jpeg;base64,${buffer.toString('base64')}`,
+                  size: buffer.length,
+                };
+              })
+            );
+
+            // Clean up temp files
+            await Promise.all(
+              frameFiles.map((f) => fs.unlink(path.join(tmpFrameDir, f)).catch(() => {}))
+            );
+            await fs.rmdir(tmpFrameDir).catch(() => {});
+            await fs.unlink(videoPath).catch(() => {});
+
+            const response: VideoUploadResponse = {
+              frames,
+              duration,
+              frameCount: frames.length,
+              transcription: null,
+            };
+
+            res.json(response);
+          } catch (_error) {
+            console.error('Error processing video:', _error);
+            await fs.unlink(videoPath).catch(() => {});
+            res.status(500).json({ error: 'Failed to process video' });
+          }
+        });
+      } catch (_error) {
+        console.error('Error in video upload endpoint:', _error);
         res.status(500).json({ error: 'Internal server error' });
       }
     })

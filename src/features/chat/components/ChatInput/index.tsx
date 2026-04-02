@@ -10,6 +10,7 @@ import FileDropdown from '@/features/chat/components/FileDropdown';
 import InputControls from '@/features/chat/components/InputControls';
 import { useFileMentions } from '@/hooks/useFileMentions';
 import { useImageAttachments } from '@/hooks/useImageOperations';
+import { useVideoAttachments } from '@/hooks/useVideoAttachments';
 import { authenticatedFetch } from '@/utils/api';
 
 import type { TokenBudget } from '@/features/chat/types';
@@ -189,10 +190,43 @@ function ChatInput({
     handleImageFiles,
   } = useImageAttachments();
 
+  const {
+    attachedVideo,
+    videoUploading,
+    videoError,
+    videoProcessingStatus,
+    handleVideoFile,
+    handleRemoveVideo,
+    clearVideo,
+    setVideoUploading,
+    setVideoError,
+    setVideoProcessingStatus,
+  } = useVideoAttachments();
+
   // Expose image handlers to parent for canvas integration
   useEffect(() => {
     onImageFilesHandlerReady?.({ handleImageFiles, handleReplaceImage });
   }, [handleImageFiles, handleReplaceImage, onImageFilesHandlerReady]);
+
+  // Wrap paste handler to also detect video
+  const handlePasteWithVideo = useCallback(
+    (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+      if (e.clipboardData) {
+        const items = Array.from(e.clipboardData.items) as DataTransferItem[];
+        for (const item of items) {
+          if (item.type.startsWith('video/')) {
+            const file = item.getAsFile();
+            if (file) {
+              handleVideoFile(file);
+              return;
+            }
+          }
+        }
+      }
+      handlePaste(e);
+    },
+    [handlePaste, handleVideoFile]
+  );
 
   // Handle edit image from AttachedImagesBar → find file → pass to parent
   const handleEditImageInternal = useCallback(
@@ -379,10 +413,15 @@ function ChatInput({
     pendingViewSessionRef,
     safeLocalStorage,
     clearImages,
+    clearVideo,
     setFileMentions,
     textareaRef: textareaRef,
     pendingResumeSessionAt,
     clearPendingResumeSessionAt,
+    attachedVideo,
+    setVideoUploading,
+    setVideoError,
+    setVideoProcessingStatus,
   });
 
   const { selectFile, selectCommand } = useSelectionHandlers({
@@ -461,7 +500,7 @@ function ChatInput({
         return;
       }
 
-      await submitMessage(e, input, attachedImages);
+      await submitMessage(e, input, attachedImages, attachedVideo);
     },
     [
       isLoading,
@@ -470,6 +509,7 @@ function ChatInput({
       submitMessage,
       input,
       attachedImages,
+      attachedVideo,
       slashCommands,
       executeCommand,
       setChatMessages,
@@ -594,16 +634,35 @@ function ChatInput({
     [setInput, setIsTextareaExpanded, detectCommand, onClearSuggestion]
   );
 
+  // Handle file drops — route to image or video handler based on MIME type
+  const handleFileDrop = useCallback(
+    (e: React.DragEvent) => {
+      if (!e.dataTransfer?.files) return;
+      const files = Array.from(e.dataTransfer.files);
+      const videoFiles = files.filter((f) => f.type.startsWith('video/'));
+      const imageFiles = files.filter((f) => f.type.startsWith('image/'));
+
+      if (videoFiles.length > 0) {
+        handleVideoFile(videoFiles[0]); // only one video at a time
+      }
+      if (imageFiles.length > 0) {
+        handleImageFiles(imageFiles);
+      }
+    },
+    [handleVideoFile, handleImageFiles]
+  );
+
   const handleClearInput = useCallback(() => {
     setInput('');
     setIsTextareaExpanded(false);
     resetCommandMenu();
     clearImages();
+    clearVideo();
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
       textareaRef.current.focus();
     }
-  }, [setInput, setIsTextareaExpanded, resetCommandMenu, clearImages]);
+  }, [setInput, setIsTextareaExpanded, resetCommandMenu, clearImages, clearVideo]);
 
   return (
     <form onSubmit={handleSubmit} className="relative max-w-4xl mx-auto">
@@ -613,6 +672,11 @@ function ChatInput({
         imageErrors={imageErrors}
         onRemoveImage={handleRemoveImage}
         onEditImage={handleEditImageInternal}
+        attachedVideo={attachedVideo}
+        videoUploading={videoUploading}
+        videoProcessingStatus={videoProcessingStatus}
+        videoError={videoError}
+        onRemoveVideo={handleRemoveVideo}
       />
       <FileDropdown
         files={filteredFiles}
@@ -650,6 +714,11 @@ function ChatInput({
       />
       <div
         {...getRootProps()}
+        onDrop={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          handleFileDrop(e);
+        }}
         className={`relative bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-600 focus-within:ring-2 focus-within:ring-blue-500 dark:focus-within:ring-blue-500 focus-within:border-blue-500 transition-all duration-200 overflow-hidden ${isTextareaExpanded ? 'chat-input-expanded' : ''}`}
         style={{ boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)' }}
       >
@@ -660,7 +729,7 @@ function ChatInput({
           promptSuggestion={!input && promptSuggestion ? promptSuggestion : undefined}
           onInputChange={handleInputChange}
           onKeyDown={handleKeyDown}
-          onPaste={handlePaste}
+          onPaste={handlePasteWithVideo}
           onFocus={() => setIsInputFocused(true)}
           onBlur={() => setIsInputFocused(false)}
           onClick={(e: React.MouseEvent<HTMLTextAreaElement>) =>
@@ -693,7 +762,7 @@ function ChatInput({
             }}
             onSubmit={handleSubmit}
             isLoading={isLoading}
-            hasInput={input.trim() || attachedImages.length > 0}
+            hasInput={input.trim() || attachedImages.length > 0 || !!attachedVideo}
             sendByCtrlEnter={sendByCtrlEnter}
           />
         </TextareaWithHighlight>

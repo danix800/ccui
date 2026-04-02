@@ -3,6 +3,9 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 
 import ImageAttachment from '@/features/chat/components/ImageAttachment';
+import VideoAttachment from '@/features/chat/components/VideoAttachment';
+
+import type { AttachedVideoItem } from '@/hooks/useVideoAttachments';
 
 /** Attached image item */
 interface AttachedImage {
@@ -16,10 +19,15 @@ interface AttachedImagesBarProps {
   onRemoveImage: (fileId: string) => void;
   onEditImage?: (fileId: string) => void;
   uploadingImages: Map<string, boolean>;
+  attachedVideo?: AttachedVideoItem | null;
+  videoUploading?: boolean;
+  videoProcessingStatus?: string | null;
+  videoError?: string | null;
+  onRemoveVideo?: () => void;
 }
 
 /**
- * AttachedImagesBar component for displaying attached images
+ * AttachedImagesBar component for displaying attached images and video
  * Shows thumbnails with remove buttons, edit buttons, and upload/error states
  */
 const AttachedImagesBar: React.FC<AttachedImagesBarProps> = ({
@@ -28,10 +36,18 @@ const AttachedImagesBar: React.FC<AttachedImagesBarProps> = ({
   imageErrors,
   onRemoveImage,
   onEditImage,
+  attachedVideo,
+  videoUploading,
+  videoProcessingStatus,
+  videoError,
+  onRemoveVideo,
 }) => {
   const { t } = useTranslation('chat');
 
-  if (attachedImages.length === 0) {
+  const hasImages = attachedImages.length > 0;
+  const hasVideo = !!attachedVideo;
+
+  if (!hasImages && !hasVideo) {
     return null;
   }
 
@@ -39,9 +55,23 @@ const AttachedImagesBar: React.FC<AttachedImagesBarProps> = ({
     <div className="mb-3">
       <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-600 p-3">
         <div className="text-sm text-gray-600 dark:text-gray-400 mb-2">
-          {t('input.attachedImages', { count: attachedImages.length })}
+          {hasImages && hasVideo
+            ? t('input.attachedMedia', 'Attached media')
+            : hasVideo
+              ? t('input.attachedVideo', 'Attached video')
+              : t('input.attachedImages', { count: attachedImages.length })}
         </div>
         <div className="flex flex-wrap gap-2">
+          {attachedVideo && onRemoveVideo && (
+            <VideoAttachment
+              file={attachedVideo.file}
+              fileId={attachedVideo.id}
+              onRemove={() => onRemoveVideo()}
+              uploading={videoUploading}
+              processingStatus={videoProcessingStatus}
+              error={videoError}
+            />
+          )}
           {attachedImages.map((item) => (
             <div key={item.id} className="relative group/edit">
               <ImageAttachment
