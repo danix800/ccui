@@ -71,7 +71,6 @@ import type { ChatMessage as BuiltInChatMessage } from '@/utils/builtInCommands'
 import type { Command as GrouperCommand } from '@/utils/commandGrouper';
 import type { InboundWsEventWithMeta } from '@/utils/websocket';
 import type { WsCommand, ProjectViewModel, SessionListItem } from '@shared/models';
-import type { VirtuosoHandle } from 'react-virtuoso';
 
 interface ChatInterfaceProps {
   selectedProject: ProjectViewModel | null;
@@ -537,6 +536,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     loadingTargetSessionIdRef,
     scrollToMessage,
     isNavigatingRef,
+    virtuosoRef,
   } = useChatScroll({
     hasMoreMessages,
     isLoadingMoreMessages,
@@ -594,7 +594,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     NonNullable<React.ComponentProps<typeof PermissionBanner>['pendingPermissionRequests']>
   >([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const virtuosoRef = useRef<VirtuosoHandle>(null);
   // Track the number of processed WebSocket messages to handle batched updates.
   // Initialize from current backlog to avoid replaying historical events into
   // freshly loaded session history.
@@ -1378,6 +1377,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                       setIsAtTop(atTop);
                     }}
                     increaseViewportBy={{ top: 200, bottom: 200 }}
+                    rangeChanged={({ startIndex, endIndex }) => {
+                      const ids = new Set<string>();
+                      for (let i = startIndex; i <= endIndex; i++) {
+                        const msg = visibleMessages[i];
+                        if (msg?.id) ids.add(String(msg.id));
+                      }
+                      setVisibleMessageIds(ids);
+                    }}
                     itemContent={(index, message) => {
                       const prevMessage = index > 0 ? visibleMessages[index - 1] : null;
 
