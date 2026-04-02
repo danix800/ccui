@@ -1368,6 +1368,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                       visibleMessages.length > 0 ? visibleMessages.length - 1 : 0
                     }
                     alignToBottom
+                    skipAnimationFrameInResizeObserver={true}
                     atBottomStateChange={(atBottom) => {
                       setIsUserScrolledUp(!atBottom);
                     }}
