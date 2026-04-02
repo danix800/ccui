@@ -1321,7 +1321,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               )}
               <div
                 ref={scrollContainerRef}
-                className="flex-1 overflow-y-auto overflow-x-hidden relative"
+                className={`flex-1 overflow-x-hidden relative ${
+                  chatMessages.length > 0 ? 'overflow-hidden' : 'overflow-y-auto'
+                }`}
               >
                 {isLoadingSessionMessages && chatMessages.length === 0 ? (
                   <div className="text-center text-gray-500 dark:text-gray-400 mt-8">
