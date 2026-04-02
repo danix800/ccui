@@ -865,7 +865,10 @@ Agent instructions:`;
           '.mkv': 'video/x-matroska',
           '.m4v': 'video/mp4',
         };
-        const contentType = mimeMap[ext] || 'application/octet-stream';
+        if (!(ext in mimeMap)) {
+          return res.status(400).json({ error: 'Unsupported file type' });
+        }
+        const contentType = mimeMap[ext];
 
         // Support range requests for video seeking
         const range = req.headers.range;
