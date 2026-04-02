@@ -41,14 +41,14 @@ function svgToBlob(svgEl: SVGSVGElement): Promise<Blob> {
   });
 }
 
-const DEFAULT_HEIGHT = 400;
 const MIN_HEIGHT = 100;
+const MAX_AUTO_HEIGHT = 800;
 const ZOOM_STEP = 0.1;
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 3;
 
 const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [height, setHeight] = React.useState(DEFAULT_HEIGHT);
+  const [height, setHeight] = React.useState<number | null>(null);
   const [zoom, setZoom] = React.useState(1);
   const [panX, setPanX] = React.useState(0);
   const [panY, setPanY] = React.useState(0);
@@ -57,6 +57,7 @@ const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children })
   const resizing = React.useRef(false);
   const resizeStartY = React.useRef(0);
   const resizeStartH = React.useRef(0);
+  const userResized = React.useRef(false);
 
   // Pan refs
   const panning = React.useRef(false);
@@ -65,13 +66,34 @@ const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children })
   const panStartPanX = React.useRef(0);
   const panStartPanY = React.useRef(0);
 
+  // Content ref for auto-height measurement
+  const contentRef = React.useRef<HTMLDivElement>(null);
+
+  // Auto-fit height to content size
+  React.useEffect(() => {
+    const el = contentRef.current;
+    if (!el) return;
+
+    const observer = new ResizeObserver(() => {
+      if (userResized.current) return;
+      const h = el.scrollHeight;
+      if (h > 0) {
+        setHeight(Math.min(MAX_AUTO_HEIGHT, Math.max(MIN_HEIGHT, h)));
+      }
+    });
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   // Resize handlers
   const onResizeDown = React.useCallback(
     (e: React.PointerEvent) => {
       e.preventDefault();
       resizing.current = true;
       resizeStartY.current = e.clientY;
-      resizeStartH.current = height;
+      resizeStartH.current = height ?? MIN_HEIGHT;
+      userResized.current = true;
       (e.target as HTMLElement).setPointerCapture(e.pointerId);
     },
     [height]
@@ -144,12 +166,13 @@ const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children })
       <div
         ref={viewportRef}
         className="overflow-hidden flex items-center justify-center"
-        style={{ height, cursor: panning.current ? 'grabbing' : 'grab' }}
+        style={{ height: height ?? 'auto', cursor: panning.current ? 'grabbing' : 'grab' }}
         onPointerDown={onPanDown}
         onPointerMove={onPanMove}
         onPointerUp={onPanUp}
       >
         <div
+          ref={contentRef}
           style={{
             transform: `translate(${panX}px, ${panY}px) scale(${zoom})`,
             transformOrigin: 'center center',
