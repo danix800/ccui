@@ -18,6 +18,7 @@
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Virtuoso } from 'react-virtuoso';
 
 import ClaudeStatus from '@/components/ClaudeStatus';
 import MemoryDebugWindow from '@/components/debug/MemoryDebugWindow';
@@ -70,6 +71,7 @@ import type { ChatMessage as BuiltInChatMessage } from '@/utils/builtInCommands'
 import type { Command as GrouperCommand } from '@/utils/commandGrouper';
 import type { InboundWsEventWithMeta } from '@/utils/websocket';
 import type { WsCommand, ProjectViewModel, SessionListItem } from '@shared/models';
+import type { VirtuosoHandle } from 'react-virtuoso';
 
 interface ChatInterfaceProps {
   selectedProject: ProjectViewModel | null;
@@ -120,7 +122,6 @@ interface ChatInterfaceProps {
 }
 
 // Constants
-const MESSAGES_PER_PAGE = 100;
 
 type MessageComponentMessage = NonNullable<
   React.ComponentProps<typeof MessageComponent>['message']
@@ -531,11 +532,11 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     scrollContainerRef,
     scrollToBottom,
     scrollToTop,
-    isNearBottom,
     navigateUserMessages: _navigateUserMessages,
     handleScroll,
     loadingTargetSessionIdRef,
     scrollToMessage,
+    isNavigatingRef,
   } = useChatScroll({
     hasMoreMessages,
     isLoadingMoreMessages,
@@ -552,6 +553,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     onNavigatingLoadingChange: setIsNavigatingToMessage,
     onVisibleMessageIdsChange: setVisibleMessageIds,
   });
+
+  // isNearBottom derived from virtuoso's atBottomStateChange (replaces scroll-based check)
+  const isNearBottom = useCallback(() => !isUserScrolledUp, [isUserScrolledUp]);
 
   // Session outline hook
   const {
@@ -590,6 +594,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     NonNullable<React.ComponentProps<typeof PermissionBanner>['pendingPermissionRequests']>
   >([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const virtuosoRef = useRef<VirtuosoHandle>(null);
   // Track the number of processed WebSocket messages to handle batched updates.
   // Initialize from current backlog to avoid replaying historical events into
   // freshly loaded session history.
@@ -626,7 +631,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   const [canAbortSession, setCanAbortSession] = useState<boolean>(false);
   const [isTextareaExpanded, setIsTextareaExpanded] = useState<boolean>(false);
-  const [visibleMessageCount, setVisibleMessageCount] = useState<number>(100);
   const [claudeStatus, setClaudeStatus] = useState<ClaudeStatusState>(null);
   const [thinkingMode, setThinkingMode] = useState<string>('none');
   // Streaming status display
@@ -1233,20 +1237,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     };
   }, []);
 
-  // Show messages with pagination support
+  // Show messages — all messages passed through deduplication
   const visibleMessages = useMemo(() => {
-    const usedPagination = totalMessages > MESSAGES_PER_PAGE;
-    const source =
-      hasMoreMessages || usedPagination || chatMessages.length <= visibleMessageCount
-        ? chatMessages
-        : chatMessages.slice(-visibleMessageCount);
-
     // Defensive dedupe at render layer for occasional replay races after refresh.
     // Keep first occurrence and drop near-identical duplicates.
-    const deduped: typeof source = [];
+    const deduped: typeof chatMessages = [];
     const recent = new Set<string>();
 
-    for (const msg of source) {
+    for (const msg of chatMessages) {
       const ts =
         msg.timestamp instanceof Date
           ? msg.timestamp.getTime()
@@ -1293,12 +1291,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     }
 
     return deduped;
-  }, [chatMessages, visibleMessageCount, hasMoreMessages, totalMessages]);
-
-  // Load earlier messages by increasing the visible message count
-  const loadEarlierMessages = useCallback(() => {
-    setVisibleMessageCount((prevCount) => prevCount + 100);
-  }, []);
+  }, [chatMessages]);
 
   // Don't render if no project is selected
   if (!selectedProject) {
@@ -1338,7 +1331,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                 ref={scrollContainerRef}
                 onWheel={handleScroll}
                 onTouchMove={handleScroll}
-                className="flex-1 overflow-y-auto overflow-x-hidden px-0 py-3 sm:p-4 space-y-3 sm:space-y-4 relative"
+                className="flex-1 overflow-y-auto overflow-x-hidden relative"
               >
                 {isLoadingSessionMessages && chatMessages.length === 0 ? (
                   <div className="text-center text-gray-500 dark:text-gray-400 mt-8">
@@ -1366,82 +1359,104 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                     onShowAllTasks={onShowAllTasks}
                   />
                 ) : (
-                  <>
-                    <PaginationIndicators
-                      isLoadingMoreMessages={isLoadingMoreMessages}
-                      hasMoreMessages={hasMoreMessages}
-                      totalMessages={totalMessages}
-                      sessionMessagesCount={sessionMessages.length}
-                      chatMessagesCount={chatMessages.length}
-                      visibleMessageCount={visibleMessageCount}
-                      onLoadEarlierMessages={loadEarlierMessages}
-                    />
-
-                    {visibleMessages.map((message, index) => {
+                  <Virtuoso
+                    ref={virtuosoRef}
+                    data={visibleMessages}
+                    overscan={600}
+                    followOutput={(isAtBottom) => {
+                      if (isNavigatingRef.current) return false;
+                      return isAtBottom ? 'smooth' : false;
+                    }}
+                    initialTopMostItemIndex={
+                      visibleMessages.length > 0 ? visibleMessages.length - 1 : 0
+                    }
+                    alignToBottom
+                    atBottomStateChange={(atBottom) => {
+                      setIsUserScrolledUp(!atBottom);
+                    }}
+                    atTopStateChange={(atTop) => {
+                      setIsAtTop(atTop);
+                    }}
+                    increaseViewportBy={{ top: 200, bottom: 200 }}
+                    itemContent={(index, message) => {
                       const prevMessage = index > 0 ? visibleMessages[index - 1] : null;
 
-                      // Render compact boundary dividers between segments
                       if (message.isCompactBoundary) {
                         return (
-                          <CompactBoundaryDivider
-                            key={message.id || `compact-${index}`}
-                            trigger={message.compactTrigger}
-                            preTokens={message.compactPreTokens}
-                          />
+                          <div className="px-0 py-1.5 sm:px-4 sm:py-2">
+                            <CompactBoundaryDivider
+                              trigger={message.compactTrigger}
+                              preTokens={message.compactPreTokens}
+                            />
+                          </div>
                         );
                       }
 
                       return (
-                        <MessageComponent
-                          key={message.id || `msg-${index}`}
-                          message={message}
-                          index={index}
-                          prevMessage={prevMessage ?? undefined}
-                          createDiff={createDiff}
-                          onFileOpen={handleFileOpenWithImages}
-                          onShowSettings={onShowSettings}
-                          onGrantToolPermission={
-                            handleGrantToolPermission as React.ComponentProps<
-                              typeof MessageComponent
-                            >['onGrantToolPermission']
-                          }
-                          onPermissionDecision={handlePermissionDecision}
-                          pendingPermissionRequests={pendingPermissionRequests}
-                          autoExpandTools={autoExpandTools}
-                          showRawParameters={showRawParameters}
-                          showBashOutput={showBashOutput}
-                          showThinking={showThinking}
-                          selectedProject={selectedProject}
-                          provider={provider}
-                          model={
-                            provider === 'cursor'
-                              ? cursorModel
-                              : provider === 'codex'
-                                ? codexModel
-                                : provider === 'opencode'
-                                  ? opencodeModel
-                                  : claudeModel
-                          }
-                          onRegisterImage={registerImagePath}
-                          onRegisterUnifiedImage={registerImage}
-                          onPreviewImage={(img) => {
-                            if (img) {
-                              handleUnifiedImageOpen({
-                                type: 'data-url',
-                                src: img.src,
-                                alt: img.alt || 'Image',
-                              });
+                        <div className="px-0 py-1.5 sm:px-4 sm:py-2">
+                          <MessageComponent
+                            message={message}
+                            index={index}
+                            prevMessage={prevMessage ?? undefined}
+                            createDiff={createDiff}
+                            onFileOpen={handleFileOpenWithImages}
+                            onShowSettings={onShowSettings}
+                            onGrantToolPermission={
+                              handleGrantToolPermission as React.ComponentProps<
+                                typeof MessageComponent
+                              >['onGrantToolPermission']
                             }
-                          }}
-                        />
+                            onPermissionDecision={handlePermissionDecision}
+                            pendingPermissionRequests={pendingPermissionRequests}
+                            autoExpandTools={autoExpandTools}
+                            showRawParameters={showRawParameters}
+                            showBashOutput={showBashOutput}
+                            showThinking={showThinking}
+                            selectedProject={selectedProject}
+                            provider={provider}
+                            model={
+                              provider === 'cursor'
+                                ? cursorModel
+                                : provider === 'codex'
+                                  ? codexModel
+                                  : provider === 'opencode'
+                                    ? opencodeModel
+                                    : claudeModel
+                            }
+                            onRegisterImage={registerImagePath}
+                            onRegisterUnifiedImage={registerImage}
+                            onPreviewImage={(img) => {
+                              if (img) {
+                                handleUnifiedImageOpen({
+                                  type: 'data-url',
+                                  src: img.src,
+                                  alt: img.alt || 'Image',
+                                });
+                              }
+                            }}
+                          />
+                        </div>
                       );
-                    })}
-                  </>
+                    }}
+                    components={{
+                      Header: () => (
+                        <PaginationIndicators
+                          isLoadingMoreMessages={isLoadingMoreMessages}
+                          hasMoreMessages={hasMoreMessages}
+                          totalMessages={totalMessages}
+                          sessionMessagesCount={sessionMessages.length}
+                          chatMessagesCount={chatMessages.length}
+                        />
+                      ),
+                      Footer: () => (
+                        <>
+                          {isLoading && <ThinkingIndicator />}
+                          <div ref={messagesEndRef} />
+                        </>
+                      ),
+                    }}
+                  />
                 )}
-
-                {isLoading && <ThinkingIndicator />}
-
-                <div ref={messagesEndRef} />
               </div>
 
               {/* Scroll navigation FAB — buttons appear on hover */}

@@ -5,10 +5,8 @@ interface PaginationIndicatorsProps {
   chatMessagesCount?: number;
   hasMoreMessages?: boolean;
   isLoadingMoreMessages?: boolean;
-  onLoadEarlierMessages?: () => void;
   sessionMessagesCount?: number;
   totalMessages?: number;
-  visibleMessageCount?: number;
 }
 
 /**
@@ -23,9 +21,6 @@ const PaginationIndicators: React.FC<PaginationIndicatorsProps> = ({
   hasMoreMessages,
   totalMessages,
   sessionMessagesCount,
-  chatMessagesCount,
-  visibleMessageCount,
-  onLoadEarlierMessages,
 }) => {
   const { t } = useTranslation('chat');
 
@@ -64,25 +59,6 @@ const PaginationIndicators: React.FC<PaginationIndicatorsProps> = ({
           </span>
         </div>
       )}
-
-      {/* Legacy message count indicator (for non-paginated view only) */}
-      {!hasMoreMessages &&
-        (totalMessages ?? 0) <= MESSAGES_PER_PAGE &&
-        (chatMessagesCount ?? 0) > (visibleMessageCount ?? 0) && (
-          <div className="text-center text-gray-500 dark:text-gray-400 text-sm py-2 border-b border-gray-200 dark:border-gray-700">
-            {t('session.messages.showingLast', {
-              count: visibleMessageCount,
-              total: chatMessagesCount,
-            })}{' '}
-            •
-            <button
-              className="ml-1 text-blue-600 hover:text-blue-700 underline"
-              onClick={onLoadEarlierMessages}
-            >
-              {t('session.messages.loadEarlier')}
-            </button>
-          </div>
-        )}
     </>
   );
 };

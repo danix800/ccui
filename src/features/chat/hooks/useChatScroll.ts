@@ -574,6 +574,7 @@ export function useChatScroll({
     loadingTargetSessionIdRef,
     scrollPositionRef,
     scrollToMessage,
+    isNavigatingRef,
   };
 }
 
