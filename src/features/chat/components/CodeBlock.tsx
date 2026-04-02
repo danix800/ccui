@@ -1,3 +1,4 @@
+import { RotateCcw } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
@@ -176,7 +177,7 @@ const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children })
   const zoomPercent = Math.round(zoom * 100);
 
   return (
-    <div className="relative">
+    <div className="relative group/preview">
       <div
         ref={viewportRef}
         className="overflow-hidden flex items-center justify-center"
@@ -196,6 +197,15 @@ const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children })
           {children}
         </div>
       </div>
+      {/* Reset layout button — visible on hover */}
+      <button
+        type="button"
+        onClick={layoutReset}
+        className="absolute top-2 right-2 p-1.5 rounded-md bg-gray-800/60 text-gray-300 opacity-0 group-hover/preview:opacity-100 hover:bg-gray-800/80 hover:text-white transition-all"
+        title="Reset layout"
+      >
+        <RotateCcw size={14} />
+      </button>
       {/* Bottom bar: zoom controls + resize handle */}
       <div className="flex items-center justify-between px-2">
         <div className="flex items-center gap-1 text-xs text-gray-400">
@@ -233,30 +243,7 @@ const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children })
         >
           <div className="w-8 h-0.5 rounded-full bg-gray-300 dark:bg-gray-600" />
         </div>
-        <div className="min-w-[3rem] flex justify-end">
-          <button
-            type="button"
-            onClick={layoutReset}
-            className="px-1 py-0.5 rounded text-xs text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
-            title="Reset layout"
-          >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M3 2v6h6" />
-              <path d="M3 8a9 9 0 0 1 15.36-5.36" />
-              <path d="M21 22v-6h-6" />
-              <path d="M21 16A9 9 0 0 1 5.64 21.36" />
-            </svg>
-          </button>
-        </div>
+        <div className="min-w-[3rem]" />
       </div>
     </div>
   );
