@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
@@ -7,6 +7,7 @@ import LazyImage from '@/components/shared/LazyImage';
 import CodeBlock from '@/features/chat/components/CodeBlock';
 import MessageMetadataTooltip from '@/features/chat/components/MessageMetadataTooltip';
 import { useBubbleResize } from '@/hooks/useBubbleResize';
+import { authenticatedFetch } from '@/utils/api';
 import { extractSessionIdentities } from '@/utils/sessionIdentityParser';
 
 import type { SenderType } from '@/utils/messageConverter';
@@ -46,6 +47,17 @@ type UserMessageType = {
   images?: ImageData[];
   imagePaths?: ImagePath[];
   base64Images?: Base64Image[];
+  /** Attached video for playback in chat bubble */
+  video?: {
+    url: string;
+    name: string;
+    duration?: number;
+    transcription?: string | null;
+    /** Persistent server path for lazy loading after refresh */
+    videoPath?: string;
+    /** Extracted frames sent to the LLM (base64 data) for user inspection */
+    frames?: Array<{ data: string; name: string }>;
+  };
 } & UnknownRecord;
 
 /** Project type */
@@ -251,6 +263,54 @@ const UserMessage: React.FC<UserMessageProps> = ({
   const linkIconRef = useRef<HTMLButtonElement>(null);
   const hideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Lazy-load video from videoPath when url is empty (e.g., after page refresh)
+  const [lazyVideoUrl, setLazyVideoUrl] = useState<string | null>(null);
+  const videoObjectUrlRef = useRef<string | null>(null);
+  const videoLoadingRef = useRef(false);
+  const [showFrames, setShowFrames] = useState(false);
+  const loadVideoFromPath = useCallback(async (videoPath: string, projectName: string) => {
+    if (videoLoadingRef.current) return;
+    videoLoadingRef.current = true;
+    try {
+      const response = await authenticatedFetch(
+        `/api/projects/${projectName}/files/content?path=${encodeURIComponent(videoPath)}`
+      );
+      if (!response.ok) throw new Error('Failed to load video');
+      const blob = await response.blob();
+      if (videoObjectUrlRef.current) {
+        URL.revokeObjectURL(videoObjectUrlRef.current);
+      }
+      const url = URL.createObjectURL(blob);
+      videoObjectUrlRef.current = url;
+      setLazyVideoUrl(url);
+    } catch (err) {
+      console.error('[UserMessage] Failed to load video from path:', videoPath, err);
+      videoLoadingRef.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (message?.video?.videoPath && !message.video.url && selectedProject?.name && !lazyVideoUrl) {
+      void loadVideoFromPath(message.video.videoPath, selectedProject.name);
+    }
+  }, [
+    message?.video?.videoPath,
+    message?.video?.url,
+    selectedProject?.name,
+    lazyVideoUrl,
+    loadVideoFromPath,
+  ]);
+
+  // Cleanup blob URL on unmount only (not on dependency changes)
+  useEffect(() => {
+    return () => {
+      if (videoObjectUrlRef.current) {
+        URL.revokeObjectURL(videoObjectUrlRef.current);
+        videoObjectUrlRef.current = null;
+      }
+    };
+  }, []);
+
   if (!message) {
     return null;
   }
@@ -353,6 +413,34 @@ const UserMessage: React.FC<UserMessageProps> = ({
           </ReactMarkdown>
         </div>
 
+        {/* Display attached video */}
+        {message.video && (message.video.url || lazyVideoUrl) && (
+          <div className="mt-2">
+            <video
+              src={message.video.url || lazyVideoUrl || undefined}
+              controls
+              className="rounded-lg max-w-full"
+              style={{ maxHeight: '300px' }}
+              preload="metadata"
+            >
+              Your browser does not support the video tag.
+            </video>
+            {message.video.transcription && (
+              <div className="mt-1 text-xs opacity-80 bg-white/10 rounded px-2 py-1">
+                <span className="font-medium">Transcription: </span>
+                {message.video.transcription}
+              </div>
+            )}
+          </div>
+        )}
+        {/* Video loading state when videoPath exists but not yet loaded */}
+        {message.video && !message.video.url && !lazyVideoUrl && message.video.videoPath && (
+          <div className="mt-2 flex items-center gap-2 text-xs opacity-60">
+            <div className="w-4 h-4 border-2 border-white/30 border-t-white/80 rounded-full animate-spin" />
+            <span>Loading video...</span>
+          </div>
+        )}
+
         {/* Display base64 images (from current session) */}
         {message.images && message.images.length > 0 && (
           <div className="mt-2 grid grid-cols-2 gap-2">
@@ -369,22 +457,27 @@ const UserMessage: React.FC<UserMessageProps> = ({
         )}
 
         {/* Display images from file paths (loaded from session history) */}
-        {message.imagePaths && message.imagePaths.length > 0 && selectedProject && (
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            {message.imagePaths.map((img, idx) => (
-              <LazyImage
-                key={idx}
-                imagePath={img.path}
-                projectName={selectedProject.name}
-                alt={img.name}
-                onPreviewImage={onPreviewImage}
-              />
-            ))}
-          </div>
-        )}
+        {/* Skip frame images when a video is present (frames are for the LLM, video player is for the user) */}
+        {message.imagePaths &&
+          message.imagePaths.length > 0 &&
+          selectedProject &&
+          !message.video?.videoPath && (
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {message.imagePaths.map((img, idx) => (
+                <LazyImage
+                  key={idx}
+                  imagePath={img.path}
+                  projectName={selectedProject.name}
+                  alt={img.name}
+                  onPreviewImage={onPreviewImage}
+                />
+              ))}
+            </div>
+          )}
 
         {/* Display base64 images (from jsonl content blocks) */}
-        {message.base64Images && message.base64Images.length > 0 && (
+        {/* Skip when video is present - those are extracted frames for the LLM */}
+        {message.base64Images && message.base64Images.length > 0 && !message.video?.videoPath && (
           <div className="mt-2 grid grid-cols-2 gap-2">
             {message.base64Images.map((img, idx) => (
               <img
@@ -405,10 +498,95 @@ const UserMessage: React.FC<UserMessageProps> = ({
           </div>
         )}
 
+        {/* Expandable video frames grid (toggled by the frames button below) */}
+        {showFrames && message.video && (
+          <div className="mt-2">
+            <div className="text-xs opacity-70 mb-1">
+              Frames sent to LLM (
+              {message.video.frames?.length ||
+                message.imagePaths?.length ||
+                message.base64Images?.length ||
+                0}
+              )
+            </div>
+            <div className="grid grid-cols-4 gap-1">
+              {/* Live session: base64 frames from video.frames */}
+              {message.video.frames?.map((frame, idx) => (
+                <img
+                  key={`frame-${idx}`}
+                  src={
+                    frame.data.startsWith('data:')
+                      ? frame.data
+                      : `data:image/jpeg;base64,${frame.data}`
+                  }
+                  alt={frame.name}
+                  className="rounded w-full h-auto cursor-pointer hover:opacity-80 transition-opacity border border-white/20"
+                  onClick={() =>
+                    onPreviewImage &&
+                    onPreviewImage({
+                      src: frame.data.startsWith('data:')
+                        ? frame.data
+                        : `data:image/jpeg;base64,${frame.data}`,
+                      alt: frame.name,
+                    })
+                  }
+                />
+              ))}
+              {/* After refresh: image paths from JSONL (only when no base64 frames) */}
+              {!message.video.frames &&
+                message.imagePaths &&
+                selectedProject &&
+                message.imagePaths.map((img, idx) => (
+                  <LazyImage
+                    key={`path-frame-${idx}`}
+                    imagePath={img.path}
+                    projectName={selectedProject.name}
+                    alt={img.name}
+                    onPreviewImage={onPreviewImage}
+                  />
+                ))}
+              {/* After refresh fallback: base64 images from JSONL content blocks */}
+              {!message.video.frames &&
+                !message.imagePaths?.length &&
+                message.base64Images?.map((img, idx) => (
+                  <img
+                    key={`b64-frame-${idx}`}
+                    src={`data:${img.mediaType};base64,${img.data}`}
+                    alt={`Frame ${idx + 1}`}
+                    className="rounded w-full h-auto cursor-pointer hover:opacity-80 transition-opacity border border-white/20"
+                    onClick={() =>
+                      onPreviewImage &&
+                      onPreviewImage({
+                        src: `data:${img.mediaType};base64,${img.data}`,
+                        alt: `Frame ${idx + 1}`,
+                      })
+                    }
+                  />
+                ))}
+            </div>
+          </div>
+        )}
+
         <div className={`flex items-center justify-end gap-2 text-xs ${style.text} mt-1`}>
           <MessageMetadataTooltip message={message}>
             <span>{message.timestamp ? new Date(message.timestamp).toLocaleTimeString() : ''}</span>
           </MessageMetadataTooltip>
+          {/* Frames toggle button — show when video has frames, imagePaths, or base64Images (after refresh) */}
+          {message.video &&
+            (message.video.frames?.length ||
+              (message.video.videoPath &&
+                (message.imagePaths?.length || message.base64Images?.length))) && (
+              <button
+                type="button"
+                className={`transition-opacity cursor-pointer ${showFrames ? 'opacity-100' : 'opacity-60 hover:opacity-100'}`}
+                onClick={() => setShowFrames((v) => !v)}
+                title={showFrames ? 'Hide extracted frames' : 'Show frames sent to LLM'}
+              >
+                <svg viewBox="0 0 16 16" fill="currentColor" width="14" height="14">
+                  <path d="M1 2.5A1.5 1.5 0 0 1 2.5 1h3A1.5 1.5 0 0 1 7 2.5v3A1.5 1.5 0 0 1 5.5 7h-3A1.5 1.5 0 0 1 1 5.5v-3zm8 0A1.5 1.5 0 0 1 10.5 1h3A1.5 1.5 0 0 1 15 2.5v3A1.5 1.5 0 0 1 13.5 7h-3A1.5 1.5 0 0 1 9 5.5v-3zm-8 8A1.5 1.5 0 0 1 2.5 9h3A1.5 1.5 0 0 1 7 10.5v3A1.5 1.5 0 0 1 5.5 15h-3A1.5 1.5 0 0 1 1 13.5v-3zm8 0A1.5 1.5 0 0 1 10.5 9h3a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 9 13.5v-3z" />
+                </svg>
+              </button>
+            )}
           {identities.length > 0 && (
             <button
               ref={linkIconRef}

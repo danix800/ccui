@@ -52,10 +52,25 @@ async function handleImages(
 
     // Process each image
     for (const [index, image] of images.entries()) {
+      // Support both { data } and { url } property names for the base64 data URL
+      const imageRecord = image as unknown as Record<string, unknown>;
+      const dataUrl =
+        (typeof imageRecord.data === 'string' ? imageRecord.data : null) ||
+        (typeof imageRecord.url === 'string' ? imageRecord.url : null);
+
+      if (!dataUrl) {
+        console.error(
+          `[handleImages] Image ${index}: no 'data' or 'url' property found, keys: ${Object.keys(imageRecord).join(', ')}`
+        );
+        continue;
+      }
+
       // Extract base64 data and mime type
-      const matches = image.data.match(/^data:([^;]+);base64,(.+)$/);
+      const matches = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
       if (!matches) {
-        console.error('Invalid image data format');
+        console.error(
+          `[handleImages] Image ${index}: invalid data URL format (length=${dataUrl.length}, prefix=${dataUrl.substring(0, 30)})`
+        );
         continue;
       }
 

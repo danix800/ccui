@@ -107,6 +107,14 @@ export interface ConvertedMessage {
   senderType?: SenderType;
   imagePaths?: ImagePath[];
   base64Images?: Base64Image[];
+  /** Attached video for playback (restored from session history) */
+  video?: {
+    url: string;
+    name: string;
+    duration?: number;
+    transcription?: string | null;
+    videoPath?: string;
+  };
   parentToolUseId?: string;
   parentUuid?: string;
   childMessages?: ConvertedMessage[];
@@ -124,6 +132,8 @@ export interface ConvertedMessage {
 export interface ExtractImageResult {
   displayContent: string;
   extractedImages: ImagePath[];
+  /** Video path extracted from session history content */
+  extractedVideoPath?: string;
 }
 
 function stringifyUnknown(value: unknown): string {
@@ -539,11 +549,28 @@ function processUserMessage(msg: RawMessage): ConvertedMessage | null {
   content = unescapeWithMathProtection(content);
 
   // Extract image paths from the message content if present
-  const { displayContent, extractedImages } = extractImagePaths(content);
+  const { displayContent: contentAfterImages, extractedImages } = extractImagePaths(content);
+
+  // Extract video path from the message content if present
+  const {
+    displayContent: finalDisplayContent,
+    videoPath: extractedVideoPath,
+    transcription: extractedTranscription,
+  } = extractVideoPath(contentAfterImages);
+
+  // Build video info from extracted path if available
+  const videoInfo = extractedVideoPath
+    ? {
+        url: '', // Will be loaded lazily from videoPath
+        name: extractedVideoPath.split('/').pop() || 'video',
+        videoPath: extractedVideoPath,
+        transcription: extractedTranscription || null,
+      }
+    : undefined;
 
   return {
     type: messageType,
-    content: displayContent,
+    content: finalDisplayContent,
     timestamp: msg.timestamp || new Date().toISOString(),
     sourceId: msg.id,
     parentUuid: msg.parentUuid ?? undefined,
@@ -555,6 +582,8 @@ function processUserMessage(msg: RawMessage): ConvertedMessage | null {
     imagePaths: extractedImages.length > 0 ? extractedImages : undefined,
     // Include base64 images extracted from content blocks
     base64Images: msg._extractedBase64Images || undefined,
+    // Include video info for lazy loading
+    video: videoInfo,
   };
 }
 
@@ -722,6 +751,43 @@ function extractImagePaths(content: string): ExtractImageResult {
   }
 
   return { displayContent, extractedImages };
+}
+
+/**
+ * Extract video path from message content
+ * Pattern: [Video provided at the following path:]
+ * /path/to/video.mp4
+ * Also strips [Video transcription: "..."] prefix
+ */
+function extractVideoPath(content: string): {
+  displayContent: string;
+  videoPath?: string;
+  transcription?: string;
+} {
+  let displayContent = content;
+  let videoPath: string | undefined;
+  let transcription: string | undefined;
+
+  // Extract video path (use \S+ to match non-whitespace path reliably)
+  const videoPathMatch = displayContent.match(
+    /\n\n\[Video provided at the following path:\]\n(\S+)$/
+  );
+  if (videoPathMatch) {
+    displayContent = displayContent.replace(
+      /\n\n\[Video provided at the following path:\]\n\S+$/,
+      ''
+    );
+    videoPath = videoPathMatch[1].trim();
+  }
+
+  // Extract and strip transcription prefix ([\s\S]*? handles quotes in transcription)
+  const transcriptionMatch = displayContent.match(/^\[Video transcription: "([\s\S]*?)"\]\n\n/);
+  if (transcriptionMatch) {
+    transcription = transcriptionMatch[1];
+    displayContent = displayContent.replace(/^\[Video transcription: "[\s\S]*?"\]\n\n/, '');
+  }
+
+  return { displayContent, videoPath, transcription };
 }
 
 /**

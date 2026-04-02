@@ -39,6 +39,7 @@ import { invalidateOpencodeSessionCache } from '@server/projects/opencode-sessio
 import appSessionService from '@server/services/app-session-service';
 import { safeParseWsCommand } from '@shared/models/ws/commands';
 import { isRecord } from '@shared/utils/record';
+import { stripVideoMarkers } from '@shared/utils/video-markers';
 
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { WsCommand } from '@shared/models/ws/commands';
@@ -180,6 +181,12 @@ async function handleClaudeCommand(
   console.log('[DEBUG] User message:', data.command || '[Continue/Resume]');
   console.log('Project:', data.options?.projectPath || 'Unknown');
   console.log('Session:', data.options?.sessionId ? 'Resume' : 'New');
+  if (data.options?.images) {
+    const imgs = data.options.images as Record<string, unknown>[];
+    console.log(
+      `[DEBUG] Images received: ${imgs.length}, first image keys: ${imgs.length > 0 ? Object.keys(imgs[0]).join(', ') : '(none)'}`
+    );
+  }
 
   const options = (data.options ??= {});
   const appSessionId = options.appSessionId;
@@ -212,12 +219,15 @@ async function handleClaudeCommand(
   }
 
   // Broadcast user message to all connected clients for multi-panel sync.
+  // Strip video metadata markers from display content — they are only needed
+  // in the raw command for JSONL persistence, not for the chat bubble.
   if (data.command && (data.options?.sessionId || appSessionId)) {
+    const displayCommand = stripVideoMarkers(data.command);
     writer.send({
       type: 'chat.message',
       role: 'user',
       sessionId: appSessionId || data.options?.sessionId,
-      content: data.command,
+      content: displayCommand,
       timestamp: Date.now(),
       clientMessageId: options.clientMessageId,
     });

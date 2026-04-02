@@ -3,6 +3,8 @@
  * Handles typed WsEvent messages using the new contract schema
  */
 
+import { stripVideoMarkers } from '@shared/utils/video-markers';
+
 import type { MessageHandlerDeps, TokenBudget } from '@/types/messageHandlers';
 import type { AppChatMessage } from '@/types/ui-message';
 import type { WsEvent } from '@shared/models';
@@ -444,9 +446,14 @@ function handleChatMessage(
     }
 
     // Add new complete message
+    // Strip video metadata markers from user messages (they are JSONL-only markers)
+    let displayContent = event.content;
+    if (event.role === 'user' && typeof displayContent === 'string') {
+      displayContent = stripVideoMarkers(displayContent);
+    }
     updated.push({
       type: event.role === 'assistant' ? 'assistant' : event.role === 'user' ? 'user' : 'system',
-      content: event.content,
+      content: displayContent,
       timestamp: new Date(),
       isStreaming: false,
       clientMessageId:

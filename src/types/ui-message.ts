@@ -36,6 +36,17 @@ export interface AppChatMessage {
   toolId?: string;
   exitCode?: number;
   images?: Array<{ url: string; filename: string }>;
+  /** Attached video for display (object URL + metadata) */
+  video?: {
+    url: string;
+    name: string;
+    duration?: number;
+    transcription?: string | null;
+    /** Persistent server path for loading after page refresh */
+    videoPath?: string;
+    /** Extracted frames sent to the LLM (base64 data URIs) for user inspection */
+    frames?: Array<{ data: string; name: string }>;
+  };
   parentToolUseId?: string;
   childMessages?: AppChatMessage[];
 }

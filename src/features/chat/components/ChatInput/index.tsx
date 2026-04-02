@@ -217,6 +217,7 @@ function ChatInput({
           if (item.type.startsWith('video/')) {
             const file = item.getAsFile();
             if (file) {
+              e.preventDefault();
               handleVideoFile(file);
               return;
             }

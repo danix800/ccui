@@ -136,6 +136,8 @@ export function useMessageSubmit({
 
       // Upload images first if any
       let uploadedImages: Array<{ url: string; filename: string }> = [];
+      // Display images are for showing in the chat bubble (excludes video frames)
+      let displayImages: Array<{ url: string; filename: string }> = [];
       if (attachedImages.length > 0) {
         const formData = new FormData();
         attachedImages.forEach((item) => {
@@ -159,6 +161,7 @@ export function useMessageSubmit({
 
           const result = await response.json();
           uploadedImages = result.images;
+          displayImages = result.images;
         } catch (error) {
           console.error('Image upload failed:', error);
           setChatMessages((prev) => [
@@ -175,6 +178,8 @@ export function useMessageSubmit({
 
       // Upload video and extract frames if attached
       const activeVideo = videoAttachment ?? attachedVideo;
+      let videoInfo: AppChatMessage['video'] = undefined;
+      let videoPathForCommand: string | undefined;
       if (activeVideo) {
         setVideoUploading(true);
         setVideoProcessingStatus('Extracting frames...');
@@ -196,16 +201,29 @@ export function useMessageSubmit({
           }
 
           const result = await response.json();
-          // Add extracted frames to the image array — they're just images to the LLM
+          // Add extracted frames to LLM images (not displayed in chat)
+          let videoFrames: Array<{ data: string; name: string }> = [];
           if (result.frames && Array.isArray(result.frames)) {
             const frameImages = result.frames.map(
               (frame: { data: string; name: string; size: number }) => ({
-                url: frame.data,
-                filename: frame.name,
+                data: frame.data,
+                name: frame.name,
               })
             );
+            videoFrames = frameImages;
             uploadedImages = [...uploadedImages, ...frameImages];
           }
+
+          // Create object URL for video playback in chat bubble
+          videoInfo = {
+            url: URL.createObjectURL(activeVideo.file),
+            name: activeVideo.name,
+            duration: result.duration || undefined,
+            transcription: result.transcription || null,
+            videoPath: result.videoPath || undefined,
+            frames: videoFrames.length > 0 ? videoFrames : undefined,
+          };
+          videoPathForCommand = result.videoPath || undefined;
 
           // Prepend transcription if available
           if (result.transcription) {
@@ -234,7 +252,8 @@ export function useMessageSubmit({
       const userMessage: AppChatMessage = {
         type: 'user',
         content: input,
-        images: uploadedImages,
+        images: displayImages.length > 0 ? displayImages : undefined,
+        video: videoInfo,
         timestamp: new Date(),
       };
 
@@ -373,9 +392,14 @@ export function useMessageSubmit({
           },
         });
       } else {
+        // Append video path to command for session history persistence
+        let finalMessageContent = messageContent;
+        if (videoPathForCommand) {
+          finalMessageContent += `\n\n[Video provided at the following path:]\n${videoPathForCommand}`;
+        }
         sendMessage({
           type: 'claude-command',
-          command: messageContent,
+          command: finalMessageContent,
           options: {
             projectPath: selectedProject.path,
             cwd: selectedProject.path,

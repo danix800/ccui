@@ -10,6 +10,7 @@ import { promises as fsPromises } from 'fs';
 import os from 'os';
 import path from 'path';
 
+import { getProjectStoragePath } from '@server/claude-sdk/utilities';
 import { appSessionDb } from '@server/database/app-sessions';
 import { authenticateToken } from '@server/middleware/auth';
 import { isRecord } from '@shared/utils/record';
@@ -89,6 +90,7 @@ interface VideoUploadResponse {
   duration: number;
   frameCount: number;
   transcription: string | null;
+  videoPath: string;
 }
 
 interface UploadVideosRequest extends AuthenticatedRequest {
@@ -723,7 +725,6 @@ Agent instructions:`;
           }
 
           const videoPath = req.file.path;
-          const maxFrames = 8;
 
           try {
             // Get video duration via ffprobe
@@ -745,7 +746,30 @@ Agent instructions:`;
               console.log('[WARN] ffprobe failed, proceeding with default frame extraction');
             }
 
-            // Extract frames using ffmpeg
+            // Dynamic frame count based on video duration:
+            //   <10s  → 1 frame/sec (min 2)
+            //   10-60s → 1 frame per 2s
+            //   1-5min → 1 frame per 5s
+            //   >5min  → 1 frame per 10s
+            // Capped at 30 frames to limit token usage.
+            const MAX_FRAMES = 30;
+            let maxFrames: number;
+            if (duration <= 0) {
+              maxFrames = 8; // fallback when duration unknown
+            } else if (duration <= 10) {
+              maxFrames = Math.max(2, Math.ceil(duration));
+            } else if (duration <= 60) {
+              maxFrames = Math.ceil(duration / 2);
+            } else if (duration <= 300) {
+              maxFrames = Math.ceil(duration / 5);
+            } else {
+              maxFrames = Math.ceil(duration / 10);
+            }
+            maxFrames = Math.min(maxFrames, MAX_FRAMES);
+
+            console.log(`[VIDEO] duration=${duration.toFixed(1)}s, extracting ${maxFrames} frames`);
+
+            // Extract frames using ffmpeg with scene change detection + uniform fallback
             const tmpFrameDir = path.join(os.tmpdir(), `claude-ui-frames-${Date.now()}`);
             await fs.mkdir(tmpFrameDir, { recursive: true });
 
@@ -753,12 +777,13 @@ Agent instructions:`;
             const ffmpegArgs: string[] = [];
 
             if (duration > 0 && maxFrames > 1) {
+              // Uniform sampling at calculated intervals, downscaled to max 640px width
               const interval = duration / maxFrames;
               ffmpegArgs.push(
                 '-i',
                 videoPath,
                 '-vf',
-                `fps=1/${interval.toFixed(2)}`,
+                `fps=1/${interval.toFixed(2)},scale='min(640,iw)':-1`,
                 '-frames:v',
                 String(maxFrames),
                 '-q:v',
@@ -769,6 +794,8 @@ Agent instructions:`;
               ffmpegArgs.push(
                 '-i',
                 videoPath,
+                '-vf',
+                `scale='min(640,iw)':-1`,
                 '-frames:v',
                 String(maxFrames),
                 '-q:v',
@@ -802,23 +829,102 @@ Agent instructions:`;
               })
             );
 
-            // Clean up temp files
+            // Clean up temp frame files
             await Promise.all(
               frameFiles.map((f) => fs.unlink(path.join(tmpFrameDir, f)).catch(() => {}))
             );
             await fs.rmdir(tmpFrameDir).catch(() => {});
-            await fs.unlink(videoPath).catch(() => {});
+
+            // Save video file to persistent storage (so it survives page refresh)
+            // Use project path from query or a default
+            const cwd = typeof req.query?.cwd === 'string' ? req.query.cwd : process.cwd();
+            const videoStorageDir = getProjectStoragePath(
+              cwd,
+              path.join('videos', Date.now().toString())
+            );
+            await fs.mkdir(videoStorageDir, { recursive: true });
+            const storedVideoName = req.file!.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
+            const storedVideoPath = path.join(videoStorageDir, storedVideoName);
+            await fs.rename(videoPath, storedVideoPath);
+
+            console.log(`[VIDEO] Saved video to persistent storage: ${storedVideoPath}`);
+
+            // Extract audio and transcribe if ASR is configured
+            let transcription: string | null = null;
+            const asrEngine = process.env.ASR_ENGINE;
+            const hasDashScope = !!process.env.DASHSCOPE_API_KEY;
+            const hasWhisper = !!process.env.OPENAI_API_KEY;
+            if (asrEngine || hasDashScope || hasWhisper) {
+              try {
+                console.log('[VIDEO] Extracting audio for transcription...');
+                // Extract audio from video using ffmpeg
+                const audioPath = path.join(os.tmpdir(), `video-audio-${Date.now()}.wav`);
+                await new Promise<void>((resolve, reject) => {
+                  execFile(
+                    'ffmpeg',
+                    [
+                      '-i',
+                      storedVideoPath,
+                      '-vn',
+                      '-acodec',
+                      'pcm_s16le',
+                      '-ar',
+                      '16000',
+                      '-ac',
+                      '1',
+                      '-y',
+                      audioPath,
+                    ],
+                    { timeout: 30000 },
+                    (error) => {
+                      if (error)
+                        reject(new Error(`ffmpeg audio extraction failed: ${error.message}`));
+                      else resolve();
+                    }
+                  );
+                });
+
+                const audioBuffer = await fs.readFile(audioPath);
+                await fs.unlink(audioPath).catch(() => {});
+
+                const engine = asrEngine || (hasDashScope ? 'dashscope' : 'whisper');
+                if (engine === 'dashscope') {
+                  transcription = await transcribeWithDashScope(audioBuffer, 'audio/wav');
+                } else {
+                  transcription = await transcribeWithWhisper(
+                    audioBuffer,
+                    'audio/wav',
+                    'audio.wav'
+                  );
+                }
+                console.log(
+                  `[VIDEO] Transcription result: "${transcription?.substring(0, 100) ?? '(empty)'}"`
+                );
+              } catch (asrError) {
+                console.log(
+                  `[VIDEO] Transcription failed (non-fatal): ${getErrorMessage(asrError)}`
+                );
+                // Continue without transcription - it's optional
+              }
+            }
 
             const response: VideoUploadResponse = {
               frames,
               duration,
               frameCount: frames.length,
-              transcription: null,
+              transcription,
+              videoPath: storedVideoPath,
             };
+
+            console.log(
+              `[VIDEO] Upload response: ${frames.length} frames extracted, duration=${duration}s, ` +
+                `videoPath=${storedVideoPath}, transcription=${transcription ? 'yes' : 'no'}`
+            );
 
             res.json(response);
           } catch (_error) {
             console.error('Error processing video:', _error);
+            // Clean up - videoPath may or may not still exist at this point
             await fs.unlink(videoPath).catch(() => {});
             res.status(500).json({ error: 'Failed to process video' });
           }

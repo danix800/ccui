@@ -98,22 +98,29 @@ export function useImageAttachments() {
       if (!e.clipboardData) return;
       const items = Array.from(e.clipboardData.items) as DataTransferItem[];
 
+      const imageFiles: File[] = [];
       for (const item of items) {
         if (item.type.startsWith('image/')) {
           const file = item.getAsFile();
           if (file) {
-            handleImageFiles([file]);
+            imageFiles.push(file);
           }
         }
       }
 
       // Fallback for some browsers/platforms
-      if (items.length === 0 && e.clipboardData && e.clipboardData.files.length > 0) {
+      if (imageFiles.length === 0 && e.clipboardData.files.length > 0) {
         const files = Array.from(e.clipboardData.files) as File[];
-        const imageFiles = files.filter((f: File) => f.type.startsWith('image/'));
-        if (imageFiles.length > 0) {
-          handleImageFiles(imageFiles);
+        for (const f of files) {
+          if (f.type.startsWith('image/')) {
+            imageFiles.push(f);
+          }
         }
+      }
+
+      if (imageFiles.length > 0) {
+        e.preventDefault();
+        handleImageFiles(imageFiles);
       }
     },
     [handleImageFiles]
