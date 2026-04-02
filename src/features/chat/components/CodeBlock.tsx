@@ -143,7 +143,7 @@ const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children })
     <div className="relative">
       <div
         ref={viewportRef}
-        className="overflow-hidden text-center"
+        className="overflow-hidden flex items-center justify-center"
         style={{ height, cursor: panning.current ? 'grabbing' : 'grab' }}
         onPointerDown={onPanDown}
         onPointerMove={onPanMove}
@@ -152,9 +152,9 @@ const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children })
         <div
           style={{
             transform: `translate(${panX}px, ${panY}px) scale(${zoom})`,
-            transformOrigin: 'top center',
+            transformOrigin: 'center center',
           }}
-          className="inline-block min-w-full"
+          className="inline-block"
         >
           {children}
         </div>
