@@ -43,6 +43,11 @@ import {
   getSessionOutlineTree,
   getSessionRawEntries,
 } from '@server/projects/claude-sessions';
+import {
+  getOpencodeSessionOutline,
+  getOpencodeSessionOutlineTree,
+  getOpencodeSessionRawEntries,
+} from '@server/projects/opencode-outline';
 import appSessionRepository from '@server/repositories/app-session';
 import agentRoutes from '@server/routes/agent';
 import authRoutes from '@server/routes/auth';
@@ -820,6 +825,20 @@ export function mountRoutes(app: Application, _PORT: number): void {
     }
   );
 
+  // Helper: resolve app-session ID and detect provider for outline endpoints
+  async function resolveOutlineSession(
+    sessionId: string
+  ): Promise<{ resolvedSessionId: string; provider: string | undefined }> {
+    if (!sessionId.startsWith('app-')) {
+      return { resolvedSessionId: sessionId, provider: undefined };
+    }
+    const appSession = await appSessionService.getAppSessionById(sessionId);
+    return {
+      resolvedSessionId: appSession?.provider_session_id ?? sessionId,
+      provider: appSession?.provider ?? undefined,
+    };
+  }
+
   // Get session outline
   app.get(
     '/api/projects/:projectName/sessions/:sessionId/outline',
@@ -829,14 +848,14 @@ export function mountRoutes(app: Application, _PORT: number): void {
         const { projectName, sessionId } = req.params;
         const detail = ((req.query as Record<string, string>).detail as string) || 'user_only';
 
-        // Resolve app-session IDs to provider session IDs
-        let resolvedSessionId = sessionId!;
-        if (resolvedSessionId.startsWith('app-')) {
-          const providerSessionId =
-            await appSessionService.resolveProviderSessionIdByAppSession(resolvedSessionId);
-          if (providerSessionId) {
-            resolvedSessionId = providerSessionId;
-          }
+        const { resolvedSessionId, provider } = await resolveOutlineSession(sessionId!);
+
+        if (provider === 'opencode') {
+          const outline = await getOpencodeSessionOutline(
+            resolvedSessionId,
+            detail as OutlineDetail
+          );
+          return res.json(outline);
         }
 
         const outline = await getSessionOutline(
@@ -861,14 +880,14 @@ export function mountRoutes(app: Application, _PORT: number): void {
         const { projectName, sessionId } = req.params;
         const detail = ((req.query as Record<string, string>).detail as string) || 'full';
 
-        // Resolve app-session IDs to provider session IDs
-        let resolvedSessionId = sessionId!;
-        if (resolvedSessionId.startsWith('app-')) {
-          const providerSessionId =
-            await appSessionService.resolveProviderSessionIdByAppSession(resolvedSessionId);
-          if (providerSessionId) {
-            resolvedSessionId = providerSessionId;
-          }
+        const { resolvedSessionId, provider } = await resolveOutlineSession(sessionId!);
+
+        if (provider === 'opencode') {
+          const forest = await getOpencodeSessionOutlineTree(
+            resolvedSessionId,
+            detail as OutlineDetail
+          );
+          return res.json(forest);
         }
 
         const forest = await getSessionOutlineTree(
@@ -898,14 +917,15 @@ export function mountRoutes(app: Application, _PORT: number): void {
         const offset = parseInt((req.query as Record<string, string>).offset as string) || 0;
         const limit = parseInt((req.query as Record<string, string>).limit as string) || 200;
 
-        // Resolve app-session IDs to provider session IDs
-        let resolvedSessionId = sessionId!;
-        if (resolvedSessionId.startsWith('app-')) {
-          const providerSessionId =
-            await appSessionService.resolveProviderSessionIdByAppSession(resolvedSessionId);
-          if (providerSessionId) {
-            resolvedSessionId = providerSessionId;
-          }
+        const { resolvedSessionId, provider } = await resolveOutlineSession(sessionId!);
+
+        if (provider === 'opencode') {
+          const result = await getOpencodeSessionRawEntries(resolvedSessionId, {
+            types,
+            offset,
+            limit,
+          });
+          return res.json(result);
         }
 
         const result = await getSessionRawEntries(projectName!, resolvedSessionId, {

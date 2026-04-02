@@ -502,8 +502,11 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
         ) : (
           // Linear view (existing)
           (() => {
+            // Only filter by branch when there are multiple branches (forks exist).
+            // For single-branch sessions (including OpenCode which has no forking),
+            // show all entries without filtering.
             const filteredEntries =
-              selectedBranch && selectedBranch.path.length > 0
+              branchOptions.length > 1 && selectedBranch && selectedBranch.path.length > 0
                 ? entries.filter(
                     (entry) =>
                       entry.messageType === 'compact_boundary' ||

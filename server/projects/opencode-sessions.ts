@@ -110,7 +110,7 @@ const parsedMessagesCache = new Map<
 >();
 const OPENCODE_DB_PATH = path.join(os.homedir(), '.local/share/opencode/opencode.db');
 
-function runOpencodeLocalDbQuery<T extends Record<string, unknown>>(
+export function runOpencodeLocalDbQuery<T extends Record<string, unknown>>(
   sql: string,
   params: unknown[] = []
 ): T[] {
@@ -203,7 +203,7 @@ function toToolPayloadString(value: unknown): string {
   }
 }
 
-function normalizeToolName(name: string): string {
+export function normalizeToolName(name: string): string {
   const normalized = name.trim().toLowerCase();
   switch (normalized) {
     case 'bash':
