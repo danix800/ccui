@@ -2,13 +2,11 @@
  * MediaRenderer
  *
  * Renders images and videos inline in MCP tool results.
- * Detects generate_image / generate_video / understand_video results
+ * Detects generate_image / generate_video results
  * and shows media with appropriate players.
  */
 
 import React, { useState, useRef } from 'react';
-
-import { authenticatedFetch } from '@/utils/api';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -22,42 +20,82 @@ interface VideoItem {
   url: string;
 }
 
-interface FrameItem {
-  filename: string;
-  data: string; // base64 data URL
-  size: number;
-}
-
 interface GenerateImageResult {
   status: string;
   model: string;
+  model_description?: string;
   images: ImageItem[];
   prompt: string;
+  negative_prompt?: string;
+  parameters?: { aspect_ratio?: string; resolution?: string };
+  task_id?: string;
+  elapsed_seconds?: number;
+  poll_count?: number;
 }
 
 interface GenerateVideoResult {
   status: string;
   model: string;
+  model_description?: string;
   videos: VideoItem[];
   prompt: string;
-}
-
-interface UnderstandVideoResult {
-  video_path: string;
-  frames: FrameItem[];
-  transcription: string | null;
-  transcription_note?: string;
-  transcription_error?: string;
-  frame_error?: string;
+  parameters?: { aspect_ratio?: string; resolution?: string; duration?: string };
+  task_id?: string;
+  elapsed_seconds?: number;
+  poll_count?: number;
+  image_url?: string;
 }
 
 // ---------------------------------------------------------------------------
 // Sub-components
 // ---------------------------------------------------------------------------
 
-function ImageGallery({ images, prompt }: { images: ImageItem[]; prompt: string }) {
-  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+/** Small detail badges for generation metadata */
+function MediaDetailBadges({
+  taskId,
+  elapsedSeconds,
+  aspectRatio,
+  resolution,
+  modelDescription,
+}: {
+  taskId?: string;
+  elapsedSeconds?: number;
+  aspectRatio?: string;
+  resolution?: string;
+  modelDescription?: string;
+}) {
+  const items: string[] = [];
+  if (modelDescription) items.push(modelDescription);
+  if (resolution) items.push(resolution);
+  if (aspectRatio) items.push(aspectRatio);
+  if (elapsedSeconds != null) items.push(`${elapsedSeconds}s`);
+  if (taskId) items.push(`task:${taskId.slice(0, 8)}`);
 
+  if (items.length === 0) return null;
+
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {items.map((label, i) => (
+        <span
+          key={i}
+          className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400"
+        >
+          {label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function ImageGallery({
+  images,
+  prompt,
+  onPreviewImage,
+}: {
+  images: ImageItem[];
+  prompt: string;
+  onPreviewImage?: (img: { src: string; alt: string }) => void;
+}) {
   return (
     <div className="space-y-2">
       <p className="text-xs text-gray-500 dark:text-gray-400 italic truncate">
@@ -68,7 +106,12 @@ function ImageGallery({ images, prompt }: { images: ImageItem[]; prompt: string 
           <div
             key={i}
             className="cursor-pointer rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700 hover:border-blue-400 dark:hover:border-blue-500 transition-colors"
-            onClick={() => setSelectedIdx(i)}
+            onClick={() =>
+              onPreviewImage?.({
+                src: img.url,
+                alt: `Generated image ${i + 1}: ${prompt.slice(0, 60)}`,
+              })
+            }
           >
             <img
               src={img.url}
@@ -79,59 +122,13 @@ function ImageGallery({ images, prompt }: { images: ImageItem[]; prompt: string 
           </div>
         ))}
       </div>
-
-      {/* Lightbox */}
-      {selectedIdx !== null && (
-        <div
-          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
-          onClick={() => setSelectedIdx(null)}
-        >
-          <img
-            src={images[selectedIdx].url}
-            alt={`Generated ${selectedIdx + 1}`}
-            className="max-w-full max-h-full object-contain rounded-lg"
-          />
-        </div>
-      )}
     </div>
   );
 }
 
-function VideoPlayer({ src, isLocal }: { src: string; isLocal?: boolean }) {
+function VideoPlayer({ src }: { src: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState<string | null>(null);
-
-  // For local files, proxy through our API
-  const videoSrc = isLocal ? `/api/media/video?path=${encodeURIComponent(src)}` : src;
-
-  // For local files, we need to add auth headers via fetch
-  const [blobUrl, setBlobUrl] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    if (!isLocal) return;
-
-    let cancelled = false;
-    const url = `/api/media/video?path=${encodeURIComponent(src)}`;
-
-    authenticatedFetch(url)
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.blob();
-      })
-      .then((blob) => {
-        if (cancelled) return;
-        setBlobUrl(URL.createObjectURL(blob));
-      })
-      .catch((err) => {
-        if (!cancelled) setError(String(err));
-      });
-
-    return () => {
-      cancelled = true;
-      if (blobUrl) URL.revokeObjectURL(blobUrl);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLocal, src]);
 
   if (error) {
     return (
@@ -139,67 +136,16 @@ function VideoPlayer({ src, isLocal }: { src: string; isLocal?: boolean }) {
     );
   }
 
-  const actualSrc = isLocal ? blobUrl : videoSrc;
-  if (isLocal && !actualSrc) {
-    return (
-      <div className="text-sm text-gray-500 dark:text-gray-400 animate-pulse">Loading video...</div>
-    );
-  }
-
   return (
     <video
       ref={videoRef}
-      src={actualSrc ?? undefined}
+      src={src}
       controls
       className="max-w-full max-h-96 rounded-lg border border-gray-200 dark:border-gray-700"
       onError={() => setError('Video playback error')}
     >
       Your browser does not support video playback.
     </video>
-  );
-}
-
-function FrameGallery({ frames }: { frames: FrameItem[] }) {
-  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
-
-  if (frames.length === 0) return null;
-
-  return (
-    <div className="space-y-2">
-      <p className="text-xs font-medium text-gray-600 dark:text-gray-300">
-        Extracted Frames ({frames.length})
-      </p>
-      <div className="flex flex-wrap gap-1.5">
-        {frames.map((frame, i) => (
-          <div
-            key={i}
-            className="cursor-pointer rounded overflow-hidden border border-gray-200 dark:border-gray-700 hover:border-blue-400 dark:hover:border-blue-500 transition-colors"
-            onClick={() => setSelectedIdx(i)}
-          >
-            <img
-              src={frame.data}
-              alt={frame.filename}
-              className="w-24 h-16 object-cover"
-              loading="lazy"
-            />
-          </div>
-        ))}
-      </div>
-
-      {/* Lightbox */}
-      {selectedIdx !== null && (
-        <div
-          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
-          onClick={() => setSelectedIdx(null)}
-        >
-          <img
-            src={frames[selectedIdx].data}
-            alt={frames[selectedIdx].filename}
-            className="max-w-full max-h-full object-contain rounded-lg"
-          />
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -210,26 +156,41 @@ function FrameGallery({ frames }: { frames: FrameItem[] }) {
 interface MediaRendererProps {
   toolName: string;
   content: string;
+  onPreviewImage?: (img: { src: string; alt: string }) => void;
 }
 
 /**
  * Try to render media content from MCP tool results.
  * Returns null if the content is not a recognized media result.
  */
-export function MediaRenderer({ toolName, content }: MediaRendererProps): React.ReactNode {
+export function MediaRenderer({
+  toolName,
+  content,
+  onPreviewImage,
+}: MediaRendererProps): React.ReactNode {
   // Only handle our media tools
   const isGenerateImage = toolName === 'generate_image';
   const isGenerateVideo = toolName === 'generate_video';
-  const isUnderstandVideo = toolName === 'understand_video';
 
-  if (!isGenerateImage && !isGenerateVideo && !isUnderstandVideo) {
+  if (!isGenerateImage && !isGenerateVideo) {
     return null;
   }
 
-  // Try to parse JSON result
+  // Try to parse JSON result — MCP tool results may be wrapped as {"result": "<json-string>"}
   let parsed: unknown;
   try {
-    parsed = JSON.parse(content);
+    const outer = JSON.parse(content);
+    // Unwrap {"result": "<json-string>"} if present
+    if (
+      outer &&
+      typeof outer === 'object' &&
+      'result' in outer &&
+      typeof (outer as Record<string, unknown>).result === 'string'
+    ) {
+      parsed = JSON.parse((outer as Record<string, unknown>).result as string);
+    } else {
+      parsed = outer;
+    }
   } catch {
     return null;
   }
@@ -261,7 +222,18 @@ export function MediaRenderer({ toolName, content }: MediaRendererProps): React.
           Generated {result.images.length} image{result.images.length > 1 ? 's' : ''} (
           {result.model})
         </div>
-        <ImageGallery images={result.images} prompt={result.prompt} />
+        <MediaDetailBadges
+          taskId={result.task_id}
+          elapsedSeconds={result.elapsed_seconds}
+          aspectRatio={result.parameters?.aspect_ratio}
+          resolution={result.parameters?.resolution}
+          modelDescription={result.model_description}
+        />
+        <ImageGallery
+          images={result.images}
+          prompt={result.prompt}
+          onPreviewImage={onPreviewImage}
+        />
       </div>
     );
   }
@@ -291,64 +263,19 @@ export function MediaRenderer({ toolName, content }: MediaRendererProps): React.
           Generated {result.videos.length} video{result.videos.length > 1 ? 's' : ''} (
           {result.model})
         </div>
+        <MediaDetailBadges
+          taskId={result.task_id}
+          elapsedSeconds={result.elapsed_seconds}
+          aspectRatio={result.parameters?.aspect_ratio}
+          resolution={result.parameters?.resolution}
+          modelDescription={result.model_description}
+        />
         <p className="text-xs text-gray-500 dark:text-gray-400 italic truncate">
           &ldquo;{result.prompt}&rdquo;
         </p>
         {result.videos.map((vid, i) => (
           <VideoPlayer key={i} src={vid.url} />
         ))}
-      </div>
-    );
-  }
-
-  // --- understand_video ---
-  if (isUnderstandVideo) {
-    const result = parsed as UnderstandVideoResult;
-
-    return (
-      <div className="mt-3 space-y-3">
-        <div className="flex items-center gap-2 text-sm font-medium text-blue-700 dark:text-blue-300">
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-            />
-          </svg>
-          Video Analysis: {result.video_path.split('/').pop()}
-        </div>
-
-        {/* Video player for the source file */}
-        <VideoPlayer src={result.video_path} isLocal />
-
-        {/* Extracted frames */}
-        {result.frames.length > 0 && <FrameGallery frames={result.frames} />}
-        {result.frame_error && (
-          <p className="text-xs text-red-500 dark:text-red-400">
-            Frame extraction error: {result.frame_error}
-          </p>
-        )}
-
-        {/* Transcription */}
-        {result.transcription !== null && result.transcription !== undefined && (
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-gray-600 dark:text-gray-300">Transcription</p>
-            <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-3 text-sm text-gray-800 dark:text-gray-200">
-              {result.transcription || <span className="italic text-gray-400">(empty)</span>}
-            </div>
-          </div>
-        )}
-        {result.transcription_note && (
-          <p className="text-xs text-gray-500 dark:text-gray-400 italic">
-            {result.transcription_note}
-          </p>
-        )}
-        {result.transcription_error && (
-          <p className="text-xs text-red-500 dark:text-red-400">
-            Transcription error: {result.transcription_error}
-          </p>
-        )}
       </div>
     );
   }
