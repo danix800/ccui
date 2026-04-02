@@ -156,6 +156,8 @@ export const OutlineEntryDtoSchema = z.object({
   parentId: z.string().optional(),
   branchId: z.string().optional(),
   depth: z.number().optional(),
+  /** Frontend-only: index into convertedMessages array for virtuoso scrollToIndex */
+  messageIndex: z.number().optional(),
 });
 export type OutlineEntryDto = z.infer<typeof OutlineEntryDtoSchema>;
 

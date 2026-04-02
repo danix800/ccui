@@ -86,7 +86,7 @@ export function useSessionOutline({
 
         // Store raw entries and remap IDs to match frontend DOM element IDs
         rawEntriesRef.current = parsed.data.entries;
-        const remapped = remapEntryIds(parsed.data.entries, convertedRef.current);
+        const remapped = enrichOutlineEntries(parsed.data.entries, convertedRef.current);
         if (!cancelled) {
           setEntries(remapped);
         }
@@ -111,7 +111,7 @@ export function useSessionOutline({
   // Re-remap when convertedMessages change (e.g. new messages stream in)
   useEffect(() => {
     if (rawEntriesRef.current.length === 0 || convertedMessages.length === 0) return;
-    const remapped = remapEntryIds(rawEntriesRef.current, convertedMessages);
+    const remapped = enrichOutlineEntries(rawEntriesRef.current, convertedMessages);
     setEntries(remapped);
   }, [convertedMessages]);
 
@@ -281,46 +281,48 @@ export function useSessionOutline({
 }
 
 /**
- * Remap backend outline entry IDs to frontend convertedMessage IDs.
+ * Enrich backend outline entries with frontend convertedMessage IDs and indices.
  *
  * Backend IDs use JSONL global index; frontend IDs use grouped array index.
  * We match by timestamp + role to find the corresponding convertedMessage,
- * then use its ID so that scrollToMessage can find the DOM element.
+ * then store both its ID (for DOM queries) and its array index (for virtuoso
+ * scrollToIndex navigation).
  */
-function remapEntryIds(
+function enrichOutlineEntries(
   backendEntries: OutlineEntryDto[],
   convertedMessages: ConvertedMessage[]
 ): OutlineEntryDto[] {
   if (convertedMessages.length === 0) return backendEntries;
 
-  // Build a lookup: timestamp+role -> convertedMessage.id
+  // Build a lookup: timestamp+role -> [{ id, index }]
   // Use a Map of arrays to handle multiple messages with the same timestamp+role
-  const lookup = new Map<string, string[]>();
-  for (const msg of convertedMessages) {
+  const lookup = new Map<string, { id: string; index: number }[]>();
+  for (let idx = 0; idx < convertedMessages.length; idx++) {
+    const msg = convertedMessages[idx];
     if (!msg.timestamp || !msg.id) continue;
     const role = msg.type === 'user' ? 'user' : msg.type === 'assistant' ? 'assistant' : '';
     if (!role) continue;
     const key = `${msg.timestamp}|${role}`;
     const arr = lookup.get(key);
     if (arr) {
-      arr.push(msg.id);
+      arr.push({ id: msg.id, index: idx });
     } else {
-      lookup.set(key, [msg.id]);
+      lookup.set(key, [{ id: msg.id, index: idx }]);
     }
   }
 
-  // Track which IDs we've used to handle multiple entries with same timestamp+role
+  // Track which entries we've used to handle multiple entries with same timestamp+role
   const usedCounts = new Map<string, number>();
 
   return backendEntries.map((entry) => {
     const key = `${entry.timestamp}|${entry.role}`;
-    const ids = lookup.get(key);
-    if (!ids || ids.length === 0) return entry;
+    const matches = lookup.get(key);
+    if (!matches || matches.length === 0) return entry;
 
     const usedIdx = usedCounts.get(key) || 0;
-    const domId = ids[Math.min(usedIdx, ids.length - 1)];
+    const match = matches[Math.min(usedIdx, matches.length - 1)];
     usedCounts.set(key, usedIdx + 1);
 
-    return { ...entry, id: domId };
+    return { ...entry, id: match.id, messageIndex: match.index };
   });
 }

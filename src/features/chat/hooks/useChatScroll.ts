@@ -256,32 +256,33 @@ export function useChatScroll({
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
   }, [navigateUserMessages]);
 
-  // scrollToMessage: uses virtuoso scrollToIndex for outline navigation
+  // scrollToMessage: uses virtuoso scrollToIndex for outline navigation.
+  // When messageIndex is provided (from enriched outline entries), it's used directly.
+  // Otherwise falls back to searching chatMessages by ID.
   const scrollToMessage = useCallback(
-    async (messageId: string) => {
+    async (messageId: string, messageIndex?: number) => {
       if (!virtuosoRef.current) return;
 
-      // Find the index in chatMessages by matching message ID
-      let targetIndex = -1;
+      let targetIndex = messageIndex ?? -1;
 
-      // Extract timestamp from the messageId (format: "timestamp-index")
-      const timestampMatch = messageId.match(/^(.+)-\d+$/);
-      const timestamp = timestampMatch?.[1] || '';
+      // If no index provided, find by ID in chatMessages
+      if (targetIndex === -1) {
+        const timestampMatch = messageId.match(/^(.+)-\d+$/);
+        const timestamp = timestampMatch?.[1] || '';
 
-      for (let i = 0; i < chatMessages.length; i++) {
-        const msg = chatMessages[i];
-        const msgId = String(msg.id ?? '');
+        for (let i = 0; i < chatMessages.length; i++) {
+          const msg = chatMessages[i];
+          const msgId = String(msg.id ?? '');
 
-        // Exact match
-        if (msgId === messageId) {
-          targetIndex = i;
-          break;
-        }
+          if (msgId === messageId) {
+            targetIndex = i;
+            break;
+          }
 
-        // Fallback: timestamp prefix match
-        if (timestamp && msgId.startsWith(timestamp)) {
-          targetIndex = i;
-          break;
+          if (timestamp && msgId.startsWith(timestamp)) {
+            targetIndex = i;
+            break;
+          }
         }
       }
 

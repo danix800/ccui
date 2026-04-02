@@ -1938,7 +1938,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           entries={outlineEntries}
           detail={outlineDetail}
           onDetailChange={setOutlineDetail}
-          onNavigate={(id) => scrollToMessage(id)}
+          onNavigate={(id, messageIndex) => scrollToMessage(id, messageIndex)}
           isLoading={isOutlineLoading}
           loadedCount={sessionMessages.length}
           totalCount={totalMessages}

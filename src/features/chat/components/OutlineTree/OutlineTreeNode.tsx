@@ -13,7 +13,7 @@ interface OutlineTreeNodeProps {
   node: OutlineTreeNodeType;
   collapseState: Map<string, boolean>;
   onToggle: (nodeId: string) => void;
-  onNavigate: (messageId: string) => void;
+  onNavigate: (messageId: string, messageIndex?: number) => void;
   onSwitchBranch: (path: string[], segmentIndex: number, label?: string) => void;
   activeMessageIds?: Set<string>;
   detail: OutlineDetail;

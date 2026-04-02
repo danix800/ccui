@@ -26,7 +26,7 @@ interface SessionOutlinePanelProps {
   entries: OutlineEntryDto[];
   detail: OutlineDetail;
   onDetailChange: (detail: OutlineDetail) => void;
-  onNavigate: (messageId: string) => void;
+  onNavigate: (messageId: string, messageIndex?: number) => void;
   isLoading?: boolean;
   loadedCount?: number;
   totalCount?: number;
@@ -542,7 +542,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                       <button
                         key={`${entry.id}-${entry.globalIndex}`}
                         data-entry-id={entry.id}
-                        onClick={() => onNavigate(entry.id)}
+                        onClick={() => onNavigate(entry.id, entry.messageIndex)}
                         className={`w-full text-left px-3 py-1 border-b transition-colors ${
                           isActive
                             ? 'bg-blue-50 dark:bg-blue-500/15 border-blue-100 dark:border-blue-500/30'
