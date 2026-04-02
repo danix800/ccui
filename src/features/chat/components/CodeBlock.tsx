@@ -154,7 +154,7 @@ const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children })
             transform: `translate(${panX}px, ${panY}px) scale(${zoom})`,
             transformOrigin: 'center center',
           }}
-          className="inline-block"
+          className="inline-block min-w-full"
         >
           {children}
         </div>
