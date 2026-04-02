@@ -8,6 +8,7 @@ import OpencodeLogo from '@/components/OpencodeLogo';
 import CopyButton from '@/components/shared/CopyButton';
 import AskUserQuestionTool from '@/features/chat/components/AskUserQuestionTool';
 import InteractivePrompt from '@/features/chat/components/InteractivePrompt';
+import { MediaRenderer } from '@/features/chat/components/MediaRenderer';
 import MessageTimestamp from '@/features/chat/components/MessageTimestamp';
 import SearchTool from '@/features/chat/components/SearchTool';
 import {
@@ -726,6 +727,15 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                     : 'bg-green-50/50 dark:bg-green-950/20 border-green-200/60 dark:border-green-800/60'
                 }`}
               >
+                {/* Inline media rendering for MCP media tools */}
+                {!toolResultObj.isError &&
+                  typeof toolResultObj.content === 'string' &&
+                  (() => {
+                    const baseName = toolNameStr.includes('__')
+                      ? (toolNameStr.split('__').pop() ?? toolNameStr)
+                      : toolNameStr;
+                    return <MediaRenderer toolName={baseName} content={toolResultObj.content} />;
+                  })()}
                 <pre className="whitespace-pre-wrap break-words font-mono text-gray-700 dark:text-gray-300 max-h-64 overflow-auto">
                   {stripAnsi(toolResultObj.content ?? '')}
                 </pre>
@@ -957,6 +967,21 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
 
           {/* Tool content (Bash command, inputs, etc.) */}
           {renderToolContent(toolNameStr, input, toolResultObj, toolId ?? '', toolInputStr)}
+
+          {/* Media rendering for generate_image / generate_video / understand_video */}
+          {toolResultObj &&
+            !toolResultObj.isError &&
+            typeof toolResultObj.content === 'string' &&
+            (() => {
+              // Extract base tool name from MCP-prefixed names (e.g. mcp__server__generate_image → generate_image)
+              const baseName = toolNameStr.includes('__')
+                ? (toolNameStr.split('__').pop() ?? toolNameStr)
+                : toolNameStr;
+              const mediaResult = (
+                <MediaRenderer toolName={baseName} content={toolResultObj.content} />
+              );
+              return mediaResult;
+            })()}
 
           {/* Tool result/error card with permission suggestion */}
           {toolResultObj &&

@@ -1677,6 +1677,13 @@ try:
 except Exception as _e:
     _log(f"FAILED to import/register notebook: {_e}")
 
+_log("Importing media module...")
+try:
+    import media  # noqa: F401, E402
+    media.register(mcp, CLAUDE_CODE_UI_URL, get_headers, _log)
+except Exception as _e:
+    _log(f"FAILED to import/register media: {_e}")
+
 # List all registered tools
 try:
     _tool_names = [t.name for t in mcp._tool_manager.list_tools()]
