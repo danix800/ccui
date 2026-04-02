@@ -6,7 +6,7 @@ import type { UiMessage } from '@/types/ui-message';
 
 type CopyButtonComponent = React.ComponentType<{
   text?: unknown;
-  variant?: 'default' | 'message' | 'user';
+  variant?: 'default' | 'message' | 'user' | 'ghost';
   className?: string;
 }>;
 

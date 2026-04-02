@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 interface CopyButtonProps {
   className?: string;
   text?: unknown;
-  variant?: 'default' | 'message' | 'user';
+  variant?: 'default' | 'message' | 'user' | 'ghost';
 }
 
 /**
@@ -70,7 +70,9 @@ const CopyButton: React.FC<CopyButtonProps> = ({ text, variant = 'default', clas
       ? 'p-1.5 rounded-md text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-all'
       : variant === 'user'
         ? 'p-1 rounded-md text-blue-200 hover:text-white hover:bg-blue-500/30 transition-all'
-        : 'text-xs px-2 py-1 rounded-md bg-gray-700/80 hover:bg-gray-700 text-white border border-gray-600';
+        : variant === 'ghost'
+          ? 'p-1.5 rounded-md text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-all'
+          : 'text-xs px-2 py-1 rounded-md bg-gray-700/80 hover:bg-gray-700 text-white border border-gray-600';
 
   return (
     <button
