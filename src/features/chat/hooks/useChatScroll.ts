@@ -90,6 +90,7 @@ export function useChatScroll({
     if (virtuosoRef.current) {
       virtuosoRef.current.scrollToIndex({
         index: 'LAST',
+        align: 'end',
         behavior: smooth ? 'smooth' : 'auto',
       });
     }
