@@ -143,7 +143,7 @@ const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children })
     <div className="relative">
       <div
         ref={viewportRef}
-        className="overflow-hidden"
+        className="overflow-hidden text-center"
         style={{ height, cursor: panning.current ? 'grabbing' : 'grab' }}
         onPointerDown={onPanDown}
         onPointerMove={onPanMove}
