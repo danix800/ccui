@@ -29,14 +29,6 @@ interface SetSessionMessagesFunction {
   (updater: (prev: Message[]) => Message[]): void;
 }
 
-interface SetIsUserScrolledUpFunction {
-  (value: boolean): void;
-}
-
-interface SetIsAtTopFunction {
-  (value: boolean): void;
-}
-
 interface ChatScrollParams {
   hasMoreMessages: boolean;
   isLoadingMoreMessages: boolean;
@@ -44,14 +36,8 @@ interface ChatScrollParams {
   selectedProject: ProjectViewModel | null;
   loadSessionMessages: LoadSessionMessagesFunction;
   setSessionMessages: SetSessionMessagesFunction;
-  setIsUserScrolledUp: SetIsUserScrolledUpFunction;
-  setIsAtTop?: SetIsAtTopFunction;
   chatMessages: Message[];
-  autoScrollToBottom: boolean;
-  isUserScrolledUp: boolean;
-  isLoadingSessionRef?: RefObject<boolean>;
   onNavigatingLoadingChange?: (loading: boolean) => void;
-  onVisibleMessageIdsChange?: (messageIds: Set<string>) => void;
 }
 
 interface TextareaEffectsParams {
@@ -84,14 +70,8 @@ export function useChatScroll({
   selectedProject,
   loadSessionMessages,
   setSessionMessages,
-  setIsUserScrolledUp: _setIsUserScrolledUp,
-  setIsAtTop: _setIsAtTop,
   chatMessages,
-  autoScrollToBottom: _autoScrollToBottom,
-  isUserScrolledUp: _isUserScrolledUp,
-  isLoadingSessionRef: _isLoadingSessionRef,
   onNavigatingLoadingChange,
-  onVisibleMessageIdsChange: _onVisibleMessageIdsChange,
 }: ChatScrollParams) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const isLoadingMoreRef = useRef<boolean>(false);
@@ -233,13 +213,6 @@ export function useChatScroll({
     [chatMessages]
   );
 
-  /* VIRTUOSO_MIGRATION: handleScroll is no longer needed for scroll detection.
-   * Virtuoso's atBottomStateChange, atTopStateChange, and rangeChanged callbacks
-   * handle these responsibilities. Keeping a minimal version for backward compat. */
-  const handleScroll = useCallback(() => {
-    // No-op: scroll detection now handled by Virtuoso callbacks
-  }, []);
-
   // Global keyboard shortcuts to navigate user messages
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
@@ -340,7 +313,6 @@ export function useChatScroll({
     isNearBottom,
     isNearTop,
     navigateUserMessages,
-    handleScroll,
     loadingTargetSessionIdRef,
     scrollToMessage,
     isNavigatingRef,

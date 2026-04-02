@@ -532,7 +532,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     scrollToBottom,
     scrollToTop,
     navigateUserMessages: _navigateUserMessages,
-    handleScroll,
     loadingTargetSessionIdRef,
     scrollToMessage,
     isNavigatingRef,
@@ -544,14 +543,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     selectedProject,
     loadSessionMessages: loadSessionMessagesForScroll,
     setSessionMessages: setSessionMessagesForScroll,
-    setIsUserScrolledUp,
-    setIsAtTop,
     chatMessages,
-    autoScrollToBottom,
-    isUserScrolledUp,
-    isLoadingSessionRef,
     onNavigatingLoadingChange: setIsNavigatingToMessage,
-    onVisibleMessageIdsChange: setVisibleMessageIds,
   });
 
   // isNearBottom derived from virtuoso's atBottomStateChange (replaces scroll-based check)
@@ -1328,8 +1321,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               )}
               <div
                 ref={scrollContainerRef}
-                onWheel={handleScroll}
-                onTouchMove={handleScroll}
                 className="flex-1 overflow-y-auto overflow-x-hidden relative"
               >
                 {isLoadingSessionMessages && chatMessages.length === 0 ? (
