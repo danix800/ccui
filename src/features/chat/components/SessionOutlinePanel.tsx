@@ -193,7 +193,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   // Re-select branch when branchOptions change (new session / new tree data)
   useEffect(() => {
     if (branchOptions.length > 0) {
-      const active = branchOptions.find((b) => b.isActive && !b.disabled);
+      const active = [...branchOptions].reverse().find((b) => b.isActive && !b.disabled);
       setSelectedBranch(active || branchOptions.find((b) => !b.disabled) || branchOptions[0]);
     } else {
       setSelectedBranch(null);
@@ -203,7 +203,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   // Sync dropdown when BranchBanner "return to active" is clicked
   useEffect(() => {
     if (!viewingBranch && branchOptions.length > 0) {
-      const active = branchOptions.find((b) => b.isActive && !b.disabled);
+      const active = [...branchOptions].reverse().find((b) => b.isActive && !b.disabled);
       if (active && selectedBranch?.id !== active.id) {
         setSelectedBranch(active);
       }
