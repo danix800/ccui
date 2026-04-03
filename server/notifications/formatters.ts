@@ -119,64 +119,64 @@ function formatDingTalk(event: NotificationEvent): DingTalkFormatted {
 function formatDingTalkPermission(event: NotificationEvent): DingTalkFormatted {
   const lines = [
     '### ⚠️ 需要审批',
-    `> **会话**: ${event.sessionTitle}`,
-    `> **项目**: ${event.projectName}`,
-    `> **工具**: ${event.toolName || 'unknown'}`,
+    `**会话**: ${event.sessionTitle}`,
+    `**项目**: ${event.projectName}`,
+    `**工具**: ${event.toolName || 'unknown'}`,
   ];
 
   if (event.toolInput) {
-    lines.push(`> **内容**: \`${truncate(event.toolInput, 80)}\``);
+    lines.push(`**内容**: \`${truncate(event.toolInput, 80)}\``);
   }
 
   return {
     title: `${event.sessionTitle} — 需要审批`,
-    text: lines.join('\n'),
+    text: lines.join('\n\n'),
   };
 }
 
 function formatDingTalkCompleted(event: NotificationEvent): DingTalkFormatted {
   const lines = [
     '### ✅ 会话完成',
-    `> **会话**: ${event.sessionTitle}`,
-    `> **项目**: ${event.projectName}`,
+    `**会话**: ${event.sessionTitle}`,
+    `**项目**: ${event.projectName}`,
   ];
 
   if (event.durationMs != null && event.durationMs > 0) {
-    lines.push(`> **耗时**: ${formatDuration(event.durationMs)}`);
+    lines.push(`**耗时**: ${formatDuration(event.durationMs)}`);
   }
   if (event.costUsd != null && event.costUsd > 0) {
-    lines.push(`> **费用**: $${event.costUsd.toFixed(2)}`);
+    lines.push(`**费用**: $${event.costUsd.toFixed(2)}`);
   }
   if (event.summary) {
-    lines.push(`> **摘要**: ${truncate(event.summary, 200)}`);
+    lines.push(`**摘要**: ${truncate(event.summary, 200)}`);
   }
 
   return {
     title: event.sessionTitle,
-    text: lines.join('\n'),
+    text: lines.join('\n\n'),
   };
 }
 
 function formatDingTalkError(event: NotificationEvent): DingTalkFormatted {
   const lines = [
     '### ❌ 会话出错',
-    `> **会话**: ${event.sessionTitle}`,
-    `> **项目**: ${event.projectName}`,
+    `**会话**: ${event.sessionTitle}`,
+    `**项目**: ${event.projectName}`,
   ];
 
   if (event.durationMs != null && event.durationMs > 0) {
-    lines.push(`> **耗时**: ${formatDuration(event.durationMs)}`);
+    lines.push(`**耗时**: ${formatDuration(event.durationMs)}`);
   }
   if (event.costUsd != null && event.costUsd > 0) {
-    lines.push(`> **费用**: $${event.costUsd.toFixed(2)}`);
+    lines.push(`**费用**: $${event.costUsd.toFixed(2)}`);
   }
   if (event.error) {
-    lines.push(`> **错误**: ${truncate(event.error, 200)}`);
+    lines.push(`**错误**: ${truncate(event.error, 200)}`);
   }
 
   return {
     title: `${event.sessionTitle} — 出错`,
-    text: lines.join('\n'),
+    text: lines.join('\n\n'),
   };
 }
 
