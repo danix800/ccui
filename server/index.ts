@@ -50,6 +50,7 @@ import {
 } from '@server/index/websocket-handler';
 import { setupEditorWebSocketProxy } from '@server/routes/editor';
 import { startArchiveCleanup } from '@server/services/archive-cleanup';
+import { startIpMonitor } from '@server/services/ip-monitor';
 
 import type { Express } from 'express';
 import type { Server } from 'http';
@@ -102,6 +103,7 @@ startServer(PORT);
 
 // Start archive cleanup scheduler and backfill any null titles
 startArchiveCleanup();
+startIpMonitor(PORT);
 const backfilled = archiveDb.backfillTitles();
 if (backfilled > 0) {
   console.log(`[Archive] Backfilled titles for ${backfilled} archived session(s)`);

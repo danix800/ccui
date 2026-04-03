@@ -178,6 +178,38 @@ async function trySendEvent(
   }
 }
 
+/**
+ * Send a system-level notification that bypasses per-event subscription checks.
+ * System events (e.g. system_info) are always sent when the channel is enabled.
+ */
+async function trySendSystemEvent(event: NotificationEvent): Promise<void> {
+  const ntfyConfig = resolveNtfyConfig();
+  const dingTalkConfig = resolveDingTalkConfig();
+
+  if (ntfyConfig) {
+    const formatted = formatNtfy(event);
+    sendNotification(
+      {
+        topic: ntfyConfig.topic,
+        title: formatted.title,
+        message: formatted.message,
+        priority: formatted.priority,
+        tags: formatted.tags,
+      },
+      { serverUrl: ntfyConfig.serverUrl, authToken: ntfyConfig.authToken }
+    ).catch(() => {});
+  }
+
+  if (dingTalkConfig) {
+    const formatted = formatDingTalk(event);
+    sendDingTalkNotification(
+      { webhookUrl: dingTalkConfig.webhookUrl, secret: dingTalkConfig.secret },
+      formatted.title,
+      formatted.text
+    ).catch(() => {});
+  }
+}
+
 // ========================
 // Context builders
 // ========================
@@ -296,10 +328,24 @@ async function sendTestDingTalkNotification(config: DingTalkConfig): Promise<Din
   );
 }
 
+function notifySystemInfo(opts: { ipAddress: string; oldIpAddress?: string; port?: number }): void {
+  const event: NotificationEvent = {
+    type: 'system_info',
+    sessionTitle: '',
+    projectName: '',
+    timestamp: new Date(),
+    ipAddress: opts.ipAddress,
+    oldIpAddress: opts.oldIpAddress,
+    port: opts.port,
+  };
+  trySendSystemEvent(event);
+}
+
 export {
   notifyPermissionRequest,
   notifySessionCompleted,
   notifySessionError,
+  notifySystemInfo,
   sendTestNotification,
   sendTestDingTalkNotification,
 };

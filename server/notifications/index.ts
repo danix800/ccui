@@ -2,6 +2,7 @@ export {
   notifyPermissionRequest,
   notifySessionCompleted,
   notifySessionError,
+  notifySystemInfo,
   sendTestNotification,
   sendTestDingTalkNotification,
 } from '@server/notifications/events';
