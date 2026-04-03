@@ -90,8 +90,14 @@ const DingTalkSettings: React.FC = () => {
     setTestStatus('sending');
     setTestError('');
     try {
+      // Send current form values so test works even before saving
+      const body: Record<string, string> = { webhook_url: webhookUrl };
+      if (secret) {
+        body.secret = secret;
+      }
       const response = await authenticatedFetch('/api/settings/dingtalk/test', {
         method: 'POST',
+        body: JSON.stringify(body),
       });
 
       if (response.ok) {
@@ -108,7 +114,7 @@ const DingTalkSettings: React.FC = () => {
       setTestError('Network error');
       setTimeout(() => setTestStatus('idle'), 5000);
     }
-  }, []);
+  }, [webhookUrl, secret]);
 
   const toggleEvent = useCallback((key: keyof DingTalkEvents) => {
     setEvents((prev) => ({ ...prev, [key]: !prev[key] }));

@@ -291,18 +291,24 @@ router.patch('/ntfy/enabled', async (req: Request, res: Response): Promise<void>
 router.post('/ntfy/test', async (req: Request, res: Response): Promise<void> => {
   try {
     const user = (req as Request & { user: UserInfo }).user;
-    const config = userDb.getNtfyConfig(user.id);
+    const body = req.body as {
+      server_url?: string;
+      topic?: string;
+      auth_token?: string;
+    };
 
-    if (!config?.ntfy_topic) {
+    // Prefer values from request body (unsaved form), fall back to DB
+    const dbConfig = userDb.getNtfyConfig(user.id);
+    const topic = body.topic || dbConfig?.ntfy_topic;
+    const serverUrl = body.server_url ?? dbConfig?.ntfy_server_url ?? null;
+    const authToken = body.auth_token ?? dbConfig?.ntfy_auth_token ?? null;
+
+    if (!topic) {
       res.status(400).json({ error: 'ntfy topic is not configured' });
       return;
     }
 
-    const result = await sendTestNotification(
-      config.ntfy_server_url ?? null,
-      config.ntfy_topic,
-      config.ntfy_auth_token ?? null
-    );
+    const result = await sendTestNotification(serverUrl, topic, authToken);
 
     if (result.success) {
       res.json({ success: true, message: 'Test notification sent' });
@@ -400,16 +406,24 @@ router.patch('/dingtalk/enabled', async (req: Request, res: Response): Promise<v
 router.post('/dingtalk/test', async (req: Request, res: Response): Promise<void> => {
   try {
     const user = (req as Request & { user: UserInfo }).user;
-    const config = userDb.getDingTalkConfig(user.id);
+    const body = req.body as {
+      webhook_url?: string;
+      secret?: string;
+    };
 
-    if (!config?.dingtalk_webhook_url) {
+    // Prefer values from request body (unsaved form), fall back to DB
+    const dbConfig = userDb.getDingTalkConfig(user.id);
+    const webhookUrl = body.webhook_url || dbConfig?.dingtalk_webhook_url;
+    const secret = body.secret ?? dbConfig?.dingtalk_secret ?? null;
+
+    if (!webhookUrl) {
       res.status(400).json({ error: 'DingTalk webhook URL is not configured' });
       return;
     }
 
     const result = await sendTestDingTalkNotification({
-      webhookUrl: config.dingtalk_webhook_url,
-      secret: config.dingtalk_secret ?? null,
+      webhookUrl,
+      secret,
     });
 
     if (result.success) {

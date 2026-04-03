@@ -103,8 +103,14 @@ const NtfySettings: React.FC = () => {
     setTestStatus('sending');
     setTestError('');
     try {
+      // Send current form values so test works even before saving
+      const body: Record<string, string> = {};
+      if (topic) body.topic = topic;
+      if (serverUrl) body.server_url = serverUrl;
+      if (authToken) body.auth_token = authToken;
       const response = await authenticatedFetch('/api/settings/ntfy/test', {
         method: 'POST',
+        body: JSON.stringify(body),
       });
 
       if (response.ok) {
@@ -121,7 +127,7 @@ const NtfySettings: React.FC = () => {
       setTestError('Network error');
       setTimeout(() => setTestStatus('idle'), 5000);
     }
-  }, []);
+  }, [topic, serverUrl, authToken]);
 
   const toggleEvent = useCallback((key: keyof NtfyEvents) => {
     setEvents((prev) => ({ ...prev, [key]: !prev[key] }));
