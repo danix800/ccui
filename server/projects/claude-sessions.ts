@@ -992,7 +992,9 @@ async function getSessionOutline(
 
     totalMessages++;
 
-    const textContent = extractTextContent(entry.message.content);
+    const rawContent = extractTextContent(entry.message.content);
+    if (!rawContent) continue;
+    const textContent = stripSenderMarkers(rawContent);
     if (!textContent) continue;
     if (isSystemContent(textContent)) continue;
 
