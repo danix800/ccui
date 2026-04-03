@@ -19,6 +19,7 @@
  */
 
 import { archiveDb } from '@server/database/archive';
+import { userDb } from '@server/database/users';
 import {
   ensureAIMasterWorkspace,
   removePermissionHook,
@@ -48,6 +49,7 @@ import {
   createWebSocketServer,
   detectSessionStatus,
 } from '@server/index/websocket-handler';
+import { startStream } from '@server/notifications/stream-client';
 import { setupEditorWebSocketProxy } from '@server/routes/editor';
 import { startArchiveCleanup } from '@server/services/archive-cleanup';
 import { startIpMonitor } from '@server/services/ip-monitor';
@@ -104,6 +106,22 @@ startServer(PORT);
 // Start archive cleanup scheduler and backfill any null titles
 startArchiveCleanup();
 startIpMonitor(PORT);
+
+// Start DingTalk Stream if configured
+{
+  const streamConfig = userDb.getFirstDingTalkStreamConfig();
+  if (
+    streamConfig?.dingtalk_app_key &&
+    streamConfig?.dingtalk_app_secret &&
+    streamConfig?.dingtalk_stream_enabled
+  ) {
+    startStream({
+      appKey: streamConfig.dingtalk_app_key,
+      appSecret: streamConfig.dingtalk_app_secret,
+    });
+  }
+}
+
 const backfilled = archiveDb.backfillTitles();
 if (backfilled > 0) {
   log.info(`[Archive] Backfilled titles for ${backfilled} archived session(s)`);

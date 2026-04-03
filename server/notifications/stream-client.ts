@@ -7,6 +7,9 @@
 import { DWClient, TOPIC_ROBOT, EventAck } from 'dingtalk-stream';
 
 import { handleCardCallback, handleRobotMessage } from '@server/notifications/stream-handlers';
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
 
 let client: DWClient | null = null;
 let connected = false;
@@ -35,7 +38,7 @@ function startStream(config: StreamConfig): void {
       try {
         await handleRobotMessage(res, client!);
       } catch (err) {
-        console.warn('[WARN] Stream robot message handler error:', err);
+        log.warn('Stream robot message handler error', { err });
       }
       // Must acknowledge to prevent re-delivery
       client!.socketCallBackResponse(res.headers.messageId, { status: 'OK' });
@@ -46,16 +49,16 @@ function startStream(config: StreamConfig): void {
       try {
         handleCardCallback(message);
       } catch (err) {
-        console.warn('[WARN] Stream event handler error:', err);
+        log.warn('Stream event handler error', { err });
       }
       return { status: EventAck.SUCCESS };
     });
 
     client.connect();
     connected = true;
-    console.log('[OK] DingTalk Stream connected');
+    log.info('DingTalk Stream connected');
   } catch (err) {
-    console.warn('[WARN] DingTalk Stream connection failed:', err);
+    log.warn('DingTalk Stream connection failed', { err });
     connected = false;
     client = null;
   }
@@ -73,7 +76,7 @@ function stopStream(): void {
     }
     client = null;
     connected = false;
-    console.log('[INFO] DingTalk Stream disconnected');
+    log.info('DingTalk Stream disconnected');
   }
 }
 

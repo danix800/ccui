@@ -5,8 +5,11 @@
  */
 
 import { resolveToolApproval } from '@server/claude-sdk/permission-approval';
+import { createLogger } from '@server/utils/logger';
 
 import type { DWClient, DWClientDownStream } from 'dingtalk-stream';
+
+const log = createLogger(import.meta.url);
 
 interface RobotMessageData {
   text?: { content?: string };
@@ -28,14 +31,14 @@ async function handleRobotMessage(message: DWClientDownStream, client: DWClient)
   try {
     data = JSON.parse(message.data) as RobotMessageData;
   } catch {
-    console.warn('[WARN] Stream: failed to parse robot message data');
+    log.warn('Stream: failed to parse robot message data');
     return;
   }
 
   const content = data.text?.content?.trim();
   if (!content) return;
 
-  console.log(`[INFO] Stream robot message: "${content}"`);
+  log.info('Stream robot message received', { content });
 
   // Parse command format: action:requestId[:params]
   const parts = content.split(':');
@@ -103,7 +106,7 @@ async function replyToRobot(
       signal: AbortSignal.timeout(10_000),
     });
   } catch (err) {
-    console.warn('[WARN] Stream: failed to reply to robot message:', err);
+    log.warn('Stream: failed to reply to robot message', { err });
   }
 }
 
@@ -116,7 +119,7 @@ function handleCardCallback(message: DWClientDownStream): void {
   // In MVP, card buttons use dtmd://dingtalkclient/sendMessage which
   // routes through handleRobotMessage as a regular @bot text message.
   // This function is reserved for future native interactive card callbacks.
-  console.log('[DEBUG] Stream event received:', JSON.stringify(message).slice(0, 200));
+  log.debug('Stream event received', { data: JSON.stringify(message).slice(0, 200) });
 }
 
 export { handleRobotMessage, handleCardCallback };

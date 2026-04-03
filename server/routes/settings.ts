@@ -3,6 +3,7 @@ import express from 'express';
 import { apiKeysDb, credentialsDb, userDb } from '@server/database/db';
 import { sendTestDingTalkNotification, sendTestNotification } from '@server/notifications/events';
 import { createLogger } from '@server/utils/logger';
+import { isStreamConnected, startStream, stopStream } from '@server/notifications/stream-client';
 import { toAPIKeyViewModel } from '@shared/models/core/settings';
 
 import type { Request, Response } from 'express';
@@ -439,6 +440,124 @@ router.post('/dingtalk/test', async (req: Request, res: Response): Promise<void>
   } catch (error) {
     log.error('Error sending DingTalk test notification', { err: error });
     res.status(500).json({ error: 'Failed to send test notification' });
+  }
+});
+
+// ===============================
+// DingTalk Stream Settings
+// ===============================
+
+// Get DingTalk Stream configuration
+router.get('/dingtalk/stream', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const user = (req as Request & { user: UserInfo }).user;
+    const config = userDb.getDingTalkStreamConfig(user.id);
+    res.json({
+      app_key: config?.dingtalk_app_key || '',
+      has_app_secret: !!config?.dingtalk_app_secret,
+      stream_enabled: !!config?.dingtalk_stream_enabled,
+      connected: isStreamConnected(),
+    });
+  } catch (error) {
+    log.error('Error fetching DingTalk Stream config', { err: error });
+    res.status(500).json({ error: 'Failed to fetch DingTalk Stream configuration' });
+  }
+});
+
+// Save DingTalk Stream configuration
+router.post('/dingtalk/stream', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const user = (req as Request & { user: UserInfo }).user;
+    const { app_key, app_secret } = req.body as {
+      app_key?: string;
+      app_secret?: string | null;
+    };
+
+    // If app_secret is undefined, preserve existing
+    let secretToSave: string | null;
+    if (app_secret === undefined) {
+      const existing = userDb.getDingTalkStreamConfig(user.id);
+      secretToSave = existing?.dingtalk_app_secret ?? null;
+    } else {
+      secretToSave = app_secret || null;
+    }
+
+    userDb.updateDingTalkStreamConfig(user.id, app_key || null, secretToSave);
+    res.json({ success: true });
+  } catch (error) {
+    log.error('Error saving DingTalk Stream config', { err: error });
+    res.status(500).json({ error: 'Failed to save DingTalk Stream configuration' });
+  }
+});
+
+// Toggle DingTalk Stream enabled/disabled
+router.patch('/dingtalk/stream/enabled', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const user = (req as Request & { user: UserInfo }).user;
+    const { enabled } = req.body as { enabled?: boolean };
+
+    if (typeof enabled !== 'boolean') {
+      res.status(400).json({ error: 'enabled must be a boolean' });
+      return;
+    }
+
+    userDb.updateDingTalkStreamEnabled(user.id, enabled);
+
+    // Start or stop stream based on new state
+    if (enabled) {
+      const config = userDb.getDingTalkStreamConfig(user.id);
+      if (config?.dingtalk_app_key && config?.dingtalk_app_secret) {
+        startStream({ appKey: config.dingtalk_app_key, appSecret: config.dingtalk_app_secret });
+      }
+    } else {
+      stopStream();
+    }
+
+    res.json({ success: true, enabled, connected: isStreamConnected() });
+  } catch (error) {
+    log.error('Error toggling DingTalk Stream', { err: error });
+    res.status(500).json({ error: 'Failed to toggle DingTalk Stream' });
+  }
+});
+
+// Test DingTalk Stream connection
+router.post('/dingtalk/stream/test', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const user = (req as Request & { user: UserInfo }).user;
+    const body = req.body as { app_key?: string; app_secret?: string };
+
+    const dbConfig = userDb.getDingTalkStreamConfig(user.id);
+    const appKey = body.app_key || dbConfig?.dingtalk_app_key;
+    const appSecret = body.app_secret ?? dbConfig?.dingtalk_app_secret ?? null;
+
+    if (!appKey || !appSecret) {
+      res.status(400).json({ error: 'AppKey and AppSecret are required' });
+      return;
+    }
+
+    // Try to connect briefly to verify credentials
+    try {
+      startStream({ appKey, appSecret });
+      // Give it a moment to connect
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      const connected = isStreamConnected();
+      if (!connected) {
+        stopStream();
+        res.status(502).json({ error: 'Stream connection failed — check AppKey/AppSecret' });
+        return;
+      }
+      // If not previously enabled, stop the test connection
+      if (!dbConfig?.dingtalk_stream_enabled) {
+        stopStream();
+      }
+      res.json({ success: true, message: 'Stream connection successful' });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'connection error';
+      res.status(502).json({ error: `Stream connection failed: ${msg}` });
+    }
+  } catch (error) {
+    log.error('Error testing DingTalk Stream', { err: error });
+    res.status(500).json({ error: 'Failed to test DingTalk Stream' });
   }
 });
 

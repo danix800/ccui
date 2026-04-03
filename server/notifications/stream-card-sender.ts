@@ -6,9 +6,12 @@
 import crypto from 'crypto';
 
 import { buildAskUserCard, buildPermissionCard } from '@server/notifications/card-templates';
+import { createLogger } from '@server/utils/logger';
 
 import type { AskUserCardData, PermissionCardData } from '@server/notifications/card-templates';
 import type { DingTalkConfig } from '@server/notifications/dingtalk';
+
+const log = createLogger(import.meta.url);
 
 type CardRequest =
   | (PermissionCardData & { type: 'permission' })
@@ -68,7 +71,7 @@ async function sendDingTalkCard(
     return { success: true };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'network error';
-    console.warn(`[WARN] DingTalk card send failed: ${msg}`);
+    log.warn('DingTalk card send failed', { error: msg });
     return { success: false, error: msg };
   }
 }
