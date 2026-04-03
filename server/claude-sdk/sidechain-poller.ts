@@ -21,6 +21,10 @@ import os from 'os';
 import path from 'path';
 import readline from 'readline';
 
+import { sessionEntryCache } from '@server/services/session-entry-cache';
+
+import type { RawEntry } from '@server/services/session-entry-cache';
+
 interface SidechainEntry {
   type?: string;
   message?: {
@@ -158,6 +162,18 @@ async function pollSidechain(key: string): Promise<void> {
 
       // Update read position
       agent.knownFiles.set(filePath, lastLine + newEntries.lines.length);
+
+      // Append all entries to the cache so getSessionMessages() can serve
+      // agent sidechain data without re-reading from disk.
+      const projectName = path.basename(agent.projectDir);
+      for (const entry of newEntries.entries) {
+        sessionEntryCache.appendAgentFromStream(
+          projectName,
+          agent.sessionId,
+          agentId,
+          entry as RawEntry
+        );
+      }
 
       // Forward only text entries (these are the ones filtered by the SDK)
       for (let i = 0; i < newEntries.entries.length; i++) {

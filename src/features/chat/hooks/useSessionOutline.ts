@@ -115,6 +115,38 @@ export function useSessionOutline({
     setEntries(remapped);
   }, [convertedMessages]);
 
+  // Re-fetch outline from backend when new messages arrive (convertedMessages.length changes).
+  // This ensures the outline picks up new entries that the backend cache now has.
+  const prevMessageCountRef = useRef(0);
+
+  useEffect(() => {
+    if (!enabled || !projectName || !sessionId) return;
+    if (convertedMessages.length === prevMessageCountRef.current) return;
+    prevMessageCountRef.current = convertedMessages.length;
+
+    // Skip initial render (the main useEffect handles the first fetch)
+    if (convertedMessages.length === 0) return;
+
+    // Debounce: wait 500ms after last message count change before re-fetching
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.sessionOutline(projectName, sessionId, detail);
+        if (!res.ok) return;
+        const raw = await res.json();
+        const parsed = OutlineResponseDtoSchema.safeParse(raw);
+        if (!parsed.success) return;
+
+        rawEntriesRef.current = parsed.data.entries;
+        const remapped = enrichOutlineEntries(parsed.data.entries, convertedRef.current);
+        setEntries(remapped);
+      } catch {
+        // Silently ignore refresh errors
+      }
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [convertedMessages.length, enabled, projectName, sessionId, detail]);
+
   // ======== Tree mode (forest view) ========
   const [treeData, setTreeData] = useState<OutlineForestResponse | null>(null);
   const [collapseState, setCollapseState] = useState<Map<string, boolean>>(new Map());
@@ -180,6 +212,29 @@ export function useSessionOutline({
       cancelled = true;
     };
   }, [enabled, projectName, sessionId, detail]);
+
+  // Re-fetch tree data when new messages arrive (convertedMessages.length changes)
+  const prevTreeMessageCountRef = useRef(0);
+
+  useEffect(() => {
+    if (!enabled || !projectName || !sessionId) return;
+    if (convertedMessages.length === prevTreeMessageCountRef.current) return;
+    prevTreeMessageCountRef.current = convertedMessages.length;
+    if (convertedMessages.length === 0) return;
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.sessionOutlineTree(projectName, sessionId, detail);
+        if (!res.ok) return;
+        const data = (await res.json()) as OutlineForestResponse;
+        setTreeData(data);
+      } catch {
+        // Silently ignore refresh errors
+      }
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [convertedMessages.length, enabled, projectName, sessionId, detail]);
 
   // Collapse/expand toggle
   const toggleNode = useCallback((nodeId: string) => {

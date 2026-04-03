@@ -22,6 +22,7 @@ import {
 import { appSessionDb } from '@server/database/app-sessions';
 import { tokenUsageDb } from '@server/database/token-usage';
 import { notifySessionCompleted, notifySessionError } from '@server/notifications/events';
+import { sessionEntryCache, cwdToProjectName } from '@server/services/session-entry-cache';
 import { resolveModelPricing, calculateCost } from '@shared/pricing';
 import { isPlainRecord } from '@shared/utils/record';
 
@@ -29,6 +30,7 @@ import type { ClaudeOptions, MessageWriter } from '@server/claude-sdk/core';
 import type { ResultMessage } from '@server/claude-sdk/message-handling';
 import type { PersistentQueryWrapper } from '@server/claude-sdk/persistent-queries';
 import type { QueryInstance } from '@server/claude-sdk/session-management';
+import type { RawEntry } from '@server/services/session-entry-cache';
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { TokenCounts } from '@shared/pricing';
 import type { WebSocket } from 'ws';
@@ -403,6 +405,22 @@ function processMessage({
     message,
     currentSessionId || null
   );
+
+  // Append raw entry to session cache so outline/messages APIs can serve it
+  // without re-reading the JSONL from disk.
+  if (currentSessionId && options.cwd) {
+    const projectName = cwdToProjectName(options.cwd);
+    const sdkMsg = msg as Record<string, unknown>;
+    sessionEntryCache.appendFromStream(projectName, currentSessionId, {
+      sessionId: currentSessionId,
+      type: sdkMsg.type as string | undefined,
+      message: sdkMsg.message as RawEntry['message'],
+      timestamp: new Date().toISOString(),
+      parent_tool_use_id: sdkMsg.parent_tool_use_id as string | null | undefined,
+      uuid: sdkMsg.uuid as string | undefined,
+      parentUuid: sdkMsg.parentUuid as string | null | undefined,
+    });
+  }
 
   // For persistent queries, detect the end of a turn as early as possible.
   // An assistant message with stop_reason 'end_turn' means the LLM finished

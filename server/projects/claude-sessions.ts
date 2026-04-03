@@ -10,6 +10,8 @@ import os from 'os';
 import path from 'path';
 import readline from 'readline';
 
+import { sessionEntryCache } from '@server/services/session-entry-cache';
+
 import type {
   OutlineDetail,
   OutlineEntryDto,
@@ -453,42 +455,14 @@ async function getSessionMessages(
   const projectDir = path.join(os.homedir(), '.claude', 'projects', projectName);
 
   try {
-    const files = await fs.readdir(projectDir);
-    // Main session files (exclude agent-*.jsonl for session listing)
-    const mainJsonlFiles = files.filter(
-      (file) => file.endsWith('.jsonl') && !file.startsWith('agent-')
-    );
-    // Agent sidechain files (subagent/Task tool activity)
-    const agentJsonlFiles = files.filter(
-      (file) => file.endsWith('.jsonl') && file.startsWith('agent-')
-    );
-
-    if (mainJsonlFiles.length === 0) {
-      return { messages: [], total: 0, hasMore: false };
-    }
+    // Read main session entries from cache (lazy-loaded from JSONL)
+    const rawEntries = await sessionEntryCache.getEntries(projectDir, projectName, sessionId);
 
     const messages: ClaudeProviderSessionEntry[] = [];
 
-    // Process main JSONL files to find messages for this session
-    for (const file of mainJsonlFiles) {
-      const jsonlFile = path.join(projectDir, file);
-      const fileStream = fsSync.createReadStream(jsonlFile);
-      const rl = readline.createInterface({
-        input: fileStream,
-        crlfDelay: Infinity,
-      });
-
-      for await (const line of rl) {
-        if (line.trim()) {
-          try {
-            const entry: ClaudeProviderSessionEntry = JSON.parse(line);
-            if (entry.sessionId === sessionId) {
-              messages.push(entry);
-            }
-          } catch (parseError) {
-            console.warn('Error parsing line:', (parseError as Error).message);
-          }
-        }
+    for (const raw of rawEntries) {
+      if (raw.sessionId === sessionId) {
+        messages.push(raw as ClaudeProviderSessionEntry);
       }
     }
 
@@ -507,6 +481,18 @@ async function getSessionMessages(
       agentId: string;
       fromSubagentsDir: boolean;
     }> = [];
+
+    // Discover agent files from both old and new format directories
+    let files: string[];
+    try {
+      files = await fs.readdir(projectDir);
+    } catch {
+      files = [];
+    }
+
+    const agentJsonlFiles = files.filter(
+      (file) => file.endsWith('.jsonl') && file.startsWith('agent-')
+    );
 
     // Old format: agent-*.jsonl in project directory
     for (const file of agentJsonlFiles) {
@@ -534,33 +520,30 @@ async function getSessionMessages(
       // subagents directory doesn't exist — no new-format agents for this session
     }
 
+    // Read agent sidechain entries from cache
     for (const { filePath, agentId, fromSubagentsDir } of agentFilesToProcess) {
-      const fileStream = fsSync.createReadStream(filePath);
-      const rl = readline.createInterface({
-        input: fileStream,
-        crlfDelay: Infinity,
-      });
+      const agentEntries = await sessionEntryCache.getAgentEntries(
+        projectDir,
+        projectName,
+        sessionId,
+        agentId,
+        filePath
+      );
 
-      for await (const line of rl) {
-        if (line.trim()) {
-          try {
-            const entry: ClaudeProviderSessionEntry = JSON.parse(line);
-            // For files from {sessionId}/subagents/, the path already confirms
-            // they belong to this session — accept entries even if isSidechain
-            // or sessionId are missing (older CLI versions may omit them).
-            const belongsToSession = fromSubagentsDir
-              ? !entry.sessionId || entry.sessionId === sessionId
-              : entry.sessionId === sessionId && entry.isSidechain;
+      for (const raw of agentEntries) {
+        const entry = raw as ClaudeProviderSessionEntry;
+        // For files from {sessionId}/subagents/, the path already confirms
+        // they belong to this session — accept entries even if isSidechain
+        // or sessionId are missing (older CLI versions may omit them).
+        const belongsToSession = fromSubagentsDir
+          ? !entry.sessionId || entry.sessionId === sessionId
+          : entry.sessionId === sessionId && entry.isSidechain;
 
-            if (belongsToSession) {
-              // Ensure sidechain markers are present for DTO conversion
-              entry.isSidechain = true;
-              entry.agentId = entry.agentId || agentId;
-              messages.push(entry);
-            }
-          } catch (_parseError) {
-            // Skip malformed lines
-          }
+        if (belongsToSession) {
+          // Ensure sidechain markers are present for DTO conversion
+          entry.isSidechain = true;
+          entry.agentId = entry.agentId || agentId;
+          messages.push(entry);
         }
       }
     }
@@ -903,33 +886,13 @@ async function getSessionOutline(
   }> = [];
 
   try {
-    const files = await fs.readdir(projectDir);
-    const mainJsonlFiles = files.filter(
-      (file) => file.endsWith('.jsonl') && !file.startsWith('agent-')
-    );
+    const rawEntries = await sessionEntryCache.getEntries(projectDir, projectName, sessionId);
 
     let globalIdx = 0;
-
-    for (const file of mainJsonlFiles) {
-      const jsonlFile = path.join(projectDir, file);
-      const fileStream = fsSync.createReadStream(jsonlFile);
-      const rl = readline.createInterface({
-        input: fileStream,
-        crlfDelay: Infinity,
-      });
-
-      for await (const line of rl) {
-        if (line.trim()) {
-          try {
-            const entry: ClaudeProviderSessionEntry = JSON.parse(line);
-            if (entry.sessionId === sessionId) {
-              allEntries.push({ entry, idx: globalIdx });
-              globalIdx++;
-            }
-          } catch {
-            // Skip malformed lines
-          }
-        }
+    for (const raw of rawEntries) {
+      if (raw.sessionId === sessionId) {
+        allEntries.push({ entry: raw as ClaudeProviderSessionEntry, idx: globalIdx });
+        globalIdx++;
       }
     }
   } catch (error) {
@@ -1098,33 +1061,16 @@ async function getSessionOutlineTree(
   const allEntries: Array<Record<string, unknown> & { globalIndex: number }> = [];
 
   try {
-    const files = await fs.readdir(projectDir);
-    const mainJsonlFiles = files.filter(
-      (file) => file.endsWith('.jsonl') && !file.startsWith('agent-')
-    );
+    const rawEntries = await sessionEntryCache.getEntries(projectDir, projectName, sessionId);
 
     let globalIdx = 0;
-
-    for (const file of mainJsonlFiles) {
-      const jsonlFile = path.join(projectDir, file);
-      const fileStream = fsSync.createReadStream(jsonlFile);
-      const rl = readline.createInterface({
-        input: fileStream,
-        crlfDelay: Infinity,
-      });
-
-      for await (const line of rl) {
-        if (line.trim()) {
-          try {
-            const entry = JSON.parse(line) as Record<string, unknown>;
-            if (!entry.sessionId || entry.sessionId === sessionId) {
-              allEntries.push({ ...entry, globalIndex: globalIdx });
-              globalIdx++;
-            }
-          } catch {
-            // Skip malformed lines
-          }
-        }
+    for (const raw of rawEntries) {
+      if (!raw.sessionId || raw.sessionId === sessionId) {
+        allEntries.push({
+          ...(raw as Record<string, unknown>),
+          globalIndex: globalIdx,
+        });
+        globalIdx++;
       }
     }
   } catch (error) {
