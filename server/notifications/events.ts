@@ -124,9 +124,8 @@ function resolveDingTalkConfig(): {
 
 /**
  * Check if an event type is enabled and send notification if so.
- * @param dedupKey — override the default dedup key (`eventType:sessionId`).
- *                   Use a more granular key when the same event type may fire
- *                   multiple times per session (e.g. permission_request).
+ * @param skipDedup — if true, skip dedup entirely (e.g. permission_request
+ *                    is a blocking wait_input event that must always notify).
  */
 async function trySendEvent(
   eventType: NtfyEventType,
@@ -135,10 +134,9 @@ async function trySendEvent(
   message: string,
   priority?: 1 | 2 | 3 | 4 | 5,
   tags?: string[],
-  dedupKey?: string
+  skipDedup?: boolean
 ): Promise<void> {
-  const key = dedupKey || sessionId;
-  if (isDuplicate(eventType, key)) return;
+  if (!skipDedup && isDuplicate(eventType, sessionId)) return;
 
   const ntfyConfig = resolveNtfyConfig();
   const dingTalkConfig = resolveDingTalkConfig();
@@ -155,7 +153,7 @@ async function trySendEvent(
   )
     return;
 
-  markSent(eventType, key);
+  if (!skipDedup) markSent(eventType, sessionId);
 
   // Fire and forget — never block; send both channels in parallel
   if (ntfyConfig?.events[eventType]) {
@@ -198,8 +196,7 @@ function getSessionTitle(sessionId: string, projectPath: string): string {
 
 function notifyPermissionRequest(sessionId: string, projectPath: string, toolName: string): void {
   const sessionTitle = getSessionTitle(sessionId, projectPath);
-  // Use sessionId:toolName as dedup key so different tools in the same session
-  // each get their own notification, but the same tool won't spam within 5 min.
+  // Every permission request is a blocking wait_input — never dedup
   trySendEvent(
     'permission_request',
     sessionId,
@@ -207,7 +204,7 @@ function notifyPermissionRequest(sessionId: string, projectPath: string, toolNam
     `Waiting for you to approve: ${toolName}`,
     4, // high priority
     ['warning'],
-    `${sessionId}:${toolName}`
+    true // skipDedup
   ).catch(() => {});
 }
 
