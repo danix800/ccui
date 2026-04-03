@@ -118,7 +118,7 @@ function formatDingTalk(event: NotificationEvent): DingTalkFormatted {
 
 function formatDingTalkPermission(event: NotificationEvent): DingTalkFormatted {
   const lines = [
-    '### ⚠️ 需要审批',
+    '### ⚠️ 等待输入',
     `**会话**: ${event.sessionTitle}`,
     `**项目**: ${event.projectName}`,
     `**工具**: ${event.toolName || 'unknown'}`,
@@ -129,7 +129,7 @@ function formatDingTalkPermission(event: NotificationEvent): DingTalkFormatted {
   }
 
   return {
-    title: `${event.sessionTitle} — 需要审批`,
+    title: `${event.sessionTitle} — 等待输入`,
     text: lines.join('\n\n'),
   };
 }
@@ -206,7 +206,7 @@ function formatNtfyPermission(event: NotificationEvent): NtfyFormatted {
     message += ` — ${truncate(event.toolInput, 80)}`;
   }
   return {
-    title: `${event.sessionTitle} — needs approval`,
+    title: `${event.sessionTitle} — waiting for input`,
     message,
     priority: 4,
     tags: ['warning'],
