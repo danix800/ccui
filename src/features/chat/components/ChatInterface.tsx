@@ -1081,17 +1081,20 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     const onToggleOutline = () => setShowOutline((v) => !v);
     const onToggleDebug = () => setShowDebug((v) => !v);
     const onToggleNotebook = () => setShowNotebook((v) => !v);
+    const onToggleMemory = () => setShowMemory((v) => !v);
     const onToggleCanvas = () => toggleCanvas();
     const onToggleEditor = () => setShowEditor((v) => !v);
     window.addEventListener('toggle-outline', onToggleOutline);
     window.addEventListener('toggle-debug', onToggleDebug);
     window.addEventListener('toggle-notebook', onToggleNotebook);
+    window.addEventListener('toggle-memory', onToggleMemory);
     window.addEventListener('toggle-canvas', onToggleCanvas);
     window.addEventListener('toggle-editor', onToggleEditor);
     return () => {
       window.removeEventListener('toggle-outline', onToggleOutline);
       window.removeEventListener('toggle-debug', onToggleDebug);
       window.removeEventListener('toggle-notebook', onToggleNotebook);
+      window.removeEventListener('toggle-memory', onToggleMemory);
       window.removeEventListener('toggle-canvas', onToggleCanvas);
       window.removeEventListener('toggle-editor', onToggleEditor);
     };
@@ -1622,7 +1625,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                           ? 'bg-blue-500 border-blue-500 text-white'
                           : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
                       }`}
-                      title="Toggle memory"
+                      title="Toggle memory (⌃⌘⇧M)"
                     >
                       <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
                         {t('fab.memory')}
