@@ -206,7 +206,7 @@ function getSessionMetrics(sessionId: string): { costUsd?: number; durationMs?: 
     const appSession = appSessionDb.getAppSessionByProviderSession(sessionId);
     if (!appSession) return {};
     const costUsd = appSession.cost_usd > 0 ? appSession.cost_usd : undefined;
-    const createdAt = appSession.created_at ? new Date(appSession.created_at).getTime() : 0;
+    const createdAt = appSession.created_at ? new Date(appSession.created_at + 'Z').getTime() : 0;
     const durationMs = createdAt > 0 ? Date.now() - createdAt : undefined;
     return { costUsd, durationMs };
   } catch {
