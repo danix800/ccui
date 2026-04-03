@@ -531,6 +531,20 @@
     "sendTest": "Send Test",
     "sendingTest": "Sending...",
     "testSent": "Sent!",
-    "testFailed": "Failed"
+    "testFailed": "Failed",
+    "stream": {
+      "title": "Bidirectional Interaction (Stream)",
+      "description": "Approve permissions and answer questions directly in DingTalk via Stream mode.",
+      "connected": "Connected",
+      "disconnected": "Disconnected",
+      "appKeyPlaceholder": "Enterprise app AppKey",
+      "appSecretPlaceholder": "Enterprise app AppSecret",
+      "appSecretExisting": "Secret saved - enter new to replace",
+      "credentialHelp": "Get these from the DingTalk developer console for your enterprise app.",
+      "testing": "Testing...",
+      "testSuccess": "Connected!",
+      "testFailed": "Failed",
+      "testConnection": "Test Connection"
+    }
   }
 }

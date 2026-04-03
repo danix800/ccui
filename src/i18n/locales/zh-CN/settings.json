@@ -531,6 +531,20 @@
     "sendTest": "发送测试",
     "sendingTest": "发送中...",
     "testSent": "已发送！",
-    "testFailed": "失败"
+    "testFailed": "失败",
+    "stream": {
+      "title": "双向交互 (Stream)",
+      "description": "通过 Stream 模式在钉钉中直接审批权限和回答问题。",
+      "connected": "已连接",
+      "disconnected": "未连接",
+      "appKeyPlaceholder": "企业应用 AppKey",
+      "appSecretPlaceholder": "企业应用 AppSecret",
+      "appSecretExisting": "密钥已保存 - 输入新密钥以替换",
+      "credentialHelp": "从钉钉开发者后台的企业内部应用中获取。",
+      "testing": "测试中...",
+      "testSuccess": "已连接！",
+      "testFailed": "失败",
+      "testConnection": "测试连接"
+    }
   }
 }
