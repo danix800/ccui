@@ -423,6 +423,7 @@ function processMessage({
 
     if (assistantMsg.message?.stop_reason === 'end_turn' && currentSessionId) {
       updateSessionStatus(currentSessionId, 'completed');
+      notifySessionCompleted(currentSessionId, options.cwd || process.cwd());
       const maybeSender = ws as { send?: (data: unknown) => void };
       maybeSender.send?.({
         type: 'claude-complete',
@@ -451,6 +452,7 @@ function processMessage({
       const session = getSession(currentSessionId);
       if (session?.status === 'running') {
         updateSessionStatus(currentSessionId, 'completed');
+        notifySessionCompleted(currentSessionId, options.cwd || process.cwd());
         const maybeSender = ws as { send?: (data: unknown) => void };
         maybeSender.send?.({
           type: 'claude-complete',
