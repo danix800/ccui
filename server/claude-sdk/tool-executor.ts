@@ -12,7 +12,7 @@ import {
 } from '@server/claude-sdk/permission-approval';
 import { updateSessionStatus } from '@server/claude-sdk/session-management';
 import { createRequestId } from '@server/claude-sdk/utilities';
-import { notifyPermissionRequest } from '@server/notifications/events';
+import { notifyAskUserQuestion, notifyPermissionRequest } from '@server/notifications/events';
 import { extractToolInputSummary } from '@server/notifications/formatters';
 import { evaluator as permissionEvaluator } from '@server/permission-evaluator';
 import { createLogger } from '@server/utils/logger';
@@ -418,6 +418,18 @@ async function handleUIPermission({
 
   // Fire push notification for permission request (non-blocking)
   if (currentSessionId) {
+    if (safeToolName === 'AskUserQuestion') {
+      // Send interactive card for AskUserQuestion
+      const questions = extractAskUserQuestions(input);
+      if (questions.length > 0) {
+        notifyAskUserQuestion(
+          currentSessionId,
+          sdkOptions.cwd || process.cwd(),
+          requestId,
+          questions
+        );
+      }
+    }
     const inputSummary = extractToolInputSummary(safeToolName, input);
     notifyPermissionRequest(
       currentSessionId,
@@ -473,4 +485,32 @@ async function handleUIPermission({
   }
 
   return { behavior: 'deny', message: decision.message ?? 'User denied tool use' };
+}
+
+/**
+ * Extract question data from AskUserQuestion tool input.
+ */
+function extractAskUserQuestions(
+  input: unknown
+): Array<{ question: string; options?: Array<{ label: string; description?: string }> }> {
+  if (!input || typeof input !== 'object') return [];
+  const obj = input as Record<string, unknown>;
+  const questions = obj.questions;
+  if (!Array.isArray(questions)) return [];
+  return questions
+    .filter(
+      (q): q is Record<string, unknown> =>
+        q != null && typeof q === 'object' && typeof q.question === 'string'
+    )
+    .map((q) => ({
+      question: q.question as string,
+      options: Array.isArray(q.options)
+        ? q.options
+            .filter((o): o is Record<string, unknown> => o != null && typeof o === 'object')
+            .map((o) => ({
+              label: String(o.label || ''),
+              description: o.description ? String(o.description) : undefined,
+            }))
+        : undefined,
+    }));
 }

@@ -1,5 +1,6 @@
 export {
   notifyPermissionRequest,
+  notifyAskUserQuestion,
   notifySessionCompleted,
   notifySessionError,
   notifySystemInfo,

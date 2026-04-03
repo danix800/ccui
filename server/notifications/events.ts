@@ -302,6 +302,27 @@ function notifyPermissionRequest(
   }
 }
 
+function notifyAskUserQuestion(
+  sessionId: string,
+  projectPath: string,
+  requestId: string,
+  questions: Array<{ question: string; options?: Array<{ label: string; description?: string }> }>
+): void {
+  const streamConfig = resolveStreamConfig();
+  const dingTalkConfig = resolveDingTalkConfig();
+  if (streamConfig && dingTalkConfig?.webhookUrl) {
+    const sessionTitle = getSessionTitle(sessionId, projectPath);
+    const projectName = projectPath.split('/').pop() || projectPath;
+    sendDingTalkCard(dingTalkConfig, {
+      requestId,
+      sessionTitle,
+      projectName,
+      questions,
+      type: 'askUser',
+    }).catch(() => {});
+  }
+}
+
 function notifySessionCompleted(sessionId: string, projectPath: string, summary?: string): void {
   const metrics = getSessionMetrics(sessionId);
   const event: NotificationEvent = {
@@ -379,6 +400,7 @@ function notifySystemInfo(opts: {
 
 export {
   notifyPermissionRequest,
+  notifyAskUserQuestion,
   notifySessionCompleted,
   notifySessionError,
   notifySystemInfo,
