@@ -116,18 +116,24 @@ git branch -d feature/<name>
 
 **IMPORTANT**: Use rebase to maintain linear history. Do NOT use regular merge.
 
+**⚠️ WARNING**: Rebase can silently drop code when resolving conflicts in shared files. Always verify the diff after rebase before merging. See "Step 5" in the orchestration workflow for the mandatory verification checklist.
+
 ```bash
 # 1. In the worktree, rebase onto latest main
 cd .worktrees/<name>
 git rebase main
 
-# 2. Go back to main directory
+# 2. VERIFY: Check for unexpected changes (see Step 5 for full checklist)
+git diff main..HEAD --stat
+git diff main..HEAD --diff-filter=D --name-only
+
+# 3. Go back to main directory
 cd ../..  # or the main project root
 
-# 3. Fast-forward merge (will fail if not rebased)
+# 4. Fast-forward merge (will fail if not rebased)
 git merge --ff-only feature/<name>
 
-# 4. Clean up worktree and branch
+# 5. Clean up worktree and branch
 npm run worktree:remove <name>
 git branch -d feature/<name>
 ```
@@ -263,13 +269,40 @@ Once the user explicitly approves:
 # 1. Rebase onto latest main
 cd .worktrees/<feature-name> && git rebase main
 
-# 2. Fast-forward merge
+# 2. MANDATORY: Verify rebase didn't delete unrelated code
+#    Check for unexpected file deletions or unrelated changes
+git diff main..HEAD --stat
+#    Review the diff carefully:
+#    - Files that should NOT be in the diff (unrelated to the feature) indicate a bad rebase
+#    - Deleted files that were NOT part of the feature indicate code loss
+#    - Large deletions in shared files (e.g., ChatInterface.tsx) need line-by-line review
+
+# 3. MANDATORY: Check that no files were accidentally deleted
+git diff main..HEAD --diff-filter=D --name-only
+#    If ANY deleted file is NOT part of the feature's intended changes, STOP and fix.
+#    Common cause: rebase conflict resolved by taking the branch version, losing main's new code.
+
+# 4. Fast-forward merge (will fail if not rebased)
 cd ../.. && git merge --ff-only feature/<feature-name>
 
-# 3. Clean up worktree and branch
+# 5. Clean up worktree and branch
 npm run worktree:remove <feature-name>
 git branch -d feature/<feature-name>
 ```
+
+**⚠️ CRITICAL: Rebase Verification Rules**
+
+Rebase conflicts in shared files (especially large files like `ChatInterface.tsx`) are the #1 cause of feature loss. When a child session resolves conflicts, it may drop code added to main after the branch was created.
+
+**Before merging, you MUST verify:**
+
+1. **`git diff main..HEAD --stat`** — every file in the diff must be related to the feature
+2. **`git diff main..HEAD --diff-filter=D --name-only`** — no unexpected file deletions
+3. **If suspicious**: run `git diff main..HEAD -- <shared-file>` and review that no unrelated code blocks were removed
+4. **If the rebase deleted unrelated code**: do NOT merge. Instead:
+   - `git rebase --abort` (if still in progress), or
+   - Reset the branch and redo the rebase with correct conflict resolution
+   - Or manually restore the missing code after merge
 
 **Prohibited without explicit user approval:**
 

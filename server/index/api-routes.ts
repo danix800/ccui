@@ -1665,6 +1665,50 @@ export function mountRoutes(app: Application, _PORT: number): void {
     }
   );
 
+  // Get memory files for a project
+  app.get(
+    '/api/projects/:projectName/memory',
+    authenticateToken,
+    async (req: ProjectRequest, res: Response) => {
+      try {
+        const { projectName } = req.params;
+        const homeDir = os.homedir();
+        const memoryDir = path.join(homeDir, '.claude', 'projects', projectName, 'memory');
+
+        try {
+          await fsPromises.access(memoryDir);
+        } catch {
+          return res.json({ success: true, files: [] });
+        }
+
+        const entries = await fsPromises.readdir(memoryDir, { withFileTypes: true });
+        const files = await Promise.all(
+          entries
+            .filter((e) => e.isFile() && e.name.endsWith('.md'))
+            .map(async (e) => {
+              const filePath = path.join(memoryDir, e.name);
+              const content = await fsPromises.readFile(filePath, 'utf-8');
+              return { name: e.name, content };
+            })
+        );
+
+        // Also read MEMORY.md from the memory directory parent (the project config dir)
+        const mainMemoryPath = path.join(homeDir, '.claude', 'projects', projectName, 'MEMORY.md');
+        try {
+          const mainContent = await fsPromises.readFile(mainMemoryPath, 'utf-8');
+          files.unshift({ name: 'MEMORY.md', content: mainContent });
+        } catch {
+          // MEMORY.md doesn't exist, that's fine
+        }
+
+        res.json({ success: true, files });
+      } catch (error: unknown) {
+        console.error('[ERROR] Memory files error:', getErrorMessage(error));
+        res.status(500).json({ error: getErrorMessage(error) });
+      }
+    }
+  );
+
   // ========================
   // Archive API Routes
   // ========================

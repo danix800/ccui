@@ -23,6 +23,7 @@ import { Virtuoso } from 'react-virtuoso';
 import ClaudeStatus from '@/components/ClaudeStatus';
 import MemoryDebugWindow from '@/components/debug/MemoryDebugWindow';
 import FloatingCanvas from '@/components/FloatingCanvas';
+import FloatingMemory from '@/components/FloatingMemory';
 import FloatingNotebook from '@/components/FloatingNotebook';
 import RewindMessageSelector from '@/components/RewindMessageSelector';
 import { BranchBanner } from '@/features/chat/components/BranchBanner';
@@ -360,6 +361,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   useEffect(() => {
     localStorage.setItem('showNotebook', String(showNotebook));
   }, [showNotebook]);
+  const [showMemory, setShowMemory] = useState(() => localStorage.getItem('showMemory') === 'true');
+  useEffect(() => {
+    localStorage.setItem('showMemory', String(showMemory));
+  }, [showMemory]);
 
   // Editor panel state
   const [showEditor, setShowEditor] = useState(() => localStorage.getItem('showEditor') === 'true');
@@ -1084,17 +1089,20 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     const onToggleOutline = () => setShowOutline((v) => !v);
     const onToggleDebug = () => setShowDebug((v) => !v);
     const onToggleNotebook = () => setShowNotebook((v) => !v);
+    const onToggleMemory = () => setShowMemory((v) => !v);
     const onToggleCanvas = () => toggleCanvas();
     const onToggleEditor = () => setShowEditor((v) => !v);
     window.addEventListener('toggle-outline', onToggleOutline);
     window.addEventListener('toggle-debug', onToggleDebug);
     window.addEventListener('toggle-notebook', onToggleNotebook);
+    window.addEventListener('toggle-memory', onToggleMemory);
     window.addEventListener('toggle-canvas', onToggleCanvas);
     window.addEventListener('toggle-editor', onToggleEditor);
     return () => {
       window.removeEventListener('toggle-outline', onToggleOutline);
       window.removeEventListener('toggle-debug', onToggleDebug);
       window.removeEventListener('toggle-notebook', onToggleNotebook);
+      window.removeEventListener('toggle-memory', onToggleMemory);
       window.removeEventListener('toggle-canvas', onToggleCanvas);
       window.removeEventListener('toggle-editor', onToggleEditor);
     };
@@ -1627,6 +1635,33 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                         </svg>
                       </button>
 
+                      {/* Memory */}
+                      <button
+                        onClick={() => setShowMemory((v) => !v)}
+                        className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
+                          showMemory
+                            ? 'bg-blue-500 border-blue-500 text-white'
+                            : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                        }`}
+                        title="Toggle memory (⌃⌘⇧M)"
+                      >
+                        <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
+                          {t('fab.memory')}
+                        </span>
+                        <svg
+                          className="w-4 h-4 flex-shrink-0"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M12 2a7 7 0 0 1 7 7c0 2.38-1.19 4.47-3 5.74V17a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-2.26C6.19 13.47 5 11.38 5 9a7 7 0 0 1 7-7z" />
+                          <path d="M10 21h4" />
+                        </svg>
+                      </button>
+
                       {/* Canvas */}
                       <button
                         onClick={() => (showCanvas ? closeCanvas() : openCanvas())}
@@ -1730,6 +1765,15 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           {/* Floating Notebook */}
           {showNotebook && (
             <FloatingNotebook visible={showNotebook} onClose={() => setShowNotebook(false)} />
+          )}
+
+          {/* Floating Memory */}
+          {showMemory && (
+            <FloatingMemory
+              visible={showMemory}
+              projectName={selectedProject?.name}
+              onClose={() => setShowMemory(false)}
+            />
           )}
 
           {/* Floating Canvas */}

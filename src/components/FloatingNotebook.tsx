@@ -42,8 +42,12 @@ interface FloatingNotebookProps {
 
 const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = true }) => {
   const { t } = useTranslation('chat');
-  const [isMinimized, setIsMinimized] = useState(false);
-  const [isMaximized, setIsMaximized] = useState(false);
+  const [isMinimized, setIsMinimized] = useState(
+    () => localStorage.getItem('floatingNotebookMinimized') === 'true'
+  );
+  const [isMaximized, setIsMaximized] = useState(
+    () => localStorage.getItem('floatingNotebookMaximized') === 'true'
+  );
   const [beforeMaximize, setBeforeMaximize] = useState<{
     position: Position;
     size: Size;
@@ -51,6 +55,13 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
   const [zIndex, setZIndex] = useState(() => bringToFront());
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>('edit');
+
+  useEffect(() => {
+    localStorage.setItem('floatingNotebookMinimized', String(isMinimized));
+  }, [isMinimized]);
+  useEffect(() => {
+    localStorage.setItem('floatingNotebookMaximized', String(isMaximized));
+  }, [isMaximized]);
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
 
   const windowRef = useRef<HTMLDivElement>(null);

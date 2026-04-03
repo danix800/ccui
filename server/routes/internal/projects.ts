@@ -1,5 +1,7 @@
 import express from 'express';
 
+import { archiveDb } from '@server/database/archive';
+import { messageIndexDb, sessionMetadataDb } from '@server/database/sessions';
 import {
   getProjects,
   getSessions,
@@ -13,6 +15,8 @@ import {
   getSessionOutlineTree,
   getSessionRawEntries,
 } from '@server/projects/claude-sessions';
+import { extractProjectDirectory } from '@server/projects/discovery';
+import appSessionRepository from '@server/repositories/app-session';
 import appSessionService from '@server/services/app-session-service';
 
 import type { OutlineDetail } from '@shared/models/api/messages';
@@ -20,6 +24,64 @@ import type { Request, Response, Router } from 'express';
 
 interface ProjectDependencies {
   localhostOnly: (req: Request, res: Response, next: express.NextFunction) => void;
+}
+
+/**
+ * Derive an archive title from the first user message.
+ */
+function deriveArchiveTitle(messages: Array<{ role?: string; content?: string }>): string | null {
+  const firstUser = messages.find((m) => m.role === 'human' || m.role === 'user');
+  if (!firstUser?.content) return null;
+  const text = firstUser.content.trim();
+  return text.length > 120 ? text.slice(0, 120) + '...' : text;
+}
+
+/**
+ * Archive a single session before deletion. Silently skips if already archived.
+ */
+function archiveSessionBeforeDelete(
+  providerSessionId: string,
+  appSession: {
+    project_path?: string;
+    provider?: string;
+    title?: string | null;
+    summary?: string | null;
+    message_count?: number;
+    created_at?: string | null;
+    last_activity?: string | null;
+  } | null,
+  projectName: string
+): void {
+  try {
+    const { messages: indexedMessages } = messageIndexDb.getMessagesBySession(providerSessionId, {
+      limit: null,
+    });
+    const metadata = sessionMetadataDb.getSessionMetadata(providerSessionId);
+
+    archiveDb.archiveSession({
+      sessionId: providerSessionId,
+      projectPath: appSession?.project_path || projectName.replace(/-/g, '/'),
+      provider: appSession?.provider || 'claude',
+      title: appSession?.title || deriveArchiveTitle(indexedMessages) || null,
+      summary: appSession?.summary || null,
+      model: metadata?.model || null,
+      messageCount: appSession?.message_count || indexedMessages.length,
+      createdAt: appSession?.created_at || null,
+      lastActivity: appSession?.last_activity || null,
+      messages: indexedMessages.map((m) => ({
+        message_id: m.message_id,
+        role: m.role,
+        content: m.content,
+        created_at: m.created_at,
+      })),
+    });
+  } catch (err: unknown) {
+    const sqliteErr = err as { code?: string };
+    // UNIQUE constraint = already archived, safe to skip
+    if (sqliteErr.code !== 'SQLITE_CONSTRAINT_UNIQUE') {
+      throw err;
+    }
+  }
 }
 
 /**
@@ -162,6 +224,18 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
       const { projectName, sessionId: rawSessionId } = req.params;
 
       try {
+        // Archive before delete
+        const appSession = await appSessionService.getAppSessionById(rawSessionId);
+        const providerSessionId = appSession?.provider_session_id || rawSessionId;
+        try {
+          archiveSessionBeforeDelete(providerSessionId, appSession, projectName);
+        } catch (archiveErr) {
+          console.error('[MCP Internal] Failed to archive session before delete:', archiveErr);
+          return res.status(500).json({
+            error: 'Failed to archive session before deletion. Session was NOT deleted.',
+          });
+        }
+
         const sessionId = await resolveToProviderSessionId(rawSessionId);
         await deleteSession(projectName, sessionId);
         res.json({
@@ -183,6 +257,39 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
     const force = req.query.force === 'true';
 
     try {
+      // Archive all sessions before project delete
+      if (force) {
+        try {
+          let projectPath: string;
+          try {
+            projectPath = await extractProjectDirectory(projectName);
+          } catch {
+            projectPath = projectName.replace(/-/g, '/');
+          }
+          const sessions = await appSessionRepository.findByProject(projectPath);
+
+          for (const session of sessions) {
+            const providerSessionId = session.provider_session_id || session.app_session_id;
+            try {
+              archiveSessionBeforeDelete(providerSessionId, session, projectName);
+            } catch (archiveErr) {
+              console.error(
+                `[MCP Internal] Failed to archive session ${providerSessionId}:`,
+                archiveErr
+              );
+              return res.status(500).json({
+                error: `Failed to archive session ${providerSessionId}. Project was NOT deleted.`,
+              });
+            }
+          }
+        } catch (listErr) {
+          console.error('[MCP Internal] Failed to list sessions for archiving:', listErr);
+          return res.status(500).json({
+            error: 'Failed to list sessions for archiving. Project was NOT deleted.',
+          });
+        }
+      }
+
       await deleteProject(projectName, force);
       res.json({
         success: true,

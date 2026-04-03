@@ -30,6 +30,9 @@ const ACTION_HANDLERS: Record<ShortcutAction, (callbacks: GlobalShortcutCallback
   'toggle-canvas': () => {
     window.dispatchEvent(new Event('toggle-canvas'));
   },
+  'toggle-memory': () => {
+    window.dispatchEvent(new Event('toggle-memory'));
+  },
   // Tab navigation
   'tab-chat': (cb) => cb.setActiveTab('chat'),
   'tab-archives': (cb) => cb.setActiveTab('archives'),
