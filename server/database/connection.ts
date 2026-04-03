@@ -443,6 +443,20 @@ const runMigrations = (): void => {
       }
     }
 
+    // Migration: Add DingTalk Stream columns to users table
+    {
+      const userCols3 = db.pragma('table_info(users)') as ColumnInfo[];
+      const userColNames3 = userCols3.map((col) => col.name);
+      if (!userColNames3.includes('dingtalk_app_key')) {
+        console.log('Running migration: Adding DingTalk Stream columns to users');
+        db.exec(`
+          ALTER TABLE users ADD COLUMN dingtalk_app_key TEXT;
+          ALTER TABLE users ADD COLUMN dingtalk_app_secret TEXT;
+          ALTER TABLE users ADD COLUMN dingtalk_stream_enabled INTEGER DEFAULT 0;
+        `);
+      }
+    }
+
     // Migration: Remove leftover is_pinned/pinned_at columns from app_sessions (feature reverted)
     {
       const appSessionCols = db.pragma('table_info(app_sessions)') as ColumnInfo[];
