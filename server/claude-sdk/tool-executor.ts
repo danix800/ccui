@@ -13,6 +13,7 @@ import {
 import { updateSessionStatus } from '@server/claude-sdk/session-management';
 import { createRequestId } from '@server/claude-sdk/utilities';
 import { notifyPermissionRequest } from '@server/notifications/events';
+import { extractToolInputSummary } from '@server/notifications/formatters';
 import { evaluator as permissionEvaluator } from '@server/permission-evaluator';
 
 import type { ClaudeOptions, SDKOptions, MessageWriter } from '@server/claude-sdk/core';
@@ -414,9 +415,15 @@ async function handleUIPermission({
     });
   }
 
-  // Fire ntfy push notification for permission request (non-blocking)
+  // Fire push notification for permission request (non-blocking)
   if (currentSessionId) {
-    notifyPermissionRequest(currentSessionId, sdkOptions.cwd || process.cwd(), safeToolName);
+    const inputSummary = extractToolInputSummary(safeToolName, input);
+    notifyPermissionRequest(
+      currentSessionId,
+      sdkOptions.cwd || process.cwd(),
+      safeToolName,
+      inputSummary || undefined
+    );
   }
 
   // Wait for the UI; if the SDK cancels, notify the UI so it can dismiss the banner.
