@@ -6,16 +6,16 @@
 import { appSessionDb } from '@server/database/app-sessions';
 import { userDb } from '@server/database/users';
 import { sendDingTalkNotification } from '@server/notifications/dingtalk';
+import { formatDingTalk, formatNtfy } from '@server/notifications/formatters';
 import { sendNotification } from '@server/notifications/ntfy';
 
 import type { DingTalkConfig, DingTalkResult } from '@server/notifications/dingtalk';
+import type { NotificationEvent } from '@server/notifications/formatters';
 import type { NtfyResult } from '@server/notifications/ntfy';
 
 // De-duplication: key = `${eventType}:${sessionId}`, value = timestamp
 const recentNotifications = new Map<string, number>();
 const DEDUP_WINDOW_MS = 5 * 60 * 1000; // 5 minutes
-
-type NtfyEventType = 'permission_request' | 'session_completed' | 'session_error';
 
 interface NtfyEvents {
   permission_request?: boolean;
@@ -123,54 +123,62 @@ function resolveDingTalkConfig(): {
 }
 
 /**
- * Check if an event type is enabled and send notification if so.
+ * Send notification for a structured event to all enabled channels.
  * @param skipDedup — if true, skip dedup entirely (e.g. permission_request
  *                    is a blocking wait_input event that must always notify).
  */
 async function trySendEvent(
-  eventType: NtfyEventType,
+  event: NotificationEvent,
   sessionId: string,
-  title: string,
-  message: string,
-  priority?: 1 | 2 | 3 | 4 | 5,
-  tags?: string[],
   skipDedup?: boolean
 ): Promise<void> {
-  if (!skipDedup && isDuplicate(eventType, sessionId)) return;
+  if (!skipDedup && isDuplicate(event.type, sessionId)) return;
 
   const ntfyConfig = resolveNtfyConfig();
   const dingTalkConfig = resolveDingTalkConfig();
 
-  // At least one channel must be active to mark sent
+  // At least one channel must be active
   if (!ntfyConfig && !dingTalkConfig) return;
-  if (ntfyConfig && !ntfyConfig.events[eventType] && !dingTalkConfig) return;
-  if (dingTalkConfig && !dingTalkConfig.events[eventType] && !ntfyConfig) return;
+  if (ntfyConfig && !ntfyConfig.events[event.type] && !dingTalkConfig) return;
+  if (dingTalkConfig && !dingTalkConfig.events[event.type] && !ntfyConfig) return;
   if (
     ntfyConfig &&
-    !ntfyConfig.events[eventType] &&
+    !ntfyConfig.events[event.type] &&
     dingTalkConfig &&
-    !dingTalkConfig.events[eventType]
+    !dingTalkConfig.events[event.type]
   )
     return;
 
-  if (!skipDedup) markSent(eventType, sessionId);
+  if (!skipDedup) markSent(event.type, sessionId);
 
   // Fire and forget — never block; send both channels in parallel
-  if (ntfyConfig?.events[eventType]) {
+  if (ntfyConfig?.events[event.type]) {
+    const formatted = formatNtfy(event);
     sendNotification(
-      { topic: ntfyConfig.topic, title, message, priority, tags },
+      {
+        topic: ntfyConfig.topic,
+        title: formatted.title,
+        message: formatted.message,
+        priority: formatted.priority,
+        tags: formatted.tags,
+      },
       { serverUrl: ntfyConfig.serverUrl, authToken: ntfyConfig.authToken }
     ).catch(() => {});
   }
 
-  if (dingTalkConfig?.events[eventType]) {
+  if (dingTalkConfig?.events[event.type]) {
+    const formatted = formatDingTalk(event);
     sendDingTalkNotification(
       { webhookUrl: dingTalkConfig.webhookUrl, secret: dingTalkConfig.secret },
-      title,
-      message
+      formatted.title,
+      formatted.text
     ).catch(() => {});
   }
 }
+
+// ========================
+// Context builders
+// ========================
 
 /**
  * Try to get a human-readable session title from the app_sessions table.
@@ -190,52 +198,68 @@ function getSessionTitle(sessionId: string, projectPath: string): string {
   return projectName;
 }
 
+/**
+ * Query app_sessions for cost and duration data.
+ */
+function getSessionMetrics(sessionId: string): { costUsd?: number; durationMs?: number } {
+  try {
+    const appSession = appSessionDb.getAppSessionByProviderSession(sessionId);
+    if (!appSession) return {};
+    const costUsd = appSession.cost_usd > 0 ? appSession.cost_usd : undefined;
+    const createdAt = appSession.created_at ? new Date(appSession.created_at).getTime() : 0;
+    const durationMs = createdAt > 0 ? Date.now() - createdAt : undefined;
+    return { costUsd, durationMs };
+  } catch {
+    return {};
+  }
+}
+
 // ========================
 // Public notification triggers
 // ========================
 
-function notifyPermissionRequest(sessionId: string, projectPath: string, toolName: string): void {
-  const sessionTitle = getSessionTitle(sessionId, projectPath);
+function notifyPermissionRequest(
+  sessionId: string,
+  projectPath: string,
+  toolName: string,
+  toolInput?: string
+): void {
+  const event: NotificationEvent = {
+    type: 'permission_request',
+    sessionTitle: getSessionTitle(sessionId, projectPath),
+    projectName: projectPath.split('/').pop() || projectPath,
+    timestamp: new Date(),
+    toolName,
+    toolInput,
+  };
   // Every permission request is a blocking wait_input — never dedup
-  trySendEvent(
-    'permission_request',
-    sessionId,
-    `${sessionTitle} — needs approval`,
-    `Waiting for you to approve: ${toolName}`,
-    4, // high priority
-    ['warning'],
-    true // skipDedup
-  ).catch(() => {});
+  trySendEvent(event, sessionId, true).catch(() => {});
 }
 
 function notifySessionCompleted(sessionId: string, projectPath: string, summary?: string): void {
-  const sessionTitle = getSessionTitle(sessionId, projectPath);
-  const projectName = projectPath.split('/').pop() || projectPath;
-  const message = summary ? `${projectName} done — ${summary}` : `${projectName} has finished.`;
-  trySendEvent(
-    'session_completed',
-    sessionId,
-    sessionTitle,
-    message,
-    3, // default priority
-    ['white_check_mark']
-  ).catch(() => {});
+  const metrics = getSessionMetrics(sessionId);
+  const event: NotificationEvent = {
+    type: 'session_completed',
+    sessionTitle: getSessionTitle(sessionId, projectPath),
+    projectName: projectPath.split('/').pop() || projectPath,
+    timestamp: new Date(),
+    summary,
+    ...metrics,
+  };
+  trySendEvent(event, sessionId).catch(() => {});
 }
 
 function notifySessionError(sessionId: string, projectPath: string, error?: string): void {
-  const sessionTitle = getSessionTitle(sessionId, projectPath);
-  const projectName = projectPath.split('/').pop() || projectPath;
-  const message = error
-    ? `${projectName} hit an error — ${error}`
-    : `${projectName} stopped with an error.`;
-  trySendEvent(
-    'session_error',
-    sessionId,
-    sessionTitle,
-    message,
-    4, // high priority
-    ['x']
-  ).catch(() => {});
+  const metrics = getSessionMetrics(sessionId);
+  const event: NotificationEvent = {
+    type: 'session_error',
+    sessionTitle: getSessionTitle(sessionId, projectPath),
+    projectName: projectPath.split('/').pop() || projectPath,
+    timestamp: new Date(),
+    error,
+    ...metrics,
+  };
+  trySendEvent(event, sessionId).catch(() => {});
 }
 
 /**
@@ -277,4 +301,4 @@ export {
   sendTestNotification,
   sendTestDingTalkNotification,
 };
-export type { NtfyEventType, NtfyEvents, DingTalkEvents };
+export type { NtfyEvents, DingTalkEvents };

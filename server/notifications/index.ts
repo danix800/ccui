@@ -6,4 +6,5 @@ export {
   sendTestDingTalkNotification,
 } from '@server/notifications/events';
 
-export type { NtfyEventType, NtfyEvents, DingTalkEvents } from '@server/notifications/events';
+export type { NtfyEvents, DingTalkEvents } from '@server/notifications/events';
+export type { NotificationEventType } from '@server/notifications/formatters';
