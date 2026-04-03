@@ -1,4 +1,4 @@
-import { Bell, Check, RefreshCw, Send, X } from 'lucide-react';
+import { Bell, Check, RefreshCw, Send, Wifi, WifiOff, X } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -19,12 +19,20 @@ interface DingTalkConfig {
   events: DingTalkEvents;
 }
 
+interface StreamConfig {
+  app_key: string;
+  has_app_secret: boolean;
+  stream_enabled: boolean;
+  connected: boolean;
+}
+
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 type TestStatus = 'idle' | 'sending' | 'success' | 'error';
 
 const DingTalkSettings: React.FC = () => {
   const { t } = useTranslation('settings');
 
+  // Webhook settings state
   const [webhookUrl, setWebhookUrl] = useState('');
   const [secret, setSecret] = useState('');
   const [hasExistingSecret, setHasExistingSecret] = useState(false);
@@ -36,6 +44,16 @@ const DingTalkSettings: React.FC = () => {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [testStatus, setTestStatus] = useState<TestStatus>('idle');
   const [testError, setTestError] = useState('');
+
+  // Stream settings state
+  const [appKey, setAppKey] = useState('');
+  const [appSecret, setAppSecret] = useState('');
+  const [hasExistingAppSecret, setHasExistingAppSecret] = useState(false);
+  const [streamEnabled, setStreamEnabled] = useState(false);
+  const [streamConnected, setStreamConnected] = useState(false);
+  const [streamSaveStatus, setStreamSaveStatus] = useState<SaveStatus>('idle');
+  const [streamTestStatus, setStreamTestStatus] = useState<TestStatus>('idle');
+  const [streamTestError, setStreamTestError] = useState('');
 
   const loadConfig = useCallback(async () => {
     try {
@@ -51,9 +69,25 @@ const DingTalkSettings: React.FC = () => {
     }
   }, []);
 
+  const loadStreamConfig = useCallback(async () => {
+    try {
+      const response = await authenticatedFetch('/api/settings/dingtalk/stream');
+      if (response.ok) {
+        const config: StreamConfig = await response.json();
+        setAppKey(config.app_key || '');
+        setHasExistingAppSecret(config.has_app_secret);
+        setStreamEnabled(config.stream_enabled);
+        setStreamConnected(config.connected);
+      }
+    } catch {
+      console.error('Failed to load DingTalk Stream config');
+    }
+  }, []);
+
   useEffect(() => {
     loadConfig();
-  }, [loadConfig]);
+    loadStreamConfig();
+  }, [loadConfig, loadStreamConfig]);
 
   const handleSave = useCallback(async () => {
     setSaveStatus('saving');
@@ -122,6 +156,88 @@ const DingTalkSettings: React.FC = () => {
   const toggleEvent = useCallback((key: keyof DingTalkEvents) => {
     setEvents((prev) => ({ ...prev, [key]: !prev[key] }));
   }, []);
+
+  // Stream handlers
+  const handleStreamSave = useCallback(async () => {
+    setStreamSaveStatus('saving');
+    try {
+      const body: Record<string, unknown> = { app_key: appKey };
+      if (appSecret) {
+        body.app_secret = appSecret;
+      }
+
+      const response = await authenticatedFetch('/api/settings/dingtalk/stream', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+
+      if (response.ok) {
+        setStreamSaveStatus('saved');
+        if (appSecret) {
+          setHasExistingAppSecret(true);
+          setAppSecret('');
+        }
+        setTimeout(() => setStreamSaveStatus('idle'), 2000);
+      } else {
+        setStreamSaveStatus('error');
+        setTimeout(() => setStreamSaveStatus('idle'), 3000);
+      }
+    } catch {
+      setStreamSaveStatus('error');
+      setTimeout(() => setStreamSaveStatus('idle'), 3000);
+    }
+  }, [appKey, appSecret]);
+
+  const handleStreamToggle = useCallback(async () => {
+    const newEnabled = !streamEnabled;
+    try {
+      const response = await authenticatedFetch('/api/settings/dingtalk/stream/enabled', {
+        method: 'PATCH',
+        body: JSON.stringify({ enabled: newEnabled }),
+      });
+
+      if (response.ok) {
+        const data = (await response.json()) as {
+          enabled: boolean;
+          connected: boolean;
+        };
+        setStreamEnabled(data.enabled);
+        setStreamConnected(data.connected);
+      }
+    } catch {
+      console.error('Failed to toggle stream');
+    }
+  }, [streamEnabled]);
+
+  const handleStreamTest = useCallback(async () => {
+    setStreamTestStatus('sending');
+    setStreamTestError('');
+    try {
+      const body: Record<string, string> = {};
+      if (appKey) body.app_key = appKey;
+      if (appSecret) body.app_secret = appSecret;
+
+      const response = await authenticatedFetch('/api/settings/dingtalk/stream/test', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+
+      if (response.ok) {
+        setStreamTestStatus('success');
+        setStreamConnected(true);
+        setTimeout(() => setStreamTestStatus('idle'), 3000);
+      } else {
+        const data = await response.json();
+        setStreamTestStatus('error');
+        setStreamTestError((data as { error?: string }).error || 'Stream connection failed');
+        setTimeout(() => setStreamTestStatus('idle'), 5000);
+      }
+    } catch {
+      setStreamTestStatus('error');
+      setStreamTestError('Network error');
+      setTimeout(() => setStreamTestStatus('idle'), 5000);
+    }
+  }, [appKey, appSecret]);
 
   const eventDescriptions: Record<keyof DingTalkEvents, { label: string; description: string }> = {
     permission_request: {
@@ -283,6 +399,152 @@ const DingTalkSettings: React.FC = () => {
       </div>
 
       {testStatus === 'error' && testError && <p className="text-sm text-red-500">{testError}</p>}
+
+      {/* ─── Stream Bidirectional Interaction ─── */}
+      <div className="border-t border-border pt-6 mt-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
+              {streamConnected ? (
+                <Wifi className="h-5 w-5 text-green-500" />
+              ) : (
+                <WifiOff className="h-5 w-5 text-muted-foreground" />
+              )}
+              {t('dingtalk.stream.title', 'Bidirectional Interaction (Stream)')}
+            </h3>
+            <p className="text-sm text-muted-foreground mt-1">
+              {t(
+                'dingtalk.stream.description',
+                'Approve permissions and answer questions directly in DingTalk via Stream mode.'
+              )}
+            </p>
+          </div>
+
+          {/* Stream Enable Toggle */}
+          <button
+            onClick={handleStreamToggle}
+            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+              streamEnabled ? 'bg-blue-600' : 'bg-gray-300 dark:bg-gray-600'
+            }`}
+            role="switch"
+            aria-checked={streamEnabled}
+          >
+            <span
+              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                streamEnabled ? 'translate-x-6' : 'translate-x-1'
+              }`}
+            />
+          </button>
+        </div>
+
+        {/* Connection Status */}
+        <div className="flex items-center gap-2 mt-3">
+          <span
+            className={`inline-block h-2 w-2 rounded-full ${
+              streamConnected ? 'bg-green-500' : 'bg-red-400'
+            }`}
+          />
+          <span className="text-xs text-muted-foreground">
+            {streamConnected
+              ? t('dingtalk.stream.connected', 'Connected')
+              : t('dingtalk.stream.disconnected', 'Disconnected')}
+          </span>
+        </div>
+
+        {/* AppKey */}
+        <div className="space-y-2 mt-4">
+          <label className="block text-sm font-medium text-foreground">AppKey</label>
+          <input
+            type="text"
+            value={appKey}
+            onChange={(e) => setAppKey(e.target.value)}
+            placeholder={t('dingtalk.stream.appKeyPlaceholder', 'Enterprise app AppKey')}
+            className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+
+        {/* AppSecret */}
+        <div className="space-y-2 mt-3">
+          <label className="block text-sm font-medium text-foreground">AppSecret</label>
+          <input
+            type="password"
+            value={appSecret}
+            onChange={(e) => setAppSecret(e.target.value)}
+            placeholder={
+              hasExistingAppSecret
+                ? t('dingtalk.stream.appSecretExisting', 'Secret saved - enter new to replace')
+                : t('dingtalk.stream.appSecretPlaceholder', 'Enterprise app AppSecret')
+            }
+            className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <p className="text-xs text-muted-foreground">
+            {t(
+              'dingtalk.stream.credentialHelp',
+              'Get these from the DingTalk developer console for your enterprise app.'
+            )}
+          </p>
+        </div>
+
+        {/* Stream Action Buttons */}
+        <div className="flex items-center gap-3 pt-3">
+          <button
+            onClick={handleStreamSave}
+            disabled={streamSaveStatus === 'saving'}
+            className="px-4 py-2 text-sm font-medium rounded-md bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50 transition-colors flex items-center gap-2"
+          >
+            {streamSaveStatus === 'saving' ? (
+              <>
+                <RefreshCw className="h-4 w-4 animate-spin" />
+                {t('dingtalk.saving', 'Saving...')}
+              </>
+            ) : streamSaveStatus === 'saved' ? (
+              <>
+                <Check className="h-4 w-4" />
+                {t('dingtalk.saved', 'Saved')}
+              </>
+            ) : streamSaveStatus === 'error' ? (
+              <>
+                <X className="h-4 w-4" />
+                {t('dingtalk.saveError', 'Save Failed')}
+              </>
+            ) : (
+              t('dingtalk.save', 'Save')
+            )}
+          </button>
+
+          <button
+            onClick={handleStreamTest}
+            disabled={streamTestStatus === 'sending' || (!appKey && !hasExistingAppSecret)}
+            className="px-4 py-2 text-sm font-medium rounded-md border border-border bg-background hover:bg-accent text-foreground disabled:opacity-50 transition-colors flex items-center gap-2"
+          >
+            {streamTestStatus === 'sending' ? (
+              <>
+                <RefreshCw className="h-4 w-4 animate-spin" />
+                {t('dingtalk.stream.testing', 'Testing...')}
+              </>
+            ) : streamTestStatus === 'success' ? (
+              <>
+                <Check className="h-4 w-4 text-green-500" />
+                {t('dingtalk.stream.testSuccess', 'Connected!')}
+              </>
+            ) : streamTestStatus === 'error' ? (
+              <>
+                <X className="h-4 w-4 text-red-500" />
+                {t('dingtalk.stream.testFailed', 'Failed')}
+              </>
+            ) : (
+              <>
+                <Wifi className="h-4 w-4" />
+                {t('dingtalk.stream.testConnection', 'Test Connection')}
+              </>
+            )}
+          </button>
+        </div>
+
+        {streamTestStatus === 'error' && streamTestError && (
+          <p className="text-sm text-red-500 mt-2">{streamTestError}</p>
+        )}
+      </div>
     </div>
   );
 };
