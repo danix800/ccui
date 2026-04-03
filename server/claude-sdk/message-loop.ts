@@ -566,6 +566,7 @@ export function handleQueryCompletion({
     // Mark session as completed but don't remove
     if (capturedSessionId) {
       updateSessionStatus(capturedSessionId, 'completed');
+      notifySessionCompleted(capturedSessionId, options.cwd || process.cwd());
     }
   } else {
     // Mark session as completed and schedule delayed cleanup
@@ -599,6 +600,7 @@ export function handleQueryError({
     // Mark session as failed but don't remove
     if (capturedSessionId) {
       updateSessionStatus(capturedSessionId, 'failed');
+      notifySessionError(capturedSessionId, options.cwd || process.cwd());
     }
   } else {
     // Mark session as failed and schedule delayed cleanup
