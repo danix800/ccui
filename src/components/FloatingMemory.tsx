@@ -41,14 +41,25 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({
   visible = true,
 }) => {
   const { t } = useTranslation('chat');
-  const [isMinimized, setIsMinimized] = useState(false);
-  const [isMaximized, setIsMaximized] = useState(false);
+  const [isMinimized, setIsMinimized] = useState(
+    () => localStorage.getItem('floatingMemoryMinimized') === 'true'
+  );
+  const [isMaximized, setIsMaximized] = useState(
+    () => localStorage.getItem('floatingMemoryMaximized') === 'true'
+  );
   const [beforeMaximize, setBeforeMaximize] = useState<{
     position: Position;
     size: Size;
   } | null>(null);
   const [zIndex, setZIndex] = useState(() => bringToFront());
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    localStorage.setItem('floatingMemoryMinimized', String(isMinimized));
+  }, [isMinimized]);
+  useEffect(() => {
+    localStorage.setItem('floatingMemoryMaximized', String(isMaximized));
+  }, [isMaximized]);
 
   const windowRef = useRef<HTMLDivElement>(null);
 
