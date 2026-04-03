@@ -6,6 +6,7 @@ import AgentsTab from '@/features/settings/components/AgentsTab';
 import AppearanceTab from '@/features/settings/components/AppearanceTab';
 import CodexMcpServerFormModal from '@/features/settings/components/CodexMcpServerFormModal';
 import CredentialsSettings from '@/features/settings/components/CredentialsSettings';
+import DingTalkSettings from '@/features/settings/components/DingTalkSettings';
 import KeyboardShortcutsSettings from '@/features/settings/components/KeyboardShortcutsSettings';
 import McpServerFormModal from '@/features/settings/components/McpServerFormModal';
 import NtfySettings from '@/features/settings/components/NtfySettings';
@@ -481,6 +482,8 @@ const Settings: React.FC<SettingsProps> = ({
             {activeTab === 'notifications' && (
               <div className="space-y-6 md:space-y-8">
                 <NtfySettings />
+                <hr className="border-border" />
+                <DingTalkSettings />
               </div>
             )}
 

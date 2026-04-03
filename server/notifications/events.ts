@@ -5,8 +5,10 @@
 
 import { appSessionDb } from '@server/database/app-sessions';
 import { userDb } from '@server/database/users';
+import { sendDingTalkNotification } from '@server/notifications/dingtalk';
 import { sendNotification } from '@server/notifications/ntfy';
 
+import type { DingTalkConfig, DingTalkResult } from '@server/notifications/dingtalk';
 import type { NtfyResult } from '@server/notifications/ntfy';
 
 // De-duplication: key = `${eventType}:${sessionId}`, value = timestamp
@@ -16,6 +18,12 @@ const DEDUP_WINDOW_MS = 5 * 60 * 1000; // 5 minutes
 type NtfyEventType = 'permission_request' | 'session_completed' | 'session_error';
 
 interface NtfyEvents {
+  permission_request?: boolean;
+  session_completed?: boolean;
+  session_error?: boolean;
+}
+
+interface DingTalkEvents {
   permission_request?: boolean;
   session_completed?: boolean;
   session_error?: boolean;
@@ -83,6 +91,38 @@ function resolveNtfyConfig(): {
 }
 
 /**
+ * Resolve the first user's DingTalk config. Returns null if DingTalk is not configured.
+ */
+function resolveDingTalkConfig(): {
+  webhookUrl: string;
+  secret: string | null;
+  events: DingTalkEvents;
+} | null {
+  const config = userDb.getFirstDingTalkConfig();
+  if (!config?.dingtalk_webhook_url) return null;
+  if (!config.dingtalk_enabled) return null;
+
+  let events: DingTalkEvents = {
+    permission_request: true,
+    session_completed: true,
+    session_error: true,
+  };
+  if (config.dingtalk_events) {
+    try {
+      events = JSON.parse(config.dingtalk_events) as DingTalkEvents;
+    } catch {
+      // Use defaults
+    }
+  }
+
+  return {
+    webhookUrl: config.dingtalk_webhook_url,
+    secret: config.dingtalk_secret ?? null,
+    events,
+  };
+}
+
+/**
  * Check if an event type is enabled and send notification if so.
  */
 async function trySendEvent(
@@ -95,17 +135,38 @@ async function trySendEvent(
 ): Promise<void> {
   if (isDuplicate(eventType, sessionId)) return;
 
-  const config = resolveNtfyConfig();
-  if (!config) return;
-  if (!config.events[eventType]) return;
+  const ntfyConfig = resolveNtfyConfig();
+  const dingTalkConfig = resolveDingTalkConfig();
+
+  // At least one channel must be active to mark sent
+  if (!ntfyConfig && !dingTalkConfig) return;
+  if (ntfyConfig && !ntfyConfig.events[eventType] && !dingTalkConfig) return;
+  if (dingTalkConfig && !dingTalkConfig.events[eventType] && !ntfyConfig) return;
+  if (
+    ntfyConfig &&
+    !ntfyConfig.events[eventType] &&
+    dingTalkConfig &&
+    !dingTalkConfig.events[eventType]
+  )
+    return;
 
   markSent(eventType, sessionId);
 
-  // Fire and forget — never block
-  sendNotification(
-    { topic: config.topic, title, message, priority, tags },
-    { serverUrl: config.serverUrl, authToken: config.authToken }
-  ).catch(() => {});
+  // Fire and forget — never block; send both channels in parallel
+  if (ntfyConfig?.events[eventType]) {
+    sendNotification(
+      { topic: ntfyConfig.topic, title, message, priority, tags },
+      { serverUrl: ntfyConfig.serverUrl, authToken: ntfyConfig.authToken }
+    ).catch(() => {});
+  }
+
+  if (dingTalkConfig?.events[eventType]) {
+    sendDingTalkNotification(
+      { webhookUrl: dingTalkConfig.webhookUrl, secret: dingTalkConfig.secret },
+      title,
+      message
+    ).catch(() => {});
+  }
 }
 
 /**
@@ -193,10 +254,22 @@ async function sendTestNotification(
   );
 }
 
+/**
+ * Send a test notification to DingTalk to verify config.
+ */
+async function sendTestDingTalkNotification(config: DingTalkConfig): Promise<DingTalkResult> {
+  return sendDingTalkNotification(
+    config,
+    'Claude Code UI',
+    '### 🔔 测试通知\n\n钉钉通知已配置成功！会话需要关注时，您将在此收到提醒。'
+  );
+}
+
 export {
   notifyPermissionRequest,
   notifySessionCompleted,
   notifySessionError,
   sendTestNotification,
+  sendTestDingTalkNotification,
 };
-export type { NtfyEventType, NtfyEvents };
+export type { NtfyEventType, NtfyEvents, DingTalkEvents };

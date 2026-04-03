@@ -39,6 +39,14 @@ interface NtfyConfig {
   ntfy_enabled?: number | null;
 }
 
+// DingTalk notification config interface
+interface DingTalkConfig {
+  dingtalk_webhook_url?: string | null;
+  dingtalk_secret?: string | null;
+  dingtalk_events?: string | null;
+  dingtalk_enabled?: number | null;
+}
+
 // User onboarding status interface
 interface OnboardingStatus {
   has_completed_onboarding?: number;
@@ -150,7 +158,41 @@ const userDb = {
   updateNtfyEnabled: (userId: number, enabled: boolean): void => {
     db.prepare('UPDATE users SET ntfy_enabled = ? WHERE id = ?').run(enabled ? 1 : 0, userId);
   },
+
+  getDingTalkConfig: (userId: number): DingTalkConfig | undefined => {
+    const row = db
+      .prepare(
+        'SELECT dingtalk_webhook_url, dingtalk_secret, dingtalk_events, dingtalk_enabled FROM users WHERE id = ?'
+      )
+      .get(userId) as DingTalkConfig | undefined;
+    return row;
+  },
+
+  updateDingTalkConfig: (
+    userId: number,
+    webhookUrl: string | null,
+    secret: string | null,
+    events: string | null
+  ): void => {
+    const stmt = db.prepare(
+      'UPDATE users SET dingtalk_webhook_url = ?, dingtalk_secret = ?, dingtalk_events = ? WHERE id = ?'
+    );
+    stmt.run(webhookUrl, secret, events, userId);
+  },
+
+  getFirstDingTalkConfig: (): (DingTalkConfig & { id: number }) | undefined => {
+    const row = db
+      .prepare(
+        'SELECT id, dingtalk_webhook_url, dingtalk_secret, dingtalk_events, dingtalk_enabled FROM users WHERE is_active = 1 LIMIT 1'
+      )
+      .get() as (DingTalkConfig & { id: number }) | undefined;
+    return row;
+  },
+
+  updateDingTalkEnabled: (userId: number, enabled: boolean): void => {
+    db.prepare('UPDATE users SET dingtalk_enabled = ? WHERE id = ?').run(enabled ? 1 : 0, userId);
+  },
 };
 
 export { userDb };
-export type { User, GitConfig, NtfyConfig };
+export type { User, GitConfig, NtfyConfig, DingTalkConfig };

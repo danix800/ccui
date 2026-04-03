@@ -1,7 +1,7 @@
 import express from 'express';
 
 import { apiKeysDb, credentialsDb, userDb } from '@server/database/db';
-import { sendTestNotification } from '@server/notifications/events';
+import { sendTestDingTalkNotification, sendTestNotification } from '@server/notifications/events';
 import { toAPIKeyViewModel } from '@shared/models/core/settings';
 
 import type { Request, Response } from 'express';
@@ -313,6 +313,114 @@ router.post('/ntfy/test', async (req: Request, res: Response): Promise<void> => 
     }
   } catch (error) {
     console.error('Error sending test notification:', error);
+    res.status(500).json({ error: 'Failed to send test notification' });
+  }
+});
+
+// ===============================
+// DingTalk Notification Settings
+// ===============================
+
+// Get DingTalk configuration (never returns secret plaintext)
+router.get('/dingtalk', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const user = (req as Request & { user: UserInfo }).user;
+    const config = userDb.getDingTalkConfig(user.id);
+    res.json({
+      enabled: !!config?.dingtalk_enabled,
+      webhook_url: config?.dingtalk_webhook_url || '',
+      has_secret: !!config?.dingtalk_secret,
+      events: config?.dingtalk_events
+        ? JSON.parse(config.dingtalk_events)
+        : {
+            permission_request: true,
+            session_completed: true,
+            session_error: true,
+          },
+    });
+  } catch (error) {
+    console.error('Error fetching DingTalk config:', error);
+    res.status(500).json({ error: 'Failed to fetch DingTalk configuration' });
+  }
+});
+
+// Save DingTalk configuration
+router.post('/dingtalk', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const user = (req as Request & { user: UserInfo }).user;
+    const { webhook_url, secret, events } = req.body as {
+      webhook_url?: string;
+      secret?: string | null;
+      events?: Record<string, boolean>;
+    };
+
+    // If secret is undefined, preserve existing secret
+    let secretToSave: string | null;
+    if (secret === undefined) {
+      const existing = userDb.getDingTalkConfig(user.id);
+      secretToSave = existing?.dingtalk_secret ?? null;
+    } else {
+      secretToSave = secret || null;
+    }
+
+    userDb.updateDingTalkConfig(
+      user.id,
+      webhook_url || null,
+      secretToSave,
+      events ? JSON.stringify(events) : null
+    );
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error saving DingTalk config:', error);
+    res.status(500).json({ error: 'Failed to save DingTalk configuration' });
+  }
+});
+
+// Toggle DingTalk enabled/disabled
+router.patch('/dingtalk/enabled', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const user = (req as Request & { user: UserInfo }).user;
+    const { enabled } = req.body as { enabled?: boolean };
+
+    if (typeof enabled !== 'boolean') {
+      res.status(400).json({ error: 'enabled must be a boolean' });
+      return;
+    }
+
+    userDb.updateDingTalkEnabled(user.id, enabled);
+    res.json({ success: true, enabled });
+  } catch (error) {
+    console.error('Error toggling DingTalk enabled:', error);
+    res.status(500).json({ error: 'Failed to toggle DingTalk' });
+  }
+});
+
+// Send DingTalk test notification
+router.post('/dingtalk/test', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const user = (req as Request & { user: UserInfo }).user;
+    const config = userDb.getDingTalkConfig(user.id);
+
+    if (!config?.dingtalk_webhook_url) {
+      res.status(400).json({ error: 'DingTalk webhook URL is not configured' });
+      return;
+    }
+
+    const result = await sendTestDingTalkNotification({
+      webhookUrl: config.dingtalk_webhook_url,
+      secret: config.dingtalk_secret ?? null,
+    });
+
+    if (result.success) {
+      res.json({ success: true, message: 'Test notification sent' });
+    } else {
+      res.status(502).json({
+        error: `DingTalk error: ${result.error || 'unknown'}`,
+      });
+    }
+  } catch (error) {
+    console.error('Error sending DingTalk test notification:', error);
     res.status(500).json({ error: 'Failed to send test notification' });
   }
 });

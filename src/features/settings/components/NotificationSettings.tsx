@@ -20,6 +20,8 @@ const NotificationSettings: React.FC<NotificationSettingsProps> = ({
   const { t } = useTranslation('settings');
   const [ntfyEnabled, setNtfyEnabled] = useState(false);
   const [ntfyConfigured, setNtfyConfigured] = useState(false);
+  const [dingTalkEnabled, setDingTalkEnabled] = useState(false);
+  const [dingTalkConfigured, setDingTalkConfigured] = useState(false);
 
   useEffect(() => {
     authenticatedFetch('/api/settings/ntfy')
@@ -34,6 +36,19 @@ const NotificationSettings: React.FC<NotificationSettingsProps> = ({
         }
       })
       .catch(() => {});
+
+    authenticatedFetch('/api/settings/dingtalk')
+      .then((res) => {
+        if (res.ok) return res.json();
+        return null;
+      })
+      .then((data) => {
+        if (data) {
+          setDingTalkEnabled(!!data.enabled);
+          setDingTalkConfigured(!!data.webhook_url);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const handleNtfyToggle = useCallback((enabled: boolean) => {
@@ -43,6 +58,16 @@ const NotificationSettings: React.FC<NotificationSettingsProps> = ({
       body: JSON.stringify({ enabled }),
     }).catch(() => {
       setNtfyEnabled(!enabled);
+    });
+  }, []);
+
+  const handleDingTalkToggle = useCallback((enabled: boolean) => {
+    setDingTalkEnabled(enabled);
+    authenticatedFetch('/api/settings/dingtalk/enabled', {
+      method: 'PATCH',
+      body: JSON.stringify({ enabled }),
+    }).catch(() => {
+      setDingTalkEnabled(!enabled);
     });
   }, []);
 
@@ -108,6 +133,29 @@ const NotificationSettings: React.FC<NotificationSettingsProps> = ({
         {!ntfyConfigured && (
           <p className="text-xs text-muted-foreground mt-2">
             {t('quickSettings.ntfyNotConfigured', 'Configure in Settings → Notifications')}
+          </p>
+        )}
+      </div>
+
+      <div className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors border border-transparent hover:border-gray-300 dark:hover:border-gray-600">
+        <label className="flex items-center justify-between cursor-pointer">
+          <span className="flex items-center gap-2 text-sm text-gray-900 dark:text-white">
+            <Radio className="h-4 w-4 text-gray-600 dark:text-gray-400" />
+            {t('quickSettings.dingTalkNotifications', 'DingTalk')}
+          </span>
+          <input
+            type="checkbox"
+            checked={dingTalkEnabled}
+            disabled={!dingTalkConfigured}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+              handleDingTalkToggle(e.target.checked)
+            }
+            className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-blue-600 dark:text-blue-500 focus:ring-blue-500 focus:ring-2 dark:focus:ring-blue-400 bg-gray-100 dark:bg-gray-800 checked:bg-blue-600 dark:checked:bg-blue-600 disabled:opacity-50"
+          />
+        </label>
+        {!dingTalkConfigured && (
+          <p className="text-xs text-muted-foreground mt-2">
+            {t('quickSettings.dingTalkNotConfigured', 'Configure in Settings → Notifications')}
           </p>
         )}
       </div>

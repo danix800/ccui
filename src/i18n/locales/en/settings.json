@@ -70,6 +70,8 @@
     "browserNotifications": "Browser Notifications",
     "ntfyNotifications": "ntfy Push",
     "ntfyNotConfigured": "Configure in Settings → Notifications",
+    "dingTalkNotifications": "DingTalk",
+    "dingTalkNotConfigured": "Configure in Settings → Notifications",
     "notificationsDenied": "Notifications blocked. Please enable in browser settings.",
     "requestPermission": "Request Permission",
     "dragHandle": {
@@ -484,6 +486,34 @@
     "tokenPlaceholder": "Bearer token for authentication",
     "tokenPlaceholderExisting": "Token saved - enter new to replace",
     "authTokenHelp": "Required only for self-hosted ntfy servers with authentication",
+    "eventTypes": "Notification Events",
+    "events": {
+      "permissionRequest": "Permission Requests",
+      "permissionRequestDesc": "Notify when a session needs approval",
+      "sessionCompleted": "Session Completed",
+      "sessionCompletedDesc": "Notify when a session finishes",
+      "sessionError": "Session Error",
+      "sessionErrorDesc": "Notify when a session encounters an error"
+    },
+    "save": "Save",
+    "saving": "Saving...",
+    "saved": "Saved",
+    "saveError": "Save Failed",
+    "sendTest": "Send Test",
+    "sendingTest": "Sending...",
+    "testSent": "Sent!",
+    "testFailed": "Failed"
+  },
+  "dingtalk": {
+    "title": "DingTalk Group Robot",
+    "description": "Receive notifications in DingTalk group chats via a custom robot webhook.",
+    "webhookUrl": "Webhook URL",
+    "webhookUrlHelp": "The webhook URL from your DingTalk group robot settings",
+    "secret": "Sign Secret",
+    "optional": "optional",
+    "secretPlaceholder": "Sign secret for webhook security",
+    "secretPlaceholderExisting": "Secret saved - enter new to replace",
+    "secretHelp": "Required if your robot has signature verification enabled",
     "eventTypes": "Notification Events",
     "events": {
       "permissionRequest": "Permission Requests",

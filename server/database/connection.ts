@@ -428,6 +428,21 @@ const runMigrations = (): void => {
       }
     }
 
+    // Migration: Add DingTalk notification columns to users table
+    {
+      const userCols2 = db.pragma('table_info(users)') as ColumnInfo[];
+      const userColNames2 = userCols2.map((col) => col.name);
+      if (!userColNames2.includes('dingtalk_webhook_url')) {
+        console.log('Running migration: Adding DingTalk notification columns to users');
+        db.exec(`
+          ALTER TABLE users ADD COLUMN dingtalk_webhook_url TEXT;
+          ALTER TABLE users ADD COLUMN dingtalk_secret TEXT;
+          ALTER TABLE users ADD COLUMN dingtalk_events TEXT DEFAULT '{"permission_request":true,"session_completed":true,"session_error":true}';
+          ALTER TABLE users ADD COLUMN dingtalk_enabled INTEGER DEFAULT 0;
+        `);
+      }
+    }
+
     // Migration: Remove leftover is_pinned/pinned_at columns from app_sessions (feature reverted)
     {
       const appSessionCols = db.pragma('table_info(app_sessions)') as ColumnInfo[];

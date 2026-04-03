@@ -70,6 +70,8 @@
     "browserNotifications": "浏览器通知",
     "ntfyNotifications": "ntfy 推送",
     "ntfyNotConfigured": "请先在 设置 → 通知 中配置",
+    "dingTalkNotifications": "钉钉",
+    "dingTalkNotConfigured": "请先在 设置 → 通知 中配置",
     "notificationsDenied": "通知已被阻止。请在浏览器设置中启用。",
     "requestPermission": "请求权限",
     "dragHandle": {
@@ -484,6 +486,34 @@
     "tokenPlaceholder": "Bearer 认证令牌",
     "tokenPlaceholderExisting": "令牌已保存 - 输入新令牌以替换",
     "authTokenHelp": "仅在使用需要认证的自托管 ntfy 服务器时需要",
+    "eventTypes": "通知事件",
+    "events": {
+      "permissionRequest": "权限请求",
+      "permissionRequestDesc": "会话需要审批时通知",
+      "sessionCompleted": "会话完成",
+      "sessionCompletedDesc": "会话运行完成时通知",
+      "sessionError": "会话出错",
+      "sessionErrorDesc": "会话遇到错误时通知"
+    },
+    "save": "保存",
+    "saving": "保存中...",
+    "saved": "已保存",
+    "saveError": "保存失败",
+    "sendTest": "发送测试",
+    "sendingTest": "发送中...",
+    "testSent": "已发送！",
+    "testFailed": "失败"
+  },
+  "dingtalk": {
+    "title": "钉钉群机器人",
+    "description": "通过自定义机器人 Webhook 在钉钉群聊中接收通知。",
+    "webhookUrl": "Webhook 地址",
+    "webhookUrlHelp": "从钉钉群机器人设置中获取的 Webhook 地址",
+    "secret": "加签密钥",
+    "optional": "可选",
+    "secretPlaceholder": "用于 Webhook 安全验证的加签密钥",
+    "secretPlaceholderExisting": "密钥已保存 - 输入新密钥以替换",
+    "secretHelp": "仅在机器人启用加签验证时需要",
     "eventTypes": "通知事件",
     "events": {
       "permissionRequest": "权限请求",

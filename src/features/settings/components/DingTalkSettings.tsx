@@ -1,0 +1,281 @@
+import { Bell, Check, RefreshCw, Send, X } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { authenticatedFetch } from '@/utils/api';
+
+interface DingTalkEvents {
+  permission_request: boolean;
+  session_completed: boolean;
+  session_error: boolean;
+}
+
+interface DingTalkConfig {
+  webhook_url: string;
+  has_secret: boolean;
+  events: DingTalkEvents;
+}
+
+type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+type TestStatus = 'idle' | 'sending' | 'success' | 'error';
+
+const DingTalkSettings: React.FC = () => {
+  const { t } = useTranslation('settings');
+
+  const [webhookUrl, setWebhookUrl] = useState('');
+  const [secret, setSecret] = useState('');
+  const [hasExistingSecret, setHasExistingSecret] = useState(false);
+  const [events, setEvents] = useState<DingTalkEvents>({
+    permission_request: true,
+    session_completed: true,
+    session_error: true,
+  });
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
+  const [testStatus, setTestStatus] = useState<TestStatus>('idle');
+  const [testError, setTestError] = useState('');
+
+  const loadConfig = useCallback(async () => {
+    try {
+      const response = await authenticatedFetch('/api/settings/dingtalk');
+      if (response.ok) {
+        const config: DingTalkConfig = await response.json();
+        setWebhookUrl(config.webhook_url || '');
+        setHasExistingSecret(config.has_secret);
+        setEvents(config.events);
+      }
+    } catch {
+      console.error('Failed to load DingTalk config');
+    }
+  }, []);
+
+  useEffect(() => {
+    loadConfig();
+  }, [loadConfig]);
+
+  const handleSave = useCallback(async () => {
+    setSaveStatus('saving');
+    try {
+      const body: Record<string, unknown> = {
+        webhook_url: webhookUrl,
+        events,
+      };
+      // Only send secret if user typed a new one
+      if (secret) {
+        body.secret = secret;
+      }
+
+      const response = await authenticatedFetch('/api/settings/dingtalk', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+
+      if (response.ok) {
+        setSaveStatus('saved');
+        if (secret) {
+          setHasExistingSecret(true);
+          setSecret('');
+        }
+        setTimeout(() => setSaveStatus('idle'), 2000);
+      } else {
+        setSaveStatus('error');
+        setTimeout(() => setSaveStatus('idle'), 3000);
+      }
+    } catch {
+      setSaveStatus('error');
+      setTimeout(() => setSaveStatus('idle'), 3000);
+    }
+  }, [webhookUrl, secret, events]);
+
+  const handleTest = useCallback(async () => {
+    setTestStatus('sending');
+    setTestError('');
+    try {
+      const response = await authenticatedFetch('/api/settings/dingtalk/test', {
+        method: 'POST',
+      });
+
+      if (response.ok) {
+        setTestStatus('success');
+        setTimeout(() => setTestStatus('idle'), 3000);
+      } else {
+        const data = await response.json();
+        setTestStatus('error');
+        setTestError((data as { error?: string }).error || 'Failed to send test notification');
+        setTimeout(() => setTestStatus('idle'), 5000);
+      }
+    } catch {
+      setTestStatus('error');
+      setTestError('Network error');
+      setTimeout(() => setTestStatus('idle'), 5000);
+    }
+  }, []);
+
+  const toggleEvent = useCallback((key: keyof DingTalkEvents) => {
+    setEvents((prev) => ({ ...prev, [key]: !prev[key] }));
+  }, []);
+
+  const eventDescriptions: Record<keyof DingTalkEvents, { label: string; description: string }> = {
+    permission_request: {
+      label: t('dingtalk.events.permissionRequest', 'Permission Requests'),
+      description: t(
+        'dingtalk.events.permissionRequestDesc',
+        'Notify when a session needs approval'
+      ),
+    },
+    session_completed: {
+      label: t('dingtalk.events.sessionCompleted', 'Session Completed'),
+      description: t('dingtalk.events.sessionCompletedDesc', 'Notify when a session finishes'),
+    },
+    session_error: {
+      label: t('dingtalk.events.sessionError', 'Session Error'),
+      description: t(
+        'dingtalk.events.sessionErrorDesc',
+        'Notify when a session encounters an error'
+      ),
+    },
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
+          <Bell className="h-5 w-5" />
+          {t('dingtalk.title', 'DingTalk Group Robot')}
+        </h3>
+        <p className="text-sm text-muted-foreground mt-1">
+          {t(
+            'dingtalk.description',
+            'Receive notifications in DingTalk group chats via a custom robot webhook.'
+          )}
+        </p>
+      </div>
+
+      {/* Webhook URL */}
+      <div className="space-y-2">
+        <label className="block text-sm font-medium text-foreground">
+          {t('dingtalk.webhookUrl', 'Webhook URL')}
+        </label>
+        <input
+          type="url"
+          value={webhookUrl}
+          onChange={(e) => setWebhookUrl(e.target.value)}
+          placeholder="https://oapi.dingtalk.com/robot/send?access_token=..."
+          className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+        <p className="text-xs text-muted-foreground">
+          {t('dingtalk.webhookUrlHelp', 'The webhook URL from your DingTalk group robot settings')}
+        </p>
+      </div>
+
+      {/* Secret */}
+      <div className="space-y-2">
+        <label className="block text-sm font-medium text-foreground">
+          {t('dingtalk.secret', 'Sign Secret')}
+          <span className="ml-1 text-xs text-muted-foreground font-normal">
+            ({t('dingtalk.optional', 'optional')})
+          </span>
+        </label>
+        <input
+          type="password"
+          value={secret}
+          onChange={(e) => setSecret(e.target.value)}
+          placeholder={
+            hasExistingSecret
+              ? t('dingtalk.secretPlaceholderExisting', 'Secret saved - enter new to replace')
+              : t('dingtalk.secretPlaceholder', 'Sign secret for webhook security')
+          }
+          className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+        <p className="text-xs text-muted-foreground">
+          {t('dingtalk.secretHelp', 'Required if your robot has signature verification enabled')}
+        </p>
+      </div>
+
+      {/* Event Toggles */}
+      <div className="space-y-3">
+        <label className="block text-sm font-medium text-foreground">
+          {t('dingtalk.eventTypes', 'Notification Events')}
+        </label>
+        {(Object.keys(eventDescriptions) as Array<keyof DingTalkEvents>).map((key) => (
+          <label
+            key={key}
+            className="flex items-center justify-between p-3 rounded-lg bg-accent/50 hover:bg-accent transition-colors cursor-pointer"
+          >
+            <div>
+              <span className="text-sm font-medium text-foreground">
+                {eventDescriptions[key].label}
+              </span>
+              <p className="text-xs text-muted-foreground">{eventDescriptions[key].description}</p>
+            </div>
+            <input
+              type="checkbox"
+              checked={events[key]}
+              onChange={() => toggleEvent(key)}
+              className="h-4 w-4 rounded border-border text-blue-600 focus:ring-blue-500 focus:ring-2"
+            />
+          </label>
+        ))}
+      </div>
+
+      {/* Action Buttons */}
+      <div className="flex items-center gap-3 pt-2">
+        <button
+          onClick={handleSave}
+          disabled={saveStatus === 'saving'}
+          className="px-4 py-2 text-sm font-medium rounded-md bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50 transition-colors flex items-center gap-2"
+        >
+          {saveStatus === 'saving' ? (
+            <>
+              <RefreshCw className="h-4 w-4 animate-spin" />
+              {t('dingtalk.saving', 'Saving...')}
+            </>
+          ) : saveStatus === 'saved' ? (
+            <>
+              <Check className="h-4 w-4" />
+              {t('dingtalk.saved', 'Saved')}
+            </>
+          ) : saveStatus === 'error' ? (
+            <>
+              <X className="h-4 w-4" />
+              {t('dingtalk.saveError', 'Save Failed')}
+            </>
+          ) : (
+            t('dingtalk.save', 'Save')
+          )}
+        </button>
+
+        <button
+          onClick={handleTest}
+          disabled={testStatus === 'sending' || !webhookUrl}
+          className="px-4 py-2 text-sm font-medium rounded-md border border-border bg-background hover:bg-accent text-foreground disabled:opacity-50 transition-colors flex items-center gap-2"
+        >
+          {testStatus === 'sending' ? (
+            <>
+              <RefreshCw className="h-4 w-4 animate-spin" />
+              {t('dingtalk.sendingTest', 'Sending...')}
+            </>
+          ) : testStatus === 'success' ? (
+            <>
+              <Check className="h-4 w-4 text-green-500" />
+              {t('dingtalk.testSent', 'Sent!')}
+            </>
+          ) : testStatus === 'error' ? (
+            <>
+              <X className="h-4 w-4 text-red-500" />
+              {t('dingtalk.testFailed', 'Failed')}
+            </>
+          ) : (
+            <>
+              <Send className="h-4 w-4" />
+              {t('dingtalk.sendTest', 'Send Test')}
+            </>
+          )}
+        </button>
+      </div>
+
+      {testStatus === 'error' && testError && <p className="text-sm text-red-500">{testError}</p>}
+    </div>
+  );
+};
+
+export default DingTalkSettings;
