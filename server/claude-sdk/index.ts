@@ -75,6 +75,7 @@ export {
   closePersistentQuery,
   closeAllPersistentQueries,
   getPersistentQueryStats,
+  findPersistentQueryBySessionId,
   type PersistentQueryWrapper,
   type PersistentQueryStats,
 } from '@server/claude-sdk/persistent-queries';
