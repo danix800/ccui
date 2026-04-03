@@ -1,0 +1,1 @@
+Do not forget to run `uv sync` to update `uv.lock` file when project dependencies are changed.
