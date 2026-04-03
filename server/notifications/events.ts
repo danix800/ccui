@@ -8,6 +8,7 @@ import { userDb } from '@server/database/users';
 import { sendDingTalkNotification } from '@server/notifications/dingtalk';
 import { formatDingTalk, formatNtfy } from '@server/notifications/formatters';
 import { sendNotification } from '@server/notifications/ntfy';
+import { sendDingTalkCard } from '@server/notifications/stream-card-sender';
 
 import type { DingTalkConfig, DingTalkResult } from '@server/notifications/dingtalk';
 import type { NotificationEvent } from '@server/notifications/formatters';
@@ -121,6 +122,20 @@ function resolveDingTalkConfig(): {
     webhookUrl: config.dingtalk_webhook_url,
     secret: config.dingtalk_secret ?? null,
     events,
+  };
+}
+
+/**
+ * Resolve the first user's DingTalk Stream config.
+ * Returns null if Stream is not configured or not enabled.
+ */
+function resolveStreamConfig(): { appKey: string; appSecret: string } | null {
+  const config = userDb.getFirstDingTalkStreamConfig();
+  if (!config?.dingtalk_app_key || !config?.dingtalk_app_secret) return null;
+  if (!config.dingtalk_stream_enabled) return null;
+  return {
+    appKey: config.dingtalk_app_key,
+    appSecret: config.dingtalk_app_secret,
   };
 }
 
@@ -256,7 +271,8 @@ function notifyPermissionRequest(
   sessionId: string,
   projectPath: string,
   toolName: string,
-  toolInput?: string
+  toolInput?: string,
+  requestId?: string
 ): void {
   const event: NotificationEvent = {
     type: 'permission_request',
@@ -268,6 +284,22 @@ function notifyPermissionRequest(
   };
   // Every permission request is a blocking wait_input — never dedup
   trySendEvent(event, sessionId, true).catch(() => {});
+
+  // If Stream is enabled and we have a requestId, send an interactive card
+  if (requestId) {
+    const streamConfig = resolveStreamConfig();
+    const dingTalkConfig = resolveDingTalkConfig();
+    if (streamConfig && dingTalkConfig?.webhookUrl) {
+      sendDingTalkCard(dingTalkConfig, {
+        requestId,
+        sessionTitle: event.sessionTitle,
+        projectName: event.projectName,
+        toolName,
+        toolInput,
+        type: 'permission',
+      }).catch(() => {});
+    }
+  }
 }
 
 function notifySessionCompleted(sessionId: string, projectPath: string, summary?: string): void {

@@ -423,7 +423,8 @@ async function handleUIPermission({
       currentSessionId,
       sdkOptions.cwd || process.cwd(),
       safeToolName,
-      inputSummary || undefined
+      inputSummary || undefined,
+      requestId
     );
   }
 
