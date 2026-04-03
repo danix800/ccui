@@ -137,16 +137,6 @@ function scheduleSessionRemoval(
 function acknowledgeSessionCompletion(sessionId: string): boolean {
   const session = activeSessions.get(sessionId);
   if (session && (session.status === 'completed' || session.status === 'failed')) {
-    // Don't remove if the underlying CLI process is still alive.
-    // For persistent queries, 'completed' just means the current turn ended,
-    // not that the session is finished. Removing here would orphan the process.
-    const child = session.instance?.transport?.child;
-    if (child && !child.killed && child.exitCode === null) {
-      console.log(
-        `[acknowledgeSessionCompletion] Session ${sessionId} process still alive, not removing`
-      );
-      return false;
-    }
     removeSession(sessionId);
     return true;
   }

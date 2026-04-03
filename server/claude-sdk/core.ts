@@ -14,10 +14,7 @@ import {
   handleQueryCompletion,
   handleQueryError,
 } from '@server/claude-sdk/message-loop';
-import {
-  closePersistentQuery,
-  findPersistentQueryBySessionId,
-} from '@server/claude-sdk/persistent-queries';
+import { closePersistentQuery } from '@server/claude-sdk/persistent-queries';
 import {
   addSession,
   getSession,
@@ -463,66 +460,13 @@ async function queryClaudeSDK(
 }
 
 /**
- * Attempts to abort a session by searching the persistentQueries map.
- * This is a fallback for when the session has been removed from activeSessions
- * but its CLI process is still alive (orphaned session).
- */
-async function abortViaPersistentQuery(sessionId: string): Promise<boolean> {
-  const found = findPersistentQueryBySessionId(sessionId);
-  if (!found) return false;
-
-  const { key, wrapper } = found;
-  console.log(`[abortViaPersistentQuery] Found persistent query for session ${sessionId}: ${key}`);
-
-  // Close the query (kills CLI process)
-  try {
-    const queryWithClose = wrapper.query as { close?: () => void };
-    if (typeof queryWithClose.close === 'function') {
-      queryWithClose.close();
-    }
-  } catch {
-    // Process may have already exited
-  }
-
-  // As a fallback, ensure the child process is killed if still alive
-  const transport = (wrapper.query as unknown as { transport?: QueryInstance['transport'] })
-    ?.transport;
-  if (transport?.child && !transport.child.killed && transport.child.exitCode === null) {
-    transport.child.kill?.('SIGTERM');
-  }
-
-  // Clean up persistent query
-  await closePersistentQuery(key);
-
-  return true;
-}
-
-/**
  * Aborts an active SDK session
  */
 async function abortClaudeSDKSession(sessionId: string): Promise<boolean> {
   const session = getSession(sessionId);
 
   if (!session) {
-    // Fallback: try to find and kill via persistentQueries map.
-    // This handles orphaned sessions that were removed from activeSessions
-    // (e.g., by acknowledgeSessionCompletion) but whose CLI process is still alive.
-    console.log(
-      `[abortClaudeSDKSession] Session ${sessionId} not found in activeSessions, searching persistentQueries...`
-    );
-    const killed = await abortViaPersistentQuery(sessionId);
-    if (killed) {
-      console.log(
-        `[abortClaudeSDKSession] Session ${sessionId} killed via persistent query fallback`
-      );
-      try {
-        await appSessionRepository.update(sessionId, { status: 'aborted' });
-      } catch {
-        // sessionId might be provider session ID, not app session ID - non-fatal
-      }
-      return true;
-    }
-    console.log(`[abortClaudeSDKSession] Session ${sessionId} not found in any tracking map`);
+    console.log(`Session ${sessionId} not found`);
     return false;
   }
 

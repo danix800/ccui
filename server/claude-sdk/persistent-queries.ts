@@ -98,16 +98,6 @@ async function closePersistentQuery(sessionKey: string): Promise<void> {
       wrapper.input.end();
     }
 
-    // Close the query to terminate the CLI process
-    try {
-      const queryWithClose = wrapper.query as Query & { close?: () => void };
-      if (typeof queryWithClose.close === 'function') {
-        queryWithClose.close();
-      }
-    } catch {
-      // Process may have already exited
-    }
-
     wrapper.isActive = false;
   }
 
@@ -156,21 +146,6 @@ function getPersistentQueryStats(): PersistentQueryStats {
   return stats;
 }
 
-/**
- * Finds a persistent query by session ID suffix
- * Persistent query keys are formatted as `${projectPath}-${sessionId}`
- */
-function findPersistentQueryBySessionId(
-  sessionId: string
-): { key: string; wrapper: PersistentQueryWrapper } | null {
-  for (const [key, wrapper] of persistentQueries.entries()) {
-    if (key.endsWith(`-${sessionId}`)) {
-      return { key, wrapper };
-    }
-  }
-  return null;
-}
-
 export {
   getPersistentQuery,
   createPersistentQuery,
@@ -178,5 +153,4 @@ export {
   closePersistentQuery,
   closeAllPersistentQueries,
   getPersistentQueryStats,
-  findPersistentQueryBySessionId,
 };
