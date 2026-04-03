@@ -240,6 +240,7 @@
     "canvas": "Canvas",
     "outline": "Outline",
     "notebook": "Notebook",
+    "memory": "Memory",
     "debug": "Debug",
     "split": "Split",
     "splitEnable": "Split view",
@@ -309,6 +310,30 @@
       "justNow": "just now",
       "minutesAgo": "{{count}}m ago",
       "hoursAgo": "{{count}}h ago"
+    }
+  },
+  "memory": {
+    "title": "Memory",
+    "refresh": "Refresh",
+    "minimized": "Memory minimized - click to expand",
+    "window": {
+      "close": "Close",
+      "minimize": "Minimize",
+      "expand": "Expand",
+      "maximize": "Maximize",
+      "restore": "Restore"
+    },
+    "sidebar": {
+      "files": "Files",
+      "collapse": "Collapse sidebar",
+      "expand": "Expand sidebar",
+      "noFiles": "No memory files"
+    },
+    "empty": {
+      "loading": "Loading...",
+      "noMemory": "No memory files found for this project",
+      "noContent": "This file is empty",
+      "selectFile": "Select a file to view"
     }
   },
   "canvas": {
