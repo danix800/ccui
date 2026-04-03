@@ -35,9 +35,13 @@ function generateFileId(): string {
 
 /**
  * Custom hook for managing image attachments in chat input
- * Handles image validation, upload states, errors, and dropzone setup
+ * Handles image validation, upload states, errors, and dropzone setup.
+ * Optionally routes video files to a separate handler when present.
  */
-export function useImageAttachments() {
+export function useImageAttachments(options?: {
+  /** Called when a video file is selected via the unified attachment picker */
+  onVideoFile?: (file: File) => void;
+}) {
   const [attachedImages, setAttachedImages] = useState<AttachedImageItem[]>([]);
   const [uploadingImages, setUploadingImages] = useState<Map<string, boolean>>(new Map());
   const [imageErrors, setImageErrors] = useState<Map<string, string>>(new Map());
@@ -126,14 +130,34 @@ export function useImageAttachments() {
     [handleImageFiles]
   );
 
-  // Setup dropzone
-  const dropzoneConfig = useDropzone({
-    accept: {
-      'image/*': ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'],
+  // Handle files dropped/selected — route video to video handler, images to image handler
+  const handleDroppedFiles = useCallback(
+    (files: File[]) => {
+      const imageFiles = files.filter((f) => f.type.startsWith('image/'));
+      const videoFiles = files.filter((f) => f.type.startsWith('video/'));
+
+      if (videoFiles.length > 0 && options?.onVideoFile) {
+        options.onVideoFile(videoFiles[0]); // only one video at a time
+      }
+      if (imageFiles.length > 0) {
+        handleImageFiles(imageFiles);
+      }
     },
-    maxSize: 5 * 1024 * 1024, // 5MB
-    maxFiles: 5,
-    onDrop: handleImageFiles,
+    [handleImageFiles, options]
+  );
+
+  // Setup dropzone — accepts both images and videos via unified picker
+  const dropzoneConfig = useDropzone({
+    accept: options?.onVideoFile
+      ? {
+          'image/*': ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'],
+          'video/*': ['.mp4', '.webm', '.mov', '.avi'],
+        }
+      : {
+          'image/*': ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'],
+        },
+    maxSize: 100 * 1024 * 1024, // 100MB (video max; images validated separately in handleImageFiles)
+    onDrop: handleDroppedFiles,
     noClick: true, // We'll use our own button
     noKeyboard: true,
   });

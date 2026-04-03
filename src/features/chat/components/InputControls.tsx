@@ -1,4 +1,4 @@
-import { Loader2, Mic, MicOff, X } from 'lucide-react';
+import { Loader2, Mic, MicOff, Paperclip, X } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -9,7 +9,7 @@ import { authenticatedFetch } from '@/utils/api';
 interface InputControlsProps {
   hasInput?: boolean | string;
   isLoading?: boolean;
-  onImageUpload?: () => void;
+  onAttachFiles?: () => void;
   onClear?: () => void;
   onSubmit?: (e: React.FormEvent | React.MouseEvent | React.TouchEvent) => void;
   onTranscript?: (text: string) => void;
@@ -23,7 +23,7 @@ interface InputControlsProps {
  * Baidu-style layout: all buttons in a horizontal row at the bottom-right
  */
 const InputControls: React.FC<InputControlsProps> = ({
-  onImageUpload,
+  onAttachFiles,
   onClear,
   onTranscript,
   onStreamingUpdate,
@@ -141,21 +141,14 @@ const InputControls: React.FC<InputControlsProps> = ({
           </button>
         )}
 
-        {/* Image upload */}
+        {/* Attach files (images/videos) */}
         <button
           type="button"
-          onClick={onImageUpload}
+          onClick={onAttachFiles}
           className="p-2 rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-          title={t('input.attachImages')}
+          title={t('input.attachFiles', 'Attach files')}
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-            />
-          </svg>
+          <Paperclip className="w-5 h-5" />
         </button>
 
         {/* Send button */}

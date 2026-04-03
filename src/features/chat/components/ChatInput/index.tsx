@@ -177,20 +177,6 @@ function ChatInput({
   const [frequentCommands, setFrequentCommands] = useState<string[]>([]);
 
   const {
-    attachedImages,
-    uploadingImages,
-    imageErrors,
-    handleRemoveImage,
-    handleReplaceImage,
-    handlePaste,
-    clearImages,
-    getRootProps,
-    getInputProps,
-    open,
-    handleImageFiles,
-  } = useImageAttachments();
-
-  const {
     attachedVideo,
     videoUploading,
     videoError,
@@ -202,6 +188,20 @@ function ChatInput({
     setVideoError,
     setVideoProcessingStatus,
   } = useVideoAttachments();
+
+  const {
+    attachedImages,
+    uploadingImages,
+    imageErrors,
+    handleRemoveImage,
+    handleReplaceImage,
+    handlePaste,
+    clearImages,
+    getRootProps,
+    getInputProps,
+    open,
+    handleImageFiles,
+  } = useImageAttachments({ onVideoFile: handleVideoFile });
 
   // Expose image handlers to parent for canvas integration
   useEffect(() => {
@@ -745,7 +745,7 @@ function ChatInput({
           fileMentionSet={fileMentionSet}
         >
           <InputControls
-            onImageUpload={open}
+            onAttachFiles={open}
             onClear={handleClearInput}
             onTranscript={handleTranscript}
             onStreamingUpdate={(text: string) => {
