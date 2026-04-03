@@ -458,7 +458,6 @@
       "toggle-debug": "Debug",
       "toggle-notebook": "Notebook",
       "toggle-canvas": "Canvas",
-      "toggle-memory": "Memory",
       "tab-chat": "Chat Tab",
       "tab-archives": "Archives Tab",
       "toggle-split-view": "Split View",

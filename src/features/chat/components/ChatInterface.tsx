@@ -23,7 +23,6 @@ import { Virtuoso } from 'react-virtuoso';
 import ClaudeStatus from '@/components/ClaudeStatus';
 import MemoryDebugWindow from '@/components/debug/MemoryDebugWindow';
 import FloatingCanvas from '@/components/FloatingCanvas';
-import FloatingMemory from '@/components/FloatingMemory';
 import FloatingNotebook from '@/components/FloatingNotebook';
 import RewindMessageSelector from '@/components/RewindMessageSelector';
 import { BranchBanner } from '@/features/chat/components/BranchBanner';
@@ -50,6 +49,7 @@ import { useSessionMessages } from '@/features/chat/hooks/useSessionMessages';
 import { useSessionOutline } from '@/features/chat/hooks/useSessionOutline';
 import { useCanvasState } from '@/hooks/useCanvasState';
 import { useCommandHandling } from '@/hooks/useCommandHandling';
+import { useFabDraggable } from '@/hooks/useFabDraggable';
 import { useFileMentions } from '@/hooks/useFileMentions';
 import { useFileManagement } from '@/hooks/useFileOperations';
 import { useImageTracking } from '@/hooks/useImageOperations';
@@ -360,10 +360,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   useEffect(() => {
     localStorage.setItem('showNotebook', String(showNotebook));
   }, [showNotebook]);
-  const [showMemory, setShowMemory] = useState(() => localStorage.getItem('showMemory') === 'true');
-  useEffect(() => {
-    localStorage.setItem('showMemory', String(showMemory));
-  }, [showMemory]);
 
   // Editor panel state
   const [showEditor, setShowEditor] = useState(() => localStorage.getItem('showEditor') === 'true');
@@ -592,6 +588,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     NonNullable<React.ComponentProps<typeof PermissionBanner>['pendingPermissionRequests']>
   >([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  // Draggable FAB — anchored from right/bottom so it stays visible on viewport resize
+  const {
+    isDragging: isFabDragging,
+    style: fabStyle,
+    isAboveCenter,
+    handleMouseDown: handleFabMouseDown,
+  } = useFabDraggable('chatFabPosition', { right: 24, bottom: 200 });
   // Track the number of processed WebSocket messages to handle batched updates.
   // Initialize from current backlog to avoid replaying historical events into
   // freshly loaded session history.
@@ -1081,20 +1084,17 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     const onToggleOutline = () => setShowOutline((v) => !v);
     const onToggleDebug = () => setShowDebug((v) => !v);
     const onToggleNotebook = () => setShowNotebook((v) => !v);
-    const onToggleMemory = () => setShowMemory((v) => !v);
     const onToggleCanvas = () => toggleCanvas();
     const onToggleEditor = () => setShowEditor((v) => !v);
     window.addEventListener('toggle-outline', onToggleOutline);
     window.addEventListener('toggle-debug', onToggleDebug);
     window.addEventListener('toggle-notebook', onToggleNotebook);
-    window.addEventListener('toggle-memory', onToggleMemory);
     window.addEventListener('toggle-canvas', onToggleCanvas);
     window.addEventListener('toggle-editor', onToggleEditor);
     return () => {
       window.removeEventListener('toggle-outline', onToggleOutline);
       window.removeEventListener('toggle-debug', onToggleDebug);
       window.removeEventListener('toggle-notebook', onToggleNotebook);
-      window.removeEventListener('toggle-memory', onToggleMemory);
       window.removeEventListener('toggle-canvas', onToggleCanvas);
       window.removeEventListener('toggle-editor', onToggleEditor);
     };
@@ -1472,59 +1472,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                   />
                 )}
               </div>
-
-              {/* Scroll navigation FAB — buttons appear on hover */}
-              {chatMessages.length > 0 && (
-                <div className="absolute bottom-4 right-0 z-20 group/scroll-fab">
-                  <div className="flex items-center gap-1.5 pr-4 opacity-0 group-hover/scroll-fab:opacity-100 transition-all duration-200">
-                    {/* Scroll up — shown when not at top */}
-                    {!isAtTop && (
-                      <button
-                        onClick={() => scrollToTop(true)}
-                        className="w-9 h-9 rounded-full shadow-lg border bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:shadow-xl transition-all flex items-center justify-center flex-shrink-0"
-                        aria-label="Scroll to top"
-                        title="Scroll to top"
-                      >
-                        <svg
-                          className="w-4 h-4"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                          strokeWidth="2.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="M12 19V5M5 12l7-7 7 7" />
-                        </svg>
-                      </button>
-                    )}
-
-                    {/* Scroll down — shown when not at bottom */}
-                    {isUserScrolledUp && (
-                      <button
-                        onClick={() => {
-                          scrollToBottom(true);
-                        }}
-                        className="w-9 h-9 rounded-full shadow-lg border bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:shadow-xl transition-all flex items-center justify-center flex-shrink-0"
-                        aria-label="Scroll to bottom"
-                        title="Scroll to bottom"
-                      >
-                        <svg
-                          className="w-4 h-4"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                          strokeWidth="2.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="M12 5v14M19 12l-7 7-7-7" />
-                        </svg>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
             </div>
 
             {/* Loading overlay shown while navigating to an outline entry */}
@@ -1536,185 +1483,104 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                 </div>
               </div>
             )}
+          </div>
 
-            {/* Floating Action Button - Speed Dial (hidden in split view) */}
-            {!isSplitEnabled && (
-              <div className="absolute bottom-14 right-0 z-30 w-20 h-32 group/fab-zone">
-                <div className="absolute bottom-0 right-4 opacity-0 group-hover/fab-zone:opacity-100 transition-opacity duration-200 group/fab">
-                  {/* Main trigger button */}
+          {/* Draggable FAB + Scroll buttons container — rendered outside Messages Area to avoid CSS containment issues */}
+          {chatMessages.length > 0 && (
+            <div
+              className={`fixed z-50 group/fab-zone ${isFabDragging ? '' : 'transition-shadow duration-200'}`}
+              style={{
+                ...fabStyle,
+                cursor: isFabDragging ? 'grabbing' : 'grab',
+                userSelect: isFabDragging ? 'none' : undefined,
+              }}
+              onMouseDown={(e) => {
+                // Don't initiate drag when clicking on buttons
+                if ((e.target as HTMLElement).closest('button')) return;
+                handleFabMouseDown(e);
+              }}
+            >
+              <div className="flex items-center gap-1 p-1 rounded-full bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm shadow-lg border border-gray-200/60 dark:border-gray-700/60 hover:shadow-xl hover:border-gray-300 dark:hover:border-gray-600 transition-all duration-200">
+                {/* Scroll up — shown when not at top */}
+                {!isAtTop && (
                   <button
-                    className="w-9 h-9 rounded-full shadow-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:shadow-xl transition-all duration-200 flex items-center justify-center"
-                    aria-label="Tools"
+                    onClick={() => scrollToTop(true)}
+                    className="w-8 h-8 rounded-full text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors flex items-center justify-center flex-shrink-0"
+                    aria-label="Scroll to top"
+                    title="Scroll to top"
                   >
                     <svg
-                      className="w-5 h-5 transition-transform duration-200"
-                      fill="currentColor"
+                      className="w-4 h-4"
+                      fill="none"
+                      stroke="currentColor"
                       viewBox="0 0 24 24"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
                     >
-                      <circle cx={12} cy={5} r={2} />
-                      <circle cx={12} cy={12} r={2} />
-                      <circle cx={12} cy={19} r={2} />
+                      <path d="M12 19V5M5 12l7-7 7 7" />
                     </svg>
                   </button>
+                )}
 
-                  {/* Sub-buttons - hidden by default, shown on hover of FAB button */}
-                  <div className="absolute bottom-full right-0 pb-2 flex flex-col items-end gap-2 transition-all duration-200 opacity-0 scale-95 translate-y-2 pointer-events-none group-hover/fab:opacity-100 group-hover/fab:scale-100 group-hover/fab:translate-y-0 group-hover/fab:pointer-events-auto">
-                    {/* Outline */}
-                    <button
-                      onClick={() => setShowOutline((v) => !v)}
-                      className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
-                        showOutline
-                          ? 'bg-blue-500 border-blue-500 text-white'
-                          : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
-                      }`}
-                      title="Toggle outline (⌃⌘⇧O)"
+                {/* Scroll down — shown when not at bottom */}
+                {isUserScrolledUp && (
+                  <button
+                    onClick={() => scrollToBottom(true)}
+                    className="w-8 h-8 rounded-full text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors flex items-center justify-center flex-shrink-0"
+                    aria-label="Scroll to bottom"
+                    title="Scroll to bottom"
+                  >
+                    <svg
+                      className="w-4 h-4"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
                     >
-                      <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
-                        {t('fab.outline')}
-                      </span>
+                      <path d="M12 5v14M19 12l-7 7-7-7" />
+                    </svg>
+                  </button>
+                )}
+
+                {/* FAB trigger (hidden in split view) */}
+                {!isSplitEnabled && (
+                  <div className="relative group/fab">
+                    <button
+                      className="w-8 h-8 rounded-full text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors flex items-center justify-center"
+                      aria-label="Tools"
+                    >
                       <svg
-                        className="w-4 h-4 flex-shrink-0"
-                        fill="none"
-                        stroke="currentColor"
+                        className="w-4 h-4 transition-transform duration-200"
+                        fill="currentColor"
                         viewBox="0 0 24 24"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
                       >
-                        <line x1="8" y1="6" x2="21" y2="6" />
-                        <line x1="8" y1="12" x2="21" y2="12" />
-                        <line x1="8" y1="18" x2="21" y2="18" />
-                        <line x1="3" y1="6" x2="3.01" y2="6" />
-                        <line x1="3" y1="12" x2="3.01" y2="12" />
-                        <line x1="3" y1="18" x2="3.01" y2="18" />
+                        <circle cx={12} cy={5} r={2} />
+                        <circle cx={12} cy={12} r={2} />
+                        <circle cx={12} cy={19} r={2} />
                       </svg>
                     </button>
 
-                    {/* Notebook */}
-                    <button
-                      onClick={() => setShowNotebook((v) => !v)}
-                      className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
-                        showNotebook
-                          ? 'bg-blue-500 border-blue-500 text-white'
-                          : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
-                      }`}
-                      title="Toggle notebook"
+                    {/* Sub-buttons — direction based on vertical position */}
+                    <div
+                      className={`absolute right-0 ${
+                        isAboveCenter ? 'top-full pt-2' : 'bottom-full pb-2'
+                      } flex flex-col items-end gap-2 transition-all duration-200 opacity-0 scale-95 pointer-events-none group-hover/fab:opacity-100 group-hover/fab:scale-100 group-hover/fab:pointer-events-auto`}
                     >
-                      <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
-                        {t('fab.notebook')}
-                      </span>
-                      <svg
-                        className="w-4 h-4 flex-shrink-0"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M4 19.5A2.5 2.5 0 016.5 17H20" />
-                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z" />
-                      </svg>
-                    </button>
-
-                    {/* Memory */}
-                    <button
-                      onClick={() => setShowMemory((v) => !v)}
-                      className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
-                        showMemory
-                          ? 'bg-blue-500 border-blue-500 text-white'
-                          : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
-                      }`}
-                      title="Toggle memory (⌃⌘⇧M)"
-                    >
-                      <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
-                        {t('fab.memory')}
-                      </span>
-                      <svg
-                        className="w-4 h-4 flex-shrink-0"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M12 2a7 7 0 0 1 7 7c0 2.38-1.19 4.47-3 5.74V17a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-2.26C6.19 13.47 5 11.38 5 9a7 7 0 0 1 7-7z" />
-                        <path d="M10 21h4" />
-                      </svg>
-                    </button>
-
-                    {/* Canvas */}
-                    <button
-                      onClick={() => (showCanvas ? closeCanvas() : openCanvas())}
-                      className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
-                        showCanvas
-                          ? 'bg-blue-500 border-blue-500 text-white'
-                          : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
-                      }`}
-                      title="Toggle canvas"
-                    >
-                      <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
-                        {t('fab.canvas', 'Canvas')}
-                      </span>
-                      <svg
-                        className="w-4 h-4 flex-shrink-0"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
-                      </svg>
-                    </button>
-
-                    {/* Split View */}
-                    <button
-                      onClick={() => onSplitChange?.(!isSplitEnabled)}
-                      className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
-                        isSplitEnabled
-                          ? 'bg-blue-500 border-blue-500 text-white'
-                          : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
-                      }`}
-                      title={
-                        isSplitEnabled
-                          ? t('fab.splitDisable', 'Exit split view')
-                          : t('fab.splitEnable', 'Split view')
-                      }
-                    >
-                      <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
-                        {t('fab.split', 'Split')}
-                      </span>
-                      <svg
-                        className="w-4 h-4 flex-shrink-0"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7"
-                        />
-                      </svg>
-                    </button>
-
-                    {/* Memory Debug (dev only) */}
-                    {debugAvailable && (
+                      {/* Outline */}
                       <button
-                        onClick={() => setShowDebug((v) => !v)}
+                        onClick={() => setShowOutline((v) => !v)}
                         className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
-                          showDebug
+                          showOutline
                             ? 'bg-blue-500 border-blue-500 text-white'
                             : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
                         }`}
-                        title="Debug"
+                        title="Toggle outline (⌃⌘⇧O)"
                       >
                         <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
-                          {t('fab.debug')}
+                          {t('fab.outline')}
                         </span>
                         <svg
                           className="w-4 h-4 flex-shrink-0"
@@ -1725,20 +1591,138 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                           strokeLinecap="round"
                           strokeLinejoin="round"
                         >
-                          <path d="M12 2a4 4 0 0 0-4 4v2H6a2 2 0 0 0-2 2v1h16v-1a2 2 0 0 0-2-2h-2V6a4 4 0 0 0-4-4z" />
-                          <path d="M4 13h16" />
-                          <path d="M4 17h16" />
-                          <path d="M8 21h8" />
-                          <path d="M2 10h2" />
-                          <path d="M20 10h2" />
+                          <line x1="8" y1="6" x2="21" y2="6" />
+                          <line x1="8" y1="12" x2="21" y2="12" />
+                          <line x1="8" y1="18" x2="21" y2="18" />
+                          <line x1="3" y1="6" x2="3.01" y2="6" />
+                          <line x1="3" y1="12" x2="3.01" y2="12" />
+                          <line x1="3" y1="18" x2="3.01" y2="18" />
                         </svg>
                       </button>
-                    )}
+
+                      {/* Notebook */}
+                      <button
+                        onClick={() => setShowNotebook((v) => !v)}
+                        className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
+                          showNotebook
+                            ? 'bg-blue-500 border-blue-500 text-white'
+                            : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                        }`}
+                        title="Toggle notebook"
+                      >
+                        <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
+                          {t('fab.notebook')}
+                        </span>
+                        <svg
+                          className="w-4 h-4 flex-shrink-0"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M4 19.5A2.5 2.5 0 016.5 17H20" />
+                          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z" />
+                        </svg>
+                      </button>
+
+                      {/* Canvas */}
+                      <button
+                        onClick={() => (showCanvas ? closeCanvas() : openCanvas())}
+                        className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
+                          showCanvas
+                            ? 'bg-blue-500 border-blue-500 text-white'
+                            : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                        }`}
+                        title="Toggle canvas"
+                      >
+                        <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
+                          {t('fab.canvas', 'Canvas')}
+                        </span>
+                        <svg
+                          className="w-4 h-4 flex-shrink-0"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
+                        </svg>
+                      </button>
+
+                      {/* Split View */}
+                      <button
+                        onClick={() => onSplitChange?.(!isSplitEnabled)}
+                        className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
+                          isSplitEnabled
+                            ? 'bg-blue-500 border-blue-500 text-white'
+                            : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                        }`}
+                        title={
+                          isSplitEnabled
+                            ? t('fab.splitDisable', 'Exit split view')
+                            : t('fab.splitEnable', 'Split view')
+                        }
+                      >
+                        <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
+                          {t('fab.split', 'Split')}
+                        </span>
+                        <svg
+                          className="w-4 h-4 flex-shrink-0"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7"
+                          />
+                        </svg>
+                      </button>
+
+                      {/* Memory Debug (dev only) */}
+                      {debugAvailable && (
+                        <button
+                          onClick={() => setShowDebug((v) => !v)}
+                          className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
+                            showDebug
+                              ? 'bg-blue-500 border-blue-500 text-white'
+                              : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                          }`}
+                          title="Debug"
+                        >
+                          <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
+                            {t('fab.debug')}
+                          </span>
+                          <svg
+                            className="w-4 h-4 flex-shrink-0"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <path d="M12 2a4 4 0 0 0-4 4v2H6a2 2 0 0 0-2 2v1h16v-1a2 2 0 0 0-2-2h-2V6a4 4 0 0 0-4-4z" />
+                            <path d="M4 13h16" />
+                            <path d="M4 17h16" />
+                            <path d="M8 21h8" />
+                            <path d="M2 10h2" />
+                            <path d="M20 10h2" />
+                          </svg>
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* Memory Debug Window (dev only) */}
           {showDebug && <MemoryDebugWindow onClose={() => setShowDebug(false)} />}
@@ -1746,15 +1730,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           {/* Floating Notebook */}
           {showNotebook && (
             <FloatingNotebook visible={showNotebook} onClose={() => setShowNotebook(false)} />
-          )}
-
-          {/* Floating Memory */}
-          {showMemory && (
-            <FloatingMemory
-              visible={showMemory}
-              projectName={selectedProject?.name}
-              onClose={() => setShowMemory(false)}
-            />
           )}
 
           {/* Floating Canvas */}

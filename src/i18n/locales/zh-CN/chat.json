@@ -240,7 +240,6 @@
     "canvas": "画布",
     "outline": "目录",
     "notebook": "笔记",
-    "memory": "记忆",
     "debug": "调试",
     "split": "分屏",
     "splitEnable": "分屏视图",
@@ -310,30 +309,6 @@
       "justNow": "刚刚",
       "minutesAgo": "{{count}}分钟前",
       "hoursAgo": "{{count}}小时前"
-    }
-  },
-  "memory": {
-    "title": "记忆",
-    "refresh": "刷新",
-    "minimized": "记忆已最小化 - 点击展开",
-    "window": {
-      "close": "关闭",
-      "minimize": "最小化",
-      "expand": "展开",
-      "maximize": "最大化",
-      "restore": "还原"
-    },
-    "sidebar": {
-      "files": "文件",
-      "collapse": "收起侧边栏",
-      "expand": "展开侧边栏",
-      "noFiles": "暂无记忆文件"
-    },
-    "empty": {
-      "loading": "加载中...",
-      "noMemory": "该项目没有找到记忆文件",
-      "noContent": "该文件为空",
-      "selectFile": "选择文件以查看"
     }
   },
   "canvas": {
