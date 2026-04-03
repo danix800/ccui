@@ -21,12 +21,14 @@ interface NtfyEvents {
   permission_request?: boolean;
   session_completed?: boolean;
   session_error?: boolean;
+  system_info?: boolean;
 }
 
 interface DingTalkEvents {
   permission_request?: boolean;
   session_completed?: boolean;
   session_error?: boolean;
+  system_info?: boolean;
 }
 
 /**

@@ -5,7 +5,11 @@
 
 // ─── Types ───────────────────────────────────────────────────────
 
-type NotificationEventType = 'permission_request' | 'session_completed' | 'session_error';
+type NotificationEventType =
+  | 'permission_request'
+  | 'session_completed'
+  | 'session_error'
+  | 'system_info';
 
 interface NotificationEvent {
   type: NotificationEventType;
@@ -20,6 +24,10 @@ interface NotificationEvent {
   error?: string;
   costUsd?: number;
   durationMs?: number;
+  // system_info
+  ipAddress?: string;
+  oldIpAddress?: string;
+  port?: number;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────
@@ -113,6 +121,8 @@ function formatDingTalk(event: NotificationEvent): DingTalkFormatted {
       return formatDingTalkCompleted(event);
     case 'session_error':
       return formatDingTalkError(event);
+    case 'system_info':
+      return formatDingTalkSystemInfo(event);
   }
 }
 
@@ -180,6 +190,32 @@ function formatDingTalkError(event: NotificationEvent): DingTalkFormatted {
   };
 }
 
+function formatDingTalkSystemInfo(event: NotificationEvent): DingTalkFormatted {
+  if (event.oldIpAddress) {
+    const lines = [
+      '### 🔄 IP 地址变更',
+      `**原 IP**: ${event.oldIpAddress}`,
+      `**新 IP**: ${event.ipAddress}`,
+    ];
+    if (event.port != null) {
+      lines.push(`**端口**: ${event.port}`);
+    }
+    return {
+      title: 'IP 地址变更',
+      text: lines.join('\n\n'),
+    };
+  }
+
+  const lines = ['### 🖥 服务已启动', `**IP**: ${event.ipAddress}`];
+  if (event.port != null) {
+    lines.push(`**端口**: ${event.port}`);
+  }
+  return {
+    title: '服务已启动',
+    text: lines.join('\n\n'),
+  };
+}
+
 // ─── ntfy plain text (English) ───────────────────────────────────
 
 interface NtfyFormatted {
@@ -197,6 +233,8 @@ function formatNtfy(event: NotificationEvent): NtfyFormatted {
       return formatNtfyCompleted(event);
     case 'session_error':
       return formatNtfyError(event);
+    case 'system_info':
+      return formatNtfySystemInfo(event);
   }
 }
 
@@ -252,6 +290,32 @@ function formatNtfyError(event: NotificationEvent): NtfyFormatted {
     message: parts.join(' · '),
     priority: 4,
     tags: ['x'],
+  };
+}
+
+function formatNtfySystemInfo(event: NotificationEvent): NtfyFormatted {
+  if (event.oldIpAddress) {
+    let message = `${event.oldIpAddress} → ${event.ipAddress}`;
+    if (event.port != null) {
+      message += ` (port ${event.port})`;
+    }
+    return {
+      title: 'IP Changed',
+      message,
+      priority: 3,
+      tags: ['arrows_counterclockwise'],
+    };
+  }
+
+  let message = `IP: ${event.ipAddress}`;
+  if (event.port != null) {
+    message += `, Port: ${event.port}`;
+  }
+  return {
+    title: 'Server Started',
+    message,
+    priority: 3,
+    tags: ['computer'],
   };
 }
 
