@@ -25,8 +25,8 @@ interface NotificationEvent {
   costUsd?: number;
   durationMs?: number;
   // system_info
-  ipAddress?: string;
-  oldIpAddress?: string;
+  ipAddresses?: string[];
+  oldIpAddresses?: string[];
   port?: number;
 }
 
@@ -190,26 +190,29 @@ function formatDingTalkError(event: NotificationEvent): DingTalkFormatted {
   };
 }
 
+function formatIpUrls(ips: string[], port?: number): string {
+  const p = port != null ? `:${port}` : '';
+  return ips.map((ip) => `- http://${ip}${p}`).join('\n\n');
+}
+
 function formatDingTalkSystemInfo(event: NotificationEvent): DingTalkFormatted {
-  if (event.oldIpAddress) {
+  const ips = event.ipAddresses || [];
+
+  if (event.oldIpAddresses && event.oldIpAddresses.length > 0) {
     const lines = [
       '### 🔄 IP 地址变更',
-      `**原 IP**: ${event.oldIpAddress}`,
-      `**新 IP**: ${event.ipAddress}`,
+      '**原地址**:',
+      formatIpUrls(event.oldIpAddresses, event.port),
+      '**新地址**:',
+      formatIpUrls(ips, event.port),
     ];
-    if (event.port != null) {
-      lines.push(`**端口**: ${event.port}`);
-    }
     return {
       title: 'IP 地址变更',
       text: lines.join('\n\n'),
     };
   }
 
-  const lines = ['### 🖥 服务已启动', `**IP**: ${event.ipAddress}`];
-  if (event.port != null) {
-    lines.push(`**端口**: ${event.port}`);
-  }
+  const lines = ['### 🖥 服务已启动', formatIpUrls(ips, event.port)];
   return {
     title: '服务已启动',
     text: lines.join('\n\n'),
@@ -294,8 +297,11 @@ function formatNtfyError(event: NotificationEvent): NtfyFormatted {
 }
 
 function formatNtfySystemInfo(event: NotificationEvent): NtfyFormatted {
-  if (event.oldIpAddress) {
-    let message = `${event.oldIpAddress} → ${event.ipAddress}`;
+  const ipList = (event.ipAddresses || []).join(', ') || 'unknown';
+
+  if (event.oldIpAddresses && event.oldIpAddresses.length > 0) {
+    const oldIpList = event.oldIpAddresses.join(', ');
+    let message = `${oldIpList} → ${ipList}`;
     if (event.port != null) {
       message += ` (port ${event.port})`;
     }
@@ -307,7 +313,7 @@ function formatNtfySystemInfo(event: NotificationEvent): NtfyFormatted {
     };
   }
 
-  let message = `IP: ${event.ipAddress}`;
+  let message = `IP: ${ipList}`;
   if (event.port != null) {
     message += `, Port: ${event.port}`;
   }

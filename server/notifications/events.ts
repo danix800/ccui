@@ -328,14 +328,18 @@ async function sendTestDingTalkNotification(config: DingTalkConfig): Promise<Din
   );
 }
 
-function notifySystemInfo(opts: { ipAddress: string; oldIpAddress?: string; port?: number }): void {
+function notifySystemInfo(opts: {
+  ipAddresses: string[];
+  oldIpAddresses?: string[];
+  port?: number;
+}): void {
   const event: NotificationEvent = {
     type: 'system_info',
     sessionTitle: '',
     projectName: '',
     timestamp: new Date(),
-    ipAddress: opts.ipAddress,
-    oldIpAddress: opts.oldIpAddress,
+    ipAddresses: opts.ipAddresses,
+    oldIpAddresses: opts.oldIpAddresses,
     port: opts.port,
   };
   trySendSystemEvent(event);

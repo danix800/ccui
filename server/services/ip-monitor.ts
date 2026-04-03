@@ -1,50 +1,92 @@
+import fs from 'fs';
 import os from 'os';
+import path from 'path';
 
 import { notifySystemInfo } from '@server/notifications';
 
-const CHECK_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+const CHECK_INTERVAL_MS = 60 * 1000; // 1 minute
+const DEBOUNCE_MS = 5_000; // wait 5s after detecting change before notifying
 
 let monitorTimer: ReturnType<typeof setInterval> | null = null;
-let lastKnownIp: string | null = null;
+let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+let lastKnownIps: string[] = [];
 let serverPort: number | undefined;
 
-function getLocalIpAddress(): string | null {
+function getLocalIpAddresses(): string[] {
+  const result: string[] = [];
   const interfaces = os.networkInterfaces();
   for (const name of Object.keys(interfaces)) {
     const addrs = interfaces[name];
     if (!addrs) continue;
     for (const addr of addrs) {
       if (addr.family === 'IPv4' && !addr.internal) {
-        return addr.address;
+        result.push(addr.address);
       }
     }
   }
-  return null;
+  return result.sort();
+}
+
+function sendChangeNotification(): void {
+  const currentIps = getLocalIpAddresses();
+  if (currentIps.length === 0) return;
+
+  const currentKey = currentIps.join(',');
+  const lastKey = lastKnownIps.join(',');
+
+  // Still different after debounce — send notification
+  if (currentKey !== lastKey) {
+    console.log(`[IP Monitor] IP changed: ${lastKey} → ${currentKey}`);
+    notifySystemInfo({
+      ipAddresses: currentIps,
+      oldIpAddresses: lastKnownIps,
+      port: serverPort,
+    });
+    lastKnownIps = currentIps;
+  }
 }
 
 function checkIpChange(): void {
-  const currentIp = getLocalIpAddress();
-  if (!currentIp) return;
+  const currentIps = getLocalIpAddresses();
+  if (currentIps.length === 0) return;
 
-  if (lastKnownIp && currentIp !== lastKnownIp) {
-    console.log(`[IP Monitor] IP changed: ${lastKnownIp} → ${currentIp}`);
-    notifySystemInfo({
-      ipAddress: currentIp,
-      oldIpAddress: lastKnownIp,
-      port: serverPort,
-    });
-    lastKnownIp = currentIp;
+  const currentKey = currentIps.join(',');
+  const lastKey = lastKnownIps.join(',');
+
+  if (lastKey && currentKey !== lastKey) {
+    // Reset debounce timer on each change detected
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(sendChangeNotification, DEBOUNCE_MS);
+    debounceTimer.unref();
+  }
+}
+
+/**
+ * Check if the current working directory is the main git worktree.
+ * Main worktree has .git as a directory; linked worktrees have .git as a file.
+ */
+function isMainWorktree(): boolean {
+  try {
+    const stat = fs.lstatSync(path.join(process.cwd(), '.git'));
+    return stat.isDirectory();
+  } catch {
+    return false;
   }
 }
 
 export function startIpMonitor(port?: number): void {
-  serverPort = port;
-  const ip = getLocalIpAddress();
+  if (!isMainWorktree()) {
+    console.log('[IP Monitor] Skipped — not the main worktree');
+    return;
+  }
 
-  if (ip) {
-    lastKnownIp = ip;
-    console.log(`[IP Monitor] Local IP: ${ip}`);
-    notifySystemInfo({ ipAddress: ip, port: serverPort });
+  serverPort = port;
+  const ips = getLocalIpAddresses();
+
+  if (ips.length > 0) {
+    lastKnownIps = ips;
+    console.log(`[IP Monitor] Local IPs: ${ips.join(', ')}`);
+    notifySystemInfo({ ipAddresses: ips, port: serverPort });
   } else {
     console.log('[IP Monitor] No local IPv4 address found');
   }
@@ -57,5 +99,9 @@ export function stopIpMonitor(): void {
   if (monitorTimer) {
     clearInterval(monitorTimer);
     monitorTimer = null;
+  }
+  if (debounceTimer) {
+    clearTimeout(debounceTimer);
+    debounceTimer = null;
   }
 }
