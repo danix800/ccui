@@ -1377,8 +1377,10 @@ async function getSessionRawEntries(
     }
   }
 
-  // For "main", join all contributing file paths (usually just one)
-  const mainPath = mainFilePaths.join('\n');
+  // For "main", use the session's own JSONL file path (avoid duplicating when
+  // multiple main files contribute entries for the same session).
+  const mainPath =
+    mainFilePaths.find((p) => p.endsWith(`${sessionId}.jsonl`)) || mainFilePaths[0] || '';
   const filesResponse = [
     { id: 'main', label: 'Main', entryCount: mainEntryCount, path: mainPath },
     ...agentFiles,
