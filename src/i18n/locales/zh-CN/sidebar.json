@@ -117,7 +117,9 @@
     "copyRawId": "复制会话 Raw ID",
     "copied": "已复制！",
     "sessionPin": "置顶会话",
-    "sessionUnpin": "取消置顶"
+    "sessionUnpin": "取消置顶",
+    "copyJsonlProjectPath": "复制 JSONL 项目路径",
+    "copyJsonlFilePath": "复制 JSONL 文件路径"
   },
   "deleteConfirmation": {
     "deleteProject": "删除项目",

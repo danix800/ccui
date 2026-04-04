@@ -117,7 +117,9 @@
     "copyRawId": "Copy Raw ID",
     "copied": "Copied!",
     "sessionPin": "Pin Session",
-    "sessionUnpin": "Unpin Session"
+    "sessionUnpin": "Unpin Session",
+    "copyJsonlProjectPath": "Copy JSONL Project Path",
+    "copyJsonlFilePath": "Copy JSONL File Path"
   },
   "deleteConfirmation": {
     "deleteProject": "Delete Project",

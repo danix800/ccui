@@ -33,6 +33,7 @@ interface SidebarModalsProps {
   onConfirmDeleteSession?: () => void;
   onContextMenuCopyName?: (project: ProjectViewModel) => void;
   onContextMenuCopyPath?: (project: ProjectViewModel) => void;
+  onContextMenuCopyJsonlProjectPath?: (project: ProjectViewModel) => void;
   onContextMenuDelete?: (project: ProjectViewModel) => void;
   onContextMenuDeleteAllSessions?: (project: ProjectViewModel) => void;
   onContextMenuRename?: (
@@ -61,6 +62,7 @@ const SidebarModals: React.FC<SidebarModalsProps> = ({
   onContextMenuRename,
   onContextMenuCopyName,
   onContextMenuCopyPath,
+  onContextMenuCopyJsonlProjectPath,
   onContextMenuDeleteAllSessions,
   onContextMenuDelete,
   getAllSessions,
@@ -100,6 +102,7 @@ const SidebarModals: React.FC<SidebarModalsProps> = ({
         onRename={onContextMenuRename}
         onCopyName={onContextMenuCopyName}
         onCopyPath={onContextMenuCopyPath}
+        onCopyJsonlProjectPath={onContextMenuCopyJsonlProjectPath}
         onDeleteAllSessions={onContextMenuDeleteAllSessions}
         onDelete={onContextMenuDelete}
         getAllSessions={getAllSessions}

@@ -128,6 +128,12 @@ export const useContextMenu = (
     copyToClipboard(project.path || '', t('messages.copiedPath'));
   };
 
+  const handleContextMenuCopyJsonlProjectPath = (project: ProjectViewModel) => {
+    closeContextMenu();
+    const encoded = (project.path || '').replace(/[/.]/g, '-');
+    copyToClipboard(`~/.claude/projects/${encoded}`, t('messages.copiedPath'));
+  };
+
   const handleContextMenuDelete = (
     project: ProjectViewModel,
     deleteProject: (
@@ -159,6 +165,7 @@ export const useContextMenu = (
     handleContextMenuRename,
     handleContextMenuCopyName,
     handleContextMenuCopyPath,
+    handleContextMenuCopyJsonlProjectPath,
     handleContextMenuDelete,
     handleContextMenuDeleteAllSessions,
   };

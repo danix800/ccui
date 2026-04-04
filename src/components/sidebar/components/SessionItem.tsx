@@ -1,4 +1,4 @@
-import { Clock, Trash2, Edit2, Check, X, Copy, Pin } from 'lucide-react';
+import { Clock, Trash2, Edit2, Check, X, Copy, Pin, FileText } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -158,11 +158,28 @@ const SessionItem: React.FC<SessionItemProps> = ({
     onTogglePin(sessionId);
   }, [closeContextMenu, onTogglePin, sessionId]);
 
+  const isClaudeSession = session.provider === 'claude';
+
+  const handleCopyJsonlFilePath = useCallback(async () => {
+    if (!session.provider_session_id) return;
+    try {
+      const encoded = session.projectPath.replace(/[/.]/g, '-');
+      const filePath = `~/.claude/projects/${encoded}/${session.provider_session_id}.jsonl`;
+      await navigator.clipboard.writeText(filePath);
+      closeContextMenu();
+      setCopyToast(tSidebar('contextMenu.copied'));
+      setTimeout(() => setCopyToast(null), 2000);
+    } catch (_error) {
+      console.error('Failed to copy:', _error);
+    }
+  }, [session.provider_session_id, session.projectPath, closeContextMenu, tSidebar]);
+
   const renderContextMenu = () => {
     if (!contextMenu) return null;
 
     const menuX = Math.min(contextMenu.x, window.innerWidth - 200);
-    const menuY = Math.min(contextMenu.y, window.innerHeight - 220);
+    const menuHeight = isClaudeSession ? 310 : 220;
+    const menuY = Math.min(contextMenu.y, window.innerHeight - menuHeight);
 
     return ReactDOM.createPortal(
       <div
@@ -226,6 +243,26 @@ const SessionItem: React.FC<SessionItemProps> = ({
           <Copy className="w-4 h-4" />
           {tSidebar('contextMenu.copyRawId')}
         </button>
+
+        {/* JSONL file path — only for Claude Code sessions */}
+        {isClaudeSession && (
+          <>
+            <div className="border-t border-border my-1" />
+            <button
+              className={cn(
+                'w-full px-3 py-2 text-sm text-left flex items-center gap-2',
+                session.provider_session_id
+                  ? 'hover:bg-accent'
+                  : 'text-muted-foreground/50 cursor-not-allowed'
+              )}
+              onClick={handleCopyJsonlFilePath}
+              disabled={!session.provider_session_id}
+            >
+              <FileText className="w-4 h-4" />
+              {tSidebar('contextMenu.copyJsonlFilePath')}
+            </button>
+          </>
+        )}
       </div>,
       document.body
     );

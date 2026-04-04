@@ -1,4 +1,4 @@
-import { Edit3, MessageSquare, Folder, Trash2 } from 'lucide-react';
+import { Edit3, MessageSquare, Folder, FolderOpen, Trash2 } from 'lucide-react';
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +13,7 @@ interface ProjectContextMenuProps {
   getAllSessions?: (project: ProjectViewModel) => SessionListItem[];
   onCopyName?: (project: ProjectViewModel) => void;
   onCopyPath?: (project: ProjectViewModel) => void;
+  onCopyJsonlProjectPath?: (project: ProjectViewModel) => void;
   onDelete?: (project: ProjectViewModel) => void;
   onDeleteAllSessions?: (project: ProjectViewModel) => void;
   onRename?: (project: ProjectViewModel, startEditing: (p: ProjectViewModel) => void) => void;
@@ -23,6 +24,7 @@ const ProjectContextMenu: React.FC<ProjectContextMenuProps> = ({
   onRename,
   onCopyName,
   onCopyPath,
+  onCopyJsonlProjectPath,
   onDeleteAllSessions,
   onDelete,
   getAllSessions,
@@ -62,6 +64,13 @@ const ProjectContextMenu: React.FC<ProjectContextMenuProps> = ({
       >
         <Folder className="w-4 h-4" />
         {t('contextMenu.copyPath')}
+      </button>
+      <button
+        className="w-full px-3 py-2 text-sm text-left hover:bg-accent flex items-center gap-2"
+        onClick={() => onCopyJsonlProjectPath?.(contextMenu.project)}
+      >
+        <FolderOpen className="w-4 h-4" />
+        {t('contextMenu.copyJsonlProjectPath')}
       </button>
       <div className="border-t border-border my-1" />
       <button

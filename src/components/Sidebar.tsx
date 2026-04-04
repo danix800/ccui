@@ -246,6 +246,9 @@ const Sidebar: React.FC<SidebarProps> = ({
         onContextMenuRename={handleContextMenuRename}
         onContextMenuCopyName={contextMenuHandlers.handleContextMenuCopyName}
         onContextMenuCopyPath={contextMenuHandlers.handleContextMenuCopyPath}
+        onContextMenuCopyJsonlProjectPath={
+          contextMenuHandlers.handleContextMenuCopyJsonlProjectPath
+        }
         onContextMenuDeleteAllSessions={handleContextMenuDeleteAllSessions}
         onContextMenuDelete={handleContextMenuDelete}
         getAllSessions={getAllSessionsForProject}
