@@ -1243,7 +1243,9 @@ async function getSessionRawEntries(
       `types=${types?.join(',') ?? 'none'} offset=${offset} limit=${limit}`
   );
 
-  // Discover all JSONL files
+  // Discover JSONL files relevant to this session
+  // Main: only {sessionId}.jsonl (one session = one file, 1:1 mapping)
+  // Agent: {sessionId}/subagents/agent-*.jsonl
   interface FileInfo {
     id: string;
     label: string;
@@ -1254,17 +1256,18 @@ async function getSessionRawEntries(
   const fileInfos: FileInfo[] = [];
 
   try {
-    const dirFiles = await fs.readdir(projectDir);
-
-    // Main JSONL files (not agent-*)
-    const mainFiles = dirFiles.filter((f) => f.endsWith('.jsonl') && !f.startsWith('agent-'));
-    for (const f of mainFiles) {
+    // Main JSONL: exactly one file per session
+    const mainFilePath = path.join(projectDir, `${sessionId}.jsonl`);
+    try {
+      await fs.stat(mainFilePath);
       fileInfos.push({
-        id: `main:${f}`,
-        label: f.replace('.jsonl', ''),
-        filePath: path.join(projectDir, f),
+        id: `main:${sessionId}.jsonl`,
+        label: sessionId,
+        filePath: mainFilePath,
         isAgent: false,
       });
+    } catch {
+      // Session file doesn't exist
     }
 
     // Agent files scoped to this session: {sessionId}/subagents/agent-*.jsonl
@@ -1308,41 +1311,38 @@ async function getSessionRawEntries(
   let allEntries: RawEntryInternal[] = [];
 
   if (file === 'main') {
-    // Read all main files and re-assign globalIndex to avoid duplicates
-    console.log(
-      `[DEBUG][getSessionRawEntries] file=main → reading ALL ${mainFileCount} main files with sessionId filter`
-    );
-    for (const fi of fileInfos) {
-      if (!fi.isAgent) {
-        const entries = await readJsonlFileRaw(fi.filePath, fi.id, sessionId);
-        allEntries.push(...entries);
-      }
-    }
-    // Re-index after merging multiple files
-    for (let i = 0; i < allEntries.length; i++) {
-      allEntries[i].globalIndex = i;
+    // Read the session's own JSONL file (no sessionId filter needed — the file
+    // is already scoped to this session)
+    const mainFile = fileInfos.find((fi) => !fi.isAgent);
+    if (mainFile) {
+      console.log(
+        `[DEBUG][getSessionRawEntries] file=main → reading ${path.basename(mainFile.filePath)}`
+      );
+      allEntries = await readJsonlFileRaw(mainFile.filePath, mainFile.id, null);
     }
   } else {
-    // Read specific file
+    // Read specific file (agent file)
     const targetFile = fileInfos.find((fi) => fi.id === file);
     if (targetFile) {
-      // Agent files don't need sessionId filtering (they belong to this session)
-      allEntries = await readJsonlFileRaw(
-        targetFile.filePath,
-        targetFile.id,
-        targetFile.isAgent ? null : sessionId
-      );
+      allEntries = await readJsonlFileRaw(targetFile.filePath, targetFile.id, null);
     }
   }
 
-  // Build file list: one "main" entry + agent files with entries
-  const agentFiles: Array<{ id: string; label: string; entryCount: number; path?: string }> = [];
-  let mainEntryCount = 0;
-  const mainFilePaths: string[] = [];
+  // Build file list with entry counts
+  const mainFile = fileInfos.find((fi) => !fi.isAgent);
+  const mainEntryCount =
+    file === 'main' && mainFile
+      ? allEntries.length
+      : mainFile
+        ? (await readJsonlFileRaw(mainFile.filePath, mainFile.id, null)).length
+        : 0;
+  const mainPath = mainFile?.filePath || '';
 
+  const agentFiles: Array<{ id: string; label: string; entryCount: number; path?: string }> = [];
   for (const fi of fileInfos) {
     if (fi.isAgent) {
-      const entries = await readJsonlFileRaw(fi.filePath, fi.id, null);
+      const entries =
+        file === fi.id ? allEntries : await readJsonlFileRaw(fi.filePath, fi.id, null);
       if (entries.length > 0) {
         agentFiles.push({
           id: fi.id,
@@ -1351,19 +1351,9 @@ async function getSessionRawEntries(
           path: fi.filePath,
         });
       }
-    } else {
-      const entries = await readJsonlFileRaw(fi.filePath, fi.id, sessionId);
-      mainEntryCount += entries.length;
-      if (entries.length > 0) {
-        mainFilePaths.push(fi.filePath);
-      }
     }
   }
 
-  // For "main", use the session's own JSONL file path (avoid duplicating when
-  // multiple main files contribute entries for the same session).
-  const mainPath =
-    mainFilePaths.find((p) => p.endsWith(`${sessionId}.jsonl`)) || mainFilePaths[0] || '';
   const filesResponse = [
     { id: 'main', label: 'Main', entryCount: mainEntryCount, path: mainPath },
     ...agentFiles,
