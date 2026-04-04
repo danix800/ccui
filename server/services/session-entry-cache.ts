@@ -100,6 +100,7 @@ export class SessionEntryCache {
     let cached = this.sessions.get(key);
 
     if (!cached) {
+      console.log(`[DEBUG][SessionEntryCache] MISS key=${key} → lazy-loading from disk`);
       cached = {
         entries: [],
         mainFileOffsets: new Map(),
@@ -107,6 +108,11 @@ export class SessionEntryCache {
         refreshPromise: null,
       };
       this.sessions.set(key, cached);
+    } else {
+      console.log(
+        `[DEBUG][SessionEntryCache] HIT key=${key} entries=${cached.entries.length} ` +
+          `age=${Math.round((Date.now() - cached.lastAccess) / 1000)}s → incremental refresh`
+      );
     }
 
     cached.lastAccess = Date.now();
@@ -117,7 +123,7 @@ export class SessionEntryCache {
       return cached.entries;
     }
 
-    const promise = this.refreshFromDisk(cached, projectDir);
+    const promise = this.refreshFromDisk(cached, projectDir, sessionId);
     cached.refreshPromise = promise;
     try {
       await promise;
@@ -184,10 +190,14 @@ export class SessionEntryCache {
         refreshPromise: null,
       };
       this.sessions.set(key, cached);
+      console.log(`[DEBUG][SessionEntryCache] appendFromStream: created new cache for key=${key}`);
     }
 
     cached.lastAccess = Date.now();
     cached.entries.push(entry);
+    console.log(
+      `[DEBUG][SessionEntryCache] appendFromStream: key=${key} totalEntries=${cached.entries.length}`
+    );
   }
 
   /**
@@ -221,17 +231,28 @@ export class SessionEntryCache {
    */
   evictStale(): void {
     const now = Date.now();
+    const evictedSessions: string[] = [];
+    const evictedAgents: string[] = [];
 
     for (const [key, cached] of this.sessions) {
       if (now - cached.lastAccess > TTL_MS) {
+        evictedSessions.push(key);
         this.sessions.delete(key);
       }
     }
 
     for (const [key, cached] of this.agents) {
       if (now - cached.lastAccess > TTL_MS) {
+        evictedAgents.push(key);
         this.agents.delete(key);
       }
+    }
+
+    if (evictedSessions.length > 0 || evictedAgents.length > 0) {
+      console.log(
+        `[DEBUG][SessionEntryCache] evictStale: evicted ${evictedSessions.length} sessions, ` +
+          `${evictedAgents.length} agents. Remaining: ${this.sessions.size} sessions, ${this.agents.size} agents`
+      );
     }
   }
 
@@ -283,44 +304,47 @@ export class SessionEntryCache {
   }
 
   /**
-   * Incrementally read main JSONL files from disk.
-   * Only reads bytes that haven't been read before.
+   * Incrementally read the session's JSONL file from disk.
+   * One session = one file ({sessionId}.jsonl). Only reads new bytes.
    */
-  private async refreshFromDisk(cached: CachedSession, projectDir: string): Promise<void> {
-    let files: string[];
+  private async refreshFromDisk(
+    cached: CachedSession,
+    projectDir: string,
+    sessionId: string
+  ): Promise<void> {
+    const filePath = path.join(projectDir, `${sessionId}.jsonl`);
+    const currentOffset = cached.mainFileOffsets.get(filePath) || 0;
+
+    let stat: fsSync.Stats;
     try {
-      files = await fs.readdir(projectDir);
+      stat = await fs.stat(filePath);
     } catch {
-      // Directory doesn't exist yet
+      // File doesn't exist yet
       return;
     }
 
-    const mainJsonlFiles = files.filter(
-      (file) => file.endsWith('.jsonl') && !file.startsWith('agent-')
-    );
-
-    for (const file of mainJsonlFiles) {
-      const filePath = path.join(projectDir, file);
-      const currentOffset = cached.mainFileOffsets.get(filePath) || 0;
-
-      let stat: fsSync.Stats;
-      try {
-        stat = await fs.stat(filePath);
-      } catch {
-        continue; // file gone
-      }
-
-      // No new data since last read
-      if (stat.size <= currentOffset) continue;
-
-      // Read only the new bytes
-      const newEntries = await this.readEntriesFromOffset(filePath, currentOffset);
-      for (const entry of newEntries) {
-        cached.entries.push(entry);
-      }
-
-      cached.mainFileOffsets.set(filePath, stat.size);
+    // No new data since last read
+    if (stat.size <= currentOffset) {
+      console.log(
+        `[DEBUG][SessionEntryCache] refreshFromDisk: ${sessionId}.jsonl unchanged ` +
+          `(offset=${currentOffset}) totalCached=${cached.entries.length}`
+      );
+      return;
     }
+
+    // Read only the new bytes
+    const newEntries = await this.readEntriesFromOffset(filePath, currentOffset);
+    for (const entry of newEntries) {
+      cached.entries.push(entry);
+    }
+
+    cached.mainFileOffsets.set(filePath, stat.size);
+
+    console.log(
+      `[DEBUG][SessionEntryCache] refreshFromDisk: ${sessionId}.jsonl ` +
+        `read=${newEntries.length} newEntries (offset ${currentOffset}→${stat.size}) ` +
+        `totalCached=${cached.entries.length}`
+    );
   }
 
   /**
