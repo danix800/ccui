@@ -150,11 +150,11 @@ export const RawEntryCard = React.memo(function RawEntryCard({
           </span>
         )}
 
-        {/* Fork badge — shown when this entry has multiple children */}
-        {(entry.childCount ?? 0) > 1 && (
+        {/* Fork badge — only shown for rewind forks (true conversation branches) */}
+        {entry.forkType === 'rewind' && (
           <span
             className="text-orange-700 dark:text-orange-300 bg-orange-100 dark:bg-orange-900/30 px-1 rounded text-[9px] shrink-0"
-            title={`${entry.childCount} children — fork point`}
+            title={`${entry.childCount} branches — rewind fork`}
           >
             fork
           </span>

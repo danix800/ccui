@@ -284,6 +284,7 @@ export const RawOutlineEntrySchema = z.object({
   parentIndex: z.number().optional(),
   logicalParentIndex: z.number().optional(),
   childCount: z.number().optional(),
+  forkType: ForkTypeSchema.optional(),
 });
 export type RawOutlineEntry = z.infer<typeof RawOutlineEntrySchema>;
 

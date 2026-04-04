@@ -13,6 +13,7 @@ import readline from 'readline';
 import { sessionEntryCache } from '@server/services/session-entry-cache';
 
 import type {
+  ForkType,
   OutlineDetail,
   OutlineEntryDto,
   OutlineForestResponse,
@@ -1289,12 +1290,39 @@ async function getSessionRawEntries(
     }
   }
 
-  // Count children per uuid (how many entries reference each uuid as parentUuid)
-  const uuidChildCount = new Map<string, number>();
+  // Build deduped children per parent uuid and classify fork type.
+  // JSONL contains duplicate entries (streaming start + final write) for the same uuid,
+  // so we deduplicate by child uuid first, then classify the fork.
+  const uuidChildUuids = new Map<string, Set<string>>();
+  const uuidToEntry = new Map<string, RawEntryInternal>();
   for (const e of allEntries) {
-    if (e.parentUuid) {
-      uuidChildCount.set(e.parentUuid, (uuidChildCount.get(e.parentUuid) ?? 0) + 1);
+    if (e.uuid && !uuidToEntry.has(e.uuid)) {
+      uuidToEntry.set(e.uuid, e);
     }
+    if (e.parentUuid && e.uuid) {
+      let s = uuidChildUuids.get(e.parentUuid);
+      if (!s) {
+        s = new Set();
+        uuidChildUuids.set(e.parentUuid, s);
+      }
+      s.add(e.uuid);
+    }
+  }
+
+  // Classify fork type for entries with >1 distinct children
+  const uuidForkInfo = new Map<string, { childCount: number; forkType?: ForkType }>();
+  for (const [parentUuid, childUuids] of uuidChildUuids) {
+    const childCount = childUuids.size;
+    if (childCount <= 1) {
+      uuidForkInfo.set(parentUuid, { childCount });
+      continue;
+    }
+    // Classify: rewind vs structural fork
+    const children = [...childUuids]
+      .map((u) => uuidToEntry.get(u))
+      .filter(Boolean) as RawEntryInternal[];
+    const forkType = classifyRawFork(children);
+    uuidForkInfo.set(parentUuid, { childCount, forkType });
   }
 
   // Apply type filter
@@ -1309,21 +1337,25 @@ async function getSessionRawEntries(
   const paginatedEntries = allEntries.slice(offset, offset + limit);
 
   // Build response entries with parentIndex/logicalParentIndex
-  const responseEntries = paginatedEntries.map((e) => ({
-    globalIndex: e.globalIndex,
-    type: e.type,
-    subtype: e.subtype,
-    role: e.role,
-    uuid: e.uuid,
-    parentUuid: e.parentUuid,
-    logicalParentUuid: e.logicalParentUuid,
-    timestamp: e.timestamp,
-    summary: e.summary,
-    raw: e.raw,
-    parentIndex: e.parentUuid ? uuidToIndex.get(e.parentUuid) : undefined,
-    logicalParentIndex: e.logicalParentUuid ? uuidToIndex.get(e.logicalParentUuid) : undefined,
-    childCount: e.uuid ? uuidChildCount.get(e.uuid) : undefined,
-  }));
+  const responseEntries = paginatedEntries.map((e) => {
+    const forkInfo = e.uuid ? uuidForkInfo.get(e.uuid) : undefined;
+    return {
+      globalIndex: e.globalIndex,
+      type: e.type,
+      subtype: e.subtype,
+      role: e.role,
+      uuid: e.uuid,
+      parentUuid: e.parentUuid,
+      logicalParentUuid: e.logicalParentUuid,
+      timestamp: e.timestamp,
+      summary: e.summary,
+      raw: e.raw,
+      parentIndex: e.parentUuid ? uuidToIndex.get(e.parentUuid) : undefined,
+      logicalParentIndex: e.logicalParentUuid ? uuidToIndex.get(e.logicalParentUuid) : undefined,
+      childCount: forkInfo?.childCount,
+      forkType: forkInfo?.forkType,
+    };
+  });
 
   return {
     entries: responseEntries,
@@ -1334,6 +1366,43 @@ async function getSessionRawEntries(
     currentFile: file,
     availableTypes,
   };
+}
+
+/**
+ * Classify a fork point in the raw JSONL data.
+ *
+ * Only 3 scenarios produce in-file forks (multiple distinct-uuid children
+ * sharing the same parentUuid):
+ *   1. rewind — user did /rewind, Ctrl+Z, or edited a previous message
+ *   2. parallel_tools — assistant sent multiple tool_use blocks
+ *   3. multi_turn — token budget continuation (isMeta) or progress entries
+ *
+ * See: claude-code source sessionStorage.ts §insertMessageChain, REPL.tsx §rewindConversationTo
+ */
+function classifyRawFork(children: RawEntryInternal[]): ForkType {
+  // Check for progress-type children (system-inserted, not user action)
+  if (children.some((c) => c.type === 'progress')) {
+    return 'multi_turn';
+  }
+
+  // Check for parallel tool use: any child has tool_result content
+  for (const child of children) {
+    const raw = child.raw;
+    const msg = raw.message as { content?: unknown } | undefined;
+    if (!msg?.content || !Array.isArray(msg.content)) continue;
+    const hasToolResult = (msg.content as Array<{ type?: string }>).some(
+      (b) => b.type === 'tool_result'
+    );
+    if (hasToolResult) return 'parallel_tools';
+  }
+
+  // Check for token budget continuation (isMeta user messages)
+  if (children.some((c) => c.raw.isMeta === true)) {
+    return 'auto_continue';
+  }
+
+  // Default: user-initiated rewind — the only true conversation branch
+  return 'rewind';
 }
 
 export {
