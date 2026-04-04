@@ -127,6 +127,8 @@ export interface ConvertedMessage {
   compactPreTokens?: number;
   /** Compact summary — the AI-generated context summary after a compact */
   isCompactSummary?: boolean;
+  /** Working directory for tool invocations (e.g., Bash) */
+  cwd?: string;
 }
 
 export interface ExtractImageResult {
@@ -287,6 +289,7 @@ export function convertSessionMessages(rawMessages: RawMessage[]): ConvertedMess
         toolId: msg.toolCallId,
         parentToolUseId: msg.parentToolUseId,
         agentId: msg.agentId,
+        cwd: msg.cwd,
       });
     }
 
@@ -669,6 +672,7 @@ function processAssistantMessage(
           agentId,
           // Preserve toolUseResult so we can extract agentId for Task grouping
           toolUseResult: toolResult?.toolUseResult,
+          cwd: msg.cwd,
         });
       }
     }

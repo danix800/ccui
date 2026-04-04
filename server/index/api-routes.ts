@@ -321,6 +321,7 @@ function toSessionMessageDto(raw: unknown): {
   isCompactSummary?: boolean;
   compactTrigger?: string;
   compactPreTokens?: number;
+  cwd?: string;
 } {
   const obj: UnknownRecord = isRecord(raw) ? raw : {};
 
@@ -389,6 +390,7 @@ function toSessionMessageDto(raw: unknown): {
       isRecord(obj.compactMetadata) && typeof obj.compactMetadata.preTokens === 'number'
         ? obj.compactMetadata.preTokens
         : undefined,
+    cwd: typeof obj.cwd === 'string' ? obj.cwd : undefined,
   };
 }
 

@@ -85,6 +85,7 @@ export const SessionMessageDtoSchema = z
     /** Compact boundary metadata — trigger type and pre-compact token count */
     compactTrigger: z.string().optional(),
     compactPreTokens: z.number().optional(),
+    cwd: z.string().optional(),
   })
   .strict();
 

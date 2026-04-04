@@ -1,4 +1,5 @@
-import React, { memo } from 'react';
+import { Info } from 'lucide-react';
+import React, { memo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import ClaudeLogo from '@/components/ClaudeLogo';
@@ -52,6 +53,61 @@ function getBashToolInput(value: unknown): BashToolInput | null {
   };
 }
 
+function extractGitBranch(cwd: string): string | null {
+  const match = /\.worktrees\/([^/]+)/.exec(cwd);
+  if (match) return `feature/${match[1]}`;
+  return null;
+}
+
+function BashInfoPopover({ cwd }: { cwd: string }) {
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const gitBranch = extractGitBranch(cwd);
+
+  const show = () => {
+    if (btnRef.current) {
+      const rect = btnRef.current.getBoundingClientRect();
+      setPos({ top: rect.bottom + 4, left: rect.left });
+    }
+  };
+  const hide = () => setPos(null);
+
+  return (
+    <>
+      <button
+        ref={btnRef}
+        type="button"
+        onMouseEnter={show}
+        onMouseLeave={hide}
+        className="inline-flex items-center ml-2 text-gray-400 hover:text-blue-500 dark:text-gray-500 dark:hover:text-blue-400 transition-colors focus:outline-none"
+        tabIndex={-1}
+        aria-label="Bash tool info"
+      >
+        <Info className="w-3.5 h-3.5" />
+      </button>
+      {pos && (
+        <div
+          className="fixed z-[9999] w-max bg-gray-900 dark:bg-gray-800 text-gray-100 text-xs rounded-lg shadow-xl border border-gray-700 p-3 pointer-events-none"
+          style={{ top: pos.top, left: pos.left }}
+        >
+          <div className="flex flex-col gap-1.5">
+            <div className="flex gap-1.5">
+              <span className="text-gray-400 flex-shrink-0 w-12">Dir</span>
+              <span className="font-mono whitespace-nowrap text-green-300">{cwd}</span>
+            </div>
+            {gitBranch && (
+              <div className="flex gap-1.5">
+                <span className="text-gray-400 flex-shrink-0 w-12">Branch</span>
+                <span className="font-mono whitespace-nowrap text-blue-300">{gitBranch}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 /** Extended message type with UI-specific properties */
 interface MessageType {
   id?: string | number;
@@ -84,6 +140,8 @@ interface MessageType {
   compactPreTokens?: number;
   /** Compact summary — the AI-generated context summary after a compact */
   isCompactSummary?: boolean;
+  /** Working directory for tool invocations (e.g., Bash) */
+  cwd?: string;
 }
 
 interface MessageComponentProps {
@@ -936,8 +994,9 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                   <div className="absolute inset-0 rounded-lg bg-blue-500 dark:bg-blue-400 animate-pulse opacity-20"></div>
                 </div>
                 <div className="flex flex-col">
-                  <span className="font-semibold text-gray-900 dark:text-white text-sm">
+                  <span className="font-semibold text-gray-900 dark:text-white text-sm flex items-center">
                     {toolNameStr}
+                    {toolNameStr === 'Bash' && message.cwd && <BashInfoPopover cwd={message.cwd} />}
                   </span>
                 </div>
               </div>
