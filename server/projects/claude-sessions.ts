@@ -1167,11 +1167,8 @@ async function readJsonlFileRaw(
       try {
         const raw = JSON.parse(line) as Record<string, unknown>;
 
-        // For main files, filter by sessionId — exclude entries that belong to
-        // other sessions AND entries that have no sessionId at all (e.g.
-        // file-history-snapshot records), since those don't belong to the
-        // requested session either.
-        if (sessionId && raw.sessionId !== sessionId) {
+        // For main files, filter by sessionId
+        if (sessionId && raw.sessionId && raw.sessionId !== sessionId) {
           globalIndex++;
           continue;
         }
