@@ -94,12 +94,17 @@ export function buildTreeFromEntries(entries: RawJSONLEntry[]): OutlineTreeNode[
 
   if (chainEntries.length === 0) return [];
 
-  // Build maps
+  // Build maps — deduplicate by uuid first (last occurrence wins, matching entryMap semantics).
+  // Without dedup, duplicate uuids cause exponential tree expansion: each duplicate registers
+  // as a separate child, but buildNode looks up children by uuid, so the same subtree is
+  // recursively built once per duplicate, leading to 2^N node explosion and OOM.
   const entryMap = new Map<string, RawJSONLEntry>();
-  const childrenMap = new Map<string, RawJSONLEntry[]>();
-
   for (const entry of chainEntries) {
     entryMap.set(entry.uuid!, entry);
+  }
+
+  const childrenMap = new Map<string, RawJSONLEntry[]>();
+  for (const entry of entryMap.values()) {
     const parentId = entry.parentUuid || '';
     if (!childrenMap.has(parentId)) childrenMap.set(parentId, []);
     childrenMap.get(parentId)!.push(entry);
@@ -107,7 +112,8 @@ export function buildTreeFromEntries(entries: RawJSONLEntry[]): OutlineTreeNode[
 
   // Find roots: parentUuid is null/empty OR parent not in this segment
   // (e.g. parent was a compact_boundary consumed by segment splitting)
-  const roots = chainEntries.filter(
+  const dedupedEntries = [...entryMap.values()];
+  const roots = dedupedEntries.filter(
     (e) => !e.parentUuid || e.parentUuid === '' || !entryMap.has(e.parentUuid)
   );
 
