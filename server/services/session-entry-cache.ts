@@ -51,6 +51,8 @@ interface CachedSession {
   lastAccess: number;
   /** De-duplicate concurrent refreshFromDisk calls */
   refreshPromise: Promise<void> | null;
+  /** True when entries were added via appendFromStream but offset not yet synced */
+  hasPendingStreamData: boolean;
 }
 
 interface CachedAgent {
@@ -105,6 +107,7 @@ export class SessionEntryCache {
         mainFileOffsets: new Map(),
         lastAccess: Date.now(),
         refreshPromise: null,
+        hasPendingStreamData: false,
       };
       this.sessions.set(key, cached);
     }
@@ -182,12 +185,14 @@ export class SessionEntryCache {
         mainFileOffsets: new Map(),
         lastAccess: Date.now(),
         refreshPromise: null,
+        hasPendingStreamData: false,
       };
       this.sessions.set(key, cached);
     }
 
     cached.lastAccess = Date.now();
     cached.entries.push(entry);
+    cached.hasPendingStreamData = true;
   }
 
   /**
@@ -292,7 +297,6 @@ export class SessionEntryCache {
     sessionId: string
   ): Promise<void> {
     const filePath = path.join(projectDir, `${sessionId}.jsonl`);
-    const currentOffset = cached.mainFileOffsets.get(filePath) || 0;
 
     let stat: fsSync.Stats;
     try {
@@ -301,6 +305,17 @@ export class SessionEntryCache {
       // File doesn't exist yet
       return;
     }
+
+    // When stream data was appended without updating the offset, the offset is
+    // stale and an incremental read would produce duplicates.  Reset and do a
+    // full reload from disk (disk is the source of truth).
+    if (cached.hasPendingStreamData) {
+      cached.entries.length = 0;
+      cached.mainFileOffsets.clear();
+      cached.hasPendingStreamData = false;
+    }
+
+    const currentOffset = cached.mainFileOffsets.get(filePath) || 0;
 
     // No new data since last read
     if (stat.size <= currentOffset) {
