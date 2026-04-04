@@ -202,19 +202,12 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
         const types = req.query.types ? (req.query.types as string).split(',') : undefined;
         const offset = parseInt(req.query.offset as string) || 0;
         const limit = parseInt(req.query.limit as string) || 200;
-        console.log(
-          `[DEBUG][route:outline/raw] rawSessionId=${rawSessionId} resolvedSessionId=${sessionId} ` +
-            `projectName=${projectName} file=${file} offset=${offset} limit=${limit}`
-        );
         const result = await getSessionRawEntries(projectName, sessionId, {
           file,
           types,
           offset,
           limit,
         });
-        console.log(
-          `[DEBUG][route:outline/raw] response: entries=${result.entries.length} total=${result.total} totalUnfiltered=${result.totalUnfiltered}`
-        );
         res.json(result);
       } catch (error) {
         console.error('Error fetching raw JSONL entries:', error);

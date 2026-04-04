@@ -100,7 +100,6 @@ export class SessionEntryCache {
     let cached = this.sessions.get(key);
 
     if (!cached) {
-      console.log(`[DEBUG][SessionEntryCache] MISS key=${key} → lazy-loading from disk`);
       cached = {
         entries: [],
         mainFileOffsets: new Map(),
@@ -108,11 +107,6 @@ export class SessionEntryCache {
         refreshPromise: null,
       };
       this.sessions.set(key, cached);
-    } else {
-      console.log(
-        `[DEBUG][SessionEntryCache] HIT key=${key} entries=${cached.entries.length} ` +
-          `age=${Math.round((Date.now() - cached.lastAccess) / 1000)}s → incremental refresh`
-      );
     }
 
     cached.lastAccess = Date.now();
@@ -190,14 +184,10 @@ export class SessionEntryCache {
         refreshPromise: null,
       };
       this.sessions.set(key, cached);
-      console.log(`[DEBUG][SessionEntryCache] appendFromStream: created new cache for key=${key}`);
     }
 
     cached.lastAccess = Date.now();
     cached.entries.push(entry);
-    console.log(
-      `[DEBUG][SessionEntryCache] appendFromStream: key=${key} totalEntries=${cached.entries.length}`
-    );
   }
 
   /**
@@ -231,28 +221,17 @@ export class SessionEntryCache {
    */
   evictStale(): void {
     const now = Date.now();
-    const evictedSessions: string[] = [];
-    const evictedAgents: string[] = [];
 
     for (const [key, cached] of this.sessions) {
       if (now - cached.lastAccess > TTL_MS) {
-        evictedSessions.push(key);
         this.sessions.delete(key);
       }
     }
 
     for (const [key, cached] of this.agents) {
       if (now - cached.lastAccess > TTL_MS) {
-        evictedAgents.push(key);
         this.agents.delete(key);
       }
-    }
-
-    if (evictedSessions.length > 0 || evictedAgents.length > 0) {
-      console.log(
-        `[DEBUG][SessionEntryCache] evictStale: evicted ${evictedSessions.length} sessions, ` +
-          `${evictedAgents.length} agents. Remaining: ${this.sessions.size} sessions, ${this.agents.size} agents`
-      );
     }
   }
 
@@ -325,10 +304,6 @@ export class SessionEntryCache {
 
     // No new data since last read
     if (stat.size <= currentOffset) {
-      console.log(
-        `[DEBUG][SessionEntryCache] refreshFromDisk: ${sessionId}.jsonl unchanged ` +
-          `(offset=${currentOffset}) totalCached=${cached.entries.length}`
-      );
       return;
     }
 
@@ -339,12 +314,6 @@ export class SessionEntryCache {
     }
 
     cached.mainFileOffsets.set(filePath, stat.size);
-
-    console.log(
-      `[DEBUG][SessionEntryCache] refreshFromDisk: ${sessionId}.jsonl ` +
-        `read=${newEntries.length} newEntries (offset ${currentOffset}→${stat.size}) ` +
-        `totalCached=${cached.entries.length}`
-    );
   }
 
   /**
