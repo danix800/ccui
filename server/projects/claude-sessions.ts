@@ -1154,6 +1154,11 @@ async function readJsonlFileRaw(
 ): Promise<RawEntryInternal[]> {
   const entries: RawEntryInternal[] = [];
   let globalIndex = 0;
+  let totalLines = 0;
+  let blankLines = 0;
+  let parseErrors = 0;
+  let filteredOut = 0;
+  let noSessionId = 0;
 
   try {
     const fileStream = fsSync.createReadStream(filePath);
@@ -1163,14 +1168,24 @@ async function readJsonlFileRaw(
     });
 
     for await (const line of rl) {
-      if (!line.trim()) continue;
+      totalLines++;
+      if (!line.trim()) {
+        blankLines++;
+        continue;
+      }
       try {
         const raw = JSON.parse(line) as Record<string, unknown>;
 
         // For main files, filter by sessionId
         if (sessionId && raw.sessionId && raw.sessionId !== sessionId) {
           globalIndex++;
+          filteredOut++;
           continue;
+        }
+
+        // Track entries with no sessionId that pass through the filter
+        if (sessionId && !raw.sessionId) {
+          noSessionId++;
         }
 
         const message = raw.message as { role?: string } | undefined;
@@ -1197,12 +1212,20 @@ async function readJsonlFileRaw(
 
         globalIndex++;
       } catch {
+        parseErrors++;
         globalIndex++;
       }
     }
   } catch {
     // File doesn't exist or can't be read
   }
+
+  const fileName = path.basename(filePath);
+  console.log(
+    `[DEBUG][readJsonlFileRaw] file=${fileName} fileId=${fileId} sessionId=${sessionId ?? 'null'} | ` +
+      `totalLines=${totalLines} blank=${blankLines} parseErrors=${parseErrors} ` +
+      `filteredOut=${filteredOut} noSessionId=${noSessionId} kept=${entries.length}`
+  );
 
   return entries;
 }
@@ -1214,6 +1237,11 @@ async function getSessionRawEntries(
 ): Promise<RawOutlineResponse> {
   const { file = 'main', types, offset = 0, limit = 200 } = options;
   const projectDir = path.join(os.homedir(), '.claude', 'projects', projectName);
+
+  console.log(
+    `[DEBUG][getSessionRawEntries] sessionId=${sessionId} file=${file} ` +
+      `types=${types?.join(',') ?? 'none'} offset=${offset} limit=${limit}`
+  );
 
   // Discover all JSONL files
   interface FileInfo {
@@ -1270,11 +1298,20 @@ async function getSessionRawEntries(
     };
   }
 
+  const mainFileCount = fileInfos.filter((fi) => !fi.isAgent).length;
+  const agentFileCount = fileInfos.filter((fi) => fi.isAgent).length;
+  console.log(
+    `[DEBUG][getSessionRawEntries] discovered ${mainFileCount} main files, ${agentFileCount} agent files`
+  );
+
   // Read entries from selected file(s)
   let allEntries: RawEntryInternal[] = [];
 
   if (file === 'main') {
     // Read all main files and re-assign globalIndex to avoid duplicates
+    console.log(
+      `[DEBUG][getSessionRawEntries] file=main → reading ALL ${mainFileCount} main files with sessionId filter`
+    );
     for (const fi of fileInfos) {
       if (!fi.isAgent) {
         const entries = await readJsonlFileRaw(fi.filePath, fi.id, sessionId);
@@ -1385,6 +1422,12 @@ async function getSessionRawEntries(
     logicalParentIndex: e.logicalParentUuid ? uuidToIndex.get(e.logicalParentUuid) : undefined,
     childCount: e.uuid ? uuidChildCount.get(e.uuid) : undefined,
   }));
+
+  console.log(
+    `[DEBUG][getSessionRawEntries] RESULT: totalUnfiltered=${totalUnfiltered} ` +
+      `afterTypeFilter=${total} paginated=${responseEntries.length} ` +
+      `hasMore=${offset + limit < total} files=${JSON.stringify(filesResponse.map((f) => ({ id: f.id, entryCount: f.entryCount })))}`
+  );
 
   return {
     entries: responseEntries,

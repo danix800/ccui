@@ -285,6 +285,11 @@ export function useSessionOutline({
           return;
         }
         const data = (await res.json()) as RawOutlineResponse;
+        console.log(
+          `[DEBUG][fetchRawEntries] received: entries=${data.entries.length} total=${data.total}` +
+            ` totalUnfiltered=${data.totalUnfiltered} hasMore=${data.hasMore}` +
+            ` files=${JSON.stringify(data.files?.map((f) => ({ id: f.id, entryCount: f.entryCount })))}`
+        );
         if (offset > 0) {
           // Append for load-more
           setRawData((prev) => {
