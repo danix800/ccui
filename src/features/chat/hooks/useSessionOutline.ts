@@ -159,6 +159,7 @@ export function useSessionOutline({
   const [isRawLoading, setIsRawLoading] = useState(false);
   const rawOffsetRef = useRef(0);
   const rawFileRef = useRef('main');
+  const rawActivatedRef = useRef(false);
 
   // Reset viewingBranch and raw state when session changes
   useEffect(() => {
@@ -169,6 +170,7 @@ export function useSessionOutline({
       setRawData(null);
       rawOffsetRef.current = 0;
       rawFileRef.current = 'main';
+      rawActivatedRef.current = false;
     }
   }, [sessionId]);
 
@@ -302,6 +304,7 @@ export function useSessionOutline({
         } else {
           setRawData(data);
         }
+        rawActivatedRef.current = true;
       } catch (err) {
         console.error('[outline-raw] Error:', err);
         setRawData(null);
@@ -311,6 +314,23 @@ export function useSessionOutline({
     },
     [projectName, sessionId]
   );
+
+  // Re-fetch raw entries when new messages arrive (convertedMessages.length changes)
+  // Only re-fetches if raw tab has been activated (user opened it at least once)
+  const prevRawMessageCountRef = useRef(0);
+
+  useEffect(() => {
+    if (!projectName || !sessionId || !rawActivatedRef.current) return;
+    if (convertedMessages.length === prevRawMessageCountRef.current) return;
+    prevRawMessageCountRef.current = convertedMessages.length;
+    if (convertedMessages.length === 0) return;
+
+    const timer = setTimeout(() => {
+      fetchRawEntries({ offset: 0 });
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [convertedMessages.length, projectName, sessionId, fetchRawEntries]);
 
   const loadMoreRawEntries = useCallback(() => {
     if (!rawData?.hasMore || isRawLoading) return;
