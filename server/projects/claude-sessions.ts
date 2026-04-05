@@ -795,7 +795,11 @@ async function deleteAllSessions(projectName: string): Promise<boolean> {
 
 function truncateToFirstSentence(text: string, maxLen = 80): string {
   const cleaned = text.replace(/\n+/g, ' ').trim();
-  const sentenceEnd = cleaned.search(/[.。!！?？\n]/);
+  // Match sentence-ending punctuation:
+  // - English period requires trailing space or end-of-string (avoid matching "3.1", "file.ts")
+  // - Chinese/Japanese punctuation (。！？) always ends a sentence
+  // - ! and ? always end a sentence
+  const sentenceEnd = cleaned.search(/\.(?:\s|$)|[。!！?？\n]/);
   const end = sentenceEnd > 0 && sentenceEnd < maxLen ? sentenceEnd + 1 : maxLen;
   const truncated = cleaned.slice(0, end);
   return truncated.length < cleaned.length ? truncated.trimEnd() + '…' : truncated;
