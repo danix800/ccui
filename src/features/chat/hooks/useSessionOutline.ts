@@ -122,6 +122,9 @@ export function useSessionOutline({
   useEffect(() => {
     if (!enabled || !projectName || !sessionId) return;
     if (convertedMessages.length === prevMessageCountRef.current) return;
+    console.log(
+      `[DEBUG][outline-list] convertedMessages.length changed: ${prevMessageCountRef.current} → ${convertedMessages.length}, triggering list re-fetch`
+    );
     prevMessageCountRef.current = convertedMessages.length;
 
     // Skip initial render (the main useEffect handles the first fetch)
@@ -320,8 +323,16 @@ export function useSessionOutline({
   const prevRawMessageCountRef = useRef(0);
 
   useEffect(() => {
-    if (!projectName || !sessionId || !rawActivatedRef.current) return;
+    console.log(
+      `[DEBUG][outline-raw-refresh] effect entered: projectName=${!!projectName} sessionId=${!!sessionId} rawActivated=${rawActivatedRef.current} convertedMessages.length=${convertedMessages.length} prev=${prevRawMessageCountRef.current}`
+    );
+    if (!projectName || !sessionId || !rawActivatedRef.current) {
+      return;
+    }
     if (convertedMessages.length === prevRawMessageCountRef.current) return;
+    console.log(
+      `[DEBUG][outline-raw-refresh] convertedMessages.length changed: ${prevRawMessageCountRef.current} → ${convertedMessages.length}, triggering raw re-fetch`
+    );
     prevRawMessageCountRef.current = convertedMessages.length;
     if (convertedMessages.length === 0) return;
 

@@ -573,6 +573,9 @@ export function useExternalMessageUpdates<TChatMessage>({
 }: UseExternalMessageUpdatesProps<TChatMessage>): void {
   useEffect(() => {
     if (externalMessageUpdate > 0 && selectedSession && selectedProject) {
+      console.log(
+        `[DEBUG][externalMessageUpdate] triggered: counter=${externalMessageUpdate} session=${selectedSession.id}`
+      );
       // Skip reload during rewind to prevent overwriting truncated state
       if (skipReloadRef?.current) return;
 
