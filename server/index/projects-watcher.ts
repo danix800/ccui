@@ -94,16 +94,82 @@ export async function setupProjectsWatcher(): Promise<void> {
 
     setProjectsWatcher(projectsWatcher);
 
-    // Debounce function to prevent excessive notifications
-    let debounceTimer: NodeJS.Timeout;
-    const debouncedUpdate = async (eventType: string, filePath: string): Promise<void> => {
+    // Cache of last known projects list for lightweight change notifications
+    let lastKnownProjects: ReturnType<typeof projectService.listProjects> extends Promise<infer T>
+      ? T
+      : never = [];
+
+    /**
+     * Broadcast a projects.updated event to all connected WebSocket clients.
+     */
+    const broadcastProjectsUpdated = (
+      projects: typeof lastKnownProjects,
+      filePath: string,
+      tag: string
+    ): void => {
+      const connectedClients = getConnectedClients();
+      const changedFile = path.relative(claudeProjectsPath, filePath);
+      const contractEvent = {
+        type: 'projects.updated' as const,
+        projects,
+        timestamp: Date.now(),
+        changedFile,
+      };
+
+      console.log(
+        `[DEBUG] projects-watcher broadcasting projects.updated (${tag}): changedFile=${changedFile} clients=${connectedClients.size ?? 0} time=${new Date().toISOString()}`
+      );
+
+      connectedClients.forEach((client) => {
+        if (client.readyState === WebSocket.OPEN) {
+          client.send(
+            JSON.stringify({
+              ...contractEvent,
+              _contract: true,
+            })
+          );
+        }
+      });
+    };
+
+    // ── Lightweight path for "change" events ──────────────────────────
+    // When an existing file is modified (e.g. JSONL write during a chat),
+    // the sidebar project list hasn't changed — only message content has.
+    // We skip the expensive listProjects() call and immediately broadcast
+    // with the cached projects list so the frontend can trigger
+    // externalMessageUpdate without waiting 8-18s.
+    let changeDebounceTimer: NodeJS.Timeout;
+    const debouncedChangeNotify = (filePath: string): void => {
+      console.log(
+        `[DEBUG] projects-watcher triggered: event=change path=${filePath} time=${new Date().toISOString()}`
+      );
+      clearTimeout(changeDebounceTimer);
+      changeDebounceTimer = setTimeout(() => {
+        const t0 = Date.now();
+        console.log(
+          `[DEBUG] projects-watcher change debounce fired (lightweight): path=${filePath} time=${new Date().toISOString()}`
+        );
+        broadcastProjectsUpdated(lastKnownProjects, filePath, 'lightweight');
+        console.log(`[DEBUG] projects-watcher change→broadcast took ${Date.now() - t0}ms`);
+      }, 300);
+    };
+
+    // ── Full refresh path for structural events ──────────────────────
+    // add/unlink/addDir/unlinkDir mean the project or session list may
+    // have changed, so we do a full listProjects() refresh.
+    let structuralDebounceTimer: NodeJS.Timeout;
+    const debouncedStructuralUpdate = async (
+      eventType: string,
+      filePath: string
+    ): Promise<void> => {
       console.log(
         `[DEBUG] projects-watcher triggered: event=${eventType} path=${filePath} time=${new Date().toISOString()}`
       );
-      clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(async () => {
+      clearTimeout(structuralDebounceTimer);
+      structuralDebounceTimer = setTimeout(async () => {
+        const t0 = Date.now();
         console.log(
-          `[DEBUG] projects-watcher debounce fired: event=${eventType} path=${filePath} time=${new Date().toISOString()}`
+          `[DEBUG] projects-watcher structural debounce fired: event=${eventType} path=${filePath} time=${new Date().toISOString()}`
         );
         // Prevent reentrant calls and avoid duplicate loads while API request is in-flight
         if (getIsGetProjectsRunning() || getPendingGetProjectsPromise()) {
@@ -122,49 +188,39 @@ export async function setupProjectsWatcher(): Promise<void> {
 
           // Get updated projects list via ProjectService so that sessions are
           // mapped to app-session IDs (same path as GET /api/projects).
-          // Using the raw getProjects() here would send provider UUIDs as
-          // session IDs, causing the frontend to lose track of the selected
-          // session and jump the URL from /session/app-* to /session/{uuid}.
           const updatedProjects = await projectService.listProjects({ refresh: true });
 
-          // Notify all connected clients about the project changes
-          const connectedClients = getConnectedClients();
-          const contractEvent = {
-            type: 'projects.updated' as const,
-            projects: updatedProjects,
-            timestamp: Date.now(),
-            changedFile: path.relative(claudeProjectsPath, filePath),
-          };
+          // Update the cached projects list for future lightweight notifications
+          lastKnownProjects = updatedProjects;
 
-          console.log(
-            `[DEBUG] projects-watcher broadcasting projects.updated: changedFile=${contractEvent.changedFile} clients=${connectedClients.size ?? 0} time=${new Date().toISOString()}`
-          );
-
-          connectedClients.forEach((client) => {
-            if (client.readyState === WebSocket.OPEN) {
-              client.send(
-                JSON.stringify({
-                  ...contractEvent,
-                  _contract: true,
-                })
-              );
-            }
-          });
+          broadcastProjectsUpdated(updatedProjects, filePath, 'full-refresh');
+          console.log(`[DEBUG] projects-watcher structural→broadcast took ${Date.now() - t0}ms`);
         } catch (error) {
           console.error('[ERROR] Error handling project changes:', error);
         } finally {
           setIsGetProjectsRunning(false);
         }
-      }, 300); // 300ms debounce (slightly faster than before)
+      }, 300);
     };
+
+    // Seed the cache with initial projects list (non-blocking)
+    projectService
+      .listProjects()
+      .then((projects) => {
+        lastKnownProjects = projects;
+        console.log(`[INFO] projects-watcher seeded cache with ${projects.length} projects`);
+      })
+      .catch((err) => {
+        console.error('[WARN] projects-watcher failed to seed cache:', err);
+      });
 
     // Set up event listeners
     projectsWatcher
-      .on('add', (filePath: string) => debouncedUpdate('add', filePath))
-      .on('change', (filePath: string) => debouncedUpdate('change', filePath))
-      .on('unlink', (filePath: string) => debouncedUpdate('unlink', filePath))
-      .on('addDir', (dirPath: string) => debouncedUpdate('addDir', dirPath))
-      .on('unlinkDir', (dirPath: string) => debouncedUpdate('unlinkDir', dirPath))
+      .on('add', (filePath: string) => debouncedStructuralUpdate('add', filePath))
+      .on('change', (filePath: string) => debouncedChangeNotify(filePath))
+      .on('unlink', (filePath: string) => debouncedStructuralUpdate('unlink', filePath))
+      .on('addDir', (dirPath: string) => debouncedStructuralUpdate('addDir', dirPath))
+      .on('unlinkDir', (dirPath: string) => debouncedStructuralUpdate('unlinkDir', dirPath))
       .on('error', (error: unknown) => {
         console.error('[ERROR] Chokidar watcher error:', error);
       })
