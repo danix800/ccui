@@ -9,7 +9,10 @@ import { spawn } from 'child_process';
 import fs, { promises as fsPromises } from 'fs';
 import path from 'path';
 
+import { createLogger } from '@server/utils/logger';
 import { isPlainRecord } from '@shared/utils/record';
+
+const log = createLogger(import.meta.url);
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -253,7 +256,7 @@ export async function detectTaskMasterFolder(projectPath: string): Promise<TaskM
           lastModified: (await fsPromises.stat(tasksPath)).mtime.toISOString(),
         };
       } catch (parseError: unknown) {
-        console.warn('Failed to parse tasks.json:', getErrorMessage(parseError));
+        log.warn('failed to parse tasks.json', { err: getErrorMessage(parseError) });
         taskMetadata = {
           taskCount: 0,
           subtaskCount: 0,
@@ -276,7 +279,7 @@ export async function detectTaskMasterFolder(projectPath: string): Promise<TaskM
       path: taskMasterPath,
     };
   } catch (error: unknown) {
-    console.error('Error detecting TaskMaster folder:', error);
+    log.error('error detecting TaskMaster folder', { err: error });
     return {
       hasTaskmaster: false,
       reason: `Error checking directory: ${getErrorMessage(error)}`,

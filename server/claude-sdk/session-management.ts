@@ -2,9 +2,13 @@
  * Session management functions
  */
 
+import { createLogger } from '@server/utils/logger';
+
 import type { PermissionPolicy } from '@server/claude-sdk/core';
 import type { SDKUserMessage } from '@server/claude-sdk/message-handling';
 import type { Pushable } from '@server/claude-sdk/utilities';
+
+const log = createLogger(import.meta.url);
 
 // Type definitions
 export interface QueryInstance {
@@ -94,7 +98,7 @@ function updateSessionStatus(
  * Removes a session from the active sessions map
  */
 function removeSession(sessionId: string): void {
-  console.log(`[removeSession] Removing session ${sessionId}`);
+  log.debug(`Removing session ${sessionId}`);
   activeSessions.delete(sessionId);
 }
 
@@ -167,9 +171,8 @@ function setSessionSummary(sessionId: string, summary: string): boolean {
  */
 function getSessionPermissionPolicy(sessionId: string): PermissionPolicy | null {
   const session = activeSessions.get(sessionId);
-  console.log(
-    `[getSessionPermissionPolicy] Session ${sessionId}:`,
-    session ? JSON.stringify(session.permissionPolicy) : 'NOT FOUND'
+  log.debug(
+    `getSessionPermissionPolicy Session ${sessionId}: ${session ? JSON.stringify(session.permissionPolicy) : 'NOT FOUND'}`
   );
   return session?.permissionPolicy || null;
 }

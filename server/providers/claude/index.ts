@@ -23,6 +23,7 @@ import {
   getSessionPermissionPolicy,
 } from '@server/claude-sdk/index';
 import { BaseProvider } from '@server/providers/base-provider';
+import { createLogger } from '@server/utils/logger';
 import { isPlainRecord } from '@shared/utils/record';
 
 import type { ClaudeOptions } from '@server/claude-sdk/index';
@@ -44,6 +45,8 @@ import type {
 } from '@server/providers/base-provider';
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { WebSocketServer } from 'ws';
+
+const log = createLogger(import.meta.url);
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -238,9 +241,7 @@ class ClaudeProvider extends BaseProvider {
           };
         }
       } catch (err: unknown) {
-        console.error(
-          `[ClaudeProvider] Error getting session from database: ${getErrorMessage(err)}`
-        );
+        log.error(`Error getting session from database: ${getErrorMessage(err)}`, { err });
       }
     }
 
@@ -408,7 +409,7 @@ class ClaudeProvider extends BaseProvider {
       await import('@anthropic-ai/claude-agent-sdk');
       return true;
     } catch (err: unknown) {
-      console.error('[ClaudeProvider] SDK not available:', getErrorMessage(err));
+      log.error(`SDK not available: ${getErrorMessage(err)}`, { err });
       return false;
     }
   }

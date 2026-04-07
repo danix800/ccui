@@ -7,12 +7,15 @@ import matter from 'gray-matter';
 
 import { builtInHandlers } from '@server/routes/commands/claude-commands';
 import { getProviderCommands } from '@server/routes/commands/provider-registry';
+import { createLogger } from '@server/utils/logger';
 import { isPlainRecord } from '@shared/utils/record';
 
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { Request, Response } from 'express';
 
 const router = express.Router();
+
+const log = createLogger(import.meta.url);
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -79,7 +82,7 @@ router.post('/execute', async (req: Request, res: Response): Promise<void> => {
         return;
       } catch (error: unknown) {
         const message = getErrorMessage(error);
-        console.error(`Error executing built-in command ${commandName}:`, message);
+        log.error(`Error executing built-in command ${commandName}:`, { message });
         res.status(500).json({
           error: 'Command execution failed',
           message,
@@ -162,7 +165,7 @@ router.post('/execute', async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    console.error('Error executing command:', error);
+    log.error('Error executing command:', { err: error });
     res.status(500).json({
       error: 'Failed to execute command',
       message: getErrorMessage(error),

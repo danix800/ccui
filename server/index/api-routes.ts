@@ -72,6 +72,7 @@ import appSessionService from '@server/services/app-session-service';
 import messageService from '@server/services/message-service';
 import projectService from '@server/services/project-service';
 import sessionService from '@server/services/session-service';
+import { createLogger } from '@server/utils/logger';
 import { SessionMessageDtoSchema, SessionMessagesResponseDtoSchema } from '@shared/models';
 import { isRecord } from '@shared/utils/record';
 
@@ -81,6 +82,8 @@ import type { UnknownRecord } from '@shared/models/core/common';
 import type { Application, Request, Response } from 'express';
 import type { Readable } from 'stream';
 import type { Server as WebSocketServer } from 'ws';
+
+const log = createLogger(import.meta.url);
 
 // Types and Interfaces
 
@@ -398,7 +401,7 @@ function toValidatedSessionMessageDto(raw: unknown): SessionMessageDto {
   const candidate = toSessionMessageDto(raw);
   const parsed = SessionMessageDtoSchema.safeParse(candidate);
   if (!parsed.success) {
-    console.warn('[API] Invalid session message DTO candidate', {
+    log.warn('[API] Invalid session message DTO candidate', {
       issues: parsed.error.issues.slice(0, 5),
       candidateType: typeof raw,
       messageType: candidate.type,
@@ -421,7 +424,7 @@ function sendSessionMessagesResponse(res: Response, payload: SessionMessagesResp
   };
   const parsed = SessionMessagesResponseDtoSchema.safeParse(candidate);
   if (!parsed.success) {
-    console.error('[API] Invalid session messages response DTO', {
+    log.error('[API] Invalid session messages response DTO', {
       issues: parsed.error.issues.slice(0, 5),
       messageCount: payload.messages.length,
     });
@@ -627,7 +630,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
         statuses: SESSION_STATUS,
       });
     } catch (error) {
-      console.error('[API] Error fetching active sessions:', error);
+      log.error('[API] Error fetching active sessions:', { err: error });
       res.status(500).json({
         error: 'Failed to fetch active sessions',
         details: error instanceof Error ? error.message : String(error),
@@ -867,7 +870,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
         );
         res.json(outline);
       } catch (error: unknown) {
-        console.error('Error fetching session outline:', error);
+        log.error('Error fetching session outline:', { err: error });
         res.status(500).json({ error: getErrorMessage(error) });
       }
     }
@@ -899,7 +902,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
         );
         res.json(forest);
       } catch (error: unknown) {
-        console.error('Error fetching session outline tree:', error);
+        log.error('Error fetching session outline tree:', { err: error });
         res.status(500).json({ error: getErrorMessage(error) });
       }
     }
@@ -938,7 +941,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
         });
         res.json(result);
       } catch (error: unknown) {
-        console.error('Error fetching raw JSONL entries:', error);
+        log.error('Error fetching raw JSONL entries:', { err: error });
         res.status(500).json({ error: getErrorMessage(error) });
       }
     }
@@ -969,7 +972,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
     async (req: ProjectRequest, res: Response) => {
       try {
         const { projectName, sessionId } = req.params;
-        console.log(`[API] Deleting session: ${sessionId} from project: ${projectName}`);
+        log.info(`[API] Deleting session: ${sessionId} from project: ${projectName}`);
 
         // --- Archive before delete ---
         try {
@@ -1004,7 +1007,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
         } catch (archiveErr: unknown) {
           const sqliteErr = archiveErr as { code?: string; message?: string };
           if (sqliteErr.code !== 'SQLITE_CONSTRAINT_UNIQUE') {
-            console.error('[Archive] Failed to archive session:', archiveErr);
+            log.error('[Archive] Failed to archive session:', { err: archiveErr });
             return res.status(500).json({
               error: 'Failed to archive session before deletion. Session was NOT deleted.',
               details: sqliteErr.message,
@@ -1026,9 +1029,9 @@ export function mountRoutes(app: Application, _PORT: number): void {
               await sessionService.deleteSession(providerSessionId, { projectName, provider });
             } catch (err) {
               // Treat missing provider session as a non-fatal cleanup case.
-              console.warn(
+              log.warn(
                 `[API] Provider session delete failed (continuing cleanup). appSessionId=${sessionId} providerSessionId=${providerSessionId}:`,
-                err
+                { err }
               );
             }
           }
@@ -1039,7 +1042,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
           // Remove the app session record so it no longer appears in session lists.
           await appSessionRepository.delete(sessionId!);
 
-          console.log(
+          log.info(
             `[API] App session ${sessionId} deleted successfully (providerSessionId=${providerSessionId ?? 'none'})`
           );
           res.json({ success: true });
@@ -1048,10 +1051,10 @@ export function mountRoutes(app: Application, _PORT: number): void {
 
         // Legacy provider-session delete path (backward compatibility)
         await deleteSession(projectName, sessionId!);
-        console.log(`[API] Session ${sessionId} deleted successfully`);
+        log.info(`[API] Session ${sessionId} deleted successfully`);
         res.json({ success: true });
       } catch (error: unknown) {
-        console.error(`[API] Error deleting session ${req.params.sessionId}:`, error);
+        log.error(`[API] Error deleting session ${req.params.sessionId}:`, { err: error });
         res.status(500).json({ error: getErrorMessage(error) });
       }
     }
@@ -1064,15 +1067,14 @@ export function mountRoutes(app: Application, _PORT: number): void {
     async (req: ProjectRequest, res: Response) => {
       try {
         const { projectName } = req.params;
-        console.log(`[API] Deleting all sessions from project: ${projectName}`);
+        log.info(`[API] Deleting all sessions from project: ${projectName}`);
         await deleteAllSessions(projectName);
-        console.log(`[API] All sessions deleted from project ${projectName}`);
+        log.info(`[API] All sessions deleted from project ${projectName}`);
         res.json({ success: true });
       } catch (error: unknown) {
-        console.error(
-          `[API] Error deleting all sessions from project ${req.params.projectName}:`,
-          error
-        );
+        log.error(`[API] Error deleting all sessions from project ${req.params.projectName}:`, {
+          err: error,
+        });
         res.status(500).json({ error: getErrorMessage(error) });
       }
     }
@@ -1132,10 +1134,9 @@ export function mountRoutes(app: Application, _PORT: number): void {
                   message?: string;
                 };
                 if (sqliteErr.code !== 'SQLITE_CONSTRAINT_UNIQUE') {
-                  console.error(
-                    `[Archive] Failed to archive session ${providerSessionId}:`,
-                    archiveErr
-                  );
+                  log.error(`[Archive] Failed to archive session ${providerSessionId}:`, {
+                    err: archiveErr,
+                  });
                   return res.status(500).json({
                     error: `Failed to archive session ${providerSessionId}. Project was NOT deleted.`,
                     details: sqliteErr.message,
@@ -1144,7 +1145,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
               }
             }
           } catch (listErr) {
-            console.error('[Archive] Failed to list sessions for archiving:', listErr);
+            log.error('[Archive] Failed to list sessions for archiving:', { err: listErr });
             return res.status(500).json({
               error: 'Failed to list sessions for archiving. Project was NOT deleted.',
             });
@@ -1175,7 +1176,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
         const project = await addProjectManually(projectPath.trim());
         res.json({ success: true, project });
       } catch (error: unknown) {
-        console.error('Error creating project:', error);
+        log.error('Error creating project:', { err: error });
         res.status(500).json({ error: getErrorMessage(error) });
       }
     }
@@ -1186,8 +1187,8 @@ export function mountRoutes(app: Application, _PORT: number): void {
     try {
       const { path: dirPath } = req.query as { path?: string };
 
-      console.log('[API] Browse filesystem request for path:', dirPath);
-      console.log('[API] WORKSPACES_ROOT is:', WORKSPACES_ROOT);
+      log.debug(`[API] Browse filesystem request for path: ${dirPath}`);
+      log.debug(`[API] WORKSPACES_ROOT is: ${WORKSPACES_ROOT}`);
       // Default to home directory if no path provided
       const defaultRoot = WORKSPACES_ROOT;
       let targetPath = dirPath ? expandWorkspacePath(dirPath) : defaultRoot;
@@ -1270,7 +1271,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
 
       res.json(response);
     } catch (error) {
-      console.error('Error browsing filesystem:', error);
+      log.error('Error browsing filesystem:', { err: error });
       res.status(500).json({ error: 'Failed to browse filesystem' });
     }
   });
@@ -1313,7 +1314,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
         throw mkdirError;
       }
     } catch (error) {
-      console.error('Error creating folder:', error);
+      log.error('Error creating folder:', { err: error });
       res.status(500).json({ error: 'Failed to create folder' });
     }
   });
@@ -1327,7 +1328,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
         const { projectName } = req.params;
         const { filePath } = req.query;
 
-        console.log('[DEBUG] File read request:', projectName, filePath);
+        log.debug(`File read request: ${projectName} ${filePath}`);
 
         // Security: ensure the requested path is inside the project root or allowed directories
         if (!filePath) {
@@ -1369,7 +1370,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
         const content = await fsPromises.readFile(resolved, 'utf8');
         res.json({ content, path: resolved });
       } catch (error: unknown) {
-        console.error('Error reading file:', error);
+        log.error('Error reading file:', { err: error });
         if (getErrorCode(error) === 'ENOENT') {
           res.status(404).json({ error: 'File not found' });
         } else if (getErrorCode(error) === 'EACCES') {
@@ -1390,7 +1391,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
         const { projectName } = req.params;
         const { path: filePath } = req.query;
 
-        console.log('[DEBUG] Binary file serve request:', projectName, filePath);
+        log.debug(`Binary file serve request: ${projectName} ${filePath}`);
 
         // Security: ensure the requested path is inside the project root or allowed directories
         if (!filePath) {
@@ -1442,13 +1443,13 @@ export function mountRoutes(app: Application, _PORT: number): void {
         fileStream.pipe(res);
 
         fileStream.on('error', (error: Error) => {
-          console.error('Error streaming file:', error);
+          log.error('Error streaming file:', { err: error });
           if (!res.headersSent) {
             res.status(500).json({ error: 'Error reading file' });
           }
         });
       } catch (error: unknown) {
-        console.error('Error serving binary file:', error);
+        log.error('Error serving binary file:', { err: error });
         if (!res.headersSent) {
           res.status(500).json({ error: getErrorMessage(error) });
         }
@@ -1465,7 +1466,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
         const { projectName } = req.params;
         const { filePath, content } = req.body;
 
-        console.log('[DEBUG] File save request:', projectName, filePath);
+        log.debug(`File save request: ${projectName} ${filePath}`);
 
         // Security: ensure the requested path is inside the project root
         if (!filePath) {
@@ -1499,7 +1500,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
           message: 'File saved successfully',
         });
       } catch (error: unknown) {
-        console.error('Error saving file:', error);
+        log.error('Error saving file:', { err: error });
         if (getErrorCode(error) === 'ENOENT') {
           res.status(404).json({ error: 'File or directory not found' });
         } else if (getErrorCode(error) === 'EACCES') {
@@ -1565,7 +1566,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
           message: 'Renamed successfully',
         });
       } catch (error: unknown) {
-        console.error('Error renaming file:', error);
+        log.error('Error renaming file:', { err: error });
         if (getErrorCode(error) === 'EACCES') {
           res.status(403).json({ error: 'Permission denied' });
         } else {
@@ -1622,7 +1623,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
           message: 'Deleted successfully',
         });
       } catch (error: unknown) {
-        console.error('Error deleting file:', error);
+        log.error('Error deleting file:', { err: error });
         if (getErrorCode(error) === 'EACCES') {
           res.status(403).json({ error: 'Permission denied' });
         } else {
@@ -1642,7 +1643,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
         try {
           actualPath = await extractProjectDirectory(req.params.projectName);
         } catch (error) {
-          console.error('Error extracting project directory:', error);
+          log.error('Error extracting project directory:', { err: error });
           // Fallback to simple dash replacement
           actualPath = req.params.projectName.replace(/-/g, '/');
         }
@@ -1661,7 +1662,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
         const files = await getFileTree(actualPath, 10, 0, true);
         res.json(files);
       } catch (error: unknown) {
-        console.error('[ERROR] File tree error:', getErrorMessage(error));
+        log.error(`File tree error: ${getErrorMessage(error)}`);
         res.status(500).json({ error: getErrorMessage(error) });
       }
     }
@@ -1705,7 +1706,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
 
         res.json({ success: true, files });
       } catch (error: unknown) {
-        console.error('[ERROR] Memory files error:', getErrorMessage(error));
+        log.error(`Memory files error: ${getErrorMessage(error)}`);
         res.status(500).json({ error: getErrorMessage(error) });
       }
     }

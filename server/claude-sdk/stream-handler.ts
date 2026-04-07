@@ -12,11 +12,14 @@ import {
   resetQueryTimeout,
 } from '@server/claude-sdk/persistent-queries';
 import { Pushable } from '@server/claude-sdk/utilities';
+import { createLogger } from '@server/utils/logger';
 
 import type { Options, Query, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { ClaudeOptions, SDKOptions, MessageWriter } from '@server/claude-sdk/core';
 import type { PersistentQueryWrapper } from '@server/claude-sdk/persistent-queries';
 import type { WebSocket } from 'ws';
+
+const log = createLogger(import.meta.url);
 
 // Type definitions
 export interface ImageContentBlock {
@@ -79,7 +82,7 @@ export function createPersistentQuerySession({
   let tempSessionKey: string | null = null;
   if (!sessionId) {
     tempSessionKey = sessionKey;
-    console.log(`🆕 Creating persistent Query for NEW session: ${sessionKey}`);
+    log.debug(`Creating persistent Query for NEW session: ${sessionKey}`);
   }
 
   let persistentWrapper: PersistentQueryWrapper | null = sessionId
@@ -91,7 +94,7 @@ export function createPersistentQuerySession({
 
   if (persistentWrapper && persistentWrapper.isActive) {
     // Reuse existing Query instance - push new message to input stream
-    console.log(`♻️ Reusing persistent Query for session: ${sessionKey}`);
+    log.debug(`Reusing persistent Query for session: ${sessionKey}`);
     queryInstance = persistentWrapper.query;
     input = persistentWrapper.input as Pushable<SDKUserMessage>;
     persistentWrapper.lastUsed = Date.now();
@@ -107,10 +110,10 @@ export function createPersistentQuerySession({
     // Note: For subsequent messages, imageContentBlocks will be empty since images are only in first message
     const sdkMessage = textToSDKUserMessage(finalCommand, sessionId!, imageContentBlocks);
     input.push(sdkMessage);
-    console.log(`📤 Pushed new SDKUserMessage to persistent Query input stream`);
+    log.debug('Pushed new SDKUserMessage to persistent Query input stream');
   } else {
     // Create new persistent Query with Pushable input
-    console.log(`🆕 Creating new persistent Query for session: ${sessionKey}`);
+    log.debug(`Creating new persistent Query for session: ${sessionKey}`);
     input = new Pushable<SDKUserMessage>();
 
     // Push the first message in SDKUserMessage format
@@ -149,7 +152,7 @@ export function sendCompletionEvent({
   sessionId,
   command,
 }: CompletionEventParams): void {
-  console.log('Streaming complete, sending claude-complete event');
+  log.debug('Streaming complete, sending claude-complete event');
   const maybeSender = ws as { send?: (data: unknown) => void };
   maybeSender.send?.({
     type: 'claude-complete',
@@ -157,7 +160,7 @@ export function sendCompletionEvent({
     exitCode: 0,
     isNewSession: !sessionId && !!command,
   });
-  console.log('claude-complete event sent');
+  log.debug('claude-complete event sent');
 }
 
 /**

@@ -7,6 +7,10 @@
 import fs, { promises as fsPromises } from 'fs';
 import path from 'path';
 
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
+
 interface FileTreeItem {
   name: string;
   path: string;
@@ -106,7 +110,7 @@ export async function getFileTree(
     // Only log non-permission errors to avoid spam
     const code = isErrnoException(error) ? error.code : undefined;
     if (code !== 'EACCES' && code !== 'EPERM') {
-      console.error('Error reading directory:', error);
+      log.error('Error reading directory:', { err: error });
     }
   }
 

@@ -25,7 +25,9 @@ import {
   getPtySessionsMap,
 } from '@server/index/shared-state';
 import indexer from '@server/services/indexer';
-import { c } from '@server/utils/logger';
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -56,14 +58,12 @@ export async function startServer(PORT: number): Promise<void> {
     const isProduction = fs.existsSync(distIndexPath);
 
     // Log Claude implementation mode
-    console.log(`${c.info('[INFO]')} Using Claude Agents SDK for Claude integration`);
-    console.log(
-      `${c.info('[INFO]')} Running in ${c.bright(isProduction ? 'PRODUCTION' : 'DEVELOPMENT')} mode`
-    );
+    log.info('Using Claude Agents SDK for Claude integration');
+    log.info(`Running in ${isProduction ? 'PRODUCTION' : 'DEVELOPMENT'} mode`);
 
     if (!isProduction) {
-      console.log(
-        `${c.warn('[WARN]')} Note: Requests will be proxied to Vite dev server at ${c.dim('http://localhost:' + (process.env.VITE_PORT || 5173))}`
+      log.warn(
+        `Note: Requests will be proxied to Vite dev server at http://localhost:${process.env.VITE_PORT || 5173}`
       );
     }
 
@@ -71,17 +71,14 @@ export async function startServer(PORT: number): Promise<void> {
     server.listen(PORT, '0.0.0.0', async () => {
       const appInstallPath = path.join(serverDir, '..');
 
-      console.log('');
-      console.log(c.dim('═'.repeat(63)));
-      console.log(`  ${c.bright('Claude Code UI Server - Ready')}`);
-      console.log(c.dim('═'.repeat(63)));
-      console.log('');
+      log.info('═'.repeat(63));
+      log.info('Claude Code UI Server - Ready');
+      log.info('═'.repeat(63));
       // Special marker for dev-manager.js to parse actual port
-      console.log(`[SERVER_READY] port=${PORT}`);
-      console.log(`${c.info('[INFO]')} Server URL:  ${c.bright('http://0.0.0.0:' + PORT)}`);
-      console.log(`${c.info('[INFO]')} Installed at: ${c.dim(appInstallPath)}`);
-      console.log(`${c.tip('[TIP]')}  Run "cloudcli status" for full configuration details`);
-      console.log('');
+      log.info(`[SERVER_READY] port=${PORT}`);
+      log.info(`Server URL:  http://0.0.0.0:${PORT}`);
+      log.info(`Installed at: ${appInstallPath}`);
+      log.info('Run "cloudcli status" for full configuration details');
 
       // Start watching the projects folder for changes
       await setupProjectsWatcher();
@@ -90,7 +87,7 @@ export async function startServer(PORT: number): Promise<void> {
       indexer.start();
     });
   } catch (error) {
-    console.error('[ERROR] Failed to start server:', error);
+    log.error('Failed to start server:', { err: error });
     process.exit(1);
   }
 }
@@ -115,7 +112,7 @@ async function gracefulCleanup(): Promise<void> {
     try {
       await abortClaudeSDKSession(sessionId);
     } catch (err) {
-      console.error(`[WARN] Error aborting session ${sessionId} during shutdown:`, err);
+      log.warn(`Error aborting session ${sessionId} during shutdown:`, { err });
     }
   }
 
@@ -126,7 +123,7 @@ async function gracefulCleanup(): Promise<void> {
       if (session.timeoutId) clearTimeout(session.timeoutId);
       if (session.pty) session.pty.kill();
     } catch (err) {
-      console.error(`[WARN] Error cleaning PTY session ${key}:`, err);
+      log.warn(`Error cleaning PTY session ${key}:`, { err });
     }
   }
   ptySessionsMap.clear();
@@ -159,13 +156,13 @@ async function gracefulCleanup(): Promise<void> {
  */
 export function setupShutdownHandlers(): void {
   process.on('SIGINT', async () => {
-    console.log('\n[INFO] Received SIGINT, cleaning up...');
+    log.info('Received SIGINT, cleaning up...');
     await gracefulCleanup();
     process.exit(0);
   });
 
   process.on('SIGTERM', async () => {
-    console.log('[INFO] Received SIGTERM, cleaning up...');
+    log.info('Received SIGTERM, cleaning up...');
     await gracefulCleanup();
     process.exit(0);
   });
@@ -178,9 +175,9 @@ export function setupShutdownHandlers(): void {
       message.includes('ProcessTransport is not ready') ||
       message.includes('Cannot write to terminated process')
     ) {
-      console.warn(`${c.warn('[WARN]')} SDK transport race condition (suppressed): ${message}`);
+      log.warn(`SDK transport race condition (suppressed): ${message}`);
       return;
     }
-    console.error(`${c.error('[ERROR]')} Unhandled rejection:`, reason);
+    log.error('Unhandled rejection:', { err: reason });
   });
 }

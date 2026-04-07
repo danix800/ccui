@@ -22,8 +22,11 @@ import path from 'path';
 import readline from 'readline';
 
 import { sessionEntryCache } from '@server/services/session-entry-cache';
+import { createLogger } from '@server/utils/logger';
 
 import type { RawEntry } from '@server/services/session-entry-cache';
+
+const log = createLogger(import.meta.url);
 
 interface SidechainEntry {
   type?: string;
@@ -197,14 +200,16 @@ async function pollSidechain(key: string): Promise<void> {
           sessionId: agent.sessionId,
         });
 
-        console.log(
-          `[SidechainPoller] Forwarded text from ${agentId} line ${lastLine + i} for session ${agent.sessionId}`
+        log.debug(
+          `Forwarded text from ${agentId} line ${lastLine + i} for session ${agent.sessionId}`
         );
       }
     }
   } catch (error) {
     // Non-fatal — log and continue polling
-    console.warn(`[SidechainPoller] Error polling for ${key}:`, error);
+    log.warn(`Error polling for ${key}:`, {
+      err: error instanceof Error ? error : new Error(String(error)),
+    });
   }
 }
 

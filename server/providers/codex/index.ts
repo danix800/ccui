@@ -22,6 +22,7 @@ import {
   parseCodexSessionFile,
 } from '@server/projects/codex-sessions';
 import { BaseProvider } from '@server/providers/base-provider';
+import { createLogger } from '@server/utils/logger';
 
 import type {
   ProviderSession,
@@ -38,6 +39,8 @@ import type {
   ResumeSessionOptions,
 } from '@server/providers/base-provider';
 import type { UnknownRecord } from '@shared/models/core/common';
+
+const log = createLogger(import.meta.url);
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -143,7 +146,7 @@ class CodexProvider extends BaseProvider {
         },
       };
     } catch (error: unknown) {
-      console.error(`CodexProvider.getSession error for ${sessionId}:`, getErrorMessage(error));
+      log.error(`getSession error for ${sessionId}: ${getErrorMessage(error)}`, { err: error });
       return null;
     }
   }
@@ -191,7 +194,7 @@ class CodexProvider extends BaseProvider {
         },
       }));
     } catch (error: unknown) {
-      console.error(`CodexProvider.listSessions error for ${projectPath}:`, getErrorMessage(error));
+      log.error(`listSessions error for ${projectPath}: ${getErrorMessage(error)}`, { err: error });
       return [];
     }
   }
@@ -208,7 +211,7 @@ class CodexProvider extends BaseProvider {
       await deleteCodexSession(sessionId);
       return true;
     } catch (error: unknown) {
-      console.error(`CodexProvider.deleteSession error for ${sessionId}:`, getErrorMessage(error));
+      log.error(`deleteSession error for ${sessionId}: ${getErrorMessage(error)}`, { err: error });
       throw error;
     }
   }
@@ -265,7 +268,7 @@ class CodexProvider extends BaseProvider {
         tokenUsage: result.tokenUsage,
       };
     } catch (error: unknown) {
-      console.error(`CodexProvider.getMessages error for ${sessionId}:`, getErrorMessage(error));
+      log.error(`getMessages error for ${sessionId}: ${getErrorMessage(error)}`, { err: error });
       return { messages: [], total: 0, hasMore: false };
     }
   }

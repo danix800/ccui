@@ -2,10 +2,13 @@
  * Message handling and transformation utilities
  */
 
+import { createLogger } from '@server/utils/logger';
 import { resolveModelPricing, calculateCost } from '@shared/pricing';
 
 import type { ImageContentBlock } from '@server/claude-sdk/stream-handler';
 import type { TokenCounts } from '@shared/pricing';
+
+const log = createLogger(import.meta.url);
 
 // Type definitions
 export interface SDKUserMessage {
@@ -141,7 +144,7 @@ function extractTokenBudget(resultMessage: ResultMessage): TokenBudgetDetail | n
   const pricing = resolveModelPricing(modelKey);
   const costUsd = calculateCost(tokenCounts, pricing);
 
-  console.log(
+  log.debug(
     `Token calculation: input=${inputTokens}, output=${outputTokens}, cache=${cacheReadTokens + cacheCreationTokens}, total=${totalUsed}/${contextWindow}, cost=$${costUsd.toFixed(4)}`
   );
 

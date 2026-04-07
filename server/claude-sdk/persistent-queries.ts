@@ -3,9 +3,13 @@
  * Based on claude-code-acp-local-repo implementation
  */
 
+import { createLogger } from '@server/utils/logger';
+
 import type { Query, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { SDKOptions } from '@server/claude-sdk/core';
 import type { Pushable } from '@server/claude-sdk/utilities';
+
+const log = createLogger(import.meta.url);
 
 // Type definitions
 export interface PersistentQueryWrapper {
@@ -65,7 +69,7 @@ function createPersistentQuery(
   persistentQueries.set(sessionKey, wrapper);
   resetQueryTimeout(sessionKey);
 
-  console.log(`🔒 Created persistent Query for session: ${sessionKey}`);
+  log.info(`Created persistent Query for session: ${sessionKey}`);
   return wrapper;
 }
 
@@ -91,7 +95,7 @@ async function closePersistentQuery(sessionKey: string): Promise<void> {
   const wrapper = persistentQueries.get(sessionKey);
 
   if (wrapper) {
-    console.log(`🔚 Closing persistent Query for session: ${sessionKey}`);
+    log.info(`Closing persistent Query for session: ${sessionKey}`);
 
     // End the input stream
     if (wrapper.input && typeof wrapper.input.end === 'function') {
@@ -114,13 +118,13 @@ async function closePersistentQuery(sessionKey: string): Promise<void> {
  * Call this during process shutdown to clean up persistent session connections
  */
 async function closeAllPersistentQueries(): Promise<void> {
-  console.log('🔚 Closing all persistent Query instances...');
+  log.info('Closing all persistent Query instances...');
 
   for (const key of persistentQueries.keys()) {
     await closePersistentQuery(key);
   }
 
-  console.log('✅ All persistent Query instances closed');
+  log.info('All persistent Query instances closed');
 }
 
 /**

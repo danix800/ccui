@@ -17,7 +17,9 @@ import os from 'os';
 import path, { dirname } from 'path';
 import { fileURLToPath } from 'url';
 
-import { c } from '@server/utils/logger';
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -95,80 +97,59 @@ function getInstallDir(): string {
 
 // Show status command
 function showStatus(): void {
-  console.log(`\n${c.bright('Claude Code UI - Status')}\n`);
-  console.log(c.dim('═'.repeat(60)));
+  log.info('Claude Code UI - Status');
+  log.info('═'.repeat(60));
 
   // Version info
-  console.log(`\n${c.info('[INFO]')} Version: ${c.bright(packageJson.version)}`);
+  log.info(`Version: ${packageJson.version}`);
 
   // Installation location
   const installDir = getInstallDir();
-  console.log(`\n${c.info('[INFO]')} Installation Directory:`);
-  console.log(`       ${c.dim(installDir)}`);
+  log.info(`Installation Directory: ${installDir}`);
 
   // Database location
   const dbPath = getDatabasePath();
   const dbExists = fs.existsSync(dbPath);
-  console.log(`\n${c.info('[INFO]')} Database Location:`);
-  console.log(`       ${c.dim(dbPath)}`);
-  console.log(
-    `       Status: ${dbExists ? c.ok('[OK] Exists') : c.warn('[WARN] Not created yet (will be created on first run)')}`
+  log.info(`Database Location: ${dbPath}`);
+  log.info(
+    `Database Status: ${dbExists ? 'Exists' : 'Not created yet (will be created on first run)'}`
   );
 
   if (dbExists) {
     const stats = fs.statSync(dbPath);
-    console.log(`       Size: ${c.dim((stats.size / 1024).toFixed(2) + ' KB')}`);
-    console.log(`       Modified: ${c.dim(stats.mtime.toLocaleString())}`);
+    log.info(`Database Size: ${(stats.size / 1024).toFixed(2)} KB`);
+    log.info(`Database Modified: ${stats.mtime.toLocaleString()}`);
   }
 
   // Environment variables
-  console.log(`\n${c.info('[INFO]')} Configuration:`);
-  console.log(
-    `       PORT: ${c.bright(process.env.PORT || '3001')} ${c.dim(process.env.PORT ? '' : '(default)')}`
-  );
-  console.log(
-    `       DATABASE_PATH: ${c.dim(process.env.DATABASE_PATH || '(using default location)')}`
-  );
-  console.log(
-    `       CLAUDE_CLI_PATH: ${c.dim(process.env.CLAUDE_CLI_PATH || 'claude (default)')}`
-  );
-  console.log(`       CONTEXT_WINDOW: ${c.dim(process.env.CONTEXT_WINDOW || '160000 (default)')}`);
+  log.info(`PORT: ${process.env.PORT || '3001'}${process.env.PORT ? '' : ' (default)'}`);
+  log.info(`DATABASE_PATH: ${process.env.DATABASE_PATH || '(using default location)'}`);
+  log.info(`CLAUDE_CLI_PATH: ${process.env.CLAUDE_CLI_PATH || 'claude (default)'}`);
+  log.info(`CONTEXT_WINDOW: ${process.env.CONTEXT_WINDOW || '160000 (default)'}`);
 
   // Claude projects folder
   const claudeProjectsPath = path.join(os.homedir(), '.claude', 'projects');
   const projectsExists = fs.existsSync(claudeProjectsPath);
-  console.log(`\n${c.info('[INFO]')} Claude Projects Folder:`);
-  console.log(`       ${c.dim(claudeProjectsPath)}`);
-  console.log(
-    `       Status: ${projectsExists ? c.ok('[OK] Exists') : c.warn('[WARN] Not found')}`
-  );
+  log.info(`Claude Projects Folder: ${claudeProjectsPath}`);
+  log.info(`Claude Projects Status: ${projectsExists ? 'Exists' : 'Not found'}`);
 
   // Config file location
   const envFilePath = path.join(__dirname, '../.env');
   const envExists = fs.existsSync(envFilePath);
-  console.log(`\n${c.info('[INFO]')} Configuration File:`);
-  console.log(`       ${c.dim(envFilePath)}`);
-  console.log(
-    `       Status: ${envExists ? c.ok('[OK] Exists') : c.warn('[WARN] Not found (using defaults)')}`
-  );
+  log.info(`Configuration File: ${envFilePath}`);
+  log.info(`Configuration File Status: ${envExists ? 'Exists' : 'Not found (using defaults)'}`);
 
-  console.log('\n' + c.dim('═'.repeat(60)));
-  console.log(`\n${c.tip('[TIP]')} Hints:`);
-  console.log(
-    `      ${c.dim('>')} Use ${c.bright('cloudcli --port 8080')} to run on a custom port`
-  );
-  console.log(
-    `      ${c.dim('>')} Use ${c.bright('cloudcli --database-path /path/to/db')} for custom database`
-  );
-  console.log(`      ${c.dim('>')} Run ${c.bright('cloudcli help')} for all options`);
-  console.log(
-    `      ${c.dim('>')} Access the UI at http://localhost:${process.env.PORT || '3001'}\n`
-  );
+  log.info('═'.repeat(60));
+  log.info('Hints:');
+  log.info(`  Use cloudcli --port 8080 to run on a custom port`);
+  log.info(`  Use cloudcli --database-path /path/to/db for custom database`);
+  log.info(`  Run cloudcli help for all options`);
+  log.info(`  Access the UI at http://localhost:${process.env.PORT || '3001'}`);
 }
 
 // Show help
 function showHelp(): void {
-  console.log(`
+  log.info(`
 ╔═══════════════════════════════════════════════════════════════╗
 ║              Claude Code UI - Command Line Tool               ║
 ╚═══════════════════════════════════════════════════════════════╝
@@ -213,7 +194,7 @@ Report Issues:
 
 // Show version
 function showVersion(): void {
-  console.log(`${packageJson.version}`);
+  log.info(packageJson.version);
 }
 
 // Compare semver versions, returns true if v1 > v2
@@ -237,18 +218,16 @@ async function checkForUpdates(silent = false): Promise<UpdateInfo> {
     const currentVersion = packageJson.version;
 
     if (isNewerVersion(latestVersion, currentVersion)) {
-      console.log(
-        `\n${c.warn('[UPDATE]')} New version available: ${c.bright(latestVersion)} (current: ${currentVersion})`
-      );
-      console.log(`         Run ${c.bright('cloudcli update')} to update\n`);
+      log.info(`New version available: ${latestVersion} (current: ${currentVersion})`);
+      log.info(`Run cloudcli update to update`);
       return { hasUpdate: true, latestVersion, currentVersion };
     } else if (!silent) {
-      console.log(`${c.ok('[OK]')} You are on the latest version (${currentVersion})`);
+      log.info(`You are on the latest version (${currentVersion})`);
     }
     return { hasUpdate: false, latestVersion, currentVersion };
   } catch (e: unknown) {
     if (!silent) {
-      console.log(`${c.warn('[WARN]')} Could not check for updates`);
+      log.warn('Could not check for updates');
     }
     return { hasUpdate: false, error: getErrorMessage(e) };
   }
@@ -258,21 +237,21 @@ async function checkForUpdates(silent = false): Promise<UpdateInfo> {
 async function updatePackage(): Promise<void> {
   try {
     const { execSync } = await import('child_process');
-    console.log(`${c.info('[INFO]')} Checking for updates...`);
+    log.info('Checking for updates...');
 
     const { hasUpdate, latestVersion, currentVersion } = await checkForUpdates(true);
 
     if (!hasUpdate) {
-      console.log(`${c.ok('[OK]')} Already on the latest version (${currentVersion})`);
+      log.info(`Already on the latest version (${currentVersion})`);
       return;
     }
 
-    console.log(`${c.info('[INFO]')} Updating from ${currentVersion} to ${latestVersion}...`);
+    log.info(`Updating from ${currentVersion} to ${latestVersion}...`);
     execSync('npm update -g @siteboon/claude-code-ui', { stdio: 'inherit' });
-    console.log(`${c.ok('[OK]')} Update complete! Restart cloudcli to use the new version.`);
+    log.info('Update complete! Restart cloudcli to use the new version.');
   } catch (e: unknown) {
-    console.error(`${c.error('[ERROR]')} Update failed: ${getErrorMessage(e)}`);
-    console.log(`${c.tip('[TIP]')} Try running manually: npm update -g @siteboon/claude-code-ui`);
+    log.error(`Update failed: ${getErrorMessage(e)}`);
+    log.info('Try running manually: npm update -g @siteboon/claude-code-ui');
   }
 }
 
@@ -347,14 +326,14 @@ async function main(): Promise<void> {
       await updatePackage();
       break;
     default:
-      console.error(`\n❌ Unknown command: ${command}`);
-      console.log('   Run "cloudcli help" for usage information.\n');
+      log.error(`Unknown command: ${command}`);
+      log.info('Run "cloudcli help" for usage information.');
       process.exit(1);
   }
 }
 
 // Run the CLI
 main().catch((error) => {
-  console.error('\n❌ Error:', error.message);
+  log.error('Error', { err: error });
   process.exit(1);
 });

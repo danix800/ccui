@@ -5,12 +5,15 @@ import path from 'path';
 import express from 'express';
 import matter from 'gray-matter';
 
+import { createLogger } from '@server/utils/logger';
 import { isPlainRecord } from '@shared/utils/record';
 
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { Request, Response } from 'express';
 
 const router = express.Router();
+
+const log = createLogger(import.meta.url);
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -97,7 +100,7 @@ export async function scanCommandsDirectory(
             metadata: frontmatter,
           });
         } catch (err: unknown) {
-          console.error(`Error parsing command file ${fullPath}:`, getErrorMessage(err));
+          log.error(`Error parsing command file ${fullPath}:`, { err: getErrorMessage(err) });
         }
       }
     }
@@ -105,7 +108,7 @@ export async function scanCommandsDirectory(
     // Directory doesn't exist or can't be accessed - this is okay
     const code = getErrorCode(err);
     if (code !== 'ENOENT' && code !== 'EACCES') {
-      console.error(`Error scanning directory ${dir}:`, getErrorMessage(err));
+      log.error(`Error scanning directory ${dir}:`, { err: getErrorMessage(err) });
     }
   }
 
@@ -158,7 +161,7 @@ router.post('/load', async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    console.error('Error loading command:', error);
+    log.error('Error loading command:', { err: error });
     res.status(500).json({
       error: 'Failed to load command',
       message: getErrorMessage(error),

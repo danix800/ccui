@@ -17,6 +17,9 @@ import { getCodexSessions } from '@server/projects/codex-sessions';
 import { loadProjectConfig, projectDirectoryCache } from '@server/projects/config';
 import { getCursorSessions } from '@server/projects/cursor-sessions';
 import { getOpencodeSessions } from '@server/projects/opencode-sessions';
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
 
 import type { ClaudeProviderSessionMeta } from '@server/projects/claude-sessions';
 import type { CodexProviderSessionMeta } from '@server/projects/codex-sessions';
@@ -269,7 +272,7 @@ async function detectTaskMasterFolder(projectPath: string): Promise<TaskMasterDe
           lastModified: (await fs.stat(tasksPath)).mtime.toISOString(),
         };
       } catch (parseError) {
-        console.warn('Failed to parse tasks.json:', (parseError as Error).message);
+        log.warn('Failed to parse tasks.json:', { err: (parseError as Error).message });
         taskMetadata = { error: 'Failed to parse tasks.json' } as TaskMetadata;
       }
     }
@@ -282,7 +285,7 @@ async function detectTaskMasterFolder(projectPath: string): Promise<TaskMasterDe
       path: taskMasterPath,
     };
   } catch (error) {
-    console.error('Error detecting TaskMaster folder:', error);
+    log.error('Error detecting TaskMaster folder:', { err: error });
     return {
       hasTaskmaster: false,
       reason: `Error checking directory: ${(error as Error).message}`,
@@ -442,7 +445,7 @@ async function extractProjectDirectory(projectName: string): Promise<string> {
     if (err.code === 'ENOENT') {
       extractedPath = projectName.replace(/-/g, '/');
     } else {
-      console.error(`Error extracting project directory for ${projectName}:`, error);
+      log.error(`Error extracting project directory for ${projectName}:`, { err: error });
       // Fall back to decoded project name for other errors
       extractedPath = projectName.replace(/-/g, '/');
     }
@@ -509,38 +512,33 @@ async function getProjects(
       ] = await Promise.all([
         generateDisplayName(entry.name, actualProjectDir),
         getSessions(entry.name, 5, 0).catch((error) => {
-          console.warn(
-            `Could not load sessions for project ${entry.name}:`,
-            (error as Error).message
-          );
+          log.warn(`Could not load sessions for project ${entry.name}:`, {
+            err: (error as Error).message,
+          });
           return { sessions: [], hasMore: false, total: 0 };
         }),
         getCursorSessions(actualProjectDir).catch((error) => {
-          console.warn(
-            `Could not load Cursor sessions for project ${entry.name}:`,
-            (error as Error).message
-          );
+          log.warn(`Could not load Cursor sessions for project ${entry.name}:`, {
+            err: (error as Error).message,
+          });
           return [];
         }),
         getCodexSessions(actualProjectDir).catch((error) => {
-          console.warn(
-            `Could not load Codex sessions for project ${entry.name}:`,
-            (error as Error).message
-          );
+          log.warn(`Could not load Codex sessions for project ${entry.name}:`, {
+            err: (error as Error).message,
+          });
           return [];
         }),
         getOpencodeSessions(actualProjectDir, { includeMessageCount: false }).catch((error) => {
-          console.warn(
-            `Could not load OpenCode sessions for project ${entry.name}:`,
-            (error as Error).message
-          );
+          log.warn(`Could not load OpenCode sessions for project ${entry.name}:`, {
+            err: (error as Error).message,
+          });
           return [];
         }),
         detectTaskMasterFolder(actualProjectDir).catch((error) => {
-          console.warn(
-            `Could not detect TaskMaster for project ${entry.name}:`,
-            (error as Error).message
-          );
+          log.warn(`Could not detect TaskMaster for project ${entry.name}:`, {
+            err: (error as Error).message,
+          });
           return {
             hasTaskmaster: false,
             hasEssentialFiles: false,
@@ -584,7 +582,7 @@ async function getProjects(
     const err = error as NodeJS.ErrnoException;
     // If the directory doesn't exist (ENOENT), that's okay - just continue with empty projects
     if (err.code !== 'ENOENT') {
-      console.error('Error reading projects directory:', error);
+      log.error('Error reading projects directory:', { err: error });
     }
     // Calculate total for manual projects only (no directories exist)
     totalProjects = Object.entries(config).filter(([_name, cfg]) => cfg.manuallyAdded).length;
@@ -632,31 +630,27 @@ async function getProjects(
             ? Promise.resolve(projectConfig.displayName)
             : generateDisplayName(projectName, actualProjectDir),
           getCursorSessions(actualProjectDir).catch((error) => {
-            console.warn(
-              `Could not load Cursor sessions for manual project ${projectName}:`,
-              (error as Error).message
-            );
+            log.warn(`Could not load Cursor sessions for manual project ${projectName}:`, {
+              err: (error as Error).message,
+            });
             return [];
           }),
           getCodexSessions(actualProjectDir).catch((error) => {
-            console.warn(
-              `Could not load Codex sessions for manual project ${projectName}:`,
-              (error as Error).message
-            );
+            log.warn(`Could not load Codex sessions for manual project ${projectName}:`, {
+              err: (error as Error).message,
+            });
             return [];
           }),
           getOpencodeSessions(actualProjectDir, { includeMessageCount: false }).catch((error) => {
-            console.warn(
-              `Could not load OpenCode sessions for manual project ${projectName}:`,
-              (error as Error).message
-            );
+            log.warn(`Could not load OpenCode sessions for manual project ${projectName}:`, {
+              err: (error as Error).message,
+            });
             return [];
           }),
           detectTaskMasterFolder(actualProjectDir).catch((error) => {
-            console.warn(
-              `TaskMaster detection failed for manual project ${projectName}:`,
-              (error as Error).message
-            );
+            log.warn(`TaskMaster detection failed for manual project ${projectName}:`, {
+              err: (error as Error).message,
+            });
             return {
               hasTaskmaster: false,
               hasEssentialFiles: false,

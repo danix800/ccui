@@ -42,14 +42,20 @@ npm run dev:start 2>&1 | tee logs/server.log
 npm run dev:start > logs/server.log 2>&1 &
 ```
 
-Log levels used in backend:
+Log levels (4 levels, ordered by severity):
 
-- `[DEBUG]` - Debug information
-- `[INFO]` - General information (cyan)
-- `[OK]` - Success messages (green)
-- `[WARN]` - Warnings (yellow)
-- `[ERROR]` - Errors
-- `[TIP]` - Tips (blue)
+- `[DEBUG]` - Diagnostic tracing, cache hits/misses, data flow
+- `[INFO] ` - Notable events, lifecycle, success
+- `[WARN] ` - Recoverable issues, deprecations
+- `[ERROR]` - Failures, exceptions
+
+Runtime filtering via environment variables:
+
+```bash
+LOG_LEVEL=warn npm run dev:start        # Only warn/error output
+LOG_LEVEL=debug npm run dev:start       # All output (default in dev)
+LOG_MODULES=ws-*,entry-cache npm run dev:start  # Filter by module (glob)
+```
 
 ---
 
@@ -364,13 +370,68 @@ Multiple worktrees may be running dev servers simultaneously. Bulk operations li
 
 ---
 
+## Logging Guidelines
+
+All new code **must** use the structured logger. Raw `console.*` calls are forbidden and enforced by ESLint.
+
+### Required Logging Points
+
+Add logs at:
+
+- **Module boundaries**: entry/exit of major operations
+- **State transitions**: session start/stop, connection open/close, cache invalidation
+- **Error paths**: every `catch` block must log the error
+- **Data flow boundaries**: between services, between server and client
+
+### How to Use
+
+**Backend** (auto-derives module name from file path):
+
+```typescript
+import { createLogger } from '@server/utils/logger';
+const log = createLogger(import.meta.url);
+
+log.debug('cache check', { key, hit: true });
+log.info('server started', { port });
+log.warn('deprecated API called', { field });
+log.error('failed to read JSONL', { err: error, filePath });
+```
+
+**Frontend** (manual module name):
+
+```typescript
+import { createLogger } from '@/utils/logger';
+const log = createLogger('useSessionLoader');
+
+log.debug('external update', { counter });
+log.warn('stale session detected');
+```
+
+### Rules
+
+1. **No raw `console.*`** — enforced by ESLint `no-console: error`. Only `server/utils/logger.ts` is exempt.
+2. **Logs are permanent infrastructure** — never remove logs during "cleanup". They are not temporary; they are observability infrastructure.
+3. **Context as object** — `log.info('msg', { key, value })`, not string interpolation for structured data.
+4. **Use semantic levels** — `debug` for tracing, `info` for notable events, `warn` for recoverable issues, `error` for failures.
+5. **One logger per module** — `const log = createLogger(import.meta.url)` at module level, not per function.
+
+### Frontend Runtime Control (browser console)
+
+```javascript
+localStorage.setItem('ccui-log-level', 'debug'); // Enable all levels
+localStorage.setItem('ccui-log-modules', 'useSessionLoader,ws-*'); // Filter by module
+localStorage.removeItem('ccui-log-level'); // Restore default (silent in prod)
+```
+
+---
+
 ## CRITICAL: Debugging Discipline — No Blind Fixes
 
 **DO NOT guess-and-fix.** When encountering a bug:
 
 ### Phase 1: Gather Evidence FIRST
 
-1. **Add diagnostic logging at every boundary** — confirm which code path is actually executing at runtime, not which path you _think_ is executing.
+1. **Add diagnostic logging at every boundary** — use `log.debug(...)` from `createLogger(import.meta.url)` to confirm which code path is actually executing at runtime, not which path you _think_ is executing.
 2. **Reproduce and read the logs** — one run with evidence beats five runs with guesses.
 3. **Trace data flow backward** — start from the symptom (e.g., forked JSONL), identify where the bad state was produced, trace back to the root cause.
 

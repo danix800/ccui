@@ -19,6 +19,7 @@ import { sessionMetadataDb } from '@server/database/db';
 import { queryCodex } from '@server/openai-codex';
 import { runOpencode } from '@server/opencode-cli';
 import appSessionService from '@server/services/app-session-service';
+import { createLogger } from '@server/utils/logger';
 import { transformToContractEvents } from '@server/ws/adapters/index';
 import { OPENCODE_MODELS, CODEX_MODELS, CURSOR_MODELS } from '@shared/modelConstants';
 import { isPlainRecord } from '@shared/utils/record';
@@ -26,6 +27,8 @@ import { isPlainRecord } from '@shared/utils/record';
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { Request, Response, Router } from 'express';
 import type { WebSocketServer } from 'ws';
+
+const log = createLogger(import.meta.url);
 
 /**
  * Resolve a session ID that may be in app-{uuid} format to the raw provider
@@ -149,10 +152,10 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
       const markerFile = path.join(claudeDir, '.ai-master-workspace');
       await fsPromises.writeFile(markerFile, AI_MASTER_WORKSPACE, 'utf8');
 
-      console.log('[OK] Permission hook configured for:', projectPath);
+      log.info('permission hook configured', { projectPath });
       return true;
     } catch (error) {
-      console.error('[WARN] Failed to setup permission hook:', (error as Error).message);
+      log.warn('failed to setup permission hook', { err: error });
       return false;
     }
   }
@@ -215,7 +218,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         });
       }
 
-      console.log('[MCP Internal] Create session request:', {
+      log.info('create session request', {
         projectPath,
         message: message?.substring(0, 50),
         sessionId,
@@ -302,7 +305,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
               isPlainRecord(data) &&
               typeof data.sessionId === 'string'
             ) {
-              console.log('[MCP Internal] Session created:', data.sessionId);
+              log.info('session created', { sessionId: data.sessionId });
               capturedSessionId = data.sessionId;
               // Update pending request with real sessionId (use appSessionId)
               const pending = pendingSessionRequests.get(requestId);
@@ -331,7 +334,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
               isPlainRecord(data) &&
               typeof data.error === 'string'
             ) {
-              console.error('[MCP Internal] Error from query:', data.error);
+              log.error('error from query', { error: data.error });
               const pending = pendingSessionRequests.get(requestId);
               if (pending) {
                 pending.error = data.error;
@@ -396,7 +399,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
             }
           },
           setSessionId: (id: string): void => {
-            console.log('[MCP Internal] setSessionId called:', id);
+            log.debug('setSessionId called', { sessionId: id });
             capturedSessionId = id;
             const pending = pendingSessionRequests.get(requestId);
             if (pending) {
@@ -415,12 +418,9 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
                 permissionPolicy: permissionPolicy || { mode: 'manual' },
                 model: model,
               });
-              console.log('[MCP Internal] Saved session metadata to database:', id);
+              log.debug('saved session metadata to database', { sessionId: id });
             } catch (dbErr) {
-              console.error(
-                '[MCP Internal] Failed to save session metadata:',
-                (dbErr as Error).message
-              );
+              log.error('failed to save session metadata', { err: dbErr });
             }
           },
           getSessionId: (): string | null => capturedSessionId,
@@ -465,17 +465,19 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
             cursor: CURSOR_MODELS.DEFAULT,
           };
           const defaultModel = providerDefaults[resolvedProvider];
-          console.log(
-            `[MCP Internal] Replacing incompatible model "${options.model}" with provider default "${defaultModel}" for ${resolvedProvider}`
-          );
+          log.debug('replacing incompatible model with provider default', {
+            originalModel: options.model,
+            defaultModel,
+            provider: resolvedProvider,
+          });
           options.model = defaultModel;
         }
 
-        console.log(`[MCP Internal] Calling ${resolvedProvider} provider with options:`, {
+        log.info('calling provider', {
+          provider: resolvedProvider,
           cwd: options.cwd,
           sessionId: options.sessionId,
           model: options.model,
-          provider: resolvedProvider,
           permissionMode: options.permissionPolicy?.mode,
           enablePermissionHook: options.enablePermissionHook,
         });
@@ -492,10 +494,10 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         // semantically wrong — the caller IS the parent, not a child.
 
         const markedMessage = `<!-- sender-type:${senderType} -->` + message;
-        console.log(
-          `[MCP Internal] Sending initial message (senderType=${senderType}):`,
-          markedMessage.substring(0, 100) + '...'
-        );
+        log.debug('sending initial message', {
+          senderType,
+          messagePreview: markedMessage.substring(0, 100),
+        });
 
         // Select the correct provider query function
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -519,14 +521,14 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         // Start the query in the background (don't await completion)
         queryFn(markedMessage, options, minimalWriter)
           .then(() => {
-            console.log('[MCP Internal] Query completed');
+            log.info('query completed');
             const pending = pendingSessionRequests.get(requestId);
             if (pending) {
               pending.status = 'completed';
             }
           })
           .catch((err) => {
-            console.error('[MCP Internal] Query error:', err);
+            log.error('query error', { err });
             const pending = pendingSessionRequests.get(requestId);
             if (pending) {
               pending.error = err.message;
@@ -546,7 +548,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           status: 'starting',
         });
       } catch (error) {
-        console.error('[MCP Internal] Create session error:', error);
+        log.error('create session error', { err: error });
         res.status(500).json({ error: (error as Error).message });
       }
     }
@@ -632,7 +634,9 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
             const type = isPlainRecord(data) ? data.type : undefined;
 
             if (type === 'error' || type === 'claude-error') {
-              console.error('[MCP Internal] Error:', (data as { error?: string }).error);
+              log.error('error from send_message query', {
+                error: (data as { error?: string }).error,
+              });
             }
 
             // Broadcast important messages to all WebSocket clients
@@ -669,30 +673,25 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         let permissionPolicy = null;
         if (permissionMode) {
           permissionPolicy = { mode: permissionMode };
-          console.log('[MCP Internal] Using explicit permissionMode:', permissionMode);
+          log.debug('using explicit permissionMode', { permissionMode });
         } else {
           // First try to get from activeSessions (in-memory)
           permissionPolicy = getSessionPermissionPolicy(sessionId);
-          console.log(
-            '[MCP Internal] Retrieved stored permissionPolicy from memory for session:',
+          log.debug('retrieved stored permissionPolicy from memory', {
             sessionId,
-            permissionPolicy
-          );
+            permissionPolicy,
+          });
 
           // If not found in memory, fall back to database
           if (!permissionPolicy) {
             try {
               permissionPolicy = sessionMetadataDb.getPermissionPolicy(sessionId);
-              console.log(
-                '[MCP Internal] Retrieved permissionPolicy from database for session:',
+              log.debug('retrieved permissionPolicy from database', {
                 sessionId,
-                permissionPolicy
-              );
+                permissionPolicy,
+              });
             } catch (dbErr) {
-              console.error(
-                '[MCP Internal] Failed to retrieve permissionPolicy from database:',
-                (dbErr as Error).message
-              );
+              log.error('failed to retrieve permissionPolicy from database', { err: dbErr });
             }
           }
         }
@@ -744,10 +743,10 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         }
 
         const markedMessage = `<!-- sender-type:${senderType} -->` + message + senderIdentityBlock;
-        console.log(
-          `[MCP Internal] Sending message (senderType=${senderType}):`,
-          markedMessage.substring(0, 100) + '...'
-        );
+        log.debug('sending message', {
+          senderType,
+          messagePreview: markedMessage.substring(0, 100),
+        });
 
         // Check if the target session has an active Pushable input stream.
         // If so, inject the message directly instead of creating a new query (which would fork).
@@ -801,7 +800,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
 
         // Start the query in the background
         queryClaudeSDK(markedMessage, options, minimalWriter).catch((err) =>
-          console.error('[MCP Internal] Query error:', err)
+          log.error('query error', { err })
         );
 
         res.json({
@@ -810,7 +809,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           message: 'Message sent',
         });
       } catch (error) {
-        console.error('[MCP Internal] Send message error:', error);
+        log.error('send message error', { err: error });
         res.status(500).json({ error: (error as Error).message });
       }
     }
@@ -830,7 +829,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
       }
 
       const sessionId = await resolveToProviderSessionId(rawSessionId);
-      console.log('[Session Summary] Setting summary for session:', sessionId);
+      log.info('setting summary for session', { sessionId });
 
       const success = setSessionSummary(sessionId, summary);
       if (success) {
@@ -854,7 +853,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         message: success ? 'Session aborted' : 'Session not found or already completed',
       });
     } catch (error) {
-      console.error('[MCP Internal] Abort session error:', error);
+      log.error('abort session error', { err: error });
       res.status(500).json({ error: (error as Error).message });
     }
   });

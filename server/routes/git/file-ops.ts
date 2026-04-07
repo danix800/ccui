@@ -4,10 +4,13 @@ import path from 'path';
 import express from 'express';
 
 import { getActualProjectPath, validateGitRepository, execAsync } from '@server/routes/git/shared';
+import { createLogger } from '@server/utils/logger';
 
 import type { Request, Response } from 'express';
 
 const router = express.Router();
+
+const log = createLogger(import.meta.url);
 
 // Discard changes for a specific file
 router.post('/discard', async (req: Request, res: Response) => {
@@ -55,7 +58,7 @@ router.post('/discard', async (req: Request, res: Response) => {
 
     res.json({ success: true, message: `Changes discarded for ${file}` });
   } catch (error) {
-    console.error('Git discard error:', error);
+    log.error('Git discard error:', { err: error });
     res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
@@ -105,7 +108,7 @@ router.post('/delete-untracked', async (req: Request, res: Response) => {
       res.json({ success: true, message: `Untracked file ${file} deleted successfully` });
     }
   } catch (error) {
-    console.error('Git delete untracked error:', error);
+    log.error('Git delete untracked error:', { err: error });
     res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });

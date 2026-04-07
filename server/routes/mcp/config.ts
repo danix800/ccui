@@ -4,8 +4,11 @@ import * as path from 'path';
 
 import * as express from 'express';
 
+import { createLogger } from '@server/utils/logger';
+
 import type { Request, Response } from 'express';
 
+const log = createLogger(import.meta.url);
 const router = express.Router();
 
 // Type definitions
@@ -42,7 +45,7 @@ interface ClaudeConfig {
 // GET /api/mcp/config/read - Read MCP servers directly from Claude config files
 router.get('/config/read', async (req: Request, res: Response) => {
   try {
-    console.log('📖 Reading MCP servers from Claude config files');
+    log.info('reading MCP servers from Claude config files');
 
     const homeDir = os.homedir();
     const configPaths = [
@@ -59,11 +62,11 @@ router.get('/config/read', async (req: Request, res: Response) => {
         const fileContent = await fs.readFile(filepath, 'utf8');
         configData = JSON.parse(fileContent);
         configPath = filepath;
-        console.log(`✅ Found Claude config at: ${filepath}`);
+        log.info('found Claude config', { filepath });
         break;
       } catch (_error) {
         // File doesn't exist or is not valid JSON, try next
-        console.log(`ℹ️ Config not found or invalid at: ${filepath}`);
+        log.debug('config not found or invalid', { filepath });
       }
     }
 
@@ -84,7 +87,7 @@ router.get('/config/read', async (req: Request, res: Response) => {
       typeof configData.mcpServers === 'object' &&
       Object.keys(configData.mcpServers).length > 0
     ) {
-      console.log('🔍 Found user-scoped MCP servers:', Object.keys(configData.mcpServers));
+      log.debug('found user-scoped MCP servers', { names: Object.keys(configData.mcpServers) });
       for (const [name, config] of Object.entries(configData.mcpServers)) {
         const server: ConfigServer = {
           id: name,
@@ -122,10 +125,10 @@ router.get('/config/read', async (req: Request, res: Response) => {
         typeof projectConfig.mcpServers === 'object' &&
         Object.keys(projectConfig.mcpServers).length > 0
       ) {
-        console.log(
-          `🔍 Found local-scoped MCP servers for ${currentProjectPath}:`,
-          Object.keys(projectConfig.mcpServers)
-        );
+        log.debug('found local-scoped MCP servers', {
+          projectPath: currentProjectPath,
+          names: Object.keys(projectConfig.mcpServers),
+        });
         for (const [name, config] of Object.entries(projectConfig.mcpServers)) {
           const server: ConfigServer = {
             id: `local:${name}`, // Prefix with scope for uniqueness
@@ -154,7 +157,7 @@ router.get('/config/read', async (req: Request, res: Response) => {
       }
     }
 
-    console.log(`📋 Found ${servers.length} MCP servers in config`);
+    log.info('MCP servers found in config', { count: servers.length });
 
     res.json({
       success: true,
@@ -163,7 +166,7 @@ router.get('/config/read', async (req: Request, res: Response) => {
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error('Error reading Claude config:', error);
+    log.error('failed to read Claude config', { err: error });
     res.status(500).json({
       error: 'Failed to read Claude configuration',
       details: message,

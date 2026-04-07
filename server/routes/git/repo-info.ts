@@ -9,10 +9,13 @@ import {
   stripDiffHeaders,
   execAsync,
 } from '@server/routes/git/shared';
+import { createLogger } from '@server/utils/logger';
 
 import type { Request, Response } from 'express';
 
 const router = express.Router();
+
+const log = createLogger(import.meta.url);
 
 // Get git status for a project
 router.get('/status', async (req: Request, res: Response) => {
@@ -83,7 +86,7 @@ router.get('/status', async (req: Request, res: Response) => {
       untracked,
     });
   } catch (error) {
-    console.error('Git status error:', error);
+    log.error('Git status error:', { err: error });
     const errorMsg = error instanceof Error ? error.message : 'Unknown error';
     res.json({
       error:
@@ -170,7 +173,7 @@ router.get('/diff', async (req: Request, res: Response) => {
 
     res.json({ diff });
   } catch (error) {
-    console.error('Git diff error:', error);
+    log.error('Git diff error:', { err: error });
     res.json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
@@ -242,7 +245,7 @@ router.get('/file-with-diff', async (req: Request, res: Response) => {
       isUntracked,
     });
   } catch (error) {
-    console.error('Git file-with-diff error:', error);
+    log.error('Git file-with-diff error:', { err: error });
     res.json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
@@ -320,7 +323,7 @@ router.get('/remote-status', async (req: Request, res: Response) => {
       isUpToDate: ahead === 0 && behind === 0,
     });
   } catch (error) {
-    console.error('Git remote status error:', error);
+    log.error('Git remote status error:', { err: error });
     res.json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });

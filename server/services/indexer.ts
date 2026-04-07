@@ -4,7 +4,9 @@ import path from 'path';
 import { createInterface } from 'readline';
 
 import { messageIndexDb, db } from '@server/database/db';
-import { logger, c } from '@server/utils/logger';
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
 
 interface MessageData {
   id: string;
@@ -50,7 +52,7 @@ class MessageIndexer {
 
   // Start the background indexer
   start(): void {
-    logger.info('Starting message indexer service');
+    log.info('Starting message indexer service');
 
     // Initial index on startup
     this.runIndexing();
@@ -67,13 +69,13 @@ class MessageIndexer {
       clearInterval(this.indexInterval);
       this.indexInterval = null;
     }
-    logger.info('Stopped message indexer service');
+    log.info('Stopped message indexer service');
   }
 
   // Run indexing process
   async runIndexing(): Promise<void> {
     if (this.isIndexing) {
-      logger.debug('Indexing already in progress, skipping...');
+      log.debug('Indexing already in progress, skipping...');
       return;
     }
 
@@ -81,7 +83,7 @@ class MessageIndexer {
     const startTime = Date.now();
 
     try {
-      logger.info('Starting message indexing...');
+      log.info('Starting message indexing...');
 
       // Get all project directories
       const projects = await this.getProjectDirectories();
@@ -102,11 +104,11 @@ class MessageIndexer {
       }
 
       const duration = Date.now() - startTime;
-      logger.ok(
+      log.info(
         `Indexing completed: ${totalMessages} messages from ${totalSessions} sessions (${duration}ms)`
       );
     } catch (error) {
-      logger.err(`Indexing failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      log.error(`Indexing failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
     } finally {
       this.isIndexing = false;
     }
@@ -120,10 +122,8 @@ class MessageIndexer {
         .filter((entry) => entry.isDirectory())
         .map((entry) => path.join(this.CLAUDE_PROJECTS_PATH, entry.name));
     } catch (error) {
-      console.error(
-        c.error(
-          `Failed to read projects directory: ${error instanceof Error ? error.message : 'Unknown error'}`
-        )
+      log.error(
+        `Failed to read projects directory: ${error instanceof Error ? error.message : 'Unknown error'}`
       );
       return [];
     }
@@ -140,10 +140,8 @@ class MessageIndexer {
         .filter((entry) => entry.isFile() && entry.name.endsWith('.jsonl'))
         .map((entry) => entry.name.replace('.jsonl', ''));
     } catch (error) {
-      console.error(
-        c.error(
-          `Failed to read project directory: ${error instanceof Error ? error.message : 'Unknown error'}`
-        )
+      log.error(
+        `Failed to read project directory: ${error instanceof Error ? error.message : 'Unknown error'}`
       );
       return [];
     }
@@ -191,9 +189,7 @@ class MessageIndexer {
         messageCount: (status?.message_count || 0) + indexed,
       });
 
-      logger.debug(
-        `Indexed ${indexed} messages for session ${sessionId} in project ${projectName}`
-      );
+      log.debug(`Indexed ${indexed} messages for session ${sessionId} in project ${projectName}`);
 
       return indexed;
     } catch (error) {
@@ -204,10 +200,8 @@ class MessageIndexer {
         return 0;
       }
 
-      console.error(
-        c.error(
-          `Failed to index session ${sessionId}: ${error instanceof Error ? error.message : 'Unknown error'}`
-        )
+      log.error(
+        `Failed to index session ${sessionId}: ${error instanceof Error ? error.message : 'Unknown error'}`
       );
 
       // Update status to failed
@@ -248,7 +242,7 @@ class MessageIndexer {
           }
         } catch (_error) {
           // Skip malformed lines
-          console.warn(c.warn(`Skipping malformed line in ${filePath}`));
+          log.warn(`Skipping malformed line in ${filePath}`);
         }
       }
     }
@@ -259,7 +253,7 @@ class MessageIndexer {
   // Force reindex all messages
   async reindexAll(): Promise<void> {
     try {
-      logger.info('Starting full reindex...');
+      log.info('Starting full reindex...');
 
       // Clear existing index
       await this.clearIndex();
@@ -267,11 +261,9 @@ class MessageIndexer {
       // Run normal indexing
       await this.runIndexing();
 
-      logger.ok('Full reindex completed');
+      log.info('Full reindex completed');
     } catch (error) {
-      logger.err(
-        `Full reindex failed: ${error instanceof Error ? error.message : 'Unknown error'}`
-      );
+      log.error(`Full reindex failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
       throw error;
     }
   }
@@ -281,7 +273,7 @@ class MessageIndexer {
     db.exec('DELETE FROM message_index');
     db.exec('DELETE FROM messages_fts');
     db.exec('DELETE FROM index_status');
-    logger.info('Cleared message index');
+    log.info('Cleared message index');
   }
 
   // Get indexing statistics

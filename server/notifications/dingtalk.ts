@@ -6,6 +6,10 @@
 
 import crypto from 'crypto';
 
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
+
 export interface DingTalkConfig {
   webhookUrl: string;
   secret?: string | null;
@@ -69,7 +73,7 @@ async function sendDingTalkNotification(
         // ignore
       }
       const errorMsg = `HTTP ${response.status}${detail ? ': ' + detail.slice(0, 200) : ''}`;
-      console.warn(`[WARN] DingTalk push failed (${errorMsg})`);
+      log.warn(`DingTalk push failed (${errorMsg})`);
       return { success: false, error: errorMsg };
     }
 
@@ -77,14 +81,14 @@ async function sendDingTalkNotification(
     const json = (await response.json()) as { errcode?: number; errmsg?: string };
     if (json.errcode && json.errcode !== 0) {
       const errorMsg = `DingTalk error ${json.errcode}: ${json.errmsg || 'unknown'}`;
-      console.warn(`[WARN] DingTalk push failed (${errorMsg})`);
+      log.warn(`DingTalk push failed (${errorMsg})`);
       return { success: false, error: errorMsg };
     }
 
     return { success: true };
   } catch (err) {
     const errorMsg = err instanceof Error ? err.message : 'network error';
-    console.warn(`[WARN] DingTalk push failed (${errorMsg})`);
+    log.warn(`DingTalk push failed (${errorMsg})`);
     return { success: false, error: errorMsg };
   }
 }

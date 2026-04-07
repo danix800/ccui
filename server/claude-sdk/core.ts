@@ -34,7 +34,10 @@ import {
   createCanUseToolCallback,
 } from '@server/claude-sdk/tool-executor';
 import appSessionRepository from '@server/repositories/app-session';
+import { createLogger } from '@server/utils/logger';
 import { CLAUDE_MODELS } from '@shared/modelConstants';
+
+const log = createLogger(import.meta.url);
 
 import type { ImageData } from '@server/claude-sdk/image-handling';
 import type { PersistentQueryWrapper } from '@server/claude-sdk/index';
@@ -138,7 +141,7 @@ function mapCliOptionsToSDK(options: ClaudeOptions = {}): SDKOptions {
   } = options;
 
   // Debug log to verify permissionPolicy is received
-  console.log('[mapCliOptionsToSDK] Received permissionPolicy:', JSON.stringify(permissionPolicy));
+  log.debug(`mapCliOptionsToSDK received permissionPolicy: ${JSON.stringify(permissionPolicy)}`);
 
   const sdkOptions: SDKOptions = {};
 
@@ -169,9 +172,7 @@ function mapCliOptionsToSDK(options: ClaudeOptions = {}): SDKOptions {
   // This allows child sessions to bypass all permission checks when requested
   if (permissionPolicy?.mode === 'bypass_all') {
     sdkOptions.permissionMode = 'bypassPermissions';
-    console.log(
-      '[PermissionPolicy] bypass_all mode enabled - all permissions will be auto-approved'
-    );
+    log.info('bypass_all mode enabled - all permissions will be auto-approved');
   }
 
   // Map allowed tools (always set to avoid implicit "allow all" defaults).
@@ -207,7 +208,7 @@ function mapCliOptionsToSDK(options: ClaudeOptions = {}): SDKOptions {
   // Valid models: sonnet, opus, haiku, opusplan, sonnet[1m]
   const defaultModel = process.env.CLAUDE_DEFAULT_MODEL || CLAUDE_MODELS.DEFAULT;
   sdkOptions.model = options.model || defaultModel;
-  console.log(`Using model: ${sdkOptions.model}`);
+  log.info(`Using model: ${sdkOptions.model}`);
 
   // Map system prompt configuration
   // When appSessionId is available, inject session context so the session
@@ -281,7 +282,7 @@ async function queryClaudeSDK(
         ...(sdkOptions.allowedTools || []),
         ...getAIMasterOrchestrationTools(),
       ];
-      console.log('[AI Master] Auto-allowing orchestration tools for AI Master session');
+      log.info('Auto-allowing orchestration tools for AI Master session');
     }
 
     // Load MCP configuration
@@ -345,7 +346,7 @@ async function queryClaudeSDK(
       // competing consumers on the same async iterator — only one would receive
       // each SDK message, causing lost/stuck responses.
       if (result.reused) {
-        console.log('📎 Persistent query reused — skipping duplicate message loop');
+        log.debug('Persistent query reused — skipping duplicate message loop');
         // Mark session as running again so the sidebar shows blue
         const activeKey = capturedSessionId || options.appSessionId;
         if (activeKey) {
@@ -384,7 +385,7 @@ async function queryClaudeSDK(
     }
 
     // Process streaming messages
-    console.log('Starting persistent message loop for session:', capturedSessionId || 'NEW');
+    log.debug(`Starting persistent message loop for session: ${capturedSessionId || 'NEW'}`);
 
     // Run the persistent message loop (all sessions use persistent queries)
     const loopResult: MessageLoopResult = await runPersistentMessageLoop({
@@ -428,7 +429,7 @@ async function queryClaudeSDK(
     });
   } catch (error: unknown) {
     const errorObj = error instanceof Error ? error : new Error(getErrorMessage(error));
-    console.error('SDK query error:', getErrorMessage(error));
+    log.error('SDK query error:', { err: errorObj });
 
     // Handle error completion
     handleQueryError({
@@ -466,18 +467,18 @@ async function abortClaudeSDKSession(sessionId: string): Promise<boolean> {
   const session = getSession(sessionId);
 
   if (!session) {
-    console.log(`Session ${sessionId} not found`);
+    log.debug(`Session ${sessionId} not found`);
     return false;
   }
 
   // Check if the session is already completed or failed - no need to abort
   if (session.status === 'completed' || session.status === 'failed') {
-    console.log(`Session ${sessionId} already ${session.status}, skipping abort`);
+    log.debug(`Session ${sessionId} already ${session.status}, skipping abort`);
     return true;
   }
 
   try {
-    console.log(`Aborting SDK session: ${sessionId}`);
+    log.info(`Aborting SDK session: ${sessionId}`);
 
     // Mark session as aborted BEFORE close to prevent the message loop
     // from sending any further messages to the frontend
@@ -489,7 +490,7 @@ async function abortClaudeSDKSession(sessionId: string): Promise<boolean> {
     const query = session.instance;
     try {
       query.close();
-      console.log(`Session ${sessionId} closed successfully`);
+      log.info(`Session ${sessionId} closed successfully`);
     } catch (closeError: unknown) {
       const closeMessage = getErrorMessage(closeError);
       // Process may have already exited
@@ -499,16 +500,16 @@ async function abortClaudeSDKSession(sessionId: string): Promise<boolean> {
         closeMessage.includes('already') ||
         closeMessage.includes('closed')
       ) {
-        console.log(`Session ${sessionId} already closed or process exited, continuing cleanup`);
+        log.debug(`Session ${sessionId} already closed or process exited, continuing cleanup`);
       } else {
-        console.warn(`Session ${sessionId} close error (non-fatal): ${closeMessage}`);
+        log.warn(`Session ${sessionId} close error (non-fatal): ${closeMessage}`);
       }
     }
 
     // As a fallback, ensure the child process is killed if still alive
     const transport = query?.transport;
     if (transport?.child && !transport.child.killed && transport.child.exitCode === null) {
-      console.log(`Session ${sessionId} child process still alive after close, sending SIGTERM`);
+      log.info(`Session ${sessionId} child process still alive after close, sending SIGTERM`);
       transport.child.kill?.('SIGTERM');
     }
 
@@ -534,7 +535,9 @@ async function abortClaudeSDKSession(sessionId: string): Promise<boolean> {
 
     return true;
   } catch (error: unknown) {
-    console.error(`Error aborting session ${sessionId}:`, getErrorMessage(error));
+    log.error(`Error aborting session ${sessionId}:`, {
+      err: error instanceof Error ? error : new Error(getErrorMessage(error)),
+    });
     // Even on error, try to clean up the session state
     try {
       await cleanupTempFiles(session.tempImagePaths, session.tempDir);
@@ -549,7 +552,10 @@ async function abortClaudeSDKSession(sessionId: string): Promise<boolean> {
         // non-fatal
       }
     } catch (cleanupError: unknown) {
-      console.error(`Error during cleanup of session ${sessionId}:`, getErrorMessage(cleanupError));
+      log.error(`Error during cleanup of session ${sessionId}:`, {
+        err:
+          cleanupError instanceof Error ? cleanupError : new Error(getErrorMessage(cleanupError)),
+      });
     }
     return false;
   }

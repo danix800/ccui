@@ -1,6 +1,7 @@
 import express from 'express';
 
 import { orchestrationTasksDb } from '@server/database/db';
+import { createLogger } from '@server/utils/logger';
 
 import type { Request, Response, Router } from 'express';
 
@@ -13,6 +14,8 @@ export default function createOrchestrationRouter(dependencies: OrchestrationDep
   const { localhostOnly } = dependencies;
 
   const router = express.Router();
+
+  const log = createLogger(import.meta.url);
 
   // ============================================================================
   // Orchestration Tasks API
@@ -31,7 +34,7 @@ export default function createOrchestrationRouter(dependencies: OrchestrationDep
         return res.status(400).json({ error: 'id and title are required' });
       }
 
-      console.log('[Orchestration] Creating task:', { id, title, phase });
+      log.info('Orchestration: Creating task:', { id, title, phase });
 
       try {
         const result = orchestrationTasksDb.createTask(id, title, {
@@ -44,7 +47,7 @@ export default function createOrchestrationRouter(dependencies: OrchestrationDep
         });
         res.status(201).json({ success: true, task: result });
       } catch (error) {
-        console.error('[Orchestration] Create task error:', error);
+        log.error('Orchestration: Create task error:', { err: error });
         res.status(500).json({ error: (error as Error).message });
       }
     }
@@ -63,7 +66,7 @@ export default function createOrchestrationRouter(dependencies: OrchestrationDep
       });
       res.json({ success: true, tasks });
     } catch (error) {
-      console.error('[Orchestration] List tasks error:', error);
+      log.error('Orchestration: List tasks error:', { err: error });
       res.status(500).json({ error: (error as Error).message });
     }
   });
@@ -76,7 +79,7 @@ export default function createOrchestrationRouter(dependencies: OrchestrationDep
       const tasks = orchestrationTasksDb.getReadyTasks(phase ? parseInt(phase as string) : null);
       res.json({ success: true, tasks });
     } catch (error) {
-      console.error('[Orchestration] Get ready tasks error:', error);
+      log.error('Orchestration: Get ready tasks error:', { err: error });
       res.status(500).json({ error: (error as Error).message });
     }
   });
@@ -87,7 +90,7 @@ export default function createOrchestrationRouter(dependencies: OrchestrationDep
       const stats = orchestrationTasksDb.getStats();
       res.json({ success: true, stats });
     } catch (error) {
-      console.error('[Orchestration] Stats error:', error);
+      log.error('Orchestration: Stats error:', { err: error });
       res.status(500).json({ error: (error as Error).message });
     }
   });
@@ -103,7 +106,7 @@ export default function createOrchestrationRouter(dependencies: OrchestrationDep
       }
       res.json({ success: true, task });
     } catch (error) {
-      console.error('[Orchestration] Get task error:', error);
+      log.error('Orchestration: Get task error:', { err: error });
       res.status(500).json({ error: (error as Error).message });
     }
   });
@@ -121,7 +124,7 @@ export default function createOrchestrationRouter(dependencies: OrchestrationDep
         return res.status(400).json({ error: 'status is required' });
       }
 
-      console.log('[Orchestration] Updating task:', { taskId, status });
+      log.info('Orchestration: Updating task:', { taskId, status });
 
       try {
         const success = orchestrationTasksDb.updateTaskStatus(taskId, status, {
@@ -136,7 +139,7 @@ export default function createOrchestrationRouter(dependencies: OrchestrationDep
 
         res.json({ success: true, message: `Task updated to ${status}` });
       } catch (err) {
-        console.error('[Orchestration] Update task error:', err);
+        log.error('Orchestration: Update task error:', { err });
         res.status(500).json({ error: (err as Error).message });
       }
     }
@@ -150,7 +153,7 @@ export default function createOrchestrationRouter(dependencies: OrchestrationDep
       const deleted = orchestrationTasksDb.deleteTask(taskId);
       res.json({ success: true, deleted });
     } catch (error) {
-      console.error('[Orchestration] Delete task error:', error);
+      log.error('Orchestration: Delete task error:', { err: error });
       res.status(500).json({ error: (error as Error).message });
     }
   });

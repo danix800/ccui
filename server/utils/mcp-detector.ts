@@ -10,6 +10,10 @@ import { promises as fsPromises } from 'fs';
 import os from 'os';
 import path from 'path';
 
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
+
 // Type definitions
 interface MCPServerConfig {
   command?: string;
@@ -201,7 +205,7 @@ export async function detectTaskMasterMCPServer(): Promise<TaskMasterDetectionRe
       };
     }
   } catch (error) {
-    console.error('Error detecting MCP server config:', error);
+    log.error('Error detecting MCP server config', { err: error });
     return {
       hasMCPServer: false,
       reason: `Error checking MCP config: ${(error as Error).message}`,
@@ -252,7 +256,7 @@ export async function getAllMCPServers(): Promise<AllMCPServersResult> {
       projectServers: configData.projects || {},
     };
   } catch (error: unknown) {
-    console.error('Error getting all MCP servers:', error);
+    log.error('Error getting all MCP servers', { err: error });
     return {
       hasConfig: false,
       error: error instanceof Error ? error.message : String(error),

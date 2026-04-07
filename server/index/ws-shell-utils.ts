@@ -11,6 +11,9 @@ import { WebSocket } from 'ws';
 import { SESSION_STATUS } from '@server/index/config';
 import { detectSessionStatus, broadcastSessionStatus } from '@server/index/ws-connection-manager';
 import { notifySessionCompleted, notifySessionError } from '@server/notifications/events';
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
 
 import type { IPty } from 'node-pty';
 
@@ -113,9 +116,8 @@ export function prepareShellCommand(
     }
   }
 
-  console.log(
-    'Executing shell command:',
-    useInteractiveShell ? '(interactive shell)' : shellCommand
+  log.debug(
+    `Executing shell command: ${useInteractiveShell ? '(interactive shell)' : shellCommand}`
   );
 
   let shell: string;
@@ -165,7 +167,7 @@ export function setupShellProcessHandlers(
       session.status = newStatus;
       // Broadcast status change to all connected clients (fire-and-forget)
       broadcastSessionStatus().catch((err) =>
-        console.error('[WS] Error broadcasting session status:', err)
+        log.error('[WS] Error broadcasting session status:', { err })
       );
     }
     session.lastActivity = Date.now();
@@ -202,7 +204,7 @@ export function setupShellProcessHandlers(
         let match: RegExpExecArray | null;
         while ((match = pattern.exec(outputData)) !== null) {
           const url = match[1];
-          console.log('[DEBUG] Detected URL for opening:', url);
+          log.debug(`Detected URL for opening: ${url}`);
 
           // Send URL opening message to client
           session.ws!.send(
@@ -239,7 +241,7 @@ export function setupShellProcessHandlers(
 
   // Handle process exit
   shellProcess.onExit((exitCode: PtyExitEvent) => {
-    console.log('Shell process exited with code:', exitCode.exitCode, 'signal:', exitCode.signal);
+    log.debug(`Shell process exited with code: ${exitCode.exitCode} signal: ${exitCode.signal}`);
     const session = ptySessionsMap.get(ptySessionKey);
     if (session) {
       // Set final status based on exit code
@@ -274,7 +276,7 @@ export function setupShellProcessHandlers(
     }
     // Broadcast before deleting (fire-and-forget)
     broadcastSessionStatus().catch((err) =>
-      console.error('[WS] Error broadcasting session status:', err)
+      log.error('[WS] Error broadcasting session status:', { err })
     );
     ptySessionsMap.delete(ptySessionKey);
   });
@@ -290,10 +292,10 @@ export function handleShellInput(data: ShellInputData, shellProcess: IPty | unde
     try {
       shellProcess.write(data.data);
     } catch (error) {
-      console.error('Error writing to shell:', error);
+      log.error('Error writing to shell:', { err: error });
     }
   } else {
-    console.warn('No active shell process to send input to');
+    log.warn('No active shell process to send input to');
   }
 }
 
@@ -304,7 +306,7 @@ export function handleShellInput(data: ShellInputData, shellProcess: IPty | unde
  */
 export function handleShellResize(data: ShellResizeData, shellProcess: IPty | undefined): void {
   if (shellProcess && shellProcess.resize) {
-    console.log('Terminal resize requested:', data.cols, 'x', data.rows);
+    log.debug(`Terminal resize requested: ${data.cols} x ${data.rows}`);
     shellProcess.resize(data.cols, data.rows);
   }
 }

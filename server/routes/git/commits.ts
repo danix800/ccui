@@ -6,11 +6,14 @@ import express from 'express';
 import { queryClaudeSDK } from '@server/claude-sdk';
 import { spawnCursor } from '@server/cursor-cli';
 import { getActualProjectPath, validateGitRepository, execAsync } from '@server/routes/git/shared';
+import { createLogger } from '@server/utils/logger';
 import { isRecord } from '@shared/utils/record';
 
 import type { Request, Response } from 'express';
 
 const router = express.Router();
+
+const log = createLogger(import.meta.url);
 
 function safeJsonParse(text: string): unknown {
   try {
@@ -89,7 +92,7 @@ router.post('/initial-commit', async (req: Request, res: Response) => {
 
     res.json({ success: true, output: stdout, message: 'Initial commit created successfully' });
   } catch (error) {
-    console.error('Git initial commit error:', error);
+    log.error('Git initial commit error:', { err: error });
 
     // Handle the case where there's nothing to commit
     if (error instanceof Error && error.message.includes('nothing to commit')) {
@@ -133,7 +136,7 @@ router.post('/commit', async (req: Request, res: Response) => {
 
     res.json({ success: true, output: stdout });
   } catch (error) {
-    console.error('Git commit error:', error);
+    log.error('Git commit error:', { err: error });
     res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
@@ -219,7 +222,7 @@ router.get('/commits', async (req: Request, res: Response) => {
 
     res.json({ commits });
   } catch (error) {
-    console.error('Git commits error:', error);
+    log.error('Git commits error:', { err: error });
     res.json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
@@ -243,7 +246,7 @@ router.get('/commit-diff', async (req: Request, res: Response) => {
 
     res.json({ diff: stdout });
   } catch (error) {
-    console.error('Git commit diff error:', error);
+    log.error('Git commit diff error:', { err: error });
     res.json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
@@ -281,7 +284,7 @@ router.post('/generate-commit-message', async (req: Request, res: Response) => {
           diffContext += `\n--- ${file} ---\n${stdout}`;
         }
       } catch (error) {
-        console.error(`Error getting diff for ${file}:`, error);
+        log.error(`Error getting diff for ${file}:`, { err: error });
       }
     }
 
@@ -300,7 +303,7 @@ router.post('/generate-commit-message', async (req: Request, res: Response) => {
             diffContext += `\n--- ${file} (new directory) ---\n`;
           }
         } catch (error) {
-          console.error(`Error reading file ${file}:`, error);
+          log.error(`Error reading file ${file}:`, { err: error });
         }
       }
     }
@@ -310,7 +313,7 @@ router.post('/generate-commit-message', async (req: Request, res: Response) => {
 
     res.json({ message });
   } catch (error) {
-    console.error('Generate commit message error:', error);
+    log.error('Generate commit message error:', { err: error });
     res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
@@ -357,32 +360,32 @@ Generate the commit message:`;
         try {
           const parsed = typeof data === 'string' ? safeJsonParse(data) : data;
           const type = getMessageType(parsed);
-          console.log('🔍 Writer received message type:', type);
+          log.debug('Writer received message type', { type });
 
           // Handle different message formats from Claude SDK and Cursor CLI
           // Claude SDK sends: {type: 'claude-response', data: {message: {content: [...]}}}
           appendClaudeResponseText(parsed, (text) => {
-            console.log('✅ Extracted text chunk:', text.substring(0, 100));
+            log.debug('Extracted text chunk', { preview: text.substring(0, 100) });
             responseText += text;
           });
           appendCursorOutputText(parsed, (text) => {
-            console.log('✅ Cursor output:', text.substring(0, 100));
+            log.debug('Cursor output', { preview: text.substring(0, 100) });
             responseText += text;
           });
           appendDirectText(parsed, (text) => {
-            console.log('✅ Direct text:', text.substring(0, 100));
+            log.debug('Direct text', { preview: text.substring(0, 100) });
             responseText += text;
           });
         } catch (e) {
           // Ignore parse errors
-          console.error('Error parsing writer data:', e);
+          log.error('Error parsing writer data:', { err: e });
         }
       },
       setSessionId: () => {}, // No-op for this use case
     };
 
-    console.log('🚀 Calling AI agent with provider:', provider);
-    console.log('📝 Prompt length:', prompt.length);
+    log.info('Calling AI agent', { provider });
+    log.debug('Prompt prepared', { promptLength: prompt.length });
 
     // Call the appropriate agent
     if (provider === 'claude') {
@@ -406,16 +409,16 @@ Generate the commit message:`;
       );
     }
 
-    console.log('📊 Total response text collected:', responseText.length, 'characters');
-    console.log('📄 Response preview:', responseText.substring(0, 200));
+    log.debug('Total response text collected', { length: responseText.length });
+    log.debug('Response preview', { preview: responseText.substring(0, 200) });
 
     // Clean up the response
     const cleanedMessage = cleanCommitMessage(responseText);
-    console.log('🧹 Cleaned message:', cleanedMessage.substring(0, 200));
+    log.debug('Cleaned message', { preview: cleanedMessage.substring(0, 200) });
 
     return cleanedMessage || 'chore: update files';
   } catch (error) {
-    console.error('Error generating commit message with AI:', error);
+    log.error('Error generating commit message with AI:', { err: error });
     // Fallback to simple message
     return `chore: update ${files.length} file${files.length !== 1 ? 's' : ''}`;
   }

@@ -1,10 +1,13 @@
 import express from 'express';
 
 import { getActualProjectPath, validateGitRepository, execAsync } from '@server/routes/git/shared';
+import { createLogger } from '@server/utils/logger';
 
 import type { Request, Response } from 'express';
 
 const router = express.Router();
+
+const log = createLogger(import.meta.url);
 
 // Get list of branches
 router.get('/branches', async (req: Request, res: Response) => {
@@ -43,7 +46,7 @@ router.get('/branches', async (req: Request, res: Response) => {
 
     res.json({ branches });
   } catch (error) {
-    console.error('Git branches error:', error);
+    log.error('Git branches error:', { err: error });
     res.json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
@@ -64,7 +67,7 @@ router.post('/checkout', async (req: Request, res: Response) => {
 
     res.json({ success: true, output: stdout });
   } catch (error) {
-    console.error('Git checkout error:', error);
+    log.error('Git checkout error:', { err: error });
     res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
@@ -85,7 +88,7 @@ router.post('/create-branch', async (req: Request, res: Response) => {
 
     res.json({ success: true, output: stdout });
   } catch (error) {
-    console.error('Git create branch error:', error);
+    log.error('Git create branch error:', { err: error });
     res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });

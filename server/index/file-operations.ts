@@ -13,7 +13,10 @@ import path from 'path';
 import { getProjectStoragePath } from '@server/claude-sdk/utilities';
 import { appSessionDb } from '@server/database/app-sessions';
 import { authenticateToken } from '@server/middleware/auth';
+import { createLogger } from '@server/utils/logger';
 import { isRecord } from '@shared/utils/record';
+
+const log = createLogger(import.meta.url);
 
 import type { Request, Response, Express } from 'express';
 import type { FileFilterCallback as MulterFileFilterCallback } from 'multer';
@@ -204,7 +207,7 @@ async function transcribeWithDashScope(fileBuffer: Buffer, fileMimetype: string)
   const format = 'pcm';
   const durationSec = (pcmBuffer.length / 32000).toFixed(1);
 
-  console.log(`[INFO] DashScope ASR: model=${model}, ${durationSec}s audio, taskId=${taskId}`);
+  log.info(`DashScope ASR: model=${model}, ${durationSec}s audio, taskId=${taskId}`);
 
   const { default: WebSocket } = await import('ws');
 
@@ -297,7 +300,7 @@ async function transcribeWithDashScope(fileBuffer: Buffer, fileMimetype: string)
         clearTimeout(timeout);
         ws.close();
         const result = sentences.join('');
-        console.log(`[OK] DashScope ASR: "${result}"`);
+        log.info(`DashScope ASR: "${result}"`);
         resolve(result);
       } else if (action === 'task-failed') {
         finished = true;
@@ -308,7 +311,7 @@ async function transcribeWithDashScope(fileBuffer: Buffer, fileMimetype: string)
           typeof header.error_message === 'string'
             ? header.error_message
             : 'DashScope ASR task failed';
-        console.log(`[ERROR] DashScope ASR: ${errMsg}`);
+        log.error(`DashScope ASR: ${errMsg}`);
         reject(new Error(errMsg));
       }
     });
@@ -381,9 +384,7 @@ async function transcribeWithWhisper(
       const text = isRecord(data) ? data.text : undefined;
       transcribedText = typeof text === 'string' ? text : '';
       if (envModel !== model) {
-        console.log(
-          `[INFO] Whisper model "${model}" works. Set WHISPER_MODEL=${model} to skip probing.`
-        );
+        log.info(`Whisper model "${model}" works. Set WHISPER_MODEL=${model} to skip probing.`);
       }
       break;
     }
@@ -402,7 +403,7 @@ async function transcribeWithWhisper(
       errorMessage.toLowerCase().includes('model') ||
       errorMessage.toLowerCase().includes('channel');
     if (isModelError && modelCandidates.indexOf(model) < modelCandidates.length - 1) {
-      console.log(`[INFO] Whisper model "${model}" not available, trying next...`);
+      log.info(`Whisper model "${model}" not available, trying next...`);
       lastError = errorMessage;
       continue;
     }
@@ -545,18 +546,18 @@ Agent instructions:`;
                 transcribedText = getCompletionText(completion) || transcribedText;
               }
             } catch (_gptError) {
-              console.error('GPT processing error:', _gptError);
+              log.error('GPT processing error:', { err: _gptError });
               // Fall back to original transcription if GPT fails
             }
 
             res.json({ text: transcribedText });
           } catch (_error: unknown) {
-            console.error('Transcription error:', _error);
+            log.error('Transcription error:', { err: _error });
             res.status(500).json({ error: getErrorMessage(_error) });
           }
         });
       } catch (_error) {
-        console.error('Endpoint error:', _error);
+        log.error('Endpoint error:', { err: _error });
         res.status(500).json({ error: 'Internal server error' });
       }
     })
@@ -656,14 +657,14 @@ Agent instructions:`;
 
             res.json({ images: processedImages });
           } catch (_error) {
-            console.error('Error processing images:', _error);
+            log.error('Error processing images:', { err: _error });
             // Clean up any remaining files
             await Promise.all(req.files!.map((f) => fs.unlink(f.path).catch(() => {})));
             res.status(500).json({ error: 'Failed to process images' });
           }
         });
       } catch (_error) {
-        console.error('Error in image upload endpoint:', _error);
+        log.error('Error in image upload endpoint:', { err: _error });
         res.status(500).json({ error: 'Internal server error' });
       }
     })
@@ -743,7 +744,7 @@ Agent instructions:`;
               });
               duration = parseFloat(durationResult) || 0;
             } catch (_probeErr) {
-              console.log('[WARN] ffprobe failed, proceeding with default frame extraction');
+              log.warn('ffprobe failed, proceeding with default frame extraction');
             }
 
             // Dynamic frame count based on video duration:
@@ -767,7 +768,7 @@ Agent instructions:`;
             }
             maxFrames = Math.min(maxFrames, MAX_FRAMES);
 
-            console.log(`[VIDEO] duration=${duration.toFixed(1)}s, extracting ${maxFrames} frames`);
+            log.debug(`VIDEO duration=${duration.toFixed(1)}s, extracting ${maxFrames} frames`);
 
             // Extract frames using ffmpeg with scene change detection + uniform fallback
             const tmpFrameDir = path.join(os.tmpdir(), `claude-ui-frames-${Date.now()}`);
@@ -847,7 +848,7 @@ Agent instructions:`;
             const storedVideoPath = path.join(videoStorageDir, storedVideoName);
             await fs.rename(videoPath, storedVideoPath);
 
-            console.log(`[VIDEO] Saved video to persistent storage: ${storedVideoPath}`);
+            log.info(`VIDEO Saved video to persistent storage: ${storedVideoPath}`);
 
             // Extract audio and transcribe if ASR is configured
             let transcription: string | null = null;
@@ -856,7 +857,7 @@ Agent instructions:`;
             const hasWhisper = !!process.env.OPENAI_API_KEY;
             if (asrEngine || hasDashScope || hasWhisper) {
               try {
-                console.log('[VIDEO] Extracting audio for transcription...');
+                log.info('VIDEO Extracting audio for transcription...');
                 // Extract audio from video using ffmpeg
                 const audioPath = path.join(os.tmpdir(), `video-audio-${Date.now()}.wav`);
                 await new Promise<void>((resolve, reject) => {
@@ -897,13 +898,11 @@ Agent instructions:`;
                     'audio.wav'
                   );
                 }
-                console.log(
-                  `[VIDEO] Transcription result: "${transcription?.substring(0, 100) ?? '(empty)'}"`
+                log.info(
+                  `VIDEO Transcription result: "${transcription?.substring(0, 100) ?? '(empty)'}"`
                 );
               } catch (asrError) {
-                console.log(
-                  `[VIDEO] Transcription failed (non-fatal): ${getErrorMessage(asrError)}`
-                );
+                log.warn(`VIDEO Transcription failed (non-fatal): ${getErrorMessage(asrError)}`);
                 // Continue without transcription - it's optional
               }
             }
@@ -916,21 +915,21 @@ Agent instructions:`;
               videoPath: storedVideoPath,
             };
 
-            console.log(
-              `[VIDEO] Upload response: ${frames.length} frames extracted, duration=${duration}s, ` +
+            log.info(
+              `VIDEO Upload response: ${frames.length} frames extracted, duration=${duration}s, ` +
                 `videoPath=${storedVideoPath}, transcription=${transcription ? 'yes' : 'no'}`
             );
 
             res.json(response);
           } catch (_error) {
-            console.error('Error processing video:', _error);
+            log.error('Error processing video:', { err: _error });
             // Clean up - videoPath may or may not still exist at this point
             await fs.unlink(videoPath).catch(() => {});
             res.status(500).json({ error: 'Failed to process video' });
           }
         });
       } catch (_error) {
-        console.error('Error in video upload endpoint:', _error);
+        log.error('Error in video upload endpoint:', { err: _error });
         res.status(500).json({ error: 'Internal server error' });
       }
     })
@@ -1116,7 +1115,7 @@ Agent instructions:`;
 
         res.json(response);
       } catch (_error) {
-        console.error('Error reading session token usage:', _error);
+        log.error('Error reading session token usage:', { err: _error });
         res.status(500).json({ error: 'Failed to read session token usage' });
       }
     })

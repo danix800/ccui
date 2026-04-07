@@ -15,12 +15,14 @@ import {
   executeTaskMasterCommand,
   executeTaskMasterDirect,
 } from '@server/routes/taskmaster/cli-utils';
+import { createLogger } from '@server/utils/logger';
 import { broadcastTaskMasterTasksUpdate } from '@server/utils/taskmaster-websocket';
 import { TaskMasterTaskSchema, toViewModelFromTaskMaster } from '@shared/models/core/task';
 
 import type { TaskViewModel, TaskMetadata } from '@shared/models/core/task';
 import type { Request, Response } from 'express';
 
+const log = createLogger(import.meta.url);
 const router = express.Router();
 
 // interface TasksByStatus {
@@ -91,10 +93,9 @@ router.get('/next/:projectName', async (req: Request, res: Response): Promise<vo
         throw new Error(`task-master next failed with code ${result.code}: ${result.stderr}`);
       }
     } catch (cliError) {
-      console.warn(
-        'Failed to execute task-master CLI:',
-        cliError instanceof Error ? cliError.message : 'Unknown error'
-      );
+      log.warn('failed to execute task-master CLI', {
+        err: cliError instanceof Error ? cliError.message : 'Unknown error',
+      });
 
       // Fallback to loading tasks and finding next one locally
       const tasksResponse = await fetch(
@@ -126,7 +127,7 @@ router.get('/next/:projectName', async (req: Request, res: Response): Promise<vo
       }
     }
   } catch (error) {
-    console.error('TaskMaster next task error:', error);
+    log.error('next task error', { err: error });
     res.status(500).json({
       error: 'Failed to get next task',
       message: error instanceof Error ? error.message : 'Unknown error',
@@ -260,7 +261,7 @@ router.get('/:projectName', async (req: Request, res: Response): Promise<void> =
         timestamp: new Date().toISOString(),
       });
     } catch (parseError) {
-      console.error('Failed to parse tasks.json:', parseError);
+      log.error('failed to parse tasks.json', { err: parseError });
       res.status(500).json({
         error: 'Failed to parse tasks file',
         message: parseError instanceof Error ? parseError.message : 'Unknown error',
@@ -268,7 +269,7 @@ router.get('/:projectName', async (req: Request, res: Response): Promise<void> =
       return;
     }
   } catch (error) {
-    console.error('TaskMaster tasks loading error:', error);
+    log.error('tasks loading error', { err: error });
     res.status(500).json({
       error: 'Failed to load TaskMaster tasks',
       message: error instanceof Error ? error.message : 'Unknown error',
@@ -326,9 +327,9 @@ router.post('/add/:projectName', async (req: Request, res: Response): Promise<vo
     // Run task-master add-task command
     const result = await executeTaskMasterCommand(args, projectPath);
 
-    console.log('Add task process completed with code:', result.code);
-    console.log('Stdout:', result.stdout);
-    console.log('Stderr:', result.stderr);
+    log.debug('add task completed', { code: result.code });
+    log.debug('add task stdout', { stdout: result.stdout });
+    log.debug('add task stderr', { stderr: result.stderr });
 
     if (result.code === 0) {
       // Broadcast task update via WebSocket
@@ -348,7 +349,7 @@ router.post('/add/:projectName', async (req: Request, res: Response): Promise<vo
         timestamp: new Date().toISOString(),
       });
     } else {
-      console.error('Add task failed:', result.stderr);
+      log.error('add task failed', { stderr: result.stderr });
       res.status(500).json({
         error: 'Failed to add task',
         message: result.stderr || result.stdout,
@@ -356,7 +357,7 @@ router.post('/add/:projectName', async (req: Request, res: Response): Promise<vo
       });
     }
   } catch (error) {
-    console.error('Add task error:', error);
+    log.error('add task error', { err: error });
     res.status(500).json({
       error: 'Failed to add task',
       message: error instanceof Error ? error.message : 'Unknown error',
@@ -407,7 +408,7 @@ router.put('/update/:projectName/:taskId', async (req: Request, res: Response): 
           timestamp: new Date().toISOString(),
         });
       } else {
-        console.error('Set task status failed:', result.stderr);
+        log.error('set task status failed', { stderr: result.stderr });
         res.status(500).json({
           error: 'Failed to update task status',
           message: result.stderr || result.stdout,
@@ -444,7 +445,7 @@ router.put('/update/:projectName/:taskId', async (req: Request, res: Response): 
           timestamp: new Date().toISOString(),
         });
       } else {
-        console.error('Update task failed:', result.stderr);
+        log.error('update task failed', { stderr: result.stderr });
         res.status(500).json({
           error: 'Failed to update task',
           message: result.stderr || result.stdout,
@@ -453,7 +454,7 @@ router.put('/update/:projectName/:taskId', async (req: Request, res: Response): 
       }
     }
   } catch (error) {
-    console.error('Update task error:', error);
+    log.error('update task error', { err: error });
     res.status(500).json({
       error: 'Failed to update task',
       message: error instanceof Error ? error.message : 'Unknown error',
@@ -516,7 +517,7 @@ router.post('/init/:projectName', async (req: Request, res: Response): Promise<v
         timestamp: new Date().toISOString(),
       });
     } else {
-      console.error('TaskMaster init failed:', result.stderr);
+      log.error('taskmaster init failed', { stderr: result.stderr });
       res.status(500).json({
         error: 'Failed to initialize TaskMaster',
         message: result.stderr || result.stdout,
@@ -524,7 +525,7 @@ router.post('/init/:projectName', async (req: Request, res: Response): Promise<v
       });
     }
   } catch (error) {
-    console.error('TaskMaster init error:', error);
+    log.error('taskmaster init error', { err: error });
     res.status(500).json({
       error: 'Failed to initialize TaskMaster',
       message: error instanceof Error ? error.message : 'Unknown error',

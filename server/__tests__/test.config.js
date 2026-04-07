@@ -4,7 +4,7 @@ export const TEST_CONFIG = {
   WS_URL: 'ws://localhost:3003',
   TEST_USER: {
     username: 'test',
-    password: 'test1234'
+    password: 'test1234',
   },
-  TEST_TIMEOUT: 30000
+  TEST_TIMEOUT: 30000,
 };

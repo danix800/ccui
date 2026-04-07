@@ -7,6 +7,7 @@ import express from 'express';
 
 import { scanCommandsDirectory } from '@server/routes/commands/file-commands';
 import { getProviderCommands } from '@server/routes/commands/provider-registry';
+import { createLogger } from '@server/utils/logger';
 import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS } from '@shared/modelConstants';
 
 import type { UnknownRecord } from '@shared/models/core/common';
@@ -14,6 +15,8 @@ import type { Request, Response } from 'express';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+const log = createLogger(import.meta.url);
 
 const router = express.Router();
 
@@ -232,7 +235,7 @@ Custom commands can be created in:
       version = packageJson.version;
       packageName = packageJson.name;
     } catch (_err) {
-      console.error('Error reading package.json:', _err);
+      log.error('Error reading package.json:', { err: _err });
     }
 
     const uptime = process.uptime();
@@ -434,7 +437,7 @@ router.post('/list', async (req: Request, res: Response): Promise<void> => {
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error('Error listing commands:', message);
+    log.error('Error listing commands:', { message });
     res.status(500).json({
       error: 'Failed to list commands',
       message,

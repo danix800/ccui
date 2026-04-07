@@ -3,6 +3,10 @@
  * Topic is treated as a credential and never logged.
  */
 
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
+
 const DEFAULT_NTFY_SERVER = 'https://ntfy.sh';
 
 interface NtfyMessage {
@@ -80,13 +84,13 @@ async function sendNotification(
         // ignore
       }
       const errorMsg = `HTTP ${response.status}${detail ? ': ' + detail.slice(0, 200) : ''}`;
-      console.warn(`[WARN] ntfy push failed (${errorMsg}) to server [REDACTED]`);
+      log.warn(`ntfy push failed (${errorMsg}) to server [REDACTED]`);
       return { success: false, error: errorMsg };
     }
     return { success: true };
   } catch (err) {
     const errorMsg = err instanceof Error ? err.message : 'network error';
-    console.warn(`[WARN] ntfy push failed (${errorMsg}) to server [REDACTED]`);
+    log.warn(`ntfy push failed (${errorMsg}) to server [REDACTED]`);
     return { success: false, error: errorMsg };
   }
 }

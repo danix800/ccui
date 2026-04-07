@@ -11,11 +11,13 @@ import {
   sanitizeGitError,
 } from '@server/routes/projects/utils';
 import projectService from '@server/services/project-service';
+import { createLogger } from '@server/utils/logger';
 import { isPlainRecord } from '@shared/utils/record';
 
 import type { ProjectListItem } from '@shared/models/index';
 import type { Request, Response, RequestHandler } from 'express';
 
+const log = createLogger(import.meta.url);
 const router: express.Router = express.Router();
 
 function getErrorMessage(error: unknown): string {
@@ -220,10 +222,9 @@ router.get('/clone-progress', (async (req: Request, res: Response) => {
         try {
           await fs.rm(clonePath, { recursive: true, force: true });
         } catch (cleanupError: unknown) {
-          console.error(
-            'Failed to clean up after clone failure:',
-            sanitizeGitError(getErrorMessage(cleanupError), githubToken)
-          );
+          log.error('failed to clean up after clone failure', {
+            err: sanitizeGitError(getErrorMessage(cleanupError), githubToken),
+          });
         }
         sendEvent('error', { message: errorMessage });
       }

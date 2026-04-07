@@ -1,7 +1,10 @@
 import { db } from '@server/database/connection';
+import { createLogger } from '@server/utils/logger';
 
 import type { PermissionPolicy } from '@server/domain/session/permission-policy';
 import type { UnknownRecord } from '@shared/models/core/common';
+
+const log = createLogger(import.meta.url);
 
 // Session metadata record interface (DB row)
 export interface DbSessionMetadataRow {
@@ -212,11 +215,11 @@ const messageIndexDb = {
   initializeFTS: (): boolean => {
     try {
       // Tables are created in migrations, this is a no-op for now
-      console.log('[DEBUG] FTS tables initialized');
+      log.debug('FTS tables initialized');
       return true;
     } catch (err) {
       const error = err as Error;
-      console.error('[ERROR] Failed to initialize FTS:', error.message);
+      log.error('Failed to initialize FTS', { err: error });
       throw err;
     }
   },
@@ -261,7 +264,7 @@ const messageIndexDb = {
       return true;
     } catch (_err) {
       const error = _err as Error;
-      console.error('[ERROR] Failed to index message:', error.message);
+      log.error('Failed to index message', { err: error });
       return false;
     }
   },
@@ -389,7 +392,7 @@ const messageIndexDb = {
       };
     } catch (_err) {
       const error = _err as Error;
-      console.error('[ERROR] Search failed:', error.message);
+      log.error('Search failed', { err: error });
       throw _err;
     }
   },
@@ -479,7 +482,7 @@ const messageIndexDb = {
       };
     } catch (_err) {
       const error = _err as Error;
-      console.error('[ERROR] Failed to get index stats:', error.message);
+      log.error('Failed to get index stats', { err: error });
       throw _err;
     }
   },
@@ -492,7 +495,7 @@ const messageIndexDb = {
       return true;
     } catch (_err) {
       const error = _err as Error;
-      console.error('[ERROR] Failed to delete session index:', error.message);
+      log.error('Failed to delete session index', { err: error });
       return false;
     }
   },
@@ -523,7 +526,7 @@ const messageIndexDb = {
       return true;
     } catch (_err) {
       const error = _err as Error;
-      console.error('[ERROR] Failed to update index status:', error.message);
+      log.error('Failed to update index status', { err: error });
       return false;
     }
   },
@@ -538,7 +541,7 @@ const messageIndexDb = {
       );
     } catch (_err) {
       const error = _err as Error;
-      console.error('[ERROR] Failed to get index status:', error.message);
+      log.error('Failed to get index status', { err: error });
       return null;
     }
   },

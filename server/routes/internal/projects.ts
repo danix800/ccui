@@ -18,6 +18,7 @@ import {
 import { extractProjectDirectory } from '@server/projects/discovery';
 import appSessionRepository from '@server/repositories/app-session';
 import appSessionService from '@server/services/app-session-service';
+import { createLogger } from '@server/utils/logger';
 
 import type { OutlineDetail } from '@shared/models/api/messages';
 import type { Request, Response, Router } from 'express';
@@ -102,6 +103,8 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
 
   const router = express.Router();
 
+  const log = createLogger(import.meta.url);
+
   // ============================================================================
   // Project Management Routes
   // ============================================================================
@@ -112,7 +115,7 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
       const projects = await getProjects();
       res.json(projects);
     } catch (error) {
-      console.error('Error fetching projects:', error);
+      log.error('Error fetching projects:', { err: error });
       res.status(500).json({ error: (error as Error).message });
     }
   });
@@ -129,7 +132,7 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
         const sessions = await getSessions(projectName, limit, offset);
         res.json(sessions);
       } catch (error) {
-        console.error('Error fetching sessions:', error);
+        log.error('Error fetching sessions:', { err: error });
         res.status(500).json({ error: (error as Error).message });
       }
     }
@@ -148,7 +151,7 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
         const messages = await getSessionMessages(projectName, sessionId, limit, offset);
         res.json(messages);
       } catch (error) {
-        console.error('Error fetching messages:', error);
+        log.error('Error fetching messages:', { err: error });
         res.status(500).json({ error: (error as Error).message });
       }
     }
@@ -166,7 +169,7 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
         const outline = await getSessionOutline(projectName, sessionId, detail as OutlineDetail);
         res.json(outline);
       } catch (error) {
-        console.error('Error fetching session outline:', error);
+        log.error('Error fetching session outline:', { err: error });
         res.status(500).json({ error: (error as Error).message });
       }
     }
@@ -184,7 +187,7 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
         const forest = await getSessionOutlineTree(projectName, sessionId, detail as OutlineDetail);
         res.json(forest);
       } catch (error) {
-        console.error('Error fetching session outline tree:', error);
+        log.error('Error fetching session outline tree:', { err: error });
         res.status(500).json({ error: (error as Error).message });
       }
     }
@@ -210,7 +213,7 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
         });
         res.json(result);
       } catch (error) {
-        console.error('Error fetching raw JSONL entries:', error);
+        log.error('Error fetching raw JSONL entries:', { err: error });
         res.status(500).json({ error: (error as Error).message });
       }
     }
@@ -230,7 +233,7 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
         try {
           archiveSessionBeforeDelete(providerSessionId, appSession, projectName);
         } catch (archiveErr) {
-          console.error('[MCP Internal] Failed to archive session before delete:', archiveErr);
+          log.error('Failed to archive session before delete:', { err: archiveErr });
           return res.status(500).json({
             error: 'Failed to archive session before deletion. Session was NOT deleted.',
           });
@@ -245,7 +248,7 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
           message: 'Session deleted successfully',
         });
       } catch (error) {
-        console.error('[MCP Internal] Delete session error:', error);
+        log.error('Delete session error:', { err: error });
         res.status(500).json({ error: (error as Error).message });
       }
     }
@@ -273,17 +276,14 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
             try {
               archiveSessionBeforeDelete(providerSessionId, session, projectName);
             } catch (archiveErr) {
-              console.error(
-                `[MCP Internal] Failed to archive session ${providerSessionId}:`,
-                archiveErr
-              );
+              log.error(`Failed to archive session ${providerSessionId}:`, { err: archiveErr });
               return res.status(500).json({
                 error: `Failed to archive session ${providerSessionId}. Project was NOT deleted.`,
               });
             }
           }
         } catch (listErr) {
-          console.error('[MCP Internal] Failed to list sessions for archiving:', listErr);
+          log.error('Failed to list sessions for archiving:', { err: listErr });
           return res.status(500).json({
             error: 'Failed to list sessions for archiving. Project was NOT deleted.',
           });
@@ -297,7 +297,7 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
         message: 'Project deleted successfully',
       });
     } catch (error) {
-      console.error('[MCP Internal] Delete project error:', error);
+      log.error('Delete project error:', { err: error });
       res.status(500).json({ error: (error as Error).message });
     }
   });
@@ -324,7 +324,7 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
           message: 'Project added successfully',
         });
       } catch (error) {
-        console.error('[MCP Internal] Add project error:', error);
+        log.error('Add project error:', { err: error });
         res.status(500).json({ error: (error as Error).message });
       }
     }

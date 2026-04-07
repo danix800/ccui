@@ -37,6 +37,7 @@ import {
 import { replyToPermission as replyToOpencodePermission } from '@server/opencode-serve';
 import { invalidateOpencodeSessionCache } from '@server/projects/opencode-sessions';
 import appSessionService from '@server/services/app-session-service';
+import { createLogger } from '@server/utils/logger';
 import { safeParseWsCommand } from '@shared/models/ws/commands';
 import { isRecord } from '@shared/utils/record';
 import { stripVideoMarkers } from '@shared/utils/video-markers';
@@ -44,6 +45,8 @@ import { stripVideoMarkers } from '@shared/utils/video-markers';
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { WsCommand } from '@shared/models/ws/commands';
 import type { WebSocket } from 'ws';
+
+const log = createLogger(import.meta.url);
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -79,7 +82,7 @@ type CheckSessionStatusData = Extract<WsCommand, { type: 'check-session-status' 
  * @param ws - The WebSocket connection
  */
 export function handleChatConnection(ws: WebSocket): void {
-  console.log('[INFO] Chat WebSocket connected');
+  log.info('Chat WebSocket connected');
 
   const connectedClients = getConnectedClients();
   // Add to connected clients for project updates
@@ -109,10 +112,7 @@ export function handleChatConnection(ws: WebSocket): void {
                 }
               })(),
             };
-        console.log(
-          '[WSDBG]',
-          JSON.stringify({ ts: new Date().toISOString(), direction: 'in', ...meta })
-        );
+        log.debug(JSON.stringify({ ts: new Date().toISOString(), direction: 'in', ...meta }));
       }
 
       const parsed: unknown = JSON.parse(raw);
@@ -153,7 +153,7 @@ export function handleChatConnection(ws: WebSocket): void {
           break;
       }
     } catch (error: unknown) {
-      console.error('[ERROR] Chat WebSocket error:', getErrorMessage(error));
+      log.error(`Chat WebSocket error: ${getErrorMessage(error)}`);
       writer.send({
         type: 'error',
         error: getErrorMessage(error),
@@ -162,7 +162,7 @@ export function handleChatConnection(ws: WebSocket): void {
   });
 
   ws.on('close', () => {
-    console.log('Chat client disconnected');
+    log.debug('Chat client disconnected');
     // Remove from connected clients
     connectedClients.delete(ws);
   });
@@ -178,13 +178,13 @@ async function handleClaudeCommand(
   data: ClaudeCommandData,
   writer: WebSocketWriter
 ): Promise<void> {
-  console.log('[DEBUG] User message:', data.command || '[Continue/Resume]');
-  console.log('Project:', data.options?.projectPath || 'Unknown');
-  console.log('Session:', data.options?.sessionId ? 'Resume' : 'New');
+  log.debug(`User message: ${data.command || '[Continue/Resume]'}`);
+  log.debug(`Project: ${data.options?.projectPath || 'Unknown'}`);
+  log.debug(`Session: ${data.options?.sessionId ? 'Resume' : 'New'}`);
   if (data.options?.images) {
     const imgs = data.options.images as Record<string, unknown>[];
-    console.log(
-      `[DEBUG] Images received: ${imgs.length}, first image keys: ${imgs.length > 0 ? Object.keys(imgs[0]).join(', ') : '(none)'}`
+    log.debug(
+      `Images received: ${imgs.length}, first image keys: ${imgs.length > 0 ? Object.keys(imgs[0]).join(', ') : '(none)'}`
     );
   }
 
@@ -248,10 +248,10 @@ async function handleCursorCommand(
   data: CursorCommandData,
   writer: WebSocketWriter
 ): Promise<void> {
-  console.log('[DEBUG] Cursor message:', data.command || '[Continue/Resume]');
-  console.log('Project:', data.options?.cwd || 'Unknown');
-  console.log('Session:', data.options?.sessionId ? 'Resume' : 'New');
-  console.log('Model:', data.options?.model || 'default');
+  log.debug(`Cursor message: ${data.command || '[Continue/Resume]'}`);
+  log.debug(`Project: ${data.options?.cwd || 'Unknown'}`);
+  log.debug(`Session: ${data.options?.sessionId ? 'Resume' : 'New'}`);
+  log.debug(`Model: ${data.options?.model || 'default'}`);
   const options = (data.options ??= {});
   const appSessionId = options.appSessionId;
   const projectPath = options.cwd;
@@ -292,10 +292,10 @@ async function handleCursorCommand(
  * @param writer - The WebSocket writer
  */
 async function handleCodexCommand(data: CodexCommandData, writer: WebSocketWriter): Promise<void> {
-  console.log('[DEBUG] Codex message:', data.command || '[Continue/Resume]');
-  console.log('Project:', data.options?.projectPath || data.options?.cwd || 'Unknown');
-  console.log('Session:', data.options?.sessionId ? 'Resume' : 'New');
-  console.log('Model:', data.options?.model || 'default');
+  log.debug(`Codex message: ${data.command || '[Continue/Resume]'}`);
+  log.debug(`Project: ${data.options?.projectPath || data.options?.cwd || 'Unknown'}`);
+  log.debug(`Session: ${data.options?.sessionId ? 'Resume' : 'New'}`);
+  log.debug(`Model: ${data.options?.model || 'default'}`);
   const options = (data.options ??= {});
   const appSessionId = options.appSessionId;
   const projectPath = options.projectPath || options.cwd;
@@ -334,10 +334,10 @@ async function handleOpencodeCommand(
   data: OpencodeCommandData,
   writer: WebSocketWriter
 ): Promise<void> {
-  console.log('[DEBUG] OpenCode message:', data.command || '[Continue/Resume]');
-  console.log('Project:', data.options?.projectPath || data.options?.cwd || 'Unknown');
-  console.log('Session:', data.options?.sessionId ? 'Resume' : 'New');
-  console.log('Model:', data.options?.model || 'default');
+  log.debug(`OpenCode message: ${data.command || '[Continue/Resume]'}`);
+  log.debug(`Project: ${data.options?.projectPath || data.options?.cwd || 'Unknown'}`);
+  log.debug(`Session: ${data.options?.sessionId ? 'Resume' : 'New'}`);
+  log.debug(`Model: ${data.options?.model || 'default'}`);
 
   const options = (data.options ??= {});
   const appSessionId = options.appSessionId;
@@ -386,7 +386,7 @@ async function handleOpencodeCommand(
     await runOpencodeServe(data.command || '', options, wrappedWriter, appSessionId);
   } catch (serveError: unknown) {
     const msg = serveError instanceof Error ? serveError.message : String(serveError);
-    console.warn('[OpenCode] Serve mode failed, falling back to run mode. Error:', msg);
+    log.warn(`[OpenCode] Serve mode failed, falling back to run mode. Error: ${msg}`);
     await runOpencode(data.command || '', options, wrappedWriter);
   }
 }
@@ -511,7 +511,7 @@ function wrapWriterWithAppSession(
  * @param writer - The WebSocket writer
  */
 async function handleCursorResume(data: CursorResumeData, writer: WebSocketWriter): Promise<void> {
-  console.log('[DEBUG] Cursor resume session (compat):', data.sessionId);
+  log.debug(`Cursor resume session (compat): ${data.sessionId}`);
   await spawnCursor(
     '',
     {
@@ -529,7 +529,7 @@ async function handleCursorResume(data: CursorResumeData, writer: WebSocketWrite
  * @param writer - The WebSocket writer
  */
 async function handleAbortSession(data: AbortSessionData, writer: WebSocketWriter): Promise<void> {
-  console.log('[DEBUG] Abort session request:', data.sessionId);
+  log.debug(`Abort session request: ${data.sessionId}`);
   const provider = data.provider || 'claude';
   const resolvedSessionId = await resolveProviderSessionId(data.sessionId);
   let success: boolean;
@@ -600,7 +600,7 @@ function handlePermissionResponse(data: PermissionResponseData): void {
  * @param writer - The WebSocket writer
  */
 function handleCursorAbort(data: CursorAbortData, writer: WebSocketWriter): void {
-  console.log('[DEBUG] Abort Cursor session:', data.sessionId);
+  log.debug(`Abort Cursor session: ${data.sessionId}`);
   const success = abortCursorSession(data.sessionId);
   writer.send({
     type: 'session.status',

@@ -12,10 +12,12 @@ import express from 'express';
 
 import { extractProjectDirectory } from '@server/projects';
 import { getAvailableTemplates } from '@server/routes/taskmaster/templates';
+import { createLogger } from '@server/utils/logger';
 
 import type { PrdTemplate } from '@server/routes/taskmaster/templates';
 import type { Request, Response } from 'express';
 
+const log = createLogger(import.meta.url);
 const router = express.Router();
 
 interface ApplyTemplateRequest {
@@ -37,7 +39,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
       timestamp: new Date().toISOString(),
     });
   } catch (error) {
-    console.error('PRD templates error:', error);
+    log.error('PRD templates error', { err: error });
     res.status(500).json({
       error: 'Failed to get PRD templates',
       message: (error as Error).message,
@@ -107,7 +109,7 @@ router.post('/:projectName', async (req: Request, res: Response): Promise<void> 
     try {
       await fsPromises.mkdir(docsDir, { recursive: true });
     } catch (error) {
-      console.error('Failed to create docs directory:', error);
+      log.error('failed to create docs directory', { err: error });
     }
 
     const filePath = path.join(docsDir, fileName);
@@ -127,14 +129,14 @@ router.post('/:projectName', async (req: Request, res: Response): Promise<void> 
         timestamp: new Date().toISOString(),
       });
     } catch (writeError) {
-      console.error('Failed to write PRD template:', writeError);
+      log.error('failed to write PRD template', { err: writeError });
       res.status(500).json({
         error: 'Failed to write PRD template',
         message: (writeError as Error).message,
       });
     }
   } catch (error) {
-    console.error('Apply template error:', error);
+    log.error('apply template error', { err: error });
     res.status(500).json({
       error: 'Failed to apply PRD template',
       message: (error as Error).message,

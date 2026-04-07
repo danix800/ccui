@@ -51,10 +51,13 @@ import {
 import { setupEditorWebSocketProxy } from '@server/routes/editor';
 import { startArchiveCleanup } from '@server/services/archive-cleanup';
 import { startIpMonitor } from '@server/services/ip-monitor';
+import { createLogger } from '@server/utils/logger';
 
 import type { Express } from 'express';
 import type { Server } from 'http';
 import type { WebSocketServer } from 'ws';
+
+const log = createLogger(import.meta.url);
 
 // Load environment variables first
 loadEnv();
@@ -64,10 +67,7 @@ const initialPort: number = getInitialPort();
 const PORT: number = await findAvailablePort(initialPort);
 
 if (PORT !== initialPort) {
-  const { c } = await import('@server/utils/logger');
-  console.log(
-    `${c.info('[INFO]')} Using port ${PORT} (initial port ${initialPort} was unavailable)`
-  );
+  log.info(`Using port ${PORT} (initial port ${initialPort} was unavailable)`);
 }
 
 // Create Express app and HTTP server
@@ -106,7 +106,7 @@ startArchiveCleanup();
 startIpMonitor(PORT);
 const backfilled = archiveDb.backfillTitles();
 if (backfilled > 0) {
-  console.log(`[Archive] Backfilled titles for ${backfilled} archived session(s)`);
+  log.info(`[Archive] Backfilled titles for ${backfilled} archived session(s)`);
 }
 
 // Re-export for backward compatibility and testing

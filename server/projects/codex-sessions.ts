@@ -10,7 +10,10 @@ import os from 'os';
 import path from 'path';
 import readline from 'readline';
 
+import { createLogger } from '@server/utils/logger';
 import { isPlainRecord } from '@shared/utils/record';
+
+const log = createLogger(import.meta.url);
 
 // ======================= Interfaces ========================
 
@@ -217,7 +220,7 @@ async function getCodexSessions(
     // Return limited sessions for performance (0 = unlimited for deletion)
     return limit > 0 ? sessions.slice(0, limit) : sessions;
   } catch (error) {
-    console.error('Error fetching Codex sessions:', error);
+    log.error('Error fetching Codex sessions:', { err: error });
     return [];
   }
 }
@@ -302,7 +305,7 @@ async function parseCodexSessionFile(filePath: string): Promise<CodexSessionMeta
 
     return null;
   } catch (error) {
-    console.error('Error parsing Codex session file:', error);
+    log.error('Error parsing Codex session file:', { err: error });
     return null;
   }
 }
@@ -344,7 +347,7 @@ async function getCodexSessionMessages(
     }
 
     if (!sessionFilePath) {
-      console.warn(`Codex session file not found for session ${sessionId}`);
+      log.warn(`Codex session file not found for session ${sessionId}`);
       return { messages: [], total: 0, hasMore: false };
     }
 
@@ -564,7 +567,7 @@ async function getCodexSessionMessages(
 
     return { messages, tokenUsage };
   } catch (error) {
-    console.error(`Error reading Codex session messages for ${sessionId}:`, error);
+    log.error(`Error reading Codex session messages for ${sessionId}:`, { err: error });
     return { messages: [], total: 0, hasMore: false };
   }
 }
@@ -604,7 +607,7 @@ async function deleteCodexSession(sessionId: string): Promise<boolean> {
 
     throw new Error(`Codex session file not found for session ${sessionId}`);
   } catch (error) {
-    console.error(`Error deleting Codex session ${sessionId}:`, error);
+    log.error(`Error deleting Codex session ${sessionId}:`, { err: error });
     throw error;
   }
 }

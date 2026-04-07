@@ -4,6 +4,10 @@ import path from 'path';
 
 import Database from 'better-sqlite3';
 
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
+
 interface OpencodeSessionOptions {
   limit?: number;
   includeMessageCount?: boolean;
@@ -119,7 +123,7 @@ export function runOpencodeLocalDbQuery<T extends Record<string, unknown>>(
     db = new Database(OPENCODE_DB_PATH, { readonly: true });
     return db.prepare(sql).all(...params) as T[];
   } catch (error) {
-    console.warn('[OpenCode] local db query failed:', error);
+    log.warn('[OpenCode] local db query failed:', { err: error });
     return [];
   } finally {
     db?.close();
@@ -675,7 +679,7 @@ export async function getOpencodeSessions(
       }))
     );
   } catch (error) {
-    console.warn('[OpenCode] Failed to list sessions:', error);
+    log.warn('[OpenCode] Failed to list sessions:', { err: error });
     return [];
   }
 }
@@ -698,7 +702,7 @@ export async function getOpencodeSessionMessageCount(sessionId: string): Promise
     messageCountCache.set(sessionId, { count, ts: now });
     return count;
   } catch (error) {
-    console.warn('[OpenCode] Failed to compute session message count:', sessionId, error);
+    log.warn('[OpenCode] Failed to compute session message count:', { sessionId, err: error });
     messageCountCache.set(sessionId, { count: 0, ts: now });
     return 0;
   }
@@ -794,7 +798,7 @@ export async function getOpencodeSessionMessages(
       limit: limit ?? undefined,
     };
   } catch (error) {
-    console.warn('[OpenCode] Failed to load session messages:', error);
+    log.warn('[OpenCode] Failed to load session messages:', { err: error });
     return {
       messages: [],
       total: 0,

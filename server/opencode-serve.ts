@@ -12,9 +12,12 @@
 import { spawn } from 'child_process';
 
 import { writeOpencodeMcpConfig } from '@server/opencode-mcp-config';
+import { createLogger } from '@server/utils/logger';
 import { isRecord } from '@shared/utils/record';
 
 import type { ChildProcess } from 'child_process';
+
+const log = createLogger(import.meta.url);
 
 // ---------------------------------------------------------------------------
 // Types
@@ -58,7 +61,7 @@ export async function ensureServeInstance(directory: string): Promise<ServeInsta
   if (existing) {
     // Verify the process is still alive.
     if (existing.process.exitCode !== null || existing.process.killed) {
-      console.warn('[OpenCode Serve] Stale instance detected, cleaning up');
+      log.warn('Stale instance detected, cleaning up');
       existing.sseAbortController?.abort();
       instances.delete(directory);
     } else {
@@ -132,7 +135,7 @@ function startServe(directory: string): Promise<ServeInstance> {
       if (!resolved) {
         resolved = true;
         proc.kill('SIGTERM');
-        reject(new Error('[OpenCode Serve] Timed out waiting for port'));
+        reject(new Error('Timed out waiting for port'));
       }
     }, 30_000);
 
@@ -158,7 +161,7 @@ function startServe(directory: string): Promise<ServeInstance> {
           sessionListeners: new Map(),
           refCount: 0,
         };
-        console.log(`[OpenCode Serve] Started on port ${port} for ${directory}`);
+        log.info(`Started on port ${port} for ${directory}`);
         resolve(inst);
       }
     });
@@ -182,7 +185,7 @@ function startServe(directory: string): Promise<ServeInstance> {
           sessionListeners: new Map(),
           refCount: 0,
         };
-        console.log(`[OpenCode Serve] Started on port ${port} for ${directory}`);
+        log.info(`Started on port ${port} for ${directory}`);
         resolve(inst);
       }
     });
@@ -200,7 +203,7 @@ function startServe(directory: string): Promise<ServeInstance> {
       instances.delete(directory);
       if (!resolved) {
         resolved = true;
-        reject(new Error(`[OpenCode Serve] Exited with code ${code} before port was detected`));
+        reject(new Error(`Exited with code ${code} before port was detected`));
       }
     });
   });
@@ -250,7 +253,7 @@ export async function createServeSession(
   const inst = await ensureServeInstance(directory);
   const result = (await servePost(inst, '/session', { directory })) as Record<string, unknown>;
   const sessionId = typeof result.id === 'string' ? result.id : '';
-  if (!sessionId) throw new Error('[OpenCode Serve] Session creation returned no id');
+  if (!sessionId) throw new Error('Session creation returned no id');
   return { sessionId, instance: inst };
 }
 
@@ -296,7 +299,7 @@ export async function replyToPermission(
       return;
     }
   }
-  console.warn(`[OpenCode Serve] No pending permission found for ${requestId}`);
+  log.warn(`No pending permission found for ${requestId}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -330,7 +333,7 @@ export function connectSSE(
         headers: { Accept: 'text/event-stream' },
       });
       if (!res.ok || !res.body) {
-        console.error(`[OpenCode SSE] Failed: ${res.status}`);
+        log.error(`SSE failed: ${res.status}`);
         return;
       }
 
@@ -368,7 +371,7 @@ export function connectSSE(
       }
     } catch (err: unknown) {
       if (err instanceof Error && err.name === 'AbortError') return;
-      console.error('[OpenCode SSE] Connection error:', err);
+      log.error('SSE connection error', { err });
     }
   })();
 }
@@ -557,12 +560,10 @@ export async function prepareMcpConfig(directory: string): Promise<void> {
   try {
     const mcpCount = await writeOpencodeMcpConfig(directory);
     if (mcpCount > 0) {
-      console.log(
-        `[OpenCode Serve] Injected ${mcpCount} MCP server(s) for session in ${directory}`
-      );
+      log.info(`Injected ${mcpCount} MCP server(s) for session in ${directory}`);
     }
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
-    console.warn(`[OpenCode Serve] Failed to write MCP config: ${message}`);
+    log.warn(`Failed to write MCP config: ${message}`);
   }
 }

@@ -16,9 +16,12 @@
 import { Codex } from '@openai/codex-sdk';
 
 import { transformCodexEvent } from '@server/utils/codexEventTransformer';
+import { createLogger } from '@server/utils/logger';
 import { mapPermissionModeToCodexOptions } from '@server/utils/permissionModeMapper';
 
 import type { UnknownRecord } from '@shared/models/core/common';
+
+const log = createLogger(import.meta.url);
 
 // Types
 interface CodexOptions {
@@ -167,7 +170,7 @@ export async function queryCodex(
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error('[Codex] Error:', message);
+    log.error('Codex error', { err: error });
 
     sendMessage(ws, {
       type: 'codex-error',
@@ -258,7 +261,7 @@ function sendMessage(ws: WebSocketLike, data: unknown): void {
       ws.send(JSON.stringify(data));
     }
   } catch (_error) {
-    console.error('[Codex] Error sending message:', _error);
+    log.error('Error sending message', { err: _error });
   }
 }
 

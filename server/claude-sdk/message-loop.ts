@@ -23,6 +23,7 @@ import { appSessionDb } from '@server/database/app-sessions';
 import { tokenUsageDb } from '@server/database/token-usage';
 import { notifySessionCompleted, notifySessionError } from '@server/notifications/events';
 import { sessionEntryCache, cwdToProjectName } from '@server/services/session-entry-cache';
+import { createLogger } from '@server/utils/logger';
 import { resolveModelPricing, calculateCost } from '@shared/pricing';
 import { isPlainRecord } from '@shared/utils/record';
 
@@ -34,6 +35,8 @@ import type { RawEntry } from '@server/services/session-entry-cache';
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { TokenCounts } from '@shared/pricing';
 import type { WebSocket } from 'ws';
+
+const log = createLogger(import.meta.url);
 
 // Combined writer type that accepts both WebSocket and MessageWriter
 type WriterType = (WebSocket | MessageWriter) & {
@@ -164,7 +167,7 @@ function handleTokenBudget(
   const tokenBudget = extractTokenBudget(message);
   if (!tokenBudget) return;
 
-  console.log('Token budget from modelUsage:', tokenBudget);
+  log.debug(`Token budget from modelUsage: ${JSON.stringify(tokenBudget)}`);
 
   // --- Persist to app_sessions (cumulative snapshot) ---
   let appSessionId = options.appSessionId;
@@ -193,7 +196,9 @@ function handleTokenBudget(
         model: tokenBudget.model,
       });
     } catch (err) {
-      console.error('Failed to persist token usage to app_sessions:', err);
+      log.error('Failed to persist token usage to app_sessions:', {
+        err: err instanceof Error ? err : new Error(String(err)),
+      });
     }
   }
 
@@ -242,7 +247,9 @@ function handleTokenBudget(
         });
       }
     } catch (err) {
-      console.error('Failed to persist token delta to token_usage_daily:', err);
+      log.error('Failed to persist token delta to token_usage_daily:', {
+        err: err instanceof Error ? err : new Error(String(err)),
+      });
     }
   }
 
@@ -509,7 +516,7 @@ export async function runPersistentMessageLoop({
   persistentWrapper: _persistentWrapper,
   tempSessionKey,
 }: PersistentMessageLoopParams): Promise<MessageLoopResult> {
-  console.log('🔄 Using manual iteration for persistent Query');
+  log.debug('Using manual iteration for persistent Query');
 
   let currentCapturedSessionId = capturedSessionId;
   let currentSessionCreatedSent = sessionCreatedSent;
@@ -546,7 +553,7 @@ export async function runPersistentMessageLoop({
     // Remap persistent Query from temporary key to real sessionId if needed
     if (tempSessionKey && result.capturedSessionId && !capturedSessionId) {
       const realSessionKey = `${options.cwd || 'global'}-${result.capturedSessionId}`;
-      console.log(`🔄 Remapping persistent Query from ${tempSessionKey} to ${realSessionKey}`);
+      log.debug(`Remapping persistent Query from ${tempSessionKey} to ${realSessionKey}`);
       // Note: The actual remapping would need to be handled in persistent-queries.js
     }
 
@@ -579,7 +586,7 @@ export function handleQueryCompletion({
 
   if (isPersistent && persistentWrapper) {
     // For persistent queries, don't cleanup - just reset timeout
-    console.log(`🔒 Keeping persistent Query alive for session`);
+    log.debug('Keeping persistent Query alive for session');
     const sessionKey = `${options.cwd || 'global'}-${sessionId}`;
     resetQueryTimeout(sessionKey);
 
@@ -613,7 +620,7 @@ export function handleQueryError({
 
   if (isPersistent) {
     // For persistent queries, keep them alive even after error
-    console.log(`🔒 Error occurred, but keeping persistent Query alive for session`);
+    log.debug('Error occurred, but keeping persistent Query alive for session');
     const sessionKey = `${options.cwd || 'global'}-${sessionId}`;
     resetQueryTimeout(sessionKey);
 

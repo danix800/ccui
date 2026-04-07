@@ -3,6 +3,9 @@ import os from 'os';
 import path from 'path';
 
 import { notifySystemInfo } from '@server/notifications';
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
 
 const CHECK_INTERVAL_MS = 60 * 1000; // 1 minute
 const DEBOUNCE_MS = 5_000; // wait 5s after detecting change before notifying
@@ -36,7 +39,7 @@ function sendChangeNotification(): void {
 
   // Still different after debounce — send notification
   if (currentKey !== lastKey) {
-    console.log(`[IP Monitor] IP changed: ${lastKey} → ${currentKey}`);
+    log.info(`IP changed: ${lastKey} → ${currentKey}`);
     notifySystemInfo({
       ipAddresses: currentIps,
       oldIpAddresses: lastKnownIps,
@@ -76,7 +79,7 @@ function isMainWorktree(): boolean {
 
 export function startIpMonitor(port?: number): void {
   if (!isMainWorktree()) {
-    console.log('[IP Monitor] Skipped — not the main worktree');
+    log.info('Skipped — not the main worktree');
     return;
   }
 
@@ -85,10 +88,10 @@ export function startIpMonitor(port?: number): void {
 
   if (ips.length > 0) {
     lastKnownIps = ips;
-    console.log(`[IP Monitor] Local IPs: ${ips.join(', ')}`);
+    log.info(`Local IPs: ${ips.join(', ')}`);
     notifySystemInfo({ ipAddresses: ips, port: serverPort });
   } else {
-    console.log('[IP Monitor] No local IPv4 address found');
+    log.info('No local IPv4 address found');
   }
 
   monitorTimer = setInterval(checkIpChange, CHECK_INTERVAL_MS);

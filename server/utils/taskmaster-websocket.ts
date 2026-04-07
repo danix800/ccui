@@ -8,7 +8,11 @@
 
 import { WebSocket } from 'ws';
 
+import { createLogger } from '@server/utils/logger';
+
 import type { UnknownRecord } from '@shared/models/core/common';
+
+const log = createLogger(import.meta.url);
 
 // Type definitions
 interface WebSocketServer {
@@ -54,7 +58,7 @@ export function broadcastTaskMasterProjectUpdate(
   taskMasterData: unknown
 ): void {
   if (!wss || !projectName) {
-    console.warn('TaskMaster WebSocket broadcast: Missing wss or projectName');
+    log.warn('TaskMaster WebSocket broadcast: Missing wss or projectName');
     return;
   }
 
@@ -70,7 +74,7 @@ export function broadcastTaskMasterProjectUpdate(
       try {
         client.send(JSON.stringify(message));
       } catch (error) {
-        console.error('Error sending TaskMaster project update:', error);
+        log.error('Error sending TaskMaster project update', { err: error });
       }
     }
   });
@@ -88,7 +92,7 @@ export function broadcastTaskMasterTasksUpdate(
   tasksData: unknown
 ): void {
   if (!wss || !projectName) {
-    console.warn('TaskMaster WebSocket broadcast: Missing wss or projectName');
+    log.warn('TaskMaster WebSocket broadcast: Missing wss or projectName');
     return;
   }
 
@@ -104,7 +108,7 @@ export function broadcastTaskMasterTasksUpdate(
       try {
         client.send(JSON.stringify(message));
       } catch (error) {
-        console.error('Error sending TaskMaster tasks update:', error);
+        log.error('Error sending TaskMaster tasks update', { err: error });
       }
     }
   });
@@ -117,7 +121,7 @@ export function broadcastTaskMasterTasksUpdate(
  */
 export function broadcastMCPStatusChange(wss: WebSocketServer, mcpStatus: unknown): void {
   if (!wss) {
-    console.warn('TaskMaster WebSocket broadcast: Missing wss');
+    log.warn('TaskMaster WebSocket broadcast: Missing wss');
     return;
   }
 
@@ -132,7 +136,7 @@ export function broadcastMCPStatusChange(wss: WebSocketServer, mcpStatus: unknow
       try {
         client.send(JSON.stringify(message));
       } catch (error) {
-        console.error('Error sending TaskMaster MCP status update:', error);
+        log.error('Error sending TaskMaster MCP status update', { err: error });
       }
     }
   });
@@ -150,7 +154,7 @@ export function broadcastTaskMasterUpdate(
   data: UnknownRecord = {}
 ): void {
   if (!wss || !updateType) {
-    console.warn('TaskMaster WebSocket broadcast: Missing wss or updateType');
+    log.warn('TaskMaster WebSocket broadcast: Missing wss or updateType');
     return;
   }
 
@@ -166,7 +170,7 @@ export function broadcastTaskMasterUpdate(
       try {
         client.send(JSON.stringify(message));
       } catch (error) {
-        console.error('Error sending TaskMaster update:', error);
+        log.error('Error sending TaskMaster update', { err: error });
       }
     }
   });

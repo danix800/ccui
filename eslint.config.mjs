@@ -159,9 +159,17 @@ export default tseslint.config(
       'no-unused-vars': 'off', // Use @typescript-eslint/no-unused-vars instead
 
       // General code quality
-      'no-console': 'off', // Allow console for this project
+      'no-console': ['error'], // Enforced: use createLogger() instead of raw console.*
       'prefer-const': 'warn',
       'no-var': 'error',
+    },
+  },
+
+  // Frontend: no-console migration pending — keep off until src/ files are migrated
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-console': 'off',
     },
   },
 
@@ -176,6 +184,7 @@ export default tseslint.config(
     },
     rules: {
       '@typescript-eslint/no-explicit-any': 'off', // Allow any in tests
+      'no-console': 'off', // Allow console in tests
     },
   },
 

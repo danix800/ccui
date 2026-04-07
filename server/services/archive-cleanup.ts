@@ -1,4 +1,7 @@
 import { archiveDb } from '@server/database/archive';
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
 
 const DEFAULT_RETENTION_DAYS = 365;
 const CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -21,12 +24,10 @@ function runCleanup(): void {
   try {
     const cleaned = archiveDb.cleanupExpiredArchives(retentionDays);
     if (cleaned > 0) {
-      console.log(
-        `[Archive Cleanup] Removed ${cleaned} expired archived sessions (retention: ${retentionDays} days)`
-      );
+      log.info(`Removed ${cleaned} expired archived sessions (retention: ${retentionDays} days)`);
     }
   } catch (err) {
-    console.error('[Archive Cleanup] Error:', err);
+    log.error('Cleanup error', { err });
   }
 }
 

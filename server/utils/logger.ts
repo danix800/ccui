@@ -1,159 +1,208 @@
 /**
- * Centralized logging utility with timestamp support
- * Maintains backward compatibility with existing logging patterns
+ * Centralized logging utility with module-based filtering and structured output.
+ *
+ * Usage:
+ *   import { createLogger } from '@server/utils/logger';
+ *   const log = createLogger(import.meta.url);
+ *   log.debug('cache hit', { key, age });
+ *   log.info('server started', { port });
+ *   log.warn('deprecated API called');
+ *   log.error('failed to read', { err, filePath });
  */
 
-// Type definitions
-interface Colors {
-  reset: string;
-  bright: string;
-  cyan: string;
-  green: string;
-  yellow: string;
-  blue: string;
-  red: string;
-  dim: string;
+import { basename, extname } from 'path';
+import { fileURLToPath } from 'url';
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+type Context = Record<string, unknown>;
+
+interface ModuleLogger {
+  debug(message: string, context?: Context): void;
+  info(message: string, context?: Context): void;
+  warn(message: string, context?: Context): void;
+  error(message: string, context?: Context): void;
 }
 
-interface ColorFunctions {
-  info: (text: string) => string;
-  ok: (text: string) => string;
-  warn: (text: string) => string;
-  error: (text: string) => string;
-  tip: (text: string) => string;
-  bright: (text: string) => string;
-  dim: (text: string) => string;
+// ─── ANSI Colors ──────────────────────────────────────────────────────────────
+
+const RESET = '\x1b[0m';
+const DIM = '\x1b[2m';
+const CYAN = '\x1b[36m';
+const YELLOW = '\x1b[33m';
+const RED = '\x1b[31m';
+const BOLD = '\x1b[1m';
+
+// ─── Level Config ─────────────────────────────────────────────────────────────
+
+const LEVELS: Record<LogLevel, number> = {
+  debug: 0,
+  info: 1,
+  warn: 2,
+  error: 3,
+};
+
+// Level display tags (padded to 5 chars for alignment)
+const LEVEL_TAGS: Record<LogLevel, string> = {
+  debug: `${DIM}[DEBUG]${RESET}`,
+  info: `${CYAN}[INFO] ${RESET}`,
+  warn: `${YELLOW}[WARN] ${RESET}`,
+  error: `${BOLD}${RED}[ERROR]${RESET}`,
+};
+
+// ─── Runtime Configuration ────────────────────────────────────────────────────
+
+/**
+ * Resolve effective log level from LOG_LEVEL env var.
+ * Default: debug in development, info in production.
+ */
+function resolveMinLevel(): number {
+  const envLevel = process.env.LOG_LEVEL?.toLowerCase() as LogLevel | undefined;
+  if (envLevel && envLevel in LEVELS) {
+    return LEVELS[envLevel];
+  }
+  // Default: debug in dev, info in prod
+  return process.env.NODE_ENV === 'production' ? LEVELS.info : LEVELS.debug;
 }
 
-interface Logger {
-  log: (message: string) => void;
-  error: (message: string) => void;
-  warn: (message: string) => void;
-  debug: (message: string) => void;
-  info: (message: string) => void;
-  ok: (message: string) => void;
-  warning: (message: string) => void;
-  err: (message: string) => void;
-  tip: (message: string) => void;
-  colored: (coloredText: string) => void;
-  colors: ColorFunctions;
-  timestamp: () => string;
+/**
+ * Parse LOG_MODULES glob patterns into a matcher function.
+ * Supports '*' wildcard. E.g. "ws-*,entry-cache"
+ */
+function resolveModuleFilter(): ((module: string) => boolean) | null {
+  const raw = process.env.LOG_MODULES;
+  if (!raw) return null;
+
+  const patterns = raw.split(',').map((p) => p.trim().toLowerCase());
+
+  return (module: string): boolean => {
+    const mod = module.toLowerCase();
+    return patterns.some((pattern) => {
+      if (pattern === '*') return true;
+      if (pattern.endsWith('*')) {
+        return mod.startsWith(pattern.slice(0, -1));
+      }
+      if (pattern.startsWith('*')) {
+        return mod.endsWith(pattern.slice(1));
+      }
+      return mod === pattern;
+    });
+  };
 }
 
-interface OriginalConsole {
-  log: (...args: unknown[]) => void;
-  error: (...args: unknown[]) => void;
-  warn: (...args: unknown[]) => void;
+// Resolved once at module load — hot enough to not need lazy evaluation
+let minLevel = resolveMinLevel();
+let moduleFilter = resolveModuleFilter();
+
+/**
+ * Re-read env vars (for testing or dynamic reconfiguration).
+ * Not typically needed in production.
+ */
+export function reconfigureLogger(): void {
+  minLevel = resolveMinLevel();
+  moduleFilter = resolveModuleFilter();
 }
 
-const colors: Colors = {
-  reset: '\x1b[0m',
-  bright: '\x1b[1m',
-  cyan: '\x1b[36m',
-  green: '\x1b[32m',
-  yellow: '\x1b[33m',
-  blue: '\x1b[34m',
-  red: '\x1b[31m',
-  dim: '\x1b[2m',
+// ─── Core Helpers ─────────────────────────────────────────────────────────────
+
+/**
+ * Derive a short module name from import.meta.url.
+ * "file:///...server/services/message-service.ts" → "message-service"
+ */
+function deriveModuleName(importMetaUrl: string): string {
+  try {
+    const filePath = fileURLToPath(importMetaUrl);
+    const filename = basename(filePath, extname(filePath));
+    return filename;
+  } catch {
+    // Fallback if parsing fails
+    return importMetaUrl;
+  }
+}
+
+/**
+ * Format context object as "key=value" pairs appended to message.
+ */
+function formatContext(context?: Context): string {
+  if (!context || Object.keys(context).length === 0) return '';
+  return (
+    ' ' +
+    Object.entries(context)
+      .map(([k, v]) => {
+        if (v instanceof Error) {
+          return `${k}=${v.message}`;
+        }
+        if (typeof v === 'object' && v !== null) {
+          return `${k}=${JSON.stringify(v)}`;
+        }
+        return `${k}=${String(v)}`;
+      })
+      .join(' ')
+  );
+}
+
+// Store original console methods before any monkey-patching
+// eslint-disable-next-line no-console
+const _origLog = console.log;
+// eslint-disable-next-line no-console
+const _origWarn = console.warn;
+// eslint-disable-next-line no-console
+const _origError = console.error;
+
+function emit(level: LogLevel, module: string, message: string, context?: Context): void {
+  if (LEVELS[level] < minLevel) return;
+  if (moduleFilter && !moduleFilter(module)) return;
+
+  const timestamp = new Date().toISOString();
+  const tag = LEVEL_TAGS[level];
+  const ctx = formatContext(context);
+  const line = `[${timestamp}] ${tag} [${module}] ${message}${ctx}`;
+
+  if (level === 'error') {
+    _origError(line);
+  } else if (level === 'warn') {
+    _origWarn(line);
+  } else {
+    _origLog(line);
+  }
+}
+
+// ─── Public API ───────────────────────────────────────────────────────────────
+
+/**
+ * Create a logger bound to a specific module.
+ *
+ * Backend usage (auto-derive module name from file path):
+ *   const log = createLogger(import.meta.url);
+ *
+ * @param importMetaUrl - Pass `import.meta.url` to auto-derive the module name.
+ */
+export function createLogger(importMetaUrl: string): ModuleLogger {
+  const module = deriveModuleName(importMetaUrl);
+  return {
+    debug: (message: string, context?: Context) => emit('debug', module, message, context),
+    info: (message: string, context?: Context) => emit('info', module, message, context),
+    warn: (message: string, context?: Context) => emit('warn', module, message, context),
+    error: (message: string, context?: Context) => emit('error', module, message, context),
+  };
+}
+
+// ─── Legacy Exports (backward compatibility) ──────────────────────────────────
+
+/**
+ * For files that need access to original console before monkey-patching.
+ * @deprecated Prefer createLogger(import.meta.url) instead.
+ */
+export const originalConsole = {
+  log: _origLog,
+  error: _origError,
+  warn: _origWarn,
 };
 
 /**
- * Get current timestamp in ISO 8601 format
- * @returns Timestamp like [2026-02-04T12:34:56.789Z]
+ * @deprecated Use createLogger(import.meta.url) instead.
  */
-function getTimestamp(): string {
+export function getTimestamp(): string {
   return `[${new Date().toISOString()}]`;
 }
-
-// Store original console methods BEFORE monkey patching
-const originalLog = console.log;
-const originalError = console.error;
-const originalWarn = console.warn;
-
-/**
- * Core logging function that adds timestamp to any message
- * Uses ORIGINAL console methods to avoid double timestamps
- * @param message - The log message
- * @param logFn - The original console method to use
- */
-function logWithTimestamp(
-  message: string,
-  logFn: (...args: unknown[]) => void = originalLog
-): void {
-  const timestamp = getTimestamp();
-  logFn(`${timestamp} ${message}`);
-}
-
-/**
- * Color utility functions
- */
-const c: ColorFunctions = {
-  info: (text: string): string => `${colors.cyan}${text}${colors.reset}`,
-  ok: (text: string): string => `${colors.green}${text}${colors.reset}`,
-  warn: (text: string): string => `${colors.yellow}${text}${colors.reset}`,
-  error: (text: string): string => `${colors.red}${text}${colors.reset}`,
-  tip: (text: string): string => `${colors.blue}${text}${colors.reset}`,
-  bright: (text: string): string => `${colors.bright}${text}${colors.reset}`,
-  dim: (text: string): string => `${colors.dim}${text}${colors.reset}`,
-};
-
-/**
- * Logger object with timestamp-enabled methods
- * Uses original console methods to avoid double timestamps
- */
-const logger: Logger = {
-  // Raw logging with timestamp
-  log: (message: string): void => logWithTimestamp(message, originalLog),
-  error: (message: string): void => logWithTimestamp(message, originalError),
-  warn: (message: string): void => logWithTimestamp(message, originalWarn),
-
-  // Level-specific logging with colors and timestamps
-  debug: (message: string): void => logWithTimestamp(`${c.dim('[DEBUG]')} ${message}`, originalLog),
-  info: (message: string): void => logWithTimestamp(`${c.info('[INFO]')} ${message}`, originalLog),
-  ok: (message: string): void => logWithTimestamp(`${c.ok('[OK]')} ${message}`, originalLog),
-  warning: (message: string): void =>
-    logWithTimestamp(`${c.warn('[WARN]')} ${message}`, originalWarn),
-  err: (message: string): void =>
-    logWithTimestamp(`${c.error('[ERROR]')} ${message}`, originalError),
-  tip: (message: string): void => logWithTimestamp(`${c.tip('[TIP]')} ${message}`, originalLog),
-
-  // Convenience method for colored messages without level prefix
-  colored: (coloredText: string): void => logWithTimestamp(coloredText, originalLog),
-
-  // Access to color functions for manual formatting
-  colors: c,
-
-  // Direct access to timestamp function for custom formatting
-  timestamp: getTimestamp,
-};
-
-/**
- * Backward compatibility: Monkey patch console methods to add timestamps
- * This ensures existing console.log/error/warn calls automatically get timestamps
- */
-console.log = function (...args: unknown[]): void {
-  const timestamp = getTimestamp();
-  originalLog(timestamp, ...args);
-};
-
-console.error = function (...args: unknown[]): void {
-  const timestamp = getTimestamp();
-  originalError(timestamp, ...args);
-};
-
-console.warn = function (...args: unknown[]): void {
-  const timestamp = getTimestamp();
-  originalWarn(timestamp, ...args);
-};
-
-export { logger, c, getTimestamp };
-
-// For files that want to opt out of monkey patching
-export const originalConsole: OriginalConsole = {
-  log: originalLog,
-  error: originalError,
-  warn: originalWarn,
-};
-
-// Also export as default for convenience
-export default logger;

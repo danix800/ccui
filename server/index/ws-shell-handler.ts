@@ -19,7 +19,10 @@ import {
   handleShellInput,
   handleShellResize,
 } from '@server/index/ws-shell-utils';
+import { createLogger } from '@server/utils/logger';
 import { isRecord } from '@shared/utils/record';
+
+const log = createLogger(import.meta.url);
 
 import type { PtySessionInfo } from '@server/index/shared-state';
 import type { IPty } from 'node-pty';
@@ -200,7 +203,7 @@ class ShellSessionMapAdapter implements Map<string, ShellSession> {
  * @param ws - The WebSocket connection
  */
 export function handleShellConnection(ws: WebSocket): void {
-  console.log('Shell client connected');
+  log.debug('Shell client connected');
   const ptySessionsMap = getPtySessionsMap();
   const shellSessionMap = new ShellSessionMapAdapter(ptySessionsMap);
   const _PTY_SESSION_TIMEOUT = getPtySessionTimeout();
@@ -217,7 +220,7 @@ export function handleShellConnection(ws: WebSocket): void {
 
       const data = parseShellWsMessage(parsed);
       if (!data) return;
-      console.log('Shell message received:', data.type);
+      log.debug(`Shell message received: ${data.type}`);
 
       if (data.type === 'init') {
         const result = handleInit(data, ws, ptySessionsMap, shellSessionMap, _PTY_SESSION_TIMEOUT);
@@ -233,7 +236,7 @@ export function handleShellConnection(ws: WebSocket): void {
         handleShellResize({ cols: data.cols ?? 80, rows: data.rows ?? 24 }, shellProcess);
       }
     } catch (error: unknown) {
-      console.error('[ERROR] Shell WebSocket error:', getErrorMessage(error));
+      log.error(`Shell WebSocket error: ${getErrorMessage(error)}`);
       if (ws.readyState === WebSocket.OPEN) {
         ws.send(
           JSON.stringify({
@@ -246,16 +249,16 @@ export function handleShellConnection(ws: WebSocket): void {
   });
 
   ws.on('close', () => {
-    console.log('Shell client disconnected');
+    log.debug('Shell client disconnected');
 
     if (ptySessionKey) {
       const session = ptySessionsMap.get(ptySessionKey);
       if (isPtySession(session)) {
-        console.log('PTY session kept alive, will timeout in 30 minutes:', ptySessionKey);
+        log.debug(`PTY session kept alive, will timeout in 30 minutes: ${ptySessionKey}`);
         session.ws = null;
 
         session.timeoutId = setTimeout(() => {
-          console.log('PTY session timeout, killing process:', ptySessionKey);
+          log.debug(`PTY session timeout, killing process: ${ptySessionKey}`);
           session.pty.kill();
           ptySessionsMap.delete(ptySessionKey!);
         }, _PTY_SESSION_TIMEOUT);
@@ -264,7 +267,7 @@ export function handleShellConnection(ws: WebSocket): void {
   });
 
   ws.on('error', (error: Error) => {
-    console.error('[ERROR] Shell WebSocket error:', error);
+    log.error(`Shell WebSocket error: ${error.message}`, { err: error });
   });
 }
 
@@ -315,7 +318,7 @@ function handleInit(
   if (isLoginCommand) {
     const oldSession = ptySessionsMap.get(ptySessionKey);
     if (isPtySession(oldSession)) {
-      console.log('Cleaning up existing login session:', ptySessionKey);
+      log.debug(`Cleaning up existing login session: ${ptySessionKey}`);
       if (oldSession.timeoutId) clearTimeout(oldSession.timeoutId);
       if (oldSession.pty && oldSession.pty.kill) oldSession.pty.kill();
       ptySessionsMap.delete(ptySessionKey);
@@ -355,7 +358,7 @@ function reconnectToSession(
   ws: WebSocket,
   ptySessionKey: string
 ): SessionResult {
-  console.log('Reconnecting to existing PTY session:', ptySessionKey);
+  log.debug(`Reconnecting to existing PTY session: ${ptySessionKey}`);
   const shellProcess = existingSession.pty;
 
   if (existingSession.timeoutId) {
@@ -370,7 +373,7 @@ function reconnectToSession(
   );
 
   if (existingSession.buffer && existingSession.buffer.length > 0) {
-    console.log(`Sending ${existingSession.buffer.length} buffered messages`);
+    log.debug(`Sending ${existingSession.buffer.length} buffered messages`);
     existingSession.buffer.forEach((bufferedData) => {
       ws.send(
         JSON.stringify({
@@ -412,14 +415,13 @@ function startNewSession(
   initialCommand: string | undefined,
   isPlainShell: boolean
 ): SessionResult | null {
-  console.log('[INFO] Starting shell in:', projectPath);
-  console.log(
-    'Session info:',
-    hasSession ? `Resume session ${sessionId}` : isPlainShell ? 'Plain shell mode' : 'New session'
+  log.info(`Starting shell in: ${projectPath}`);
+  log.debug(
+    `Session info: ${hasSession ? `Resume session ${sessionId}` : isPlainShell ? 'Plain shell mode' : 'New session'}`
   );
-  console.log('Provider:', isPlainShell ? 'plain-shell' : provider);
+  log.debug(`Provider: ${isPlainShell ? 'plain-shell' : provider}`);
   if (initialCommand) {
-    console.log('Initial command:', initialCommand);
+    log.debug(`Initial command: ${initialCommand}`);
   }
 
   // First send a welcome message
@@ -453,7 +455,7 @@ function startNewSession(
     // Use terminal dimensions from client if provided, otherwise use defaults
     const termCols = data.cols || 80;
     const termRows = data.rows || 24;
-    console.log('Using terminal dimensions:', termCols, 'x', termRows);
+    log.debug(`Using terminal dimensions: ${termCols} x ${termRows}`);
 
     const shellProcess = pty.spawn(shell, shellArgs, {
       name: 'xterm-256color',
@@ -470,7 +472,7 @@ function startNewSession(
       },
     });
 
-    console.log('Shell process started with PTY, PID:', shellProcess.pid);
+    log.debug(`Shell process started with PTY, PID: ${shellProcess.pid}`);
 
     ptySessionsMap.set(ptySessionKey, {
       pty: shellProcess,
@@ -487,7 +489,7 @@ function startNewSession(
 
     return { key: ptySessionKey, process: shellProcess };
   } catch (spawnError: unknown) {
-    console.error('[ERROR] Error spawning process:', getErrorMessage(spawnError));
+    log.error(`Error spawning process: ${getErrorMessage(spawnError)}`);
     ws.send(
       JSON.stringify({
         type: 'output',

@@ -12,10 +12,12 @@ import express from 'express';
 
 import { extractProjectDirectory } from '@server/projects';
 import { executeTaskMasterCommand } from '@server/routes/taskmaster/cli-utils';
+import { createLogger } from '@server/utils/logger';
 import { broadcastTaskMasterTasksUpdate } from '@server/utils/taskmaster-websocket';
 
 import type { Request, Response } from 'express';
 
+const log = createLogger(import.meta.url);
 const router = express.Router();
 
 // interface PrdFile {
@@ -100,7 +102,7 @@ router.get('/:projectName', async (req: Request, res: Response): Promise<void> =
         timestamp: new Date().toISOString(),
       });
     } catch (readError) {
-      console.error('Error reading docs directory:', readError);
+      log.error('failed to read docs directory', { err: readError });
       res.status(500).json({
         error: 'Failed to read PRD files',
         message: readError instanceof Error ? readError.message : 'Unknown error',
@@ -108,7 +110,7 @@ router.get('/:projectName', async (req: Request, res: Response): Promise<void> =
       return;
     }
   } catch (error) {
-    console.error('PRD list error:', error);
+    log.error('PRD list error', { err: error });
     res.status(500).json({
       error: 'Failed to list PRD files',
       message: error instanceof Error ? error.message : 'Unknown error',
@@ -162,7 +164,7 @@ router.post('/:projectName', async (req: Request, res: Response): Promise<void> 
     try {
       await fsPromises.mkdir(docsPath, { recursive: true });
     } catch (_error) {
-      console.error('Failed to create docs directory:', _error);
+      log.error('failed to create docs directory', { err: _error });
       res.status(500).json({
         error: 'Failed to create directory',
         message: _error instanceof Error ? _error.message : 'Unknown error',
@@ -189,7 +191,7 @@ router.post('/:projectName', async (req: Request, res: Response): Promise<void> 
         timestamp: new Date().toISOString(),
       });
     } catch (writeError) {
-      console.error('Failed to write PRD file:', writeError);
+      log.error('failed to write PRD file', { err: writeError });
       res.status(500).json({
         error: 'Failed to write PRD file',
         message: writeError instanceof Error ? writeError.message : 'Unknown error',
@@ -197,7 +199,7 @@ router.post('/:projectName', async (req: Request, res: Response): Promise<void> 
       return;
     }
   } catch (error) {
-    console.error('PRD create/update error:', error);
+    log.error('PRD create/update error', { err: error });
     res.status(500).json({
       error: 'Failed to create/update PRD file',
       message: error instanceof Error ? error.message : 'Unknown error',
@@ -255,7 +257,7 @@ router.get('/:projectName/:fileName', async (req: Request, res: Response): Promi
         timestamp: new Date().toISOString(),
       });
     } catch (readError) {
-      console.error('Failed to read PRD file:', readError);
+      log.error('failed to read PRD file', { err: readError });
       res.status(500).json({
         error: 'Failed to read PRD file',
         message: readError instanceof Error ? readError.message : 'Unknown error',
@@ -263,7 +265,7 @@ router.get('/:projectName/:fileName', async (req: Request, res: Response): Promi
       return;
     }
   } catch (error) {
-    console.error('PRD read error:', error);
+    log.error('PRD read error', { err: error });
     res.status(500).json({
       error: 'Failed to read PRD file',
       message: error instanceof Error ? error.message : 'Unknown error',
@@ -316,7 +318,7 @@ router.delete('/:projectName/:fileName', async (req: Request, res: Response): Pr
         timestamp: new Date().toISOString(),
       });
     } catch (deleteError) {
-      console.error('Failed to delete PRD file:', deleteError);
+      log.error('failed to delete PRD file', { err: deleteError });
       res.status(500).json({
         error: 'Failed to delete PRD file',
         message: deleteError instanceof Error ? deleteError.message : 'Unknown error',
@@ -324,7 +326,7 @@ router.delete('/:projectName/:fileName', async (req: Request, res: Response): Pr
       return;
     }
   } catch (error) {
-    console.error('PRD delete error:', error);
+    log.error('PRD delete error', { err: error });
     res.status(500).json({
       error: 'Failed to delete PRD file',
       message: error instanceof Error ? error.message : 'Unknown error',
@@ -402,7 +404,7 @@ router.post('/parse-prd/:projectName', async (req: Request, res: Response): Prom
           timestamp: new Date().toISOString(),
         });
       } else {
-        console.error('Parse PRD failed:', result.stderr);
+        log.error('parse PRD failed', { stderr: result.stderr });
         res.status(500).json({
           error: 'Failed to parse PRD',
           message: result.stderr || result.stdout,
@@ -410,14 +412,14 @@ router.post('/parse-prd/:projectName', async (req: Request, res: Response): Prom
         });
       }
     } catch (error) {
-      console.error('Parse PRD command error:', error);
+      log.error('parse PRD command error', { err: error });
       res.status(500).json({
         error: 'Failed to execute parse PRD command',
         message: error instanceof Error ? error.message : 'Unknown error',
       });
     }
   } catch (error) {
-    console.error('Parse PRD error:', error);
+    log.error('parse PRD error', { err: error });
     res.status(500).json({
       error: 'Failed to parse PRD',
       message: error instanceof Error ? error.message : 'Unknown error',

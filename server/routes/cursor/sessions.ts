@@ -6,11 +6,14 @@ import path from 'path';
 import { open } from 'sqlite';
 import sqlite3 from 'sqlite3';
 
+import { createLogger } from '@server/utils/logger';
 import { isRecord } from '@shared/utils/record';
 
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { Request, Response } from 'express';
 import type { Database } from 'sqlite';
+
+const log = createLogger(import.meta.url);
 
 interface CursorSession {
   id: string;
@@ -162,7 +165,9 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
                 }
               }
             } catch (_e) {
-              console.log(`Could not parse meta value for key ${row.key}:`, (_e as Error).message);
+              log.debug(`Could not parse meta value for key ${row.key}`, {
+                err: (_e as Error).message,
+              });
             }
           }
         }
@@ -246,11 +251,11 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
                   preview.substring(0, 100) + (preview.length > 100 ? '...' : '');
               }
             } catch (_e) {
-              console.log('Could not parse blob data:', (_e as Error).message);
+              log.debug('Could not parse blob data', { err: (_e as Error).message });
             }
           }
         } catch (_e) {
-          console.log('Could not read blobs:', (_e as Error).message);
+          log.debug('Could not read blobs', { err: (_e as Error).message });
         }
 
         await db.close();
@@ -264,7 +269,7 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
 
         sessions.push(sessionData);
       } catch (error) {
-        console.log(`Could not read session ${sessionId}:`, (error as Error).message);
+        log.debug(`Could not read session ${sessionId}`, { err: (error as Error).message });
       }
     }
 
@@ -294,7 +299,7 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
       path: cursorChatsPath,
     });
   } catch (error) {
-    console.error('Error reading Cursor sessions:', error);
+    log.error('Error reading Cursor sessions:', { err: error });
     res.status(500).json({
       error: 'Failed to read Cursor sessions',
       details: (error as Error).message,
@@ -345,7 +350,7 @@ export async function getSession(req: Request, res: Response): Promise<void> {
           const parsed = JSON.parse(blob.data.toString('utf8'));
           jsonBlobs.push({ ...blob, parsed });
         } catch (_e) {
-          console.log('Failed to parse JSON blob:', blob.rowid);
+          log.debug('Failed to parse JSON blob', { rowid: blob.rowid });
         }
       } else if (blob.data) {
         // Protobuf blob - extract parent references
@@ -504,7 +509,7 @@ export async function getSession(req: Request, res: Response): Promise<void> {
         }
       } catch (e) {
         // Skip blobs that cause errors
-        console.log(`Skipping blob ${blob.id}: ${(e as Error).message}`);
+        log.debug(`Skipping blob ${blob.id}: ${(e as Error).message}`);
       }
     }
 
@@ -521,7 +526,7 @@ export async function getSession(req: Request, res: Response): Promise<void> {
       } as CursorSessionDetail,
     });
   } catch (error) {
-    console.error('Error reading Cursor session:', error);
+    log.error('Error reading Cursor session:', { err: error });
     res.status(500).json({
       error: 'Failed to read Cursor session',
       details: (error as Error).message,

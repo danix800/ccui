@@ -1,6 +1,7 @@
 import express from 'express';
 
 import { notebookDb, userDb } from '@server/database/db';
+import { createLogger } from '@server/utils/logger';
 
 import type { Request, Response, Router } from 'express';
 
@@ -11,6 +12,8 @@ interface NotebooksDependencies {
 export default function createNotebooksRouter(dependencies: NotebooksDependencies): Router {
   const { localhostOnly } = dependencies;
   const router = express.Router();
+
+  const log = createLogger(import.meta.url);
 
   /** Resolve the default (first) user for internal API calls. */
   function getDefaultUserId(): number | null {
@@ -29,7 +32,7 @@ export default function createNotebooksRouter(dependencies: NotebooksDependencie
       const notebooks = notebookDb.getAll(userId);
       res.json({ success: true, notebooks });
     } catch (error) {
-      console.error('Error fetching notebooks:', error);
+      log.error('Error fetching notebooks:', { err: error });
       res.status(500).json({ error: 'Failed to fetch notebooks' });
     }
   });
@@ -54,7 +57,7 @@ export default function createNotebooksRouter(dependencies: NotebooksDependencie
       }
       res.json({ success: true, notebook });
     } catch (error) {
-      console.error('Error fetching notebook:', error);
+      log.error('Error fetching notebook:', { err: error });
       res.status(500).json({ error: 'Failed to fetch notebook' });
     }
   });
@@ -71,7 +74,7 @@ export default function createNotebooksRouter(dependencies: NotebooksDependencie
       const notebook = notebookDb.create(userId, title || 'Untitled', content || '');
       res.status(201).json({ success: true, notebook });
     } catch (error) {
-      console.error('Error creating notebook:', error);
+      log.error('Error creating notebook:', { err: error });
       res.status(500).json({ error: 'Failed to create notebook' });
     }
   });
@@ -97,7 +100,7 @@ export default function createNotebooksRouter(dependencies: NotebooksDependencie
       }
       res.json({ success: true, notebook });
     } catch (error) {
-      console.error('Error updating notebook:', error);
+      log.error('Error updating notebook:', { err: error });
       res.status(500).json({ error: 'Failed to update notebook' });
     }
   });
@@ -122,7 +125,7 @@ export default function createNotebooksRouter(dependencies: NotebooksDependencie
       }
       res.json({ success: true });
     } catch (error) {
-      console.error('Error deleting notebook:', error);
+      log.error('Error deleting notebook:', { err: error });
       res.status(500).json({ error: 'Failed to delete notebook' });
     }
   });

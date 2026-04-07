@@ -4,15 +4,18 @@ import path from 'path';
 import { promisify } from 'util';
 
 import { extractProjectDirectory } from '@server/projects';
+import { createLogger } from '@server/utils/logger';
 
 const execAsync = promisify(exec);
+
+const log = createLogger(import.meta.url);
 
 // Helper function to get the actual project path from the encoded project name
 export async function getActualProjectPath(projectName: string): Promise<string> {
   try {
     return await extractProjectDirectory(projectName);
   } catch (error) {
-    console.error(`Error extracting project directory for ${projectName}:`, error);
+    log.error(`Error extracting project directory for ${projectName}:`, { err: error });
     // Fallback to the old method
     return projectName.replace(/-/g, '/');
   }

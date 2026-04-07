@@ -1,6 +1,9 @@
 import { userDb, apiKeysDb } from '@server/database/db';
+import { createLogger } from '@server/utils/logger';
 
 import type { Request, Response, NextFunction } from 'express';
+
+const log = createLogger(import.meta.url);
 
 // Types for Express requests with user context
 interface AuthenticatedRequest extends Request {
@@ -59,7 +62,7 @@ export const validateExternalApiKey = (
       next();
       return;
     } catch (error) {
-      console.error('Platform mode error:', error);
+      log.error('Platform mode error:', { err: error });
       res.status(500).json({ error: 'Platform mode: Failed to fetch user' });
       return;
     }
@@ -223,29 +226,28 @@ export async function cleanupProject(
   try {
     // Only clean up projects in the external-projects directory
     if (!projectPath.includes('.claude/external-projects')) {
-      console.warn('⚠️ Refusing to clean up non-external project:', projectPath);
+      log.warn('Refusing to clean up non-external project', { path: projectPath });
       return;
     }
 
-    console.log('🧹 Cleaning up project:', projectPath);
+    log.info('Cleaning up project', { path: projectPath });
     await fs.rm(projectPath, { recursive: true, force: true });
-    console.log('✅ Project cleaned up');
+    log.info('Project cleaned up');
 
     // Also clean up the Claude session directory if sessionId provided
     if (sessionId) {
       try {
         const sessionPath = path.join(os.homedir(), '.claude', 'sessions', sessionId);
-        console.log('🧹 Cleaning up session directory:', sessionPath);
+        log.info('Cleaning up session directory', { path: sessionPath });
         await fs.rm(sessionPath, { recursive: true, force: true });
-        console.log('✅ Session directory cleaned up');
+        log.info('Session directory cleaned up');
       } catch (error: unknown) {
-        console.error(
-          '⚠️ Failed to clean up session directory:',
-          error instanceof Error ? error.message : String(error)
-        );
+        log.error('Failed to clean up session directory:', {
+          err: error instanceof Error ? error.message : String(error),
+        });
       }
     }
   } catch (error: unknown) {
-    console.error('❌ Failed to clean up project:', error);
+    log.error('Failed to clean up project:', { err: error });
   }
 }

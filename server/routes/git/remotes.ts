@@ -1,10 +1,13 @@
 import express from 'express';
 
 import { getActualProjectPath, validateGitRepository, execAsync } from '@server/routes/git/shared';
+import { createLogger } from '@server/utils/logger';
 
 import type { Request, Response } from 'express';
 
 const router = express.Router();
+
+const log = createLogger(import.meta.url);
 
 // Fetch from remote (using smart remote detection)
 router.post('/fetch', async (req: Request, res: Response) => {
@@ -32,14 +35,14 @@ router.post('/fetch', async (req: Request, res: Response) => {
       remoteName = stdout.trim().split('/')[0]; // Extract remote name
     } catch (_error) {
       // No upstream, try to fetch from origin anyway
-      console.log('No upstream configured, using origin as fallback');
+      log.debug('No upstream configured, using origin as fallback');
     }
 
     const { stdout } = await execAsync(`git fetch ${remoteName}`, { cwd: projectPath });
 
     res.json({ success: true, output: stdout || 'Fetch completed successfully', remoteName });
   } catch (error) {
-    console.error('Git fetch error:', error);
+    log.error('Git fetch error:', { err: error });
     const errorMsg = error instanceof Error ? error.message : 'Unknown error';
     res.status(500).json({
       error: 'Fetch failed',
@@ -81,7 +84,7 @@ router.post('/pull', async (req: Request, res: Response) => {
       remoteBranch = tracking.split('/').slice(1).join('/'); // Extract branch name
     } catch (_error) {
       // No upstream, use fallback
-      console.log('No upstream configured, using origin/branch as fallback');
+      log.debug('No upstream configured, using origin/branch as fallback');
     }
 
     const { stdout } = await execAsync(`git pull ${remoteName} ${remoteBranch}`, {
@@ -95,7 +98,7 @@ router.post('/pull', async (req: Request, res: Response) => {
       remoteBranch,
     });
   } catch (error) {
-    console.error('Git pull error:', error);
+    log.error('Git pull error:', { err: error });
 
     // Enhanced error handling for common pull scenarios
     let errorMessage = 'Pull failed';
@@ -157,7 +160,7 @@ router.post('/push', async (req: Request, res: Response) => {
       remoteBranch = tracking.split('/').slice(1).join('/'); // Extract branch name
     } catch (_error) {
       // No upstream, use fallback
-      console.log('No upstream configured, using origin/branch as fallback');
+      log.debug('No upstream configured, using origin/branch as fallback');
     }
 
     const { stdout } = await execAsync(`git push ${remoteName} ${remoteBranch}`, {
@@ -171,7 +174,7 @@ router.post('/push', async (req: Request, res: Response) => {
       remoteBranch,
     });
   } catch (error) {
-    console.error('Git push error:', error);
+    log.error('Git push error:', { err: error });
 
     // Enhanced error handling for common push scenarios
     let errorMessage = 'Push failed';
@@ -263,7 +266,7 @@ router.post('/publish', async (req: Request, res: Response) => {
       branch,
     });
   } catch (error) {
-    console.error('Git publish error:', error);
+    log.error('Git publish error:', { err: error });
 
     // Enhanced error handling for common publish scenarios
     let errorMessage = 'Publish failed';

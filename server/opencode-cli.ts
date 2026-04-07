@@ -9,9 +9,12 @@ import {
   releaseServeInstance,
   sendServeMessage,
 } from '@server/opencode-serve';
+import { createLogger } from '@server/utils/logger';
 import { isRecord } from '@shared/utils/record';
 
 import type { ChildProcess } from 'child_process';
+
+const log = createLogger(import.meta.url);
 
 interface OpencodeRunOptions {
   sessionId?: string;
@@ -123,13 +126,11 @@ export async function runOpencode(
   try {
     const mcpCount = await writeOpencodeMcpConfig(workingDirectory);
     if (mcpCount > 0) {
-      console.log(
-        `[OpenCode] Injected ${mcpCount} MCP server(s) for session in ${workingDirectory}`
-      );
+      log.info(`Injected ${mcpCount} MCP server(s) for session in ${workingDirectory}`);
     }
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
-    console.warn(`[OpenCode] Failed to write MCP config: ${message}`);
+    log.warn(`Failed to write MCP config: ${message}`);
   }
 
   return new Promise((resolve, reject) => {
@@ -337,7 +338,7 @@ export async function runOpencode(
 
         if (!line) continue;
 
-        console.warn('[OpenCode] stderr:', line);
+        log.warn(`OpenCode stderr: ${line}`);
 
         // Detect permission auto-rejection messages from opencode CLI.
         // Format: "permission requested <description>; auto-rejecting"

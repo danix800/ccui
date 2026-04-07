@@ -11,12 +11,15 @@ import { SESSION_STATUS } from '@server/index/config';
 import { getConnectedClients, getPtySessionsMap, getWss, setWss } from '@server/index/shared-state';
 import { authenticateWebSocket } from '@server/middleware/auth';
 import appSessionRepository from '@server/repositories/app-session';
+import { createLogger } from '@server/utils/logger';
 import { transformToContractEvents } from '@server/ws/adapters/index';
 import { isPlainRecord as isRecord } from '@shared/utils/record';
 
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { WsEvent } from '@shared/models/ws/events';
 import type { Server as HttpServer, IncomingMessage } from 'http';
+
+const log = createLogger(import.meta.url);
 
 function asRecord(value: unknown): UnknownRecord | null {
   return isRecord(value) ? value : null;
@@ -173,10 +176,7 @@ function logWsDebug(direction: WsDebugDirection, connectionId: number, data: unk
 
   // Use a single-line JSON record; users can `tee` it and parse later.
   // Prefix makes it easy to grep without breaking JSON parsing (strip prefix if needed).
-  console.log(
-    '[WSDBG]',
-    JSON.stringify(record, (_k, v) => redactValue(v))
-  );
+  log.debug('[WSDBG] ' + JSON.stringify(record, (_k, v) => redactValue(v)));
 }
 
 /**
@@ -417,7 +417,7 @@ export function createWebSocketServer(
     // Skip editor proxy WebSocket requests — handled by setupEditorWebSocketProxy()
     if (url.startsWith('/api/editor/proxy')) return;
 
-    console.log('WebSocket connection attempt to:', url);
+    log.debug(`WebSocket connection attempt to: ${url}`);
 
     // Authenticate the WebSocket connection
     let user;
@@ -425,11 +425,11 @@ export function createWebSocketServer(
     if (process.env.VITE_IS_PLATFORM === 'true') {
       user = authenticateWebSocket('');
       if (!user) {
-        console.log('[WARN] Platform mode: No user found in database');
+        log.warn('Platform mode: No user found in database');
         socket.destroy();
         return;
       }
-      console.log('[OK] Platform mode WebSocket authenticated for user:', user.username);
+      log.info(`Platform mode WebSocket authenticated for user: ${user.username}`);
     } else {
       const parsedUrl = new URL(url, 'http://localhost');
       const token =
@@ -437,11 +437,11 @@ export function createWebSocketServer(
 
       user = authenticateWebSocket(token || '');
       if (!user) {
-        console.log('[WARN] WebSocket authentication failed');
+        log.warn('WebSocket authentication failed');
         socket.destroy();
         return;
       }
-      console.log('[OK] WebSocket authenticated for user:', user.username);
+      log.info(`WebSocket authenticated for user: ${user.username}`);
     }
 
     // Store user info in the request
@@ -460,7 +460,7 @@ export function createWebSocketServer(
   // WebSocket connection handler that routes based on URL path
   wss.on('connection', (ws: WebSocket, request: AuthenticatedRequest) => {
     const url = request.url;
-    console.log('[INFO] Client connected to:', url);
+    log.info(`Client connected to: ${url}`);
 
     // Parse URL to get pathname without query parameters
     const urlObj = new URL(url!, 'http://localhost');
@@ -473,7 +473,7 @@ export function createWebSocketServer(
     } else if (pathname === '/asr') {
       handleAsrConnection(ws);
     } else {
-      console.log('[WARN] Unknown WebSocket path:', pathname);
+      log.warn(`Unknown WebSocket path: ${pathname}`);
       ws.close();
     }
   });

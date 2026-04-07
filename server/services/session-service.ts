@@ -20,6 +20,9 @@ import { extractProjectDirectory } from '@server/projects/index';
 import { getOpencodeSessions } from '@server/projects/opencode-sessions';
 import { getProvider, listProviders } from '@server/providers/index';
 import appSessionService from '@server/services/app-session-service';
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
 
 import type { DbSessionMetadataWithPolicy } from '@server/database/sessions';
 import type { ClaudeProviderSessionMeta } from '@server/projects/claude-sessions';
@@ -110,7 +113,7 @@ class SessionService {
           model: options.model,
         });
       } catch (_err) {
-        console.error('[SessionService] Failed to save session metadata:', (_err as Error).message);
+        log.error('Failed to save session metadata', { err: (_err as Error).message });
       }
 
       // Track active session
@@ -527,7 +530,7 @@ class SessionService {
     try {
       sessionMetadataDb.deleteSessionMetadata(sessionId);
     } catch (_err) {
-      console.error('[SessionService] Failed to delete session metadata:', (_err as Error).message);
+      log.error('Failed to delete session metadata', { err: (_err as Error).message });
     }
 
     // Remove from active sessions

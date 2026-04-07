@@ -4,9 +4,11 @@ import { fileURLToPath } from 'url';
 
 import Database from 'better-sqlite3';
 
-import { c } from '@server/utils/logger';
+import { createLogger } from '@server/utils/logger';
 
 import type { UnknownRecord } from '@shared/models/core/common';
+
+const log = createLogger(import.meta.url);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -21,11 +23,11 @@ if (process.env.DATABASE_PATH) {
   try {
     if (!fs.existsSync(dbDir)) {
       fs.mkdirSync(dbDir, { recursive: true });
-      console.log(`Created database directory: ${dbDir}`);
+      log.info(`Created database directory: ${dbDir}`);
     }
   } catch (error) {
     const err = error as Error;
-    console.error(`Failed to create database directory ${dbDir}:`, err.message);
+    log.error(`Failed to create database directory ${dbDir}`, { err });
     throw error;
   }
 }
@@ -35,15 +37,13 @@ const db = new Database(DB_PATH);
 
 // Show app installation path prominently
 const appInstallPath = path.join(__dirname, '../..');
-console.log('');
-console.log(c.dim('═'.repeat(60)));
-console.log(`${c.info('[INFO]')} App Installation: ${c.bright(appInstallPath)}`);
-console.log(`${c.info('[INFO]')} Database: ${c.dim(path.relative(appInstallPath, DB_PATH))}`);
+log.info('═'.repeat(60));
+log.info(`App Installation: ${appInstallPath}`);
+log.info(`Database: ${path.relative(appInstallPath, DB_PATH)}`);
 if (process.env.DATABASE_PATH) {
-  console.log(`       ${c.dim('(Using custom DATABASE_PATH from environment)')}`);
+  log.info('(Using custom DATABASE_PATH from environment)');
 }
-console.log(c.dim('═'.repeat(60)));
-console.log('');
+log.info('═'.repeat(60));
 
 type ColumnInfo = { name: string } & UnknownRecord;
 
@@ -55,17 +55,17 @@ const runMigrations = (): void => {
     const columnNames = tableInfo.map((col) => col.name);
 
     if (!columnNames.includes('git_name')) {
-      console.log('Running migration: Adding git_name column');
+      log.info('Running migration: Adding git_name column');
       db.exec('ALTER TABLE users ADD COLUMN git_name TEXT');
     }
 
     if (!columnNames.includes('git_email')) {
-      console.log('Running migration: Adding git_email column');
+      log.info('Running migration: Adding git_email column');
       db.exec('ALTER TABLE users ADD COLUMN git_email TEXT');
     }
 
     if (!columnNames.includes('has_completed_onboarding')) {
-      console.log('Running migration: Adding has_completed_onboarding column');
+      log.info('Running migration: Adding has_completed_onboarding column');
       db.exec('ALTER TABLE users ADD COLUMN has_completed_onboarding BOOLEAN DEFAULT 0');
     }
 
@@ -74,7 +74,7 @@ const runMigrations = (): void => {
       .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='master_messages'")
       .all() as TableInfo[];
     if (tables.length === 0) {
-      console.log('Running migration: Creating master_messages table');
+      log.info('Running migration: Creating master_messages table');
       db.exec(`
         CREATE TABLE IF NOT EXISTS master_messages (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -104,7 +104,7 @@ const runMigrations = (): void => {
       .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='orchestration_tasks'")
       .all() as TableInfo[];
     if (orchTables.length === 0) {
-      console.log('Running migration: Creating orchestration_tasks table');
+      log.info('Running migration: Creating orchestration_tasks table');
       db.exec(`
         CREATE TABLE IF NOT EXISTS orchestration_tasks (
           id TEXT PRIMARY KEY,
@@ -137,7 +137,7 @@ const runMigrations = (): void => {
       .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='session_metadata'")
       .all() as TableInfo[];
     if (sessionMetaTables.length === 0) {
-      console.log('Running migration: Creating session_metadata table');
+      log.info('Running migration: Creating session_metadata table');
       db.exec(`
         CREATE TABLE IF NOT EXISTS session_metadata (
           session_id TEXT PRIMARY KEY,
@@ -156,7 +156,7 @@ const runMigrations = (): void => {
       .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='app_sessions'")
       .all() as TableInfo[];
     if (appSessionTables.length === 0) {
-      console.log('Running migration: Creating app_sessions table');
+      log.info('Running migration: Creating app_sessions table');
       db.exec(`
         CREATE TABLE IF NOT EXISTS app_sessions (
           app_session_id TEXT PRIMARY KEY,
@@ -181,7 +181,7 @@ const runMigrations = (): void => {
       .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='message_index'")
       .all() as TableInfo[];
     if (messageIndexTables.length === 0) {
-      console.log('Running migration: Creating message_index and FTS tables');
+      log.info('Running migration: Creating message_index and FTS tables');
       db.exec(`
         CREATE TABLE IF NOT EXISTS message_index (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -245,7 +245,7 @@ const runMigrations = (): void => {
       .get();
 
     if (!archiveTableExists) {
-      console.log('Running migration: Creating archive tables');
+      log.info('Running migration: Creating archive tables');
       db.exec(`
         CREATE TABLE IF NOT EXISTS archived_sessions (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -329,7 +329,7 @@ const runMigrations = (): void => {
         .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='notebooks'")
         .all();
       if (tables.length === 0) {
-        console.log('Running migration: Creating notebooks table');
+        log.info('Running migration: Creating notebooks table');
         db.exec(`
           CREATE TABLE IF NOT EXISTS notebooks (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -351,7 +351,7 @@ const runMigrations = (): void => {
       const appSessionCols = db.pragma('table_info(app_sessions)') as ColumnInfo[];
       const appSessionColNames = appSessionCols.map((col) => col.name);
       if (!appSessionColNames.includes('input_tokens')) {
-        console.log('Running migration: Adding token usage columns to app_sessions');
+        log.info('Running migration: Adding token usage columns to app_sessions');
         db.exec(`
           ALTER TABLE app_sessions ADD COLUMN input_tokens INTEGER DEFAULT 0;
           ALTER TABLE app_sessions ADD COLUMN output_tokens INTEGER DEFAULT 0;
@@ -369,7 +369,7 @@ const runMigrations = (): void => {
       const archivedCols = db.pragma('table_info(archived_sessions)') as ColumnInfo[];
       const archivedColNames = archivedCols.map((col) => col.name);
       if (!archivedColNames.includes('input_tokens')) {
-        console.log('Running migration: Adding token usage columns to archived_sessions');
+        log.info('Running migration: Adding token usage columns to archived_sessions');
         db.exec(`
           ALTER TABLE archived_sessions ADD COLUMN input_tokens INTEGER DEFAULT 0;
           ALTER TABLE archived_sessions ADD COLUMN output_tokens INTEGER DEFAULT 0;
@@ -387,7 +387,7 @@ const runMigrations = (): void => {
         .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='token_usage_daily'")
         .all() as TableInfo[];
       if (tokenUsageTables.length === 0) {
-        console.log('Running migration: Creating token_usage_daily table');
+        log.info('Running migration: Creating token_usage_daily table');
         db.exec(`
           CREATE TABLE IF NOT EXISTS token_usage_daily (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -414,7 +414,7 @@ const runMigrations = (): void => {
       const userCols = db.pragma('table_info(users)') as ColumnInfo[];
       const userColNames = userCols.map((col) => col.name);
       if (!userColNames.includes('ntfy_server_url')) {
-        console.log('Running migration: Adding ntfy notification columns to users');
+        log.info('Running migration: Adding ntfy notification columns to users');
         db.exec(`
           ALTER TABLE users ADD COLUMN ntfy_server_url TEXT;
           ALTER TABLE users ADD COLUMN ntfy_topic TEXT;
@@ -423,7 +423,7 @@ const runMigrations = (): void => {
         `);
       }
       if (!userColNames.includes('ntfy_enabled')) {
-        console.log('Running migration: Adding ntfy_enabled column to users');
+        log.info('Running migration: Adding ntfy_enabled column to users');
         db.exec(`ALTER TABLE users ADD COLUMN ntfy_enabled INTEGER DEFAULT 0`);
       }
     }
@@ -433,7 +433,7 @@ const runMigrations = (): void => {
       const userCols2 = db.pragma('table_info(users)') as ColumnInfo[];
       const userColNames2 = userCols2.map((col) => col.name);
       if (!userColNames2.includes('dingtalk_webhook_url')) {
-        console.log('Running migration: Adding DingTalk notification columns to users');
+        log.info('Running migration: Adding DingTalk notification columns to users');
         db.exec(`
           ALTER TABLE users ADD COLUMN dingtalk_webhook_url TEXT;
           ALTER TABLE users ADD COLUMN dingtalk_secret TEXT;
@@ -448,7 +448,7 @@ const runMigrations = (): void => {
       const appSessionCols = db.pragma('table_info(app_sessions)') as ColumnInfo[];
       const appSessionColNames = appSessionCols.map((col) => col.name);
       if (appSessionColNames.includes('is_pinned')) {
-        console.log('Running migration: Removing is_pinned/pinned_at columns from app_sessions');
+        log.info('Running migration: Removing is_pinned/pinned_at columns from app_sessions');
         db.exec(`ALTER TABLE app_sessions DROP COLUMN is_pinned`);
         if (appSessionColNames.includes('pinned_at')) {
           db.exec(`ALTER TABLE app_sessions DROP COLUMN pinned_at`);
@@ -456,10 +456,10 @@ const runMigrations = (): void => {
       }
     }
 
-    console.log('Database migrations completed successfully');
+    log.info('Database migrations completed successfully');
   } catch (error) {
     const err = error as Error;
-    console.error('Error running migrations:', err.message);
+    log.error('Error running migrations', { err });
     throw error;
   }
 };
@@ -469,11 +469,11 @@ const initializeDatabase = async (): Promise<void> => {
   try {
     const initSQL = fs.readFileSync(INIT_SQL_PATH, 'utf8');
     db.exec(initSQL);
-    console.log('Database initialized successfully');
+    log.info('Database initialized successfully');
     runMigrations();
   } catch (error) {
     const err = error as Error;
-    console.error('Error initializing database:', err.message);
+    log.error('Error initializing database', { err });
     throw error;
   }
 };

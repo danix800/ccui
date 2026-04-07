@@ -6,8 +6,11 @@ import { promises as fs } from 'fs';
 import * as path from 'path';
 
 import { getProjectStoragePath } from '@server/claude-sdk/utilities';
+import { createLogger } from '@server/utils/logger';
 
 import type { ImageContentBlock } from '@server/claude-sdk/stream-handler';
+
+const log = createLogger(import.meta.url);
 
 // Type definitions
 export interface ImageData {
@@ -59,8 +62,8 @@ async function handleImages(
         (typeof imageRecord.url === 'string' ? imageRecord.url : null);
 
       if (!dataUrl) {
-        console.error(
-          `[handleImages] Image ${index}: no 'data' or 'url' property found, keys: ${Object.keys(imageRecord).join(', ')}`
+        log.error(
+          `Image ${index}: no 'data' or 'url' property found, keys: ${Object.keys(imageRecord).join(', ')}`
         );
         continue;
       }
@@ -68,8 +71,8 @@ async function handleImages(
       // Extract base64 data and mime type
       const matches = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
       if (!matches) {
-        console.error(
-          `[handleImages] Image ${index}: invalid data URL format (length=${dataUrl.length}, prefix=${dataUrl.substring(0, 30)})`
+        log.error(
+          `Image ${index}: invalid data URL format (length=${dataUrl.length}, prefix=${dataUrl.substring(0, 30)})`
         );
         continue;
       }
@@ -95,12 +98,14 @@ async function handleImages(
     }
 
     // Command stays as-is, images are passed separately via content blocks
-    console.log(
+    log.info(
       `Processed ${imagePaths.length} images: stored to ${imageDir}, passing ${imageContentBlocks.length} base64 blocks to SDK`
     );
     return { modifiedCommand: command, imagePaths, imageDir, imageContentBlocks };
   } catch (error: unknown) {
-    console.error('Error processing images for SDK:', error);
+    log.error('Error processing images for SDK:', {
+      err: error instanceof Error ? error : new Error(String(error)),
+    });
     return { modifiedCommand: command, imagePaths, imageDir, imageContentBlocks };
   }
 }
@@ -114,7 +119,7 @@ async function cleanupTempFiles(imagePaths?: string[], imageDir?: string | null)
   // NO-OP: Images are now persistent and should NOT be deleted
   // They are stored in centralized storage for later retrieval from session history
   if (imagePaths && imagePaths.length > 0) {
-    console.log(`[Image Storage] Keeping ${imagePaths.length} persistent images in: ${imageDir}`);
+    log.info(`Keeping ${imagePaths.length} persistent images in: ${imageDir}`);
   }
 }
 

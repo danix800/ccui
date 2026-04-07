@@ -2,8 +2,12 @@ import { spawn } from 'child_process';
 
 import crossSpawn from 'cross-spawn';
 
+import { createLogger } from '@server/utils/logger';
+
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { ChildProcess } from 'child_process';
+
+const log = createLogger(import.meta.url);
 
 // Use cross-spawn on Windows for better command execution
 const spawnFunction = process.platform === 'win32' ? crossSpawn : spawn;
@@ -93,15 +97,15 @@ async function spawnCursor(
         // Add skip permissions flag if enabled
         if (skipPermissions || settings.skipPermissions) {
           args.push('-f');
-          console.log('⚠️  Using -f flag (skip permissions)');
+          log.warn('Using -f flag (skip permissions)');
         }
 
         // Use cwd (actual project directory) instead of projectPath
         const workingDir = cwd || projectPath || process.cwd();
 
-        console.log('Spawning Cursor CLI:', 'cursor-agent', args.join(' '));
-        console.log('Working directory:', workingDir);
-        console.log('Session info - Input sessionId:', sessionId, 'Resume:', resume);
+        log.debug(`Spawning Cursor CLI: cursor-agent ${args.join(' ')}`);
+        log.debug(`Working directory: ${workingDir}`);
+        log.debug(`Session info - Input sessionId: ${sessionId}, Resume: ${String(resume)}`);
 
         const cursorProcess = spawnFunction('cursor-agent', args, {
           cwd: workingDir,
@@ -116,14 +120,14 @@ async function spawnCursor(
         // Handle stdout (streaming JSON responses)
         cursorProcess.stdout?.on('data', (data: Buffer) => {
           const rawOutput = data.toString();
-          console.log('📤 Cursor CLI stdout:', rawOutput);
+          log.debug(`Cursor CLI stdout: ${rawOutput}`);
 
           const lines = rawOutput.split('\n').filter((line) => line.trim());
 
           for (const line of lines) {
             try {
               const response: CursorMessage = JSON.parse(line);
-              console.log('📄 Parsed JSON response:', response);
+              log.debug('Parsed JSON response', { response });
 
               // Handle different message types
               switch (response.type) {
@@ -132,7 +136,7 @@ async function spawnCursor(
                     // Capture session ID
                     if (response.session_id && !capturedSessionId) {
                       capturedSessionId = response.session_id;
-                      console.log('📝 Captured session ID:', capturedSessionId);
+                      log.debug(`Captured session ID: ${capturedSessionId}`);
 
                       // Update process key with captured session ID
                       if (processKey !== capturedSessionId) {
@@ -204,7 +208,7 @@ async function spawnCursor(
 
                 case 'result':
                   // Session complete
-                  console.log('Cursor session result:', response);
+                  log.debug('Cursor session result', { response });
 
                   // Send final message if we have buffered content
                   if (messageBuffer) {
@@ -235,7 +239,7 @@ async function spawnCursor(
                   });
               }
             } catch (_parseError) {
-              console.log('📄 Non-JSON response:', line);
+              log.debug(`Non-JSON response: ${line}`);
               // If not JSON, send as raw text
               ws.send({
                 type: 'cursor-output',
@@ -248,7 +252,7 @@ async function spawnCursor(
 
         // Handle stderr
         cursorProcess.stderr?.on('data', (data: Buffer) => {
-          console.error('Cursor CLI stderr:', data.toString());
+          log.error(`Cursor CLI stderr: ${data.toString()}`);
           ws.send({
             type: 'cursor-error',
             error: data.toString(),
@@ -258,7 +262,7 @@ async function spawnCursor(
 
         // Handle process completion
         cursorProcess.on('close', async (code: number | null) => {
-          console.log(`Cursor CLI process exited with code ${code}`);
+          log.debug(`Cursor CLI process exited with code ${code}`);
 
           // Clean up process reference
           const finalSessionId = capturedSessionId || sessionId || processKey;
@@ -280,7 +284,7 @@ async function spawnCursor(
 
         // Handle process errors
         cursorProcess.on('error', (error: Error) => {
-          console.error('Cursor CLI process error:', error);
+          log.error('Cursor CLI process error', { err: error });
 
           // Clean up process reference on error
           const finalSessionId = capturedSessionId || sessionId || processKey;
@@ -307,7 +311,7 @@ async function spawnCursor(
 function abortCursorSession(sessionId: string): boolean {
   const process = activeCursorProcesses.get(sessionId);
   if (process) {
-    console.log(`🛑 Aborting Cursor session: ${sessionId}`);
+    log.info(`Aborting Cursor session: ${sessionId}`);
     process.kill('SIGTERM');
     activeCursorProcesses.delete(sessionId);
     return true;

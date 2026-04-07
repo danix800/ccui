@@ -15,8 +15,11 @@ import {
   cleanupProject,
 } from '@server/routes/agent/shared';
 import { SSEStreamWriter, ResponseCollector } from '@server/routes/agent/stream-handlers';
+import { createLogger } from '@server/utils/logger';
 import { CODEX_MODELS } from '@shared/modelConstants';
 import { isPlainRecord } from '@shared/utils/record';
+
+const log = createLogger(import.meta.url);
 
 import type { MessageWriter } from '@server/claude-sdk';
 import type { Request, Response } from 'express';
@@ -220,12 +223,12 @@ export async function handleAgentRequest(
     let project: { path: string };
     try {
       project = await addProjectManually(finalProjectPath);
-      console.log('📦 Project registered:', project);
+      log.info('Project registered', { project });
     } catch (error: unknown) {
       // If project already exists, that's fine - continue with the existing registration
       const errorMessage = getErrorMessage(error);
       if (errorMessage.includes('Project already configured')) {
-        console.log('📦 Using existing project registration for:', finalProjectPath);
+        log.info('Using existing project registration', { path: finalProjectPath });
         project = { path: finalProjectPath };
       } else {
         throw error;
@@ -266,7 +269,7 @@ export async function handleAgentRequest(
 
     // Start the appropriate session
     if (provider === 'claude') {
-      console.log('🤖 Starting Claude SDK session');
+      log.info('Starting Claude SDK session');
 
       await queryClaudeSDK(
         message.trim(),
@@ -279,7 +282,7 @@ export async function handleAgentRequest(
         providerWriter
       );
     } else if (provider === 'cursor') {
-      console.log('🖱️ Starting Cursor CLI session');
+      log.info('Starting Cursor CLI session');
 
       await spawnCursor(
         message.trim(),
@@ -293,7 +296,7 @@ export async function handleAgentRequest(
         providerWriter
       );
     } else if (provider === 'codex') {
-      console.log('🤖 Starting Codex SDK session');
+      log.info('Starting Codex SDK session');
 
       await queryCodex(
         message.trim(),
@@ -319,7 +322,7 @@ export async function handleAgentRequest(
       // Use provided branch name or auto-generate from message
       const finalBranchName = branchName || autogenerateBranchName(message);
       if (branchName) {
-        console.log(`🌿 Using provided branch name: ${finalBranchName}`);
+        log.info(`Using provided branch name: ${finalBranchName}`);
 
         // Validate custom branch name
         const validation = validateBranchName(finalBranchName);
@@ -327,7 +330,7 @@ export async function handleAgentRequest(
           throw new Error(`Invalid branch name: ${validation.error}`);
         }
       } else {
-        console.log(`🌿 Auto-generated branch name: ${finalBranchName}`);
+        log.info(`Auto-generated branch name: ${finalBranchName}`);
       }
 
       const result = await handleGitHubWorkflow({
@@ -383,7 +386,7 @@ export async function handleAgentRequest(
       }, 5000);
     }
   } catch (error: unknown) {
-    console.error('❌ External session error:', error);
+    log.error('External session error:', { err: error });
     const errorMessage = getErrorMessage(error);
 
     // Clean up on error

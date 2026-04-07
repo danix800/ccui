@@ -13,8 +13,11 @@ import { promises as fs } from 'fs';
 import * as path from 'path';
 
 import { loadMcpConfig } from '@server/claude-sdk/mcp-config';
+import { createLogger } from '@server/utils/logger';
 
 import type { MCPServers } from '@server/claude-sdk/mcp-config';
+
+const log = createLogger(import.meta.url);
 
 interface OpencodeMcpLocal {
   type: 'local';
@@ -90,9 +93,7 @@ export async function writeOpencodeMcpConfig(workingDirectory: string): Promise<
   };
 
   await fs.writeFile(configPath, JSON.stringify(merged, null, 2), 'utf8');
-  console.log(
-    `[OpenCode MCP] Wrote ${Object.keys(opencodeMcp).length} MCP servers to ${configPath}`
-  );
+  log.info(`Wrote ${Object.keys(opencodeMcp).length} MCP servers to ${configPath}`);
 
   return Object.keys(opencodeMcp).length;
 }

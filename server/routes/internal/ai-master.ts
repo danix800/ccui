@@ -1,6 +1,7 @@
 import express from 'express';
 
 import { queryClaudeSDK } from '@server/claude-sdk';
+import { createLogger } from '@server/utils/logger';
 import { isPlainRecord } from '@shared/utils/record';
 
 import type { ClaudeOptions, MessageWriter } from '@server/claude-sdk';
@@ -30,6 +31,8 @@ export default function createAiMasterRouter(dependencies: AiMasterDependencies)
 
   const router = express.Router();
 
+  const log = createLogger(import.meta.url);
+
   // Special prefix marker for AI Master messages
   const AI_MASTER_MESSAGE_MARKER = '[AI Master] ';
 
@@ -49,7 +52,7 @@ export default function createAiMasterRouter(dependencies: AiMasterDependencies)
         return res.status(400).json({ error: 'fromSessionId and message are required' });
       }
 
-      console.log('[AI Master Send] Request from session:', fromSessionId);
+      log.info('AI Master Send: Request from session:', fromSessionId);
 
       try {
         // Find active AI Master session
@@ -82,14 +85,16 @@ ${message}`;
           const aiMasterProjectPath =
             typeof aiMasterSession.projectPath === 'string' ? aiMasterSession.projectPath : null;
 
-          console.log('[AI Master Send] Found active session:', aiMasterSessionId);
+          log.info('AI Master Send: Found active session', {
+            sessionId: aiMasterSessionId ?? undefined,
+          });
 
           const minimalWriter: MessageWriter = {
             send: (data: unknown) => {
               const type = isPlainRecord(data) ? data.type : undefined;
               const err = isPlainRecord(data) ? data.error : undefined;
               if (type === 'error') {
-                console.error('[AI Master Send] Error:', err);
+                log.error('AI Master Send: Error:', { err });
               }
             },
             setSessionId: () => {},
@@ -104,7 +109,7 @@ ${message}`;
           const markedMessage = AI_MASTER_MESSAGE_MARKER + formattedMessage;
 
           queryClaudeSDK(markedMessage, options, minimalWriter).catch((err) =>
-            console.error('[AI Master Send] Query error:', err)
+            log.error('AI Master Send: Query error:', { err })
           );
 
           res.json({
@@ -115,14 +120,14 @@ ${message}`;
           });
         } else if (createIfNotExists) {
           // Create new AI Master session
-          console.log('[AI Master Send] No active session, creating new one...');
+          log.info('AI Master Send: No active session, creating new one...');
 
           const minimalWriter: MessageWriter = {
             send: (data: unknown) => {
               const type = isPlainRecord(data) ? data.type : undefined;
               const err = isPlainRecord(data) ? data.error : undefined;
               if (type === 'error') {
-                console.error('[AI Master Send] Error:', err);
+                log.error('AI Master Send: Error:', { err });
               }
             },
             setSessionId: () => {},
@@ -137,7 +142,7 @@ ${message}`;
           const markedMessage = AI_MASTER_MESSAGE_MARKER + formattedMessage;
 
           queryClaudeSDK(markedMessage, options, minimalWriter).catch((err) =>
-            console.error('[AI Master Send] Query error:', err)
+            log.error('AI Master Send: Query error:', { err })
           );
 
           res.json({
@@ -153,7 +158,7 @@ ${message}`;
           });
         }
       } catch (error: unknown) {
-        console.error('[AI Master Send] Error:', getErrorMessage(error));
+        log.error('AI Master Send: Error:', { err: getErrorMessage(error) });
         res.status(500).json({ error: getErrorMessage(error) });
       }
     }

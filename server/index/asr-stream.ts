@@ -21,6 +21,10 @@ import { randomUUID } from 'crypto';
 
 import WebSocket from 'ws';
 
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -125,7 +129,7 @@ class AsrSession {
       );
 
       this.ffmpeg.on('error', (err) => {
-        console.log(`[ERROR] ASR stream ffmpeg error: ${err.message}`);
+        log.error(`ASR stream ffmpeg error: ${err.message}`);
         this.sendToClient({ type: 'error', message: 'Audio conversion failed' });
         this.cleanup();
       });
@@ -150,7 +154,7 @@ class AsrSession {
       await this.connectDashScope(apiKey);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Pipeline setup failed';
-      console.log(`[ERROR] ASR stream pipeline: ${msg}`);
+      log.error(`ASR stream pipeline: ${msg}`);
       this.sendToClient({ type: 'error', message: msg });
       this.cleanup();
     }
@@ -202,7 +206,7 @@ class AsrSession {
 
         if (action === 'task-started') {
           clearTimeout(connectTimeout);
-          console.log(`[INFO] ASR stream: DashScope ready, model=${model}, taskId=${this.taskId}`);
+          log.info(`ASR stream: DashScope ready, model=${model}, taskId=${this.taskId}`);
           this.sendToClient({ type: 'ready' });
           resolve();
         } else if (action === 'result-generated') {
@@ -214,7 +218,7 @@ class AsrSession {
             typeof msg.header.error_message === 'string'
               ? msg.header.error_message
               : 'DashScope ASR failed';
-          console.log(`[ERROR] ASR stream: ${errMsg}`);
+          log.error(`ASR stream: ${errMsg}`);
           this.sendToClient({ type: 'error', message: errMsg });
           this.cleanup();
         }
@@ -256,7 +260,7 @@ class AsrSession {
   private onDashScopeFinished(): void {
     if (this.finished) return;
     this.finished = true;
-    console.log(`[OK] ASR stream: session finished, ${this.sentenceIdx} sentences`);
+    log.info(`ASR stream: session finished, ${this.sentenceIdx} sentences`);
     this.sendToClient({ type: 'done' });
     this.cleanup();
   }
@@ -299,7 +303,7 @@ class AsrSession {
   private resetIdleTimer(): void {
     if (this.idleTimer) clearTimeout(this.idleTimer);
     this.idleTimer = setTimeout(() => {
-      console.log(`[WARN] ASR stream: idle timeout, closing`);
+      log.warn('ASR stream: idle timeout, closing');
       this.sendToClient({ type: 'error', message: 'Session timed out' });
       this.cleanup();
     }, AsrSession.IDLE_TIMEOUT_MS);

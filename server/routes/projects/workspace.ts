@@ -10,10 +10,12 @@ import {
   getGithubTokenById,
 } from '@server/routes/projects/utils';
 import projectService from '@server/services/project-service';
+import { createLogger } from '@server/utils/logger';
 
 import type { ProjectListItem } from '@shared/models/index';
 import type { Request, Response, RequestHandler } from 'express';
 
+const log = createLogger(import.meta.url);
 const router: express.Router = express.Router();
 
 // Define interfaces for request body types
@@ -235,7 +237,7 @@ router.post('/create-workspace', (async (req: Request, res: Response): Promise<v
       return;
     }
   } catch (error: unknown) {
-    console.error('Error creating workspace:', error);
+    log.error('error creating workspace', { err: error });
     res.status(500).json({
       error: (error as Error).message || 'Failed to create workspace',
       details: process.env.NODE_ENV === 'development' ? (error as Error).stack : undefined,

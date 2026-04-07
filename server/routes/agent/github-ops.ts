@@ -5,7 +5,10 @@ import path from 'path';
 import { Octokit } from '@octokit/rest';
 
 import { normalizeGitHubUrl, parseGitHubUrl } from '@server/routes/agent/shared';
+import { createLogger } from '@server/utils/logger';
 import { isPlainRecord } from '@shared/utils/record';
+
+const log = createLogger(import.meta.url);
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -167,11 +170,11 @@ export async function createGitHubBranch(
       sha: baseSha,
     });
 
-    console.log(`✅ Created branch '${branchName}' on GitHub`);
+    log.info(`Created branch '${branchName}' on GitHub`);
   } catch (error: unknown) {
     const errorMessage = getErrorMessage(error);
     if (getErrorStatus(error) === 422 && errorMessage.includes('Reference already exists')) {
-      console.log(`ℹ️ Branch '${branchName}' already exists on GitHub`);
+      log.info(`Branch '${branchName}' already exists on GitHub`);
     } else {
       throw error;
     }
@@ -207,7 +210,7 @@ export async function createGitHubPR(
     body,
   });
 
-  console.log(`✅ Created pull request #${pr.number}: ${pr.html_url}`);
+  log.info(`Created pull request #${pr.number}: ${pr.html_url}`);
 
   return {
     number: pr.number,
@@ -247,7 +250,7 @@ export async function cloneGitHubRepo(
             const normalizedRequested = normalizeGitHubUrl(githubUrl);
 
             if (normalizedExisting === normalizedRequested) {
-              console.log('✅ Repository already exists at path with correct URL');
+              log.info('Repository already exists at path with correct URL');
               return resolve(cloneDir);
             } else {
               throw new Error(
@@ -274,8 +277,8 @@ export async function cloneGitHubRepo(
           cloneUrl = githubUrl.replace('https://github.com', `https://${githubToken}@github.com`);
         }
 
-        console.log('🔄 Cloning repository:', githubUrl);
-        console.log('📁 Destination:', cloneDir);
+        log.info('Cloning repository', { url: githubUrl });
+        log.debug('Clone destination', { dir: cloneDir });
 
         // Execute git clone
         const gitProcess = spawn('git', ['clone', '--depth', '1', cloneUrl, cloneDir], {
@@ -290,15 +293,15 @@ export async function cloneGitHubRepo(
 
         gitProcess.stderr.on('data', (data: Buffer) => {
           stderr += data.toString();
-          console.log('Git stderr:', data.toString());
+          log.debug('Git stderr', { output: data.toString() });
         });
 
         gitProcess.on('close', (code: number | null) => {
           if (code === 0) {
-            console.log('✅ Repository cloned successfully');
+            log.info('Repository cloned successfully');
             resolve(cloneDir);
           } else {
-            console.error('❌ Git clone failed:', stderr);
+            log.error('Git clone failed:', { stderr });
             reject(new Error(`Git clone failed: ${stderr}`));
           }
         });
@@ -319,7 +322,7 @@ export async function cloneGitHubRepo(
  * @param branchName - Name of the branch to create
  */
 export async function createLocalBranch(projectPath: string, branchName: string): Promise<void> {
-  console.log('🔄 Creating local branch...');
+  log.info('Creating local branch...');
   const checkoutProcess = spawn('git', ['checkout', '-b', branchName], {
     cwd: projectPath,
     stdio: 'pipe',
@@ -333,19 +336,19 @@ export async function createLocalBranch(projectPath: string, branchName: string)
 
     checkoutProcess.on('close', (code: number | null) => {
       if (code === 0) {
-        console.log(`✅ Created and checked out local branch '${branchName}'`);
+        log.info(`Created and checked out local branch '${branchName}'`);
         resolve();
       } else {
         // Branch might already exist locally, try to checkout
         if (stderr.includes('already exists')) {
-          console.log(`ℹ️ Branch '${branchName}' already exists locally, checking out...`);
+          log.info(`Branch '${branchName}' already exists locally, checking out...`);
           const checkoutExisting = spawn('git', ['checkout', branchName], {
             cwd: projectPath,
             stdio: 'pipe',
           });
           checkoutExisting.on('close', (checkoutCode: number | null) => {
             if (checkoutCode === 0) {
-              console.log(`✅ Checked out existing branch '${branchName}'`);
+              log.info(`Checked out existing branch '${branchName}'`);
               resolve();
             } else {
               reject(new Error(`Failed to checkout existing branch: ${stderr}`));
@@ -365,7 +368,7 @@ export async function createLocalBranch(projectPath: string, branchName: string)
  * @param branchName - Name of the branch to push
  */
 export async function pushBranch(projectPath: string, branchName: string): Promise<void> {
-  console.log('🔄 Pushing branch to remote...');
+  log.info('Pushing branch to remote...');
   const pushProcess = spawn('git', ['push', '-u', 'origin', branchName], {
     cwd: projectPath,
     stdio: 'pipe',
@@ -384,12 +387,12 @@ export async function pushBranch(projectPath: string, branchName: string): Promi
 
     pushProcess.on('close', (code: number | null) => {
       if (code === 0) {
-        console.log(`✅ Pushed branch '${branchName}' to remote`);
+        log.info(`Pushed branch '${branchName}' to remote`);
         resolve();
       } else {
         // Check if branch exists on remote but has different commits
         if (stderr.includes('already exists') || stderr.includes('up-to-date')) {
-          console.log(`ℹ️ Branch '${branchName}' already exists on remote, using existing branch`);
+          log.info(`Branch '${branchName}' already exists on remote, using existing branch`);
           resolve();
         } else {
           reject(new Error(`Failed to push branch: ${stderr}`));
@@ -422,7 +425,7 @@ export async function handleGitHubWorkflow(
   let prInfo: PullRequestInfo | null = null;
 
   try {
-    console.log('🔄 Starting GitHub branch/PR creation workflow...');
+    log.info('Starting GitHub branch/PR creation workflow...');
 
     if (!githubToken) {
       throw new Error(
@@ -436,13 +439,13 @@ export async function handleGitHubWorkflow(
     // Get GitHub URL - either from parameter or from git remote
     let repoUrl = githubUrl;
     if (!repoUrl) {
-      console.log('🔍 Getting GitHub URL from git remote...');
+      log.info('Getting GitHub URL from git remote...');
       try {
         repoUrl = await getGitRemoteUrl(projectPath);
         if (!repoUrl.includes('github.com')) {
           throw new Error('Project does not have a GitHub remote configured');
         }
-        console.log(`✅ Found GitHub remote: ${repoUrl}`);
+        log.info(`Found GitHub remote: ${repoUrl}`);
       } catch (error: unknown) {
         throw new Error(`Failed to get GitHub remote URL: ${getErrorMessage(error)}`);
       }
@@ -450,9 +453,9 @@ export async function handleGitHubWorkflow(
 
     // Parse GitHub URL to get owner and repo
     const { owner, repo } = parseGitHubUrl(repoUrl);
-    console.log(`📦 Repository: ${owner}/${repo}`);
+    log.info(`Repository: ${owner}/${repo}`);
 
-    console.log(`🌿 Using branch name: ${branchName}`);
+    log.info(`Using branch name: ${branchName}`);
 
     if (createBranch) {
       // Create and checkout the new branch locally
@@ -469,7 +472,7 @@ export async function handleGitHubWorkflow(
 
     if (createPR) {
       // Get commit messages to generate PR description
-      console.log('🔄 Generating PR title and description...');
+      log.info('Generating PR title and description...');
       const commitMessages = await getCommitMessages(projectPath, 5);
 
       // Use the first commit message as the PR title, or fallback to the agent message
@@ -484,10 +487,10 @@ export async function handleGitHubWorkflow(
       }
       prBody += '\n\n---\n*This pull request was automatically created by Claude Code UI Agent.*';
 
-      console.log(`📝 PR Title: ${prTitle}`);
+      log.info(`PR Title: ${prTitle}`);
 
       // Create the pull request
-      console.log('🔄 Creating pull request...');
+      log.info('Creating pull request...');
       prInfo = await createGitHubPR(octokit, owner, repo, branchName, prTitle, prBody, 'main');
     }
 
@@ -509,7 +512,7 @@ export async function handleGitHubWorkflow(
 
     return { branchInfo, prInfo };
   } catch (error: unknown) {
-    console.error('❌ GitHub branch/PR creation error:', error);
+    log.error('GitHub branch/PR creation error:', { err: error });
     const errorMessage = getErrorMessage(error);
 
     // Send error but don't fail the entire request

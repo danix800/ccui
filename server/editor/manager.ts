@@ -21,10 +21,12 @@ import { arch, platform, tmpdir } from 'os';
 import { join } from 'path';
 import { pipeline } from 'stream/promises';
 
-import { c } from '@server/utils/logger';
+import { createLogger } from '@server/utils/logger';
 
 import type { ChildProcess } from 'child_process';
 import type { IncomingMessage } from 'http';
+
+const log = createLogger(import.meta.url);
 
 // code-server version to auto-download
 const CODE_SERVER_VERSION = '4.112.0';
@@ -138,7 +140,7 @@ export async function setEditorTheme(isDark: boolean): Promise<void> {
   // sees a rename event (same as how editors save files)
   await writeFile(tmpPath, JSON.stringify(settings, null, 2), 'utf-8');
   await rename(tmpPath, settingsPath);
-  console.log(`${c.info('[INFO]')} Editor theme set to "${theme}" at ${settingsPath}`);
+  log.info(`Editor theme set to "${theme}" at ${settingsPath}`);
 }
 
 /**
@@ -174,13 +176,13 @@ async function downloadCodeServer(): Promise<string> {
   await mkdir(installDir, { recursive: true });
 
   const url = getDownloadUrl();
-  console.log(`${c.info('[INFO]')} Downloading code-server from ${url}...`);
+  log.info(`Downloading code-server from ${url}...`);
 
   const response = await followRedirects(url);
   const fileStream = createWriteStream(tarballPath);
   await pipeline(response, fileStream);
 
-  console.log(`${c.info('[INFO]')} Extracting code-server...`);
+  log.info('Extracting code-server...');
 
   execSync(`tar -xzf "${tarballPath}" -C "${installDir}" --strip-components=1`, {
     stdio: 'pipe',
@@ -192,7 +194,7 @@ async function downloadCodeServer(): Promise<string> {
 
   await chmod(binaryPath, 0o755);
 
-  console.log(`${c.ok('[OK]')} code-server installed to ${binaryPath}`);
+  log.info(`code-server installed to ${binaryPath}`);
   return binaryPath;
 }
 
@@ -211,13 +213,11 @@ async function resolveCodeServerBinary(): Promise<string> {
   if (envBinary) {
     try {
       await access(envBinary);
-      console.log(`${c.info('[INFO]')} Using code-server from CCUI_CODE_SERVER: ${envBinary}`);
+      log.info(`Using code-server from CCUI_CODE_SERVER: ${envBinary}`);
       resolvedBinary = envBinary;
       return envBinary;
     } catch {
-      console.log(
-        `${c.warn('[WARN]')} CCUI_CODE_SERVER set to "${envBinary}" but file not found, ignoring`
-      );
+      log.warn(`CCUI_CODE_SERVER set to "${envBinary}" but file not found, ignoring`);
     }
   }
 
@@ -225,7 +225,7 @@ async function resolveCodeServerBinary(): Promise<string> {
   const localBinary = join(getInstallDir(), 'bin', 'code-server');
   try {
     await access(localBinary);
-    console.log(`${c.info('[INFO]')} Using local code-server: ${localBinary}`);
+    log.info(`Using local code-server: ${localBinary}`);
     resolvedBinary = localBinary;
     return localBinary;
   } catch {
@@ -233,7 +233,7 @@ async function resolveCodeServerBinary(): Promise<string> {
   }
 
   // 3. Auto-download
-  console.log(`${c.info('[INFO]')} code-server not found, downloading automatically...`);
+  log.info('code-server not found, downloading automatically...');
   const downloaded = await downloadCodeServer();
   resolvedBinary = downloaded;
   return downloaded;
@@ -266,7 +266,7 @@ export async function ensureEditor(): Promise<EditorInstance> {
       process.kill(editorInstance.pid, 0);
       return editorInstance;
     } catch {
-      console.log(`${c.warn('[WARN]')} code-server process died, restarting...`);
+      log.warn('code-server process died, restarting...');
       editorInstance = null;
     }
   }
@@ -292,7 +292,7 @@ async function doStart(): Promise<EditorInstance> {
   const binary = await resolveCodeServerBinary();
   const port = await findAvailablePort(PORT_SCAN_START, PORT_SCAN_END);
 
-  console.log(`${c.info('[INFO]')} Starting code-server on port ${port}...`);
+  log.info(`Starting code-server on port ${port}...`);
 
   return new Promise<EditorInstance>((resolve, reject) => {
     let resolved = false;
@@ -332,7 +332,7 @@ async function doStart(): Promise<EditorInstance> {
           port,
           process: child,
         };
-        console.log(`${c.info('[INFO]')} code-server assumed ready on port ${port} (timeout)`);
+        log.info(`code-server assumed ready on port ${port} (timeout)`);
         editorInstance = instance;
         resolve(instance);
       }
@@ -349,7 +349,7 @@ async function doStart(): Promise<EditorInstance> {
     child.on('exit', (code) => {
       clearTimeout(timeout);
       editorInstance = null;
-      console.log(`${c.info('[INFO]')} code-server exited with code ${code}`);
+      log.info(`code-server exited with code ${code}`);
       if (!resolved) {
         resolved = true;
         reject(new Error(`code-server exited with code ${code}`));
@@ -372,7 +372,7 @@ async function doStart(): Promise<EditorInstance> {
       if (!resolved && (output.includes('HTTP server listening') || output.includes('listening'))) {
         resolved = true;
         clearTimeout(timeout);
-        console.log(`${c.ok('[OK]')} code-server started on port ${port} (pid: ${child.pid})`);
+        log.info(`code-server started on port ${port} (pid: ${child.pid})`);
         editorInstance = instance;
         resolve(instance);
       }
@@ -382,7 +382,7 @@ async function doStart(): Promise<EditorInstance> {
     child.stderr?.on('data', (data: Buffer) => {
       const output = data.toString();
       // Log stderr for debugging startup failures
-      console.log(`${c.warn('[WARN]')} code-server stderr: ${output.trimEnd()}`);
+      log.warn(`code-server stderr: ${output.trimEnd()}`);
       onOutput(data);
     });
   });
@@ -394,7 +394,7 @@ async function doStart(): Promise<EditorInstance> {
 export function stopAllEditors(): void {
   if (!editorInstance) return;
 
-  console.log(`${c.info('[INFO]')} Stopping code-server (pid: ${editorInstance.pid})...`);
+  log.info(`Stopping code-server (pid: ${editorInstance.pid})...`);
   try {
     editorInstance.process.kill('SIGTERM');
   } catch {
@@ -430,13 +430,13 @@ export async function openFileInEditor(filePath: string): Promise<void> {
 
     if (vscodeIpcSocket) {
       await sendOpenFileCommand(vscodeIpcSocket, filePath);
-      console.log(`${c.ok('[OK]')} Sent open-file command for: ${filePath}`);
+      log.info(`Sent open-file command for: ${filePath}`);
       return;
     }
 
     if (attempt < maxAttempts) {
-      console.log(
-        `${c.info('[INFO]')} No VS Code session yet (attempt ${attempt}/${maxAttempts}), retrying in ${delayMs}ms...`
+      log.info(
+        `No VS Code session yet (attempt ${attempt}/${maxAttempts}), retrying in ${delayMs}ms...`
       );
       await new Promise((r) => setTimeout(r, delayMs));
     }
@@ -477,25 +477,21 @@ async function querySessionManager(
           try {
             const parsed = JSON.parse(data) as { socketPath?: string };
             if (parsed.socketPath) {
-              console.log(
-                `${c.info('[INFO]')} Session manager returned VS Code IPC socket: ${parsed.socketPath}`
-              );
+              log.info(`Session manager returned VS Code IPC socket: ${parsed.socketPath}`);
               resolve(parsed.socketPath);
             } else {
-              console.log(
-                `${c.warn('[WARN]')} Session manager has no registered VS Code instances`
-              );
+              log.warn('Session manager has no registered VS Code instances');
               resolve(null);
             }
           } catch {
-            console.log(`${c.warn('[WARN]')} Failed to parse session manager response`);
+            log.warn('Failed to parse session manager response');
             resolve(null);
           }
         });
       }
     );
     req.on('error', (err) => {
-      console.log(`${c.warn('[WARN]')} Session manager query failed: ${err.message}`);
+      log.warn(`Session manager query failed: ${err.message}`);
       resolve(null);
     });
     req.end();

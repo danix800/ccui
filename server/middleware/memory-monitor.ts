@@ -5,7 +5,7 @@
  * Retains the last 1 hour of data points, accessible via debug API.
  */
 
-import logger from '@server/utils/logger';
+import { createLogger } from '@server/utils/logger';
 
 export interface MemorySample {
   timestamp: number;
@@ -17,6 +17,8 @@ export interface MemorySample {
 }
 
 const MAX_SAMPLES = 120; // 1 hour at 30s intervals
+
+const log = createLogger(import.meta.url);
 const SAMPLE_INTERVAL_MS = 30_000;
 
 let samples: MemorySample[] = [];
@@ -54,7 +56,7 @@ export function startMemoryMonitor(): void {
   // Don't prevent process exit
   intervalId.unref();
 
-  logger.debug('Memory monitor started (30s interval, 1h retention)');
+  log.debug('Memory monitor started (30s interval, 1h retention)');
 }
 
 /**

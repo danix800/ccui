@@ -24,6 +24,9 @@ import {
 import { clearProjectsCaches } from '@server/projects';
 import messageService from '@server/services/message-service';
 import projectService from '@server/services/project-service';
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
 
 import type { FSWatcher } from 'chokidar';
 
@@ -117,8 +120,8 @@ export async function setupProjectsWatcher(): Promise<void> {
         changedFile,
       };
 
-      console.log(
-        `[DEBUG] projects-watcher broadcasting projects.updated (${tag}): changedFile=${changedFile} clients=${connectedClients.size ?? 0} time=${new Date().toISOString()}`
+      log.debug(
+        `projects-watcher broadcasting projects.updated (${tag}): changedFile=${changedFile} clients=${connectedClients.size ?? 0} time=${new Date().toISOString()}`
       );
 
       connectedClients.forEach((client) => {
@@ -141,8 +144,8 @@ export async function setupProjectsWatcher(): Promise<void> {
     // externalMessageUpdate without waiting 8-18s.
     let changeDebounceTimer: NodeJS.Timeout;
     const debouncedChangeNotify = (filePath: string): void => {
-      console.log(
-        `[DEBUG] projects-watcher triggered: event=change path=${filePath} time=${new Date().toISOString()}`
+      log.debug(
+        `projects-watcher triggered: event=change path=${filePath} time=${new Date().toISOString()}`
       );
 
       // Immediately invalidate messageService cache for the affected project
@@ -156,11 +159,11 @@ export async function setupProjectsWatcher(): Promise<void> {
       clearTimeout(changeDebounceTimer);
       changeDebounceTimer = setTimeout(() => {
         const t0 = Date.now();
-        console.log(
-          `[DEBUG] projects-watcher change debounce fired (lightweight): path=${filePath} time=${new Date().toISOString()}`
+        log.debug(
+          `projects-watcher change debounce fired (lightweight): path=${filePath} time=${new Date().toISOString()}`
         );
         broadcastProjectsUpdated(lastKnownProjects, filePath, 'lightweight');
-        console.log(`[DEBUG] projects-watcher change→broadcast took ${Date.now() - t0}ms`);
+        log.debug(`projects-watcher change→broadcast took ${Date.now() - t0}ms`);
       }, 300);
     };
 
@@ -172,14 +175,14 @@ export async function setupProjectsWatcher(): Promise<void> {
       eventType: string,
       filePath: string
     ): Promise<void> => {
-      console.log(
-        `[DEBUG] projects-watcher triggered: event=${eventType} path=${filePath} time=${new Date().toISOString()}`
+      log.debug(
+        `projects-watcher triggered: event=${eventType} path=${filePath} time=${new Date().toISOString()}`
       );
       clearTimeout(structuralDebounceTimer);
       structuralDebounceTimer = setTimeout(async () => {
         const t0 = Date.now();
-        console.log(
-          `[DEBUG] projects-watcher structural debounce fired: event=${eventType} path=${filePath} time=${new Date().toISOString()}`
+        log.debug(
+          `projects-watcher structural debounce fired: event=${eventType} path=${filePath} time=${new Date().toISOString()}`
         );
         // Prevent reentrant calls and avoid duplicate loads while API request is in-flight
         if (getIsGetProjectsRunning() || getPendingGetProjectsPromise()) {
@@ -204,9 +207,9 @@ export async function setupProjectsWatcher(): Promise<void> {
           lastKnownProjects = updatedProjects;
 
           broadcastProjectsUpdated(updatedProjects, filePath, 'full-refresh');
-          console.log(`[DEBUG] projects-watcher structural→broadcast took ${Date.now() - t0}ms`);
+          log.debug(`projects-watcher structural→broadcast took ${Date.now() - t0}ms`);
         } catch (error) {
-          console.error('[ERROR] Error handling project changes:', error);
+          log.error('Error handling project changes:', { err: error });
         } finally {
           setIsGetProjectsRunning(false);
         }
@@ -218,10 +221,10 @@ export async function setupProjectsWatcher(): Promise<void> {
       .listProjects()
       .then((projects) => {
         lastKnownProjects = projects;
-        console.log(`[INFO] projects-watcher seeded cache with ${projects.length} projects`);
+        log.info(`projects-watcher seeded cache with ${projects.length} projects`);
       })
       .catch((err) => {
-        console.error('[WARN] projects-watcher failed to seed cache:', err);
+        log.warn('projects-watcher failed to seed cache:', { err });
       });
 
     // Set up event listeners
@@ -232,13 +235,13 @@ export async function setupProjectsWatcher(): Promise<void> {
       .on('addDir', (dirPath: string) => debouncedStructuralUpdate('addDir', dirPath))
       .on('unlinkDir', (dirPath: string) => debouncedStructuralUpdate('unlinkDir', dirPath))
       .on('error', (error: unknown) => {
-        console.error('[ERROR] Chokidar watcher error:', error);
+        log.error('Chokidar watcher error:', { err: error });
       })
       .on('ready', () => {
         // Watcher is ready
       });
   } catch (error) {
-    console.error('[ERROR] Failed to setup projects watcher:', error);
+    log.error('Failed to setup projects watcher:', { err: error });
   }
 }
 

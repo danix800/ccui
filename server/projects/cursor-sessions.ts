@@ -13,6 +13,10 @@ import path from 'path';
 import { open } from 'sqlite';
 import sqlite3 from 'sqlite3';
 
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
+
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { Database } from 'sqlite';
 
@@ -142,7 +146,7 @@ async function getCursorSessions(projectPath: string): Promise<CursorProviderSes
           projectPath: projectPath,
         });
       } catch (error) {
-        console.warn(`Could not read Cursor session ${sessionId}:`, (error as Error).message);
+        log.warn(`Could not read Cursor session ${sessionId}:`, { err: (error as Error).message });
       }
     }
 
@@ -152,7 +156,7 @@ async function getCursorSessions(projectPath: string): Promise<CursorProviderSes
     // Return only the first 5 sessions for performance
     return sessions.slice(0, 5);
   } catch (error) {
-    console.error('Error fetching Cursor sessions:', error);
+    log.error('Error fetching Cursor sessions:', { err: error });
     return [];
   }
 }

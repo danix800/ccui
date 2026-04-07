@@ -2,6 +2,7 @@ import express from 'express';
 
 import { appSessionDb } from '@server/database/app-sessions';
 import { tokenUsageDb } from '@server/database/token-usage';
+import { createLogger } from '@server/utils/logger';
 
 import type { Request, Response, Router } from 'express';
 
@@ -12,6 +13,8 @@ interface TokenUsageDependencies {
 export default function createTokenUsageRouter(dependencies: TokenUsageDependencies): Router {
   const { localhostOnly } = dependencies;
   const router = express.Router();
+
+  const log = createLogger(import.meta.url);
 
   // GET /api/internal/token-usage/summary
   // Returns aggregated token usage from app_sessions (live sessions only)
@@ -47,7 +50,7 @@ export default function createTokenUsageRouter(dependencies: TokenUsageDependenc
         byProject,
       });
     } catch (err: unknown) {
-      console.error('[ERROR] Failed to get token usage summary:', err);
+      log.error('Failed to get token usage summary:', { err });
       res.status(500).json({ error: (err as Error).message });
     }
   });
@@ -64,7 +67,7 @@ export default function createTokenUsageRouter(dependencies: TokenUsageDependenc
       const history = tokenUsageDb.getHistory({ from, to, projectPath, groupBy });
       res.json(history);
     } catch (err: unknown) {
-      console.error('[ERROR] Failed to get token usage history:', err);
+      log.error('Failed to get token usage history:', { err });
       res.status(500).json({ error: (err as Error).message });
     }
   });

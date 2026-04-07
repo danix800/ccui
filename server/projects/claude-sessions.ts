@@ -11,6 +11,9 @@ import path from 'path';
 import readline from 'readline';
 
 import { sessionEntryCache } from '@server/services/session-entry-cache';
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
 
 import type {
   ForkType,
@@ -274,7 +277,7 @@ async function getSessions(
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       return { sessions: [], hasMore: false, total: 0 };
     }
-    console.error(`Error reading sessions for project ${projectName}:`, error);
+    log.error(`Error reading sessions for project ${projectName}:`, { err: error });
     return { sessions: [], hasMore: false, total: 0 };
   }
 }
@@ -441,7 +444,7 @@ async function parseJsonlSessions(filePath: string): Promise<ClaudeParseJsonlSes
       entries: entries,
     };
   } catch (error) {
-    console.error('Error reading JSONL file:', error);
+    log.error('Error reading JSONL file:', { err: error });
     return { sessions: [], entries: [] };
   }
 }
@@ -694,7 +697,7 @@ async function getSessionMessages(
       paginatedMainCount: paginatedMain.length,
     };
   } catch (error) {
-    console.error(`Error reading messages for session ${sessionId}:`, error);
+    log.error(`Error reading messages for session ${sessionId}:`, { err: error });
     return limit === null ? [] : { messages: [], total: 0, hasMore: false };
   }
 }
@@ -763,7 +766,7 @@ async function deleteSession(projectName: string, sessionId: string): Promise<bo
 
     throw new Error(`Session ${sessionId} not found in any files`);
   } catch (error) {
-    console.error(`Error deleting session ${sessionId} from project ${projectName}:`, error);
+    log.error(`Error deleting session ${sessionId} from project ${projectName}:`, { err: error });
     throw error;
   }
 }
@@ -786,7 +789,7 @@ async function deleteAllSessions(projectName: string): Promise<boolean> {
 
     return true;
   } catch (error) {
-    console.error(`Error deleting all sessions from project ${projectName}:`, error);
+    log.error(`Error deleting all sessions from project ${projectName}:`, { err: error });
     throw error;
   }
 }
@@ -902,7 +905,7 @@ async function getSessionOutline(
     }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-      console.error(`Error reading outline for session ${sessionId}:`, error);
+      log.error(`Error reading outline for session ${sessionId}:`, { err: error });
     }
     return {
       entries: [],
@@ -1080,7 +1083,7 @@ async function getSessionOutlineTree(
     }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-      console.error(`Error reading outline tree for session ${sessionId}:`, error);
+      log.error(`Error reading outline tree for session ${sessionId}:`, { err: error });
     }
     return {
       segments: [],

@@ -6,7 +6,10 @@ import * as crypto from 'crypto';
 import { promises as fs } from 'fs';
 import * as path from 'path';
 
+import { createLogger } from '@server/utils/logger';
 import { isPlainRecord } from '@shared/utils/record';
+
+const log = createLogger(import.meta.url);
 
 // Type definitions
 export interface WaitForApprovalOptions {
@@ -193,7 +196,7 @@ async function writePendingPermission(
   await fs.writeFile(pendingFile, JSON.stringify(requestData, null, 2), 'utf8');
   await fs.writeFile(latestFile, JSON.stringify(requestData, null, 2), 'utf8');
 
-  console.log(`[FilePermission] Wrote pending request: ${requestId}`);
+  log.debug(`Wrote pending request: ${requestId}`);
   return pendingFile;
 }
 
@@ -228,7 +231,7 @@ async function waitForFileDecision(
         /* ignore */
       }
 
-      console.log(`[FilePermission] Decision received: ${requestId} -> ${decision.behavior}`);
+      log.debug(`Decision received: ${requestId} -> ${decision.behavior}`);
       return decision;
     } catch {
       // File doesn't exist yet, keep waiting
@@ -244,7 +247,7 @@ async function waitForFileDecision(
     /* ignore */
   }
 
-  console.log(`[FilePermission] Cancelled waiting for decision: ${requestId}`);
+  log.debug(`Cancelled waiting for decision: ${requestId}`);
   return null;
 }
 

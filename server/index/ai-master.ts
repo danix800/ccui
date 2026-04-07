@@ -9,7 +9,9 @@ import path, { dirname } from 'path';
 import { fileURLToPath } from 'url';
 
 import { AI_MASTER_WORKSPACE } from '@server/index/config';
-import { c } from '@server/utils/logger';
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -66,7 +68,7 @@ export async function loadAIMasterTemplate(): Promise<string> {
       fsPromises.readFile(AI_MASTER_AGENT_MD_PATH, 'utf8'),
     ]);
   } catch (_error) {
-    console.error('[ERROR] Failed to read AI Master template:', _error);
+    log.error('Failed to read AI Master template:', { err: _error });
     // Fallback to a minimal version if template files are missing
     AI_MASTER_CLAUDE_MD = `# AI Master - Agent Entry
 
@@ -125,8 +127,8 @@ When AI Master creates test sessions, it should use this directory as the projec
     const agentMdPath = path.join(AI_MASTER_WORKSPACE, 'AGENT.md');
     await fsPromises.writeFile(claudeMdPath, AI_MASTER_CLAUDE_MD, 'utf8');
     await fsPromises.writeFile(agentMdPath, AI_MASTER_AGENT_MD, 'utf8');
-    console.log(`${c.ok('[OK]')} AI Master CLAUDE.md updated`);
-    console.log(`${c.ok('[OK]')} AI Master AGENT.md updated`);
+    log.info('AI Master CLAUDE.md updated');
+    log.info('AI Master AGENT.md updated');
 
     // Always overwrite .mcp.json to ensure correct paths and ports
     const mcpJsonPath = path.join(AI_MASTER_WORKSPACE, '.mcp.json');
@@ -157,15 +159,12 @@ When AI Master creates test sessions, it should use this directory as the projec
       },
     };
     await fsPromises.writeFile(mcpJsonPath, JSON.stringify(mcpConfig, null, 2), 'utf8');
-    console.log(`${c.ok('[OK]')} AI Master .mcp.json updated`);
+    log.info('AI Master .mcp.json updated');
 
-    console.log(`${c.ok('[OK]')} AI Master workspace ready: ${c.dim(AI_MASTER_WORKSPACE)}`);
+    log.info(`AI Master workspace ready: ${AI_MASTER_WORKSPACE}`);
     return AI_MASTER_WORKSPACE;
   } catch (error: unknown) {
-    console.error(
-      `${c.warn('[WARN]')} Failed to create AI Master workspace:`,
-      getErrorMessage(error)
-    );
+    log.warn(`Failed to create AI Master workspace: ${getErrorMessage(error)}`);
     return null;
   }
 }
@@ -215,10 +214,10 @@ export async function setupPermissionHook(_projectPath: string): Promise<boolean
     const markerFile = path.join(claudeDir, '.ai-master-workspace');
     await fsPromises.writeFile(markerFile, AI_MASTER_WORKSPACE, 'utf8');
 
-    console.log(`${c.ok('[OK]')} Permission hook configured for: ${c.dim(projectPath)}`);
+    log.info(`Permission hook configured for: ${projectPath}`);
     return true;
   } catch (error: unknown) {
-    console.error(`${c.warn('[WARN]')} Failed to setup permission hook:`, getErrorMessage(error));
+    log.warn(`Failed to setup permission hook: ${getErrorMessage(error)}`);
     return false;
   }
 }
@@ -258,10 +257,10 @@ export async function removePermissionHook(_projectPath: string): Promise<boolea
       // File doesn't exist or invalid JSON
     }
 
-    console.log(`${c.ok('[OK]')} Permission hook removed from: ${c.dim(projectPath)}`);
+    log.info(`Permission hook removed from: ${projectPath}`);
     return true;
   } catch (error: unknown) {
-    console.error(`${c.warn('[WARN]')} Failed to remove permission hook:`, getErrorMessage(error));
+    log.warn(`Failed to remove permission hook: ${getErrorMessage(error)}`);
     return false;
   }
 }

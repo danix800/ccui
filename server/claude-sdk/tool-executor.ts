@@ -15,10 +15,13 @@ import { createRequestId } from '@server/claude-sdk/utilities';
 import { notifyPermissionRequest } from '@server/notifications/events';
 import { extractToolInputSummary } from '@server/notifications/formatters';
 import { evaluator as permissionEvaluator } from '@server/permission-evaluator';
+import { createLogger } from '@server/utils/logger';
 
 import type { ClaudeOptions, SDKOptions, MessageWriter } from '@server/claude-sdk/core';
 import type { ToolInput } from '@server/permission-evaluator';
 import type { WebSocket } from 'ws';
+
+const log = createLogger(import.meta.url);
 
 // Combined writer type that accepts both WebSocket and MessageWriter
 type WriterType = (WebSocket | MessageWriter) & {
@@ -155,13 +158,13 @@ export function createCanUseToolCallback({
     context?: CanUseToolContext
   ): Promise<CanUseToolResult> => {
     // Debug log to track permission mode
-    console.log(`[canUseTool] Tool: ${toolName}, permissionMode: ${sdkOptions.permissionMode}`);
+    log.debug(`canUseTool Tool: ${toolName}, permissionMode: ${sdkOptions.permissionMode}`);
 
     // AskUserQuestion always requires interactive UI input from the user.
     // Route it directly to the UI permission flow so the frontend can collect
     // the user's answers and return them via updatedInput.
     if (toolName === 'AskUserQuestion') {
-      console.log(`[canUseTool] AskUserQuestion detected - routing to UI for user input`);
+      log.debug('AskUserQuestion detected - routing to UI for user input');
       const requestId = createRequestId();
       // Prefer the per-session closure over the shared writer's sessionId.
       // The writer is shared across all sessions on the same WebSocket connection,
@@ -187,7 +190,7 @@ export function createCanUseToolCallback({
 
     // Bypass mode - allow all tools without checking
     if (sdkOptions.permissionMode === 'bypassPermissions') {
-      console.log(`[canUseTool] BYPASS: ${toolName} - bypassPermissions mode active`);
+      log.debug(`BYPASS: ${toolName} - bypassPermissions mode active`);
       return { behavior: 'allow', updatedInput: input };
     }
 
@@ -223,7 +226,7 @@ export function createCanUseToolCallback({
         (ws.getSessionId && typeof ws.getSessionId === 'function' ? ws.getSessionId() : null);
 
       if (evalResult.decision === 'allow') {
-        console.log(`[PermissionEval] ALLOW: ${toolName} - ${evalResult.reason}`);
+        log.debug(`PermissionEval ALLOW: ${toolName} - ${evalResult.reason}`);
         sendEvent(ws, {
           type: 'claude-permission-auto-allowed',
           toolName,
@@ -234,7 +237,7 @@ export function createCanUseToolCallback({
       }
 
       if (evalResult.decision === 'deny') {
-        console.log(`[PermissionEval] DENY: ${toolName} - ${evalResult.reason}`);
+        log.debug(`PermissionEval DENY: ${toolName} - ${evalResult.reason}`);
         sendEvent(ws, {
           type: 'claude-permission-auto-denied',
           toolName,
@@ -245,7 +248,7 @@ export function createCanUseToolCallback({
       }
 
       // decision === 'ask_user' falls through to the user approval flow below
-      console.log(`[PermissionEval] ASK_USER: ${toolName} - ${evalResult.reason}`);
+      log.debug(`PermissionEval ASK_USER: ${toolName} - ${evalResult.reason}`);
     }
 
     const requestId = createRequestId();
@@ -260,8 +263,8 @@ export function createCanUseToolCallback({
       getSessionId() ||
       (ws.getSessionId && typeof ws.getSessionId === 'function' ? ws.getSessionId() : null);
 
-    console.log(
-      `[DEBUG] Tool permission request: toolName=${toolName}, sessionId=${currentSessionId}, input=${JSON.stringify(input).slice(0, 100)}`
+    log.debug(
+      `Tool permission request: toolName=${toolName}, sessionId=${currentSessionId}, input=${JSON.stringify(input).slice(0, 100)}`
     );
 
     // Update session status to waiting_input
@@ -273,9 +276,7 @@ export function createCanUseToolCallback({
     const safeToolName =
       toolName && typeof toolName === 'string' && toolName.trim() ? toolName.trim() : 'UnknownTool';
 
-    console.log(
-      `[PERMISSION] Requesting permission for tool: "${safeToolName}" (original: "${toolName}")`
-    );
+    log.info(`Requesting permission for tool: "${safeToolName}" (original: "${toolName}")`);
 
     // Check if file-based permission hook is enabled (for AI Master managed sessions)
     if ((options as { enablePermissionHook?: boolean } | null | undefined)?.enablePermissionHook) {
@@ -320,7 +321,7 @@ async function handleFileBasedPermission({
   ws,
   context,
 }: HandlePermissionParams): Promise<CanUseToolResult | null> {
-  console.log(`[PERMISSION] Using file-based permission hook for: ${safeToolName}`);
+  log.debug(`Using file-based permission hook for: ${safeToolName}`);
 
   const fileRequestId = generateFileRequestId(currentSessionId!, requestId);
 
@@ -361,7 +362,7 @@ async function handleFileBasedPermission({
 
   if (!fileDecision) {
     // Cancelled via signal - fall back to normal permission flow
-    console.log(`[PERMISSION] File-based hook cancelled, falling back to UI flow`);
+    log.debug('File-based hook cancelled, falling back to UI flow');
 
     // Cancel the file-based request so UI can remove it from pending list
     sendEvent(ws, {

@@ -1,11 +1,13 @@
 import * as express from 'express';
 
+import { createLogger } from '@server/utils/logger';
 import { isPlainRecord } from '@shared/utils/record';
 
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { ChildProcess, SpawnOptions } from 'child_process';
 import type { Request, Response } from 'express';
 
+const log = createLogger(import.meta.url);
 const router = express.Router();
 
 function getErrorMessage(error: unknown): string {
@@ -99,7 +101,7 @@ function parseClaudeListOutput(output: string): McpServer[] {
     }
   }
 
-  console.log('🔍 Parsed Claude CLI servers:', servers);
+  log.debug('parsed Claude CLI servers', { count: servers.length, servers });
   return servers;
 }
 
@@ -138,7 +140,7 @@ function parseClaudeGetOutput(output: string): ParsedServerDetails {
 // GET /api/mcp/cli/list - List MCP servers using Claude CLI
 router.get('/cli/list', async (req: Request, res: Response) => {
   try {
-    console.log('📋 Listing MCP servers using Claude CLI');
+    log.info('listing MCP servers using Claude CLI');
 
     const { spawn } = await import('child_process');
 
@@ -161,17 +163,17 @@ router.get('/cli/list', async (req: Request, res: Response) => {
       if (code === 0) {
         res.json({ success: true, output: stdout, servers: parseClaudeListOutput(stdout) });
       } else {
-        console.error('Claude CLI error:', stderr);
+        log.error('Claude CLI error', { stderr });
         res.status(500).json({ error: 'Claude CLI command failed', details: stderr });
       }
     });
 
     process.on('error', (error) => {
-      console.error('Error running Claude CLI:', error);
+      log.error('failed to run Claude CLI', { err: error });
       res.status(500).json({ error: 'Failed to run Claude CLI', details: error.message });
     });
   } catch (error: unknown) {
-    console.error('Error listing MCP servers via CLI:', getErrorMessage(error));
+    log.error('failed to list MCP servers via CLI', { err: error });
     res.status(500).json({ error: 'Failed to list MCP servers', details: getErrorMessage(error) });
   }
 });
@@ -193,7 +195,7 @@ router.post(
         projectPath,
       } = req.body;
 
-      console.log(`➕ Adding MCP server using Claude CLI (${scope} scope):`, name);
+      log.info('adding MCP server using Claude CLI', { name, scope });
 
       const { spawn } = await import('child_process');
 
@@ -227,7 +229,7 @@ router.post(
         }
       }
 
-      console.log('🔧 Running Claude CLI command:', 'claude', cliArgs.join(' '));
+      log.debug('running Claude CLI command', { args: cliArgs });
 
       // For local scope, we need to run the command in the project directory
       const spawnOptions: SpawnOptions = {
@@ -236,7 +238,7 @@ router.post(
 
       if (scope === 'local' && projectPath) {
         spawnOptions.cwd = projectPath;
-        console.log('📁 Running in project directory:', projectPath);
+        log.debug('running in project directory', { projectPath });
       }
 
       const process = spawn('claude', cliArgs, spawnOptions);
@@ -260,17 +262,17 @@ router.post(
             message: `MCP server "${name}" added successfully`,
           });
         } else {
-          console.error('Claude CLI error:', stderr);
+          log.error('Claude CLI error', { stderr });
           res.status(400).json({ error: 'Claude CLI command failed', details: stderr });
         }
       });
 
       process.on('error', (error) => {
-        console.error('Error running Claude CLI:', error);
+        log.error('failed to run Claude CLI', { err: error });
         res.status(500).json({ error: 'Failed to run Claude CLI', details: error.message });
       });
     } catch (error: unknown) {
-      console.error('Error adding MCP server via CLI:', getErrorMessage(error));
+      log.error('failed to add MCP server via CLI', { err: error });
       res.status(500).json({ error: 'Failed to add MCP server', details: getErrorMessage(error) });
     }
   }
@@ -283,7 +285,7 @@ router.post(
     try {
       const { name, jsonConfig, scope = 'user', projectPath } = req.body;
 
-      console.log('➕ Adding MCP server using JSON format:', name);
+      log.info('adding MCP server using JSON format', { name });
 
       // Validate and parse JSON config
       let parsedConfig: unknown;
@@ -333,16 +335,7 @@ router.post(
       const jsonString = JSON.stringify(parsedConfig);
       cliArgs.push(jsonString);
 
-      console.log(
-        '🔧 Running Claude CLI command:',
-        'claude',
-        cliArgs[0],
-        cliArgs[1],
-        cliArgs[2],
-        cliArgs[3],
-        cliArgs[4],
-        jsonString
-      );
+      log.debug('running Claude CLI command', { args: cliArgs });
 
       // For local scope, we need to run the command in the project directory
       const spawnOptions: SpawnOptions = {
@@ -351,7 +344,7 @@ router.post(
 
       if (scope === 'local' && projectPath) {
         spawnOptions.cwd = projectPath;
-        console.log('📁 Running in project directory:', projectPath);
+        log.debug('running in project directory', { projectPath });
       }
 
       const process = spawn('claude', cliArgs, spawnOptions);
@@ -375,17 +368,17 @@ router.post(
             message: `MCP server "${name}" added successfully via JSON`,
           });
         } else {
-          console.error('Claude CLI error:', stderr);
+          log.error('Claude CLI error', { stderr });
           res.status(400).json({ error: 'Claude CLI command failed', details: stderr });
         }
       });
 
       process.on('error', (error) => {
-        console.error('Error running Claude CLI:', error);
+        log.error('failed to run Claude CLI', { err: error });
         res.status(500).json({ error: 'Failed to run Claude CLI', details: error.message });
       });
     } catch (error: unknown) {
-      console.error('Error adding MCP server via JSON:', getErrorMessage(error));
+      log.error('failed to add MCP server via JSON', { err: error });
       res.status(500).json({ error: 'Failed to add MCP server', details: getErrorMessage(error) });
     }
   }
@@ -408,7 +401,7 @@ router.delete('/cli/remove/:name', async (req: Request, res: Response) => {
       actualScope = actualScope || prefix; // Use prefix as scope if not provided in query
     }
 
-    console.log('🗑️ Removing MCP server using Claude CLI:', actualName, 'scope:', actualScope);
+    log.info('removing MCP server using Claude CLI', { name: actualName, scope: actualScope });
 
     const { spawn } = await import('child_process');
 
@@ -425,7 +418,7 @@ router.delete('/cli/remove/:name', async (req: Request, res: Response) => {
 
     cliArgs.push(actualName);
 
-    console.log('🔧 Running Claude CLI command:', 'claude', cliArgs.join(' '));
+    log.debug('running Claude CLI command', { args: cliArgs });
 
     const process = spawn('claude', cliArgs, {
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -450,17 +443,17 @@ router.delete('/cli/remove/:name', async (req: Request, res: Response) => {
           message: `MCP server "${name}" removed successfully`,
         });
       } else {
-        console.error('Claude CLI error:', stderr);
+        log.error('Claude CLI error', { stderr });
         res.status(400).json({ error: 'Claude CLI command failed', details: stderr });
       }
     });
 
     process.on('error', (error) => {
-      console.error('Error running Claude CLI:', error);
+      log.error('failed to run Claude CLI', { err: error });
       res.status(500).json({ error: 'Failed to run Claude CLI', details: error.message });
     });
   } catch (error: unknown) {
-    console.error('Error removing MCP server via CLI:', getErrorMessage(error));
+    log.error('failed to remove MCP server via CLI', { err: error });
     res.status(500).json({ error: 'Failed to remove MCP server', details: getErrorMessage(error) });
   }
 });
@@ -470,7 +463,7 @@ router.get('/cli/get/:name', async (req: Request, res: Response) => {
   try {
     const { name } = req.params;
 
-    console.log('📄 Getting MCP server details using Claude CLI:', name);
+    log.info('getting MCP server details using Claude CLI', { name });
 
     const { spawn } = await import('child_process');
 
@@ -493,17 +486,17 @@ router.get('/cli/get/:name', async (req: Request, res: Response) => {
       if (code === 0) {
         res.json({ success: true, output: stdout, server: parseClaudeGetOutput(stdout) });
       } else {
-        console.error('Claude CLI error:', stderr);
+        log.error('Claude CLI error', { stderr });
         res.status(404).json({ error: 'Claude CLI command failed', details: stderr });
       }
     });
 
     process.on('error', (error) => {
-      console.error('Error running Claude CLI:', error);
+      log.error('failed to run Claude CLI', { err: error });
       res.status(500).json({ error: 'Failed to run Claude CLI', details: error.message });
     });
   } catch (error: unknown) {
-    console.error('Error getting MCP server details via CLI:', getErrorMessage(error));
+    log.error('failed to get MCP server details via CLI', { err: error });
     res.status(500).json({
       error: 'Failed to get MCP server details',
       details: getErrorMessage(error),

@@ -14,6 +14,9 @@ import { getSessions } from '@server/projects/claude-sessions';
 import { getCodexSessions, deleteCodexSession } from '@server/projects/codex-sessions';
 import { loadProjectConfig, saveProjectConfig } from '@server/projects/config';
 import { extractProjectDirectory, generateDisplayName } from '@server/projects/discovery';
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
 
 import type {
   ClaudeProviderSessionMeta,
@@ -111,7 +114,7 @@ async function isProjectEmpty(projectName: string): Promise<boolean> {
     const sessionsResult: ClaudeProviderSessionsResult = await getSessions(projectName, 1, 0);
     return sessionsResult.total === 0;
   } catch (error) {
-    console.error(`Error checking if project ${projectName} is empty:`, error);
+    log.error(`Error checking if project ${projectName} is empty:`, { err: error });
     return false;
   }
 }
@@ -147,11 +150,13 @@ async function deleteProject(projectName: string, force: boolean = false): Promi
           try {
             await deleteCodexSession(session.id);
           } catch (_err) {
-            console.warn(`Failed to delete Codex session ${session.id}:`, (_err as Error).message);
+            log.warn(`Failed to delete Codex session ${session.id}:`, {
+              err: (_err as Error).message,
+            });
           }
         }
       } catch (_err) {
-        console.warn('Failed to delete Codex sessions:', (_err as Error).message);
+        log.warn('Failed to delete Codex sessions:', { err: (_err as Error).message });
       }
 
       // Delete Cursor sessions directory if it exists
@@ -170,7 +175,7 @@ async function deleteProject(projectName: string, force: boolean = false): Promi
 
     return true;
   } catch (error) {
-    console.error(`Error deleting project ${projectName}:`, error);
+    log.error(`Error deleting project ${projectName}:`, { err: error });
     throw error;
   }
 }

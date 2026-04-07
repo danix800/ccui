@@ -1,9 +1,12 @@
 import jwt from 'jsonwebtoken';
 
 import { userDb } from '@server/database/db';
+import { createLogger } from '@server/utils/logger';
 
 import type { User } from '@server/database/db';
 import type { Request, Response, NextFunction } from 'express';
+
+const log = createLogger(import.meta.url);
 
 // Extend Express Request type to include user property
 declare module 'express-serve-static-core' {
@@ -52,7 +55,7 @@ const authenticateToken = async (
       req.user = user;
       return next();
     } catch (error) {
-      console.error('Platform mode error:', error);
+      log.error('Platform mode error', { err: error });
       res.status(500).json({ error: 'Platform mode: Failed to fetch user' });
       return;
     }
@@ -85,7 +88,7 @@ const authenticateToken = async (
     req.user = user;
     next();
   } catch (error) {
-    console.error('Token verification error:', error);
+    log.error('Token verification error', { err: error });
     res.status(403).json({ error: 'Invalid token' });
     return;
   }
@@ -114,7 +117,7 @@ const authenticateWebSocket = (token: string): JwtPayload | null => {
       }
       return null;
     } catch (error) {
-      console.error('Platform mode WebSocket error:', error);
+      log.error('Platform mode WebSocket error', { err: error });
       return null;
     }
   }
@@ -128,7 +131,7 @@ const authenticateWebSocket = (token: string): JwtPayload | null => {
     const decoded = jwt.verify(token, JWT_SECRET) as JwtPayload;
     return decoded;
   } catch (error) {
-    console.error('WebSocket token verification error:', error);
+    log.error('WebSocket token verification error', { err: error });
     return null;
   }
 };

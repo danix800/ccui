@@ -6,7 +6,11 @@ import { promises as fs } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+import { createLogger } from '@server/utils/logger';
+
 import type { UnknownRecord } from '@shared/models/core/common';
+
+const log = createLogger(import.meta.url);
 
 // Type definitions
 export interface MCPServerConfig {
@@ -61,7 +65,7 @@ async function getClaudeCodeUIMcpConfig(): Promise<MCPServerConfig | null> {
       await fs.access(mcpServerPath);
       await fs.access(venvPythonPath);
     } catch {
-      console.log('[MCP Auto-inject] claude-code-ui MCP server not found, skipping auto-injection');
+      log.debug('claude-code-ui MCP server not found, skipping auto-injection');
       return null;
     }
 
@@ -83,7 +87,7 @@ async function getClaudeCodeUIMcpConfig(): Promise<MCPServerConfig | null> {
       }
     }
 
-    console.log(`[MCP Auto-inject] claude-code-ui MCP: ${mcpServerPath}, backend: ${backendUrl}`);
+    log.info(`claude-code-ui MCP: ${mcpServerPath}, backend: ${backendUrl}`);
 
     return {
       command: venvPythonPath,
@@ -94,7 +98,7 @@ async function getClaudeCodeUIMcpConfig(): Promise<MCPServerConfig | null> {
     };
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error('[MCP Auto-inject] Error getting claude-code-ui MCP config:', message);
+    log.error('Error getting claude-code-ui MCP config:', { err: new Error(message) });
     return null;
   }
 }
@@ -115,7 +119,7 @@ async function loadMcpConfig(cwd?: string): Promise<MCPServers | null> {
     const claudeCodeUiMcp = await getClaudeCodeUIMcpConfig();
     if (claudeCodeUiMcp) {
       mcpServers['claude-code-ui'] = claudeCodeUiMcp;
-      console.log('[MCP Auto-inject] Added claude-code-ui MCP for cross-session coordination');
+      log.info('Added claude-code-ui MCP for cross-session coordination');
     }
 
     // 1. Load from ~/.claude.json (global and project-specific)
@@ -128,7 +132,7 @@ async function loadMcpConfig(cwd?: string): Promise<MCPServers | null> {
       // Add global MCP servers
       if (claudeConfig.mcpServers && typeof claudeConfig.mcpServers === 'object') {
         mcpServers = { ...mcpServers, ...claudeConfig.mcpServers };
-        console.log(
+        log.info(
           `Loaded ${Object.keys(claudeConfig.mcpServers).length} global MCP servers from ~/.claude.json`
         );
       }
@@ -142,7 +146,7 @@ async function loadMcpConfig(cwd?: string): Promise<MCPServers | null> {
           typeof projectConfig.mcpServers === 'object'
         ) {
           mcpServers = { ...mcpServers, ...projectConfig.mcpServers };
-          console.log(
+          log.info(
             `Loaded ${Object.keys(projectConfig.mcpServers).length} project-specific MCP servers from ~/.claude.json`
           );
         }
@@ -151,7 +155,7 @@ async function loadMcpConfig(cwd?: string): Promise<MCPServers | null> {
       const code = (_error as NodeJS.ErrnoException).code;
       const message = _error instanceof Error ? _error.message : String(_error);
       if (code !== 'ENOENT') {
-        console.error('Failed to parse ~/.claude.json:', message);
+        log.error('Failed to parse ~/.claude.json:', { err: new Error(message) });
       }
     }
 
@@ -165,7 +169,7 @@ async function loadMcpConfig(cwd?: string): Promise<MCPServers | null> {
 
         if (projectMcpConfig.mcpServers && typeof projectMcpConfig.mcpServers === 'object') {
           mcpServers = { ...mcpServers, ...projectMcpConfig.mcpServers };
-          console.log(
+          log.info(
             `Loaded ${Object.keys(projectMcpConfig.mcpServers).length} MCP servers from ${projectMcpPath}`
           );
         }
@@ -173,24 +177,24 @@ async function loadMcpConfig(cwd?: string): Promise<MCPServers | null> {
         const code = (_parseError as NodeJS.ErrnoException).code;
         const message = _parseError instanceof Error ? _parseError.message : String(_parseError);
         if (code !== 'ENOENT') {
-          console.error(`Failed to parse ${projectMcpPath}:`, message);
+          log.error(`Failed to parse ${projectMcpPath}:`, { err: new Error(message) });
         }
       }
     }
 
     // Return null if no servers found
     if (Object.keys(mcpServers).length === 0) {
-      console.log('No MCP servers configured');
+      log.debug('No MCP servers configured');
       return null;
     }
 
-    console.log(
+    log.info(
       `Total MCP servers loaded: ${Object.keys(mcpServers).length} - ${Object.keys(mcpServers).join(', ')}`
     );
     return mcpServers;
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error('Error loading MCP config:', message);
+    log.error('Error loading MCP config:', { err: new Error(message) });
     return null;
   }
 }

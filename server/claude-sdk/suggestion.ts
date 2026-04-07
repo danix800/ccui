@@ -9,6 +9,10 @@
 // Suggestion Prompt (adapted from Claude Code TUI)
 // ---------------------------------------------------------------------------
 
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
+
 const SUGGESTION_PROMPT = `[SUGGESTION MODE: Suggest what the user might naturally type next into Claude Code.]
 
 FIRST: Look at the user's recent messages and original request.
@@ -186,7 +190,7 @@ export async function generateSuggestion(
   try {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) {
-      console.warn('[Suggestion] No ANTHROPIC_API_KEY found, skipping suggestion generation');
+      log.warn('No ANTHROPIC_API_KEY found, skipping suggestion generation');
       inflightSuggestions.delete(sessionId);
       return;
     }
@@ -202,7 +206,7 @@ export async function generateSuggestion(
     messages.push({ role: 'user', content: SUGGESTION_PROMPT });
 
     const baseUrl = process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com';
-    console.log(`[Suggestion] Generating for session ${sessionId}...`);
+    log.debug(`Generating suggestion for session ${sessionId}...`);
 
     const response = await fetch(`${baseUrl}/v1/messages`, {
       method: 'POST',
@@ -222,7 +226,7 @@ export async function generateSuggestion(
     inflightSuggestions.delete(sessionId);
 
     if (!response.ok) {
-      console.warn(`[Suggestion] API returned ${response.status} for session ${sessionId}`);
+      log.warn(`API returned ${response.status} for session ${sessionId}`);
       return;
     }
 
@@ -241,15 +245,17 @@ export async function generateSuggestion(
         suggestion: suggestionText,
         timestamp: Date.now(),
       });
-      console.log(`[Suggestion] Generated for session ${sessionId}: "${suggestionText}"`);
+      log.debug(`Generated for session ${sessionId}: "${suggestionText}"`);
     } else {
-      console.log(`[Suggestion] Filtered for session ${sessionId}: "${suggestionText}"`);
+      log.debug(`Filtered for session ${sessionId}: "${suggestionText}"`);
     }
   } catch (error: unknown) {
     inflightSuggestions.delete(sessionId);
     // Don't propagate — suggestion failure should never affect the main flow
     if (!(error instanceof Error && error.name === 'AbortError')) {
-      console.warn(`[Suggestion] Generation failed for session ${sessionId}:`, error);
+      log.warn(`Generation failed for session ${sessionId}:`, {
+        err: error instanceof Error ? error : new Error(String(error)),
+      });
     }
   }
 }

@@ -9,7 +9,9 @@ import net from 'net';
 import path, { dirname } from 'path';
 import { fileURLToPath } from 'url';
 
-import { c } from '@server/utils/logger';
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -29,12 +31,11 @@ export function loadEnv(): void {
       }
     });
   } catch (e: unknown) {
-    console.log(
-      'No .env file found or error reading it:',
-      e instanceof Error ? e.message : String(e)
+    log.debug(
+      `No .env file found or error reading it: ${e instanceof Error ? e.message : String(e)}`
     );
   }
-  console.log('PORT from env:', process.env.PORT);
+  log.debug(`PORT from env: ${process.env.PORT}`);
 }
 
 // Special prefix marker for AI Master messages
@@ -94,7 +95,7 @@ export async function findAvailablePort(startPort: number): Promise<number> {
     if (await isPortAvailable(port)) {
       return port;
     }
-    console.log(`${c.warn('[WARN]')} Port ${port} in use, trying ${port + 1}...`);
+    log.warn(`Port ${port} in use, trying ${port + 1}...`);
   }
   throw new Error(`No available port found in range ${startPort}-${startPort + PORT_RETRY_RANGE}`);
 }

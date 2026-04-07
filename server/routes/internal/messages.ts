@@ -1,6 +1,7 @@
 import express from 'express';
 
 import { masterMessagesDb } from '@server/database/db';
+import { createLogger } from '@server/utils/logger';
 
 import type { Request, Response, Router } from 'express';
 
@@ -13,6 +14,8 @@ export default function createMessagesRouter(dependencies: MessageDependencies):
   const { localhostOnly } = dependencies;
 
   const router = express.Router();
+
+  const log = createLogger(import.meta.url);
 
   // ============================================================================
   // Master Messages API - Cross-session coordination
@@ -27,7 +30,7 @@ export default function createMessagesRouter(dependencies: MessageDependencies):
       const { fromSessionId, fromProjectPath, type, summary, priority, details, suggestedTarget } =
         req.body;
 
-      console.log('[Master Messages] Create message:', {
+      log.info('Master Messages: Create message:', {
         fromSessionId,
         fromProjectPath,
         type,
@@ -60,7 +63,7 @@ export default function createMessagesRouter(dependencies: MessageDependencies):
           message: 'Message sent to AI Master queue',
         });
       } catch (error) {
-        console.error('[Master Messages] Create error:', error);
+        log.error('Master Messages: Create error:', { err: error });
         res.status(500).json({ error: (error as Error).message });
       }
     }
@@ -83,7 +86,7 @@ export default function createMessagesRouter(dependencies: MessageDependencies):
         messages,
       });
     } catch (error) {
-      console.error('[Master Messages] Get pending error:', error);
+      log.error('Master Messages: Get pending error:', { err: error });
       res.status(500).json({ error: (error as Error).message });
     }
   });
@@ -94,7 +97,7 @@ export default function createMessagesRouter(dependencies: MessageDependencies):
       const stats = masterMessagesDb.getStats();
       res.json({ success: true, stats });
     } catch (error) {
-      console.error('[Master Messages] Stats error:', error);
+      log.error('Master Messages: Stats error:', { err: error });
       res.status(500).json({ error: (error as Error).message });
     }
   });
@@ -111,7 +114,7 @@ export default function createMessagesRouter(dependencies: MessageDependencies):
         messages,
       });
     } catch (error) {
-      console.error('[Master Messages] Recent error:', error);
+      log.error('Master Messages: Recent error:', { err: error });
       res.status(500).json({ error: (error as Error).message });
     }
   });
@@ -127,7 +130,7 @@ export default function createMessagesRouter(dependencies: MessageDependencies):
       }
       res.json({ success: true, message });
     } catch (error) {
-      console.error('[Master Messages] Get message error:', error);
+      log.error('Master Messages: Get message error:', { err: error });
       res.status(500).json({ error: (error as Error).message });
     }
   });
@@ -141,7 +144,7 @@ export default function createMessagesRouter(dependencies: MessageDependencies):
       const { messageId } = req.params;
       const { status, handledBy, response } = req.body;
 
-      console.log('[Master Messages] Update message:', { messageId, status, handledBy });
+      log.info('Master Messages: Update message:', { messageId, status, handledBy });
 
       if (!status || !handledBy) {
         return res.status(400).json({ error: 'status and handledBy are required' });
@@ -173,7 +176,7 @@ export default function createMessagesRouter(dependencies: MessageDependencies):
 
         res.json({ success: true, message: `Message marked as ${status}` });
       } catch (error) {
-        console.error('[Master Messages] Update error:', error);
+        log.error('Master Messages: Update error:', { err: error });
         res.status(500).json({ error: (error as Error).message });
       }
     }

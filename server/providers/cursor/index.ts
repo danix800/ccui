@@ -24,6 +24,7 @@ import {
   parseHexJson,
   normalizeTimestamp,
 } from '@server/routes/cursor/utils';
+import { createLogger } from '@server/utils/logger';
 import { isRecord } from '@shared/utils/record';
 
 import type {
@@ -42,6 +43,8 @@ import type {
   ResumeSessionOptions,
 } from '@server/providers/base-provider';
 import type { UnknownRecord } from '@shared/models/core/common';
+
+const log = createLogger(import.meta.url);
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -263,7 +266,7 @@ class CursorProvider extends BaseProvider {
 
       return sessionData;
     } catch (error: unknown) {
-      console.error(`CursorProvider.getSession error for ${sessionId}:`, error);
+      log.error(`getSession error for ${sessionId}: ${getErrorMessage(error)}`, { err: error });
       throw new Error(`Failed to get Cursor session: ${getErrorMessage(error)}`);
     }
   }
@@ -300,7 +303,7 @@ class CursorProvider extends BaseProvider {
             sessions.push(session);
           }
         } catch (error: unknown) {
-          console.log(`Could not read session ${sessionId}:`, getErrorMessage(error));
+          log.debug(`Could not read session ${sessionId}: ${getErrorMessage(error)}`);
           // Continue processing other sessions
         }
       }
@@ -320,7 +323,7 @@ class CursorProvider extends BaseProvider {
 
       return sessions.slice(offset);
     } catch (error: unknown) {
-      console.error('CursorProvider.listSessions error:', error);
+      log.error(`listSessions error: ${getErrorMessage(error)}`, { err: error });
       throw new Error(`Failed to list Cursor sessions: ${getErrorMessage(error)}`);
     }
   }
@@ -351,7 +354,7 @@ class CursorProvider extends BaseProvider {
       await fs.rm(sessionPath, { recursive: true, force: true });
       return true;
     } catch (error: unknown) {
-      console.error('CursorProvider.deleteSession error:', error);
+      log.error(`deleteSession error: ${getErrorMessage(error)}`, { err: error });
       throw new Error(`Failed to delete Cursor session: ${getErrorMessage(error)}`);
     }
   }
@@ -414,7 +417,7 @@ class CursorProvider extends BaseProvider {
           if (parsed !== null) {
             jsonBlobs.push({ ...blob, parsed });
           } else {
-            console.log('Failed to parse JSON blob:', blob.rowid);
+            log.debug(`Failed to parse JSON blob: ${blob.rowid}`);
           }
         } else if (blob.data) {
           // Protobuf blob - extract parent references
@@ -533,7 +536,7 @@ class CursorProvider extends BaseProvider {
             });
           }
         } catch (e: unknown) {
-          console.log(`Skipping blob ${blob.id}: ${getErrorMessage(e)}`);
+          log.debug(`Skipping blob ${blob.id}: ${getErrorMessage(e)}`);
         }
       }
 
@@ -552,7 +555,7 @@ class CursorProvider extends BaseProvider {
         hasMore,
       };
     } catch (error: unknown) {
-      console.error('CursorProvider.getMessages error:', error);
+      log.error(`getMessages error: ${getErrorMessage(error)}`, { err: error });
       throw new Error(`Failed to get Cursor messages: ${getErrorMessage(error)}`);
     }
   }
