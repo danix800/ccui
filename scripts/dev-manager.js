@@ -291,6 +291,7 @@ async function start({ prod = false } = {}) {
 
   const serverEnv = {
     ...process.env,
+    NODE_ENV: prod ? 'production' : 'development',
     PORT: String(initialServerPort),
     WORKTREE_NAME: worktreeName,
     WORKTREE_ID: worktreeId,
