@@ -11,6 +11,7 @@ import { messageIndexDb } from '@server/database/sessions';
 import { getSessionMessages as getClaudeMessages } from '@server/projects/claude-sessions';
 import { getCodexSessionMessages } from '@server/projects/codex-sessions';
 import { getProvider } from '@server/providers/index';
+import { sessionEntryCache } from '@server/services/session-entry-cache';
 import { isPlainRecord } from '@shared/utils/record';
 
 import type {
@@ -190,6 +191,19 @@ class MessageService {
     });
 
     return normalizedResult;
+  }
+
+  /**
+   * Invalidate all cached message entries whose key starts with the given projectName.
+   * Called by the projects-watcher when a JSONL file changes, so that subsequent
+   * API calls re-read from SessionEntryCache instead of returning stale data.
+   */
+  invalidateForProject(projectName: string): void {
+    for (const key of this.messageCache.keys()) {
+      if (key.startsWith(projectName + ':')) {
+        this.messageCache.delete(key);
+      }
+    }
   }
 
   /**
@@ -435,6 +449,13 @@ class MessageService {
 
 // Export singleton instance
 const messageService = new MessageService();
+
+// Wire up cache invalidation: when SessionEntryCache detects new data
+// (via appendFromStream), invalidate messageService's cache for that project.
+sessionEntryCache.onDataChanged((projectName) => {
+  messageService.invalidateForProject(projectName);
+});
+
 export default messageService;
 
 // Named exports for flexibility

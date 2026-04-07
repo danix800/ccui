@@ -80,9 +80,18 @@ export class SessionEntryCache {
   private sessions = new Map<string, CachedSession>();
   private agents = new Map<string, CachedAgent>();
   private evictionTimer: ReturnType<typeof setInterval> | null = null;
+  private onDataChangedCallback: ((projectName: string) => void) | null = null;
 
   constructor() {
     this.evictionTimer = setInterval(() => this.evictStale(), EVICTION_INTERVAL_MS);
+  }
+
+  /**
+   * Register a callback to be notified when cached data changes for a project.
+   * Used to invalidate higher-level caches (e.g. messageService.messageCache).
+   */
+  onDataChanged(callback: (projectName: string) => void): void {
+    this.onDataChangedCallback = callback;
   }
 
   // -----------------------------------------------------------------------
@@ -193,6 +202,9 @@ export class SessionEntryCache {
     cached.lastAccess = Date.now();
     cached.entries.push(entry);
     cached.hasPendingStreamData = true;
+
+    // Notify higher-level caches that data changed for this project
+    this.onDataChangedCallback?.(projectName);
   }
 
   /**

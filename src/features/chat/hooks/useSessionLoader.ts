@@ -573,9 +573,6 @@ export function useExternalMessageUpdates<TChatMessage>({
 }: UseExternalMessageUpdatesProps<TChatMessage>): void {
   useEffect(() => {
     if (externalMessageUpdate > 0 && selectedSession && selectedProject) {
-      console.log(
-        `[DEBUG][externalMessageUpdate] triggered: counter=${externalMessageUpdate} session=${selectedSession.id}`
-      );
       // Skip reload during rewind to prevent overwriting truncated state
       if (skipReloadRef?.current) return;
 
@@ -615,14 +612,10 @@ export function useExternalMessageUpdates<TChatMessage>({
               setTotalMessages: () => {}, // Not needed for external updates
             });
 
-            // For Claude/Codex, check if user has loaded more messages via pagination
-            if (paginationManager.shouldPreservePagination()) {
-              // User has loaded older messages - skip the reload to preserve their loaded history
-              // This prevents losing all the messages they've scrolled through
-              // The new messages will be loaded when they scroll back to bottom or reload the session
-              console.log('[INFO] Skipping external message reload to preserve pagination state');
-            } else {
-              // User hasn't paginated - safe to reload normally
+            {
+              const preservePagination = paginationManager.shouldPreservePagination();
+              // Always reload from disk so sessionMessages (and thus
+              // convertedMessages / Outline List) stays up to date.
               const messages = await loadSessionMessages(
                 selectedProject.name,
                 selectedSession.id,
@@ -641,11 +634,20 @@ export function useExternalMessageUpdates<TChatMessage>({
                 return;
               }
 
+              // Always update sessionMessages so convertedMessages recalculates
+              // (Outline List depends on this).
               setSessionMessages(messages);
-              const converted = convertSessionMessages(filterActiveBranch(messages));
-              setChatMessages((prev) =>
-                mergeWithPreviousMessages ? mergeWithPreviousMessages(converted, prev) : converted
-              );
+
+              if (preservePagination) {
+                // User has loaded older messages — skip setChatMessages to
+                // preserve their scroll position / loaded history.
+              } else {
+                // User hasn't paginated — safe to update chatMessages too.
+                const converted = convertSessionMessages(filterActiveBranch(messages));
+                setChatMessages((prev) =>
+                  mergeWithPreviousMessages ? mergeWithPreviousMessages(converted, prev) : converted
+                );
+              }
             }
 
             // Smart scroll behavior: only auto-scroll if user is near bottom

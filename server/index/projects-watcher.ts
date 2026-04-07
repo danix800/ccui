@@ -22,6 +22,7 @@ import {
   generateLoadId,
 } from '@server/index/shared-state';
 import { clearProjectsCaches } from '@server/projects';
+import messageService from '@server/services/message-service';
 import projectService from '@server/services/project-service';
 
 import type { FSWatcher } from 'chokidar';
@@ -143,6 +144,15 @@ export async function setupProjectsWatcher(): Promise<void> {
       console.log(
         `[DEBUG] projects-watcher triggered: event=change path=${filePath} time=${new Date().toISOString()}`
       );
+
+      // Immediately invalidate messageService cache for the affected project
+      // so that any API call (even before the debounced broadcast) gets fresh data.
+      const changedFileRel = path.relative(claudeProjectsPath, filePath);
+      const projectName = changedFileRel.split('/')[0];
+      if (projectName) {
+        messageService.invalidateForProject(projectName);
+      }
+
       clearTimeout(changeDebounceTimer);
       changeDebounceTimer = setTimeout(() => {
         const t0 = Date.now();
