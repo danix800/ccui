@@ -18,8 +18,11 @@ import { spawnCursor } from '@server/cursor-cli';
 import { sessionMetadataDb } from '@server/database/db';
 import { queryCodex } from '@server/openai-codex';
 import { runOpencode } from '@server/opencode-cli';
+import knowledgeRepo from '@server/repositories/knowledge';
 import appSessionService from '@server/services/app-session-service';
+import { buildKnowledgeInjectionForMessage } from '@server/utils/knowledge-injection';
 import { createLogger } from '@server/utils/logger';
+import { resolveProjectId, getCurrentBranch } from '@server/utils/project-identity';
 import { transformToContractEvents } from '@server/ws/adapters/index';
 import { OPENCODE_MODELS, CODEX_MODELS, CURSOR_MODELS } from '@shared/modelConstants';
 import { isPlainRecord } from '@shared/utils/record';
@@ -494,9 +497,21 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         // semantically wrong — the caller IS the parent, not a child.
 
         const markedMessage = `<!-- sender-type:${senderType} -->` + message;
+
+        // For non-Claude providers, inject knowledge into the initial message
+        // (Claude sessions get injection via system prompt append in core.ts)
+        let finalMessage = markedMessage;
+        if (resolvedProvider !== 'claude' && projectPath) {
+          finalMessage = buildKnowledgeInjectionForMessage(
+            markedMessage,
+            projectPath,
+            resolvedProvider
+          );
+        }
+
         log.debug('sending initial message', {
           senderType,
-          messagePreview: markedMessage.substring(0, 100),
+          messagePreview: finalMessage.substring(0, 100),
         });
 
         // Select the correct provider query function
@@ -519,7 +534,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         }
 
         // Start the query in the background (don't await completion)
-        queryFn(markedMessage, options, minimalWriter)
+        queryFn(finalMessage, options, minimalWriter)
           .then(() => {
             log.info('query completed');
             const pending = pendingSessionRequests.get(requestId);
@@ -833,6 +848,34 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
 
       const success = setSessionSummary(sessionId, summary);
       if (success) {
+        // Auto-extract knowledge from summary if session didn't save any manually
+        try {
+          if (!knowledgeRepo.hasEntriesForSession(sessionId)) {
+            const session = getSession(sessionId);
+            const projectPath = session?.projectPath;
+            const scope = projectPath ? `project:${resolveProjectId(projectPath)}` : 'global';
+            const branch = projectPath ? getCurrentBranch(projectPath) : null;
+
+            knowledgeRepo.save(summary, 'fact', {
+              scope: scope as 'global' | `project:${string}` | `branch:${string}`,
+              projectId: projectPath ? resolveProjectId(projectPath) : null,
+              branch,
+              confidence: 0.6,
+              sourceType: 'extraction',
+              sourceId: sessionId,
+              tags: ['auto-extracted', 'session-summary'],
+            });
+            log.info('Knowledge auto-extraction: saved session summary', { sessionId, scope });
+          } else {
+            log.debug('Knowledge auto-extraction: skipped, session already has entries', {
+              sessionId,
+            });
+          }
+        } catch (err) {
+          // Best-effort — never block summary setting
+          log.warn('Knowledge auto-extraction failed, continuing', { err, sessionId });
+        }
+
         res.json({ success: true, message: 'Summary set' });
       } else {
         res.status(404).json({ error: 'Session not found' });

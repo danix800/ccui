@@ -428,6 +428,53 @@ const knowledgeDb = {
       return [];
     }
   },
+
+  // Count entries by source_id (to check if a session already saved knowledge)
+  countBySourceId: (sourceId: string): number => {
+    const row = db
+      .prepare(`SELECT COUNT(*) as cnt FROM knowledge_entries WHERE source_id = ?`)
+      .get(sourceId) as { cnt: number };
+    return row.cnt;
+  },
+
+  // Get aggregate stats for knowledge entries
+  stats: (): {
+    total: number;
+    byScope: Record<string, number>;
+    byCategory: Record<string, number>;
+    byStatus: Record<string, number>;
+  } => {
+    const totalRow = db.prepare(`SELECT COUNT(*) as cnt FROM knowledge_entries`).get() as {
+      cnt: number;
+    };
+
+    const scopeRows = db
+      .prepare(`SELECT scope, COUNT(*) as cnt FROM knowledge_entries GROUP BY scope`)
+      .all() as { scope: string; cnt: number }[];
+
+    const categoryRows = db
+      .prepare(`SELECT category, COUNT(*) as cnt FROM knowledge_entries GROUP BY category`)
+      .all() as { category: string; cnt: number }[];
+
+    const statusRows = db
+      .prepare(`SELECT status, COUNT(*) as cnt FROM knowledge_entries GROUP BY status`)
+      .all() as { status: string; cnt: number }[];
+
+    const toRecord = (rows: { cnt: number }[], key: string): Record<string, number> => {
+      const result: Record<string, number> = {};
+      for (const row of rows) {
+        result[(row as Record<string, unknown>)[key] as string] = row.cnt;
+      }
+      return result;
+    };
+
+    return {
+      total: totalRow.cnt,
+      byScope: toRecord(scopeRows, 'scope'),
+      byCategory: toRecord(categoryRows, 'category'),
+      byStatus: toRecord(statusRows, 'status'),
+    };
+  },
 };
 
 export { knowledgeDb };

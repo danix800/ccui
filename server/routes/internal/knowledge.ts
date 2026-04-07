@@ -139,6 +139,19 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
   });
 
   // ============================================================================
+  // GET /api/internal/knowledge/stats — aggregate stats
+  // ============================================================================
+  router.get('/knowledge/stats', localhostOnly, (_req: Request, res: Response): void => {
+    try {
+      const stats = knowledgeRepo.stats();
+      res.json({ success: true, ...stats });
+    } catch (error) {
+      log.error('Knowledge: stats error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
+  // ============================================================================
   // GET /api/internal/knowledge/:id — get single entry
   // ============================================================================
   router.get('/knowledge/:id', localhostOnly, (req: Request, res: Response): void => {

@@ -34,6 +34,7 @@ import {
   createCanUseToolCallback,
 } from '@server/claude-sdk/tool-executor';
 import appSessionRepository from '@server/repositories/app-session';
+import { buildKnowledgeBlock } from '@server/utils/knowledge-injection';
 import { createLogger } from '@server/utils/logger';
 import { CLAUDE_MODELS } from '@shared/modelConstants';
 
@@ -272,6 +273,23 @@ async function queryClaudeSDK(
   try {
     // Map CLI options to SDK format
     const sdkOptions = mapCliOptionsToSDK(options);
+
+    // Inject knowledge store entries into session context
+    if (options.cwd && !sessionId) {
+      // Only inject on new sessions, not resumes
+      try {
+        const knowledgeBlock = buildKnowledgeBlock(options.cwd, 'claude');
+        if (knowledgeBlock) {
+          const existingAppend =
+            (sdkOptions.systemPrompt as { append?: string } | undefined)?.append ?? '';
+          (sdkOptions.systemPrompt as { append?: string }).append = existingAppend + knowledgeBlock;
+          log.info('Knowledge injection: appended shared knowledge to system prompt');
+        }
+      } catch (err) {
+        // Knowledge injection is best-effort — never block session creation
+        log.warn('Knowledge injection failed, continuing without', { err });
+      }
+    }
 
     // AI Master session detection and auto-allow orchestration tools
     // This allows AI Master to use MCP tools without UI approval, solving the

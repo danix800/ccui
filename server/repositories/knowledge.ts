@@ -180,6 +180,26 @@ class KnowledgeRepository {
       target,
     };
   }
+
+  /**
+   * Check if a session already has knowledge entries saved via save_knowledge.
+   * Used to decide whether to auto-extract from session summary.
+   */
+  hasEntriesForSession(sessionId: string): boolean {
+    return knowledgeDb.countBySourceId(sessionId) > 0;
+  }
+
+  /**
+   * Get aggregate stats for knowledge entries.
+   */
+  stats(): {
+    total: number;
+    byScope: Record<string, number>;
+    byCategory: Record<string, number>;
+    byStatus: Record<string, number>;
+  } {
+    return knowledgeDb.stats();
+  }
 }
 
 export default new KnowledgeRepository();
