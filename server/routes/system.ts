@@ -4,7 +4,11 @@ import path from 'path';
 
 import express from 'express';
 
+import { createLogger } from '@server/utils/logger';
+
 import type { Request, Response } from 'express';
+
+const log = createLogger(import.meta.url);
 
 const router = express.Router();
 
@@ -95,7 +99,7 @@ router.get('/api/version', (req: Request, res: Response): void => {
 
     res.json(response);
   } catch (error: unknown) {
-    console.error('Version endpoint error:', error);
+    log.error('Version endpoint error', { err: error });
     res.status(500).json({
       error: 'Failed to retrieve version information',
     });

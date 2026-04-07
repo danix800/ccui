@@ -2,9 +2,12 @@ import express from 'express';
 
 import { apiKeysDb, credentialsDb, userDb } from '@server/database/db';
 import { sendTestDingTalkNotification, sendTestNotification } from '@server/notifications/events';
+import { createLogger } from '@server/utils/logger';
 import { toAPIKeyViewModel } from '@shared/models/core/settings';
 
 import type { Request, Response } from 'express';
+
+const log = createLogger(import.meta.url);
 
 const router = express.Router();
 
@@ -27,7 +30,7 @@ router.get('/api-keys', async (req: Request, res: Response): Promise<void> => {
     const sanitizedKeys = apiKeys.map(toAPIKeyViewModel);
     res.json({ apiKeys: sanitizedKeys });
   } catch (error) {
-    console.error('Error fetching API keys:', error);
+    log.error('Error fetching API keys', { err: error });
     res.status(500).json({ error: 'Failed to fetch API keys' });
   }
 });
@@ -49,7 +52,7 @@ router.post('/api-keys', async (req: Request, res: Response): Promise<void> => {
       apiKey: result,
     });
   } catch (error) {
-    console.error('Error creating API key:', error);
+    log.error('Error creating API key', { err: error });
     res.status(500).json({ error: 'Failed to create API key' });
   }
 });
@@ -67,7 +70,7 @@ router.delete('/api-keys/:keyId', async (req: Request, res: Response): Promise<v
       res.status(404).json({ error: 'API key not found' });
     }
   } catch (error) {
-    console.error('Error deleting API key:', error);
+    log.error('Error deleting API key', { err: error });
     res.status(500).json({ error: 'Failed to delete API key' });
   }
 });
@@ -92,7 +95,7 @@ router.patch('/api-keys/:keyId/toggle', async (req: Request, res: Response): Pro
       res.status(404).json({ error: 'API key not found' });
     }
   } catch (error) {
-    console.error('Error toggling API key:', error);
+    log.error('Error toggling API key', { err: error });
     res.status(500).json({ error: 'Failed to toggle API key' });
   }
 });
@@ -110,7 +113,7 @@ router.get('/credentials', async (req: Request, res: Response): Promise<void> =>
     // Credentials are already sanitized by the view model
     res.json({ credentials });
   } catch (error) {
-    console.error('Error fetching credentials:', error);
+    log.error('Error fetching credentials', { err: error });
     res.status(500).json({ error: 'Failed to fetch credentials' });
   }
 });
@@ -154,7 +157,7 @@ router.post('/credentials', async (req: Request, res: Response): Promise<void> =
       credential: result,
     });
   } catch (error) {
-    console.error('Error creating credential:', error);
+    log.error('Error creating credential', { err: error });
     res.status(500).json({ error: 'Failed to create credential' });
   }
 });
@@ -172,7 +175,7 @@ router.delete('/credentials/:credentialId', async (req: Request, res: Response):
       res.status(404).json({ error: 'Credential not found' });
     }
   } catch (error) {
-    console.error('Error deleting credential:', error);
+    log.error('Error deleting credential', { err: error });
     res.status(500).json({ error: 'Failed to delete credential' });
   }
 });
@@ -199,7 +202,7 @@ router.patch(
         res.status(404).json({ error: 'Credential not found' });
       }
     } catch (error) {
-      console.error('Error toggling credential:', error);
+      log.error('Error toggling credential', { err: error });
       res.status(500).json({ error: 'Failed to toggle credential' });
     }
   }
@@ -228,7 +231,7 @@ router.get('/ntfy', async (req: Request, res: Response): Promise<void> => {
           },
     });
   } catch (error) {
-    console.error('Error fetching ntfy config:', error);
+    log.error('Error fetching ntfy config', { err: error });
     res.status(500).json({ error: 'Failed to fetch ntfy configuration' });
   }
 });
@@ -263,7 +266,7 @@ router.post('/ntfy', async (req: Request, res: Response): Promise<void> => {
 
     res.json({ success: true });
   } catch (error) {
-    console.error('Error saving ntfy config:', error);
+    log.error('Error saving ntfy config', { err: error });
     res.status(500).json({ error: 'Failed to save ntfy configuration' });
   }
 });
@@ -282,7 +285,7 @@ router.patch('/ntfy/enabled', async (req: Request, res: Response): Promise<void>
     userDb.updateNtfyEnabled(user.id, enabled);
     res.json({ success: true, enabled });
   } catch (error) {
-    console.error('Error toggling ntfy enabled:', error);
+    log.error('Error toggling ntfy enabled', { err: error });
     res.status(500).json({ error: 'Failed to toggle ntfy' });
   }
 });
@@ -318,7 +321,7 @@ router.post('/ntfy/test', async (req: Request, res: Response): Promise<void> => 
       });
     }
   } catch (error) {
-    console.error('Error sending test notification:', error);
+    log.error('Error sending test notification', { err: error });
     res.status(500).json({ error: 'Failed to send test notification' });
   }
 });
@@ -345,7 +348,7 @@ router.get('/dingtalk', async (req: Request, res: Response): Promise<void> => {
           },
     });
   } catch (error) {
-    console.error('Error fetching DingTalk config:', error);
+    log.error('Error fetching DingTalk config', { err: error });
     res.status(500).json({ error: 'Failed to fetch DingTalk configuration' });
   }
 });
@@ -378,7 +381,7 @@ router.post('/dingtalk', async (req: Request, res: Response): Promise<void> => {
 
     res.json({ success: true });
   } catch (error) {
-    console.error('Error saving DingTalk config:', error);
+    log.error('Error saving DingTalk config', { err: error });
     res.status(500).json({ error: 'Failed to save DingTalk configuration' });
   }
 });
@@ -397,7 +400,7 @@ router.patch('/dingtalk/enabled', async (req: Request, res: Response): Promise<v
     userDb.updateDingTalkEnabled(user.id, enabled);
     res.json({ success: true, enabled });
   } catch (error) {
-    console.error('Error toggling DingTalk enabled:', error);
+    log.error('Error toggling DingTalk enabled', { err: error });
     res.status(500).json({ error: 'Failed to toggle DingTalk' });
   }
 });
@@ -434,7 +437,7 @@ router.post('/dingtalk/test', async (req: Request, res: Response): Promise<void>
       });
     }
   } catch (error) {
-    console.error('Error sending DingTalk test notification:', error);
+    log.error('Error sending DingTalk test notification', { err: error });
     res.status(500).json({ error: 'Failed to send test notification' });
   }
 });

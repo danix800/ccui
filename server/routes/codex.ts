@@ -9,11 +9,14 @@ import { getCodexSessions, getCodexSessionMessages, deleteCodexSession } from '@
 import appSessionService from '@server/services/app-session-service';
 import { CodexOutputParser } from '@server/services/codexOutputParser';
 import { CodexCLIWrapper } from '@server/utils/codexCLIWrapper';
+import { createLogger } from '@server/utils/logger';
 import { isRecord } from '@shared/utils/record';
 
 import type { CodexProviderSessionMetaDto } from '@shared/models/api/provider-sessions';
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { Request, Response } from 'express';
+
+const log = createLogger(import.meta.url);
 
 const router = express.Router();
 
@@ -122,7 +125,7 @@ router.get('/config', async (req: Request, res: Response): Promise<void> => {
         },
       });
     } else {
-      console.error('Error reading Codex config:', error);
+      log.error('Error reading Codex config', { err: error });
       res.status(500).json({ success: false, error: getErrorMessage(error) });
     }
   }
@@ -149,7 +152,7 @@ router.get(
       }));
       res.json({ success: true, sessions: dtoSessions });
     } catch (error: unknown) {
-      console.error('Error fetching Codex sessions:', error);
+      log.error('Error fetching Codex sessions', { err: error });
       res.status(500).json({ success: false, error: getErrorMessage(error) });
     }
   }
@@ -181,7 +184,7 @@ router.get(
 
       res.json({ success: true, ...result });
     } catch (error: unknown) {
-      console.error('Error fetching Codex session messages:', error);
+      log.error('Error fetching Codex session messages', { err: error });
       res.status(500).json({ success: false, error: getErrorMessage(error) });
     }
   }
@@ -195,7 +198,7 @@ router.delete(
       await deleteCodexSession(sessionId);
       res.json({ success: true });
     } catch (error: unknown) {
-      console.error(`Error deleting Codex session ${req.params.sessionId}:`, error);
+      log.error(`Error deleting Codex session ${req.params.sessionId}`, { err: error });
       res.status(500).json({ success: false, error: getErrorMessage(error) });
     }
   }

@@ -6,10 +6,12 @@ import express from 'express';
 import { userDb } from '@server/database/db';
 import { authenticateToken } from '@server/middleware/auth';
 import { getSystemGitConfig } from '@server/utils/gitConfig';
+import { createLogger } from '@server/utils/logger';
 
 import type { Request, Response, RequestHandler } from 'express';
 
 const execAsync = promisify(exec);
+const log = createLogger(import.meta.url);
 const router = express.Router();
 
 // Helper type to access user from request (set by auth middleware)
@@ -56,7 +58,7 @@ router.get(
         if (systemConfig.git_name || systemConfig.git_email) {
           userDb.updateGitConfig(userId, systemConfig.git_name || '', systemConfig.git_email || '');
           gitConfig = systemConfig as GitConfig;
-          console.log(
+          log.info(
             `Auto-populated git config from system for user ${userId}: ${systemConfig.git_name} <${systemConfig.git_email}>`
           );
         }
@@ -68,7 +70,7 @@ router.get(
         gitEmail: gitConfig?.git_email || null,
       });
     } catch (error) {
-      console.error('Error getting git config:', error);
+      log.error('Error getting git config', { err: error });
       res.status(500).json({ error: 'Failed to get git configuration' });
     }
   }
@@ -101,9 +103,9 @@ router.post(
       try {
         await execAsync(`git config --global user.name "${gitName.replace(/"/g, '\\"')}"`);
         await execAsync(`git config --global user.email "${gitEmail.replace(/"/g, '\\"')}"`);
-        console.log(`Applied git config globally: ${gitName} <${gitEmail}>`);
+        log.info(`Applied git config globally: ${gitName} <${gitEmail}>`);
       } catch (gitError) {
-        console.error('Error applying git config:', gitError);
+        log.error('Error applying git config', { err: gitError });
       }
 
       res.json({
@@ -112,7 +114,7 @@ router.post(
         gitEmail,
       });
     } catch (error) {
-      console.error('Error updating git config:', error);
+      log.error('Error updating git config', { err: error });
       res.status(500).json({ error: 'Failed to update git configuration' });
     }
   }
@@ -132,7 +134,7 @@ router.post(
         message: 'Onboarding completed successfully',
       });
     } catch (error) {
-      console.error('Error completing onboarding:', error);
+      log.error('Error completing onboarding', { err: error });
       res.status(500).json({ error: 'Failed to complete onboarding' });
     }
   }
@@ -152,7 +154,7 @@ router.get(
         hasCompletedOnboarding: hasCompleted,
       });
     } catch (error) {
-      console.error('Error checking onboarding status:', error);
+      log.error('Error checking onboarding status', { err: error });
       res.status(500).json({ error: 'Failed to check onboarding status' });
     }
   }

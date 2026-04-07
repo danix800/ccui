@@ -21,9 +21,11 @@ import {
   getMemorySamples,
   startMemoryMonitor,
 } from '@server/middleware/memory-monitor';
-import logger from '@server/utils/logger';
+import { createLogger } from '@server/utils/logger';
 
 import type { Request, Response } from 'express';
+
+const logger = createLogger(import.meta.url);
 
 // Declare global.gc that may be exposed via --expose-gc
 declare const gc: (() => void) | undefined;

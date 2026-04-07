@@ -4,8 +4,11 @@ import { messageIndexDb } from '@server/database/db';
 import { extractProjectDirectory } from '@server/projects/discovery';
 import appSessionService from '@server/services/app-session-service';
 import indexer from '@server/services/indexer';
+import { createLogger } from '@server/utils/logger';
 
 import type { Request, Response } from 'express';
+
+const log = createLogger(import.meta.url);
 
 const router = express.Router();
 
@@ -116,7 +119,7 @@ router.get(
         },
       });
     } catch (error: unknown) {
-      console.error('[ERROR] Search failed:', getErrorMessage(error));
+      log.error('Search failed', { err: getErrorMessage(error) });
       res.status(500).json({ error: 'Search failed', message: getErrorMessage(error) });
     }
   }
@@ -128,7 +131,7 @@ router.get('/search/stats', async (_req: Request, res: Response): Promise<void> 
     const stats = indexer.getStats();
     res.json(stats);
   } catch (error: unknown) {
-    console.error('[ERROR] Failed to get stats:', getErrorMessage(error));
+    log.error('Failed to get stats', { err: getErrorMessage(error) });
     res.status(500).json({ error: 'Failed to get statistics', message: getErrorMessage(error) });
   }
 });
@@ -138,7 +141,7 @@ router.post('/search/reindex', async (req: Request, res: Response): Promise<void
   try {
     // Start reindexing in background
     indexer.reindexAll().catch((error) => {
-      console.error('[ERROR] Background reindex failed:', error);
+      log.error('Background reindex failed', { err: error });
     });
 
     res.json({
@@ -146,7 +149,7 @@ router.post('/search/reindex', async (req: Request, res: Response): Promise<void
       status: 'processing',
     });
   } catch (error: unknown) {
-    console.error('[ERROR] Failed to start reindex:', getErrorMessage(error));
+    log.error('Failed to start reindex', { err: getErrorMessage(error) });
     res.status(500).json({ error: 'Failed to start reindex', message: getErrorMessage(error) });
   }
 });
@@ -170,7 +173,7 @@ router.get(
       // This can be enhanced later with actual suggestions based on indexed content
       res.json({ suggestions: [] });
     } catch (error: unknown) {
-      console.error('[ERROR] Failed to get suggestions:', getErrorMessage(error));
+      log.error('Failed to get suggestions', { err: getErrorMessage(error) });
       res.status(500).json({ error: 'Failed to get suggestions', message: getErrorMessage(error) });
     }
   }

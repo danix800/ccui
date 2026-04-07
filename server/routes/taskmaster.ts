@@ -19,12 +19,15 @@ import {
 import taskRoutes from '@server/routes/taskmaster/index';
 import prdRoutes from '@server/routes/taskmaster/prd-routes';
 import templateRoutes from '@server/routes/taskmaster/template-routes';
+import { createLogger } from '@server/utils/logger';
 import { detectTaskMasterMCPServer } from '@server/utils/mcp-detector';
 
 import type { DiscoveredProject } from '@server/projects/index';
 import type { TaskMasterDetection } from '@server/routes/taskmaster/detection';
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { Request, Response, NextFunction } from 'express';
+
+const log = createLogger(import.meta.url);
 
 const router = express.Router();
 
@@ -70,7 +73,7 @@ router.get('/installation-status', async (req: Request, res: Response): Promise<
       isReady: installationStatus.isInstalled && mcpStatus.hasMCPServer,
     });
   } catch (error: unknown) {
-    console.error('Error checking TaskMaster installation:', getErrorMessage(error));
+    log.error('Error checking TaskMaster installation', { err: getErrorMessage(error) });
     res.status(500).json({
       success: false,
       error: 'Failed to check TaskMaster installation status',
@@ -102,7 +105,7 @@ router.get(
       try {
         projectPath = await extractProjectDirectory(projectName);
       } catch (error: unknown) {
-        console.error('Error extracting project directory:', getErrorMessage(error));
+        log.error('Error extracting project directory', { err: getErrorMessage(error) });
         res.status(404).json({
           error: 'Project path not found',
           projectName,
@@ -154,7 +157,7 @@ router.get(
 
       res.json(responseData);
     } catch (error: unknown) {
-      console.error('TaskMaster detection error:', getErrorMessage(error));
+      log.error('TaskMaster detection error', { err: getErrorMessage(error) });
       res.status(500).json({
         error: 'Failed to detect TaskMaster configuration',
         message: getErrorMessage(error),
@@ -238,7 +241,7 @@ router.get('/detect-all', async (req: Request, res: Response): Promise<void> => 
       timestamp: new Date().toISOString(),
     });
   } catch (error: unknown) {
-    console.error('Bulk TaskMaster detection error:', getErrorMessage(error));
+    log.error('Bulk TaskMaster detection error', { err: getErrorMessage(error) });
     res.status(500).json({
       error: 'Failed to detect TaskMaster configuration for projects',
       message: getErrorMessage(error),
@@ -268,7 +271,7 @@ router.post(
         rules,
       });
     } catch (error: unknown) {
-      console.error('TaskMaster initialization error:', getErrorMessage(error));
+      log.error('TaskMaster initialization error', { err: getErrorMessage(error) });
       res.status(500).json({
         error: 'Failed to initialize TaskMaster',
         message: getErrorMessage(error),

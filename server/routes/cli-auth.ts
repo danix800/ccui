@@ -5,9 +5,13 @@ import path from 'path';
 
 import express from 'express';
 
+import { createLogger } from '@server/utils/logger';
+
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { ChildProcess } from 'child_process';
 import type { Request, Response } from 'express';
+
+const log = createLogger(import.meta.url);
 
 const router = express.Router();
 
@@ -67,7 +71,7 @@ router.get('/claude/status', async (req: Request, res: Response): Promise<void> 
       error: credentialsResult.error || 'Not authenticated',
     });
   } catch (error: unknown) {
-    console.error('Error checking Claude auth status:', getErrorMessage(error));
+    log.error('Error checking Claude auth status', { err: getErrorMessage(error) });
     res.status(500).json({
       authenticated: false,
       email: null,
@@ -86,7 +90,7 @@ router.get('/cursor/status', async (req: Request, res: Response): Promise<void> 
       error: result.error,
     });
   } catch (error: unknown) {
-    console.error('Error checking Cursor auth status:', getErrorMessage(error));
+    log.error('Error checking Cursor auth status', { err: getErrorMessage(error) });
     res.status(500).json({
       authenticated: false,
       email: null,
@@ -105,7 +109,7 @@ router.get('/codex/status', async (req: Request, res: Response): Promise<void> =
       error: result.error,
     });
   } catch (error: unknown) {
-    console.error('Error checking Codex auth status:', getErrorMessage(error));
+    log.error('Error checking Codex auth status', { err: getErrorMessage(error) });
     res.status(500).json({
       authenticated: false,
       email: null,

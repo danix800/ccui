@@ -2,8 +2,11 @@ import express from 'express';
 
 import { notebookDb } from '@server/database/db';
 import { authenticateToken } from '@server/middleware/auth';
+import { createLogger } from '@server/utils/logger';
 
 import type { Request, Response, RequestHandler } from 'express';
+
+const log = createLogger(import.meta.url);
 
 type UserInfo = {
   id: number;
@@ -22,7 +25,7 @@ router.get(
       const notebooks = notebookDb.getAll(user.id);
       res.json({ success: true, notebooks });
     } catch (error) {
-      console.error('Error fetching notebooks:', error);
+      log.error('Error fetching notebooks', { err: error });
       res.status(500).json({ error: 'Failed to fetch notebooks' });
     }
   }
@@ -47,7 +50,7 @@ router.get(
       }
       res.json({ success: true, notebook });
     } catch (error) {
-      console.error('Error fetching notebook:', error);
+      log.error('Error fetching notebook', { err: error });
       res.status(500).json({ error: 'Failed to fetch notebook' });
     }
   }
@@ -64,7 +67,7 @@ router.post(
       const notebook = notebookDb.create(user.id, title || 'Untitled', content || '');
       res.status(201).json({ success: true, notebook });
     } catch (error) {
-      console.error('Error creating notebook:', error);
+      log.error('Error creating notebook', { err: error });
       res.status(500).json({ error: 'Failed to create notebook' });
     }
   }
@@ -90,7 +93,7 @@ router.put(
       }
       res.json({ success: true, notebook });
     } catch (error) {
-      console.error('Error updating notebook:', error);
+      log.error('Error updating notebook', { err: error });
       res.status(500).json({ error: 'Failed to update notebook' });
     }
   }
@@ -115,7 +118,7 @@ router.delete(
       }
       res.json({ success: true });
     } catch (error) {
-      console.error('Error deleting notebook:', error);
+      log.error('Error deleting notebook', { err: error });
       res.status(500).json({ error: 'Failed to delete notebook' });
     }
   }

@@ -8,10 +8,12 @@
 
 import express from 'express';
 
+import { createLogger } from '@server/utils/logger';
 import { detectTaskMasterMCPServer, getAllMCPServers } from '@server/utils/mcp-detector';
 
 import type { Request, Response } from 'express';
 
+const log = createLogger(import.meta.url);
 const router = express.Router();
 
 /**
@@ -24,7 +26,7 @@ router.get('/taskmaster-server', async (req: Request, res: Response): Promise<vo
     res.json(result);
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error('TaskMaster MCP detection error:', error);
+    log.error('TaskMaster MCP detection error', { err: error });
     res.status(500).json({
       error: 'Failed to detect TaskMaster MCP server',
       message,
@@ -42,7 +44,7 @@ router.get('/all-servers', async (req: Request, res: Response): Promise<void> =>
     res.json(result);
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error('MCP servers detection error:', error);
+    log.error('MCP servers detection error', { err: error });
     res.status(500).json({
       error: 'Failed to get MCP servers',
       message,

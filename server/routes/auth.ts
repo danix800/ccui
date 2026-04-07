@@ -3,9 +3,12 @@ import express from 'express';
 
 import { userDb, db } from '@server/database/db';
 import { generateToken, authenticateToken } from '@server/middleware/auth';
+import { createLogger } from '@server/utils/logger';
 
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { Request, Response } from 'express';
+
+const log = createLogger(import.meta.url);
 
 const router = express.Router();
 
@@ -35,7 +38,7 @@ router.get('/status', async (req: Request, res: Response): Promise<void> => {
       isAuthenticated: false, // Will be overridden by frontend if token exists
     });
   } catch (error) {
-    console.error('Auth status error:', error);
+    log.error('Auth status error', { err: error });
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -99,7 +102,7 @@ router.post(
         throw error;
       }
     } catch (error: unknown) {
-      console.error('Registration error:', error);
+      log.error('Registration error', { err: error });
       const code =
         typeof error === 'object' && error !== null && 'code' in error
           ? (error as { code?: unknown }).code
@@ -155,7 +158,7 @@ router.post(
         token,
       });
     } catch (_error) {
-      console.error('Login error:', _error);
+      log.error('Login error', { err: _error });
       res.status(500).json({ error: 'Internal server error' });
     }
   }

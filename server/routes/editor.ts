@@ -16,11 +16,13 @@ import {
 } from '@server/editor/manager';
 import { getServer } from '@server/index/shared-state';
 import { authenticateToken } from '@server/middleware/auth';
-import { c } from '@server/utils/logger';
+import { createLogger } from '@server/utils/logger';
 
 import type { Request, Response } from 'express';
 import type { IncomingMessage } from 'http';
 import type { Socket } from 'net';
+
+const log = createLogger(import.meta.url);
 
 const router = express.Router();
 
@@ -34,7 +36,7 @@ const proxy = httpProxy.createProxyServer({
 
 // Handle proxy errors gracefully
 proxy.on('error', (err: Error, _req: IncomingMessage, res: unknown) => {
-  console.error(`${c.error('[ERROR]')} Editor proxy error:`, err.message);
+  log.error('Editor proxy error', { err: err.message });
   // res could be a Socket (for WS upgrade) or a ServerResponse
   if (res && typeof res === 'object' && 'writeHead' in res) {
     const httpRes = res as Response;
@@ -56,7 +58,7 @@ router.post('/ensure', authenticateToken, async (_req: Request, res: Response): 
     res.json({ port: instance.port });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    console.error(`${c.error('[ERROR]')} Failed to start code-server:`, message);
+    log.error('Failed to start code-server', { err: message });
     res.status(500).json({ error: message });
   }
 });
@@ -87,7 +89,7 @@ router.post('/theme', authenticateToken, async (req: Request, res: Response): Pr
     res.json({ ok: true });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    console.error(`${c.error('[ERROR]')} Failed to set editor theme:`, message);
+    log.error('Failed to set editor theme', { err: message });
     res.status(500).json({ error: message });
   }
 });
@@ -108,7 +110,7 @@ router.post('/open-file', authenticateToken, async (req: Request, res: Response)
     res.json({ ok: true });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    console.error(`${c.error('[ERROR]')} Failed to open file in editor:`, message);
+    log.error('Failed to open file in editor', { err: message });
     res.status(500).json({ error: message });
   }
 });
@@ -136,7 +138,7 @@ router.use('/proxy', (req: Request, res: Response): void => {
 export function setupEditorWebSocketProxy(): void {
   const server = getServer();
   if (!server) {
-    console.error(`${c.error('[ERROR]')} Cannot setup editor WS proxy: HTTP server not available`);
+    log.error('Cannot setup editor WS proxy: HTTP server not available');
     return;
   }
 
@@ -163,7 +165,7 @@ export function setupEditorWebSocketProxy(): void {
     req.headers.origin = target;
 
     proxy.ws(req, socket, head, { target }, (err) => {
-      console.error(`${c.error('[ERROR]')} Editor WS proxy error:`, err.message);
+      log.error('Editor WS proxy error', { err: err.message });
       socket.destroy();
     });
   });
