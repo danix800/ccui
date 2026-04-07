@@ -1,5 +1,6 @@
 import express from 'express';
 
+import { runKnowledgeCleanup } from '@server/jobs/knowledge-cleanup';
 import knowledgeRepo from '@server/repositories/knowledge';
 import { createLogger } from '@server/utils/logger';
 
@@ -65,19 +66,23 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
     }
 
     try {
-      const { entry, created } = knowledgeRepo.save(content, category as KnowledgeCategory, {
-        scope: parseScope(scope),
-        projectId: projectId as string | null | undefined,
-        branch: branch as string | null | undefined,
-        tags: Array.isArray(tags) ? (tags as string[]) : [],
-        confidence: typeof confidence === 'number' ? confidence : undefined,
-        sourceType: sourceType as 'session' | 'human' | 'extraction' | undefined,
-        sourceId: sourceId as string | null | undefined,
-        sourceTool: sourceTool as string | null | undefined,
-        evidence: Array.isArray(evidence) ? (evidence as string[]) : [],
-        supersedes: Array.isArray(supersedes) ? (supersedes as string[]) : [],
-      });
-      res.status(created ? 201 : 200).json({ success: true, entry, created });
+      const { entry, created, conflicts } = knowledgeRepo.save(
+        content,
+        category as KnowledgeCategory,
+        {
+          scope: parseScope(scope),
+          projectId: projectId as string | null | undefined,
+          branch: branch as string | null | undefined,
+          tags: Array.isArray(tags) ? (tags as string[]) : [],
+          confidence: typeof confidence === 'number' ? confidence : undefined,
+          sourceType: sourceType as 'session' | 'human' | 'extraction' | undefined,
+          sourceId: sourceId as string | null | undefined,
+          sourceTool: sourceTool as string | null | undefined,
+          evidence: Array.isArray(evidence) ? (evidence as string[]) : [],
+          supersedes: Array.isArray(supersedes) ? (supersedes as string[]) : [],
+        }
+      );
+      res.status(created ? 201 : 200).json({ success: true, entry, created, conflicts });
     } catch (error) {
       log.error('Knowledge: save error', { err: error });
       res.status(500).json({ error: (error as Error).message });
@@ -150,6 +155,45 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
       res.status(500).json({ error: (error as Error).message });
     }
   });
+
+  // ============================================================================
+  // POST /api/internal/knowledge/cleanup — run lifecycle cleanup
+  // ============================================================================
+  router.post('/knowledge/cleanup', localhostOnly, (_req: Request, res: Response): void => {
+    try {
+      const stats = runKnowledgeCleanup();
+      res.json({ success: true, ...stats });
+    } catch (error) {
+      log.error('Knowledge: cleanup error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
+  // ============================================================================
+  // POST /api/internal/knowledge/:id/reinforce — reinforce confidence
+  // ============================================================================
+  router.post(
+    '/knowledge/:id/reinforce',
+    localhostOnly,
+    express.json(),
+    (req: Request, res: Response): void => {
+      try {
+        const { confidence } = (req.body as Record<string, unknown>) ?? {};
+        const result = knowledgeRepo.reinforce(
+          req.params.id,
+          typeof confidence === 'number' ? confidence : undefined
+        );
+        if (!result.success) {
+          res.status(404).json({ error: 'Entry not found' });
+          return;
+        }
+        res.json({ success: true, confidence: result.confidence });
+      } catch (error) {
+        log.error('Knowledge: reinforce error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
 
   // ============================================================================
   // GET /api/internal/knowledge/:id — get single entry

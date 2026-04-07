@@ -429,6 +429,74 @@ const knowledgeDb = {
     }
   },
 
+  // Adjust confidence by delta, capped at max
+  reinforceConfidence: (id: string, delta: number, cap: number = 0.95): boolean => {
+    const result = db
+      .prepare(
+        `
+      UPDATE knowledge_entries
+      SET confidence = MIN(?, confidence + ?), updated_at = datetime('now')
+      WHERE id = ? AND status = 'active'
+    `
+      )
+      .run(cap, delta, id) as { changes: number };
+    return result.changes > 0;
+  },
+
+  // Decay confidence for stale entries
+  decayStaleEntries: (
+    daysThreshold: number = 30,
+    decayAmount: number = 0.1,
+    floor: number = 0.1
+  ): number => {
+    const result = db
+      .prepare(
+        `
+      UPDATE knowledge_entries
+      SET confidence = MAX(?, confidence - ?), updated_at = datetime('now')
+      WHERE status = 'active'
+        AND last_used_at IS NOT NULL
+        AND last_used_at < datetime('now', '-' || ? || ' days')
+        AND confidence > ?
+    `
+      )
+      .run(floor, decayAmount, daysThreshold, floor) as { changes: number };
+    return result.changes;
+  },
+
+  // Deprecate low-confidence stale entries
+  deprecateLowConfidence: (
+    confidenceThreshold: number = 0.3,
+    daysThreshold: number = 30
+  ): number => {
+    const result = db
+      .prepare(
+        `
+      UPDATE knowledge_entries
+      SET status = 'deprecated', updated_at = datetime('now')
+      WHERE status = 'active'
+        AND confidence < ?
+        AND (last_used_at IS NULL OR last_used_at < datetime('now', '-' || ? || ' days'))
+    `
+      )
+      .run(confidenceThreshold, daysThreshold) as { changes: number };
+    return result.changes;
+  },
+
+  // Purge old deprecated entries
+  purgeOldDeprecated: (daysThreshold: number = 90): number => {
+    const result = db
+      .prepare(
+        `
+      DELETE FROM knowledge_entries
+      WHERE status = 'deprecated'
+        AND updated_at < datetime('now', '-' || ? || ' days')
+    `
+      )
+      .run(daysThreshold) as { changes: number };
+    return result.changes;
+  },
+
   // Count entries by source_id (to check if a session already saved knowledge)
   countBySourceId: (sourceId: string): number => {
     const row = db

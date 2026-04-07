@@ -1794,7 +1794,7 @@ async def save_knowledge(
                 entry = data.get("entry", {})
                 created = data.get("created", True)
                 action = "Created" if created else "Updated (dedup)"
-                return (
+                result = (
                     f"{action} knowledge entry:\n"
                     f"  ID: {entry.get('id')}\n"
                     f"  Category: {entry.get('category')}\n"
@@ -1802,6 +1802,13 @@ async def save_knowledge(
                     f"  Confidence: {entry.get('confidence')}\n"
                     f"  Content: {entry.get('content', '')[:120]}"
                 )
+                conflicts = data.get("conflicts", [])
+                if conflicts:
+                    result += "\n\n⚠️ Potential conflicts detected:\n"
+                    for c in conflicts:
+                        result += f"  - [{c.get('id', '?')[:8]}] {c.get('content', '?')[:80]} (now contested)\n"
+                    result += "\nReview these entries and use link_knowledge to resolve conflicts."
+                return result
             else:
                 return f"Error saving knowledge: HTTP {response.status_code} — {response.text[:200]}"
     except Exception as e:
@@ -2023,6 +2030,78 @@ async def link_knowledge(
                 return f"Error: HTTP {response.status_code} — {response.text[:200]}"
     except Exception as e:
         return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def reinforce_knowledge(
+    entry_id: str,
+    confidence: Optional[float] = None,
+) -> str:
+    """
+    Reinforce a knowledge entry's confidence score.
+
+    Call this when you verify that a knowledge entry is still accurate,
+    or when you cite/use knowledge from the store in your work.
+
+    Args:
+        entry_id: The ID of the knowledge entry to reinforce
+        confidence: Optional absolute confidence (0-1). If provided, sets the confidence
+            directly (e.g., 0.95 for human-confirmed). If omitted, bumps by +0.05.
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            payload: dict = {}
+            if confidence is not None:
+                payload["confidence"] = confidence
+            response = await client.post(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge/{entry_id}/reinforce",
+                headers=get_headers(),
+                json=payload,
+                timeout=30.0,
+            )
+            if response.status_code == 200:
+                data = response.json()
+                return f"Reinforced entry {entry_id}. New confidence: {data.get('confidence', 'unknown')}"
+            elif response.status_code == 404:
+                return f"Entry {entry_id} not found."
+            else:
+                return f"Error: HTTP {response.status_code} — {response.text}"
+    except Exception as e:
+        return f"Error reinforcing knowledge: {str(e)}"
+
+
+@mcp.tool()
+async def cleanup_knowledge() -> str:
+    """
+    Run knowledge store cleanup: decay stale entries, deprecate low-confidence ones,
+    purge old deprecated entries.
+
+    This performs three operations:
+    1. Decay: Entries not used in 30+ days lose 0.1 confidence (floor 0.1)
+    2. Deprecate: Entries with confidence < 0.3 and unused 30+ days → deprecated
+    3. Purge: Deprecated entries older than 90 days → permanently deleted
+
+    Safe to run anytime. Idempotent.
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge/cleanup",
+                headers=get_headers(),
+                timeout=30.0,
+            )
+            if response.status_code == 200:
+                data = response.json()
+                return (
+                    f"Knowledge cleanup complete:\n"
+                    f"  - Decayed: {data.get('decayed', 0)} entries (confidence reduced)\n"
+                    f"  - Deprecated: {data.get('deprecated', 0)} entries (marked deprecated)\n"
+                    f"  - Deleted: {data.get('deleted', 0)} entries (permanently removed)"
+                )
+            else:
+                return f"Error: HTTP {response.status_code} — {response.text}"
+    except Exception as e:
+        return f"Error running cleanup: {str(e)}"
 
 
 if __name__ == "__main__":

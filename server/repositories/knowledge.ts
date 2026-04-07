@@ -46,7 +46,7 @@ class KnowledgeRepository {
     content: string,
     category: KnowledgeCategory,
     options: CreateKnowledgeOptions = {}
-  ): { entry: KnowledgeEntry; created: boolean } {
+  ): { entry: KnowledgeEntry; created: boolean; conflicts: KnowledgeEntry[] } {
     const scope = options.scope ?? 'global';
 
     // Write-time dedup check
@@ -70,14 +70,69 @@ class KnowledgeRepository {
           tags: options.tags ?? candidate.tags,
         });
         const updated = knowledgeDb.getById(candidate.id);
-        return { entry: updated!, created: false };
+        return { entry: updated!, created: false, conflicts: [] };
       }
     }
 
     // No duplicate — create new entry
     const entry = knowledgeDb.create(content, category, options);
     log.info('Knowledge: created entry', { id: entry.id, scope, category });
-    return { entry, created: true };
+
+    // Detect conflicts: entries in same scope+category with overlapping but non-duplicate content
+    const conflicts = this.detectConflicts({ content, scope, category });
+    if (conflicts.length > 0) {
+      for (const conflict of conflicts) {
+        if (conflict.status === 'active') {
+          knowledgeDb.updateStatus(conflict.id, 'contested');
+        }
+      }
+      log.info('Knowledge: conflicts detected', {
+        newId: entry.id,
+        conflictIds: conflicts.map((c) => c.id),
+      });
+    }
+
+    return { entry, created: true, conflicts };
+  }
+
+  /**
+   * Detect potential conflicts: entries in same scope+category with overlapping
+   * keywords but different enough content to suggest contradiction.
+   */
+  private detectConflicts(entry: {
+    content: string;
+    scope: string;
+    category: string;
+  }): KnowledgeEntry[] {
+    const candidates = knowledgeDb.search({
+      query: entry.content.split(/\s+/).slice(0, 5).join(' '),
+      scope: entry.scope,
+      category: entry.category as KnowledgeCategory,
+      limit: 5,
+      includeDeprecated: false,
+    });
+
+    // Same topic (sim >= 0.3) but different enough not to be a dedup (< DEDUP_SIMILARITY_THRESHOLD)
+    return candidates.filter((c) => {
+      const sim = contentSimilarity(entry.content, c.content);
+      return sim >= 0.3 && sim < DEDUP_SIMILARITY_THRESHOLD;
+    });
+  }
+
+  /**
+   * Reinforce a knowledge entry's confidence.
+   * If absoluteConfidence is provided, set it directly (human confirm).
+   * Otherwise, bump by +0.05 (session citation).
+   */
+  reinforce(id: string, absoluteConfidence?: number): { success: boolean; confidence: number } {
+    if (absoluteConfidence !== undefined) {
+      const clamped = Math.min(0.95, Math.max(0, absoluteConfidence));
+      knowledgeDb.update(id, { confidence: clamped });
+    } else {
+      knowledgeDb.reinforceConfidence(id, 0.05, 0.95);
+    }
+    const entry = knowledgeDb.getById(id);
+    return { success: !!entry, confidence: entry?.confidence ?? 0 };
   }
 
   /**

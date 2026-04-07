@@ -49,6 +49,7 @@ import {
   createWebSocketServer,
   detectSessionStatus,
 } from '@server/index/websocket-handler';
+import { runKnowledgeCleanup } from '@server/jobs/knowledge-cleanup';
 import { startStream } from '@server/notifications/stream-client';
 import { setupEditorWebSocketProxy } from '@server/routes/editor';
 import { startArchiveCleanup } from '@server/services/archive-cleanup';
@@ -128,6 +129,16 @@ startIpMonitor(PORT);
 const backfilled = archiveDb.backfillTitles();
 if (backfilled > 0) {
   log.info(`[Archive] Backfilled titles for ${backfilled} archived session(s)`);
+}
+
+// Run knowledge store cleanup on startup (non-fatal)
+try {
+  const cleanupStats = runKnowledgeCleanup();
+  if (cleanupStats.decayed > 0 || cleanupStats.deprecated > 0 || cleanupStats.deleted > 0) {
+    log.info('Startup knowledge cleanup', { ...cleanupStats });
+  }
+} catch (err) {
+  log.warn('Startup knowledge cleanup failed (non-fatal)', { err });
 }
 
 // Re-export for backward compatibility and testing
