@@ -96,6 +96,7 @@ export interface ListKnowledgeOptions {
   sortBy?: 'updated_at' | 'confidence' | 'use_count';
   limit?: number;
   offset?: number;
+  includeDeprecated?: boolean;
 }
 
 // ============================================================================
@@ -173,13 +174,7 @@ const knowledgeDb = {
       JSON.stringify(supersedes)
     );
 
-    // Sync to FTS
-    db.prepare(
-      `
-      INSERT INTO knowledge_fts (rowid, content, tags, category)
-      SELECT rowid, content, tags, category FROM knowledge_entries WHERE id = ?
-    `
-    ).run(id);
+    // FTS is kept in sync by the knowledge_ai trigger
 
     const row = db
       .prepare('SELECT * FROM knowledge_entries WHERE id = ?')
@@ -248,32 +243,14 @@ const knowledgeDb = {
       .prepare(`UPDATE knowledge_entries SET ${sets.join(', ')} WHERE id = ?`)
       .run(...params) as { changes: number };
 
-    if (
-      result.changes > 0 &&
-      (options.content !== undefined ||
-        options.tags !== undefined ||
-        options.category !== undefined)
-    ) {
-      // Resync FTS
-      db.prepare(
-        'DELETE FROM knowledge_fts WHERE rowid = (SELECT rowid FROM knowledge_entries WHERE id = ?)'
-      ).run(id);
-      db.prepare(
-        `
-        INSERT INTO knowledge_fts (rowid, content, tags, category)
-        SELECT rowid, content, tags, category FROM knowledge_entries WHERE id = ?
-      `
-      ).run(id);
-    }
+    // FTS is kept in sync by the knowledge_au trigger
 
     return result.changes > 0;
   },
 
   // Delete entry
   delete: (id: string): boolean => {
-    db.prepare(
-      'DELETE FROM knowledge_fts WHERE rowid = (SELECT rowid FROM knowledge_entries WHERE id = ?)'
-    ).run(id);
+    // FTS is kept in sync by the knowledge_ad trigger
     const result = db.prepare('DELETE FROM knowledge_entries WHERE id = ?').run(id) as {
       changes: number;
     };
@@ -321,7 +298,6 @@ const knowledgeDb = {
 
     if (query) {
       // Use FTS for search
-      const ftsConditions: string[] = [];
       const ftsParams: (string | number)[] = [query];
 
       let sql = `
@@ -352,14 +328,17 @@ const knowledgeDb = {
         sql += ' AND ke.category = ?';
         ftsParams.push(category);
       }
-      if (!includeDeprecated) {
-        ftsConditions.push("ke.status != 'deprecated'");
-      }
 
       sql += ` ORDER BY knowledge_fts.rank, ke.confidence DESC, ke.updated_at DESC LIMIT ?`;
       ftsParams.push(limit);
 
-      const rows = db.prepare(sql).all(...ftsParams) as KnowledgeEntryRow[];
+      let rows: KnowledgeEntryRow[];
+      try {
+        rows = db.prepare(sql).all(...ftsParams) as KnowledgeEntryRow[];
+      } catch {
+        // FTS5 MATCH may throw on malformed query syntax — return empty
+        return [];
+      }
       const entries = rows.map(rowToEntry);
 
       // Filter by tags if specified
@@ -386,10 +365,15 @@ const knowledgeDb = {
       sortBy = 'updated_at',
       limit = 20,
       offset = 0,
+      includeDeprecated = false,
     } = options;
 
-    let sql = "SELECT * FROM knowledge_entries WHERE status != 'deprecated'";
+    let sql = 'SELECT * FROM knowledge_entries WHERE 1=1';
     const params: (string | number)[] = [];
+
+    if (!includeDeprecated) {
+      sql += " AND status != 'deprecated'";
+    }
 
     if (scope) {
       if (scope === 'global') {

@@ -42,11 +42,11 @@ class KnowledgeRepository {
    * inserting — if a highly similar entry exists in the same scope/category,
    * updates it rather than creating a duplicate.
    */
-  async save(
+  save(
     content: string,
     category: KnowledgeCategory,
     options: CreateKnowledgeOptions = {}
-  ): Promise<{ entry: KnowledgeEntry; created: boolean }> {
+  ): { entry: KnowledgeEntry; created: boolean } {
     const scope = options.scope ?? 'global';
 
     // Write-time dedup check
@@ -83,7 +83,7 @@ class KnowledgeRepository {
   /**
    * Find entry by ID. Increments use_count on read.
    */
-  async findById(id: string, incrementUsage = true): Promise<KnowledgeEntry | null> {
+  findById(id: string, incrementUsage = true): KnowledgeEntry | null {
     const entry = knowledgeDb.getById(id);
     if (entry && incrementUsage) {
       knowledgeDb.incrementUseCount(id);
@@ -94,7 +94,7 @@ class KnowledgeRepository {
   /**
    * Update an entry by ID.
    */
-  async update(id: string, options: UpdateKnowledgeOptions): Promise<KnowledgeEntry | null> {
+  update(id: string, options: UpdateKnowledgeOptions): KnowledgeEntry | null {
     const existed = knowledgeDb.getById(id);
     if (!existed) return null;
 
@@ -108,7 +108,7 @@ class KnowledgeRepository {
   /**
    * Delete an entry by ID.
    */
-  async delete(id: string): Promise<boolean> {
+  delete(id: string): boolean {
     const deleted = knowledgeDb.delete(id);
     if (deleted) {
       log.info('Knowledge: deleted entry', { id });
@@ -118,23 +118,15 @@ class KnowledgeRepository {
 
   /**
    * Query knowledge entries with FTS and filters.
-   * Increments use_count for each returned entry.
    */
-  async query(options: QueryKnowledgeOptions): Promise<KnowledgeEntry[]> {
-    const entries = knowledgeDb.search(options);
-
-    // Increment use_count for each result (fire-and-forget)
-    for (const e of entries) {
-      knowledgeDb.incrementUseCount(e.id);
-    }
-
-    return entries;
+  query(options: QueryKnowledgeOptions): KnowledgeEntry[] {
+    return knowledgeDb.search(options);
   }
 
   /**
    * List knowledge entries with pagination.
    */
-  async list(options: ListKnowledgeOptions): Promise<KnowledgeEntry[]> {
+  list(options: ListKnowledgeOptions): KnowledgeEntry[] {
     return knowledgeDb.list(options);
   }
 
@@ -144,12 +136,12 @@ class KnowledgeRepository {
    * - deprecate: mark target_id as deprecated
    * - contest: mark target_id as contested
    */
-  async link(
+  link(
     entryId: string,
     action: 'supersede' | 'deprecate' | 'contest',
     targetId: string | null,
     reason?: string
-  ): Promise<{ success: boolean; entry: KnowledgeEntry | null; target: KnowledgeEntry | null }> {
+  ): { success: boolean; entry: KnowledgeEntry | null; target: KnowledgeEntry | null } {
     const entry = knowledgeDb.getById(entryId);
     if (!entry) {
       return { success: false, entry: null, target: null };

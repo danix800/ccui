@@ -64,7 +64,8 @@ function gitOutput(args: string, cwd: string): string | null {
  *
  * Resolution order:
  * 1. Git remote URL (normalized) — unifies worktrees AND forks of the same repo
- * 2. Git toplevel path (via --show-toplevel) — resolves worktrees to main repo root
+ * 2. Git toplevel path (sanitized) — fallback for repos without a remote
+ *    (NOTE: does NOT resolve worktrees to main root; worktree unification relies on step 1)
  * 3. Sanitized path fallback — for non-git directories
  *
  * @param projectPath - Absolute path to the project directory
@@ -81,7 +82,10 @@ export function resolveProjectId(projectPath: string): string {
     return normalized;
   }
 
-  // 2. Try git toplevel (resolves worktrees to canonical repo root)
+  // 2. Try git toplevel path as fallback identifier.
+  // NOTE: --show-toplevel does NOT resolve worktrees to the main repo root —
+  // it returns the worktree's own root. Worktree unification relies on step 1
+  // (git remote URL) which will be identical across worktrees of the same repo.
   const toplevel = gitOutput('rev-parse --show-toplevel', absPath);
   if (toplevel) {
     const sanitized = sanitizePath(toplevel);

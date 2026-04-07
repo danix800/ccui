@@ -3,10 +3,24 @@ import express from 'express';
 import knowledgeRepo from '@server/repositories/knowledge';
 import { createLogger } from '@server/utils/logger';
 
+import type { KnowledgeCategory, KnowledgeScope } from '@server/database/knowledge';
 import type { Request, Response, Router } from 'express';
 
 interface KnowledgeDependencies {
   localhostOnly: (req: Request, res: Response, next: express.NextFunction) => void;
+}
+
+const VALID_CATEGORIES = ['pattern', 'decision', 'gotcha', 'preference', 'fact'] as const;
+
+function isValidScope(scope: unknown): scope is KnowledgeScope {
+  if (typeof scope !== 'string') return false;
+  return scope === 'global' || scope.startsWith('project:') || scope.startsWith('branch:');
+}
+
+function parseScope(scope: unknown): KnowledgeScope | undefined {
+  if (scope === undefined || scope === null) return undefined;
+  if (isValidScope(scope)) return scope;
+  return undefined; // invalid — caller should reject
 }
 
 export default function createKnowledgeRouter(dependencies: KnowledgeDependencies): Router {
@@ -41,37 +55,33 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
       res.status(400).json({ error: 'category is required' });
       return;
     }
-
-    const validCategories = ['pattern', 'decision', 'gotcha', 'preference', 'fact'];
-    if (!validCategories.includes(category)) {
-      res.status(400).json({ error: `category must be one of: ${validCategories.join(', ')}` });
+    if (!VALID_CATEGORIES.includes(category as (typeof VALID_CATEGORIES)[number])) {
+      res.status(400).json({ error: `category must be one of: ${VALID_CATEGORIES.join(', ')}` });
+      return;
+    }
+    if (scope !== undefined && scope !== null && !isValidScope(scope)) {
+      res.status(400).json({ error: "scope must be 'global', 'project:<id>', or 'branch:<name>'" });
       return;
     }
 
-    void (async () => {
-      try {
-        const { entry, created } = await knowledgeRepo.save(
-          content,
-          category as 'pattern' | 'decision' | 'gotcha' | 'preference' | 'fact',
-          {
-            scope: scope as string | undefined as never,
-            projectId: projectId as string | null | undefined,
-            branch: branch as string | null | undefined,
-            tags: Array.isArray(tags) ? (tags as string[]) : [],
-            confidence: typeof confidence === 'number' ? confidence : undefined,
-            sourceType: sourceType as 'session' | 'human' | 'extraction' | undefined,
-            sourceId: sourceId as string | null | undefined,
-            sourceTool: sourceTool as string | null | undefined,
-            evidence: Array.isArray(evidence) ? (evidence as string[]) : [],
-            supersedes: Array.isArray(supersedes) ? (supersedes as string[]) : [],
-          }
-        );
-        res.status(created ? 201 : 200).json({ success: true, entry, created });
-      } catch (error) {
-        log.error('Knowledge: save error', { err: error });
-        res.status(500).json({ error: (error as Error).message });
-      }
-    })();
+    try {
+      const { entry, created } = knowledgeRepo.save(content, category as KnowledgeCategory, {
+        scope: parseScope(scope),
+        projectId: projectId as string | null | undefined,
+        branch: branch as string | null | undefined,
+        tags: Array.isArray(tags) ? (tags as string[]) : [],
+        confidence: typeof confidence === 'number' ? confidence : undefined,
+        sourceType: sourceType as 'session' | 'human' | 'extraction' | undefined,
+        sourceId: sourceId as string | null | undefined,
+        sourceTool: sourceTool as string | null | undefined,
+        evidence: Array.isArray(evidence) ? (evidence as string[]) : [],
+        supersedes: Array.isArray(supersedes) ? (supersedes as string[]) : [],
+      });
+      res.status(created ? 201 : 200).json({ success: true, entry, created });
+    } catch (error) {
+      log.error('Knowledge: save error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
   });
 
   // ============================================================================
@@ -91,46 +101,41 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
       includeDeprecated,
     } = req.query as Record<string, string | undefined>;
 
-    void (async () => {
-      try {
-        if (q) {
-          // FTS search mode
-          const entries = await knowledgeRepo.query({
-            query: q,
-            scope: scope ?? null,
-            projectId: projectId ?? null,
-            category:
-              (category as 'pattern' | 'decision' | 'gotcha' | 'preference' | 'fact' | undefined) ??
-              null,
-            tags: tags
-              ? tags
-                  .split(',')
-                  .map((t) => t.trim())
-                  .filter(Boolean)
-              : [],
-            minConfidence: minConfidence ? parseFloat(minConfidence) : 0.3,
-            limit: limit ? parseInt(limit) : 20,
-            includeDeprecated: includeDeprecated === 'true',
-          });
-          res.json({ success: true, entries, mode: 'search' });
-        } else {
-          // List mode
-          const entries = await knowledgeRepo.list({
-            scope: scope ?? null,
-            category:
-              (category as 'pattern' | 'decision' | 'gotcha' | 'preference' | 'fact' | undefined) ??
-              null,
-            sortBy: (sortBy as 'updated_at' | 'confidence' | 'use_count') ?? 'updated_at',
-            limit: limit ? parseInt(limit) : 20,
-            offset: offset ? parseInt(offset) : 0,
-          });
-          res.json({ success: true, entries, mode: 'list' });
-        }
-      } catch (error) {
-        log.error('Knowledge: query error', { err: error });
-        res.status(500).json({ error: (error as Error).message });
+    try {
+      if (q) {
+        // FTS search mode
+        const entries = knowledgeRepo.query({
+          query: q,
+          scope: scope ?? null,
+          projectId: projectId ?? null,
+          category: (category as KnowledgeCategory | undefined) ?? null,
+          tags: tags
+            ? tags
+                .split(',')
+                .map((t) => t.trim())
+                .filter(Boolean)
+            : [],
+          minConfidence: minConfidence ? parseFloat(minConfidence) : 0.3,
+          limit: limit ? parseInt(limit) : 20,
+          includeDeprecated: includeDeprecated === 'true',
+        });
+        res.json({ success: true, entries, mode: 'search' });
+      } else {
+        // List mode
+        const entries = knowledgeRepo.list({
+          scope: scope ?? null,
+          category: (category as KnowledgeCategory | undefined) ?? null,
+          sortBy: (sortBy as 'updated_at' | 'confidence' | 'use_count') ?? 'updated_at',
+          limit: limit ? parseInt(limit) : 20,
+          offset: offset ? parseInt(offset) : 0,
+          includeDeprecated: includeDeprecated === 'true',
+        });
+        res.json({ success: true, entries, mode: 'list' });
       }
-    })();
+    } catch (error) {
+      log.error('Knowledge: query error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
   });
 
   // ============================================================================
@@ -139,19 +144,17 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
   router.get('/knowledge/:id', localhostOnly, (req: Request, res: Response): void => {
     const { id } = req.params;
 
-    void (async () => {
-      try {
-        const entry = await knowledgeRepo.findById(id);
-        if (!entry) {
-          res.status(404).json({ error: 'Knowledge entry not found' });
-          return;
-        }
-        res.json({ success: true, entry });
-      } catch (error) {
-        log.error('Knowledge: get error', { err: error });
-        res.status(500).json({ error: (error as Error).message });
+    try {
+      const entry = knowledgeRepo.findById(id);
+      if (!entry) {
+        res.status(404).json({ error: 'Knowledge entry not found' });
+        return;
       }
-    })();
+      res.json({ success: true, entry });
+    } catch (error) {
+      log.error('Knowledge: get error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
   });
 
   // ============================================================================
@@ -176,36 +179,35 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
         supersedes,
       } = req.body as Record<string, unknown>;
 
-      void (async () => {
-        try {
-          const entry = await knowledgeRepo.update(id, {
-            content: typeof content === 'string' ? content : undefined,
-            category: category as
-              | 'pattern'
-              | 'decision'
-              | 'gotcha'
-              | 'preference'
-              | 'fact'
-              | undefined,
-            scope: scope as string | undefined as never,
-            projectId: projectId as string | null | undefined,
-            branch: branch as string | null | undefined,
-            tags: Array.isArray(tags) ? (tags as string[]) : undefined,
-            confidence: typeof confidence === 'number' ? confidence : undefined,
-            evidence: Array.isArray(evidence) ? (evidence as string[]) : undefined,
-            status: status as 'active' | 'deprecated' | 'contested' | undefined,
-            supersedes: Array.isArray(supersedes) ? (supersedes as string[]) : undefined,
-          });
-          if (!entry) {
-            res.status(404).json({ error: 'Knowledge entry not found' });
-            return;
-          }
-          res.json({ success: true, entry });
-        } catch (error) {
-          log.error('Knowledge: update error', { err: error });
-          res.status(500).json({ error: (error as Error).message });
+      if (scope !== undefined && scope !== null && !isValidScope(scope)) {
+        res
+          .status(400)
+          .json({ error: "scope must be 'global', 'project:<id>', or 'branch:<name>'" });
+        return;
+      }
+
+      try {
+        const entry = knowledgeRepo.update(id, {
+          content: typeof content === 'string' ? content : undefined,
+          category: category as KnowledgeCategory | undefined,
+          scope: parseScope(scope),
+          projectId: projectId as string | null | undefined,
+          branch: branch as string | null | undefined,
+          tags: Array.isArray(tags) ? (tags as string[]) : undefined,
+          confidence: typeof confidence === 'number' ? confidence : undefined,
+          evidence: Array.isArray(evidence) ? (evidence as string[]) : undefined,
+          status: status as 'active' | 'deprecated' | 'contested' | undefined,
+          supersedes: Array.isArray(supersedes) ? (supersedes as string[]) : undefined,
+        });
+        if (!entry) {
+          res.status(404).json({ error: 'Knowledge entry not found' });
+          return;
         }
-      })();
+        res.json({ success: true, entry });
+      } catch (error) {
+        log.error('Knowledge: update error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
     }
   );
 
@@ -215,19 +217,17 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
   router.delete('/knowledge/:id', localhostOnly, (req: Request, res: Response): void => {
     const { id } = req.params;
 
-    void (async () => {
-      try {
-        const deleted = await knowledgeRepo.delete(id);
-        if (!deleted) {
-          res.status(404).json({ error: 'Knowledge entry not found' });
-          return;
-        }
-        res.json({ success: true, message: 'Deleted' });
-      } catch (error) {
-        log.error('Knowledge: delete error', { err: error });
-        res.status(500).json({ error: (error as Error).message });
+    try {
+      const deleted = knowledgeRepo.delete(id);
+      if (!deleted) {
+        res.status(404).json({ error: 'Knowledge entry not found' });
+        return;
       }
-    })();
+      res.json({ success: true, message: 'Deleted' });
+    } catch (error) {
+      log.error('Knowledge: delete error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
   });
 
   // ============================================================================
@@ -247,24 +247,22 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
         return;
       }
 
-      void (async () => {
-        try {
-          const result = await knowledgeRepo.link(
-            id,
-            action as 'supersede' | 'deprecate' | 'contest',
-            (targetId as string) ?? null,
-            reason as string | undefined
-          );
-          if (!result.success) {
-            res.status(404).json({ error: 'Knowledge entry not found' });
-            return;
-          }
-          res.json({ success: true, entry: result.entry, target: result.target });
-        } catch (error) {
-          log.error('Knowledge: link error', { err: error });
-          res.status(500).json({ error: (error as Error).message });
+      try {
+        const result = knowledgeRepo.link(
+          id,
+          action as 'supersede' | 'deprecate' | 'contest',
+          (targetId as string) ?? null,
+          reason as string | undefined
+        );
+        if (!result.success) {
+          res.status(404).json({ error: 'Knowledge entry not found' });
+          return;
         }
-      })();
+        res.json({ success: true, entry: result.entry, target: result.target });
+      } catch (error) {
+        log.error('Knowledge: link error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
     }
   );
 

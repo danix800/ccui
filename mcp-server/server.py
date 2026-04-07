@@ -1731,6 +1731,7 @@ async def save_knowledge(
     branch: Optional[str] = None,
     source_type: str = "session",
     source_tool: Optional[str] = None,
+    source_id: Optional[str] = None,
 ) -> str:
     """
     Save a knowledge entry to the shared CCUI knowledge store.
@@ -1758,6 +1759,7 @@ async def save_knowledge(
         branch: Branch name (used when scope is 'branch:<name>')
         source_type: 'session' | 'human' | 'extraction'
         source_tool: 'claude-code' | 'codex' | 'opencode' | 'manual'
+        source_id: Session ID or identifier of the session saving this knowledge
     """
     try:
         async with httpx.AsyncClient() as client:
@@ -1777,6 +1779,8 @@ async def save_knowledge(
                 payload["branch"] = branch
             if source_tool:
                 payload["sourceTool"] = source_tool
+            if source_id:
+                payload["sourceId"] = source_id
 
             response = await client.post(
                 f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge",
