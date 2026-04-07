@@ -25,7 +25,10 @@ import {
 import { useTaskMaster } from '@/features/taskmaster/contexts/useTaskMaster';
 import { useTaskFiltering } from '@/features/taskmaster/hooks/useTaskOperations';
 import { api } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 import { cn } from '@/utils/twUtils';
+
+const log = createLogger('TaskList');
 
 import type {
   Task,
@@ -308,7 +311,7 @@ const TaskList: React.FC<TaskListProps> = ({
                                     setShowPRDDropdown(false);
                                   }
                                 } catch (_error) {
-                                  console.error('Error loading PRD:', _error);
+                                  log.error('Error loading PRD', { err: _error });
                                 }
                               }}
                               className="w-full text-left px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded flex items-center gap-2"

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('useNotebooks');
 
 interface NotebookListItem {
   id: number;
@@ -45,7 +48,7 @@ export function useNotebooks(): UseNotebooksReturn {
         setNotebooks(data.notebooks);
       }
     } catch (error) {
-      console.error('Failed to fetch notebooks:', error);
+      log.error('Failed to fetch notebooks', { err: error });
     }
   }, []);
 
@@ -58,7 +61,7 @@ export function useNotebooks(): UseNotebooksReturn {
         setSelectedNotebook(data.notebook);
       }
     } catch (error) {
-      console.error('Failed to fetch notebook:', error);
+      log.error('Failed to fetch notebook', { err: error });
     } finally {
       setIsLoading(false);
     }
@@ -73,7 +76,7 @@ export function useNotebooks(): UseNotebooksReturn {
         await fetchNotebooks();
       }
     } catch (error) {
-      console.error('Failed to create notebook:', error);
+      log.error('Failed to create notebook', { err: error });
     }
   }, [fetchNotebooks]);
 
@@ -96,7 +99,7 @@ export function useNotebooks(): UseNotebooksReturn {
         );
       }
     } catch (error) {
-      console.error('Failed to update notebook:', error);
+      log.error('Failed to update notebook', { err: error });
     } finally {
       setIsSaving(false);
     }
@@ -139,7 +142,7 @@ export function useNotebooks(): UseNotebooksReturn {
           await fetchNotebooks();
         }
       } catch (error) {
-        console.error('Failed to delete notebook:', error);
+        log.error('Failed to delete notebook', { err: error });
       }
     },
     [selectedNotebook, fetchNotebooks]

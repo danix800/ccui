@@ -1,5 +1,9 @@
 import React from 'react';
 
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('ErrorBoundary');
+
 interface ErrorBoundaryProps {
   children: React.ReactNode;
   onRetry?: () => void;
@@ -25,7 +29,10 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo): void {
     // Log the error details
-    console.error('ErrorBoundary caught an error:', error, errorInfo);
+    log.error('ErrorBoundary caught an error', {
+      err: error,
+      componentStack: errorInfo.componentStack,
+    });
 
     // You can also log the error to an error reporting service here
     this.setState({

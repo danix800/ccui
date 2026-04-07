@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('useMemory');
 
 export interface MemoryFile {
   name: string;
@@ -42,7 +45,7 @@ export function useMemory(projectName: string | undefined): UseMemoryReturn {
         }
       }
     } catch (error) {
-      console.error('Failed to fetch memory files:', error);
+      log.error('Failed to fetch memory files', { err: error });
     } finally {
       setIsLoading(false);
     }

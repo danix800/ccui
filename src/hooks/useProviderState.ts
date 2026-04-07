@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 import {
   CLAUDE_MODELS,
   CURSOR_MODELS,
@@ -12,6 +13,8 @@ import { isRecord } from '@shared/utils/record';
 
 import type { PermissionRequest } from '@/types/messageHandlers';
 import type { SessionListItem } from '@shared/models';
+
+const log = createLogger('useProviderState');
 
 interface UseProviderStateReturn {
   provider: ModelSystem;
@@ -127,7 +130,7 @@ export function useProviderState<TPermissionRequest = PermissionRequest>(
           // Use the model from config directly
           setCursorModel(modelId);
         })
-        .catch((err) => console.error('Error loading Cursor config:', err));
+        .catch((err) => log.error('Error loading Cursor config', { err }));
     }
   }, [provider]);
 

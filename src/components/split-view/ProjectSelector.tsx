@@ -2,7 +2,10 @@ import React, { useState, useRef, useEffect, memo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 import { AiMasterWorkspaceInfoSchema } from '@shared/models';
+
+const log = createLogger('ProjectSelector');
 
 import type { ProjectViewModel } from '@shared/models';
 
@@ -35,7 +38,7 @@ const ProjectSelector: React.FC<ProjectSelectorProps> = memo(
             const raw = await response.json();
             const parsed = AiMasterWorkspaceInfoSchema.safeParse(raw);
             if (!parsed.success) {
-              console.error('Invalid AI Master workspace response:', parsed.error);
+              log.error('invalid AI Master workspace response', { err: parsed.error });
               return;
             }
 

@@ -4,9 +4,12 @@ import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { KeyCreationForm } from '@/features/settings/components/KeyCreationForm';
 import { useKeyManagement } from '@/features/settings/hooks/useKeyManagement';
+import { createLogger } from '@/utils/logger';
 
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { LucideIcon } from 'lucide-react';
+
+const log = createLogger('KeyManagementSection');
 
 type KeyItem = {
   id: string | number;
@@ -79,7 +82,7 @@ export const KeyManagementSection: React.FC<KeyManagementSectionProps> = ({
       }
     } catch (_error) {
       // Error handling could be improved with proper error notifications
-      console.error('Failed to create key:', _error);
+      log.error('failed to create key', { err: _error });
     }
   };
 
@@ -87,7 +90,7 @@ export const KeyManagementSection: React.FC<KeyManagementSectionProps> = ({
     try {
       await deleteKey(String(item.id), config?.deleteConfirmMessage ?? '');
     } catch (_error) {
-      console.error('Failed to delete key:', _error);
+      log.error('failed to delete key', { err: _error });
     }
   };
 
@@ -95,7 +98,7 @@ export const KeyManagementSection: React.FC<KeyManagementSectionProps> = ({
     try {
       await toggleKey(String(item.id), item.is_active);
     } catch (_error) {
-      console.error('Failed to toggle key:', _error);
+      log.error('failed to toggle key', { err: _error });
     }
   };
 

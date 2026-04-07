@@ -2,9 +2,12 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { api } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 import { SessionListResultDtoSchema, ActiveSessionsResponseSchema } from '@shared/models';
 
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
+
+const log = createLogger('useSessions');
 
 export interface SessionStatus {
   status: string;
@@ -354,7 +357,7 @@ export const useSessions = (
         const raw = await response.json();
         const parsed = SessionListResultDtoSchema.safeParse(raw);
         if (!parsed.success) {
-          console.error('Invalid sessions response:', parsed.error);
+          log.error('invalid sessions response', { err: parsed.error });
           return;
         }
         const result = parsed.data;
@@ -372,7 +375,7 @@ export const useSessions = (
         }
       }
     } catch (error) {
-      console.error('Error loading more sessions:', error);
+      log.error('error loading more sessions', { err: error });
     } finally {
       setLoadingSessions((prev) => ({ ...prev, [project.name]: false }));
     }
@@ -442,7 +445,7 @@ export function useSessionStatusPolling({
           const raw = await response.json();
           const parsed = ActiveSessionsResponseSchema.safeParse(raw);
           if (!parsed.success) {
-            console.error('Invalid active sessions response:', parsed.error);
+            log.error('invalid active sessions response', { err: parsed.error });
             return;
           }
           const data = parsed.data;
@@ -482,7 +485,7 @@ export function useSessionStatusPolling({
           });
         }
       } catch (error) {
-        console.error('[App] Failed to fetch session statuses:', error);
+        log.error('failed to fetch session statuses', { err: error });
       }
     };
 

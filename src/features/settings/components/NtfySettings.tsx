@@ -3,6 +3,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('NtfySettings');
 
 interface NtfyEvents {
   permission_request: boolean;
@@ -47,7 +50,7 @@ const NtfySettings: React.FC = () => {
         setEvents(config.events);
       }
     } catch {
-      console.error('Failed to load ntfy config');
+      log.error('failed to load ntfy config');
     }
   }, []);
 

@@ -1,7 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 
 import { authenticatedFetch, api } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 import { PRDFileLoader } from '@/utils/PRDFileLoader';
+
+const log = createLogger('usePRDOperations');
 
 import type { PRDFile } from '@/features/taskmaster/types';
 import type { ProjectViewModel } from '@shared/models';
@@ -417,27 +420,30 @@ export function usePRDConflictDetector(
   useEffect(() => {
     const fetchExistingPRDs = async () => {
       if (!project?.name) {
-        console.log('No project name available:', project);
+        log.debug('No project name available', { project });
         return;
       }
 
       try {
         setLoading(true);
         setError(null);
-        console.log('Fetching PRDs for project:', project.name);
+        log.debug('Fetching PRDs for project', { projectName: project.name });
 
         const response = await api.get(`/taskmaster/prd/${encodeURIComponent(project.name)}`);
 
         if (response.ok) {
           const data = await response.json();
-          console.log('Fetched existing PRDs:', data.prds);
+          log.debug('Fetched existing PRDs', { prds: data.prds });
           setExistingPRDs(data.prds || []);
         } else {
-          console.log('Failed to fetch PRDs:', response.status, response.statusText);
+          log.debug('Failed to fetch PRDs', {
+            status: response.status,
+            statusText: response.statusText,
+          });
           setError(`Failed to fetch PRDs: ${response.status} ${response.statusText}`);
         }
       } catch (error) {
-        console.error('Error fetching existing PRDs:', error);
+        log.error('Error fetching existing PRDs', { err: error });
         setError(error instanceof Error ? error.message : 'Unknown error occurred');
       } finally {
         setLoading(false);
@@ -500,7 +506,7 @@ export function usePRDConflictDetector(
         setError(`Failed to refresh PRDs: ${response.status} ${response.statusText}`);
       }
     } catch (error) {
-      console.error('Error refreshing PRDs:', error);
+      log.error('Error refreshing PRDs', { err: error });
       setError(error instanceof Error ? error.message : 'Unknown error occurred');
     } finally {
       setLoading(false);
@@ -549,7 +555,7 @@ export function usePRDFileOperations({
       fileName.endsWith('.txt') || fileName.endsWith('.md') ? fileName : `${fileName}.txt`;
     const existingFile = _existingPRDs.find((prd: PRDItem) => prd.name === fullFileName);
 
-    console.log('Save check:', {
+    log.debug('Save check', {
       fullFileName,
       existingPRDs: _existingPRDs,
       existingFile,
@@ -559,7 +565,7 @@ export function usePRDFileOperations({
     });
 
     if (existingFile && !file?.isExisting) {
-      console.log('Showing overwrite confirmation modal');
+      log.debug('Showing overwrite confirmation modal');
       // Show confirmation modal for overwrite
       setShowOverwriteConfirm(true);
       return;
@@ -607,7 +613,7 @@ export function usePRDFileOperations({
         await onSave();
       }
     } catch (error) {
-      console.error('Error saving PRD:', error);
+      log.error('Error saving PRD', { err: error });
       alert(`Error saving PRD: ${error instanceof Error ? error.message : 'Unknown error'}`);
     } finally {
       setSaving(false);
@@ -687,7 +693,7 @@ export function usePRDEditor({
 
       setContent(loadedContent);
       if (error) {
-        console.error('File loading error:', error);
+        log.error('File loading error', { err: error });
       }
       setLoading(false);
     };

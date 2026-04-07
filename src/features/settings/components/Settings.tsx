@@ -16,8 +16,11 @@ import TasksSettings from '@/features/taskmaster/components/TasksSettings';
 import { useAuthStatus } from '@/hooks/useAuthStatus';
 import { useCodeEditorSettings } from '@/hooks/useCodeEditor';
 import { useMcpServers, useCodexMcp, useCursorMcp } from '@/hooks/useMcpServers';
+import { createLogger } from '@/utils/logger';
 
 import type { MCPServerSettings as DomainMcpServer, ProjectViewModel } from '@shared/models';
+
+const log = createLogger('Settings');
 
 interface SettingsProps {
   initialTab?: string;
@@ -156,7 +159,7 @@ const Settings: React.FC<SettingsProps> = ({
           JSON.stringify({ ...current, ...patch, lastUpdated: new Date().toISOString() })
         );
       } catch (_e) {
-        console.error('Error persisting claude settings:', _e);
+        log.error('failed to persist claude settings', { err: _e });
       }
     },
     []
@@ -178,7 +181,7 @@ const Settings: React.FC<SettingsProps> = ({
           JSON.stringify({ ...current, ...patch, lastUpdated: new Date().toISOString() })
         );
       } catch (_e) {
-        console.error('Error persisting cursor settings:', _e);
+        log.error('failed to persist cursor settings', { err: _e });
       }
     },
     []
@@ -193,7 +196,7 @@ const Settings: React.FC<SettingsProps> = ({
         JSON.stringify({ ...current, ...patch, lastUpdated: new Date().toISOString() })
       );
     } catch (_e) {
-      console.error('Error persisting codex settings:', _e);
+      log.error('failed to persist codex settings', { err: _e });
     }
   }, []);
 
@@ -315,7 +318,7 @@ const Settings: React.FC<SettingsProps> = ({
       await fetchCursorMcpServers();
       await fetchCodexMcpServers();
     } catch (_error) {
-      console.error('Error loading tool settings:', _error);
+      log.error('failed to load tool settings', { err: _error });
       setAllowedTools([]);
       setDisallowedTools([]);
       setSkipPermissions(false);

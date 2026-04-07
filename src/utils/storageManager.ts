@@ -37,9 +37,12 @@ export interface StorageConfig {
   CLEANUP_PRIORITY: Record<string, number>;
 }
 
+import { createLogger } from '@/utils/logger';
 import { isRecord } from '@shared/utils/record';
 
 import type { UnknownRecord } from '@shared/models/core/common';
+
+const log = createLogger('storageManager');
 
 // Storage keys configuration
 const STORAGE_CONFIG: StorageConfig = {
@@ -89,7 +92,7 @@ function getStorageUsage(): StorageUsage {
       },
     };
   } catch (error) {
-    console.error('Error calculating storage usage:', error);
+    log.error('error calculating storage usage', { err: error });
     return {
       used: 0,
       total: STORAGE_CONFIG.ESTIMATED_QUOTA,
@@ -192,16 +195,17 @@ function performCleanup(targetFreeBytes: number = 500000): number {
       localStorage.removeItem(entry.key);
       freedBytes += entry.size;
       removedKeys.push(entry.key);
-      console.log(`[StorageManager] Removed: ${entry.key} (${formatBytes(entry.size)})`);
+      log.debug('removed storage entry', { key: entry.key, size: formatBytes(entry.size) });
     } catch (error) {
-      console.error(`[StorageManager] Failed to remove ${entry.key}:`, error);
+      log.error('failed to remove storage entry', { key: entry.key, err: error });
     }
   }
 
   if (removedKeys.length > 0) {
-    console.log(
-      `[StorageManager] Cleanup complete: freed ${formatBytes(freedBytes)} from ${removedKeys.length} items`
-    );
+    log.info('cleanup complete', {
+      freedBytes: formatBytes(freedBytes),
+      removedCount: removedKeys.length,
+    });
   }
 
   return freedBytes;
@@ -232,7 +236,7 @@ export const storageManager = {
         return value as T; // Return as string if not JSON
       }
     } catch (error) {
-      console.error(`[StorageManager] Error getting ${key}:`, error);
+      log.error('error getting item', { key, err: error });
       return null;
     }
   },
@@ -244,7 +248,7 @@ export const storageManager = {
     try {
       return localStorage.getItem(key);
     } catch (error) {
-      console.error(`[StorageManager] Error getting raw ${key}:`, error);
+      log.error('error getting raw item', { key, err: error });
       return null;
     }
   },
@@ -284,9 +288,9 @@ export const storageManager = {
         currentUsage.used + netNewSize >
         STORAGE_CONFIG.ESTIMATED_QUOTA * STORAGE_CONFIG.MAX_USAGE_PERCENT
       ) {
-        console.log(
-          `[StorageManager] Storage at ${currentUsage.percentage}%, cleaning up before write`
-        );
+        log.debug('storage at threshold, cleaning up before write', {
+          percentage: currentUsage.percentage,
+        });
         performCleanup(netNewSize + 500000); // Free requested space plus buffer
       }
 
@@ -297,7 +301,7 @@ export const storageManager = {
       const name = isRecord(error) && typeof error.name === 'string' ? error.name : null;
 
       if (name === 'QuotaExceededError') {
-        console.warn(`[StorageManager] Quota exceeded for ${key}, attempting cleanup`);
+        log.warn('quota exceeded, attempting cleanup', { key });
 
         // Aggressive cleanup
         performCleanup(1000000); // Free 1MB
@@ -308,12 +312,12 @@ export const storageManager = {
           localStorage.setItem(key, serialized);
           return true;
         } catch (_finalError) {
-          console.error(`[StorageManager] Final save attempt failed for ${key}`);
+          log.error('final save attempt failed', { key });
           return false;
         }
       }
 
-      console.error(`[StorageManager] Error setting ${key}:`, error);
+      log.error('error setting item', { key, err: error });
       return false;
     }
   },
@@ -348,7 +352,7 @@ export const storageManager = {
       localStorage.removeItem(key);
       return true;
     } catch (error) {
-      console.error(`[StorageManager] Error removing ${key}:`, error);
+      log.error('error removing item', { key, err: error });
       return false;
     }
   },

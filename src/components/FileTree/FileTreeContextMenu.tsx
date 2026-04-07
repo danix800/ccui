@@ -3,8 +3,11 @@ import React, { useEffect, useCallback, useState, useRef } from 'react';
 import ReactDOM from 'react-dom';
 
 import { api } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 
 import type { ProjectViewModel } from '@shared/models';
+
+const log = createLogger('FileTreeContextMenu');
 
 interface FileItemForMenu {
   name: string;
@@ -126,10 +129,10 @@ const FileTreeContextMenu: React.FC<FileTreeContextMenuProps> = ({
         onRefresh();
       } else {
         const data = await res.json();
-        console.error('Rename failed:', data.error);
+        log.error('rename failed', { error: data.error });
       }
     } catch (error) {
-      console.error('Rename error:', error);
+      log.error('rename error', { err: error });
     }
     closeMenu();
   };
@@ -146,10 +149,10 @@ const FileTreeContextMenu: React.FC<FileTreeContextMenuProps> = ({
         onRefresh();
       } else {
         const data = await res.json();
-        console.error('Delete failed:', data.error);
+        log.error('delete failed', { error: data.error });
       }
     } catch (error) {
-      console.error('Delete error:', error);
+      log.error('delete error', { err: error });
     }
     closeMenu();
   };

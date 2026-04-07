@@ -4,6 +4,10 @@ import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal } from '@xterm/xterm';
 import { useRef, useState, useEffect, useCallback } from 'react';
 
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('useTerminal');
+
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 import type { MutableRefObject, RefObject } from 'react';
 
@@ -204,7 +208,7 @@ export function useTerminal({
     try {
       terminal.current.loadAddon(_webglAddon);
     } catch (_error) {
-      console.warn('[Shell] WebGL renderer unavailable, using Canvas fallback');
+      log.warn('WebGL renderer unavailable, using Canvas fallback');
     }
 
     // Open terminal in DOM
@@ -291,7 +295,7 @@ export function useTerminal({
       } else {
         const token = localStorage.getItem('auth-token');
         if (!token) {
-          console.error('No authentication token found for Shell WebSocket connection');
+          log.error('No authentication token found for Shell WebSocket connection');
           return;
         }
 
@@ -360,7 +364,7 @@ export function useTerminal({
             window.open(data.url, '_blank');
           }
         } catch (error) {
-          console.error('[Shell] Error handling WebSocket message:', error, event.data);
+          log.error('Error handling WebSocket message', { err: error, data: event.data });
         }
       };
 

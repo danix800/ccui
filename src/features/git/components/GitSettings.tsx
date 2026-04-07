@@ -5,6 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('GitSettings');
 
 function GitSettings() {
   const { t } = useTranslation('settings');
@@ -28,7 +31,7 @@ function GitSettings() {
         setGitEmail(data.gitEmail || '');
       }
     } catch (error) {
-      console.error('Error loading git config:', error);
+      log.error('failed to load git config', { err: error });
     } finally {
       setGitConfigLoading(false);
     }
@@ -49,10 +52,10 @@ function GitSettings() {
       } else {
         const data = await response.json();
         setSaveStatus('error');
-        console.error('Failed to save git config:', data.error);
+        log.error('failed to save git config', { error: data.error });
       }
     } catch (error) {
-      console.error('Error saving git config:', error);
+      log.error('error saving git config', { err: error });
       setSaveStatus('error');
     } finally {
       setGitConfigSaving(false);

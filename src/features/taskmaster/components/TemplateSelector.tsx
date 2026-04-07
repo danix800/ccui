@@ -2,8 +2,11 @@ import { X, ArrowRight, CheckCircle } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 
 import { api } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 
 import type { ProjectViewModel } from '@shared/models';
+
+const log = createLogger('TemplateSelector');
 
 interface Template {
   id: string;
@@ -41,7 +44,7 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({
           setTemplates(data.templates);
         }
       } catch (error) {
-        console.error('Error loading templates:', error);
+        log.error('Error loading templates', { err: error });
       } finally {
         setIsLoading(false);
       }
@@ -98,7 +101,7 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({
         onTemplateApplied?.();
       }, 2000);
     } catch (error) {
-      console.error('Error applying template:', error);
+      log.error('Error applying template', { err: error });
       alert(`Error: ${error instanceof Error ? error.message : String(error)}`);
       setIsApplying(false);
     }

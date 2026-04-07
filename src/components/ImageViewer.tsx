@@ -3,6 +3,9 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('ImageViewer');
 
 interface FileItem {
   name: string;
@@ -135,7 +138,7 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
         if (err instanceof Error && err.name === 'AbortError') {
           return;
         }
-        console.error('Error loading image:', err);
+        log.error('error loading image', { err });
         setError('Unable to load image');
       } finally {
         setLoading(false);

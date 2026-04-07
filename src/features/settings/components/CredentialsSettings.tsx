@@ -8,7 +8,10 @@ import GitHubCredentialForm from '@/features/settings/components/GitHubCredentia
 import NewApiKeyAlert from '@/features/settings/components/NewApiKeyAlert';
 import VersionInfo from '@/features/settings/components/VersionInfo';
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 import { version } from '@root/package.json';
+
+const log = createLogger('CredentialsSettings');
 
 import type { APIKeyViewModel, UserCredentialViewModel } from '@shared/models/core/settings';
 
@@ -53,7 +56,7 @@ function CredentialsSettings() {
       const credentialsData = await credentialsRes.json();
       setGithubCredentials(credentialsData.credentials || []);
     } catch (error) {
-      console.error('Error fetching settings:', error);
+      log.error('failed to fetch settings', { err: error });
     } finally {
       setLoading(false);
     }
@@ -76,7 +79,7 @@ function CredentialsSettings() {
         fetchData();
       }
     } catch (error) {
-      console.error('Error creating API key:', error);
+      log.error('failed to create API key', { err: error });
     }
   };
 
@@ -89,7 +92,7 @@ function CredentialsSettings() {
       });
       fetchData();
     } catch (error) {
-      console.error('Error deleting API key:', error);
+      log.error('failed to delete API key', { err: error });
     }
   };
 
@@ -101,7 +104,7 @@ function CredentialsSettings() {
       });
       fetchData();
     } catch (error) {
-      console.error('Error toggling API key:', error);
+      log.error('failed to toggle API key', { err: error });
     }
   };
 
@@ -128,7 +131,7 @@ function CredentialsSettings() {
         fetchData();
       }
     } catch (error) {
-      console.error('Error creating GitHub credential:', error);
+      log.error('failed to create GitHub credential', { err: error });
     }
   };
 
@@ -141,7 +144,7 @@ function CredentialsSettings() {
       });
       fetchData();
     } catch (error) {
-      console.error('Error deleting GitHub credential:', error);
+      log.error('failed to delete GitHub credential', { err: error });
     }
   };
 
@@ -153,7 +156,7 @@ function CredentialsSettings() {
       });
       fetchData();
     } catch (error) {
-      console.error('Error toggling GitHub credential:', error);
+      log.error('failed to toggle GitHub credential', { err: error });
     }
   };
 

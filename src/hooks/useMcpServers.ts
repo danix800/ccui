@@ -2,7 +2,10 @@ import { useState, useCallback } from 'react';
 
 import McpServerAPI from '@/services/mcpServerAPI';
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 import McpServerTester from '@/utils/mcpServerTester';
+
+const log = createLogger('useMcpServers');
 
 import type { TestResult, ToolsResult } from '@/utils/mcpServerTester';
 import type { Dispatch, SetStateAction } from 'react';
@@ -250,10 +253,10 @@ export const useCursorMcp = () => {
         const data = await response.json();
         setCursorMcpServers(data.servers || []);
       } else {
-        console.error('Failed to fetch Cursor MCP servers');
+        log.error('Failed to fetch Cursor MCP servers');
       }
     } catch (_error) {
-      console.error('Error fetching Cursor MCP servers:', _error);
+      log.error('Error fetching Cursor MCP servers', { err: _error });
     }
   }, []);
 
@@ -329,7 +332,7 @@ export const useCodexMcp = () => {
         }
       }
     } catch (_error) {
-      console.error('Error fetching Codex MCP servers:', _error);
+      log.error('Error fetching Codex MCP servers', { err: _error });
     }
   }, []);
 
@@ -359,7 +362,7 @@ export const useCodexMcp = () => {
           throw new Error(_error.error || 'Failed to save server');
         }
       } catch (_error) {
-        console.error('Error saving Codex MCP server:', _error);
+        log.error('Error saving Codex MCP server', { err: _error });
         throw _error;
       }
     },
@@ -386,7 +389,7 @@ export const useCodexMcp = () => {
           throw new Error(_error.error || 'Failed to delete server');
         }
       } catch (_error) {
-        console.error('Error deleting Codex MCP server:', _error);
+        log.error('Error deleting Codex MCP server', { err: _error });
         throw _error;
       }
     },

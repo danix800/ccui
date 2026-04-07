@@ -3,7 +3,10 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 
 import { authenticatedFetch } from '@/utils/api';
 import { handleBuiltInCommand } from '@/utils/builtInCommands';
+import { createLogger } from '@/utils/logger';
 import { safeLocalStorage } from '@/utils/storageManager';
+
+const log = createLogger('useCommandHandling');
 
 import type { TokenBudget } from '@/features/chat/types';
 import type { UiMessage } from '@/types/ui-message';
@@ -138,11 +141,11 @@ export function useCommandHandling(
             });
             setSlashCommands(sortedCommands);
           } catch (_e) {
-            console.error('Error parsing command history:', _e);
+            log.error('Error parsing command history', { err: _e });
           }
         }
       } catch (error) {
-        console.error('Error fetching slash commands:', error);
+        log.error('Error fetching slash commands', { err: error });
         setSlashCommands([]);
       }
     };
@@ -319,7 +322,7 @@ export function useCommandHandling(
         setCommandQuery('');
         setSelectedCommandIndex(-1);
       } catch (error) {
-        console.error('Error executing command:', error);
+        log.error('Error executing command', { err: error });
         // Show error message to user
         setChatMessages((prev) => [
           ...prev,

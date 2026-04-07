@@ -9,9 +9,12 @@ import CursorLogo from '@/components/CursorLogo';
 import OpencodeLogo from '@/components/OpencodeLogo';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { createLogger } from '@/utils/logger';
 import { cn } from '@/utils/twUtils';
 
 import type { SessionData } from '@/types/hooks';
+
+const log = createLogger('SessionItem');
 import type { TFunction } from '@/utils/sidebarUtils';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
@@ -137,7 +140,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
       setCopyToast(tSidebar('contextMenu.copied'));
       setTimeout(() => setCopyToast(null), 2000);
     } catch (_error) {
-      console.error('Failed to copy:', _error);
+      log.error('failed to copy', { err: _error });
     }
   }, [session.id, closeContextMenu, tSidebar]);
 
@@ -149,7 +152,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
       setCopyToast(tSidebar('contextMenu.copied'));
       setTimeout(() => setCopyToast(null), 2000);
     } catch (_error) {
-      console.error('Failed to copy:', _error);
+      log.error('failed to copy', { err: _error });
     }
   }, [session.provider_session_id, closeContextMenu, tSidebar]);
 
@@ -170,7 +173,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
       setCopyToast(tSidebar('contextMenu.copied'));
       setTimeout(() => setCopyToast(null), 2000);
     } catch (_error) {
-      console.error('Failed to copy:', _error);
+      log.error('failed to copy', { err: _error });
     }
   }, [session.provider_session_id, session.projectPath, closeContextMenu, tSidebar]);
 

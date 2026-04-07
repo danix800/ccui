@@ -1,6 +1,9 @@
 import { useState } from 'react';
 
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('useKeyManagement');
 
 interface KeyData {
   name: string;
@@ -73,7 +76,7 @@ export function useKeyManagement({
       }
       throw new Error(data.message || 'Failed to create key');
     } catch (error) {
-      console.error(`Error creating ${keyType}:`, error);
+      log.error('failed to create key', { keyType, err: error });
       throw error;
     } finally {
       setCreating(false);
@@ -95,7 +98,7 @@ export function useKeyManagement({
 
       onRefresh?.();
     } catch (error) {
-      console.error(`Error deleting ${keyType}:`, error);
+      log.error('failed to delete key', { keyType, err: error });
       throw error;
     }
   };
@@ -114,7 +117,7 @@ export function useKeyManagement({
 
       onRefresh?.();
     } catch (error) {
-      console.error(`Error toggling ${keyType}:`, error);
+      log.error('failed to toggle key', { keyType, err: error });
       throw error;
     }
   };

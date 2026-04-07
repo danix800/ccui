@@ -1,4 +1,5 @@
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 import { isRecord } from '@shared/utils/record';
 
 import type { TodoItem } from '@/components/TodoList';
@@ -6,6 +7,8 @@ import type { ProjectViewModel } from '@shared/models';
 import type { UnknownRecord } from '@shared/models/core/common';
 
 type Project = Pick<ProjectViewModel, 'name'>;
+
+const log = createLogger('FileHandlerUtils');
 
 /**
  * Common file handling utilities for tool inputs
@@ -67,7 +70,7 @@ export function createEditFileHandler(
       const data = await response.json();
 
       if (!response.ok || data.error) {
-        console.error('Failed to fetch file:', data.error);
+        log.error('failed to fetch file', { err: data.error });
         onFileOpen(input.file_path);
         return;
       }
@@ -82,7 +85,7 @@ export function createEditFileHandler(
         new_string: currentContent,
       });
     } catch (error) {
-      console.error('Error preparing diff:', error);
+      log.error('error preparing diff', { err: error });
       onFileOpen(input.file_path);
     }
   };
@@ -119,7 +122,7 @@ export function createWriteFileHandler(
         new_string: newContent,
       });
     } catch (error) {
-      console.error('Error preparing diff:', error);
+      log.error('error preparing diff', { err: error });
       // Fallback to tool input content
       onFileOpen(input.file_path, {
         old_string: '',

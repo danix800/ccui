@@ -8,6 +8,7 @@ import CodeBlock from '@/features/chat/components/CodeBlock';
 import MessageMetadataTooltip from '@/features/chat/components/MessageMetadataTooltip';
 import { useBubbleResize } from '@/hooks/useBubbleResize';
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 import { extractSessionIdentities } from '@/utils/sessionIdentityParser';
 
 import type { SenderType } from '@/utils/messageConverter';
@@ -15,6 +16,8 @@ import type { SessionIdentity } from '@/utils/sessionIdentityParser';
 import type { ProjectViewModel } from '@shared/models';
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { Components } from 'react-markdown';
+
+const log = createLogger('UserMessage');
 
 /** Image data for display */
 interface ImageData {
@@ -284,7 +287,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
       videoObjectUrlRef.current = url;
       setLazyVideoUrl(url);
     } catch (err) {
-      console.error('[UserMessage] Failed to load video from path:', videoPath, err);
+      log.error('failed to load video from path', { videoPath, err });
       videoLoadingRef.current = false;
     }
   }, []);

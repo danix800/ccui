@@ -1,5 +1,9 @@
 import { useState } from 'react';
 
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('useLocalStorage');
+
 /**
  * Custom hook to persist state in localStorage.
  *
@@ -19,7 +23,7 @@ function useLocalStorage<T>(
       const item = window.localStorage.getItem(key);
       return item ? JSON.parse(item) : initialValue;
     } catch (error) {
-      console.log(error);
+      log.debug('Error reading localStorage', { err: error, key });
       return initialValue;
     }
   });
@@ -33,7 +37,7 @@ function useLocalStorage<T>(
       window.localStorage.setItem(key, JSON.stringify(valueToStore));
       setStoredValue(valueToStore);
     } catch (error) {
-      console.log(error);
+      log.debug('Error writing localStorage', { err: error, key });
     }
   };
 

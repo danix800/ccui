@@ -4,8 +4,11 @@
  */
 
 import { decodeHtmlEntities } from '@/utils/htmlUtils';
+import { createLogger } from '@/utils/logger';
 import { createToolMessage, mapToolName } from '@/utils/toolMessageFormatter';
 import { isRecord } from '@shared/utils/record';
+
+const log = createLogger('cursorMessageConverter');
 
 /**
  * Cursor blob interface
@@ -263,7 +266,7 @@ export function convertCursorMessages(
         }
       }
     } catch (e) {
-      console.log('Error parsing blob content:', e);
+      log.debug('error parsing blob content', { err: e });
     }
 
     if (text && text.trim()) {

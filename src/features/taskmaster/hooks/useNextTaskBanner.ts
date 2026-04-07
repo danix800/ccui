@@ -1,8 +1,11 @@
 import { useState } from 'react';
 
 import { api } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 
 import type { ProjectViewModel } from '@shared/models';
+
+const log = createLogger('useNextTaskBanner');
 
 interface UseNextTaskBannerReturn {
   showDetails: boolean;
@@ -48,11 +51,11 @@ export const useNextTaskBanner = (
         setShowTaskOptions(false);
       } else {
         const error = await response.json();
-        console.error('Failed to initialize TaskMaster:', error);
+        log.error('Failed to initialize TaskMaster', { err: error });
         alert(`Failed to initialize TaskMaster: ${error.message}`);
       }
     } catch (error) {
-      console.error('Error initializing TaskMaster:', error);
+      log.error('Error initializing TaskMaster', { err: error });
       alert('Error initializing TaskMaster. Please try again.');
     } finally {
       setIsLoading(false);

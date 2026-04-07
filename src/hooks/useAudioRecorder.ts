@@ -1,5 +1,9 @@
 import { useState, useRef, useCallback } from 'react';
 
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('useAudioRecorder');
+
 interface UseAudioRecorderReturn {
   isRecording: boolean;
   audioBlob: Blob | null;
@@ -61,7 +65,7 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
       };
 
       recorder.onerror = (_event: Event) => {
-        console.error('MediaRecorder error:', _event);
+        log.error('MediaRecorder error', { err: _event });
         setError('Recording failed');
         setRecording(false);
       };
@@ -69,9 +73,9 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
       // Start recording
       recorder.start();
       setRecording(true);
-      console.log('Recording started');
+      log.debug('Recording started');
     } catch (err) {
-      console.error('Failed to start recording:', err);
+      log.error('Failed to start recording', { err });
       const errorMessage = err instanceof Error ? err.message : 'Failed to start recording';
       setError(errorMessage);
       setRecording(false);
@@ -79,15 +83,15 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
   }, []);
 
   const stop = useCallback(() => {
-    console.log('Stop called, recorder state:', mediaRecorderRef.current?.state);
+    log.debug('Stop called', { recorderState: mediaRecorderRef.current?.state });
 
     try {
       if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
         mediaRecorderRef.current.stop();
-        console.log('Recording stopped');
+        log.debug('Recording stopped');
       }
     } catch (err) {
-      console.error('Error stopping recorder:', err);
+      log.error('Error stopping recorder', { err });
     }
 
     // Always update state

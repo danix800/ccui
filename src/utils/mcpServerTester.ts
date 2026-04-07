@@ -1,7 +1,10 @@
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 import { isRecord } from '@shared/utils/record';
 
 import type { UnknownRecord } from '@shared/models/core/common';
+
+const log = createLogger('mcpServerTester');
 
 /**
  * Test result interface
@@ -61,7 +64,7 @@ class McpServerTester {
         throw new Error(message);
       }
     } catch (error) {
-      console.error('Error testing MCP server:', error);
+      log.error('error testing MCP server', { err: error });
       throw error;
     }
   }
@@ -96,7 +99,7 @@ class McpServerTester {
         throw new Error(message);
       }
     } catch (error) {
-      console.error('Error discovering MCP tools:', error);
+      log.error('error discovering MCP tools', { err: error });
       throw error;
     }
   }

@@ -1,6 +1,9 @@
 import { api } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 
 import type { PRDFile } from '@/features/taskmaster/types';
+
+const log = createLogger('PRDFileLoader');
 
 /**
  * Load content result interface
@@ -53,7 +56,7 @@ export class PRDFileLoader {
       // No valid source found, return default template
       return { content: defaultTemplate };
     } catch (error) {
-      console.error('Error loading PRD file:', error);
+      log.error('error loading PRD file', { err: error });
 
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       const errorContent = `# Error Loading PRD

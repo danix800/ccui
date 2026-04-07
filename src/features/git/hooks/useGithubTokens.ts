@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
 
 import { api } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('useGithubTokens');
 
 export interface GithubToken {
   id: string;
@@ -43,7 +46,7 @@ export const useGithubTokens = (
       const activeTokens = (data.credentials || []).filter((t) => t.is_active);
       setAvailableTokens(activeTokens);
     } catch (error) {
-      console.error('Error loading GitHub tokens:', error);
+      log.error('failed to load GitHub tokens', { err: error });
     } finally {
       setLoadingTokens(false);
     }

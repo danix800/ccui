@@ -5,6 +5,9 @@ import App from '@/App';
 import '@/index.css';
 import '@excalidraw/excalidraw/index.css';
 import 'katex/dist/katex.min.css';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('main');
 
 // Initialize i18n
 import '@/i18n/config';
@@ -23,7 +26,7 @@ async function main() {
       const registrations = await navigator.serviceWorker.getRegistrations();
       await Promise.all(registrations.map((r) => r.unregister()));
     } catch (err) {
-      console.warn('Failed to unregister service workers:', err);
+      log.warn('failed to unregister service workers', { err });
     }
   }
 

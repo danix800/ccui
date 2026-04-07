@@ -1,8 +1,11 @@
 import { api } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 import { SessionListResultDtoSchema } from '@shared/models';
 
 import type { SessionStatus } from '@/features/chat/hooks/useSessions';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
+
+const log = createLogger('useSessionManagement');
 
 interface SessionDeleteConfirmation {
   projectName: string;
@@ -72,7 +75,7 @@ export const useSessionManagement = ({
     // Use session_id as the primary identifier, fallback to id
     const sessionId = session.session_id || session.id;
     if (!sessionId) {
-      console.warn('Session has no id or session_id:', session);
+      log.warn('session has no id or session_id', { session });
       onSessionSelect({ ...session, projectName });
       return;
     }
@@ -85,7 +88,7 @@ export const useSessionManagement = ({
     ) {
       // Call API to acknowledge and remove from active sessions
       api.acknowledgeSession(sessionId).catch((_err: Error) => {
-        console.error('Error acknowledging session:', _err);
+        log.error('error acknowledging session', { err: _err });
       });
       // Optimistically remove from local state
       setActiveSessions((prev) => {
@@ -112,10 +115,10 @@ export const useSessionManagement = ({
         };
         windowWithRefreshProjects.refreshProjects?.();
       } else {
-        console.error('Failed to update session summary');
+        log.error('failed to update session summary');
       }
     } catch (_error) {
-      console.error('Error updating session summary:', _error);
+      log.error('error updating session summary', { err: _error });
     }
 
     setEditingSession(null);
@@ -157,7 +160,7 @@ export const useSessionManagement = ({
         alert(t('messages.deleteSessionFailed'));
       }
     } catch (_error) {
-      console.error('Error deleting session:', _error);
+      log.error('error deleting session', { err: _error });
       alert(t('messages.deleteSessionError'));
     }
   };
@@ -181,7 +184,7 @@ export const useSessionManagement = ({
         const raw = await response.json();
         const parsed = SessionListResultDtoSchema.safeParse(raw);
         if (!parsed.success) {
-          console.error('Invalid sessions response:', parsed.error);
+          log.error('invalid sessions response', { err: parsed.error });
           return;
         }
         const result = parsed.data;
@@ -201,7 +204,7 @@ export const useSessionManagement = ({
         }
       }
     } catch (_error) {
-      console.error('Error loading more sessions:', _error);
+      log.error('error loading more sessions', { err: _error });
     } finally {
       setLoadingSessions((prev) => ({ ...prev, [project.name]: false }));
     }

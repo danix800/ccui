@@ -1,5 +1,9 @@
 import { useState, useRef, useEffect } from 'react';
 
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('useSplitViewState');
+
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
 
 interface PanelData {
@@ -51,7 +55,7 @@ export function useSplitViewState(
         return JSON.parse(saved) as SavedState;
       }
     } catch (e) {
-      console.warn('Failed to load split view state:', e);
+      log.warn('Failed to load split view state', { err: e });
     }
     return null;
   };
@@ -82,7 +86,7 @@ export function useSplitViewState(
         })
       );
     } catch (e) {
-      console.warn('Failed to save split view state:', e);
+      log.warn('Failed to save split view state', { err: e });
     }
   };
 

@@ -3,11 +3,14 @@
  * Handles typed WsEvent messages using the new contract schema
  */
 
+import { createLogger } from '@/utils/logger';
 import { stripVideoMarkers } from '@shared/utils/video-markers';
 
 import type { MessageHandlerDeps, TokenBudget } from '@/types/messageHandlers';
 import type { AppChatMessage } from '@/types/ui-message';
 import type { WsEvent } from '@shared/models';
+
+const log = createLogger('contractEventHandler');
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -56,7 +59,7 @@ function findParentTaskIndex(messages: AppChatMessage[], parentToolUseId: string
  */
 export function handleWsEvent(event: WsEvent, deps: MessageHandlerDeps): void {
   // Log for debugging during development
-  console.log('[CONTRACT] Handling WsEvent:', event.type, event);
+  log.debug('Handling WsEvent', { type: event.type, event });
 
   switch (event.type) {
     case 'chat.delta':
@@ -133,7 +136,7 @@ export function handleWsEvent(event: WsEvent, deps: MessageHandlerDeps): void {
     default: {
       // TypeScript exhaustiveness check - this should never happen
       const _exhaustive: never = event;
-      console.warn('[CONTRACT] Unknown WsEvent:', _exhaustive);
+      log.warn('Unknown WsEvent', { event: _exhaustive });
       break;
     }
   }
@@ -679,7 +682,7 @@ function handleSessionCreated(
     try {
       sessionStorage.setItem(`providerSessionId:${event.sessionId}`, event.providerSessionId);
     } catch (error) {
-      console.warn('[WARN] Failed to persist providerSessionId mapping:', error);
+      log.warn('Failed to persist providerSessionId mapping', { err: error });
     }
   }
 
@@ -705,7 +708,7 @@ function handleSessionCreated(
     try {
       sessionStorage.removeItem('pendingAppSessionId');
     } catch (error) {
-      console.warn('[WARN] Failed to clear pendingAppSessionId:', error);
+      log.warn('Failed to clear pendingAppSessionId', { err: error });
     }
   }
 
@@ -723,7 +726,7 @@ function handleSessionCreated(
         pendingViewSessionRef.current.sessionId = event.sessionId;
       }
     } catch (error) {
-      console.warn('[WARN] Failed to attach sessionId to pendingViewSessionRef:', error);
+      log.warn('Failed to attach sessionId to pendingViewSessionRef', { err: error });
     }
 
     // Mark as system change to prevent clearing messages when session ID updates
@@ -857,10 +860,12 @@ function handleProjectsUpdated(
   event: WsEvent & { type: 'projects.updated' },
   deps: MessageHandlerDeps
 ): void {
-  console.log(
-    `[DEBUG] projects.updated received: changedFile=${event.changedFile ?? '(none)'} time=${new Date().toISOString()}`,
-    { selectedSession: deps.selectedSession?.id, selectedProject: deps.selectedProject?.id }
-  );
+  log.debug('projects.updated received', {
+    changedFile: event.changedFile ?? '(none)',
+    time: new Date().toISOString(),
+    selectedSession: deps.selectedSession?.id,
+    selectedProject: deps.selectedProject?.id,
+  });
   const {
     onProjectsUpdated,
     updateProjectsFromWebSocket,
@@ -898,9 +903,12 @@ function handleProjectsUpdated(
 
         if ((!isSessionActive || !isLoading) && setExternalMessageUpdate) {
           // Session is not active - safe to reload messages
-          console.log(
-            `[DEBUG] projects.updated triggering setExternalMessageUpdate: changedSessionId=${changedSessionId} isSessionActive=${isSessionActive} isLoading=${isLoading} time=${new Date().toISOString()}`
-          );
+          log.debug('projects.updated triggering setExternalMessageUpdate', {
+            changedSessionId,
+            isSessionActive,
+            isLoading,
+            time: new Date().toISOString(),
+          });
           setExternalMessageUpdate((prev) => prev + 1);
         }
       }
@@ -960,7 +968,7 @@ function handleSystemProgress(
 
   // If no setLoadingProgress callback, just log and return
   if (!setLoadingProgress) {
-    console.log('[CONTRACT] System progress (no handler):', {
+    log.debug('System progress (no handler)', {
       progress: event.progress,
       step: event.step,
       loadId: event.loadId,

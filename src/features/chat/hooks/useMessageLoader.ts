@@ -11,6 +11,7 @@ import { useCallback } from 'react';
 
 import { api, authenticatedFetch } from '@/utils/api';
 import { convertCursorMessages } from '@/utils/cursorMessageConverter';
+import { createLogger } from '@/utils/logger';
 import {
   CursorSessionDetailResponseSchema,
   SessionMessagesResponseDtoSchema,
@@ -19,6 +20,8 @@ import {
 import type { TokenBudget } from '@/features/chat/types';
 import type { RawMessage } from '@/utils/messageConverter';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
+
+const log = createLogger('useMessageLoader');
 
 const MESSAGES_PER_PAGE = 10000;
 
@@ -96,7 +99,7 @@ export function useMessageLoader(
         const raw = await response.json();
         const parsed = SessionMessagesResponseDtoSchema.safeParse(raw);
         if (!parsed.success) {
-          console.error('Invalid session messages response:', parsed.error);
+          log.error('invalid session messages response', { err: parsed.error });
           return [];
         }
         const data = parsed.data;
@@ -128,7 +131,7 @@ export function useMessageLoader(
           return messages;
         }
       } catch (error) {
-        console.error('Error loading session messages:', error);
+        log.error('error loading session messages', { err: error });
         return [];
       } finally {
         if (isInitialLoad) {
@@ -166,7 +169,7 @@ export function useMessageLoader(
         const raw = await res.json();
         const parsed = CursorSessionDetailResponseSchema.safeParse(raw);
         if (!parsed.success) {
-          console.error('Invalid cursor session response:', parsed.error);
+          log.error('invalid cursor session response', { err: parsed.error });
           return [];
         }
         const blobs = parsed.data.session.messages || [];
@@ -175,7 +178,7 @@ export function useMessageLoader(
         const converted = convertCursorMessages(projectPath, blobs);
         return converted as unknown as RawMessage[];
       } catch (e) {
-        console.error('Error loading Cursor session messages:', e);
+        log.error('error loading cursor session messages', { err: e });
         return [];
       } finally {
         setIsLoadingSessionMessages(false);

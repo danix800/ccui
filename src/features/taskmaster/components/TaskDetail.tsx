@@ -6,7 +6,10 @@ import TaskHeader from '@/components/task/TaskHeader';
 import TaskMetadata from '@/components/task/TaskMetadata';
 import { useTaskMaster } from '@/features/taskmaster/contexts/useTaskMaster';
 import { api } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 import { cn } from '@/utils/twUtils';
+
+const log = createLogger('TaskDetail');
 
 import type { TaskMasterTask, TaskMasterTaskStatus } from '@/features/taskmaster/types';
 import type { UnknownRecord } from '@shared/models/core/common';
@@ -72,14 +75,14 @@ const TaskDetail: React.FC<TaskDetailProps> = ({
           setEditMode(false);
         } else {
           const error = await response.json();
-          console.error('Failed to update task:', error);
+          log.error('Failed to update task', { err: error });
           alert(`Failed to update task: ${error.message}`);
         }
       } else {
         setEditMode(false);
       }
     } catch (error) {
-      console.error('Error updating task:', error);
+      log.error('Error updating task', { err: error });
       alert('Error updating task. Please try again.');
     } finally {
       setIsSaving(false);

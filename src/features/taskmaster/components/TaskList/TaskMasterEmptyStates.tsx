@@ -3,7 +3,10 @@ import React from 'react';
 
 import Shell from '@/components/Shell';
 import { api } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 import { cn } from '@/utils/twUtils';
+
+const log = createLogger('TaskMasterEmptyStates');
 
 import type { PRDFile } from '@/features/taskmaster/types';
 import type { ProjectViewModel } from '@shared/models';
@@ -106,10 +109,10 @@ export const TaskMasterGettingStarted: React.FC<TaskMasterGettingStartedProps> =
           content: prdData.content,
         });
       } else {
-        console.error('Failed to load PRD:', response.statusText);
+        log.error('Failed to load PRD', { statusText: response.statusText });
       }
     } catch (_error) {
-      console.error('Error loading PRD:', _error);
+      log.error('Error loading PRD', { err: _error });
     }
   };
 

@@ -1,6 +1,9 @@
 import { useState, useCallback } from 'react';
 
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('useAuthStatus');
 
 import type { ProjectViewModel } from '@shared/models';
 
@@ -85,7 +88,7 @@ export const useAuthStatus = (projects: Project[] = []): AuthStatusHookReturn =>
         });
       }
     } catch (error) {
-      console.error('Error checking Claude auth status:', error);
+      log.error('Error checking Claude auth status', { err: error });
       setClaudeAuthStatus({
         authenticated: false,
         email: null,
@@ -116,7 +119,7 @@ export const useAuthStatus = (projects: Project[] = []): AuthStatusHookReturn =>
         });
       }
     } catch (error) {
-      console.error('Error checking Cursor auth status:', error);
+      log.error('Error checking Cursor auth status', { err: error });
       setCursorAuthStatus({
         authenticated: false,
         email: null,
@@ -147,7 +150,7 @@ export const useAuthStatus = (projects: Project[] = []): AuthStatusHookReturn =>
         });
       }
     } catch (error) {
-      console.error('Error checking Codex auth status:', error);
+      log.error('Error checking Codex auth status', { err: error });
       setCodexAuthStatus({
         authenticated: false,
         email: null,

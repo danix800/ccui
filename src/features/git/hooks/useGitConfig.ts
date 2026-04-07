@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
 
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('useGitConfig');
 
 interface GitConfigData {
   gitName?: string;
@@ -42,7 +45,7 @@ const useGitConfig = (): UseGitConfigReturn => {
         if (data.gitEmail) setGitEmail(data.gitEmail);
       }
     } catch (error) {
-      console.error('Error loading git config:', error);
+      log.error('failed to load git config', { err: error });
     }
   };
 

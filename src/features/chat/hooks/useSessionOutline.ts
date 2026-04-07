@@ -11,6 +11,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 
 import { api } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 import { OutlineResponseDtoSchema } from '@shared/models/api/messages';
 
 import type { ConvertedMessage } from '@/utils/messageConverter';
@@ -20,6 +21,8 @@ import type {
   OutlineForestResponse,
   RawOutlineResponse,
 } from '@shared/models/api/messages';
+
+const log = createLogger('useSessionOutline');
 
 export interface ViewingBranch {
   path: string[];
@@ -72,14 +75,14 @@ export function useSessionOutline({
         const res = await api.sessionOutline(projectName, sessionId!, detail);
         if (cancelled) return;
         if (!res.ok) {
-          console.error('[outline] Failed to fetch outline:', res.status);
+          log.error('failed to fetch outline', { status: res.status });
           setEntries([]);
           return;
         }
         const raw = await res.json();
         const parsed = OutlineResponseDtoSchema.safeParse(raw);
         if (!parsed.success) {
-          console.error('[outline] Invalid response:', parsed.error);
+          log.error('invalid outline response', { err: parsed.error });
           setEntries([]);
           return;
         }
@@ -92,7 +95,7 @@ export function useSessionOutline({
         }
       } catch (err) {
         if (!cancelled) {
-          console.error('[outline] Failed to fetch outline:', err);
+          log.error('failed to fetch outline', { err });
           setEntries([]);
         }
       } finally {
@@ -122,9 +125,10 @@ export function useSessionOutline({
   useEffect(() => {
     if (!enabled || !projectName || !sessionId) return;
     if (convertedMessages.length === prevMessageCountRef.current) return;
-    console.log(
-      `[DEBUG][outline-list] convertedMessages.length changed: ${prevMessageCountRef.current} → ${convertedMessages.length}, triggering list re-fetch`
-    );
+    log.debug('convertedMessages.length changed, triggering list re-fetch', {
+      prev: prevMessageCountRef.current,
+      current: convertedMessages.length,
+    });
     prevMessageCountRef.current = convertedMessages.length;
 
     // Skip initial render (the main useEffect handles the first fetch)
@@ -192,7 +196,7 @@ export function useSessionOutline({
         const res = await api.sessionOutlineTree(projectName, sessionId!, detail);
         if (cancelled) return;
         if (!res.ok) {
-          console.error('[outline-tree] Failed to fetch tree:', res.status);
+          log.error('failed to fetch tree', { status: res.status });
           setTreeData(null);
           return;
         }
@@ -202,7 +206,7 @@ export function useSessionOutline({
         }
       } catch (err) {
         if (!cancelled) {
-          console.error('[outline-tree] Failed to fetch tree:', err);
+          log.error('failed to fetch tree', { err });
           setTreeData(null);
         }
       } finally {
@@ -285,16 +289,18 @@ export function useSessionOutline({
           limit,
         });
         if (!res.ok) {
-          console.error('[outline-raw] Failed to fetch:', res.status);
+          log.error('failed to fetch raw outline', { status: res.status });
           setRawData(null);
           return;
         }
         const data = (await res.json()) as RawOutlineResponse;
-        console.log(
-          `[DEBUG][fetchRawEntries] received: entries=${data.entries.length} total=${data.total}` +
-            ` totalUnfiltered=${data.totalUnfiltered} hasMore=${data.hasMore}` +
-            ` files=${JSON.stringify(data.files?.map((f) => ({ id: f.id, entryCount: f.entryCount })))}`
-        );
+        log.debug('fetchRawEntries received', {
+          entries: data.entries.length,
+          total: data.total,
+          totalUnfiltered: data.totalUnfiltered,
+          hasMore: data.hasMore,
+          files: data.files?.map((f) => ({ id: f.id, entryCount: f.entryCount })),
+        });
         if (offset > 0) {
           // Append for load-more
           setRawData((prev) => {
@@ -309,7 +315,7 @@ export function useSessionOutline({
         }
         rawActivatedRef.current = true;
       } catch (err) {
-        console.error('[outline-raw] Error:', err);
+        log.error('failed to fetch raw outline', { err });
         setRawData(null);
       } finally {
         setIsRawLoading(false);
@@ -323,16 +329,21 @@ export function useSessionOutline({
   const prevRawMessageCountRef = useRef(0);
 
   useEffect(() => {
-    console.log(
-      `[DEBUG][outline-raw-refresh] effect entered: projectName=${!!projectName} sessionId=${!!sessionId} rawActivated=${rawActivatedRef.current} convertedMessages.length=${convertedMessages.length} prev=${prevRawMessageCountRef.current}`
-    );
+    log.debug('outline raw refresh effect entered', {
+      hasProjectName: !!projectName,
+      hasSessionId: !!sessionId,
+      rawActivated: rawActivatedRef.current,
+      messageCount: convertedMessages.length,
+      prevCount: prevRawMessageCountRef.current,
+    });
     if (!projectName || !sessionId || !rawActivatedRef.current) {
       return;
     }
     if (convertedMessages.length === prevRawMessageCountRef.current) return;
-    console.log(
-      `[DEBUG][outline-raw-refresh] convertedMessages.length changed: ${prevRawMessageCountRef.current} → ${convertedMessages.length}, triggering raw re-fetch`
-    );
+    log.debug('convertedMessages.length changed, triggering raw re-fetch', {
+      prev: prevRawMessageCountRef.current,
+      current: convertedMessages.length,
+    });
     prevRawMessageCountRef.current = convertedMessages.length;
     if (convertedMessages.length === 0) return;
 

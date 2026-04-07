@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 
+import { createLogger } from '@/utils/logger';
 import { safeParseWsEvent, type WsCommand, type WsEvent } from '@shared/models';
+
+const log = createLogger('websocket');
 
 export type InboundWsEventWithMeta = WsEvent & { _receivedAt: number };
 
@@ -276,7 +279,7 @@ export function useWebSocket(): UseWebSocketReturn {
             raw,
             error: error instanceof Error ? error.message : String(error),
           });
-          console.error('Error parsing WebSocket message:', error);
+          log.error('error parsing WebSocket message', { err: error });
         }
       };
 
@@ -312,11 +315,11 @@ export function useWebSocket(): UseWebSocketReturn {
         });
 
         if (isWsDebugEnabled()) {
-          console.error('WebSocket error:', error);
+          log.error('WebSocket error', { err: error });
         }
       };
     } catch (error) {
-      console.error('Error creating WebSocket connection:', error);
+      log.error('error creating WebSocket connection', { err: error });
     }
   }, []);
 
@@ -340,7 +343,7 @@ export function useWebSocket(): UseWebSocketReturn {
     if (ws && isConnected) {
       ws.send(JSON.stringify(message));
     } else {
-      console.warn('WebSocket not connected');
+      log.warn('WebSocket not connected');
     }
   };
 

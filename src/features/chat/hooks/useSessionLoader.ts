@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 
+import { createLogger } from '@/utils/logger';
 import { filterActiveBranch, type RawMessage } from '@/utils/messageConverter';
 import { SessionStatusChecker } from '@/utils/SessionStatusChecker';
 
@@ -7,6 +8,8 @@ import type { PendingViewSession, TokenBudget } from '@/features/chat/types';
 import type { StatusWebSocket } from '@/utils/SessionStatusChecker';
 import type { WsCommand, ProjectViewModel, SessionListItem } from '@shared/models';
 import type { MutableRefObject } from 'react';
+
+const log = createLogger('useSessionLoader');
 
 const MESSAGES_PER_PAGE = 100;
 
@@ -378,9 +381,7 @@ export function useSessionLoader<TChatMessage>({
           // Verify we're still loading the same session - prevents stale updates
           // when user rapidly switches between sessions during async load
           if (loadingTargetSessionIdRef.current !== targetSessionId) {
-            console.log(
-              '[INFO] SessionListItem changed during Cursor message load, discarding stale results'
-            );
+            log.info('session changed during Cursor message load, discarding stale results');
             return;
           }
 
@@ -407,9 +408,7 @@ export function useSessionLoader<TChatMessage>({
           // Verify we're still loading the same session - prevents stale updates
           // when user rapidly switches between sessions during async load
           if (loadingTargetSessionIdRef.current !== targetSessionId) {
-            console.log(
-              '[INFO] SessionListItem changed during message load, discarding stale results'
-            );
+            log.info('session changed during message load, discarding stale results');
             return;
           }
 
@@ -593,8 +592,8 @@ export function useExternalMessageUpdates<TChatMessage>({
               loadingTargetSessionIdRef.current !== targetSessionId &&
               loadingTargetSessionIdRef.current !== null
             ) {
-              console.log(
-                '[INFO] SessionListItem changed during external Cursor message reload, discarding stale results'
+              log.info(
+                'session changed during external Cursor message reload, discarding stale results'
               );
               return;
             }
@@ -628,8 +627,8 @@ export function useExternalMessageUpdates<TChatMessage>({
                 loadingTargetSessionIdRef.current !== targetSessionId &&
                 loadingTargetSessionIdRef.current !== null
               ) {
-                console.log(
-                  '[INFO] SessionListItem changed during external message reload, discarding stale results'
+                log.info(
+                  'session changed during external message reload, discarding stale results'
                 );
                 return;
               }
@@ -658,7 +657,7 @@ export function useExternalMessageUpdates<TChatMessage>({
             // If user scrolled up, preserve their position (they're reading history)
           }
         } catch (_error) {
-          console.error('[ERROR] Failed to reload external messages:', _error);
+          log.error('failed to reload external messages', { err: _error });
         }
       };
 

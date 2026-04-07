@@ -5,6 +5,10 @@
 
 import { useState, useEffect } from 'react';
 
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('useSidebar');
+
 import type {
   ContextMenuState,
   CopyToastState,
@@ -134,7 +138,7 @@ export const useSidebarState = (): UseSidebarReturn => {
           setProjectSortOrder(nextSortOrder || 'name');
         }
       } catch (_error: unknown) {
-        console.error('Error loading sort order:', _error);
+        log.error('Error loading sort order', { err: _error });
       }
     };
 

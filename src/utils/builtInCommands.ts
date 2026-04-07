@@ -3,9 +3,12 @@
  * Processes results from built-in slash commands
  */
 
+import { createLogger } from '@/utils/logger';
 import { isRecord } from '@shared/utils/record';
 
 import type { UiMessage } from '@/types/ui-message';
+
+const log = createLogger('builtInCommands');
 
 /**
  * Chat message interface
@@ -210,12 +213,12 @@ export function handleBuiltInCommand(result: CommandResult, handlers: CommandHan
     case 'help': {
       // Show help content
       if (!isRecord(data)) {
-        console.warn('Invalid help command payload:', data);
+        log.warn('invalid help command payload', { data });
         break;
       }
       const content = data['content'];
       if (typeof content !== 'string') {
-        console.warn('Invalid help command payload:', data);
+        log.warn('invalid help command payload', { data });
         break;
       }
       setChatMessages((prev) => [
@@ -233,7 +236,7 @@ export function handleBuiltInCommand(result: CommandResult, handlers: CommandHan
       // Show model information and optionally switch model
       const modelData = parseModelInfoData(data);
       if (!modelData) {
-        console.warn('Invalid model command payload:', data);
+        log.warn('invalid model command payload', { data });
         break;
       }
       // If a model switch was requested and resolved, apply it
@@ -257,7 +260,7 @@ export function handleBuiltInCommand(result: CommandResult, handlers: CommandHan
     case 'cost': {
       const costData = parseTokenUsageData(data);
       if (!costData) {
-        console.warn('Invalid cost command payload:', data);
+        log.warn('invalid cost command payload', { data });
         break;
       }
       const costMessage = `**Token Usage**: ${costData.tokenUsage.used.toLocaleString()} / ${costData.tokenUsage.total.toLocaleString()} (${costData.tokenUsage.percentage}%)\n\n**Estimated Cost**:\n- Input: $${costData.cost.input}\n- Output: $${costData.cost.output}\n- **Total**: $${costData.cost.total}\n\n**Model**: ${costData.model}`;
@@ -275,7 +278,7 @@ export function handleBuiltInCommand(result: CommandResult, handlers: CommandHan
     case 'status': {
       const statusData = parseSystemStatusData(data);
       if (!statusData) {
-        console.warn('Invalid status command payload:', data);
+        log.warn('invalid status command payload', { data });
         break;
       }
       const statusMessage = `**System Status**\n\n- Version: ${statusData.version}\n- Uptime: ${statusData.uptime}\n- Model: ${statusData.model}\n- Provider: ${statusData.provider}\n- Node.js: ${statusData.nodeVersion}\n- Platform: ${statusData.platform}`;
@@ -294,7 +297,7 @@ export function handleBuiltInCommand(result: CommandResult, handlers: CommandHan
       // Show memory file info
       const memoryData = parseMemoryFileData(data);
       if (!memoryData) {
-        console.warn('Invalid memory command payload:', data);
+        log.warn('invalid memory command payload', { data });
         break;
       }
       if (memoryData.error) {
@@ -334,7 +337,7 @@ export function handleBuiltInCommand(result: CommandResult, handlers: CommandHan
       // Rewind conversation
       const rewindData = parseRewindData(data);
       if (!rewindData) {
-        console.warn('Invalid rewind command payload:', data);
+        log.warn('invalid rewind command payload', { data });
         break;
       }
       if (rewindData.error) {
@@ -410,6 +413,6 @@ export function handleBuiltInCommand(result: CommandResult, handlers: CommandHan
     }
 
     default:
-      console.warn('Unknown built-in command action:', action);
+      log.warn('unknown built-in command action', { action });
   }
 }

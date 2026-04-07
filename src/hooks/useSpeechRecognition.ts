@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { createLogger } from '@/utils/logger';
 import { transcribeWithWhisper } from '@/utils/whisper';
+
+const log = createLogger('useSpeechRecognition');
 
 type RecordingState = 'idle' | 'recording' | 'transcribing';
 type SpeechError = 'none' | 'not-allowed' | 'no-mic' | 'no-https' | 'transcription-failed';
@@ -85,7 +88,7 @@ export function useSpeechRecognition(
             onResultRef.current?.(text);
           }
         } catch (err) {
-          console.error('[SpeechRecognition] Transcription failed:', err);
+          log.error('Transcription failed', { err });
           setError('transcription-failed');
         } finally {
           setState('idle');
@@ -95,7 +98,7 @@ export function useSpeechRecognition(
       recorder.start();
       setState('recording');
     } catch (err) {
-      console.error('[SpeechRecognition] Failed to start recording:', err);
+      log.error('Failed to start recording', { err });
 
       if (err instanceof DOMException) {
         if (err.name === 'NotAllowedError') {

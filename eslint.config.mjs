@@ -165,9 +165,9 @@ export default tseslint.config(
     },
   },
 
-  // Frontend: no-console migration pending — keep off until src/ files are migrated
+  // Frontend logger is the only src/ file allowed to use raw console.*
   {
-    files: ['src/**/*.{ts,tsx}'],
+    files: ['src/utils/logger.ts'],
     rules: {
       'no-console': 'off',
     },

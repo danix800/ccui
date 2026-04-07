@@ -1,5 +1,9 @@
 import { useState, useEffect } from 'react';
 
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('useVersionInfo');
+
 interface VersionInfo {
   branch: string;
   startedCommit: string;
@@ -24,7 +28,7 @@ export function useVersionInfo() {
         setVersionInfo(data);
       } catch (err) {
         setError(err as Error);
-        console.error('Failed to fetch version info:', err);
+        log.error('Failed to fetch version info', { err });
       }
     };
 

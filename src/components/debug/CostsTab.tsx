@@ -3,6 +3,9 @@ import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/contexts/useTheme';
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('CostsTab');
 
 // ── Types ────────────────────────────────────────────────────────────
 interface HistoryData {
@@ -128,7 +131,7 @@ const CostsTab: React.FC = () => {
         setData(await res.json());
       }
     } catch (err) {
-      console.error('[CostsTab] fetch error:', err);
+      log.error('fetch error', { err });
     } finally {
       setLoading(false);
     }

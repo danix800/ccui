@@ -12,8 +12,11 @@ import ToolResultCard, {
   FileButton,
 } from '@/features/chat/components/ToolResultCard';
 import { DetailsCollapsible } from '@/features/shared';
+import { createLogger } from '@/utils/logger';
 
 import type { ProjectViewModel } from '@shared/models';
+
+const log = createLogger('ToolResultRenderers');
 
 type Project = Pick<ProjectViewModel, 'name' | 'path' | 'displayName'>;
 
@@ -296,7 +299,7 @@ export function renderFileEditResult(
         onFileOpen(fileEditMatch[1]);
       }
     } catch (_error) {
-      console.error('Error fetching file diff:', _error);
+      log.error('error fetching file diff', { err: _error });
       onFileOpen(fileEditMatch[1]);
     }
   };
@@ -336,7 +339,7 @@ export function renderFileCreateResult(
         onFileOpen(fileCreateMatch[1]);
       }
     } catch (_error) {
-      console.error('Error fetching file diff:', _error);
+      log.error('error fetching file diff', { err: _error });
       onFileOpen(fileCreateMatch[1]);
     }
   };

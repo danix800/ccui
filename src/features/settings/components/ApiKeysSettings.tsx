@@ -5,7 +5,10 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { KeyManagementSection } from '@/features/settings/components/KeyManagementSection';
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 import { isRecord } from '@shared/utils/record';
+
+const log = createLogger('ApiKeysSettings');
 
 import type { APIKeyViewModel, UserCredentialViewModel } from '@shared/models/core/settings';
 
@@ -82,7 +85,7 @@ function ApiKeysSettings() {
       const githubData = await githubRes.json();
       setGithubTokens(githubData.credentials || []);
     } catch (error) {
-      console.error('Error fetching settings:', error);
+      log.error('failed to fetch settings', { err: error });
     } finally {
       setLoading(false);
     }

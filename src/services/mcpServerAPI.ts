@@ -1,6 +1,9 @@
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 
 import type { UnknownRecord } from '@shared/models/core/common';
+
+const log = createLogger('mcpServerAPI');
 
 /**
  * MCP Server configuration interface
@@ -116,11 +119,11 @@ class McpServerAPI {
         const data: ApiResponse<McpServer[]> = await response.json();
         return data.servers || [];
       } else {
-        console.error('Failed to fetch MCP servers');
+        log.error('failed to fetch MCP servers');
         return [];
       }
     } catch (error) {
-      console.error('Error fetching MCP servers:', error);
+      log.error('error fetching MCP servers', { err: error });
       return [];
     }
   }
@@ -169,7 +172,7 @@ class McpServerAPI {
         throw new Error(error.error || 'Failed to save server');
       }
     } catch (error) {
-      console.error('Error saving MCP server:', error);
+      log.error('error saving MCP server', { err: error });
       throw error;
     }
   }
@@ -211,7 +214,7 @@ class McpServerAPI {
         throw new Error(error.error || 'Failed to add server');
       }
     } catch (error) {
-      console.error('Error saving MCP server from JSON:', error);
+      log.error('error saving MCP server from JSON', { err: error });
       throw error;
     }
   }
@@ -241,7 +244,7 @@ class McpServerAPI {
         throw new Error(error.error || 'Failed to delete server');
       }
     } catch (error) {
-      console.error('Error deleting MCP server:', error);
+      log.error('error deleting MCP server', { err: error });
       throw error;
     }
   }

@@ -2,9 +2,12 @@ import React, { useCallback, useEffect, useState } from 'react';
 
 import { AuthContext, type AuthContextType } from '@/contexts/useAuth';
 import { api } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 
 import type { User } from '@shared/models';
 import type { ReactNode } from 'react';
+
+const log = createLogger('AuthContext');
 
 // Auth provider props
 interface AuthProviderProps {
@@ -27,7 +30,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         setHasCompletedOnboarding(data.hasCompletedOnboarding);
       }
     } catch (error) {
-      console.error('Error checking onboarding status:', error);
+      log.error('error checking onboarding status', { err: error });
       setHasCompletedOnboarding(true);
     }
   }, []);
@@ -66,14 +69,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             setUser(null);
           }
         } catch (error) {
-          console.error('Token verification failed:', error);
+          log.error('token verification failed', { err: error });
           localStorage.removeItem('auth-token');
           setToken(null);
           setUser(null);
         }
       }
     } catch (error) {
-      console.error('[AuthContext] Auth status check failed:', error);
+      log.error('auth status check failed', { err: error });
       setError('Failed to check authentication status');
     } finally {
       setIsLoading(false);
@@ -118,7 +121,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         return { success: false, error: data.error || 'Login failed' };
       }
     } catch (error) {
-      console.error('Login error:', error);
+      log.error('login error', { err: error });
       const errorMessage = 'Network error. Please try again.';
       setError(errorMessage);
       return { success: false, error: errorMessage };
@@ -148,7 +151,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         return { success: false, error: data.error || 'Registration failed' };
       }
     } catch (error) {
-      console.error('Registration error:', error);
+      log.error('registration error', { err: error });
       const errorMessage = 'Network error. Please try again.';
       setError(errorMessage);
       return { success: false, error: errorMessage };
@@ -163,7 +166,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     // Optional: Call logout endpoint for logging
     if (token) {
       api.auth.logout().catch((error) => {
-        console.error('Logout endpoint error:', error);
+        log.error('logout endpoint error', { err: error });
       });
     }
   };

@@ -8,6 +8,9 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTaskMaster } from '@/features/taskmaster/contexts/useTaskMaster';
 import { useTasksSettings } from '@/features/taskmaster/contexts/useTasksSettings';
 import { api } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('useTaskOperations');
 
 import type { Task, TaskMasterPriority, TaskMasterTaskStatus } from '@/features/taskmaster/types';
 import type { ProjectViewModel } from '@shared/models';
@@ -188,7 +191,7 @@ export function useTaskState(): UseTaskStateReturn {
           setExistingPRDs([]);
         }
       } catch (error) {
-        console.error('Failed to load existing PRDs:', error);
+        log.error('Failed to load existing PRDs', { err: error });
         setExistingPRDs([]);
       }
     };
@@ -217,7 +220,7 @@ export function useTaskState(): UseTaskStateReturn {
 
   const handleTaskStatusChange = (taskId: string, newStatus: TaskMasterTaskStatus) => {
     // This would integrate with TaskMaster API to update task status
-    console.log('Update task status:', taskId, newStatus);
+    log.debug('Update task status', { taskId, newStatus });
     refreshTasks?.();
   };
 
@@ -242,7 +245,7 @@ export function useTaskState(): UseTaskStateReturn {
           }
         }
       } catch (error) {
-        console.error('Failed to refresh PRDs:', error);
+        log.error('Failed to refresh PRDs', { err: error });
       }
     }
   };
@@ -261,7 +264,7 @@ export function useTaskState(): UseTaskStateReturn {
         setTimeout(() => setPRDNotification(null), 3000);
       }
     } catch (error) {
-      console.error('Failed to refresh PRDs:', error);
+      log.error('Failed to refresh PRDs', { err: error });
     }
 
     refreshTasks?.();
@@ -666,7 +669,7 @@ export const useTaskMasterSetup = (
         });
 
         if (!prdResponse.ok) {
-          console.warn('Failed to save PRD content');
+          log.warn('Failed to save PRD content');
         }
       }
 
@@ -681,7 +684,7 @@ export const useTaskMasterSetup = (
         });
 
         if (!parseResponse.ok) {
-          console.warn('Failed to parse PRD and generate tasks');
+          log.warn('Failed to parse PRD and generate tasks');
         }
       }
 

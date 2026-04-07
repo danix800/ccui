@@ -3,7 +3,10 @@ import React, { useState, useEffect, useRef } from 'react';
 
 import { useStreamingASR } from '@/hooks/useStreamingASR';
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 import { transcribeWithWhisper } from '@/utils/whisper';
+
+const log = createLogger('MicButton');
 
 type RecordingState = 'idle' | 'recording' | 'transcribing' | 'processing';
 
@@ -65,7 +68,7 @@ export const MicButton: React.FC<MicButtonProps> = ({ onTranscript, className = 
   // Start recording
   const startRecording = async () => {
     try {
-      console.log('Starting recording...');
+      log.debug('starting recording');
       setError(null);
       chunksRef.current = [];
 
@@ -90,7 +93,7 @@ export const MicButton: React.FC<MicButtonProps> = ({ onTranscript, className = 
       };
 
       recorder.onstop = async () => {
-        console.log('Recording stopped, creating blob...');
+        log.debug('recording stopped, creating blob');
         const blob = new Blob(chunksRef.current, { type: mimeType });
 
         // Clean up stream
@@ -124,7 +127,7 @@ export const MicButton: React.FC<MicButtonProps> = ({ onTranscript, className = 
             onTranscript(text);
           }
         } catch (err: unknown) {
-          console.error('Transcription error:', err);
+          log.error('transcription error', { err });
           setError(err instanceof Error ? err.message : 'Transcription failed');
         } finally {
           if (processingTimer) {
@@ -136,9 +139,9 @@ export const MicButton: React.FC<MicButtonProps> = ({ onTranscript, className = 
 
       recorder.start();
       setState('recording');
-      console.log('Recording started successfully');
+      log.debug('recording started successfully');
     } catch (err: unknown) {
-      console.error('Failed to start recording:', err);
+      log.error('failed to start recording', { err });
 
       // Provide specific error messages based on error type
       let errorMessage = 'Microphone access failed';
@@ -164,13 +167,13 @@ export const MicButton: React.FC<MicButtonProps> = ({ onTranscript, className = 
 
   // Stop recording
   const stopRecording = () => {
-    console.log('Stopping recording...');
+    log.debug('stopping recording');
     if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
       mediaRecorderRef.current.stop();
       // Don't set state here - let the onstop handler do it
     } else {
       // If recorder isn't in recording state, force cleanup
-      console.log('Recorder not in recording state, forcing cleanup');
+      log.debug('recorder not in recording state, forcing cleanup');
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
@@ -195,12 +198,12 @@ export const MicButton: React.FC<MicButtonProps> = ({ onTranscript, className = 
     // Debounce for mobile double-tap issue
     const now = Date.now();
     if (now - lastTapRef.current < 300) {
-      console.log('Ignoring rapid tap');
+      log.debug('ignoring rapid tap');
       return;
     }
     lastTapRef.current = now;
 
-    console.log('Button clicked, current state:', state);
+    log.debug('button clicked', { state });
 
     // Use streaming ASR for dashscope engine
     if (asrEngine === 'dashscope') {

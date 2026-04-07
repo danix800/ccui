@@ -1,6 +1,9 @@
 import { useCallback, useState } from 'react';
 
 import { api } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('useArchives');
 
 export interface ArchivedSession {
   id: number;
@@ -61,7 +64,7 @@ export function useArchives() {
         setTotal(data.total);
       }
     } catch (error) {
-      console.error('Failed to fetch archived sessions:', error);
+      log.error('Failed to fetch archived sessions', { err: error });
     } finally {
       setIsLoading(false);
     }
@@ -83,7 +86,7 @@ export function useArchives() {
         setMessagesHasMore(data.hasMore);
       }
     } catch (error) {
-      console.error('Failed to fetch archived messages:', error);
+      log.error('Failed to fetch archived messages', { err: error });
     } finally {
       setIsLoadingMessages(false);
     }
@@ -103,7 +106,7 @@ export function useArchives() {
         setMessagesHasMore(data.hasMore);
       }
     } catch (error) {
-      console.error('Failed to load more messages:', error);
+      log.error('Failed to load more messages', { err: error });
     } finally {
       setIsLoadingMessages(false);
     }
@@ -122,7 +125,7 @@ export function useArchives() {
         setSearchResults(data.results);
       }
     } catch (error) {
-      console.error('Failed to search archives:', error);
+      log.error('Failed to search archives', { err: error });
     } finally {
       setIsLoading(false);
     }
@@ -142,7 +145,7 @@ export function useArchives() {
           return true;
         }
       } catch (error) {
-        console.error('Failed to delete archived session:', error);
+        log.error('Failed to delete archived session', { err: error });
       }
       return false;
     },

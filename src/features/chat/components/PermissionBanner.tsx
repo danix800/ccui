@@ -1,12 +1,16 @@
 import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { createLogger } from '@/utils/logger';
+
 import type { PermissionRequest } from '@/types/messageHandlers';
 import type { SessionListItem } from '@shared/models';
 import type { UnknownRecord } from '@shared/models/core/common';
 
 /** Provider type */
 type Provider = 'claude' | 'cursor' | 'codex' | 'opencode';
+
+const log = createLogger('PermissionBanner');
 
 interface PermissionBannerProps {
   currentSessionId?: string | null;
@@ -79,7 +83,7 @@ function getClaudeSettings(): {
       };
     }
   } catch (_error) {
-    console.error('Error loading Claude settings:', _error);
+    log.error('error loading Claude settings', { err: _error });
   }
   return {
     allowedTools: [],
@@ -111,7 +115,7 @@ function grantClaudeToolPermission(entry: string): {
     localStorage.setItem('claude-settings', JSON.stringify(updatedSettings));
     return { success: true, alreadyAllowed, updatedSettings };
   } catch (_error) {
-    console.error('Error saving Claude settings:', _error);
+    log.error('error saving Claude settings', { err: _error });
     return { success: false };
   }
 }

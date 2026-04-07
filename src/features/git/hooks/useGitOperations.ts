@@ -1,9 +1,12 @@
 import { useState, useCallback } from 'react';
 
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 
 import type { DiffInfo } from '@/hooks/useCodeEditor';
 import type { ProjectViewModel } from '@shared/models';
+
+const log = createLogger('useGitOperations');
 
 interface GitStatus {
   error?: string;
@@ -136,13 +139,13 @@ export const useGitOperations = (
       const data: GitStatus = await response.json();
 
       if (data.error) {
-        console.error('Git status error:', data.error);
+        log.error('git status error', { error: data.error });
         return { error: data.error, details: data.details };
       } else {
         return data;
       }
     } catch (error) {
-      console.error('Error fetching git status:', error);
+      log.error('failed to fetch git status', { err: error });
       return null;
     } finally {
       setIsLoading(false);
@@ -162,7 +165,7 @@ export const useGitOperations = (
 
         return !data.error && data.commits ? data.commits : [];
       } catch (error) {
-        console.error('Error fetching commits:', error);
+        log.error('failed to fetch commits', { err: error });
         return [];
       }
     },
@@ -185,7 +188,7 @@ export const useGitOperations = (
         }
         return null;
       } catch (error) {
-        console.error('Error fetching file diff:', error);
+        log.error('failed to fetch file diff', { err: error });
         return null;
       }
     },
@@ -205,7 +208,7 @@ export const useGitOperations = (
 
         return !data.error && data.diff ? data.diff : null;
       } catch (error) {
-        console.error('Error fetching commit diff:', error);
+        log.error('failed to fetch commit diff', { err: error });
         return null;
       }
     },
@@ -228,7 +231,7 @@ export const useGitOperations = (
         const data: FileWithDiffResponse = await response.json();
 
         if (data.error) {
-          console.error('Error fetching file with diff:', data.error);
+          log.error('failed to fetch file with diff', { error: data.error });
           // Fallback: open without diff info
           onFileOpen(filePath);
           return;
@@ -243,7 +246,7 @@ export const useGitOperations = (
         // Open file with diff information
         onFileOpen(filePath, diffInfo);
       } catch (error) {
-        console.error('Error opening file:', error);
+        log.error('failed to open file', { err: error });
         // Fallback: open without diff info
         onFileOpen(filePath);
       }
@@ -265,7 +268,7 @@ export const useGitOperations = (
 
       return !data.error && data.branches ? data.branches : [];
     } catch (error) {
-      console.error('Error fetching branches:', error);
+      log.error('failed to fetch branches', { err: error });
       return [];
     }
   }, [selectedProject]);
@@ -289,11 +292,11 @@ export const useGitOperations = (
         if (data.success) {
           return true;
         } else {
-          console.error('Failed to switch branch:', data.error);
+          log.error('failed to switch branch', { error: data.error });
           return false;
         }
       } catch (error) {
-        console.error('Error switching branch:', error);
+        log.error('error switching branch', { err: error });
         return false;
       }
     },
@@ -320,11 +323,11 @@ export const useGitOperations = (
         if (data.success) {
           return true;
         } else {
-          console.error('Failed to create branch:', data.error);
+          log.error('failed to create branch', { error: data.error });
           return false;
         }
       } catch (error) {
-        console.error('Error creating branch:', error);
+        log.error('error creating branch', { err: error });
         return false;
       } finally {
         setIsCreatingBranch(false);
@@ -356,11 +359,11 @@ export const useGitOperations = (
         if (data.success) {
           return true;
         } else {
-          console.error('Commit failed:', data.error);
+          log.error('commit failed', { error: data.error });
           return false;
         }
       } catch (error) {
-        console.error('Error committing changes:', error);
+        log.error('error committing changes', { err: error });
         return false;
       } finally {
         setIsCommitting(false);
@@ -387,12 +390,12 @@ export const useGitOperations = (
       if (data.success) {
         return true;
       } else {
-        console.error('Initial commit failed:', data.error);
+        log.error('initial commit failed', { error: data.error });
         alert(data.error || 'Failed to create initial commit');
         return false;
       }
     } catch (error) {
-      console.error('Error creating initial commit:', error);
+      log.error('error creating initial commit', { err: error });
       alert('Failed to create initial commit');
       return false;
     } finally {
@@ -421,11 +424,11 @@ export const useGitOperations = (
         if (data.message) {
           return data.message;
         } else {
-          console.error('Failed to generate commit message:', data.error);
+          log.error('failed to generate commit message', { error: data.error });
           return null;
         }
       } catch (error) {
-        console.error('Error generating commit message:', error);
+        log.error('error generating commit message', { err: error });
         return null;
       } finally {
         setIsGeneratingMessage(false);
@@ -448,7 +451,7 @@ export const useGitOperations = (
 
       return !data.error ? data : null;
     } catch (error) {
-      console.error('Error fetching remote status:', error);
+      log.error('failed to fetch remote status', { err: error });
       return null;
     }
   }, [selectedProject]);
@@ -471,11 +474,11 @@ export const useGitOperations = (
       if (data.success) {
         return true;
       } else {
-        console.error('Fetch failed:', data.error);
+        log.error('fetch failed', { error: data.error });
         return false;
       }
     } catch (error) {
-      console.error('Error fetching from remote:', error);
+      log.error('error fetching from remote', { err: error });
       return false;
     } finally {
       setIsFetching(false);
@@ -500,11 +503,11 @@ export const useGitOperations = (
       if (data.success) {
         return true;
       } else {
-        console.error('Pull failed:', data.error);
+        log.error('pull failed', { error: data.error });
         return false;
       }
     } catch (error) {
-      console.error('Error pulling from remote:', error);
+      log.error('error pulling from remote', { err: error });
       return false;
     } finally {
       setIsPulling(false);
@@ -529,11 +532,11 @@ export const useGitOperations = (
       if (data.success) {
         return true;
       } else {
-        console.error('Push failed:', data.error);
+        log.error('push failed', { error: data.error });
         return false;
       }
     } catch (error) {
-      console.error('Error pushing to remote:', error);
+      log.error('error pushing to remote', { err: error });
       return false;
     } finally {
       setIsPushing(false);
@@ -560,11 +563,11 @@ export const useGitOperations = (
         if (data.success) {
           return true;
         } else {
-          console.error('Publish failed:', data.error);
+          log.error('publish failed', { error: data.error });
           return false;
         }
       } catch (error) {
-        console.error('Error publishing branch:', error);
+        log.error('error publishing branch', { err: error });
         return false;
       } finally {
         setIsPublishing(false);
@@ -594,11 +597,11 @@ export const useGitOperations = (
         if (data.success) {
           return true;
         } else {
-          console.error('Discard failed:', data.error);
+          log.error('discard failed', { error: data.error });
           return false;
         }
       } catch (error) {
-        console.error('Error discarding changes:', error);
+        log.error('error discarding changes', { err: error });
         return false;
       }
     },
@@ -624,11 +627,11 @@ export const useGitOperations = (
         if (data.success) {
           return true;
         } else {
-          console.error('Delete failed:', data.error);
+          log.error('delete failed', { error: data.error });
           return false;
         }
       } catch (error) {
-        console.error('Error deleting untracked file:', error);
+        log.error('error deleting untracked file', { err: error });
         return false;
       }
     },

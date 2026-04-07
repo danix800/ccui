@@ -1,10 +1,13 @@
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 import {
   CodexSessionsListResponseSchema,
   CursorSessionsListResponseSchema,
   type CodexProviderSessionMetaDto,
   type CursorProviderSessionMetaDto,
 } from '@shared/models';
+
+const log = createLogger('providerSessions');
 
 export async function fetchCodexSessionsList(
   projectPath: string
@@ -16,16 +19,16 @@ export async function fetchCodexSessionsList(
     const raw: unknown = await response.json();
     const parsed = CodexSessionsListResponseSchema.safeParse(raw);
     if (!parsed.success) {
-      console.warn('Invalid /api/codex/sessions response:', parsed.error);
+      log.warn('invalid /api/codex/sessions response', { err: parsed.error });
       return [];
     }
     if (!parsed.data.success) {
-      console.warn('Failed /api/codex/sessions response:', parsed.data.error);
+      log.warn('failed /api/codex/sessions response', { error: parsed.data.error });
       return [];
     }
     return parsed.data.sessions;
   } catch (error) {
-    console.warn('Failed to load Codex sessions list:', error);
+    log.warn('failed to load Codex sessions list', { err: error });
     return [];
   }
 }
@@ -40,16 +43,16 @@ export async function fetchCursorSessionsList(
     const raw: unknown = await response.json();
     const parsed = CursorSessionsListResponseSchema.safeParse(raw);
     if (!parsed.success) {
-      console.warn('Invalid /api/cursor/sessions response:', parsed.error);
+      log.warn('invalid /api/cursor/sessions response', { err: parsed.error });
       return [];
     }
     if ('error' in parsed.data) {
-      console.warn('Failed /api/cursor/sessions response:', parsed.data.error);
+      log.warn('failed /api/cursor/sessions response', { error: parsed.data.error });
       return [];
     }
     return parsed.data.sessions;
   } catch (error) {
-    console.warn('Failed to load Cursor sessions list:', error);
+    log.warn('failed to load Cursor sessions list', { err: error });
     return [];
   }
 }

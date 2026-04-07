@@ -5,6 +5,10 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('useAppUtilities');
+
 import type { SessionStatus } from '@/features/chat/hooks/useSessions';
 import type { LoadingProgress } from '@/types/loading-progress';
 import type { SessionListItem } from '@shared/models';
@@ -360,7 +364,7 @@ export function useBrowserNotification({
           const result = await Notification.requestPermission();
           setPermission(result);
         } catch (error) {
-          console.error('Failed to request notification permission:', error);
+          log.error('Failed to request notification permission', { err: error });
         }
       } else {
         setPermission(Notification.permission);
@@ -457,7 +461,7 @@ export function useBrowserNotification({
 
         lastNotificationTimeRef.current[sessionId] = now;
       } catch (error) {
-        console.error('[Notification] Failed to show notification:', error);
+        log.error('Failed to show notification', { err: error });
       }
     });
 

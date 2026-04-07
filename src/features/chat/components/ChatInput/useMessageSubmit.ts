@@ -1,11 +1,14 @@
 import { useCallback } from 'react';
 
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 
 import type { AttachedImageItem } from '@/hooks/useImageOperations';
 import type { AttachedVideoItem } from '@/hooks/useVideoAttachments';
 import type { AppChatMessage } from '@/types/ui-message';
 import type { ProjectViewModel, SessionListItem, WsCommand } from '@shared/models';
+
+const log = createLogger('useMessageSubmit');
 
 interface ThinkingMode {
   id: string;
@@ -163,7 +166,7 @@ export function useMessageSubmit({
           uploadedImages = result.images;
           displayImages = result.images;
         } catch (error) {
-          console.error('Image upload failed:', error);
+          log.error('image upload failed', { err: error });
           setChatMessages((prev) => [
             ...prev,
             {
@@ -230,7 +233,7 @@ export function useMessageSubmit({
             messageContent = `[Video transcription: "${result.transcription}"]\n\n${messageContent}`;
           }
         } catch (error) {
-          console.error('Video upload failed:', error);
+          log.error('video upload failed', { err: error });
           setVideoError(error instanceof Error ? error.message : 'Failed to process video');
           setChatMessages((prev) => [
             ...prev,
@@ -334,7 +337,7 @@ export function useMessageSubmit({
             return JSON.parse(savedSettings);
           }
         } catch (error) {
-          console.error('Error loading tools settings:', error);
+          log.error('error loading tools settings', { err: error });
         }
         return {
           allowedTools: [],

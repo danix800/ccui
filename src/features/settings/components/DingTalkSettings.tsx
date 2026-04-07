@@ -3,6 +3,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('DingTalkSettings');
 
 interface DingTalkEvents {
   permission_request: boolean;
@@ -44,7 +47,7 @@ const DingTalkSettings: React.FC = () => {
         setEvents(config.events);
       }
     } catch {
-      console.error('Failed to load DingTalk config');
+      log.error('failed to load DingTalk config');
     }
   }, []);
 

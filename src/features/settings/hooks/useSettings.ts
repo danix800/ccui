@@ -1,9 +1,12 @@
 import { useState, useCallback, useEffect } from 'react';
 
 import useLocalStorage from '@/hooks/useLocalStorage';
+import { createLogger } from '@/utils/logger';
 
 import type { ClaudeSettings, CursorSettings, CodexSettings } from '@shared/models/core/settings';
 import type { Dispatch, SetStateAction } from 'react';
+
+const log = createLogger('useSettings');
 
 // Extend Window interface for global openSettings function
 declare global {
@@ -262,7 +265,7 @@ export function useSettingsPersistence(): UseSettingsPersistenceReturn {
         codex: codexSettings,
       };
     } catch (error) {
-      console.error('Error loading settings:', error);
+      log.error('failed to load settings', { err: error });
       // Return default settings on error
       return {
         claude: {
@@ -315,7 +318,7 @@ export function useSettingsPersistence(): UseSettingsPersistenceReturn {
         setSaveStatus('success');
         return true;
       } catch (error) {
-        console.error('Error saving settings:', error);
+        log.error('failed to save settings', { err: error });
         setSaveStatus('error');
         return false;
       } finally {

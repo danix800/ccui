@@ -15,6 +15,8 @@ import { initReactI18next } from 'react-i18next';
 
 // Import translation resources
 import { languages } from '@/i18n/languages';
+
+const log = createLogger('i18nConfig');
 import enAuth from '@/i18n/locales/en/auth.json';
 import enChat from '@/i18n/locales/en/chat.json';
 import enCodeEditor from '@/i18n/locales/en/codeEditor.json';
@@ -27,6 +29,7 @@ import zhCodeEditor from '@/i18n/locales/zh-CN/codeEditor.json';
 import zhCommon from '@/i18n/locales/zh-CN/common.json';
 import zhSettings from '@/i18n/locales/zh-CN/settings.json';
 import zhSidebar from '@/i18n/locales/zh-CN/sidebar.json';
+import { createLogger } from '@/utils/logger';
 
 // Import supported languages configuration
 
@@ -121,7 +124,7 @@ i18n.on('languageChanged', (lng: string) => {
   try {
     localStorage.setItem('userLanguage', lng);
   } catch (error) {
-    console.error('Failed to save language preference:', error);
+    log.error('failed to save language preference', { err: error });
   }
 });
 

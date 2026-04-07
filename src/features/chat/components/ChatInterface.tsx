@@ -62,9 +62,12 @@ import { authenticatedFetch } from '@/utils/api';
 import { calculateDiff } from '@/utils/diffUtils';
 import { decodeHtmlEntities } from '@/utils/htmlUtils';
 import { safeJsonParse } from '@/utils/jsonUtils';
+import { createLogger } from '@/utils/logger';
 import { mergeChildMessages, buildLinearView } from '@/utils/messageConverter';
 import { safeLocalStorage } from '@/utils/storageManager';
 import { isRecord } from '@shared/utils/record';
+
+const log = createLogger('ChatInterface');
 
 import type { PendingViewSession, TokenBudget } from '@/features/chat/types';
 import type { DiffInfo } from '@/hooks/useCodeEditor';
@@ -863,10 +866,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           });
           if (!res.ok) {
             const data = (await res.json()) as { error?: string };
-            console.warn('Failed to open file in VS Code:', data.error);
+            log.warn('failed to open file in VS Code', { err: data.error });
           }
         } catch (err: unknown) {
-          console.warn('Failed to open file in VS Code:', err);
+          log.warn('failed to open file in VS Code', { err });
         }
       })();
     },
@@ -1215,7 +1218,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           setTokenBudget(null);
         }
       } catch (error) {
-        console.error('Failed to fetch initial token usage:', error);
+        log.error('failed to fetch initial token usage', { err: error });
       }
     };
 

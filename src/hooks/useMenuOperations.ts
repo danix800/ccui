@@ -6,7 +6,10 @@
 import Fuse from 'fuse.js';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 
+import { createLogger } from '@/utils/logger';
 import { safeLocalStorage } from '@/utils/storageManager';
+
+const log = createLogger('useMenuOperations');
 
 import type {
   ContextMenuState,
@@ -104,7 +107,7 @@ export const useContextMenu = (
       setCopyToast({ message });
       setTimeout(() => setCopyToast(null), 2000);
     } catch (_error) {
-      console.error('Failed to copy:', _error);
+      log.error('Failed to copy', { err: _error });
     }
   };
 
@@ -332,11 +335,11 @@ export function useCommandMenu({
             });
             setSlashCommands(sortedCommands);
           } catch (_e) {
-            console.error('Error parsing command history:', _e);
+            log.error('Error parsing command history', { err: _e });
           }
         }
       } catch (_error) {
-        console.error('Error fetching slash commands:', _error);
+        log.error('Error fetching slash commands', { err: _error });
         setSlashCommands([]);
       }
     };
@@ -439,7 +442,7 @@ export function useCommandMenu({
 
         return { result, args };
       } catch (_error) {
-        console.error('Error executing command:', _error);
+        log.error('Error executing command', { err: _error });
         throw _error;
       }
     },

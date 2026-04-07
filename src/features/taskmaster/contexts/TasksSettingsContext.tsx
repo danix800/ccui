@@ -5,9 +5,12 @@ import {
   type TasksSettingsContextType,
 } from '@/features/taskmaster/contexts/useTasksSettings';
 import { api } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { ReactNode } from 'react';
+
+const log = createLogger('TasksSettingsContext');
 
 interface TasksSettingsContextProps {
   children: ReactNode;
@@ -48,12 +51,12 @@ export const TasksSettingsProvider: React.FC<TasksSettingsContextProps> = ({ chi
             setTasksEnabled(false);
           }
         } else {
-          console.error('Failed to check TaskMaster installation status');
+          log.error('Failed to check TaskMaster installation status');
           setIsTaskMasterInstalled(false);
           setIsTaskMasterReady(false);
         }
       } catch (error) {
-        console.error('Error checking TaskMaster installation:', error);
+        log.error('Error checking TaskMaster installation', { err: error });
         setIsTaskMasterInstalled(false);
         setIsTaskMasterReady(false);
       } finally {

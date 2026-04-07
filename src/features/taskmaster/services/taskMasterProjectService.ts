@@ -1,7 +1,10 @@
 import { api } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 
 import type { MCPServerStatus } from '@/features/taskmaster/contexts/TaskMasterContext';
 import type { ProjectViewModel, User } from '@shared/models';
+
+const log = createLogger('taskMasterProjectService');
 
 /**
  * Enhanced project with TaskMaster data
@@ -52,7 +55,7 @@ export class TaskMasterProjectService {
 
     // Check if projectsData is an array
     if (!Array.isArray(projectsData)) {
-      console.error('Projects API returned non-array data:', projectsData);
+      log.error('Projects API returned non-array data', { projectsData });
       return [];
     }
 

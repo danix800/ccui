@@ -38,6 +38,9 @@ import {
 import { useFileContent } from '@/hooks/useFileOperations';
 import { useCodeEditorKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { api } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('CodeEditor');
 
 // Import extracted components
 
@@ -144,7 +147,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
     if (!file) return;
     setSaving(true);
     try {
-      console.log('Saving file:', {
+      log.debug('saving file', {
         projectName: file.projectName,
         path: file.path,
         contentLength: content?.length,
@@ -152,7 +155,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
 
       const response = await api.saveFile(file.projectName, file.path, content);
 
-      console.log('Save response:', {
+      log.debug('save response', {
         status: response.status,
         ok: response.ok,
         contentType: response.headers.get('content-type'),
@@ -165,18 +168,18 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
           throw new Error(errorData.error || `Save failed: ${response.status}`);
         } else {
           const textError = await response.text();
-          console.error('Non-JSON error response:', textError);
+          log.error('non-JSON error response', { textError });
           throw new Error(`Save failed: ${response.status} ${response.statusText}`);
         }
       }
 
       const result = await response.json();
-      console.log('Save successful:', result);
+      log.debug('save successful', { result });
 
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2000);
     } catch (error: unknown) {
-      console.error('Error saving file:', error);
+      log.error('error saving file', { err: error });
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       alert(`Error saving file: ${errorMessage}`);
     } finally {

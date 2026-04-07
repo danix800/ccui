@@ -1,6 +1,9 @@
 import { useCallback } from 'react';
 
 import { api } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('useDeleteConfirmation');
 
 import type { DeleteMultiSessionsConfirmation, SessionDeleteConfirmation } from '@/types/hooks';
 import type { Dispatch, SetStateAction } from 'react';
@@ -66,11 +69,11 @@ export const useDeleteConfirmation = ({
         }
       } else {
         const error = await response.json();
-        console.error('Failed to delete project');
+        log.error('Failed to delete project');
         alert(error.error || t('messages.deleteProjectFailed'));
       }
     } catch (error) {
-      console.error('Error deleting project:', error);
+      log.error('Error deleting project', { err: error });
       alert(t('messages.deleteProjectError'));
     } finally {
       setDeletingProjects((prev) => {
@@ -91,7 +94,7 @@ export const useDeleteConfirmation = ({
     try {
       await onSessionDelete(sessionId, projectName);
     } catch (error) {
-      console.error('Error deleting session:', error);
+      log.error('Error deleting session', { err: error });
     }
   }, [sessionDeleteConfirmation, setSessionDeleteConfirmation, onSessionDelete]);
 
@@ -109,7 +112,7 @@ export const useDeleteConfirmation = ({
         await onSessionDelete(session.id, project.name);
       }
     } catch (error) {
-      console.error('Error deleting all sessions:', error);
+      log.error('Error deleting all sessions', { err: error });
     }
   }, [deleteAllSessionsConfirmation, setDeleteAllSessionsConfirmation, onSessionDelete]);
 

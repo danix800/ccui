@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useLoadingProgress } from '@/hooks/useAppUtilities';
 import { api, authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 import { createProjectFilter } from '@/utils/projectFilter';
 import { isUpdateAdditive, hasActiveSession } from '@/utils/projectUpdateStrategy';
 import {
@@ -17,6 +18,8 @@ import { isPlainRecord } from '@shared/utils/record';
 
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { Dispatch, SetStateAction } from 'react';
+
+const log = createLogger('useProjects');
 
 // Legacy type aliases for components that haven't been migrated yet
 type Project = ProjectListItem;
@@ -79,7 +82,7 @@ export const useProjects = () => {
         const raw: unknown = await response.json();
         const parsed = ProjectListItemSchema.array().safeParse(raw);
         if (!parsed.success) {
-          console.error('Invalid projects response:', parsed.error);
+          log.error('Invalid projects response', { err: parsed.error });
           return [];
         }
 
@@ -94,7 +97,7 @@ export const useProjects = () => {
             if (aiMasterParsed.success) {
               currentAIMasterPathRef.current = aiMasterParsed.data.workspacePath;
             } else {
-              console.error('Invalid AI Master workspace response:', aiMasterParsed.error);
+              log.error('Invalid AI Master workspace response', { err: aiMasterParsed.error });
             }
           }
         } catch (_error) {
@@ -143,7 +146,7 @@ export const useProjects = () => {
 
         return data;
       } catch (_error) {
-        console.error('Error fetching projects:', _error);
+        log.error('Error fetching projects', { err: _error });
         return [];
       } finally {
         setIsLoadingProjects(false);
@@ -169,7 +172,7 @@ export const useProjects = () => {
         const raw: unknown = await response.json();
         const parsed = ProjectListItemSchema.array().safeParse(raw);
         if (!parsed.success) {
-          console.error('Invalid projects response:', parsed.error);
+          log.error('Invalid projects response', { err: parsed.error });
           return [];
         }
 
@@ -209,7 +212,7 @@ export const useProjects = () => {
 
         return freshProjects;
       } catch (_error) {
-        console.error('Error refreshing projects:', _error);
+        log.error('Error refreshing projects', { err: _error });
         return [];
       } finally {
         setIsLoadingProjects(false);
@@ -321,7 +324,7 @@ export const useStarredProjects = () => {
       const saved = localStorage.getItem('starredProjects');
       return saved ? new Set(JSON.parse(saved) as string[]) : new Set();
     } catch (_error) {
-      console.error('Error loading starred projects:', _error);
+      log.error('Error loading starred projects', { err: _error });
       return new Set();
     }
   });
@@ -340,7 +343,7 @@ export const useStarredProjects = () => {
     try {
       localStorage.setItem('starredProjects', JSON.stringify([...newStarred]));
     } catch (_error) {
-      console.error('Error saving starred projects:', _error);
+      log.error('Error saving starred projects', { err: _error });
     }
   };
 
@@ -448,7 +451,7 @@ export const useProjectCreation = () => {
               const raw: unknown = JSON.parse(event.data);
               const parsed = CloneProgressEventSchema.safeParse(raw);
               if (!parsed.success) {
-                console.error('Invalid clone-progress SSE event:', parsed.error);
+                log.error('Invalid clone-progress SSE event', { err: parsed.error });
                 return;
               }
 
@@ -467,7 +470,7 @@ export const useProjectCreation = () => {
                 reject(new Error(data.message ?? 'Clone failed'));
               }
             } catch (_e) {
-              console.error('Error parsing SSE event:', _e);
+              log.error('Error parsing SSE event', { err: _e });
             }
           };
 
@@ -498,7 +501,7 @@ export const useProjectCreation = () => {
 
       const parsed = CreateWorkspaceResponseSchema.safeParse(raw);
       if (!parsed.success) {
-        console.error('Invalid create-workspace response:', parsed.error);
+        log.error('Invalid create-workspace response', { err: parsed.error });
         throw new Error(t('projectWizard.errors.failedToCreate'));
       }
 
@@ -508,7 +511,7 @@ export const useProjectCreation = () => {
 
       onClose();
     } catch (_error) {
-      console.error('Error creating workspace:', _error);
+      log.error('Error creating workspace', { err: _error });
       setError((_error as Error).message || t('projectWizard.errors.failedToCreate'));
     } finally {
       setIsCreating(false);
@@ -628,10 +631,10 @@ export const useProjectManagement = ({
           window.refreshProjects();
         }
       } else {
-        console.error('Failed to rename project');
+        log.error('Failed to rename project');
       }
     } catch (_error) {
-      console.error('Error renaming project:', _error);
+      log.error('Error renaming project', { err: _error });
     }
 
     setEditingProject(null);
@@ -661,11 +664,11 @@ export const useProjectManagement = ({
         }
       } else {
         const _error = await response.json();
-        console.error('Failed to delete project');
+        log.error('Failed to delete project');
         alert(_error.error || t('messages.deleteProjectFailed'));
       }
     } catch (_error) {
-      console.error('Error deleting project:', _error);
+      log.error('Error deleting project', { err: _error });
       alert(t('messages.deleteProjectError'));
     } finally {
       setDeletingProjects((prev: Set<string>) => {
@@ -692,11 +695,11 @@ export const useProjectManagement = ({
         }
       } else {
         const _error = await response.json();
-        console.error('Failed to delete all sessions');
+        log.error('Failed to delete all sessions');
         alert(_error.error || t('messages.deleteAllSessionsFailed'));
       }
     } catch (_error) {
-      console.error('Error deleting all sessions:', _error);
+      log.error('Error deleting all sessions', { err: _error });
       alert(t('messages.deleteAllSessionsError'));
     }
   };

@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
 
 import { api } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('usePathSuggestions');
 
 import type { PathSuggestion } from '@/components/ProjectCreationWizard';
 import type { SetStateAction, Dispatch } from 'react';
@@ -49,7 +52,7 @@ export const usePathSuggestions = (workspacePath: string): UsePathSuggestionsRet
         setShowPathDropdown(filtered.length > 0);
       }
     } catch (error) {
-      console.error('Error loading path suggestions:', error);
+      log.error('Error loading path suggestions', { err: error });
     }
   };
 

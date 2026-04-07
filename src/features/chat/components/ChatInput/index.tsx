@@ -12,11 +12,14 @@ import { useFileMentions } from '@/hooks/useFileMentions';
 import { useImageAttachments } from '@/hooks/useImageOperations';
 import { useVideoAttachments } from '@/hooks/useVideoAttachments';
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 
 import type { TokenBudget } from '@/features/chat/types';
 import type { AppChatMessage } from '@/types/ui-message';
 import type { Command } from '@/utils/commandGrouper';
 import type { ProjectViewModel, SessionListItem, WsCommand } from '@shared/models';
+
+const log = createLogger('ChatInput');
 
 /** Provider type for chat sessions */
 type Provider = 'claude' | 'cursor' | 'codex' | 'opencode';
@@ -253,7 +256,7 @@ function ChatInput({
           .map(([name]) => name);
         setFrequentCommands(sorted);
       } catch (_e) {
-        console.error('Failed to parse command stats:', _e);
+        log.error('failed to parse command stats', { err: _e });
       }
     }
   }, [safeLocalStorage]);
@@ -333,7 +336,7 @@ function ChatInput({
       try {
         if (stats) commandStats = JSON.parse(stats);
       } catch (_e) {
-        console.error('Failed to parse command stats:', _e);
+        log.error('failed to parse command stats', { err: _e });
       }
 
       if (!commandStats[commandName]) {
@@ -590,7 +593,7 @@ function ChatInput({
         flatten(tree);
         setFileList(flatFiles);
       } catch (error) {
-        console.error('Failed to load project files:', error);
+        log.error('failed to load project files', { err: error });
       }
     };
     loadProjectFiles();

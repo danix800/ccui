@@ -13,9 +13,12 @@ import NewBranchModal from '@/features/git/components/NewBranchModal';
 import { useGitOperations } from '@/features/git/hooks/useGitOperations';
 import { useGitPanelOperations } from '@/hooks/git/useGitPanelOperations';
 import { useGitStatus } from '@/hooks/git/useGitStatus';
+import { createLogger } from '@/utils/logger';
 
 import type { DiffInfo } from '@/hooks/useCodeEditor';
 import type { ProjectViewModel } from '@shared/models';
+
+const log = createLogger('GitPanel');
 
 interface ConfirmActionPayload {
   type: string;
@@ -119,7 +122,7 @@ const GitPanel: React.FC<GitPanelProps> = ({ selectedProject, isMobile, onFileOp
           break;
       }
     } catch (error) {
-      console.error(`Error executing ${type}:`, error);
+      log.error('error executing action', { type, err: error });
     }
   };
 

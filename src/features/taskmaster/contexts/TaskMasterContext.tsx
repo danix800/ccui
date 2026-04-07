@@ -6,6 +6,9 @@ import { TaskMasterContext } from '@/features/taskmaster/contexts/useTaskMaster'
 import { useTaskMasterWebSocket } from '@/features/taskmaster/hooks/useTaskMasterWebSocket';
 import { TaskMasterProjectService } from '@/features/taskmaster/services/taskMasterProjectService';
 import { TaskMasterTaskService } from '@/features/taskmaster/services/taskMasterTaskService';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('TaskMasterContext');
 
 import type { TaskMasterTask } from '@/features/taskmaster/services/taskMasterTaskService';
 import type { ProjectViewModel } from '@shared/models';
@@ -95,7 +98,7 @@ export const TaskMasterProvider: React.FC<TaskMasterContextProps> = ({ children 
   // Helper to handle API errors
   const handleError = useCallback((err: Error | unknown, context: string): void => {
     const errorMessage = err instanceof Error ? err.message : `Failed to ${context}`;
-    console.error(`TaskMaster ${context} error:`, err);
+    log.error(`TaskMaster ${context} error`, { err });
     setError({
       message: errorMessage,
       context,
@@ -159,7 +162,7 @@ export const TaskMasterProvider: React.FC<TaskMasterContextProps> = ({ children 
 
         setProjectTaskMaster(project?.taskmaster ?? null);
       } catch (err) {
-        console.error('Error in setCurrentProject:', err);
+        log.error('Error in setCurrentProject', { err });
         handleError(err, 'set current project');
         setProjectTaskMaster(project?.taskmaster ?? null);
       }
@@ -201,7 +204,7 @@ export const TaskMasterProvider: React.FC<TaskMasterContextProps> = ({ children 
       setTasks(tasks);
       setNextTask(nextTask);
     } catch (err) {
-      console.error('Error loading tasks:', err);
+      log.error('Error loading tasks', { err });
       handleError(err, 'load tasks');
       // Set empty state on error
       const { tasks, nextTask } = TaskMasterTaskService.clearTasks();
@@ -218,10 +221,10 @@ export const TaskMasterProvider: React.FC<TaskMasterContextProps> = ({ children 
       refreshProjects();
       refreshMCPStatus();
     } else {
-      console.log('Auth not ready or no user, skipping project load:', {
+      log.debug('Auth not ready or no user, skipping project load', {
         authLoading,
-        user: !!user,
-        token: !!token,
+        hasUser: !!user,
+        hasToken: !!token,
       });
     }
   }, [refreshProjects, refreshMCPStatus, authLoading, user, token]);

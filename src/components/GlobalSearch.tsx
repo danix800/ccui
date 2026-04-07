@@ -3,6 +3,9 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import SearchResultItem from '@/components/SearchResultItem';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('GlobalSearch');
 
 interface GlobalSearchProps {
   isOpen?: boolean;
@@ -86,7 +89,7 @@ const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose }) => {
       const data = await response.json();
       setStats(data);
     } catch (err) {
-      console.error('Failed to load search stats:', err);
+      log.error('failed to load search stats', { err });
     }
   };
 

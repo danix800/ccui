@@ -1,8 +1,11 @@
 import React from 'react';
 
 import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 
 import type { PreviewImageArg } from '@/features/chat/components/UserMessage';
+
+const log = createLogger('LazyImage');
 
 interface LazyImageProps {
   alt?: string;
@@ -62,7 +65,7 @@ const LazyImage: React.FC<LazyImageProps> = ({
           setLoading(false);
         }
       } catch (err: unknown) {
-        console.error('Failed to load image:', imagePath, err);
+        log.error('failed to load image', { imagePath, err });
         if (isMounted) {
           setError(err instanceof Error ? err.message : 'Failed to load image');
           setLoading(false);

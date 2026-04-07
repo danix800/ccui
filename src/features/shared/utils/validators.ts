@@ -2,9 +2,12 @@
  * Common validation utilities used across features
  */
 
+import { createLogger } from '@/utils/logger';
 import { isRecord } from '@shared/utils/record';
 
 import type { UnknownRecord } from '@shared/models/core/common';
+
+const log = createLogger('validators');
 
 /**
  * Validation result interface
@@ -56,7 +59,7 @@ export function safeJsonParse<T = unknown>(
     }
     return JSON.parse(jsonString) as T;
   } catch (error) {
-    console.warn('Failed to parse JSON:', (error as Error).message);
+    log.warn('failed to parse JSON', { error: (error as Error).message });
     return fallback;
   }
 }
