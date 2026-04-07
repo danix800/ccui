@@ -8,7 +8,13 @@ import { userDb } from '@server/database/users';
 import { sendDingTalkNotification } from '@server/notifications/dingtalk';
 import { formatDingTalk, formatNtfy } from '@server/notifications/formatters';
 import { sendNotification } from '@server/notifications/ntfy';
-import { sendDingTalkCard } from '@server/notifications/stream-card-sender';
+import {
+  sendDingTalkCard,
+  sendDingTalkStreamMarkdown,
+} from '@server/notifications/stream-card-sender';
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
 
 import type { DingTalkConfig, DingTalkResult } from '@server/notifications/dingtalk';
 import type { NotificationEvent } from '@server/notifications/formatters';
@@ -153,23 +159,19 @@ async function trySendEvent(
 
   const ntfyConfig = resolveNtfyConfig();
   const dingTalkConfig = resolveDingTalkConfig();
+  const streamConfig = resolveStreamConfig();
 
   // At least one channel must be active
-  if (!ntfyConfig && !dingTalkConfig) return;
-  if (ntfyConfig && !ntfyConfig.events[event.type] && !dingTalkConfig) return;
-  if (dingTalkConfig && !dingTalkConfig.events[event.type] && !ntfyConfig) return;
-  if (
-    ntfyConfig &&
-    !ntfyConfig.events[event.type] &&
-    dingTalkConfig &&
-    !dingTalkConfig.events[event.type]
-  )
-    return;
+  const ntfyActive = ntfyConfig && ntfyConfig.events[event.type];
+  const webhookActive = dingTalkConfig && dingTalkConfig.events[event.type];
+  if (!ntfyActive && !webhookActive && !streamConfig) return;
 
   if (!skipDedup) markSent(event.type, sessionId);
 
-  // Fire and forget — never block; send both channels in parallel
-  if (ntfyConfig?.events[event.type]) {
+  // Fire and forget — never block; send all channels in parallel
+
+  // ntfy
+  if (ntfyActive) {
     const formatted = formatNtfy(event);
     sendNotification(
       {
@@ -183,13 +185,20 @@ async function trySendEvent(
     ).catch(() => {});
   }
 
-  if (dingTalkConfig?.events[event.type]) {
+  // Webhook robot (text markdown)
+  if (webhookActive) {
     const formatted = formatDingTalk(event);
     sendDingTalkNotification(
       { webhookUrl: dingTalkConfig.webhookUrl, secret: dingTalkConfig.secret },
       formatted.title,
       formatted.text
     ).catch(() => {});
+  }
+
+  // Stream robot (markdown via OpenAPI) — skip permission_request since it gets an interactive card instead
+  if (streamConfig && event.type !== 'permission_request') {
+    const formatted = formatDingTalk(event);
+    sendDingTalkStreamMarkdown(formatted.title, formatted.text).catch(() => {});
   }
 }
 
@@ -200,6 +209,7 @@ async function trySendEvent(
 async function trySendSystemEvent(event: NotificationEvent): Promise<void> {
   const ntfyConfig = resolveNtfyConfig();
   const dingTalkConfig = resolveDingTalkConfig();
+  const streamConfig = resolveStreamConfig();
 
   if (ntfyConfig) {
     const formatted = formatNtfy(event);
@@ -222,6 +232,11 @@ async function trySendSystemEvent(event: NotificationEvent): Promise<void> {
       formatted.title,
       formatted.text
     ).catch(() => {});
+  }
+
+  if (streamConfig) {
+    const formatted = formatDingTalk(event);
+    sendDingTalkStreamMarkdown(formatted.title, formatted.text).catch(() => {});
   }
 }
 
@@ -285,19 +300,22 @@ function notifyPermissionRequest(
   // Every permission request is a blocking wait_input — never dedup
   trySendEvent(event, sessionId, true).catch(() => {});
 
-  // If Stream is enabled and we have a requestId, send an interactive card
-  if (requestId) {
+  // If Stream is enabled and we have a requestId, send an interactive card via Stream only.
+  // Skip for AskUserQuestion — notifyAskUserQuestion() already sends a dedicated card.
+  // Do NOT fall back to webhook here — webhook already got a text notification from trySendEvent above.
+  if (requestId && toolName !== 'AskUserQuestion') {
     const streamConfig = resolveStreamConfig();
-    const dingTalkConfig = resolveDingTalkConfig();
-    if (streamConfig && dingTalkConfig?.webhookUrl) {
-      sendDingTalkCard(dingTalkConfig, {
+    if (streamConfig) {
+      sendDingTalkCard(null, {
         requestId,
         sessionTitle: event.sessionTitle,
         projectName: event.projectName,
         toolName,
         toolInput,
         type: 'permission',
-      }).catch(() => {});
+      }).catch((err) => {
+        log.warn('Failed to send permission card', { err });
+      });
     }
   }
 }
@@ -308,18 +326,29 @@ function notifyAskUserQuestion(
   requestId: string,
   questions: Array<{ question: string; options?: Array<{ label: string; description?: string }> }>
 ): void {
+  // Only send interactive card via Stream — webhook already gets a text notification
+  // from notifyPermissionRequest() → trySendEvent() which is always called.
   const streamConfig = resolveStreamConfig();
-  const dingTalkConfig = resolveDingTalkConfig();
-  if (streamConfig && dingTalkConfig?.webhookUrl) {
+  if (streamConfig) {
     const sessionTitle = getSessionTitle(sessionId, projectPath);
     const projectName = projectPath.split('/').pop() || projectPath;
-    sendDingTalkCard(dingTalkConfig, {
+    sendDingTalkCard(null, {
       requestId,
       sessionTitle,
       projectName,
       questions,
       type: 'askUser',
-    }).catch(() => {});
+    })
+      .then((result) => {
+        if (!result.success) {
+          log.warn('AskUserQuestion card send failed', { error: result.error });
+        } else {
+          log.info('AskUserQuestion card sent successfully');
+        }
+      })
+      .catch((err) => {
+        log.warn('Failed to send AskUserQuestion card', { err });
+      });
   }
 }
 

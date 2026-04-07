@@ -2,8 +2,15 @@ import express from 'express';
 
 import { apiKeysDb, credentialsDb, userDb } from '@server/database/db';
 import { sendTestDingTalkNotification, sendTestNotification } from '@server/notifications/events';
+import { sendDingTalkCard } from '@server/notifications/stream-card-sender';
+import {
+  getCardTemplateId,
+  getGroupConversationId,
+  isStreamConnected,
+  startStream,
+  stopStream,
+} from '@server/notifications/stream-client';
 import { createLogger } from '@server/utils/logger';
-import { isStreamConnected, startStream, stopStream } from '@server/notifications/stream-client';
 import { toAPIKeyViewModel } from '@shared/models/core/settings';
 
 import type { Request, Response } from 'express';
@@ -457,6 +464,14 @@ router.get('/dingtalk/stream', async (req: Request, res: Response): Promise<void
       has_app_secret: !!config?.dingtalk_app_secret,
       stream_enabled: !!config?.dingtalk_stream_enabled,
       connected: isStreamConnected(),
+      card_template_id: config?.dingtalk_card_template_id || '',
+      // Runtime diagnostics
+      runtime: {
+        hasConversationId: !!getGroupConversationId(),
+        hasCardTemplateId: !!getCardTemplateId(),
+        cardTemplateIdInMemory: getCardTemplateId() || null,
+        conversationIdInDb: !!config?.dingtalk_conversation_id,
+      },
     });
   } catch (error) {
     log.error('Error fetching DingTalk Stream config', { err: error });
@@ -468,9 +483,10 @@ router.get('/dingtalk/stream', async (req: Request, res: Response): Promise<void
 router.post('/dingtalk/stream', async (req: Request, res: Response): Promise<void> => {
   try {
     const user = (req as Request & { user: UserInfo }).user;
-    const { app_key, app_secret } = req.body as {
+    const { app_key, app_secret, card_template_id } = req.body as {
       app_key?: string;
       app_secret?: string | null;
+      card_template_id?: string | null;
     };
 
     // If app_secret is undefined, preserve existing
@@ -482,7 +498,22 @@ router.post('/dingtalk/stream', async (req: Request, res: Response): Promise<voi
       secretToSave = app_secret || null;
     }
 
-    userDb.updateDingTalkStreamConfig(user.id, app_key || null, secretToSave);
+    userDb.updateDingTalkStreamConfig(user.id, app_key || null, secretToSave, card_template_id);
+
+    // If Stream is currently connected, restart it to pick up the new config (especially cardTemplateId)
+    if (isStreamConnected()) {
+      const updatedConfig = userDb.getDingTalkStreamConfig(user.id);
+      if (updatedConfig?.dingtalk_app_key && updatedConfig?.dingtalk_app_secret) {
+        startStream({
+          appKey: updatedConfig.dingtalk_app_key,
+          appSecret: updatedConfig.dingtalk_app_secret,
+          cardTemplateId: updatedConfig.dingtalk_card_template_id || undefined,
+          conversationId: updatedConfig.dingtalk_conversation_id || undefined,
+          userId: user.id,
+        });
+      }
+    }
+
     res.json({ success: true });
   } catch (error) {
     log.error('Error saving DingTalk Stream config', { err: error });
@@ -507,7 +538,13 @@ router.patch('/dingtalk/stream/enabled', async (req: Request, res: Response): Pr
     if (enabled) {
       const config = userDb.getDingTalkStreamConfig(user.id);
       if (config?.dingtalk_app_key && config?.dingtalk_app_secret) {
-        startStream({ appKey: config.dingtalk_app_key, appSecret: config.dingtalk_app_secret });
+        startStream({
+          appKey: config.dingtalk_app_key,
+          appSecret: config.dingtalk_app_secret,
+          cardTemplateId: config.dingtalk_card_template_id || undefined,
+          conversationId: config.dingtalk_conversation_id || undefined,
+          userId: user.id,
+        });
       }
     } else {
       stopStream();
@@ -537,7 +574,13 @@ router.post('/dingtalk/stream/test', async (req: Request, res: Response): Promis
 
     // Try to connect briefly to verify credentials
     try {
-      startStream({ appKey, appSecret });
+      startStream({
+        appKey,
+        appSecret,
+        cardTemplateId: dbConfig?.dingtalk_card_template_id || undefined,
+        conversationId: dbConfig?.dingtalk_conversation_id || undefined,
+        userId: user.id,
+      });
       // Give it a moment to connect
       await new Promise((resolve) => setTimeout(resolve, 3000));
       const connected = isStreamConnected();
@@ -558,6 +601,52 @@ router.post('/dingtalk/stream/test', async (req: Request, res: Response): Promis
   } catch (error) {
     log.error('Error testing DingTalk Stream', { err: error });
     res.status(500).json({ error: 'Failed to test DingTalk Stream' });
+  }
+});
+
+// Test DingTalk Stream card sending (diagnostic endpoint)
+router.post('/dingtalk/stream/test-card', async (_req: Request, res: Response): Promise<void> => {
+  try {
+    // Gather runtime state for diagnostics
+    const diagnostics = {
+      streamConnected: isStreamConnected(),
+      hasConversationId: !!getGroupConversationId(),
+      conversationIdPrefix: getGroupConversationId()?.slice(0, 16) || null,
+      cardTemplateId: getCardTemplateId() || null,
+    };
+
+    // Check preconditions
+    if (!diagnostics.streamConnected) {
+      res.json({ success: false, error: 'Stream not connected', diagnostics });
+      return;
+    }
+    if (!diagnostics.hasConversationId) {
+      res.json({
+        success: false,
+        error: 'No conversationId — @bot in the group first',
+        diagnostics,
+      });
+      return;
+    }
+    if (!diagnostics.cardTemplateId) {
+      res.json({ success: false, error: 'No card template ID configured', diagnostics });
+      return;
+    }
+
+    // Try sending a test card
+    const result = await sendDingTalkCard(null, {
+      requestId: `test-${Date.now()}`,
+      sessionTitle: 'Stream Card Test',
+      projectName: 'test-project',
+      toolName: 'TestTool',
+      toolInput: 'echo "hello"',
+      type: 'permission',
+    });
+
+    res.json({ ...result, diagnostics });
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'unknown error';
+    res.status(500).json({ success: false, error: msg });
   }
 });
 

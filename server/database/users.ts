@@ -48,6 +48,8 @@ interface DingTalkConfig {
   dingtalk_app_key?: string | null;
   dingtalk_app_secret?: string | null;
   dingtalk_stream_enabled?: number | null;
+  dingtalk_card_template_id?: string | null;
+  dingtalk_conversation_id?: string | null;
 }
 
 // User onboarding status interface
@@ -165,7 +167,7 @@ const userDb = {
   getDingTalkConfig: (userId: number): DingTalkConfig | undefined => {
     const row = db
       .prepare(
-        'SELECT dingtalk_webhook_url, dingtalk_secret, dingtalk_events, dingtalk_enabled, dingtalk_app_key, dingtalk_app_secret, dingtalk_stream_enabled FROM users WHERE id = ?'
+        'SELECT dingtalk_webhook_url, dingtalk_secret, dingtalk_events, dingtalk_enabled, dingtalk_app_key, dingtalk_app_secret, dingtalk_stream_enabled, dingtalk_card_template_id FROM users WHERE id = ?'
       )
       .get(userId) as DingTalkConfig | undefined;
     return row;
@@ -186,7 +188,7 @@ const userDb = {
   getFirstDingTalkConfig: (): (DingTalkConfig & { id: number }) | undefined => {
     const row = db
       .prepare(
-        'SELECT id, dingtalk_webhook_url, dingtalk_secret, dingtalk_events, dingtalk_enabled, dingtalk_app_key, dingtalk_app_secret, dingtalk_stream_enabled FROM users WHERE is_active = 1 LIMIT 1'
+        'SELECT id, dingtalk_webhook_url, dingtalk_secret, dingtalk_events, dingtalk_enabled, dingtalk_app_key, dingtalk_app_secret, dingtalk_stream_enabled, dingtalk_card_template_id FROM users WHERE is_active = 1 LIMIT 1'
       )
       .get() as (DingTalkConfig & { id: number }) | undefined;
     return row;
@@ -199,7 +201,7 @@ const userDb = {
   getDingTalkStreamConfig: (userId: number): DingTalkConfig | undefined => {
     const row = db
       .prepare(
-        'SELECT dingtalk_app_key, dingtalk_app_secret, dingtalk_stream_enabled FROM users WHERE id = ?'
+        'SELECT dingtalk_app_key, dingtalk_app_secret, dingtalk_stream_enabled, dingtalk_card_template_id, dingtalk_conversation_id FROM users WHERE id = ?'
       )
       .get(userId) as DingTalkConfig | undefined;
     return row;
@@ -208,12 +210,13 @@ const userDb = {
   updateDingTalkStreamConfig: (
     userId: number,
     appKey: string | null,
-    appSecret: string | null
+    appSecret: string | null,
+    cardTemplateId?: string | null
   ): void => {
     const stmt = db.prepare(
-      'UPDATE users SET dingtalk_app_key = ?, dingtalk_app_secret = ? WHERE id = ?'
+      'UPDATE users SET dingtalk_app_key = ?, dingtalk_app_secret = ?, dingtalk_card_template_id = ? WHERE id = ?'
     );
-    stmt.run(appKey, appSecret, userId);
+    stmt.run(appKey, appSecret, cardTemplateId ?? null, userId);
   },
 
   updateDingTalkStreamEnabled: (userId: number, enabled: boolean): void => {
@@ -226,10 +229,17 @@ const userDb = {
   getFirstDingTalkStreamConfig: (): (DingTalkConfig & { id: number }) | undefined => {
     const row = db
       .prepare(
-        'SELECT id, dingtalk_app_key, dingtalk_app_secret, dingtalk_stream_enabled FROM users WHERE is_active = 1 LIMIT 1'
+        'SELECT id, dingtalk_app_key, dingtalk_app_secret, dingtalk_stream_enabled, dingtalk_card_template_id, dingtalk_conversation_id FROM users WHERE is_active = 1 LIMIT 1'
       )
       .get() as (DingTalkConfig & { id: number }) | undefined;
     return row;
+  },
+
+  updateDingTalkConversationId: (userId: number, conversationId: string): void => {
+    db.prepare('UPDATE users SET dingtalk_conversation_id = ? WHERE id = ?').run(
+      conversationId,
+      userId
+    );
   },
 };
 

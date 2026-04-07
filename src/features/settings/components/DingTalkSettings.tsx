@@ -24,6 +24,7 @@ interface StreamConfig {
   has_app_secret: boolean;
   stream_enabled: boolean;
   connected: boolean;
+  card_template_id: string;
 }
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
@@ -49,6 +50,7 @@ const DingTalkSettings: React.FC = () => {
   const [appKey, setAppKey] = useState('');
   const [appSecret, setAppSecret] = useState('');
   const [hasExistingAppSecret, setHasExistingAppSecret] = useState(false);
+  const [cardTemplateId, setCardTemplateId] = useState('');
   const [streamEnabled, setStreamEnabled] = useState(false);
   const [streamConnected, setStreamConnected] = useState(false);
   const [streamSaveStatus, setStreamSaveStatus] = useState<SaveStatus>('idle');
@@ -76,11 +78,12 @@ const DingTalkSettings: React.FC = () => {
         const config: StreamConfig = await response.json();
         setAppKey(config.app_key || '');
         setHasExistingAppSecret(config.has_app_secret);
+        setCardTemplateId(config.card_template_id || '');
         setStreamEnabled(config.stream_enabled);
         setStreamConnected(config.connected);
       }
     } catch {
-      console.error('Failed to load DingTalk Stream config');
+      log.error('Failed to load DingTalk Stream config');
     }
   }, []);
 
@@ -161,7 +164,10 @@ const DingTalkSettings: React.FC = () => {
   const handleStreamSave = useCallback(async () => {
     setStreamSaveStatus('saving');
     try {
-      const body: Record<string, unknown> = { app_key: appKey };
+      const body: Record<string, unknown> = {
+        app_key: appKey,
+        card_template_id: cardTemplateId || null,
+      };
       if (appSecret) {
         body.app_secret = appSecret;
       }
@@ -186,7 +192,7 @@ const DingTalkSettings: React.FC = () => {
       setStreamSaveStatus('error');
       setTimeout(() => setStreamSaveStatus('idle'), 3000);
     }
-  }, [appKey, appSecret]);
+  }, [appKey, appSecret, cardTemplateId]);
 
   const handleStreamToggle = useCallback(async () => {
     const newEnabled = !streamEnabled;
@@ -205,7 +211,7 @@ const DingTalkSettings: React.FC = () => {
         setStreamConnected(data.connected);
       }
     } catch {
-      console.error('Failed to toggle stream');
+      log.error('Failed to toggle stream');
     }
   }, [streamEnabled]);
 
@@ -481,6 +487,32 @@ const DingTalkSettings: React.FC = () => {
             {t(
               'dingtalk.stream.credentialHelp',
               'Get these from the DingTalk developer console for your enterprise app.'
+            )}
+          </p>
+        </div>
+
+        {/* Card Template ID */}
+        <div className="space-y-2 mt-3">
+          <label className="block text-sm font-medium text-foreground">
+            {t('dingtalk.stream.cardTemplateId', 'Card Template ID')}
+            <span className="ml-1 text-xs text-muted-foreground font-normal">
+              ({t('dingtalk.optional', 'optional')})
+            </span>
+          </label>
+          <input
+            type="text"
+            value={cardTemplateId}
+            onChange={(e) => setCardTemplateId(e.target.value)}
+            placeholder={t(
+              'dingtalk.stream.cardTemplateIdPlaceholder',
+              'Interactive card template ID from DingTalk card platform'
+            )}
+            className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <p className="text-xs text-muted-foreground">
+            {t(
+              'dingtalk.stream.cardTemplateIdHelp',
+              'Create a card template in the DingTalk card platform, then paste its ID here for interactive notifications.'
             )}
           </p>
         </div>

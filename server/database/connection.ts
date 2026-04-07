@@ -448,12 +448,20 @@ const runMigrations = (): void => {
       const userCols3 = db.pragma('table_info(users)') as ColumnInfo[];
       const userColNames3 = userCols3.map((col) => col.name);
       if (!userColNames3.includes('dingtalk_app_key')) {
-        console.log('Running migration: Adding DingTalk Stream columns to users');
+        log.info('Running migration: Adding DingTalk Stream columns to users');
         db.exec(`
           ALTER TABLE users ADD COLUMN dingtalk_app_key TEXT;
           ALTER TABLE users ADD COLUMN dingtalk_app_secret TEXT;
           ALTER TABLE users ADD COLUMN dingtalk_stream_enabled INTEGER DEFAULT 0;
         `);
+      }
+      if (!userColNames3.includes('dingtalk_card_template_id')) {
+        log.info('Running migration: Adding DingTalk card template ID column');
+        db.exec(`ALTER TABLE users ADD COLUMN dingtalk_card_template_id TEXT;`);
+      }
+      if (!userColNames3.includes('dingtalk_conversation_id')) {
+        log.info('Running migration: Adding DingTalk conversation ID column');
+        db.exec(`ALTER TABLE users ADD COLUMN dingtalk_conversation_id TEXT;`);
       }
     }
 

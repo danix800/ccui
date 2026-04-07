@@ -118,6 +118,9 @@ startIpMonitor(PORT);
     startStream({
       appKey: streamConfig.dingtalk_app_key,
       appSecret: streamConfig.dingtalk_app_secret,
+      cardTemplateId: streamConfig.dingtalk_card_template_id || undefined,
+      conversationId: streamConfig.dingtalk_conversation_id || undefined,
+      userId: streamConfig.id,
     });
   }
 }

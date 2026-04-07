@@ -419,7 +419,7 @@ async function handleUIPermission({
   // Fire push notification for permission request (non-blocking)
   if (currentSessionId) {
     if (safeToolName === 'AskUserQuestion') {
-      // Send interactive card for AskUserQuestion
+      // Send interactive card via Stream robot (with option buttons)
       const questions = extractAskUserQuestions(input);
       if (questions.length > 0) {
         notifyAskUserQuestion(
@@ -430,6 +430,7 @@ async function handleUIPermission({
         );
       }
     }
+    // Always send webhook text notification (all tools including AskUserQuestion)
     const inputSummary = extractToolInputSummary(safeToolName, input);
     notifyPermissionRequest(
       currentSessionId,

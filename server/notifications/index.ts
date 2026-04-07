@@ -8,8 +8,16 @@ export {
   sendTestDingTalkNotification,
 } from '@server/notifications/events';
 
-export { sendDingTalkCard } from '@server/notifications/stream-card-sender';
-export { startStream, stopStream, isStreamConnected } from '@server/notifications/stream-client';
+export {
+  sendDingTalkCard,
+  sendDingTalkStreamMarkdown,
+} from '@server/notifications/stream-card-sender';
+export {
+  startStream,
+  stopStream,
+  isStreamConnected,
+  getGroupConversationId,
+} from '@server/notifications/stream-client';
 
 export type { NtfyEvents, DingTalkEvents } from '@server/notifications/events';
 export type { NotificationEventType } from '@server/notifications/formatters';
