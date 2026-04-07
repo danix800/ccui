@@ -1,0 +1,449 @@
+import { randomUUID } from 'crypto';
+
+import { db } from '@server/database/connection';
+
+// ============================================================================
+// Types
+// ============================================================================
+
+export type KnowledgeScope = 'global' | `project:${string}` | `branch:${string}`;
+export type KnowledgeCategory = 'pattern' | 'decision' | 'gotcha' | 'preference' | 'fact';
+export type KnowledgeStatus = 'active' | 'deprecated' | 'contested';
+export type KnowledgeSourceType = 'session' | 'human' | 'extraction';
+
+export interface KnowledgeEntryRow {
+  id: string;
+  content: string;
+  scope: string;
+  project_id: string | null;
+  branch: string | null;
+  category: string;
+  tags: string | null; // JSON array
+  confidence: number;
+  source_type: string;
+  source_id: string | null;
+  source_tool: string | null;
+  evidence: string | null; // JSON array
+  created_at: string;
+  updated_at: string;
+  last_used_at: string | null;
+  use_count: number;
+  supersedes: string | null; // JSON array
+  status: string;
+}
+
+export interface KnowledgeEntry {
+  id: string;
+  content: string;
+  scope: KnowledgeScope;
+  projectId: string | null;
+  branch: string | null;
+  category: KnowledgeCategory;
+  tags: string[];
+  confidence: number;
+  sourceType: KnowledgeSourceType;
+  sourceId: string | null;
+  sourceTool: string | null;
+  evidence: string[];
+  createdAt: string;
+  updatedAt: string;
+  lastUsedAt: string | null;
+  useCount: number;
+  supersedes: string[];
+  status: KnowledgeStatus;
+}
+
+export interface CreateKnowledgeOptions {
+  scope?: KnowledgeScope;
+  projectId?: string | null;
+  branch?: string | null;
+  tags?: string[];
+  confidence?: number;
+  sourceType?: KnowledgeSourceType;
+  sourceId?: string | null;
+  sourceTool?: string | null;
+  evidence?: string[];
+  supersedes?: string[];
+}
+
+export interface UpdateKnowledgeOptions {
+  content?: string;
+  category?: KnowledgeCategory;
+  scope?: KnowledgeScope;
+  projectId?: string | null;
+  branch?: string | null;
+  tags?: string[];
+  confidence?: number;
+  evidence?: string[];
+  status?: KnowledgeStatus;
+  supersedes?: string[];
+}
+
+export interface QueryKnowledgeOptions {
+  query?: string;
+  scope?: string | null;
+  projectId?: string | null;
+  category?: KnowledgeCategory | null;
+  tags?: string[];
+  minConfidence?: number;
+  limit?: number;
+  includeDeprecated?: boolean;
+}
+
+export interface ListKnowledgeOptions {
+  scope?: string | null;
+  category?: KnowledgeCategory | null;
+  sortBy?: 'updated_at' | 'confidence' | 'use_count';
+  limit?: number;
+  offset?: number;
+}
+
+// ============================================================================
+// Row → Domain conversion
+// ============================================================================
+
+function rowToEntry(row: KnowledgeEntryRow): KnowledgeEntry {
+  return {
+    id: row.id,
+    content: row.content,
+    scope: row.scope as KnowledgeScope,
+    projectId: row.project_id,
+    branch: row.branch,
+    category: row.category as KnowledgeCategory,
+    tags: row.tags ? (JSON.parse(row.tags) as string[]) : [],
+    confidence: row.confidence,
+    sourceType: row.source_type as KnowledgeSourceType,
+    sourceId: row.source_id,
+    sourceTool: row.source_tool,
+    evidence: row.evidence ? (JSON.parse(row.evidence) as string[]) : [],
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    lastUsedAt: row.last_used_at,
+    useCount: row.use_count,
+    supersedes: row.supersedes ? (JSON.parse(row.supersedes) as string[]) : [],
+    status: row.status as KnowledgeStatus,
+  };
+}
+
+// ============================================================================
+// Database operations
+// ============================================================================
+
+const knowledgeDb = {
+  // Create a new knowledge entry
+  create: (
+    content: string,
+    category: KnowledgeCategory,
+    options: CreateKnowledgeOptions = {}
+  ): KnowledgeEntry => {
+    const id = randomUUID();
+    const {
+      scope = 'global',
+      projectId = null,
+      branch = null,
+      tags = [],
+      confidence = 0.7,
+      sourceType = 'session',
+      sourceId = null,
+      sourceTool = null,
+      evidence = [],
+      supersedes = [],
+    } = options;
+
+    db.prepare(
+      `
+      INSERT INTO knowledge_entries (
+        id, content, scope, project_id, branch, category, tags,
+        confidence, source_type, source_id, source_tool, evidence, supersedes
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `
+    ).run(
+      id,
+      content,
+      scope,
+      projectId,
+      branch,
+      category,
+      JSON.stringify(tags),
+      confidence,
+      sourceType,
+      sourceId,
+      sourceTool,
+      JSON.stringify(evidence),
+      JSON.stringify(supersedes)
+    );
+
+    // Sync to FTS
+    db.prepare(
+      `
+      INSERT INTO knowledge_fts (rowid, content, tags, category)
+      SELECT rowid, content, tags, category FROM knowledge_entries WHERE id = ?
+    `
+    ).run(id);
+
+    const row = db
+      .prepare('SELECT * FROM knowledge_entries WHERE id = ?')
+      .get(id) as KnowledgeEntryRow;
+    return rowToEntry(row);
+  },
+
+  // Get entry by ID
+  getById: (id: string): KnowledgeEntry | null => {
+    const row = db.prepare('SELECT * FROM knowledge_entries WHERE id = ?').get(id) as
+      | KnowledgeEntryRow
+      | undefined;
+    return row ? rowToEntry(row) : null;
+  },
+
+  // Update entry
+  update: (id: string, options: UpdateKnowledgeOptions): boolean => {
+    const sets: string[] = ['updated_at = CURRENT_TIMESTAMP'];
+    const params: (string | number | null)[] = [];
+
+    if (options.content !== undefined) {
+      sets.push('content = ?');
+      params.push(options.content);
+    }
+    if (options.category !== undefined) {
+      sets.push('category = ?');
+      params.push(options.category);
+    }
+    if (options.scope !== undefined) {
+      sets.push('scope = ?');
+      params.push(options.scope);
+    }
+    if (options.projectId !== undefined) {
+      sets.push('project_id = ?');
+      params.push(options.projectId);
+    }
+    if (options.branch !== undefined) {
+      sets.push('branch = ?');
+      params.push(options.branch);
+    }
+    if (options.tags !== undefined) {
+      sets.push('tags = ?');
+      params.push(JSON.stringify(options.tags));
+    }
+    if (options.confidence !== undefined) {
+      sets.push('confidence = ?');
+      params.push(options.confidence);
+    }
+    if (options.evidence !== undefined) {
+      sets.push('evidence = ?');
+      params.push(JSON.stringify(options.evidence));
+    }
+    if (options.status !== undefined) {
+      sets.push('status = ?');
+      params.push(options.status);
+    }
+    if (options.supersedes !== undefined) {
+      sets.push('supersedes = ?');
+      params.push(JSON.stringify(options.supersedes));
+    }
+
+    if (sets.length === 1) return false; // only updated_at, nothing to do
+
+    params.push(id);
+    const result = db
+      .prepare(`UPDATE knowledge_entries SET ${sets.join(', ')} WHERE id = ?`)
+      .run(...params) as { changes: number };
+
+    if (
+      result.changes > 0 &&
+      (options.content !== undefined ||
+        options.tags !== undefined ||
+        options.category !== undefined)
+    ) {
+      // Resync FTS
+      db.prepare(
+        'DELETE FROM knowledge_fts WHERE rowid = (SELECT rowid FROM knowledge_entries WHERE id = ?)'
+      ).run(id);
+      db.prepare(
+        `
+        INSERT INTO knowledge_fts (rowid, content, tags, category)
+        SELECT rowid, content, tags, category FROM knowledge_entries WHERE id = ?
+      `
+      ).run(id);
+    }
+
+    return result.changes > 0;
+  },
+
+  // Delete entry
+  delete: (id: string): boolean => {
+    db.prepare(
+      'DELETE FROM knowledge_fts WHERE rowid = (SELECT rowid FROM knowledge_entries WHERE id = ?)'
+    ).run(id);
+    const result = db.prepare('DELETE FROM knowledge_entries WHERE id = ?').run(id) as {
+      changes: number;
+    };
+    return result.changes > 0;
+  },
+
+  // Increment use_count and update last_used_at
+  incrementUseCount: (id: string): void => {
+    db.prepare(
+      `
+      UPDATE knowledge_entries
+      SET use_count = use_count + 1, last_used_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `
+    ).run(id);
+  },
+
+  // Update status (supersede / deprecate / contest)
+  updateStatus: (id: string, status: KnowledgeStatus, supersedesIds: string[] = []): boolean => {
+    const params: (string | null)[] = [status, id];
+    let query = 'UPDATE knowledge_entries SET status = ?, updated_at = CURRENT_TIMESTAMP';
+
+    if (supersedesIds.length > 0) {
+      query += ', supersedes = ?';
+      params.splice(1, 0, JSON.stringify(supersedesIds));
+    }
+
+    query += ' WHERE id = ?';
+    const result = db.prepare(query).run(...params) as { changes: number };
+    return result.changes > 0;
+  },
+
+  // Full-text search with scope/category filters
+  search: (options: QueryKnowledgeOptions): KnowledgeEntry[] => {
+    const {
+      query = '',
+      scope = null,
+      projectId = null,
+      category = null,
+      tags = [],
+      minConfidence = 0.3,
+      limit = 20,
+      includeDeprecated = false,
+    } = options;
+
+    if (query) {
+      // Use FTS for search
+      const ftsConditions: string[] = [];
+      const ftsParams: (string | number)[] = [query];
+
+      let sql = `
+        SELECT ke.* FROM knowledge_entries ke
+        JOIN knowledge_fts ON knowledge_fts.rowid = ke.rowid
+        WHERE knowledge_fts MATCH ?
+          AND ke.confidence >= ?
+      `;
+      ftsParams.push(minConfidence);
+
+      if (!includeDeprecated) {
+        sql += " AND ke.status != 'deprecated'";
+      }
+      if (scope) {
+        // Match scope exactly or by project/branch prefix
+        if (scope === 'global') {
+          sql += " AND ke.scope = 'global'";
+        } else {
+          sql += " AND (ke.scope = ? OR ke.scope = 'global')";
+          ftsParams.push(scope);
+        }
+      }
+      if (projectId) {
+        sql += ' AND (ke.project_id = ? OR ke.project_id IS NULL)';
+        ftsParams.push(projectId);
+      }
+      if (category) {
+        sql += ' AND ke.category = ?';
+        ftsParams.push(category);
+      }
+      if (!includeDeprecated) {
+        ftsConditions.push("ke.status != 'deprecated'");
+      }
+
+      sql += ` ORDER BY knowledge_fts.rank, ke.confidence DESC, ke.updated_at DESC LIMIT ?`;
+      ftsParams.push(limit);
+
+      const rows = db.prepare(sql).all(...ftsParams) as KnowledgeEntryRow[];
+      const entries = rows.map(rowToEntry);
+
+      // Filter by tags if specified
+      if (tags.length > 0) {
+        return entries.filter((e) => tags.some((t) => e.tags.includes(t)));
+      }
+      return entries;
+    } else {
+      // Structured query without FTS
+      return knowledgeDb.list({
+        scope,
+        category: category ?? null,
+        sortBy: 'updated_at',
+        limit,
+      });
+    }
+  },
+
+  // List with pagination (no FTS)
+  list: (options: ListKnowledgeOptions): KnowledgeEntry[] => {
+    const {
+      scope = null,
+      category = null,
+      sortBy = 'updated_at',
+      limit = 20,
+      offset = 0,
+    } = options;
+
+    let sql = "SELECT * FROM knowledge_entries WHERE status != 'deprecated'";
+    const params: (string | number)[] = [];
+
+    if (scope) {
+      if (scope === 'global') {
+        sql += " AND scope = 'global'";
+      } else {
+        sql += " AND (scope = ? OR scope = 'global')";
+        params.push(scope);
+      }
+    }
+    if (category) {
+      sql += ' AND category = ?';
+      params.push(category);
+    }
+
+    const orderCol = ['updated_at', 'confidence', 'use_count'].includes(sortBy)
+      ? sortBy
+      : 'updated_at';
+    sql += ` ORDER BY ${orderCol} DESC LIMIT ? OFFSET ?`;
+    params.push(limit, offset);
+
+    const rows = db.prepare(sql).all(...params) as KnowledgeEntryRow[];
+    return rows.map(rowToEntry);
+  },
+
+  // Find similar entries via FTS (for dedup check at write time)
+  findSimilar: (content: string, scope: string, category: string, limit = 3): KnowledgeEntry[] => {
+    // Use first ~100 chars of content as query to avoid FTS syntax issues
+    const queryText = content
+      .slice(0, 100)
+      .replace(/['"*()]/g, ' ')
+      .trim();
+    if (!queryText) return [];
+
+    try {
+      const rows = db
+        .prepare(
+          `
+        SELECT ke.* FROM knowledge_entries ke
+        JOIN knowledge_fts ON knowledge_fts.rowid = ke.rowid
+        WHERE knowledge_fts MATCH ?
+          AND ke.scope = ?
+          AND ke.category = ?
+          AND ke.status = 'active'
+        ORDER BY knowledge_fts.rank
+        LIMIT ?
+      `
+        )
+        .all(queryText, scope, category, limit) as KnowledgeEntryRow[];
+      return rows.map(rowToEntry);
+    } catch {
+      // FTS query may fail if content has special chars — return empty
+      return [];
+    }
+  },
+};
+
+export { knowledgeDb };

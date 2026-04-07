@@ -479,6 +479,58 @@ const runMigrations = (): void => {
     }
 
     log.info('Database migrations completed successfully');
+
+    // Migration: Create knowledge_entries table and FTS index
+    {
+      const knowledgeTables = db
+        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='knowledge_entries'")
+        .all() as TableInfo[];
+      if (knowledgeTables.length === 0) {
+        log.info('Running migration: Creating knowledge_entries table');
+        db.exec(`
+          CREATE TABLE IF NOT EXISTS knowledge_entries (
+            id            TEXT PRIMARY KEY,
+            content       TEXT NOT NULL,
+            scope         TEXT NOT NULL DEFAULT 'global',
+            project_id    TEXT,
+            branch        TEXT,
+            category      TEXT NOT NULL,
+            tags          TEXT,
+            confidence    REAL DEFAULT 0.7,
+            source_type   TEXT NOT NULL DEFAULT 'session',
+            source_id     TEXT,
+            source_tool   TEXT,
+            evidence      TEXT,
+            created_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+            last_used_at  DATETIME,
+            use_count     INTEGER DEFAULT 0,
+            supersedes    TEXT,
+            status        TEXT DEFAULT 'active',
+            CONSTRAINT valid_scope CHECK (
+              scope = 'global'
+              OR scope LIKE 'project:%'
+              OR scope LIKE 'branch:%'
+            )
+          );
+
+          CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_fts USING fts5(
+            content,
+            tags,
+            category,
+            content='knowledge_entries',
+            content_rowid='rowid'
+          );
+
+          CREATE INDEX IF NOT EXISTS idx_knowledge_scope ON knowledge_entries(scope);
+          CREATE INDEX IF NOT EXISTS idx_knowledge_project ON knowledge_entries(project_id);
+          CREATE INDEX IF NOT EXISTS idx_knowledge_category ON knowledge_entries(category);
+          CREATE INDEX IF NOT EXISTS idx_knowledge_status ON knowledge_entries(status);
+          CREATE INDEX IF NOT EXISTS idx_knowledge_confidence ON knowledge_entries(confidence DESC);
+          CREATE INDEX IF NOT EXISTS idx_knowledge_updated ON knowledge_entries(updated_at DESC);
+        `);
+      }
+    }
   } catch (error) {
     const err = error as Error;
     log.error('Error running migrations', { err });

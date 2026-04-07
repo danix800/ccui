@@ -1714,6 +1714,313 @@ _startup_health_check()
 _log("MCP server ready.")
 
 
+# ============================================================================
+# Knowledge Store Tools
+# ============================================================================
+
+@mcp.tool()
+async def save_knowledge(
+    content: str,
+    category: str,
+    scope: str = "global",
+    tags: list[str] = [],
+    confidence: float = 0.7,
+    evidence: list[str] = [],
+    supersedes: list[str] = [],
+    project_id: Optional[str] = None,
+    branch: Optional[str] = None,
+    source_type: str = "session",
+    source_tool: Optional[str] = None,
+) -> str:
+    """
+    Save a knowledge entry to the shared CCUI knowledge store.
+
+    Knowledge entries capture insights that are worth persisting across sessions.
+    Before saving, prefer categories carefully:
+      - 'pattern': Recurring code/architecture patterns discovered in this project
+      - 'decision': Architecture or design decisions and their rationale
+      - 'gotcha': Footguns, non-obvious behaviors, things that caused bugs
+      - 'preference': User or team preferences for tools, style, conventions
+      - 'fact': Project facts: URLs, ports, API limits, credentials structure
+
+    The system automatically deduplicates similar entries in the same scope/category.
+    If a highly similar entry already exists, it will be updated rather than duplicated.
+
+    Args:
+        content: The knowledge itself (be concise and specific)
+        category: One of: pattern | decision | gotcha | preference | fact
+        scope: 'global', 'project:<project_id>', or 'branch:<branch_name>'
+        tags: Optional list of tags for filtering (e.g. ["websocket", "auth"])
+        confidence: How confident you are (0.0-1.0, default 0.7)
+        evidence: File:line references supporting this knowledge (e.g. ["src/ws.ts:42"])
+        supersedes: List of entry IDs this entry replaces
+        project_id: Project identifier (normalized git remote, e.g. "github.com/user/repo")
+        branch: Branch name (used when scope is 'branch:<name>')
+        source_type: 'session' | 'human' | 'extraction'
+        source_tool: 'claude-code' | 'codex' | 'opencode' | 'manual'
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            payload = {
+                "content": content,
+                "category": category,
+                "scope": scope,
+                "tags": tags,
+                "confidence": confidence,
+                "evidence": evidence,
+                "supersedes": supersedes,
+                "sourceType": source_type,
+            }
+            if project_id:
+                payload["projectId"] = project_id
+            if branch:
+                payload["branch"] = branch
+            if source_tool:
+                payload["sourceTool"] = source_tool
+
+            response = await client.post(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge",
+                headers=get_headers(),
+                json=payload,
+                timeout=30.0,
+            )
+
+            if response.status_code in (200, 201):
+                data = response.json()
+                entry = data.get("entry", {})
+                created = data.get("created", True)
+                action = "Created" if created else "Updated (dedup)"
+                return (
+                    f"{action} knowledge entry:\n"
+                    f"  ID: {entry.get('id')}\n"
+                    f"  Category: {entry.get('category')}\n"
+                    f"  Scope: {entry.get('scope')}\n"
+                    f"  Confidence: {entry.get('confidence')}\n"
+                    f"  Content: {entry.get('content', '')[:120]}"
+                )
+            else:
+                return f"Error saving knowledge: HTTP {response.status_code} — {response.text[:200]}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def query_knowledge(
+    query: str = "",
+    scope: Optional[str] = None,
+    project_id: Optional[str] = None,
+    category: Optional[str] = None,
+    tags: list[str] = [],
+    min_confidence: float = 0.3,
+    limit: int = 20,
+    include_deprecated: bool = False,
+) -> str:
+    """
+    Query the shared CCUI knowledge store for relevant entries.
+
+    Supports full-text search (when query is provided) and structured filtering.
+    Use this to retrieve cross-session, cross-project knowledge accumulated by
+    any agent (Claude Code, Codex, OpenCode, or human-entered).
+
+    When retrieving knowledge, increment use_count is applied automatically.
+    Prefer project-scoped queries when working in a known project.
+
+    Args:
+        query: Full-text search query (leave empty to list all matching filters)
+        scope: Filter by scope: 'global', 'project:<id>', or 'branch:<name>'
+        project_id: Filter by project identifier (e.g. "github.com/user/repo")
+        category: Filter: pattern | decision | gotcha | preference | fact
+        tags: Filter entries that have any of these tags
+        min_confidence: Minimum confidence threshold (default 0.3)
+        limit: Maximum entries to return (default 20)
+        include_deprecated: Include deprecated entries (default False)
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            params: dict = {
+                "minConfidence": str(min_confidence),
+                "limit": str(limit),
+            }
+            if query:
+                params["q"] = query
+            if scope:
+                params["scope"] = scope
+            if project_id:
+                params["projectId"] = project_id
+            if category:
+                params["category"] = category
+            if tags:
+                params["tags"] = ",".join(tags)
+            if include_deprecated:
+                params["includeDeprecated"] = "true"
+
+            response = await client.get(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge",
+                headers=get_headers(),
+                params=params,
+                timeout=30.0,
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                entries = data.get("entries", [])
+                if not entries:
+                    return "No knowledge entries found matching your query."
+
+                lines = [f"Found {len(entries)} knowledge entries:\n"]
+                for e in entries:
+                    tags_str = ", ".join(e.get("tags", [])) or "none"
+                    evidence_str = ", ".join(e.get("evidence", [])) or "none"
+                    lines.append(
+                        f"**[{e.get('id', '')[:8]}]** [{e.get('category')}] "
+                        f"(confidence: {e.get('confidence', 0):.2f}, "
+                        f"scope: {e.get('scope')}, "
+                        f"status: {e.get('status')})\n"
+                        f"  {e.get('content', '')}\n"
+                        f"  Tags: {tags_str} | Evidence: {evidence_str}\n"
+                        f"  Updated: {e.get('updatedAt', '')[:10]} | "
+                        f"Used: {e.get('useCount', 0)}x"
+                    )
+                return "\n\n".join(lines)
+            else:
+                return f"Error querying knowledge: HTTP {response.status_code} — {response.text[:200]}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def list_knowledge(
+    scope: Optional[str] = None,
+    category: Optional[str] = None,
+    sort_by: str = "updated_at",
+    limit: int = 20,
+    offset: int = 0,
+) -> str:
+    """
+    List knowledge entries with pagination for browsing.
+
+    Unlike query_knowledge (which does FTS search), this returns entries in
+    sorted order without a text search. Use for reviewing what's stored.
+
+    Args:
+        scope: Filter by scope ('global', 'project:<id>', 'branch:<name>')
+        category: Filter: pattern | decision | gotcha | preference | fact
+        sort_by: Sort order: updated_at | confidence | use_count (default: updated_at)
+        limit: Entries per page (default 20)
+        offset: Pagination offset (default 0)
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            params: dict = {
+                "limit": str(limit),
+                "offset": str(offset),
+                "sortBy": sort_by,
+            }
+            if scope:
+                params["scope"] = scope
+            if category:
+                params["category"] = category
+
+            response = await client.get(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge",
+                headers=get_headers(),
+                params=params,
+                timeout=30.0,
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                entries = data.get("entries", [])
+                if not entries:
+                    return "No knowledge entries found."
+
+                lines = [f"Knowledge entries (offset={offset}, showing {len(entries)}):\n"]
+                for e in entries:
+                    tags_str = ", ".join(e.get("tags", [])) or "none"
+                    lines.append(
+                        f"**[{e.get('id', '')[:8]}]** [{e.get('category')}] "
+                        f"confidence={e.get('confidence', 0):.2f} "
+                        f"scope={e.get('scope')} "
+                        f"used={e.get('useCount', 0)}x\n"
+                        f"  {e.get('content', '')[:120]}\n"
+                        f"  Tags: {tags_str}"
+                    )
+                return "\n\n".join(lines)
+            else:
+                return f"Error listing knowledge: HTTP {response.status_code} — {response.text[:200]}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def link_knowledge(
+    entry_id: str,
+    action: str,
+    target_id: Optional[str] = None,
+    reason: str = "",
+) -> str:
+    """
+    Create relationships between knowledge entries or update their status.
+
+    Use this to manage knowledge lifecycle:
+      - 'supersede': entry_id supersedes target_id (target becomes deprecated,
+        entry_id records that it replaces target_id). Use when you have better info.
+      - 'deprecate': mark an entry as deprecated (no longer accurate/relevant).
+        If target_id is provided, deprecates target_id; otherwise deprecates entry_id.
+      - 'contest': mark an entry as contested (uncertain, contradicted by other info).
+        entry_id contests target_id.
+
+    Args:
+        entry_id: The ID of the knowledge entry performing the action
+        action: 'supersede' | 'deprecate' | 'contest'
+        target_id: The ID of the entry being superseded/deprecated/contested
+        reason: Human-readable reason for the action (for audit trail)
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            payload = {
+                "action": action,
+                "reason": reason,
+            }
+            if target_id:
+                payload["targetId"] = target_id
+
+            response = await client.post(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge/{entry_id}/link",
+                headers=get_headers(),
+                json=payload,
+                timeout=30.0,
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                entry = data.get("entry", {})
+                target = data.get("target", {})
+
+                lines = [f"Knowledge link action '{action}' completed:"]
+                if entry:
+                    lines.append(
+                        f"  Entry [{entry.get('id', '')[:8]}]: "
+                        f"status={entry.get('status')} — {entry.get('content', '')[:80]}"
+                    )
+                if target:
+                    lines.append(
+                        f"  Target [{target.get('id', '')[:8]}]: "
+                        f"status={target.get('status')} — {target.get('content', '')[:80]}"
+                    )
+                if reason:
+                    lines.append(f"  Reason: {reason}")
+                return "\n".join(lines)
+            elif response.status_code == 404:
+                return f"Error: Knowledge entry '{entry_id}' not found."
+            elif response.status_code == 400:
+                return f"Error: {response.json().get('error', 'Bad request')}"
+            else:
+                return f"Error: HTTP {response.status_code} — {response.text[:200]}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
 if __name__ == "__main__":
     _log("Starting MCP server via mcp.run()...")
     mcp.run()

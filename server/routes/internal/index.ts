@@ -3,6 +3,7 @@ import express from 'express';
 import { authenticateToken } from '@server/middleware/auth';
 import createAiMasterRouter from '@server/routes/internal/ai-master';
 import createArchiveRouter from '@server/routes/internal/archive';
+import createKnowledgeRouter from '@server/routes/internal/knowledge';
 import createMessagesRouter from '@server/routes/internal/messages';
 import createNotebooksRouter from '@server/routes/internal/notebooks';
 import createOrchestrationRouter from '@server/routes/internal/orchestration';
@@ -59,6 +60,7 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
   };
 
   const tokenUsageRouter = createTokenUsageRouter({ localhostOnly: localhostOrAuthenticated });
+  const knowledgeRouter = createKnowledgeRouter(extendedDependencies);
 
   // Use the routers
   router.use('/', projectsRouter);
@@ -69,6 +71,7 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
   router.use('/', archiveRouter);
   router.use('/', notebooksRouter);
   router.use('/', tokenUsageRouter);
+  router.use('/', knowledgeRouter);
 
   return router;
 }
