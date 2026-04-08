@@ -94,10 +94,10 @@ const FloatingCanvas: React.FC<FloatingCanvasProps> = ({
     y: Math.max(0, (window.innerHeight - DEFAULT_SIZE.height) / 2),
   };
 
-  const { isDragging, position, setPosition, handleMouseDown, adjustPositionForViewport } =
+  const { isDragging, position, setPosition, handlePointerDown, adjustPositionForViewport } =
     useDraggable(defaultPosition, isMaximized, 'floatingCanvasPosition');
 
-  const { isResizing, size, setSize, handleResizeMouseDown, handleResizeMove } = useResizable(
+  const { isResizing, size, setSize, handleResizePointerDown, handleResizeMove } = useResizable(
     DEFAULT_SIZE,
     isMaximized,
     'floatingCanvasSize',
@@ -118,11 +118,11 @@ const FloatingCanvas: React.FC<FloatingCanvasProps> = ({
   // Global resize move handler
   useEffect(() => {
     if (!isResizing) return;
-    const handleMouseMove = (e: MouseEvent): void => {
+    const handlePointerMove = (e: PointerEvent): void => {
       handleResizeMove(e, setPosition);
     };
-    document.addEventListener('mousemove', handleMouseMove);
-    return () => document.removeEventListener('mousemove', handleMouseMove);
+    document.addEventListener('pointermove', handlePointerMove);
+    return () => document.removeEventListener('pointermove', handlePointerMove);
   }, [isResizing, handleResizeMove, setPosition]);
 
   const handleFocus = useCallback(() => {
@@ -234,7 +234,8 @@ const FloatingCanvas: React.FC<FloatingCanvasProps> = ({
           ${!isMaximized ? 'cursor-grab' : ''}
           ${isDragging ? 'cursor-grabbing' : ''}
         `}
-        onMouseDown={(e) => handleMouseDown(e, windowRef)}
+        onPointerDown={(e) => handlePointerDown(e, windowRef)}
+        style={{ touchAction: 'none' }}
         onDoubleClick={toggleMaximize}
       >
         <div className="flex items-center space-x-3">
@@ -372,36 +373,36 @@ const FloatingCanvas: React.FC<FloatingCanvasProps> = ({
         <>
           <div
             className="absolute top-8 right-0 bottom-0 w-2 cursor-ew-resize resize-handle hover:bg-blue-500/30"
-            onMouseDown={(e) => handleResizeMouseDown(e, 'right', position)}
+            onPointerDown={(e) => handleResizePointerDown(e, 'right', position)}
           />
           <div
             className="absolute left-0 right-0 bottom-0 h-2 cursor-ns-resize resize-handle hover:bg-blue-500/30"
-            onMouseDown={(e) => handleResizeMouseDown(e, 'bottom', position)}
+            onPointerDown={(e) => handleResizePointerDown(e, 'bottom', position)}
           />
           <div
             className="absolute bottom-0 right-0 w-4 h-4 cursor-nwse-resize resize-handle hover:bg-blue-500/30"
-            onMouseDown={(e) => handleResizeMouseDown(e, 'bottom-right', position)}
+            onPointerDown={(e) => handleResizePointerDown(e, 'bottom-right', position)}
           />
           <div
             className="absolute top-8 left-0 bottom-0 w-2 cursor-ew-resize resize-handle hover:bg-blue-500/30"
-            onMouseDown={(e) => handleResizeMouseDown(e, 'left', position)}
+            onPointerDown={(e) => handleResizePointerDown(e, 'left', position)}
           />
           <div
             className="absolute left-0 right-0 top-8 h-1 cursor-ns-resize resize-handle hover:bg-blue-500/30"
             style={{ top: '32px' }}
-            onMouseDown={(e) => handleResizeMouseDown(e, 'top', position)}
+            onPointerDown={(e) => handleResizePointerDown(e, 'top', position)}
           />
           <div
             className="absolute top-8 left-0 w-4 h-4 cursor-nwse-resize resize-handle hover:bg-blue-500/30"
-            onMouseDown={(e) => handleResizeMouseDown(e, 'top-left', position)}
+            onPointerDown={(e) => handleResizePointerDown(e, 'top-left', position)}
           />
           <div
             className="absolute top-8 right-0 w-4 h-4 cursor-nesw-resize resize-handle hover:bg-blue-500/30"
-            onMouseDown={(e) => handleResizeMouseDown(e, 'top-right', position)}
+            onPointerDown={(e) => handleResizePointerDown(e, 'top-right', position)}
           />
           <div
             className="absolute bottom-0 left-0 w-4 h-4 cursor-nesw-resize resize-handle hover:bg-blue-500/30"
-            onMouseDown={(e) => handleResizeMouseDown(e, 'bottom-left', position)}
+            onPointerDown={(e) => handleResizePointerDown(e, 'bottom-left', position)}
           />
         </>
       )}

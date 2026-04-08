@@ -67,10 +67,10 @@ const FloatingTerminal: React.FC<FloatingTerminalProps> = ({
   const defaultSize: Size = { width: 700, height: 400 };
 
   // 使用拖拽和调整大小钩子
-  const { isDragging, position, setPosition, handleMouseDown, adjustPositionForViewport } =
+  const { isDragging, position, setPosition, handlePointerDown, adjustPositionForViewport } =
     useDraggable(defaultPosition, isMaximized, 'floatingTerminalPosition');
 
-  const { isResizing, size, setSize, handleResizeMouseDown, handleResizeMove } = useResizable(
+  const { isResizing, size, setSize, handleResizePointerDown, handleResizeMove } = useResizable(
     defaultSize,
     isMaximized,
     'floatingTerminalSize'
@@ -96,12 +96,12 @@ const FloatingTerminal: React.FC<FloatingTerminalProps> = ({
   useEffect(() => {
     if (!isResizing) return;
 
-    const handleMouseMove = (e: MouseEvent): void => {
+    const handlePointerMove = (e: PointerEvent): void => {
       handleResizeMove(e, setPosition);
     };
 
-    document.addEventListener('mousemove', handleMouseMove);
-    return () => document.removeEventListener('mousemove', handleMouseMove);
+    document.addEventListener('pointermove', handlePointerMove);
+    return () => document.removeEventListener('pointermove', handlePointerMove);
   }, [isResizing, handleResizeMove, setPosition]);
 
   // 最小化切换
@@ -172,7 +172,8 @@ const FloatingTerminal: React.FC<FloatingTerminalProps> = ({
           ${!isMaximized ? 'cursor-grab' : ''}
           ${isDragging ? 'cursor-grabbing' : ''}
         `}
-        onMouseDown={(e) => handleMouseDown(e, terminalRef)}
+        onPointerDown={(e) => handlePointerDown(e, terminalRef)}
+        style={{ touchAction: 'none' }}
         onDoubleClick={handleTitleDoubleClick}
       >
         <div className="flex items-center space-x-3">
@@ -264,43 +265,43 @@ const FloatingTerminal: React.FC<FloatingTerminalProps> = ({
           {/* 右边调整 */}
           <div
             className="absolute top-8 right-0 bottom-0 w-2 cursor-ew-resize resize-handle hover:bg-blue-500/30"
-            onMouseDown={(e) => handleResizeMouseDown(e, 'right', position)}
+            onPointerDown={(e) => handleResizePointerDown(e, 'right', position)}
           />
           {/* 底边调整 */}
           <div
             className="absolute left-0 right-0 bottom-0 h-2 cursor-ns-resize resize-handle hover:bg-blue-500/30"
-            onMouseDown={(e) => handleResizeMouseDown(e, 'bottom', position)}
+            onPointerDown={(e) => handleResizePointerDown(e, 'bottom', position)}
           />
           {/* 右下角调整 */}
           <div
             className="absolute bottom-0 right-0 w-4 h-4 cursor-nwse-resize resize-handle hover:bg-blue-500/30"
-            onMouseDown={(e) => handleResizeMouseDown(e, 'bottom-right', position)}
+            onPointerDown={(e) => handleResizePointerDown(e, 'bottom-right', position)}
           />
           {/* 左边调整 */}
           <div
             className="absolute top-8 left-0 bottom-0 w-2 cursor-ew-resize resize-handle hover:bg-blue-500/30"
-            onMouseDown={(e) => handleResizeMouseDown(e, 'left', position)}
+            onPointerDown={(e) => handleResizePointerDown(e, 'left', position)}
           />
           {/* 顶边调整（标题栏下方） */}
           <div
             className="absolute left-0 right-0 top-8 h-1 cursor-ns-resize resize-handle hover:bg-blue-500/30"
             style={{ top: '32px' }}
-            onMouseDown={(e) => handleResizeMouseDown(e, 'top', position)}
+            onPointerDown={(e) => handleResizePointerDown(e, 'top', position)}
           />
           {/* 左上角调整 */}
           <div
             className="absolute top-8 left-0 w-4 h-4 cursor-nwse-resize resize-handle hover:bg-blue-500/30"
-            onMouseDown={(e) => handleResizeMouseDown(e, 'top-left', position)}
+            onPointerDown={(e) => handleResizePointerDown(e, 'top-left', position)}
           />
           {/* 右上角调整 */}
           <div
             className="absolute top-8 right-0 w-4 h-4 cursor-nesw-resize resize-handle hover:bg-blue-500/30"
-            onMouseDown={(e) => handleResizeMouseDown(e, 'top-right', position)}
+            onPointerDown={(e) => handleResizePointerDown(e, 'top-right', position)}
           />
           {/* 左下角调整 */}
           <div
             className="absolute bottom-0 left-0 w-4 h-4 cursor-nesw-resize resize-handle hover:bg-blue-500/30"
-            onMouseDown={(e) => handleResizeMouseDown(e, 'bottom-left', position)}
+            onPointerDown={(e) => handleResizePointerDown(e, 'bottom-left', position)}
           />
         </>
       )}

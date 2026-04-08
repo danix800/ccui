@@ -16,7 +16,7 @@ interface UseDraggableReturn {
   isDragging: boolean;
   position: Position;
   setPosition: Dispatch<SetStateAction<Position>>;
-  handleMouseDown: (e: React.MouseEvent, elementRef: RefObject<HTMLElement>) => void;
+  handlePointerDown: (e: React.PointerEvent, elementRef: RefObject<HTMLElement>) => void;
   adjustPositionForViewport: (size: Size) => void;
   ensureWithinViewport: (pos: Position, size: Size) => Position;
 }
@@ -26,8 +26,11 @@ interface UseResizableReturn {
   size: Size;
   setSize: Dispatch<SetStateAction<Size>>;
   resizeDirection: string;
-  handleResizeMouseDown: (e: React.MouseEvent, direction: string, position: Position) => void;
-  handleResizeMove: (e: MouseEvent, onPositionChange?: Dispatch<SetStateAction<Position>>) => void;
+  handleResizePointerDown: (e: React.PointerEvent, direction: string, position: Position) => void;
+  handleResizeMove: (
+    e: PointerEvent,
+    onPositionChange?: Dispatch<SetStateAction<Position>>
+  ) => void;
 }
 
 /**
@@ -123,9 +126,9 @@ export function useDraggable(
     [ensureWithinViewport]
   );
 
-  // Mouse down starts drag
-  const handleMouseDown = useCallback(
-    (e: React.MouseEvent, elementRef: RefObject<HTMLElement>) => {
+  // Pointer down starts drag
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent, elementRef: RefObject<HTMLElement>) => {
       if (
         (e.target as HTMLElement).closest('.window-controls') ||
         (e.target as HTMLElement).closest('.resize-handle')
@@ -135,6 +138,7 @@ export function useDraggable(
       if (isMaximized) return;
 
       e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
       setIsDragging(true);
 
       if (!elementRef.current) return;
@@ -150,7 +154,7 @@ export function useDraggable(
 
   // Handle drag move
   const handleDragMove = useCallback(
-    (e: MouseEvent) => {
+    (e: PointerEvent) => {
       if (!isDragging) return;
 
       const newX = Math.max(0, Math.min(window.innerWidth - 100, e.clientX - dragOffset.x));
@@ -165,26 +169,26 @@ export function useDraggable(
     setIsDragging(false);
   }, []);
 
-  // Listen for global mouse events for dragging
+  // Listen for global pointer events for dragging
   useEffect(() => {
     if (!isDragging) return;
 
-    const handleMouseMove = (e: MouseEvent) => {
+    const handlePointerMove = (e: PointerEvent) => {
       handleDragMove(e);
     };
 
-    const handleMouseUp = () => {
+    const handlePointerUp = () => {
       handleDragEnd();
     };
 
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
+    document.addEventListener('pointermove', handlePointerMove);
+    document.addEventListener('pointerup', handlePointerUp);
     document.body.style.cursor = 'grabbing';
     document.body.style.userSelect = 'none';
 
     return () => {
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
+      document.removeEventListener('pointermove', handlePointerMove);
+      document.removeEventListener('pointerup', handlePointerUp);
       document.body.style.cursor = 'auto';
       document.body.style.userSelect = 'auto';
     };
@@ -194,7 +198,7 @@ export function useDraggable(
     isDragging,
     position,
     setPosition,
-    handleMouseDown,
+    handlePointerDown,
     adjustPositionForViewport,
     ensureWithinViewport,
   };
@@ -248,12 +252,13 @@ export function useResizable(
     }
   }, [size, isMaximized, isResizing, localStorageKey]);
 
-  // Resize handle mouse down
-  const handleResizeMouseDown = useCallback(
-    (e: React.MouseEvent, direction: string, position: Position) => {
+  // Resize handle pointer down
+  const handleResizePointerDown = useCallback(
+    (e: React.PointerEvent, direction: string, position: Position) => {
       if (isMaximized) return;
       e.preventDefault();
       e.stopPropagation();
+      e.currentTarget.setPointerCapture(e.pointerId);
       setIsResizing(true);
       setResizeDirection(direction);
       resizeStartRef.current = {
@@ -270,7 +275,7 @@ export function useResizable(
 
   // Handle resize move
   const handleResizeMove = useCallback(
-    (e: MouseEvent, onPositionChange?: Dispatch<SetStateAction<Position>>) => {
+    (e: PointerEvent, onPositionChange?: Dispatch<SetStateAction<Position>>) => {
       if (!isResizing) return;
 
       const start = resizeStartRef.current;
@@ -317,27 +322,27 @@ export function useResizable(
     setResizeDirection('');
   }, []);
 
-  // Listen for global mouse events for resizing
+  // Listen for global pointer events for resizing
   useEffect(() => {
     if (!isResizing) return;
 
-    const handleMouseMove = (e: MouseEvent) => {
+    const handlePointerMove = (e: PointerEvent) => {
       // Parent component needs to provide onPositionChange callback
       handleResizeMove(e);
     };
 
-    const handleMouseUp = () => {
+    const handlePointerUp = () => {
       handleResizeEnd();
     };
 
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
+    document.addEventListener('pointermove', handlePointerMove);
+    document.addEventListener('pointerup', handlePointerUp);
     document.body.style.cursor = 'nwse-resize';
     document.body.style.userSelect = 'none';
 
     return () => {
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
+      document.removeEventListener('pointermove', handlePointerMove);
+      document.removeEventListener('pointerup', handlePointerUp);
       document.body.style.cursor = 'auto';
       document.body.style.userSelect = 'auto';
     };
@@ -348,10 +353,10 @@ export function useResizable(
     size,
     setSize,
     resizeDirection,
-    handleResizeMouseDown,
+    handleResizePointerDown,
     // For compatibility, also export move handler so parent can pass position update callback
     handleResizeMove: useCallback(
-      (e: MouseEvent, onPositionChange?: Dispatch<SetStateAction<Position>>) =>
+      (e: PointerEvent, onPositionChange?: Dispatch<SetStateAction<Position>>) =>
         handleResizeMove(e, onPositionChange),
       [handleResizeMove]
     ),
