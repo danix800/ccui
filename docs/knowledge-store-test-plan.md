@@ -1,6 +1,6 @@
 # Knowledge Store — 测试与评估计划
 
-> 覆盖 Phase 1 (CRUD + Search)、Phase 2 (Injection + Auto-extraction)、Phase 3 (Lifecycle)
+> 覆盖 Phase 1 (CRUD + Search)、Phase 2 (Injection + Auto-extraction)、Phase 3 (Lifecycle)、Phase 4 (Progressive Injection: Layer A/B/C)
 > Branch: `feature/decentralized-memory` (CCUI repo)
 
 ## 概览
@@ -18,7 +18,8 @@
 │  HTTP request → route handler → repository → DB      │
 ├─────────────────────────────────────────────────────┤
 │  Layer 1: 单元测试                                    │
-│  knowledgeDb / KnowledgeRepository / formatter        │
+│  knowledgeDb / KnowledgeRepository / formatter /      │
+│  injection / llm-select / cleanup                     │
 └─────────────────────────────────────────────────────┘
 ```
 
@@ -87,27 +88,79 @@
 
 ### 1.3 Formatter (`server/utils/knowledge-formatter.ts`)
 
-| 编号 | 测试用例                  | 验证点                                                     |
-| ---- | ------------------------- | ---------------------------------------------------------- |
-| F-01 | 空数组输入                | 返回空字符串                                               |
-| F-02 | 单条 global 条目          | 输出包含 `<shared-knowledge>` 标签和 `## Global knowledge` |
-| F-03 | 混合 scope 分组           | project 条目在 global 之前                                 |
-| F-04 | 4000 字符限制             | 超长内容被截断，包含 `...` 标记                            |
-| F-05 | Claude agent 标签         | `priority="supplementary"`                                 |
-| F-06 | Codex/Opencode agent 标签 | `priority="primary"`                                       |
-| F-07 | Evidence 格式             | 包含 `(evidence: file:line)`                               |
-| F-08 | 日期和 confidence 格式    | 包含 `[YYYY-MM-DD, confidence:X.X]`                        |
+| 编号 | 测试用例                               | 验证点                                                             |
+| ---- | -------------------------------------- | ------------------------------------------------------------------ |
+| F-01 | 空数组输入，无 totalAvailable          | 返回空字符串                                                       |
+| F-02 | 单条 global 条目                       | 输出包含 `<shared-knowledge>` 标签和 `## Global knowledge`         |
+| F-03 | 混合 scope 分组                        | project 条目在 global 之前                                         |
+| F-04 | 4000 字符限制                          | 超长内容被截断，包含 `...` 标记                                    |
+| F-05 | Claude agent 标签                      | `priority="supplementary"`                                         |
+| F-06 | Codex/Opencode agent 标签              | `priority="primary"`                                               |
+| F-07 | Evidence 格式                          | 包含 `(evidence: file:line)`                                       |
+| F-08 | 日期和 confidence 格式                 | 包含 `[YYYY-MM-DD, confidence:X.X]`                                |
+| F-09 | Layer C: 行为指令存在                  | 输出包含 `KNOWLEDGE STORE USAGE:` 节                               |
+| F-10 | Layer C: totalAvailable 提示（claude） | injected=5, total=20 → 包含 "5 entries shown / 20 total available" |
+| F-11 | Layer C: totalAvailable 不超出时无提示 | injected=15, total=15 → 不出现 available hint                      |
+| F-12 | Layer C: claude 行为指令措辞           | 包含 "complement your local MEMORY.md"                             |
+| F-13 | Layer C: codex 行为指令措辞            | 包含 "ALWAYS call `query_knowledge`"                               |
+| F-14 | Layer C: 空知识库但有 totalAvailable=0 | 返回空字符串（两者均为 0/空）                                      |
 
 ### 1.4 Injection (`server/utils/knowledge-injection.ts`)
 
-| 编号 | 测试用例      | 验证点                                     |
-| ---- | ------------- | ------------------------------------------ |
-| I-01 | 无知识条目    | `buildKnowledgeBlock()` 返回空字符串       |
-| I-02 | 有条目时      | 返回非空的格式化 XML 块                    |
-| I-03 | 多 scope 查询 | 同时查询 global + project + branch         |
-| I-04 | ID 去重       | 同一条目不重复出现                         |
-| I-05 | 排序优先级    | useCount 高的在前，其次 updatedAt 新的在前 |
-| I-06 | 最多 15 条    | 超过 15 条时截断                           |
+#### 1.4.1 `extractKeywords()`
+
+| 编号  | 测试用例             | 验证点                                               |
+| ----- | -------------------- | ---------------------------------------------------- |
+| KW-01 | 英文任务描述         | 提取技术术语，排除停用词（"the", "fix", "use" 等）   |
+| KW-02 | 重复词优先           | "websocket websocket reconnect" → "websocket" 排第一 |
+| KW-03 | 空字符串             | 返回空数组                                           |
+| KW-04 | 仅停用词             | "please fix the code" → 返回空数组                   |
+| KW-05 | 超长输入（1000+ 词） | 最多返回 maxKeywords=8 个，不崩溃                    |
+| KW-06 | 标点与特殊字符       | "fix bug in ws.ts:42 — reconnect!" → 正确分词        |
+| KW-07 | 最短词过滤           | 单字母词（"a", "i"）不出现在结果中                   |
+| KW-08 | maxKeywords 参数     | `extractKeywords(text, 3)` 最多返回 3 个             |
+
+#### 1.4.2 `buildKnowledgeBlock()` — Layer A (FTS 路径)
+
+| 编号 | 测试用例                       | 验证点                                                      |
+| ---- | ------------------------------ | ----------------------------------------------------------- |
+| I-01 | 知识库为空                     | 返回空字符串                                                |
+| I-02 | 有条目，无 taskContext         | 返回非空格式化 XML 块（fallback 列表模式）                  |
+| I-03 | 有条目，taskContext 关键词命中 | 返回与关键词相关的条目（非热度排序）                        |
+| I-04 | taskContext 无关键词命中       | FTS 无结果 → fallback 到列表模式（非空）                    |
+| I-05 | taskContext 所有词为停用词     | extractKeywords 返回空 → 走列表模式                         |
+| I-06 | 多 scope 查询                  | 同时查询 global + project + branch                          |
+| I-07 | ID 去重                        | 同一条目跨 scope 返回时不重复出现                           |
+| I-08 | 最多 15 条                     | 超过 15 条时截断                                            |
+| I-09 | FTS 查询构造                   | 多关键词用 OR 连接（"websocket OR reconnect OR heartbeat"） |
+| I-10 | FTS scope 限制                 | global 上限 5 条，project/branch 上限 10 条                 |
+| I-11 | minConfidence 过滤             | confidence < 0.5 的条目不出现（FTS 路径和列表路径均适用）   |
+| I-12 | 函数为 async                   | `buildKnowledgeBlock()` 返回 Promise，可 await              |
+
+#### 1.4.3 `buildKnowledgeBlock()` — Layer B (LLM 路径)
+
+| 编号 | 测试用例               | 验证点                                                 |
+| ---- | ---------------------- | ------------------------------------------------------ |
+| I-13 | LLM disabled（默认）   | `useLLMSelection=false` 不调用 Haiku，结果与 FTS 相同  |
+| I-14 | LLM enabled，候选 ≤ 10 | 候选数量不超限时跳过 LLM 调用，直接返回全部            |
+| I-15 | LLM enabled，候选 > 10 | 调用 llmSelectRelevant，结果按 LLM 排序                |
+| I-16 | LLM 失败时 fallback    | llmSelectRelevant 抛出异常 → 使用 FTS 排序结果，不抛错 |
+
+#### 1.4.4 `buildKnowledgeBlock()` — Layer C (行为指令)
+
+| 编号 | 测试用例                      | 验证点                                                   |
+| ---- | ----------------------------- | -------------------------------------------------------- |
+| I-17 | 有条目时包含行为指令          | 输出中包含 `KNOWLEDGE STORE USAGE:`                      |
+| I-18 | totalAvailable 传入 formatter | getTotalActiveCount() 结果传给 formatKnowledgeForContext |
+
+#### 1.4.5 `buildKnowledgeInjectionForMessage()`
+
+| 编号 | 测试用例                 | 验证点                                                      |
+| ---- | ------------------------ | ----------------------------------------------------------- |
+| I-19 | 有知识时前置注入         | 返回 `<shared-knowledge>...</shared-knowledge>\n${message}` |
+| I-20 | 无知识时原样返回         | 返回原始 message，不修改                                    |
+| I-21 | 内部异常时 best-effort   | 注入逻辑抛错 → 返回原始 message，不抛出                     |
+| I-22 | message 作为 taskContext | 传入 message 字符串触发 FTS 关键词提取                      |
 
 ### 1.5 Cleanup Job (`server/jobs/knowledge-cleanup.ts`)
 
@@ -117,6 +170,20 @@
 | C-02 | 全部活跃且近期使用 | 三项都为 0                                       |
 | C-03 | 混合场景           | 有衰减、有降级、有清除，各计数正确               |
 | C-04 | 幂等性             | 连续调用两次，第二次变更为 0                     |
+
+### 1.6 LLM Select (`server/utils/knowledge-llm-select.ts`)
+
+| 编号 | 测试用例                      | 验证点                                            |
+| ---- | ----------------------------- | ------------------------------------------------- |
+| L-01 | 候选数 ≤ maxSelect            | 直接返回所有 ID，不调用 API                       |
+| L-02 | 无 ANTHROPIC_API_KEY          | 返回 candidates.slice(0, maxSelect) 的 ID，不抛错 |
+| L-03 | API 返回有效 JSON 数组        | 按 LLM 返回的索引顺序返回条目 ID                  |
+| L-04 | API 返回 markdown 包裹的 JSON | ` ```[0,1,2]``` ` 能正确解析                      |
+| L-05 | API 返回越界索引              | 过滤掉越界值，其余正常返回                        |
+| L-06 | API 返回空数组或无效 JSON     | fallback 到 candidates.slice(0, maxSelect)        |
+| L-07 | API 返回 HTTP 错误            | fallback，不抛出                                  |
+| L-08 | API 超时（>5s）               | AbortError → fallback，不阻塞                     |
+| L-09 | maxSelect 参数                | `maxSelect=5` 最多返回 5 个 ID                    |
 
 ---
 
@@ -217,14 +284,23 @@
 ### S-03: Session 启动知识注入 (Claude provider)
 
 ```
-1. 填充 3-5 条不同 scope 的知识条目（global + project-specific）
-2. 通过 CCUI create_session API 创建一个新 Claude session
-3. 检查 session 初始消息 / system prompt 中包含 <shared-knowledge> 块
-4. 验证注入内容按 scope 分组（project first, global second）
-5. 验证 priority="supplementary" 标签
+1. 填充 10 条条目，涵盖不同主题:
+   - 3 条关于 "WebSocket reconnect heartbeat"
+   - 3 条关于 "database migration schema"
+   - 4 条关于其他不相关主题
+2. 通过 CCUI create_session API 创建新 Claude session
+   - 初始消息: "fix the WebSocket reconnect logic bug"
+3. 检查 system prompt 中的 <shared-knowledge> 块:
+   a. 存在 <shared-knowledge> 标签
+   b. priority="supplementary"
+   c. WebSocket 相关条目被注入（而非数据库条目）— Layer A 生效
+   d. 包含 "KNOWLEDGE STORE USAGE:" 行为指令 — Layer C 生效
+   e. 若知识库总数 > 注入数，包含 "N entries shown / M total available"
+4. 重复步骤 2-3，初始消息改为 "run database migration"
+   - 验证注入的是 database 相关条目（Layer A 按任务切换）
 ```
 
-验证方式: 创建 session 后读取 session 的消息，或在 core.ts 添加临时调试日志。
+验证方式: 在 `core.ts` 注入点添加临时调试日志，或通过 session 消息流观察。
 
 ### S-04: Session Summary 自动提取
 
@@ -273,6 +349,39 @@
 1. 创建 N 条不同 scope/category/status 的条目
 2. 调用 stats 端点
 3. 验证: total = N, byScope/byCategory/byStatus 各子项之和 = total
+```
+
+### S-09: FTS 注入 vs 列表注入对比 (Layer A)
+
+```
+1. 填充 20 条条目，10 条关于 "authentication JWT token"，10 条关于 "caching Redis TTL"
+2. 场景 A — 有 taskContext:
+   创建 session，初始消息 "implement JWT refresh token rotation"
+   → 验证注入的条目主要来自 authentication 主题（≥ 6 of 10）
+   → 验证 caching 相关条目几乎不出现（≤ 2 of 10）
+3. 场景 B — 无 taskContext（空消息或仅停用词）:
+   → 验证 fallback 到列表模式（按 useCount 排序，两个主题混合出现）
+4. 场景 C — taskContext 关键词无命中:
+   → 消息 "implement something new"（无 auth/cache 关键词）
+   → FTS 无结果 → fallback 到列表模式
+```
+
+### S-10: 行为指令引导 agent 主动查询 (Layer C)
+
+```
+目标: 验证 Claude agent 在注入块中的行为指令有效引导其调用 query_knowledge
+
+1. 填充 30 条条目（各种主题）
+2. 创建 session，初始消息 "refactor the authentication module"
+3. 注入块内容（预期）:
+   - 包含 "10 entries shown / 30 total available" 提示
+   - 包含 "Use `query_knowledge` if you need knowledge about a topic not covered here"
+4. 在 session 中提问关于注入块未覆盖的主题
+   (e.g., "are there any caching patterns we've established?")
+5. 验证: agent 主动调用了 query_knowledge MCP tool
+   → session 工具调用日志中出现 query_knowledge
+
+注: 这是人工观察测试，需要真实 session 交互。
 ```
 
 ---
@@ -345,21 +454,31 @@ test_cleanup() { ... }
 
 ## 优先级
 
-| 优先级 | 测试类别         | 编号                 | 理由                  |
-| ------ | ---------------- | -------------------- | --------------------- |
-| **P0** | DB 基本 CRUD     | D-01~D-08            | 数据层基础            |
-| **P0** | 写入去重         | R-02~R-03            | 防数据膨胀核心        |
-| **P0** | 冲突检测         | R-04~R-06            | Phase 3 核心          |
-| **P0** | Cleanup 正确性   | D-26~D-32, C-01~C-04 | 避免误删              |
-| **P1** | FTS 搜索         | D-09~D-16            | 查询核心              |
-| **P1** | API 端点         | A-01~A-19            | HTTP 层完整性         |
-| **P1** | E2E 完整生命周期 | S-01                 | 全链路验证            |
-| **P1** | Session 注入     | S-03                 | Phase 2 核心          |
-| **P2** | Formatter        | F-01~F-08            | 输出格式              |
-| **P2** | MCP 工具         | M-01~M-14            | 上层接口              |
-| **P2** | 自动提取         | S-04~S-05            | 已有逻辑验证          |
-| **P3** | 并发写入         | S-07                 | SQLite WAL 低风险     |
-| **P3** | 安全性           | A-20~A-22            | localhost-only 已保护 |
+| 优先级 | 测试类别                   | 编号                 | 理由                            |
+| ------ | -------------------------- | -------------------- | ------------------------------- |
+| **P0** | DB 基本 CRUD               | D-01~D-08            | 数据层基础                      |
+| **P0** | 写入去重                   | R-02~R-03            | 防数据膨胀核心                  |
+| **P0** | 冲突检测                   | R-04~R-06            | Phase 3 核心                    |
+| **P0** | Cleanup 正确性             | D-26~D-32, C-01~C-04 | 避免误删                        |
+| **P0** | extractKeywords 基础       | KW-01~KW-04          | Layer A 输入质量基础            |
+| **P0** | FTS 注入路径               | I-03~I-05, I-09~I-10 | Layer A 核心逻辑                |
+| **P0** | LLM fallback 安全性        | I-16, L-07, L-08     | 注入不能阻塞 session 创建       |
+| **P1** | FTS 搜索                   | D-09~D-16            | 查询核心                        |
+| **P1** | API 端点                   | A-01~A-19            | HTTP 层完整性                   |
+| **P1** | E2E 完整生命周期           | S-01                 | 全链路验证                      |
+| **P1** | Session 注入（Phase 4 版） | S-03                 | FTS + Layer C 验证              |
+| **P1** | FTS vs 列表注入对比        | S-09                 | Layer A 效果验证                |
+| **P1** | Formatter 行为指令         | F-09~F-14            | Layer C 输出正确性              |
+| **P1** | LLM select 基础            | L-01~L-03, L-09      | Layer B 核心路径                |
+| **P2** | Formatter 基础             | F-01~F-08            | 输出格式                        |
+| **P2** | MCP 工具                   | M-01~M-14            | 上层接口                        |
+| **P2** | 自动提取                   | S-04~S-05            | 已有逻辑验证                    |
+| **P2** | extractKeywords 边界       | KW-05~KW-08          | 健壮性                          |
+| **P2** | LLM select 边界            | L-04~L-06            | 异常输入处理                    |
+| **P2** | async/await 正确性         | I-12, I-21           | 调用链不阻塞                    |
+| **P3** | 行为指令引导 agent         | S-10                 | 人工观察，效果依赖 agent 理解力 |
+| **P3** | 并发写入                   | S-07                 | SQLite WAL 低风险               |
+| **P3** | 安全性                     | A-20~A-22            | localhost-only 已保护           |
 
 ## 合并标准
 
