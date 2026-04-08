@@ -57,10 +57,10 @@ Ordered by relevance (most relevant first). No explanation.`;
 
   const baseUrl = process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com';
 
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000); // 5s timeout
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000); // 5s timeout
 
+  try {
     const response = await fetch(`${baseUrl}/v1/messages`, {
       method: 'POST',
       headers: {
@@ -75,8 +75,6 @@ Ordered by relevance (most relevant first). No explanation.`;
       }),
       signal: controller.signal,
     });
-
-    clearTimeout(timeout);
 
     if (!response.ok) {
       log.warn('Knowledge LLM selection: API error', { status: response.status });
@@ -127,5 +125,7 @@ Ordered by relevance (most relevant first). No explanation.`;
       log.warn('Knowledge LLM selection: failed', { err });
     }
     return candidates.slice(0, maxSelect).map((c) => c.id);
+  } finally {
+    clearTimeout(timeout);
   }
 }
