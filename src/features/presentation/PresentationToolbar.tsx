@@ -43,11 +43,11 @@ const PresentationToolbar: React.FC<PresentationToolbarProps> = ({
         visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'
       }`}
     >
-      <div className="flex items-center gap-4 px-5 py-2.5 rounded-full bg-gray-800/90 backdrop-blur-sm border border-gray-700 shadow-2xl">
+      <div className="flex items-center gap-4 px-5 py-2.5 rounded-full bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm border border-gray-200 dark:border-gray-700 shadow-2xl">
         {/* Exit button */}
         <button
           onClick={onExit}
-          className="flex items-center gap-1.5 text-gray-400 hover:text-white transition-colors text-sm"
+          className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors text-sm"
           title={t('fab.presentExitTitle', 'Exit (ESC)')}
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -61,7 +61,7 @@ const PresentationToolbar: React.FC<PresentationToolbarProps> = ({
           <span>{t('fab.presentExit', 'Exit')}</span>
         </button>
 
-        <div className="w-px h-5 bg-gray-600" />
+        <div className="w-px h-5 bg-gray-200 dark:bg-gray-600" />
 
         {/* Font size */}
         <div className="flex items-center gap-1">
@@ -71,8 +71,8 @@ const PresentationToolbar: React.FC<PresentationToolbarProps> = ({
               onClick={() => onFontSizeChange(size)}
               className={`px-2 py-1 rounded text-xs font-medium transition-colors ${
                 fontSize === size
-                  ? 'bg-blue-500/30 text-blue-400'
-                  : 'text-gray-400 hover:text-white'
+                  ? 'bg-blue-500/20 dark:bg-blue-500/30 text-blue-600 dark:text-blue-400'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
               }`}
             >
               {FONT_LABELS[size]}
@@ -80,7 +80,7 @@ const PresentationToolbar: React.FC<PresentationToolbarProps> = ({
           ))}
         </div>
 
-        <div className="w-px h-5 bg-gray-600" />
+        <div className="w-px h-5 bg-gray-200 dark:bg-gray-600" />
 
         {/* Filter level */}
         <div className="flex items-center gap-1">
@@ -90,8 +90,8 @@ const PresentationToolbar: React.FC<PresentationToolbarProps> = ({
               onClick={() => onFilterChange(level)}
               className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
                 filterLevel === level
-                  ? 'bg-blue-500/30 text-blue-400'
-                  : 'text-gray-400 hover:text-white'
+                  ? 'bg-blue-500/20 dark:bg-blue-500/30 text-blue-600 dark:text-blue-400'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
               }`}
             >
               {filterLabels[level]}

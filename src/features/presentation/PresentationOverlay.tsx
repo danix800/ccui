@@ -38,7 +38,7 @@ const PresentationOverlay: React.FC<PresentationOverlayProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-[9999] dark bg-gray-950 transition-opacity duration-300 ${
+      className={`fixed inset-0 z-[9999] bg-white dark:bg-gray-950 transition-opacity duration-300 ${
         animateIn ? 'opacity-100' : 'opacity-0'
       }`}
     >
@@ -50,7 +50,7 @@ const PresentationOverlay: React.FC<PresentationOverlayProps> = ({
           }`}
         >
           {filtered.length === 0 ? (
-            <div className="text-center text-gray-500 mt-20 text-lg">
+            <div className="text-center text-gray-400 dark:text-gray-500 mt-20 text-lg">
               No messages to display with current filter.
             </div>
           ) : (
