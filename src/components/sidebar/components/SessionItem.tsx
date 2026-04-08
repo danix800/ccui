@@ -13,10 +13,10 @@ import { createLogger } from '@/utils/logger';
 import { cn } from '@/utils/twUtils';
 
 import type { SessionData } from '@/types/hooks';
-
-const log = createLogger('SessionItem');
 import type { TFunction } from '@/utils/sidebarUtils';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
+
+const log = createLogger('SessionItem');
 
 interface SessionItemProps {
   currentTime: Date;

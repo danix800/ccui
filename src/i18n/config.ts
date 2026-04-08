@@ -15,8 +15,6 @@ import { initReactI18next } from 'react-i18next';
 
 // Import translation resources
 import { languages } from '@/i18n/languages';
-
-const log = createLogger('i18nConfig');
 import enAuth from '@/i18n/locales/en/auth.json';
 import enChat from '@/i18n/locales/en/chat.json';
 import enCodeEditor from '@/i18n/locales/en/codeEditor.json';
@@ -30,6 +28,8 @@ import zhCommon from '@/i18n/locales/zh-CN/common.json';
 import zhSettings from '@/i18n/locales/zh-CN/settings.json';
 import zhSidebar from '@/i18n/locales/zh-CN/sidebar.json';
 import { createLogger } from '@/utils/logger';
+
+const log = createLogger('i18nConfig');
 
 // Import supported languages configuration
 
