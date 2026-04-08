@@ -605,7 +605,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     isDragging: isFabDragging,
     style: fabStyle,
     isAboveCenter,
-    handleMouseDown: handleFabMouseDown,
+    handlePointerDown: handleFabPointerDown,
   } = useFabDraggable('chatFabPosition', { right: 24, bottom: 200 });
   // Track the number of processed WebSocket messages to handle batched updates.
   // Initialize from current backlog to avoid replaying historical events into
@@ -1508,11 +1508,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                 ...fabStyle,
                 cursor: isFabDragging ? 'grabbing' : 'grab',
                 userSelect: isFabDragging ? 'none' : undefined,
+                touchAction: 'none',
               }}
-              onMouseDown={(e) => {
+              onPointerDown={(e) => {
                 // Don't initiate drag when clicking on buttons
                 if ((e.target as HTMLElement).closest('button')) return;
-                handleFabMouseDown(e);
+                handleFabPointerDown(e);
               }}
             >
               <div className="flex items-center gap-1 p-1 rounded-full bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm shadow-lg border border-gray-200/60 dark:border-gray-700/60 hover:shadow-xl hover:border-gray-300 dark:hover:border-gray-600 transition-all duration-200">

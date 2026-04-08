@@ -16,7 +16,7 @@ interface UseFabDraggableReturn {
   style: { right: number; bottom: number };
   /** Whether the FAB is above the vertical center of the viewport (for sub-menu direction) */
   isAboveCenter: boolean;
-  handleMouseDown: (e: React.MouseEvent) => void;
+  handlePointerDown: (e: React.PointerEvent) => void;
 }
 
 /**
@@ -87,9 +87,10 @@ export function useFabDraggable(
     return () => window.removeEventListener('resize', onResize);
   }, [clamp]);
 
-  const handleMouseDown = useCallback(
-    (e: React.MouseEvent) => {
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent) => {
       e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
       setIsDragging(true);
       dragRef.current = {
         startX: e.clientX,
@@ -107,7 +108,7 @@ export function useFabDraggable(
 
     const start = dragRef.current;
 
-    const onMove = (e: MouseEvent) => {
+    const onMove = (e: PointerEvent) => {
       // Moving right increases clientX → decrease `right`
       // Moving down increases clientY → decrease `bottom`
       const deltaX = e.clientX - start.startX;
@@ -122,14 +123,14 @@ export function useFabDraggable(
 
     const onUp = () => setIsDragging(false);
 
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
     document.body.style.cursor = 'grabbing';
     document.body.style.userSelect = 'none';
 
     return () => {
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
     };
@@ -141,6 +142,6 @@ export function useFabDraggable(
     isDragging,
     style: { right: position.right, bottom: position.bottom },
     isAboveCenter,
-    handleMouseDown,
+    handlePointerDown,
   };
 }
