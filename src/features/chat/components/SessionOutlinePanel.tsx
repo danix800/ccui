@@ -273,17 +273,22 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
     return result;
   }, [activeMessageIds, entries]);
 
-  // Auto-scroll the outline panel to keep highlighted entries visible.
+  // Auto-scroll the outline panel to keep the entire highlighted region visible.
+  // Scroll to the last highlighted entry so the bottom of the range is always shown.
+  // With `block: 'nearest'`, this only scrolls when the entry is outside the viewport.
   useEffect(() => {
     if (activeEntryIds.size === 0 || !listRef.current) return;
 
     const buttons = listRef.current.querySelectorAll('button');
+    let lastActiveBtn: Element | null = null;
     for (const btn of buttons) {
       const entryId = btn.getAttribute('data-entry-id');
       if (entryId && activeEntryIds.has(entryId)) {
-        btn.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        break;
+        lastActiveBtn = btn;
       }
+    }
+    if (lastActiveBtn) {
+      lastActiveBtn.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
   }, [activeEntryIds]);
 
