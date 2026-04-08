@@ -153,6 +153,13 @@ export function trackAssistantMessage(sessionId: string, text: string): void {
 }
 
 /**
+ * Get the last tracked assistant message for a session.
+ */
+export function getLastAssistantMessage(sessionId: string): string | undefined {
+  return lastAssistantMessages.get(sessionId);
+}
+
+/**
  * Clear tracked messages for a session.
  */
 export function clearTrackedMessages(sessionId: string): void {

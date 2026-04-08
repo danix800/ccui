@@ -26,6 +26,7 @@ import {
 } from '@server/index/shared-state';
 import { stopStream } from '@server/notifications/stream-client';
 import indexer from '@server/services/indexer';
+import knowledgeLifecycle from '@server/services/knowledge-lifecycle';
 import { createLogger } from '@server/utils/logger';
 
 const log = createLogger(import.meta.url);
@@ -86,6 +87,9 @@ export async function startServer(PORT: number): Promise<void> {
 
       // Start the message indexer service
       indexer.start();
+
+      // Start knowledge lifecycle service (periodic cleanup)
+      knowledgeLifecycle.start();
     });
   } catch (error) {
     log.error('Failed to start server:', { err: error });
@@ -103,6 +107,9 @@ async function gracefulCleanup(): Promise<void> {
 
   // 2. Stop periodic indexer
   indexer.stop();
+
+  // 2.5. Stop knowledge lifecycle service
+  knowledgeLifecycle.stop();
 
   // 3. Stop all openvscode-server editor instances
   stopAllEditors();

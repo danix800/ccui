@@ -2075,12 +2075,13 @@ async def reinforce_knowledge(
 async def cleanup_knowledge() -> str:
     """
     Run knowledge store cleanup: decay stale entries, deprecate low-confidence ones,
-    purge old deprecated entries.
+    resolve contested entries, purge old deprecated entries.
 
-    This performs three operations:
+    This performs four operations:
     1. Decay: Entries not used in 30+ days lose 0.1 confidence (floor 0.1)
     2. Deprecate: Entries with confidence < 0.3 and unused 30+ days → deprecated
-    3. Purge: Deprecated entries older than 90 days → permanently deleted
+    3. Resolve: Contested entries with confidence gap > 0.3 after 7+ days → winner stays, loser deprecated
+    4. Purge: Deprecated entries older than 90 days → permanently deleted
 
     Safe to run anytime. Idempotent.
     """
@@ -2097,6 +2098,7 @@ async def cleanup_knowledge() -> str:
                     f"Knowledge cleanup complete:\n"
                     f"  - Decayed: {data.get('decayed', 0)} entries (confidence reduced)\n"
                     f"  - Deprecated: {data.get('deprecated', 0)} entries (marked deprecated)\n"
+                    f"  - Resolved: {data.get('resolved', 0)} contested entries (winner kept)\n"
                     f"  - Deleted: {data.get('deleted', 0)} entries (permanently removed)"
                 )
             else:

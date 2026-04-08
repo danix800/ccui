@@ -848,32 +848,34 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
 
       const success = setSessionSummary(sessionId, summary);
       if (success) {
-        // Auto-extract knowledge from summary if session didn't save any manually
-        try {
-          if (!knowledgeRepo.hasEntriesForSession(sessionId)) {
-            const session = getSession(sessionId);
-            const projectPath = session?.projectPath;
-            const scope = projectPath ? `project:${resolveProjectId(projectPath)}` : 'global';
-            const branch = projectPath ? getCurrentBranch(projectPath) : null;
+        // Auto-extract knowledge from summary if enabled and session didn't save any manually
+        if (process.env.KNOWLEDGE_AUTO_EXTRACT !== 'false') {
+          try {
+            if (!knowledgeRepo.hasEntriesForSession(sessionId)) {
+              const session = getSession(sessionId);
+              const projectPath = session?.projectPath;
+              const scope = projectPath ? `project:${resolveProjectId(projectPath)}` : 'global';
+              const branch = projectPath ? getCurrentBranch(projectPath) : null;
 
-            knowledgeRepo.save(summary, 'fact', {
-              scope: scope as 'global' | `project:${string}` | `branch:${string}`,
-              projectId: projectPath ? resolveProjectId(projectPath) : null,
-              branch,
-              confidence: 0.6,
-              sourceType: 'extraction',
-              sourceId: sessionId,
-              tags: ['auto-extracted', 'session-summary'],
-            });
-            log.info('Knowledge auto-extraction: saved session summary', { sessionId, scope });
-          } else {
-            log.debug('Knowledge auto-extraction: skipped, session already has entries', {
-              sessionId,
-            });
+              knowledgeRepo.save(summary, 'fact', {
+                scope: scope as 'global' | `project:${string}` | `branch:${string}`,
+                projectId: projectPath ? resolveProjectId(projectPath) : null,
+                branch,
+                confidence: 0.6,
+                sourceType: 'extraction',
+                sourceId: sessionId,
+                tags: ['auto-extracted', 'session-summary'],
+              });
+              log.info('Knowledge auto-extraction: saved session summary', { sessionId, scope });
+            } else {
+              log.debug('Knowledge auto-extraction: skipped, session already has entries', {
+                sessionId,
+              });
+            }
+          } catch (err) {
+            // Best-effort — never block summary setting
+            log.warn('Knowledge auto-extraction failed, continuing', { err, sessionId });
           }
-        } catch (err) {
-          // Best-effort — never block summary setting
-          log.warn('Knowledge auto-extraction failed, continuing', { err, sessionId });
         }
 
         res.json({ success: true, message: 'Summary set' });

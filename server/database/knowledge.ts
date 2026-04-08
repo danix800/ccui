@@ -499,6 +499,66 @@ const knowledgeDb = {
     return result.changes;
   },
 
+  // Resolve contested entries: if one has significantly higher confidence, keep it and deprecate the other.
+  // Only resolves entries that have been contested for at least `daysThreshold` days.
+  resolveContestedEntries: (confidenceGap: number = 0.3, daysThreshold: number = 7): number => {
+    // Find all contested entries that are old enough
+    const contested = db
+      .prepare(
+        `
+      SELECT id, content, confidence, category, tags, updated_at
+      FROM knowledge_entries
+      WHERE status = 'contested'
+        AND updated_at < datetime('now', '-' || ? || ' days')
+      ORDER BY category, confidence DESC
+    `
+      )
+      .all(daysThreshold) as Array<{
+      id: string;
+      content: string;
+      confidence: number;
+      category: string;
+      tags: string;
+      updated_at: string;
+    }>;
+
+    if (contested.length === 0) return 0;
+
+    // Group by category+tags overlap to find related contested pairs
+    let resolved = 0;
+    const processed = new Set<string>();
+
+    for (const entry of contested) {
+      if (processed.has(entry.id)) continue;
+
+      // Find other contested entries in the same category
+      const peers = contested.filter(
+        (e) => e.id !== entry.id && !processed.has(e.id) && e.category === entry.category
+      );
+
+      for (const peer of peers) {
+        const gap = Math.abs(entry.confidence - peer.confidence);
+        if (gap >= confidenceGap) {
+          // Deprecate the lower-confidence one
+          const loserId = entry.confidence >= peer.confidence ? peer.id : entry.id;
+          const winnerId = entry.confidence >= peer.confidence ? entry.id : peer.id;
+          db.prepare(
+            `UPDATE knowledge_entries SET status = 'deprecated', updated_at = datetime('now') WHERE id = ?`
+          ).run(loserId);
+          // Restore winner to active
+          db.prepare(
+            `UPDATE knowledge_entries SET status = 'active', updated_at = datetime('now') WHERE id = ?`
+          ).run(winnerId);
+          processed.add(loserId);
+          processed.add(winnerId);
+          resolved++;
+          break;
+        }
+      }
+    }
+    return resolved;
+  },
+
   // Purge old deprecated entries
   purgeOldDeprecated: (daysThreshold: number = 90): number => {
     const result = db

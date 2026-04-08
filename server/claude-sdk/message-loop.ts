@@ -21,6 +21,7 @@ import {
 } from '@server/claude-sdk/suggestion';
 import { appSessionDb } from '@server/database/app-sessions';
 import { tokenUsageDb } from '@server/database/token-usage';
+import { autoExtractSessionKnowledge } from '@server/jobs/knowledge-cleanup';
 import { notifySessionCompleted, notifySessionError } from '@server/notifications/events';
 import { sessionEntryCache, cwdToProjectName } from '@server/services/session-entry-cache';
 import { createLogger } from '@server/utils/logger';
@@ -594,6 +595,7 @@ export function handleQueryCompletion({
     if (capturedSessionId) {
       updateSessionStatus(capturedSessionId, 'completed');
       notifySessionCompleted(capturedSessionId, options.cwd || process.cwd());
+      autoExtractSessionKnowledge(capturedSessionId, options.cwd);
     }
   } else {
     // Mark session as completed and schedule delayed cleanup
@@ -601,6 +603,7 @@ export function handleQueryCompletion({
     if (capturedSessionId) {
       scheduleSessionRemoval(capturedSessionId, 'completed');
       notifySessionCompleted(capturedSessionId, options.cwd || process.cwd());
+      autoExtractSessionKnowledge(capturedSessionId, options.cwd);
     }
   }
 }

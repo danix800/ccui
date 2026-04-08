@@ -2,6 +2,7 @@ import express from 'express';
 
 import { runKnowledgeCleanup } from '@server/jobs/knowledge-cleanup';
 import knowledgeRepo from '@server/repositories/knowledge';
+import knowledgeLifecycle from '@server/services/knowledge-lifecycle';
 import { createLogger } from '@server/utils/logger';
 
 import type { KnowledgeCategory, KnowledgeScope } from '@server/database/knowledge';
@@ -107,6 +108,9 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
     } = req.query as Record<string, string | undefined>;
 
     try {
+      // Lazy cleanup trigger — runs at most once per 24h
+      knowledgeLifecycle.triggerIfStale();
+
       if (q) {
         // FTS search mode
         const entries = knowledgeRepo.query({
