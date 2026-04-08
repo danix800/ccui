@@ -244,7 +244,14 @@
     "debug": "Debug",
     "split": "Split",
     "splitEnable": "Split view",
-    "splitDisable": "Exit split view"
+    "splitDisable": "Exit split view",
+    "present": "Present",
+    "presentEnable": "Enter presentation mode",
+    "presentExit": "Exit",
+    "presentExitTitle": "Exit (ESC)",
+    "filterAll": "All",
+    "filterSmart": "Smart",
+    "filterChat": "Chat"
   },
   "outline": {
     "title": "Outline",

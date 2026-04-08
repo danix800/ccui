@@ -1731,10 +1731,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                       <button
                         onClick={presentation.enter}
                         className="flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-                        title="Enter presentation mode"
+                        title={t('fab.presentEnable', 'Enter presentation mode')}
                       >
                         <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
-                          Present
+                          {t('fab.present', 'Present')}
                         </span>
                         <svg
                           className="w-4 h-4 flex-shrink-0"

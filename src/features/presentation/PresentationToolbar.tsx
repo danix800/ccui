@@ -1,5 +1,6 @@
 // src/features/presentation/PresentationToolbar.tsx
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 import type { FilterLevel, FontSize } from '@/features/presentation/types';
 
@@ -11,12 +12,6 @@ interface PresentationToolbarProps {
   onFilterChange: (level: FilterLevel) => void;
   onFontSizeChange: (size: FontSize) => void;
 }
-
-const FILTER_LABELS: Record<FilterLevel, string> = {
-  all: 'All',
-  smart: 'Smart',
-  conversation: 'Chat',
-};
 
 const FONT_LABELS: Record<FontSize, string> = {
   normal: 'A',
@@ -32,8 +27,15 @@ const PresentationToolbar: React.FC<PresentationToolbarProps> = ({
   onFilterChange,
   onFontSizeChange,
 }) => {
+  const { t } = useTranslation('chat');
   const filterLevels: FilterLevel[] = ['all', 'smart', 'conversation'];
   const fontSizes: FontSize[] = ['normal', 'large', 'xlarge'];
+
+  const filterLabels: Record<FilterLevel, string> = {
+    all: t('fab.filterAll', 'All'),
+    smart: t('fab.filterSmart', 'Smart'),
+    conversation: t('fab.filterChat', 'Chat'),
+  };
 
   return (
     <div
@@ -46,7 +48,7 @@ const PresentationToolbar: React.FC<PresentationToolbarProps> = ({
         <button
           onClick={onExit}
           className="flex items-center gap-1.5 text-gray-400 hover:text-white transition-colors text-sm"
-          title="Exit (ESC)"
+          title={t('fab.presentExitTitle', 'Exit (ESC)')}
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
@@ -56,7 +58,7 @@ const PresentationToolbar: React.FC<PresentationToolbarProps> = ({
               d="M6 18L18 6M6 6l12 12"
             />
           </svg>
-          <span>Exit</span>
+          <span>{t('fab.presentExit', 'Exit')}</span>
         </button>
 
         <div className="w-px h-5 bg-gray-600" />
@@ -92,7 +94,7 @@ const PresentationToolbar: React.FC<PresentationToolbarProps> = ({
                   : 'text-gray-400 hover:text-white'
               }`}
             >
-              {FILTER_LABELS[level]}
+              {filterLabels[level]}
             </button>
           ))}
         </div>
