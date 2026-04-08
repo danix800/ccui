@@ -164,9 +164,11 @@ export function renderBashToolInput(
 
   return (
     <div className="my-2">
-      <div className="group relative bg-gray-900 dark:bg-gray-950 rounded-md px-3 py-2 font-mono text-sm">
+      <div className="group relative bg-gray-900 dark:bg-gray-950 rounded-md px-3 py-2 font-mono text-sm overflow-hidden">
         <span className="text-green-400">$</span>
-        <span className="text-gray-100 ml-2">{input.command}</span>
+        <span className="text-gray-100 ml-2 whitespace-pre-wrap [overflow-wrap:anywhere]">
+          {input.command}
+        </span>
         <CopyButton
           text={input.command}
           className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity"
