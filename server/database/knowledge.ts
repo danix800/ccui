@@ -400,10 +400,13 @@ const knowledgeDb = {
 
   // Find similar entries via FTS (for dedup check at write time)
   findSimilar: (content: string, scope: string, category: string, limit = 3): KnowledgeEntry[] => {
-    // Use first ~100 chars of content as query to avoid FTS syntax issues
+    // Use first ~100 chars of content as query to avoid FTS syntax issues.
+    // Strip FTS5 operators: quotes, wildcards, parens, brackets, caret,
+    // and leading dashes (FTS5 treats `-token` as NOT).
     const queryText = content
       .slice(0, 100)
-      .replace(/['"*()]/g, ' ')
+      .replace(/['"*()^{}[\]]/g, ' ')
+      .replace(/(^|\s)-/g, '$1')
       .trim();
     if (!queryText) return [];
 
