@@ -97,9 +97,9 @@ const DevTab: React.FC = () => {
     }
   }, [logContent]);
 
-  const fetchWorktrees = useCallback(async () => {
+  const fetchWorktrees = useCallback(async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = await fetch('/api/debug/worktrees');
       if (res.ok) {
         const data = (await res.json()) as { worktrees: WorktreeInfo[]; currentPath: string };
@@ -122,8 +122,7 @@ const DevTab: React.FC = () => {
       setActionLoading(name);
       try {
         await fetch(`/api/debug/worktrees/${encodeURIComponent(name)}/start`, { method: 'POST' });
-        await new Promise((resolve) => setTimeout(resolve, 2000));
-        await fetchWorktrees();
+        await fetchWorktrees(true);
       } catch {
         // Ignore errors
       } finally {
@@ -138,8 +137,7 @@ const DevTab: React.FC = () => {
       setActionLoading(name);
       try {
         await fetch(`/api/debug/worktrees/${encodeURIComponent(name)}/stop`, { method: 'POST' });
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-        await fetchWorktrees();
+        await fetchWorktrees(true);
       } catch {
         // Ignore errors
       } finally {
@@ -206,7 +204,7 @@ const DevTab: React.FC = () => {
     minWidth: 60,
   };
 
-  if (loading) {
+  if (loading && worktrees.length === 0) {
     return (
       <div
         style={{
@@ -482,7 +480,7 @@ const DevTab: React.FC = () => {
           {t('debug.dev.title')}
         </span>
         <button
-          onClick={() => void fetchWorktrees()}
+          onClick={() => void fetchWorktrees(true)}
           style={btnBase}
           title={t('debug.dev.refresh')}
         >
