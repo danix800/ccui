@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 
 import MessageMetadataTooltip from '@/features/chat/components/MessageMetadataTooltip';
 
@@ -41,8 +42,8 @@ const MessageTimestamp: React.FC<MessageTimestampProps> = ({
       </MessageMetadataTooltip>
       <div className="flex items-center gap-1">
         {jumpLink && (
-          <a
-            href={`/session/${jumpLink}`}
+          <Link
+            to={`/session/${jumpLink}`}
             title="Jump to session"
             className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-400 hover:text-blue-500 dark:hover:text-blue-400"
           >
@@ -54,7 +55,7 @@ const MessageTimestamp: React.FC<MessageTimestampProps> = ({
                 d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
               />
             </svg>
-          </a>
+          </Link>
         )}
         {/* Copy button for assistant messages with content */}
         {message.type === 'assistant' && message.content && !message.isToolUse && CopyButton && (
