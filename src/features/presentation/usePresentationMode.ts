@@ -44,7 +44,8 @@ export function usePresentationMode() {
     if (!isActive) return;
 
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' || e.key === 'F5') {
+        e.preventDefault();
         setIsActive(false);
         return;
       }
@@ -78,6 +79,21 @@ export function usePresentationMode() {
 
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
+  }, [isActive]);
+
+  // F5 to enter presentation mode (global, when not active)
+  useEffect(() => {
+    if (isActive) return;
+
+    const handleF5 = (e: KeyboardEvent) => {
+      if (e.key === 'F5') {
+        e.preventDefault();
+        setIsActive(true);
+      }
+    };
+
+    window.addEventListener('keydown', handleF5);
+    return () => window.removeEventListener('keydown', handleF5);
   }, [isActive]);
 
   // Lock body scroll when active
