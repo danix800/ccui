@@ -502,7 +502,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         // (Claude sessions get injection via system prompt append in core.ts)
         let finalMessage = markedMessage;
         if (resolvedProvider !== 'claude' && projectPath) {
-          finalMessage = buildKnowledgeInjectionForMessage(
+          finalMessage = await buildKnowledgeInjectionForMessage(
             markedMessage,
             projectPath,
             resolvedProvider

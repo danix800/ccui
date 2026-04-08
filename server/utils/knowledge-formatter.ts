@@ -10,6 +10,39 @@ type AgentType = 'claude' | 'codex' | 'opencode' | 'cursor';
 const MAX_KNOWLEDGE_CHARS = 4000; // ~1000 tokens
 
 /**
+ * Build agent-specific behavior hints for the knowledge block (Layer C).
+ * Tells the agent how to interact with the knowledge store: when to query,
+ * when to save, and how many entries are available beyond those injected.
+ */
+function buildBehaviorHints(
+  agentType: AgentType,
+  injectedCount: number,
+  totalAvailable?: number
+): string {
+  const availableHint =
+    totalAvailable && totalAvailable > injectedCount
+      ? `\n  ${injectedCount} entries shown / ${totalAvailable} total available in knowledge store.`
+      : '';
+
+  if (agentType === 'claude') {
+    return `
+KNOWLEDGE STORE USAGE:
+- These ${injectedCount} entries complement your local MEMORY.md.${availableHint}
+- Use \`query_knowledge\` if you need knowledge about a topic not covered here or in MEMORY.md.
+- Use \`save_knowledge\` to persist insights that other sessions or projects should know.
+- Use \`reinforce_knowledge\` when you verify or rely on an entry from this block.`;
+  }
+
+  // Non-Claude agents: knowledge store is their primary memory
+  return `
+KNOWLEDGE STORE USAGE:
+- These ${injectedCount} entries are your persistent memory across sessions.${availableHint}
+- ALWAYS call \`query_knowledge\` at the start of a task to check for relevant prior knowledge.
+- ALWAYS call \`save_knowledge\` when you discover important patterns, decisions, or gotchas.
+- Use \`reinforce_knowledge\` when you verify or rely on an entry from this block.`;
+}
+
+/**
  * Format knowledge entries into a <shared-knowledge> block for injection
  * into a session's initial context.
  *
@@ -17,14 +50,18 @@ const MAX_KNOWLEDGE_CHARS = 4000; // ~1000 tokens
  * metadata inline (date, confidence, evidence), and respects a character
  * limit to avoid context bloat.
  *
- * Returns empty string if no entries.
+ * Layer C: Appends behavior hints telling the agent how to interact with
+ * the knowledge store (query more, save new, reinforce existing).
+ *
+ * Returns empty string if no entries and no totalAvailable.
  */
 export function formatKnowledgeForContext(
   entries: KnowledgeEntry[],
   agentType: AgentType = 'claude',
-  maxChars: number = MAX_KNOWLEDGE_CHARS
+  maxChars: number = MAX_KNOWLEDGE_CHARS,
+  totalAvailable?: number
 ): string {
-  if (entries.length === 0) return '';
+  if (entries.length === 0 && !totalAvailable) return '';
 
   const priority = agentType === 'claude' ? 'supplementary' : 'primary';
 
@@ -36,6 +73,9 @@ cross-session context that your local memory may not have.`
       : `NOTE: These entries are your persistent memory across sessions.
 Use them as context for your work. You can save new knowledge
 using the save_knowledge tool.`;
+
+  // Layer C: behavior hints
+  const behaviorHints = buildBehaviorHints(agentType, entries.length, totalAvailable);
 
   // Group by scope
   const projectEntries = entries.filter((e) => e.scope.startsWith('project:'));
@@ -74,7 +114,8 @@ using the save_knowledge tool.`;
 
   return (
     `\n<shared-knowledge source="ccui-knowledge-store" priority="${priority}">\n` +
-    `${note}\n\n` +
+    `${note}\n` +
+    `${behaviorHints}\n\n` +
     `${body}\n` +
     `</shared-knowledge>\n`
   );

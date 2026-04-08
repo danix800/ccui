@@ -278,7 +278,10 @@ async function queryClaudeSDK(
     if (options.cwd && !sessionId) {
       // Only inject on new sessions, not resumes
       try {
-        const knowledgeBlock = buildKnowledgeBlock(options.cwd, 'claude');
+        const useLLMSelection = process.env.KNOWLEDGE_LLM_SELECTION === 'true';
+        const knowledgeBlock = await buildKnowledgeBlock(options.cwd, 'claude', command, {
+          useLLMSelection,
+        });
         if (knowledgeBlock) {
           const existingAppend =
             (sdkOptions.systemPrompt as { append?: string } | undefined)?.append ?? '';

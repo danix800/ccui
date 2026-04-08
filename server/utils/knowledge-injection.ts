@@ -1,13 +1,199 @@
 import knowledgeRepo from '@server/repositories/knowledge';
 import { formatKnowledgeForContext } from '@server/utils/knowledge-formatter';
+import { llmSelectRelevant } from '@server/utils/knowledge-llm-select';
 import { createLogger } from '@server/utils/logger';
 import { resolveProjectId, getCurrentBranch } from '@server/utils/project-identity';
 
+import type { KnowledgeEntry } from '@server/database/knowledge';
+
 const log = createLogger(import.meta.url);
+
+// Stopwords for keyword extraction — common English + generic programming terms
+const STOPWORDS = new Set([
+  'the',
+  'a',
+  'an',
+  'is',
+  'are',
+  'was',
+  'were',
+  'be',
+  'been',
+  'being',
+  'have',
+  'has',
+  'had',
+  'do',
+  'does',
+  'did',
+  'will',
+  'would',
+  'could',
+  'should',
+  'may',
+  'might',
+  'shall',
+  'can',
+  'need',
+  'dare',
+  'ought',
+  'to',
+  'of',
+  'in',
+  'for',
+  'on',
+  'with',
+  'at',
+  'by',
+  'from',
+  'as',
+  'into',
+  'through',
+  'during',
+  'before',
+  'after',
+  'above',
+  'below',
+  'between',
+  'under',
+  'again',
+  'further',
+  'then',
+  'once',
+  'here',
+  'there',
+  'when',
+  'where',
+  'why',
+  'how',
+  'all',
+  'both',
+  'each',
+  'few',
+  'more',
+  'most',
+  'other',
+  'some',
+  'such',
+  'no',
+  'nor',
+  'not',
+  'only',
+  'own',
+  'same',
+  'so',
+  'than',
+  'too',
+  'very',
+  'just',
+  'but',
+  'and',
+  'or',
+  'if',
+  'because',
+  'until',
+  'while',
+  'this',
+  'that',
+  'these',
+  'those',
+  'it',
+  'its',
+  'i',
+  'me',
+  'my',
+  'we',
+  'our',
+  'you',
+  'your',
+  'he',
+  'him',
+  'his',
+  'she',
+  'her',
+  'they',
+  'them',
+  'their',
+  'what',
+  'which',
+  'who',
+  'whom',
+  'about',
+  'up',
+  'out',
+  'down',
+  'code',
+  'file',
+  'function',
+  'class',
+  'method',
+  'variable',
+  'value',
+  'type',
+  'return',
+  'import',
+  'export',
+  'const',
+  'let',
+  'var',
+  'please',
+  'help',
+  'want',
+  'make',
+  'add',
+  'fix',
+  'update',
+  'change',
+  'implement',
+  'create',
+  'build',
+  'use',
+  'using',
+  'new',
+  'get',
+  'set',
+]);
+
+/**
+ * Extract search keywords from a task description.
+ * Tokenize → remove stopwords → frequency count → return top N.
+ */
+export function extractKeywords(text: string, maxKeywords: number = 8): string[] {
+  const words = text.toLowerCase().split(/\W+/).filter(Boolean);
+  const meaningful = words.filter((w) => !STOPWORDS.has(w) && w.length >= 2);
+
+  const freq = new Map<string, number>();
+  for (const w of meaningful) {
+    freq.set(w, (freq.get(w) ?? 0) + 1);
+  }
+
+  return [...freq.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, maxKeywords)
+    .map(([word]) => word);
+}
+
+/**
+ * Get the total count of active (non-deprecated) entries across scopes.
+ */
+function getTotalActiveCount(): number {
+  const stats = knowledgeRepo.stats();
+  return stats.total - (stats.byStatus['deprecated'] ?? 0);
+}
+
+export interface BuildKnowledgeBlockOptions {
+  /** Enable LLM-assisted selection (Layer B). Default: false. */
+  useLLMSelection?: boolean;
+}
 
 /**
  * Build knowledge injection block for a given project path.
  * Queries the knowledge store for relevant entries and formats them.
+ *
+ * Layers:
+ * - Layer A: FTS keyword matching from taskContext (zero-cost)
+ * - Layer B: LLM-assisted selection from candidates (optional, async)
+ * - Layer C: Behavior hints in formatted output (always on)
  *
  * Used by both:
  * - core.ts (system prompt append for Claude sessions)
@@ -15,10 +201,12 @@ const log = createLogger(import.meta.url);
  *
  * Returns the formatted block string, or empty string if no relevant entries.
  */
-export function buildKnowledgeBlock(
+export async function buildKnowledgeBlock(
   projectPath: string,
-  agentType: 'claude' | 'codex' | 'opencode' | 'cursor' = 'claude'
-): string {
+  agentType: 'claude' | 'codex' | 'opencode' | 'cursor' = 'claude',
+  taskContext?: string,
+  options?: BuildKnowledgeBlockOptions
+): Promise<string> {
   const projectId = resolveProjectId(projectPath);
   const branch = getCurrentBranch(projectPath);
 
@@ -28,15 +216,44 @@ export function buildKnowledgeBlock(
     scopes.push(`branch:${branch}`);
   }
 
-  const allEntries = [];
-  for (const scope of scopes) {
-    const entries = knowledgeRepo.query({
-      scope,
-      minConfidence: 0.5,
-      limit: scope === 'global' ? 5 : 10,
-      includeDeprecated: false,
-    });
-    allEntries.push(...entries);
+  const allEntries: KnowledgeEntry[] = [];
+
+  // Layer A: FTS keyword matching when taskContext is available
+  if (taskContext) {
+    const keywords = extractKeywords(taskContext);
+
+    if (keywords.length > 0) {
+      const ftsQuery = keywords.join(' OR ');
+
+      for (const scope of scopes) {
+        const entries = knowledgeRepo.query({
+          query: ftsQuery,
+          scope,
+          minConfidence: 0.5,
+          limit: scope === 'global' ? 5 : 10,
+          includeDeprecated: false,
+        });
+        allEntries.push(...entries);
+      }
+
+      log.debug('Knowledge injection: FTS keyword matching', {
+        keywords,
+        ftsHits: allEntries.length,
+      });
+    }
+  }
+
+  // Fallback: if FTS produced no results or no taskContext, use list mode
+  if (allEntries.length === 0) {
+    for (const scope of scopes) {
+      const entries = knowledgeRepo.query({
+        scope,
+        minConfidence: 0.5,
+        limit: scope === 'global' ? 5 : 10,
+        includeDeprecated: false,
+      });
+      allEntries.push(...entries);
+    }
   }
 
   // Deduplicate by ID
@@ -47,25 +264,48 @@ export function buildKnowledgeBlock(
     return true;
   });
 
-  // Sort by use_count DESC, then updated_at DESC
+  // Sort by use_count DESC, then updated_at DESC (FTS rank is already applied by DB)
   uniqueEntries.sort((a, b) => {
     if (b.useCount !== a.useCount) return b.useCount - a.useCount;
     return b.updatedAt.localeCompare(a.updatedAt);
   });
 
+  // Layer B: LLM-assisted selection (optional)
+  let selected = uniqueEntries;
+  if (options?.useLLMSelection && taskContext && uniqueEntries.length > 10) {
+    try {
+      const selectedIds = await llmSelectRelevant(taskContext, uniqueEntries, 10);
+      const idOrder = new Map(selectedIds.map((id, i) => [id, i]));
+      selected = uniqueEntries
+        .filter((e) => idOrder.has(e.id))
+        .sort((a, b) => (idOrder.get(a.id) ?? 99) - (idOrder.get(b.id) ?? 99));
+      log.debug('Knowledge injection: LLM selection applied', {
+        candidates: uniqueEntries.length,
+        selected: selected.length,
+      });
+    } catch (err) {
+      log.warn('Knowledge injection: LLM selection failed, using FTS results', { err });
+    }
+  }
+
   // Limit to 15 entries total
-  const limited = uniqueEntries.slice(0, 15);
+  const limited = selected.slice(0, 15);
 
   if (limited.length === 0) return '';
+
+  const totalCount = getTotalActiveCount();
 
   log.debug('Knowledge injection: found entries', {
     projectId,
     branch,
     count: limited.length,
+    totalAvailable: totalCount,
     agentType,
+    usedFts: !!taskContext,
+    usedLlm: !!options?.useLLMSelection,
   });
 
-  return formatKnowledgeForContext(limited, agentType);
+  return formatKnowledgeForContext(limited, agentType, undefined, totalCount);
 }
 
 /**
@@ -73,17 +313,22 @@ export function buildKnowledgeBlock(
  * Used for non-Claude providers (codex, opencode, cursor) that don't have
  * system prompt append.
  *
+ * The message itself serves as taskContext for FTS matching (Layer A).
+ *
  * Returns the original message with knowledge prepended, or unchanged
  * if no knowledge is available.
  */
-export function buildKnowledgeInjectionForMessage(
+export async function buildKnowledgeInjectionForMessage(
   message: string,
   projectPath: string,
   provider: string
-): string {
+): Promise<string> {
   try {
     const agentType = provider as 'claude' | 'codex' | 'opencode' | 'cursor';
-    const knowledgeBlock = buildKnowledgeBlock(projectPath, agentType);
+    const useLLMSelection = process.env.KNOWLEDGE_LLM_SELECTION === 'true';
+    const knowledgeBlock = await buildKnowledgeBlock(projectPath, agentType, message, {
+      useLLMSelection,
+    });
     if (knowledgeBlock) {
       log.info('Knowledge injection: prepended to initial message', { provider });
       return knowledgeBlock + '\n' + message;
