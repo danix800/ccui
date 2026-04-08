@@ -297,8 +297,15 @@ const knowledgeDb = {
     } = options;
 
     if (query) {
-      // Use FTS for search
-      const ftsParams: (string | number)[] = [query];
+      // Use FTS for search — convert multi-word queries to OR for broader matching.
+      // Also strip FTS5 operators to avoid syntax errors.
+      const sanitized = query
+        .replace(/['"*()^{}[\]]/g, ' ')
+        .replace(/(^|\s)-/g, '$1')
+        .trim();
+      const tokens = sanitized.split(/\s+/).filter(Boolean);
+      const ftsQuery = tokens.length > 1 ? tokens.join(' OR ') : sanitized;
+      const ftsParams: (string | number)[] = [ftsQuery];
 
       let sql = `
         SELECT ke.* FROM knowledge_entries ke
