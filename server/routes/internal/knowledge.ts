@@ -161,6 +161,20 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
   });
 
   // ============================================================================
+  // GET /api/internal/knowledge/metrics — detailed observability metrics
+  // ============================================================================
+  router.get('/knowledge/metrics', localhostOnly, (req: Request, res: Response): void => {
+    try {
+      const days = parseInt(req.query.days as string) || 7;
+      const metrics = knowledgeRepo.metrics(days);
+      res.json({ success: true, days, ...metrics });
+    } catch (error) {
+      log.error('Knowledge: metrics error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
+  // ============================================================================
   // POST /api/internal/knowledge/cleanup — run lifecycle cleanup
   // ============================================================================
   router.post('/knowledge/cleanup', localhostOnly, (_req: Request, res: Response): void => {

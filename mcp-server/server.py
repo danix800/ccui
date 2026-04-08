@@ -2107,6 +2107,73 @@ async def cleanup_knowledge() -> str:
         return f"Error running cleanup: {str(e)}"
 
 
+@mcp.tool()
+async def knowledge_metrics(days: int = 7) -> str:
+    """
+    Get detailed knowledge store metrics for observability.
+
+    Returns inventory (totals, confidence distribution, source types),
+    activity (recent creates/updates/uses, top entries, stale count),
+    and lifecycle metrics (avg confidence, contested/auto-extracted counts).
+
+    Args:
+        days: Time window for activity metrics (default 7)
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge/metrics",
+                params={"days": str(days)},
+                headers=get_headers(),
+                timeout=30.0,
+            )
+            if response.status_code == 200:
+                d = response.json()
+                inv = d.get("inventory", {})
+                act = d.get("activity", {})
+                lc = d.get("lifecycle", {})
+
+                lines = [f"# Knowledge Store Metrics (last {days} days)\n"]
+
+                # Inventory
+                lines.append(f"## Inventory: {inv.get('total', 0)} total entries")
+                lines.append(f"  Status: {inv.get('byStatus', {})}")
+                lines.append(f"  Categories: {inv.get('byCategory', {})}")
+                lines.append(f"  Sources: {inv.get('bySourceType', {})}")
+                conf = inv.get("confidenceHistogram", {})
+                if conf:
+                    bars = " | ".join(f"{k}: {v}" for k, v in sorted(conf.items()))
+                    lines.append(f"  Confidence: {bars}")
+
+                # Activity
+                lines.append(f"\n## Activity (last {days} days)")
+                lines.append(f"  Created: {act.get('recentCreated', 0)}")
+                lines.append(f"  Updated: {act.get('recentUpdated', 0)}")
+                lines.append(f"  Used: {act.get('recentUsed', 0)}")
+                lines.append(f"  Stale (>30d unused): {act.get('staleCount', 0)}")
+                top = act.get("topEntries", [])
+                if top:
+                    lines.append(f"\n  Top {len(top)} most-used:")
+                    for e in top:
+                        lines.append(
+                            f"    [{e['id'][:8]}] used={e['useCount']}x "
+                            f"conf={e['confidence']:.2f} — {e['content'][:80]}"
+                        )
+
+                # Lifecycle
+                lines.append(f"\n## Lifecycle")
+                lines.append(f"  Avg confidence (active): {lc.get('avgConfidence', 0):.3f}")
+                lines.append(f"  Contested: {lc.get('contestedCount', 0)}")
+                lines.append(f"  Auto-extracted: {lc.get('autoExtractedCount', 0)}")
+                lines.append(f"  Manual saves: {lc.get('manualCount', 0)}")
+
+                return "\n".join(lines)
+            else:
+                return f"Error: HTTP {response.status_code} — {response.text[:200]}"
+    except Exception as e:
+        return f"Error fetching metrics: {str(e)}"
+
+
 if __name__ == "__main__":
     _log("Starting MCP server via mcp.run()...")
     mcp.run()

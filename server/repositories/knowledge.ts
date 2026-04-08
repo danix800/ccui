@@ -255,6 +255,13 @@ class KnowledgeRepository {
   } {
     return knowledgeDb.stats();
   }
+
+  /**
+   * Get detailed metrics for observability.
+   */
+  metrics(days: number = 7) {
+    return knowledgeDb.metrics(days);
+  }
 }
 
 export default new KnowledgeRepository();

@@ -619,6 +619,162 @@ const knowledgeDb = {
       byStatus: toRecord(statusRows, 'status'),
     };
   },
+
+  // Get detailed metrics for observability
+  metrics: (
+    days: number = 7
+  ): {
+    inventory: {
+      total: number;
+      byStatus: Record<string, number>;
+      byCategory: Record<string, number>;
+      bySourceType: Record<string, number>;
+      confidenceHistogram: Record<string, number>;
+    };
+    activity: {
+      recentCreated: number;
+      recentUpdated: number;
+      recentUsed: number;
+      staleCount: number;
+      topEntries: { id: string; content: string; useCount: number; confidence: number }[];
+    };
+    lifecycle: {
+      avgConfidence: number;
+      contestedCount: number;
+      autoExtractedCount: number;
+      manualCount: number;
+    };
+  } => {
+    const daysStr = String(days);
+
+    // --- Inventory ---
+    const totalRow = db.prepare(`SELECT COUNT(*) as cnt FROM knowledge_entries`).get() as {
+      cnt: number;
+    };
+    const statusRows = db
+      .prepare(`SELECT status, COUNT(*) as cnt FROM knowledge_entries GROUP BY status`)
+      .all() as { status: string; cnt: number }[];
+    const categoryRows = db
+      .prepare(`SELECT category, COUNT(*) as cnt FROM knowledge_entries GROUP BY category`)
+      .all() as { category: string; cnt: number }[];
+    const sourceTypeRows = db
+      .prepare(`SELECT source_type, COUNT(*) as cnt FROM knowledge_entries GROUP BY source_type`)
+      .all() as { source_type: string; cnt: number }[];
+
+    // Confidence histogram: 5 buckets (0-0.2, 0.2-0.4, 0.4-0.6, 0.6-0.8, 0.8-1.0)
+    const confRows = db
+      .prepare(
+        `SELECT
+          CASE
+            WHEN confidence < 0.2 THEN '0.0-0.2'
+            WHEN confidence < 0.4 THEN '0.2-0.4'
+            WHEN confidence < 0.6 THEN '0.4-0.6'
+            WHEN confidence < 0.8 THEN '0.6-0.8'
+            ELSE '0.8-1.0'
+          END as bucket,
+          COUNT(*) as cnt
+        FROM knowledge_entries
+        GROUP BY bucket
+        ORDER BY bucket`
+      )
+      .all() as { bucket: string; cnt: number }[];
+
+    // --- Activity ---
+    const recentCreated = (
+      db
+        .prepare(
+          `SELECT COUNT(*) as cnt FROM knowledge_entries WHERE created_at > datetime('now', '-' || ? || ' days')`
+        )
+        .get(daysStr) as { cnt: number }
+    ).cnt;
+    const recentUpdated = (
+      db
+        .prepare(
+          `SELECT COUNT(*) as cnt FROM knowledge_entries WHERE updated_at > datetime('now', '-' || ? || ' days')`
+        )
+        .get(daysStr) as { cnt: number }
+    ).cnt;
+    const recentUsed = (
+      db
+        .prepare(
+          `SELECT COUNT(*) as cnt FROM knowledge_entries WHERE last_used_at > datetime('now', '-' || ? || ' days')`
+        )
+        .get(daysStr) as { cnt: number }
+    ).cnt;
+    const staleCount = (
+      db
+        .prepare(
+          `SELECT COUNT(*) as cnt FROM knowledge_entries WHERE status = 'active' AND (last_used_at IS NULL OR last_used_at < datetime('now', '-30 days'))`
+        )
+        .get() as { cnt: number }
+    ).cnt;
+
+    const topEntries = db
+      .prepare(
+        `SELECT id, content, use_count, confidence FROM knowledge_entries WHERE status = 'active' ORDER BY use_count DESC LIMIT 10`
+      )
+      .all() as { id: string; content: string; use_count: number; confidence: number }[];
+
+    // --- Lifecycle ---
+    const avgConf = (
+      db
+        .prepare(`SELECT AVG(confidence) as avg FROM knowledge_entries WHERE status = 'active'`)
+        .get() as { avg: number | null }
+    ).avg;
+    const contestedCount = (
+      db
+        .prepare(`SELECT COUNT(*) as cnt FROM knowledge_entries WHERE status = 'contested'`)
+        .get() as { cnt: number }
+    ).cnt;
+    const autoExtractedCount = (
+      db
+        .prepare(`SELECT COUNT(*) as cnt FROM knowledge_entries WHERE tags LIKE '%auto-extracted%'`)
+        .get() as { cnt: number }
+    ).cnt;
+    const manualCount = (
+      db
+        .prepare(
+          `SELECT COUNT(*) as cnt FROM knowledge_entries WHERE source_type = 'session' AND tags NOT LIKE '%auto-extracted%'`
+        )
+        .get() as { cnt: number }
+    ).cnt;
+
+    const toRecord = (rows: { cnt: number }[], key: string): Record<string, number> => {
+      const result: Record<string, number> = {};
+      for (const row of rows) {
+        result[(row as Record<string, unknown>)[key] as string] = row.cnt;
+      }
+      return result;
+    };
+
+    return {
+      inventory: {
+        total: totalRow.cnt,
+        byStatus: toRecord(statusRows, 'status'),
+        byCategory: toRecord(categoryRows, 'category'),
+        bySourceType: toRecord(sourceTypeRows, 'source_type'),
+        confidenceHistogram: toRecord(confRows, 'bucket'),
+      },
+      activity: {
+        recentCreated,
+        recentUpdated,
+        recentUsed,
+        staleCount,
+        topEntries: topEntries.map((e) => ({
+          id: e.id,
+          content: e.content.slice(0, 120),
+          useCount: e.use_count,
+          confidence: e.confidence,
+        })),
+      },
+      lifecycle: {
+        avgConfidence: avgConf ?? 0,
+        contestedCount,
+        autoExtractedCount,
+        manualCount,
+      },
+    };
+  },
 };
 
 export { knowledgeDb };
