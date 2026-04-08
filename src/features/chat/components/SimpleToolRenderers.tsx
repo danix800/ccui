@@ -94,6 +94,7 @@ export function renderReadTool(
           <button
             onClick={() => onFileOpen && onFileOpen(filePath)}
             className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-mono transition-colors"
+            title={filePath}
           >
             {filename}
           </button>

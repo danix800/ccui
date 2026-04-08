@@ -159,6 +159,7 @@ export function FileButton({ filePath, onClick }: FileButtonProps): React.ReactN
     <button
       onClick={onClick}
       className="px-2.5 py-1 rounded-md bg-white/60 dark:bg-gray-800/60 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 font-mono text-xs font-medium transition-all duration-200 shadow-sm"
+      title={filePath}
     >
       {filename}
     </button>
