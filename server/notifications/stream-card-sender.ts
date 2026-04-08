@@ -17,10 +17,27 @@ import {
 } from '@server/notifications/stream-client';
 import { createLogger } from '@server/utils/logger';
 
-import type { AskUserCardData, PermissionCardData } from '@server/notifications/card-templates';
 import type { DingTalkConfig } from '@server/notifications/dingtalk';
 
 const log = createLogger(import.meta.url);
+
+interface PermissionCardData {
+  requestId: string;
+  sessionTitle: string;
+  projectName: string;
+  toolName: string;
+  toolInput?: string;
+}
+
+interface AskUserCardData {
+  requestId: string;
+  sessionTitle: string;
+  projectName: string;
+  questions: Array<{
+    question: string;
+    options?: Array<{ label: string; description?: string }>;
+  }>;
+}
 
 type CardRequest =
   | (PermissionCardData & { type: 'permission' })
@@ -418,3 +435,4 @@ export {
   getPendingCardRequest,
   removePendingCardRequest,
 };
+export type { PermissionCardData, AskUserCardData };

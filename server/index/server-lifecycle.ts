@@ -24,6 +24,7 @@ import {
   getProjectsWatcher,
   getPtySessionsMap,
 } from '@server/index/shared-state';
+import { stopStream } from '@server/notifications/stream-client';
 import indexer from '@server/services/indexer';
 import { createLogger } from '@server/utils/logger';
 
@@ -97,16 +98,19 @@ export async function startServer(PORT: number): Promise<void> {
  * This prevents orphaned child processes and leaked handles.
  */
 async function gracefulCleanup(): Promise<void> {
-  // 1. Stop periodic indexer
+  // 1. Stop DingTalk Stream WebSocket connection
+  stopStream();
+
+  // 2. Stop periodic indexer
   indexer.stop();
 
-  // 2. Stop all openvscode-server editor instances
+  // 3. Stop all openvscode-server editor instances
   stopAllEditors();
 
-  // 3. Close persistent browser MCP queries
+  // 4. Close persistent browser MCP queries
   await closeAllPersistentQueries();
 
-  // 4. Abort all active Claude SDK sessions (kills child processes)
+  // 5. Abort all active Claude SDK sessions (kills child processes)
   const sessionIds = getAllSessions();
   for (const sessionId of sessionIds) {
     try {
@@ -116,7 +120,7 @@ async function gracefulCleanup(): Promise<void> {
     }
   }
 
-  // 5. Kill PTY sessions and clear timeouts
+  // 6. Kill PTY sessions and clear timeouts
   const ptySessionsMap = getPtySessionsMap();
   for (const [key, session] of ptySessionsMap) {
     try {
@@ -128,7 +132,7 @@ async function gracefulCleanup(): Promise<void> {
   }
   ptySessionsMap.clear();
 
-  // 6. Close chokidar file watcher
+  // 7. Close chokidar file watcher
   const watcher = getProjectsWatcher();
   if (watcher) {
     try {
@@ -138,13 +142,13 @@ async function gracefulCleanup(): Promise<void> {
     }
   }
 
-  // 7. Close WebSocket server
+  // 8. Close WebSocket server
   const wss = getWss();
   if (wss) {
     wss.close();
   }
 
-  // 8. Close HTTP server
+  // 9. Close HTTP server
   const server = getServer();
   if (server) {
     server.close();
