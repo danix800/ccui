@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import ReactMarkdown from 'react-markdown';
+import { Link } from 'react-router-dom';
 import remarkGfm from 'remark-gfm';
 
 import CopyButton from '@/components/shared/CopyButton';
@@ -232,12 +233,12 @@ const IdentityPopover: React.FC<{
               <div>
                 <span className="text-gray-400 dark:text-gray-500">Session: </span>
                 {identity.sessionId !== 'unknown' ? (
-                  <a
-                    href={`/session/${identity.sessionId}`}
+                  <Link
+                    to={`/session/${identity.sessionId}`}
                     className={`font-mono ${colorMap[identity.type]} hover:underline`}
                   >
                     {identity.sessionId}
-                  </a>
+                  </Link>
                 ) : (
                   <span className="font-mono">{identity.sessionId}</span>
                 )}
