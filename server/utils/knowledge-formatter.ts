@@ -26,20 +26,37 @@ function buildBehaviorHints(
 
   if (agentType === 'claude') {
     return `
-KNOWLEDGE STORE USAGE:
+KNOWLEDGE STORE — CROSS-SESSION MEMORY:
 - These ${injectedCount} entries complement your local MEMORY.md.${availableHint}
-- Use \`query_knowledge\` if you need knowledge about a topic not covered here or in MEMORY.md.
-- Use \`save_knowledge\` to persist insights that other sessions or projects should know.
-- Use \`reinforce_knowledge\` when you verify or rely on an entry from this block.`;
+- Use \`query_knowledge\` when you need knowledge about a topic not covered here or in MEMORY.md.
+- Use \`reinforce_knowledge\` when you verify or rely on an entry from this block.
+
+WHEN TO SAVE KNOWLEDGE (use \`save_knowledge\`):
+As you work, save knowledge that other sessions or projects should know:
+- Stable patterns and conventions confirmed during this session
+- Key architectural decisions, important file paths, and project structure
+- Solutions to problems and debugging insights you discovered
+- Integration points, API contracts, and deployment configurations
+Do NOT save: session-specific context, temporary state, or speculative conclusions.
+Save knowledge DURING your work, not just at the end — insights are easy to forget.`;
   }
 
   // Non-Claude agents: knowledge store is their primary memory
   return `
-KNOWLEDGE STORE USAGE:
+KNOWLEDGE STORE — YOUR PERSISTENT MEMORY:
 - These ${injectedCount} entries are your persistent memory across sessions.${availableHint}
 - ALWAYS call \`query_knowledge\` at the start of a task to check for relevant prior knowledge.
-- ALWAYS call \`save_knowledge\` when you discover important patterns, decisions, or gotchas.
-- Use \`reinforce_knowledge\` when you verify or rely on an entry from this block.`;
+- Use \`reinforce_knowledge\` when you verify or rely on an entry from this block.
+
+WHEN TO SAVE KNOWLEDGE (use \`save_knowledge\`):
+You have NO local memory — the knowledge store is your ONLY way to remember across sessions.
+Save knowledge as you work:
+- Stable patterns and conventions confirmed during this session
+- Key architectural decisions, important file paths, and project structure
+- Solutions to problems and debugging insights you discovered
+- Integration points, API contracts, and deployment configurations
+Do NOT save: session-specific context, temporary state, or speculative conclusions.
+Save knowledge DURING your work, not just at the end — insights are easy to forget.`;
 }
 
 /**
