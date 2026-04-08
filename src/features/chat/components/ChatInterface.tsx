@@ -48,6 +48,7 @@ import {
 } from '@/features/chat/hooks/useSessionLoader';
 import { useSessionMessages } from '@/features/chat/hooks/useSessionMessages';
 import { useSessionOutline } from '@/features/chat/hooks/useSessionOutline';
+import { PresentationOverlay, usePresentationMode } from '@/features/presentation';
 import { useCanvasState } from '@/hooks/useCanvasState';
 import { useCommandHandling } from '@/hooks/useCommandHandling';
 import { useFabDraggable } from '@/hooks/useFabDraggable';
@@ -72,6 +73,7 @@ const log = createLogger('ChatInterface');
 import type { PendingViewSession, TokenBudget } from '@/features/chat/types';
 import type { DiffInfo } from '@/hooks/useCodeEditor';
 import type { UnifiedImage } from '@/hooks/useImageOperations';
+import type { AppChatMessage } from '@/types/ui-message';
 import type { ChatMessage as BuiltInChatMessage } from '@/utils/builtInCommands';
 import type { Command as GrouperCommand } from '@/utils/commandGrouper';
 import type { InboundWsEventWithMeta } from '@/utils/websocket';
@@ -351,6 +353,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       };
     }
   }, [isResizingOutline, handleOutlineResizeMove, handleOutlineResizeEnd]);
+  const presentation = usePresentationMode();
+
   const debugAvailable = useMemoryDebugAvailable();
   const [showDebug, setShowDebug] = useState(
     () => localStorage.getItem('showMemoryDebug') === 'true'
@@ -1723,6 +1727,30 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                         </svg>
                       </button>
 
+                      {/* Presentation Mode */}
+                      <button
+                        onClick={presentation.enter}
+                        className="flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+                        title="Enter presentation mode"
+                      >
+                        <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
+                          Present
+                        </span>
+                        <svg
+                          className="w-4 h-4 flex-shrink-0"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"
+                          />
+                        </svg>
+                      </button>
+
                       {/* Memory Debug (dev only) */}
                       {debugAvailable && (
                         <button
@@ -2058,6 +2086,18 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           messages={chatMessages}
           onSelect={handleRewindSelect}
           onCancel={() => setShowRewindSelector(false)}
+        />
+      )}
+
+      {presentation.isActive && (
+        <PresentationOverlay
+          messages={visibleMessages as unknown as AppChatMessage[]}
+          filterLevel={presentation.filterLevel}
+          fontSize={presentation.fontSize}
+          toolbarVisible={presentation.toolbarVisible}
+          onExit={presentation.exit}
+          onFilterChange={presentation.setFilterLevel}
+          onFontSizeChange={presentation.setFontSize}
         />
       )}
     </>
