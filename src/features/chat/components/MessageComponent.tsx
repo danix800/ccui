@@ -349,7 +349,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
               </span>
               <button
                 onClick={() => navigator.clipboard.writeText(bashInput.command)}
-                className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover/bash:opacity-100 transition-opacity"
+                className="absolute right-2 top-2 opacity-0 group-hover/bash:opacity-100 transition-opacity"
                 title="Copy command"
               >
                 <svg
