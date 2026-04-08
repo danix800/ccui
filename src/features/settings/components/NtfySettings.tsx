@@ -152,7 +152,7 @@ const NtfySettings: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <form onSubmit={(e) => e.preventDefault()} autoComplete="off" className="space-y-6">
       <div>
         <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
           <Bell className="h-5 w-5" />
@@ -223,6 +223,7 @@ const NtfySettings: React.FC = () => {
         </label>
         <input
           type="password"
+          autoComplete="off"
           value={authToken}
           onChange={(e) => setAuthToken(e.target.value)}
           placeholder={
@@ -323,7 +324,7 @@ const NtfySettings: React.FC = () => {
       </div>
 
       {testStatus === 'error' && testError && <p className="text-sm text-red-500">{testError}</p>}
-    </div>
+    </form>
   );
 };
 

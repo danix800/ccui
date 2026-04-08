@@ -287,164 +287,176 @@ const DingTalkSettings: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
-            <Bell className="h-5 w-5" />
-            {t('dingtalk.title', 'DingTalk Group Robot (Webhook)')}
-          </h3>
-          <p className="text-sm text-muted-foreground mt-1">
+      <form onSubmit={(e) => e.preventDefault()} autoComplete="off">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
+              <Bell className="h-5 w-5" />
+              {t('dingtalk.title', 'DingTalk Group Robot (Webhook)')}
+            </h3>
+            <p className="text-sm text-muted-foreground mt-1">
+              {t(
+                'dingtalk.description',
+                'Receive notifications in DingTalk group chats via a custom robot webhook.'
+              )}
+            </p>
+          </div>
+
+          {/* Webhook Enable Toggle */}
+          <button
+            onClick={handleWebhookToggle}
+            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors shrink-0 ${
+              webhookEnabled ? 'bg-blue-600' : 'bg-gray-300 dark:bg-gray-600'
+            }`}
+            role="switch"
+            aria-checked={webhookEnabled}
+          >
+            <span
+              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                webhookEnabled ? 'translate-x-6' : 'translate-x-1'
+              }`}
+            />
+          </button>
+        </div>
+
+        {/* Webhook URL */}
+        <div className="space-y-2">
+          <label className="block text-sm font-medium text-foreground">
+            {t('dingtalk.webhookUrl', 'Webhook URL')}
+          </label>
+          <input
+            type="url"
+            value={webhookUrl}
+            onChange={(e) => setWebhookUrl(e.target.value)}
+            placeholder="https://oapi.dingtalk.com/robot/send?access_token=..."
+            className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <p className="text-xs text-muted-foreground">
             {t(
-              'dingtalk.description',
-              'Receive notifications in DingTalk group chats via a custom robot webhook.'
+              'dingtalk.webhookUrlHelp',
+              'The webhook URL from your DingTalk group robot settings'
             )}
           </p>
         </div>
 
-        {/* Webhook Enable Toggle */}
-        <button
-          onClick={handleWebhookToggle}
-          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors shrink-0 ${
-            webhookEnabled ? 'bg-blue-600' : 'bg-gray-300 dark:bg-gray-600'
-          }`}
-          role="switch"
-          aria-checked={webhookEnabled}
-        >
-          <span
-            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-              webhookEnabled ? 'translate-x-6' : 'translate-x-1'
-            }`}
-          />
-        </button>
-      </div>
-
-      {/* Webhook URL */}
-      <div className="space-y-2">
-        <label className="block text-sm font-medium text-foreground">
-          {t('dingtalk.webhookUrl', 'Webhook URL')}
-        </label>
-        <input
-          type="url"
-          value={webhookUrl}
-          onChange={(e) => setWebhookUrl(e.target.value)}
-          placeholder="https://oapi.dingtalk.com/robot/send?access_token=..."
-          className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
-        />
-        <p className="text-xs text-muted-foreground">
-          {t('dingtalk.webhookUrlHelp', 'The webhook URL from your DingTalk group robot settings')}
-        </p>
-      </div>
-
-      {/* Secret */}
-      <div className="space-y-2">
-        <label className="block text-sm font-medium text-foreground">
-          {t('dingtalk.secret', 'Sign Secret')}
-          <span className="ml-1 text-xs text-muted-foreground font-normal">
-            ({t('dingtalk.optional', 'optional')})
-          </span>
-        </label>
-        <input
-          type="password"
-          value={secret}
-          onChange={(e) => setSecret(e.target.value)}
-          placeholder={
-            hasExistingSecret
-              ? t('dingtalk.secretPlaceholderExisting', 'Secret saved - enter new to replace')
-              : t('dingtalk.secretPlaceholder', 'Sign secret for webhook security')
-          }
-          className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
-        />
-        <p className="text-xs text-muted-foreground">
-          {t('dingtalk.secretHelp', 'Required if your robot has signature verification enabled')}
-        </p>
-      </div>
-
-      {/* Event Toggles */}
-      <div className="space-y-3">
-        <label className="block text-sm font-medium text-foreground">
-          {t('dingtalk.eventTypes', 'Notification Events')}
-        </label>
-        {(Object.keys(eventDescriptions) as Array<keyof DingTalkEvents>).map((key) => (
-          <label
-            key={key}
-            className="flex items-center justify-between p-3 rounded-lg bg-accent/50 hover:bg-accent transition-colors cursor-pointer"
-          >
-            <div>
-              <span className="text-sm font-medium text-foreground">
-                {eventDescriptions[key].label}
-              </span>
-              <p className="text-xs text-muted-foreground">{eventDescriptions[key].description}</p>
-            </div>
-            <input
-              type="checkbox"
-              checked={events[key]}
-              onChange={() => toggleEvent(key)}
-              className="h-4 w-4 rounded border-border text-blue-600 focus:ring-blue-500 focus:ring-2"
-            />
+        {/* Secret */}
+        <div className="space-y-2">
+          <label className="block text-sm font-medium text-foreground">
+            {t('dingtalk.secret', 'Sign Secret')}
+            <span className="ml-1 text-xs text-muted-foreground font-normal">
+              ({t('dingtalk.optional', 'optional')})
+            </span>
           </label>
-        ))}
-      </div>
+          <input
+            type="password"
+            autoComplete="off"
+            value={secret}
+            onChange={(e) => setSecret(e.target.value)}
+            placeholder={
+              hasExistingSecret
+                ? t('dingtalk.secretPlaceholderExisting', 'Secret saved - enter new to replace')
+                : t('dingtalk.secretPlaceholder', 'Sign secret for webhook security')
+            }
+            className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <p className="text-xs text-muted-foreground">
+            {t('dingtalk.secretHelp', 'Required if your robot has signature verification enabled')}
+          </p>
+        </div>
 
-      {/* Action Buttons */}
-      <div className="flex items-center gap-3 pt-2">
-        <button
-          onClick={handleSave}
-          disabled={saveStatus === 'saving'}
-          className="px-4 py-2 text-sm font-medium rounded-md bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50 transition-colors flex items-center gap-2"
-        >
-          {saveStatus === 'saving' ? (
-            <>
-              <RefreshCw className="h-4 w-4 animate-spin" />
-              {t('dingtalk.saving', 'Saving...')}
-            </>
-          ) : saveStatus === 'saved' ? (
-            <>
-              <Check className="h-4 w-4" />
-              {t('dingtalk.saved', 'Saved')}
-            </>
-          ) : saveStatus === 'error' ? (
-            <>
-              <X className="h-4 w-4" />
-              {t('dingtalk.saveError', 'Save Failed')}
-            </>
-          ) : (
-            t('dingtalk.save', 'Save')
-          )}
-        </button>
+        {/* Event Toggles */}
+        <div className="space-y-3">
+          <label className="block text-sm font-medium text-foreground">
+            {t('dingtalk.eventTypes', 'Notification Events')}
+          </label>
+          {(Object.keys(eventDescriptions) as Array<keyof DingTalkEvents>).map((key) => (
+            <label
+              key={key}
+              className="flex items-center justify-between p-3 rounded-lg bg-accent/50 hover:bg-accent transition-colors cursor-pointer"
+            >
+              <div>
+                <span className="text-sm font-medium text-foreground">
+                  {eventDescriptions[key].label}
+                </span>
+                <p className="text-xs text-muted-foreground">
+                  {eventDescriptions[key].description}
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={events[key]}
+                onChange={() => toggleEvent(key)}
+                className="h-4 w-4 rounded border-border text-blue-600 focus:ring-blue-500 focus:ring-2"
+              />
+            </label>
+          ))}
+        </div>
 
-        <button
-          onClick={handleTest}
-          disabled={testStatus === 'sending' || !webhookUrl}
-          className="px-4 py-2 text-sm font-medium rounded-md border border-border bg-background hover:bg-accent text-foreground disabled:opacity-50 transition-colors flex items-center gap-2"
-        >
-          {testStatus === 'sending' ? (
-            <>
-              <RefreshCw className="h-4 w-4 animate-spin" />
-              {t('dingtalk.sendingTest', 'Sending...')}
-            </>
-          ) : testStatus === 'success' ? (
-            <>
-              <Check className="h-4 w-4 text-green-500" />
-              {t('dingtalk.testSent', 'Sent!')}
-            </>
-          ) : testStatus === 'error' ? (
-            <>
-              <X className="h-4 w-4 text-red-500" />
-              {t('dingtalk.testFailed', 'Failed')}
-            </>
-          ) : (
-            <>
-              <Send className="h-4 w-4" />
-              {t('dingtalk.sendTest', 'Send Test')}
-            </>
-          )}
-        </button>
-      </div>
+        {/* Action Buttons */}
+        <div className="flex items-center gap-3 pt-2">
+          <button
+            onClick={handleSave}
+            disabled={saveStatus === 'saving'}
+            className="px-4 py-2 text-sm font-medium rounded-md bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50 transition-colors flex items-center gap-2"
+          >
+            {saveStatus === 'saving' ? (
+              <>
+                <RefreshCw className="h-4 w-4 animate-spin" />
+                {t('dingtalk.saving', 'Saving...')}
+              </>
+            ) : saveStatus === 'saved' ? (
+              <>
+                <Check className="h-4 w-4" />
+                {t('dingtalk.saved', 'Saved')}
+              </>
+            ) : saveStatus === 'error' ? (
+              <>
+                <X className="h-4 w-4" />
+                {t('dingtalk.saveError', 'Save Failed')}
+              </>
+            ) : (
+              t('dingtalk.save', 'Save')
+            )}
+          </button>
 
-      {testStatus === 'error' && testError && <p className="text-sm text-red-500">{testError}</p>}
+          <button
+            onClick={handleTest}
+            disabled={testStatus === 'sending' || !webhookUrl}
+            className="px-4 py-2 text-sm font-medium rounded-md border border-border bg-background hover:bg-accent text-foreground disabled:opacity-50 transition-colors flex items-center gap-2"
+          >
+            {testStatus === 'sending' ? (
+              <>
+                <RefreshCw className="h-4 w-4 animate-spin" />
+                {t('dingtalk.sendingTest', 'Sending...')}
+              </>
+            ) : testStatus === 'success' ? (
+              <>
+                <Check className="h-4 w-4 text-green-500" />
+                {t('dingtalk.testSent', 'Sent!')}
+              </>
+            ) : testStatus === 'error' ? (
+              <>
+                <X className="h-4 w-4 text-red-500" />
+                {t('dingtalk.testFailed', 'Failed')}
+              </>
+            ) : (
+              <>
+                <Send className="h-4 w-4" />
+                {t('dingtalk.sendTest', 'Send Test')}
+              </>
+            )}
+          </button>
+        </div>
+
+        {testStatus === 'error' && testError && <p className="text-sm text-red-500">{testError}</p>}
+      </form>
 
       {/* ─── Stream Bidirectional Interaction ─── */}
-      <div className="border-t border-border pt-6 mt-6">
+      <form
+        onSubmit={(e) => e.preventDefault()}
+        autoComplete="off"
+        className="border-t border-border pt-6 mt-6"
+      >
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
@@ -511,6 +523,7 @@ const DingTalkSettings: React.FC = () => {
           <label className="block text-sm font-medium text-foreground">AppSecret</label>
           <input
             type="password"
+            autoComplete="off"
             value={appSecret}
             onChange={(e) => setAppSecret(e.target.value)}
             placeholder={
@@ -613,7 +626,7 @@ const DingTalkSettings: React.FC = () => {
         {streamTestStatus === 'error' && streamTestError && (
           <p className="text-sm text-red-500 mt-2">{streamTestError}</p>
         )}
-      </div>
+      </form>
     </div>
   );
 };
