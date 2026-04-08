@@ -272,7 +272,8 @@ export async function buildKnowledgeBlock(
 
   // Layer B: LLM-assisted selection (optional)
   let selected = uniqueEntries;
-  if (options?.useLLMSelection && taskContext && uniqueEntries.length > 10) {
+  const llmThreshold = parseInt(process.env.KNOWLEDGE_LLM_THRESHOLD ?? '3', 10);
+  if (options?.useLLMSelection && taskContext && uniqueEntries.length > llmThreshold) {
     try {
       const selectedIds = await llmSelectRelevant(taskContext, uniqueEntries, 10);
       const idOrder = new Map(selectedIds.map((id, i) => [id, i]));
@@ -325,7 +326,7 @@ export async function buildKnowledgeInjectionForMessage(
 ): Promise<string> {
   try {
     const agentType = provider as 'claude' | 'codex' | 'opencode' | 'cursor';
-    const useLLMSelection = process.env.KNOWLEDGE_LLM_SELECTION === 'true';
+    const useLLMSelection = process.env.KNOWLEDGE_LLM_SELECTION !== 'false';
     const knowledgeBlock = await buildKnowledgeBlock(projectPath, agentType, message, {
       useLLMSelection,
     });

@@ -51,6 +51,7 @@ export interface KnowledgeEntry {
   useCount: number;
   supersedes: string[];
   status: KnowledgeStatus;
+  score?: number; // FTS relevance score (only present in search results)
 }
 
 export interface CreateKnowledgeOptions {
@@ -103,8 +104,8 @@ export interface ListKnowledgeOptions {
 // Row → Domain conversion
 // ============================================================================
 
-function rowToEntry(row: KnowledgeEntryRow): KnowledgeEntry {
-  return {
+function rowToEntry(row: KnowledgeEntryRow & { fts_rank?: number }): KnowledgeEntry {
+  const entry: KnowledgeEntry = {
     id: row.id,
     content: row.content,
     scope: row.scope as KnowledgeScope,
@@ -124,6 +125,11 @@ function rowToEntry(row: KnowledgeEntryRow): KnowledgeEntry {
     supersedes: row.supersedes ? (JSON.parse(row.supersedes) as string[]) : [],
     status: row.status as KnowledgeStatus,
   };
+  // FTS rank is negative (closer to 0 = more relevant); convert to positive score
+  if (row.fts_rank != null) {
+    entry.score = -row.fts_rank;
+  }
+  return entry;
 }
 
 // ============================================================================
@@ -308,7 +314,7 @@ const knowledgeDb = {
       const ftsParams: (string | number)[] = [ftsQuery];
 
       let sql = `
-        SELECT ke.* FROM knowledge_entries ke
+        SELECT ke.*, knowledge_fts.rank AS fts_rank FROM knowledge_entries ke
         JOIN knowledge_fts ON knowledge_fts.rowid = ke.rowid
         WHERE knowledge_fts MATCH ?
           AND ke.confidence >= ?

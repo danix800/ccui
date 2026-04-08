@@ -1882,11 +1882,12 @@ async def query_knowledge(
                 for e in entries:
                     tags_str = ", ".join(e.get("tags", [])) or "none"
                     evidence_str = ", ".join(e.get("evidence", [])) or "none"
+                    score_str = f", relevance: {e['score']:.4f}" if e.get("score") is not None else ""
                     lines.append(
                         f"**[{e.get('id', '')[:8]}]** [{e.get('category')}] "
                         f"(confidence: {e.get('confidence', 0):.2f}, "
                         f"scope: {e.get('scope')}, "
-                        f"status: {e.get('status')})\n"
+                        f"status: {e.get('status')}{score_str})\n"
                         f"  {e.get('content', '')}\n"
                         f"  Tags: {tags_str} | Evidence: {evidence_str}\n"
                         f"  Updated: {e.get('updatedAt', '')[:10]} | "
