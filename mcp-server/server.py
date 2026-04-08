@@ -1806,7 +1806,7 @@ async def save_knowledge(
                 if conflicts:
                     result += "\n\n⚠️ Potential conflicts detected:\n"
                     for c in conflicts:
-                        result += f"  - [{c.get('id', '?')[:8]}] {c.get('content', '?')[:80]} (now contested)\n"
+                        result += f"  - [{c.get('id', '?')}] {c.get('content', '?')[:80]} (now contested)\n"
                     result += "\nReview these entries and use link_knowledge to resolve conflicts."
                 return result
             else:
@@ -1884,7 +1884,7 @@ async def query_knowledge(
                     evidence_str = ", ".join(e.get("evidence", [])) or "none"
                     score_str = f", relevance: {e['score']:.4f}" if e.get("score") is not None else ""
                     lines.append(
-                        f"**[{e.get('id', '')[:8]}]** [{e.get('category')}] "
+                        f"**[{e.get('id', '')}]** [{e.get('category')}] "
                         f"(confidence: {e.get('confidence', 0):.2f}, "
                         f"scope: {e.get('scope')}, "
                         f"status: {e.get('status')}{score_str})\n"
@@ -1950,7 +1950,7 @@ async def list_knowledge(
                 for e in entries:
                     tags_str = ", ".join(e.get("tags", [])) or "none"
                     lines.append(
-                        f"**[{e.get('id', '')[:8]}]** [{e.get('category')}] "
+                        f"**[{e.get('id', '')}]** [{e.get('category')}] "
                         f"confidence={e.get('confidence', 0):.2f} "
                         f"scope={e.get('scope')} "
                         f"used={e.get('useCount', 0)}x\n"
