@@ -71,6 +71,8 @@
     "ntfyNotifications": "ntfy 推送",
     "ntfyNotConfigured": "请先在 设置 → 通知 中配置",
     "dingTalkNotifications": "钉钉",
+    "dingTalkWebhookNotifications": "钉钉 (Webhook)",
+    "dingTalkStreamNotifications": "钉钉 (Stream)",
     "dingTalkNotConfigured": "请先在 设置 → 通知 中配置",
     "notificationsDenied": "通知已被阻止。请在浏览器设置中启用。",
     "requestPermission": "请求权限",
@@ -506,7 +508,7 @@
     "testFailed": "失败"
   },
   "dingtalk": {
-    "title": "钉钉群机器人",
+    "title": "钉钉群机器人 (Webhook)",
     "description": "通过自定义机器人 Webhook 在钉钉群聊中接收通知。",
     "webhookUrl": "Webhook 地址",
     "webhookUrlHelp": "从钉钉群机器人设置中获取的 Webhook 地址",
@@ -533,7 +535,7 @@
     "testSent": "已发送！",
     "testFailed": "失败",
     "stream": {
-      "title": "双向交互 (Stream)",
+      "title": "钉钉群机器人 (Stream)",
       "description": "通过 Stream 模式在钉钉中直接审批权限和回答问题。",
       "connected": "已连接",
       "disconnected": "未连接",

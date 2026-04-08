@@ -14,6 +14,7 @@ interface DingTalkEvents {
 }
 
 interface DingTalkConfig {
+  enabled: boolean;
   webhook_url: string;
   has_secret: boolean;
   events: DingTalkEvents;
@@ -35,6 +36,7 @@ const DingTalkSettings: React.FC = () => {
 
   // Webhook settings state
   const [webhookUrl, setWebhookUrl] = useState('');
+  const [webhookEnabled, setWebhookEnabled] = useState(false);
   const [secret, setSecret] = useState('');
   const [hasExistingSecret, setHasExistingSecret] = useState(false);
   const [events, setEvents] = useState<DingTalkEvents>({
@@ -63,6 +65,7 @@ const DingTalkSettings: React.FC = () => {
       if (response.ok) {
         const config: DingTalkConfig = await response.json();
         setWebhookUrl(config.webhook_url || '');
+        setWebhookEnabled(config.enabled);
         setHasExistingSecret(config.has_secret);
         setEvents(config.events);
       }
@@ -159,6 +162,22 @@ const DingTalkSettings: React.FC = () => {
   const toggleEvent = useCallback((key: keyof DingTalkEvents) => {
     setEvents((prev) => ({ ...prev, [key]: !prev[key] }));
   }, []);
+
+  const handleWebhookToggle = useCallback(async () => {
+    const newEnabled = !webhookEnabled;
+    try {
+      const response = await authenticatedFetch('/api/settings/dingtalk/enabled', {
+        method: 'PATCH',
+        body: JSON.stringify({ enabled: newEnabled }),
+      });
+
+      if (response.ok) {
+        setWebhookEnabled(newEnabled);
+      }
+    } catch {
+      log.error('Failed to toggle webhook');
+    }
+  }, [webhookEnabled]);
 
   // Stream handlers
   const handleStreamSave = useCallback(async () => {
@@ -268,17 +287,35 @@ const DingTalkSettings: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
-          <Bell className="h-5 w-5" />
-          {t('dingtalk.title', 'DingTalk Group Robot')}
-        </h3>
-        <p className="text-sm text-muted-foreground mt-1">
-          {t(
-            'dingtalk.description',
-            'Receive notifications in DingTalk group chats via a custom robot webhook.'
-          )}
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
+            <Bell className="h-5 w-5" />
+            {t('dingtalk.title', 'DingTalk Group Robot (Webhook)')}
+          </h3>
+          <p className="text-sm text-muted-foreground mt-1">
+            {t(
+              'dingtalk.description',
+              'Receive notifications in DingTalk group chats via a custom robot webhook.'
+            )}
+          </p>
+        </div>
+
+        {/* Webhook Enable Toggle */}
+        <button
+          onClick={handleWebhookToggle}
+          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors shrink-0 ${
+            webhookEnabled ? 'bg-blue-600' : 'bg-gray-300 dark:bg-gray-600'
+          }`}
+          role="switch"
+          aria-checked={webhookEnabled}
+        >
+          <span
+            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+              webhookEnabled ? 'translate-x-6' : 'translate-x-1'
+            }`}
+          />
+        </button>
       </div>
 
       {/* Webhook URL */}
@@ -416,7 +453,7 @@ const DingTalkSettings: React.FC = () => {
               ) : (
                 <WifiOff className="h-5 w-5 text-muted-foreground" />
               )}
-              {t('dingtalk.stream.title', 'Bidirectional Interaction (Stream)')}
+              {t('dingtalk.stream.title', 'DingTalk Group Robot (Stream)')}
             </h3>
             <p className="text-sm text-muted-foreground mt-1">
               {t(

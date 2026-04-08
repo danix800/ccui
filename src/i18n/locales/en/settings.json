@@ -71,6 +71,8 @@
     "ntfyNotifications": "ntfy Push",
     "ntfyNotConfigured": "Configure in Settings → Notifications",
     "dingTalkNotifications": "DingTalk",
+    "dingTalkWebhookNotifications": "DingTalk (Webhook)",
+    "dingTalkStreamNotifications": "DingTalk (Stream)",
     "dingTalkNotConfigured": "Configure in Settings → Notifications",
     "notificationsDenied": "Notifications blocked. Please enable in browser settings.",
     "requestPermission": "Request Permission",
@@ -506,7 +508,7 @@
     "testFailed": "Failed"
   },
   "dingtalk": {
-    "title": "DingTalk Group Robot",
+    "title": "DingTalk Group Robot (Webhook)",
     "description": "Receive notifications in DingTalk group chats via a custom robot webhook.",
     "webhookUrl": "Webhook URL",
     "webhookUrlHelp": "The webhook URL from your DingTalk group robot settings",
@@ -533,7 +535,7 @@
     "testSent": "Sent!",
     "testFailed": "Failed",
     "stream": {
-      "title": "Bidirectional Interaction (Stream)",
+      "title": "DingTalk Group Robot (Stream)",
       "description": "Approve permissions and answer questions directly in DingTalk via Stream mode.",
       "connected": "Connected",
       "disconnected": "Disconnected",
