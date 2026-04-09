@@ -230,18 +230,21 @@ function parseKnowledgeToolResult(toolResult: unknown): KnowledgeToolEntry[] {
   content = content.replace(/\\n/g, '\n');
 
   const entries: KnowledgeToolEntry[] = [];
-  // Match pattern: **[uuid]** [category] (confidence: 0.70, ...)
-  const entryRegex = /\*\*\[([a-f0-9-]+)\]\*\*\s*\[(\w+)\]\s*\(confidence:\s*([\d.]+)/g;
+  // Match pattern: **[uuid]** [category] (confidence: 0.70, ..., status: ...)
+  // Captures everything up to and including the closing parenthesis
+  const entryRegex = /\*\*\[([a-f0-9-]+)\]\*\*\s*\[(\w+)\]\s*\(confidence:\s*([\d.]+)[^)]*\)/g;
   let match;
   while ((match = entryRegex.exec(content)) !== null) {
     const id = match[1];
     const category = match[2];
     const confidence = parseFloat(match[3]);
 
-    // Extract content line (follows the metadata line, indented with spaces)
-    const afterMatch = content.slice(match.index + match[0].length);
-    const contentLine = afterMatch.split('\n').find((l) => /^\s+\S/.test(l));
-    const entryContent = contentLine?.trim() ?? '';
+    // Extract content: text between the closing ')' and the next 'Tags:' or next entry '**['
+    const afterClose = content.slice(match.index + match[0].length);
+    const endMarker = afterClose.search(/\n\s*Tags:|(?=\*\*\[)/);
+    const contentBlock =
+      endMarker > 0 ? afterClose.slice(0, endMarker) : (afterClose.split('\n')[1] ?? '');
+    const entryContent = contentBlock.replace(/\n/g, ' ').trim();
 
     entries.push({ id, content: entryContent, category, confidence });
   }

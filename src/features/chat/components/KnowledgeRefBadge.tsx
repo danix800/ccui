@@ -23,6 +23,33 @@ interface KnowledgeRefBadgeProps {
 }
 
 /**
+ * Render simple inline markdown: **bold**, `code`, and line breaks.
+ */
+function renderFormattedContent(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return (
+        <strong key={i} className="font-semibold text-gray-900 dark:text-gray-100">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return (
+        <code
+          key={i}
+          className="px-1 py-0.5 rounded bg-gray-100 dark:bg-gray-700 font-mono text-[11px]"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={i}>{part}</React.Fragment>;
+  });
+}
+
+/**
  * Content popover that appears on hover with the full knowledge entry text.
  */
 const ContentPopover: React.FC<{ content: string; children: React.ReactNode }> = ({
@@ -68,7 +95,7 @@ const ContentPopover: React.FC<{ content: string; children: React.ReactNode }> =
             text-xs text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap break-words
             ${position === 'above' ? 'bottom-full mb-2' : 'top-full mt-2'}`}
         >
-          {content}
+          {renderFormattedContent(content)}
         </div>
       )}
     </span>
