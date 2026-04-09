@@ -47,6 +47,7 @@ log.info('═'.repeat(60));
 
 // ── FTS5 tokenizer detection ─────────────────────────────────────────────────
 let ftsTokenizer: 'simple' | 'trigram' = 'trigram';
+let jiebaReady = false;
 
 export function getFtsTokenizer(): 'simple' | 'trigram' {
   return ftsTokenizer;
@@ -77,6 +78,7 @@ function detectFtsTokenizer(database: Database.Database): void {
         try {
           database.exec(`SELECT jieba_dict('${dictDir.replace(/'/g, "''")}')`);
           log.info(`jieba dict loaded from ${dictDir}`);
+          jiebaReady = true;
         } catch (e) {
           log.warn(`Failed to load jieba dict: ${e}`);
         }
@@ -94,6 +96,58 @@ function detectFtsTokenizer(database: Database.Database): void {
 
 // Detect FTS tokenizer at module load time
 detectFtsTokenizer(db);
+
+/**
+ * Check if jieba_query() is available (simple extension loaded + dict initialized).
+ */
+export function isJiebaAvailable(): boolean {
+  return jiebaReady;
+}
+
+/**
+ * Tokenize text using jieba_query() and parse the output into word-level tokens.
+ *
+ * jieba_query() returns FTS5 match syntax like:
+ *   "修复" AND "知识" AND "注入" AND "的" AND "中文" AND "分词" AND "问题"
+ *
+ * This function extracts the meaningful tokens:
+ * - Quoted CJK tokens: "修复", "知识", etc.
+ * - English words from OR groups: websocket, react, etc.
+ * - Filters out punctuation-only tokens
+ *
+ * Returns null if jieba is not available.
+ */
+export function tokenizeWithJieba(text: string): string[] | null {
+  if (!jiebaReady) return null;
+
+  try {
+    const row = db.prepare('SELECT jieba_query(?) as q').get(text) as { q: string };
+    const tokens: string[] = [];
+
+    // Extract quoted tokens: "修复", "知识", etc.
+    for (const m of row.q.matchAll(/"([^"]+)"/g)) {
+      const t = m[1];
+      // Skip punctuation-only tokens (e.g., "，", "？")
+      if (!/^[\p{P}\p{S}]+$/u.test(t)) {
+        tokens.push(t);
+      }
+    }
+
+    // Extract English words: the last alternative in each OR group is the raw word
+    // Pattern: ( w+e+b+s+o+c+k+e+t* OR websocket* ) → extract "websocket"
+    for (const m of row.q.matchAll(/\b([a-z][a-z0-9]+)\*\s*\)/g)) {
+      if (!tokens.includes(m[1])) {
+        tokens.push(m[1]);
+      }
+    }
+
+    log.debug('tokenizeWithJieba', { input: text.slice(0, 60), tokens });
+    return tokens;
+  } catch (e) {
+    log.warn('tokenizeWithJieba failed', { err: e });
+    return null;
+  }
+}
 
 // ── FTS table migration ─────────────────────────────────────────────────────
 function migrateFtsTables(database: Database.Database): void {
