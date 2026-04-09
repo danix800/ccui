@@ -494,34 +494,17 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
         ) as JSX.Element | null;
       }
 
-      // Handle knowledge MCP tools — show entries with feedback buttons
+      // Handle knowledge MCP tools — entries with feedback buttons rendered OUTSIDE the tool card
       const KNOWLEDGE_TOOLS = [
         'mcp__claude-code-ui__query_knowledge',
         'mcp__claude-code-ui__reinforce_knowledge',
         'mcp__claude-code-ui__list_knowledge',
       ];
-      if (
-        KNOWLEDGE_TOOLS.includes(toolName) &&
-        toolResult &&
-        knowledgeFeedbacks &&
-        onKnowledgeFeedback
-      ) {
-        const entries = parseKnowledgeToolResult(toolResult);
-        if (entries.length > 0) {
-          return (
-            <>
-              {renderGenericToolInput(
-                { toolInput: toolInputRaw ?? '' } as RenderGenericToolInputArgs[0],
-                autoExpandTools ?? false
-              )}
-              <KnowledgeRefBadge
-                entries={entries}
-                feedbacks={knowledgeFeedbacks}
-                onFeedback={onKnowledgeFeedback}
-              />
-            </>
-          );
-        }
+      if (KNOWLEDGE_TOOLS.includes(toolName) && input) {
+        return renderGenericToolInput(
+          { toolInput: toolInputRaw ?? '' } as RenderGenericToolInputArgs[0],
+          autoExpandTools ?? false
+        ) as JSX.Element | null;
       }
 
       // Handle other tool inputs for display
@@ -1167,6 +1150,33 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
               !shouldHideSuccessResult &&
               renderToolResultCard(toolResultObj, toolId ?? '', permissionSuggestion)}
           </div>
+
+          {/* Knowledge ref badges — placed OUTSIDE the tool card to avoid hover overlay */}
+          {(() => {
+            const KNOWLEDGE_TOOLS = [
+              'mcp__claude-code-ui__query_knowledge',
+              'mcp__claude-code-ui__reinforce_knowledge',
+              'mcp__claude-code-ui__list_knowledge',
+            ];
+            if (
+              KNOWLEDGE_TOOLS.includes(toolNameStr) &&
+              toolResultObj &&
+              knowledgeFeedbacks &&
+              onKnowledgeFeedback
+            ) {
+              const entries = parseKnowledgeToolResult(toolResultObj);
+              if (entries.length > 0) {
+                return (
+                  <KnowledgeRefBadge
+                    entries={entries}
+                    feedbacks={knowledgeFeedbacks}
+                    onFeedback={onKnowledgeFeedback}
+                  />
+                );
+              }
+            }
+            return null;
+          })()}
 
           {/* Media rendering — placed OUTSIDE the tool card to avoid hover overlay */}
           {toolResultObj &&
