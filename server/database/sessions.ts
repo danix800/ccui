@@ -317,19 +317,22 @@ const messageIndexDb = {
 
       const tokenizer = getFtsTokenizer();
       let sanitizedQuery: string;
+      let matchExpr: string;
       let useLike = false;
 
       if (tokenizer === 'simple') {
-        // simple tokenizer supports simple_query() for Chinese text
-        const escaped = cleaned.replace(/'/g, "''");
-        sanitizedQuery = `simple_query('${escaped}')`;
+        // simple_query() must be called as SQL function, not passed as string param
+        sanitizedQuery = cleaned;
+        matchExpr = 'MATCH simple_query(?)';
       } else {
         // trigram requires >= 3 chars
         if (cleaned.length < 3) {
           useLike = true;
           sanitizedQuery = '';
+          matchExpr = '';
         } else {
           sanitizedQuery = `"${cleaned}"`;
+          matchExpr = 'MATCH ?';
         }
       }
 
@@ -390,7 +393,7 @@ const messageIndexDb = {
           rank
         FROM message_index mi
         JOIN messages_fts ON mi.id = messages_fts.rowid
-        WHERE messages_fts MATCH ?
+        WHERE messages_fts ${matchExpr}
       `;
 
       const params: (string | number)[] = [sanitizedQuery];
@@ -419,7 +422,7 @@ const messageIndexDb = {
         SELECT COUNT(*) as total
         FROM message_index mi
         JOIN messages_fts ON mi.id = messages_fts.rowid
-        WHERE messages_fts MATCH ?
+        WHERE messages_fts ${matchExpr}
       `;
       const countParams: (string | number)[] = [sanitizedQuery];
 

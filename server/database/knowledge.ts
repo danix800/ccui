@@ -137,20 +137,29 @@ function rowToEntry(row: KnowledgeEntryRow & { fts_rank?: number }): KnowledgeEn
 // FTS query builder (adapts to active tokenizer)
 // ============================================================================
 
-function buildFtsQuery(input: string): { ftsQuery: string; useLike: boolean } {
+interface FtsQueryResult {
+  /** The value to bind as the MATCH parameter */
+  ftsParam: string;
+  /** SQL MATCH expression: 'MATCH ?' or 'MATCH simple_query(?)' */
+  matchExpr: string;
+  /** If true, skip FTS and use LIKE instead */
+  useLike: boolean;
+}
+
+function buildFtsQuery(input: string): FtsQueryResult {
   const tokenizer = getFtsTokenizer();
-  const escaped = input.replace(/"/g, '""');
 
   if (tokenizer === 'simple') {
-    // simple tokenizer supports simple_query() helper for Chinese text
-    return { ftsQuery: `simple_query('${escaped}')`, useLike: false };
+    // simple_query() is a SQL scalar function — must be called in SQL, not as a bound string
+    return { ftsParam: input, matchExpr: 'MATCH simple_query(?)', useLike: false };
   }
 
   // trigram tokenizer requires at least 3 chars for a match
+  const escaped = input.replace(/"/g, '""');
   if (escaped.length < 3) {
-    return { ftsQuery: '', useLike: true };
+    return { ftsParam: '', matchExpr: '', useLike: true };
   }
-  return { ftsQuery: `"${escaped}"`, useLike: false };
+  return { ftsParam: `"${escaped}"`, matchExpr: 'MATCH ?', useLike: false };
 }
 
 // ============================================================================
@@ -329,7 +338,7 @@ const knowledgeDb = {
         .replace(/['"*()^{}[\]]/g, ' ')
         .replace(/(^|\s)-/g, '$1')
         .trim();
-      const { ftsQuery, useLike } = buildFtsQuery(sanitized);
+      const { ftsParam, matchExpr, useLike } = buildFtsQuery(sanitized);
 
       if (useLike) {
         // Trigram tokenizer can't handle short queries — fall back to LIKE
@@ -371,12 +380,12 @@ const knowledgeDb = {
         return entries;
       }
 
-      const ftsParams: (string | number)[] = [ftsQuery];
+      const ftsParams: (string | number)[] = [ftsParam];
 
       let sql = `
         SELECT ke.*, knowledge_fts.rank AS fts_rank FROM knowledge_entries ke
         JOIN knowledge_fts ON knowledge_fts.rowid = ke.rowid
-        WHERE knowledge_fts MATCH ?
+        WHERE knowledge_fts ${matchExpr}
           AND ke.confidence >= ?
       `;
       ftsParams.push(minConfidence);
@@ -489,7 +498,7 @@ const knowledgeDb = {
       .trim();
     if (!queryText) return [];
 
-    const { ftsQuery, useLike } = buildFtsQuery(queryText);
+    const { ftsParam, matchExpr, useLike } = buildFtsQuery(queryText);
 
     if (useLike) {
       // Short query fallback for trigram
@@ -514,7 +523,7 @@ const knowledgeDb = {
           `
         SELECT ke.* FROM knowledge_entries ke
         JOIN knowledge_fts ON knowledge_fts.rowid = ke.rowid
-        WHERE knowledge_fts MATCH ?
+        WHERE knowledge_fts ${matchExpr}
           AND ke.scope = ?
           AND ke.category = ?
           AND ke.status = 'active'
@@ -522,7 +531,7 @@ const knowledgeDb = {
         LIMIT ?
       `
         )
-        .all(ftsQuery, scope, category, limit) as KnowledgeEntryRow[];
+        .all(ftsParam, scope, category, limit) as KnowledgeEntryRow[];
       return rows.map(rowToEntry);
     } catch {
       // FTS query may fail if content has special chars — return empty

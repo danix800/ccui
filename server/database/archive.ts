@@ -234,20 +234,23 @@ export const archiveDb = {
 
     const tokenizer = getFtsTokenizer();
     let useLike = false;
-    let ftsQuery: string;
+    let ftsParam: string;
+    let matchExpr: string;
 
     if (tokenizer === 'simple') {
-      const escaped = cleaned.replace(/'/g, "''");
-      ftsQuery = `simple_query('${escaped}')`;
+      ftsParam = cleaned;
+      matchExpr = 'MATCH simple_query(?)';
     } else {
       if (cleaned.length < 3) {
         useLike = true;
-        ftsQuery = '';
+        ftsParam = '';
+        matchExpr = '';
       } else {
-        ftsQuery = cleaned
+        ftsParam = cleaned
           .split(/\s+/)
           .map((w) => `"${w}"`)
           .join(' ');
+        matchExpr = 'MATCH ?';
       }
     }
 
@@ -285,10 +288,10 @@ export const archiveDb = {
       FROM archived_messages_fts
       JOIN archived_messages am ON am.id = archived_messages_fts.rowid
       JOIN archived_sessions ars ON ars.original_session_id = am.session_id
-      WHERE archived_messages_fts MATCH ?
+      WHERE archived_messages_fts ${matchExpr}
     `;
 
-    const params: (string | number)[] = [ftsQuery];
+    const params: (string | number)[] = [ftsParam];
 
     if (options.projectPath) {
       const basePath = options.projectPath.replace(/\/\.worktrees\/[^/]+$/, '');
