@@ -1,4 +1,4 @@
-import { db } from '@server/database/connection';
+import { db, getFtsTokenizer } from '@server/database/connection';
 import { createLogger } from '@server/utils/logger';
 
 import type { PermissionPolicy } from '@server/domain/session/permission-policy';
@@ -303,23 +303,77 @@ const messageIndexDb = {
         };
       }
 
-      // Sanitize query for FTS5 - escape special characters and wrap in quotes for phrase search
-      // FTS5 special characters: " * - + ( ) : ^
-      const sanitizedQuery = query
-        .replace(/["*+():^-]/g, ' ') // Replace special chars with space
-        .trim()
-        .split(/\s+/) // Split into words
-        .filter((word) => word.length > 0) // Remove empty strings
-        .map((word) => `"${word}"`) // Quote each word for exact match
-        .join(' '); // Join with space (implicit AND)
+      // Sanitize query for FTS5 - escape special characters
+      const cleaned = query.replace(/["*+():^-]/g, ' ').trim();
 
-      if (!sanitizedQuery) {
+      if (!cleaned) {
         return {
           results: [],
           total: 0,
           limit,
           offset,
         };
+      }
+
+      const tokenizer = getFtsTokenizer();
+      let sanitizedQuery: string;
+      let useLike = false;
+
+      if (tokenizer === 'simple') {
+        // simple tokenizer supports simple_query() for Chinese text
+        const escaped = cleaned.replace(/'/g, "''");
+        sanitizedQuery = `simple_query('${escaped}')`;
+      } else {
+        // trigram requires >= 3 chars
+        if (cleaned.length < 3) {
+          useLike = true;
+          sanitizedQuery = '';
+        } else {
+          sanitizedQuery = `"${cleaned}"`;
+        }
+      }
+
+      if (useLike) {
+        // Fallback to LIKE for short trigram queries
+        let likeQuery = `
+          SELECT mi.id, mi.session_id, mi.project_path, mi.message_id,
+            mi.role, mi.content, mi.created_at, '' as snippet, 0 as rank
+          FROM message_index mi WHERE mi.content LIKE ?
+        `;
+        const likeParams: (string | number)[] = [`%${cleaned}%`];
+        if (projectPath) {
+          likeQuery += ' AND mi.project_path = ?';
+          likeParams.push(projectPath);
+        }
+        if (sessionId) {
+          likeQuery += ' AND mi.session_id = ?';
+          likeParams.push(sessionId);
+        }
+        if (role) {
+          likeQuery += ' AND mi.role = ?';
+          likeParams.push(role);
+        }
+        likeQuery += ' ORDER BY mi.created_at DESC LIMIT ? OFFSET ?';
+        likeParams.push(limit, offset);
+        const results = db.prepare(likeQuery).all(...likeParams) as SearchResult[];
+
+        let likeCount = `SELECT COUNT(*) as total FROM message_index mi WHERE mi.content LIKE ?`;
+        const likeCountParams: (string | number)[] = [`%${cleaned}%`];
+        if (projectPath) {
+          likeCount += ' AND mi.project_path = ?';
+          likeCountParams.push(projectPath);
+        }
+        if (sessionId) {
+          likeCount += ' AND mi.session_id = ?';
+          likeCountParams.push(sessionId);
+        }
+        if (role) {
+          likeCount += ' AND mi.role = ?';
+          likeCountParams.push(role);
+        }
+        const { total } = db.prepare(likeCount).get(...likeCountParams) as { total: number };
+
+        return { results, total, limit, offset };
       }
 
       // Build the search query
