@@ -80,6 +80,152 @@ function detectFtsTokenizer(database: Database.Database): void {
 // Detect FTS tokenizer at module load time
 detectFtsTokenizer(db);
 
+// ── FTS table migration ─────────────────────────────────────────────────────
+function migrateFtsTables(database: Database.Database): void {
+  const targetTokenize = ftsTokenizer === 'simple' ? 'simple' : 'trigram';
+
+  const needsMigration = (tableName: string): boolean => {
+    try {
+      const row = database
+        .prepare(`SELECT sql FROM sqlite_master WHERE type='table' AND name=?`)
+        .get(tableName) as { sql: string } | undefined;
+      if (!row) return true; // Table doesn't exist, will be created fresh
+      const hasTarget =
+        row.sql.toLowerCase().includes(`tokenize='${targetTokenize}'`) ||
+        row.sql.toLowerCase().includes(`tokenize = '${targetTokenize}'`);
+      return !hasTarget;
+    } catch {
+      return false;
+    }
+  };
+
+  if (
+    !needsMigration('knowledge_fts') &&
+    !needsMigration('messages_fts') &&
+    !needsMigration('archived_messages_fts')
+  ) {
+    return;
+  }
+
+  log.info(`Migrating FTS tables to tokenizer: ${targetTokenize}`);
+
+  database.exec('BEGIN TRANSACTION');
+  try {
+    // --- knowledge_fts ---
+    if (needsMigration('knowledge_fts')) {
+      database.exec(`
+        DROP TRIGGER IF EXISTS knowledge_ai;
+        DROP TRIGGER IF EXISTS knowledge_ad;
+        DROP TRIGGER IF EXISTS knowledge_au;
+        DROP TRIGGER IF EXISTS knowledge_fts_insert;
+        DROP TRIGGER IF EXISTS knowledge_fts_delete;
+        DROP TRIGGER IF EXISTS knowledge_fts_update;
+        DROP TABLE IF EXISTS knowledge_fts;
+
+        CREATE VIRTUAL TABLE knowledge_fts USING fts5(
+          content, tags, category,
+          content='knowledge_entries',
+          content_rowid='rowid',
+          tokenize='${targetTokenize}'
+        );
+
+        INSERT INTO knowledge_fts(rowid, content, tags, category)
+          SELECT rowid, content, tags, category FROM knowledge_entries;
+
+        CREATE TRIGGER knowledge_ai AFTER INSERT ON knowledge_entries BEGIN
+          INSERT INTO knowledge_fts(rowid, content, tags, category)
+            VALUES (new.rowid, new.content, new.tags, new.category);
+        END;
+        CREATE TRIGGER knowledge_ad AFTER DELETE ON knowledge_entries BEGIN
+          INSERT INTO knowledge_fts(knowledge_fts, rowid, content, tags, category)
+            VALUES('delete', old.rowid, old.content, old.tags, old.category);
+        END;
+        CREATE TRIGGER knowledge_au AFTER UPDATE ON knowledge_entries BEGIN
+          INSERT INTO knowledge_fts(knowledge_fts, rowid, content, tags, category)
+            VALUES('delete', old.rowid, old.content, old.tags, old.category);
+          INSERT INTO knowledge_fts(rowid, content, tags, category)
+            VALUES (new.rowid, new.content, new.tags, new.category);
+        END;
+      `);
+      log.info('Migrated knowledge_fts');
+    }
+
+    // --- messages_fts ---
+    if (needsMigration('messages_fts')) {
+      database.exec(`
+        DROP TRIGGER IF EXISTS message_index_ai;
+        DROP TRIGGER IF EXISTS message_index_ad;
+        DROP TRIGGER IF EXISTS message_index_au;
+        DROP TABLE IF EXISTS messages_fts;
+
+        CREATE VIRTUAL TABLE messages_fts USING fts5(
+          session_id UNINDEXED,
+          project_path UNINDEXED,
+          message_id UNINDEXED,
+          role UNINDEXED,
+          content,
+          tokenize='${targetTokenize}'
+        );
+
+        INSERT INTO messages_fts(rowid, session_id, project_path, message_id, role, content)
+          SELECT rowid, session_id, project_path, message_id, role, content FROM message_index;
+
+        CREATE TRIGGER message_index_ai AFTER INSERT ON message_index BEGIN
+          INSERT INTO messages_fts(rowid, session_id, project_path, message_id, role, content)
+            VALUES (new.rowid, new.session_id, new.project_path, new.message_id, new.role, new.content);
+        END;
+        CREATE TRIGGER message_index_ad AFTER DELETE ON message_index BEGIN
+          INSERT INTO messages_fts(messages_fts, rowid, session_id, project_path, message_id, role, content)
+            VALUES ('delete', old.rowid, old.session_id, old.project_path, old.message_id, old.role, old.content);
+        END;
+        CREATE TRIGGER message_index_au AFTER UPDATE ON message_index BEGIN
+          INSERT INTO messages_fts(messages_fts, rowid, session_id, project_path, message_id, role, content)
+            VALUES ('delete', old.rowid, old.session_id, old.project_path, old.message_id, old.role, old.content);
+          INSERT INTO messages_fts(rowid, session_id, project_path, message_id, role, content)
+            VALUES (new.rowid, new.session_id, new.project_path, new.message_id, new.role, new.content);
+        END;
+      `);
+      log.info('Migrated messages_fts');
+    }
+
+    // --- archived_messages_fts ---
+    if (needsMigration('archived_messages_fts')) {
+      database.exec(`
+        DROP TRIGGER IF EXISTS archived_messages_ai;
+        DROP TRIGGER IF EXISTS archived_messages_ad;
+        DROP TABLE IF EXISTS archived_messages_fts;
+
+        CREATE VIRTUAL TABLE archived_messages_fts USING fts5(
+          session_id UNINDEXED,
+          message_id UNINDEXED,
+          role UNINDEXED,
+          content,
+          tokenize='${targetTokenize}'
+        );
+
+        INSERT INTO archived_messages_fts(rowid, session_id, message_id, role, content)
+          SELECT rowid, session_id, message_id, role, COALESCE(content, '') FROM archived_messages;
+
+        CREATE TRIGGER archived_messages_ai AFTER INSERT ON archived_messages BEGIN
+          INSERT INTO archived_messages_fts(rowid, session_id, message_id, role, content)
+            VALUES (new.rowid, COALESCE(new.session_id, ''), COALESCE(new.message_id, ''), COALESCE(new.role, ''), COALESCE(new.content, ''));
+        END;
+        CREATE TRIGGER archived_messages_ad AFTER DELETE ON archived_messages BEGIN
+          INSERT INTO archived_messages_fts(archived_messages_fts, rowid, session_id, message_id, role, content)
+            VALUES ('delete', old.rowid, COALESCE(old.session_id, ''), COALESCE(old.message_id, ''), COALESCE(old.role, ''), COALESCE(old.content, ''));
+        END;
+      `);
+      log.info('Migrated archived_messages_fts');
+    }
+
+    database.exec('COMMIT');
+    log.info('FTS table migration complete');
+  } catch (e) {
+    database.exec('ROLLBACK');
+    log.error('FTS table migration failed, keeping old tokenizer', { err: e });
+  }
+}
+
 type ColumnInfo = { name: string } & UnknownRecord;
 
 type TableInfo = { name: string } & UnknownRecord;
@@ -240,7 +386,7 @@ const runMigrations = (): void => {
           message_id UNINDEXED,
           role UNINDEXED,
           content,
-          tokenize = 'porter'
+          tokenize = '${ftsTokenizer}'
         );
 
         CREATE TRIGGER IF NOT EXISTS message_index_ai AFTER INSERT ON message_index BEGIN
@@ -318,7 +464,7 @@ const runMigrations = (): void => {
           message_id UNINDEXED,
           role UNINDEXED,
           content,
-          tokenize = 'porter'
+          tokenize = '${ftsTokenizer}'
         );
 
         CREATE TRIGGER IF NOT EXISTS archived_messages_ai AFTER INSERT ON archived_messages BEGIN
@@ -554,7 +700,8 @@ const runMigrations = (): void => {
             tags,
             category,
             content='knowledge_entries',
-            content_rowid='rowid'
+            content_rowid='rowid',
+            tokenize='${ftsTokenizer}'
           );
 
           CREATE INDEX IF NOT EXISTS idx_knowledge_scope ON knowledge_entries(scope);
@@ -642,6 +789,9 @@ const initializeDatabase = async (): Promise<void> => {
     db.exec(initSQL);
     log.info('Database initialized successfully');
     runMigrations();
+
+    // Migrate FTS tables to Chinese-capable tokenizer if needed
+    migrateFtsTables(db);
   } catch (error) {
     const err = error as Error;
     log.error('Error initializing database', { err });
