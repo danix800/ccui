@@ -21,7 +21,7 @@ export interface KnowledgeToolEntry {
 interface KnowledgeRefBadgeProps {
   entries: KnowledgeToolEntry[];
   feedbacks: Record<string, 'good' | 'poor'>;
-  onFeedback: (entryId: string, rating: 'good' | 'poor' | null) => void;
+  onFeedback: (entryId: string, rating: 'good' | 'poor' | null) => Promise<number | undefined>;
 }
 
 /**
@@ -137,6 +137,17 @@ export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
 }) => {
   const { t } = useTranslation('chat');
   const [expanded, setExpanded] = useState(false);
+  const [confidenceOverrides, setConfidenceOverrides] = useState<Record<string, number>>({});
+
+  const handleFeedback = useCallback(
+    async (entryId: string, rating: 'good' | 'poor' | null) => {
+      const newConfidence = await onFeedback(entryId, rating);
+      if (newConfidence !== undefined) {
+        setConfidenceOverrides((prev) => ({ ...prev, [entryId]: newConfidence }));
+      }
+    },
+    [onFeedback]
+  );
 
   if (entries.length === 0) return null;
 
@@ -192,11 +203,11 @@ export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
                   </span>
                 </ContentPopover>
                 <span className="flex-shrink-0 text-xs text-gray-400 tabular-nums w-8 text-right">
-                  {entry.confidence.toFixed(2)}
+                  {(confidenceOverrides[entry.id] ?? entry.confidence).toFixed(2)}
                 </span>
                 <div className="flex gap-1 flex-shrink-0">
                   <button
-                    onClick={() => onFeedback(entry.id, fb === 'good' ? null : 'good')}
+                    onClick={() => handleFeedback(entry.id, fb === 'good' ? null : 'good')}
                     className={`p-0.5 rounded transition-colors ${
                       fb === 'good'
                         ? 'text-green-600 bg-green-100 dark:text-green-400 dark:bg-green-900/40'
@@ -206,7 +217,7 @@ export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
                     <ThumbsUp className="w-3 h-3" />
                   </button>
                   <button
-                    onClick={() => onFeedback(entry.id, fb === 'poor' ? null : 'poor')}
+                    onClick={() => handleFeedback(entry.id, fb === 'poor' ? null : 'poor')}
                     className={`p-0.5 rounded transition-colors ${
                       fb === 'poor'
                         ? 'text-red-600 bg-red-100 dark:text-red-400 dark:bg-red-900/40'

@@ -181,7 +181,10 @@ interface MessageComponentProps {
   showThinking?: boolean;
   t?: unknown;
   knowledgeFeedbacks?: Record<string, 'good' | 'poor'>;
-  onKnowledgeFeedback?: (entryId: string, rating: 'good' | 'poor' | null) => void;
+  onKnowledgeFeedback?: (
+    entryId: string,
+    rating: 'good' | 'poor' | null
+  ) => Promise<number | undefined>;
   sessionId?: string;
 }
 

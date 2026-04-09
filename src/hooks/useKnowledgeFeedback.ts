@@ -21,7 +21,7 @@ interface UseKnowledgeFeedbackReturn {
     rating: 'good' | 'poor' | null,
     refType: string,
     sessionId: string
-  ) => Promise<void>;
+  ) => Promise<number | undefined>;
 }
 
 export function useKnowledgeFeedback(): UseKnowledgeFeedbackReturn {
@@ -53,7 +53,12 @@ export function useKnowledgeFeedback(): UseKnowledgeFeedbackReturn {
   }, []);
 
   const submitFeedback = useCallback(
-    async (entryId: string, rating: 'good' | 'poor' | null, refType: string, sessionId: string) => {
+    async (
+      entryId: string,
+      rating: 'good' | 'poor' | null,
+      refType: string,
+      sessionId: string
+    ): Promise<number | undefined> => {
       // Optimistic update
       setFeedbacks((prev) => {
         const next = { ...prev };
@@ -87,6 +92,7 @@ export function useKnowledgeFeedback(): UseKnowledgeFeedbackReturn {
                 : r
             )
           );
+          return data.confidence as number;
         }
       } finally {
         setFeedbackLoading((prev) => ({ ...prev, [entryId]: false }));
