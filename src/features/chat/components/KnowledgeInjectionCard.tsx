@@ -97,21 +97,21 @@ const InjectionEntryRow: React.FC<{
   };
 
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5 text-sm">
+    <div className="flex items-center gap-2 px-3 py-1.5 text-sm overflow-hidden">
       <span
-        className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${CATEGORY_COLORS[entry.category] ?? ''}`}
+        className={`flex-shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium ${CATEGORY_COLORS[entry.category] ?? ''}`}
       >
         {entry.category}
       </span>
       <ContentPopover content={entry.content}>
-        <span className="flex-1 truncate text-gray-700 dark:text-gray-300 cursor-default">
+        <span className="block truncate text-gray-700 dark:text-gray-300 cursor-default">
           {entry.content}
         </span>
       </ContentPopover>
-      <span className="text-xs text-gray-400 tabular-nums w-8 text-right">
+      <span className="flex-shrink-0 text-xs text-gray-400 tabular-nums w-8 text-right">
         {entry.confidence.toFixed(2)}
       </span>
-      <div className="flex gap-1">
+      <div className="flex gap-1 flex-shrink-0">
         <button
           onClick={() => handleFeedback('good')}
           disabled={loading}
