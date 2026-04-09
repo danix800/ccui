@@ -398,10 +398,12 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
     express.json(),
     (req: Request, res: Response): void => {
       try {
-        const { sessionId, rating, refType } = req.body as {
+        const { sessionId, rating, refType, ratingType, source } = req.body as {
           sessionId?: string;
           rating?: string;
           refType?: string;
+          ratingType?: string;
+          source?: string;
         };
 
         if (!sessionId || !rating || !refType) {
@@ -414,11 +416,18 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
           return;
         }
 
+        const validRatingTypes = ['relevance', 'quality'];
+        const validSources = ['human', 'agent'];
+
         const result = knowledgeRepo.submitFeedback(
           req.params.id,
           sessionId,
           rating as 'good' | 'poor',
-          refType
+          refType,
+          validRatingTypes.includes(ratingType ?? '')
+            ? (ratingType as 'relevance' | 'quality')
+            : 'relevance',
+          validSources.includes(source ?? '') ? (source as 'human' | 'agent') : 'human'
         );
 
         if (!result.success) {
@@ -426,7 +435,12 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
           return;
         }
 
-        res.json({ success: true, confidence: result.confidence, rating });
+        res.json({
+          success: true,
+          confidence: result.confidence,
+          rating,
+          ratingType: ratingType ?? 'relevance',
+        });
       } catch (error) {
         log.error('Knowledge: feedback error', { err: error });
         res.status(500).json({ error: (error as Error).message });
