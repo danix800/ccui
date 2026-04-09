@@ -843,6 +843,95 @@ const runMigrations = (): void => {
           CREATE INDEX IF NOT EXISTS idx_kf_entry ON knowledge_feedback(entry_id);
         `);
       }
+
+      // Migration: Create knowledge_events table for observability
+      {
+        const eventsTables = db
+          .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='knowledge_events'")
+          .all() as TableInfo[];
+        if (eventsTables.length === 0) {
+          log.info('Running migration: Creating knowledge_events table');
+          db.exec(`
+            CREATE TABLE IF NOT EXISTS knowledge_events (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              event_type TEXT NOT NULL,
+              session_id TEXT,
+              project_path TEXT,
+              keywords TEXT,
+              fts_query TEXT,
+              candidates_count INTEGER,
+              filtered_count INTEGER,
+              injected_count INTEGER,
+              injected_ids TEXT,
+              dropped TEXT,
+              entry_id TEXT,
+              extraction_method TEXT,
+              dedup_matched_id TEXT,
+              rating_type TEXT,
+              rating TEXT,
+              feedback_source TEXT,
+              config_key TEXT,
+              old_value REAL,
+              new_value REAL,
+              metadata TEXT,
+              created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE INDEX IF NOT EXISTS idx_ke_type ON knowledge_events(event_type);
+            CREATE INDEX IF NOT EXISTS idx_ke_session ON knowledge_events(session_id);
+            CREATE INDEX IF NOT EXISTS idx_ke_created ON knowledge_events(created_at);
+            CREATE INDEX IF NOT EXISTS idx_ke_entry ON knowledge_events(entry_id);
+          `);
+        }
+      }
+
+      // Migration: Create knowledge_config table for tunable parameters
+      {
+        const configTables = db
+          .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='knowledge_config'")
+          .all() as TableInfo[];
+        if (configTables.length === 0) {
+          log.info('Running migration: Creating knowledge_config table');
+          db.exec(`
+            CREATE TABLE IF NOT EXISTS knowledge_config (
+              key TEXT PRIMARY KEY,
+              value REAL NOT NULL,
+              min_bound REAL,
+              max_bound REAL,
+              updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+              updated_by TEXT
+            );
+          `);
+          // Seed default threshold values
+          const seeds = [
+            ['score_threshold_gotcha', 0.5, 0.1, 5.0],
+            ['score_threshold_preference', 0.5, 0.1, 5.0],
+            ['score_threshold_fact', 2.0, 0.5, 10.0],
+            ['score_threshold_pattern', 2.0, 0.5, 10.0],
+            ['score_threshold_decision', 1.5, 0.3, 8.0],
+            ['calibration_window', 50, 20, 200],
+          ] as const;
+          const insert = db.prepare(
+            `INSERT OR IGNORE INTO knowledge_config (key, value, min_bound, max_bound, updated_by)
+             VALUES (?, ?, ?, ?, 'system')`
+          );
+          for (const [key, value, min, max] of seeds) {
+            insert.run(key, value, min, max);
+          }
+        }
+      }
+
+      // Migration: Add rating_type and source columns to knowledge_feedback
+      {
+        const kfCols = db.pragma('table_info(knowledge_feedback)') as ColumnInfo[];
+        const kfColNames = kfCols.map((col) => col.name);
+        if (!kfColNames.includes('rating_type')) {
+          log.info('Running migration: Adding rating_type and source to knowledge_feedback');
+          db.exec(`
+            ALTER TABLE knowledge_feedback ADD COLUMN rating_type TEXT DEFAULT 'relevance';
+            ALTER TABLE knowledge_feedback ADD COLUMN source TEXT DEFAULT 'human';
+          `);
+        }
+      }
     }
   } catch (error) {
     const err = error as Error;
