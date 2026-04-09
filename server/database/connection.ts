@@ -45,6 +45,41 @@ if (process.env.DATABASE_PATH) {
 }
 log.info('═'.repeat(60));
 
+// ── FTS5 tokenizer detection ─────────────────────────────────────────────────
+let ftsTokenizer: 'simple' | 'trigram' = 'trigram';
+
+export function getFtsTokenizer(): 'simple' | 'trigram' {
+  return ftsTokenizer;
+}
+
+function getSimpleExtensionPath(): string | null {
+  if (process.env.FTS5_SIMPLE_PATH) return process.env.FTS5_SIMPLE_PATH;
+  const platform = `${process.platform}-${process.arch}`;
+  const ext = process.platform === 'darwin' ? 'simple.dylib' : 'simple.so';
+  const builtIn = path.join(__dirname, '..', 'extensions', 'fts5-simple', platform, ext);
+  if (fs.existsSync(builtIn)) return builtIn.replace(/\.(dylib|so)$/, '');
+  return null;
+}
+
+function detectFtsTokenizer(database: Database.Database): void {
+  const extPath = getSimpleExtensionPath();
+  if (extPath) {
+    try {
+      database.loadExtension(extPath);
+      ftsTokenizer = 'simple';
+      log.info(`FTS5 simple extension loaded from ${extPath}`);
+      return;
+    } catch (e) {
+      log.warn(`Failed to load FTS5 simple extension: ${e}`);
+    }
+  }
+  ftsTokenizer = 'trigram';
+  log.info('Using FTS5 trigram tokenizer (fallback)');
+}
+
+// Detect FTS tokenizer at module load time
+detectFtsTokenizer(db);
+
 type ColumnInfo = { name: string } & UnknownRecord;
 
 type TableInfo = { name: string } & UnknownRecord;
