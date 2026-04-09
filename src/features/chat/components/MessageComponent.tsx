@@ -199,13 +199,35 @@ type RenderReadToolArgs = Parameters<typeof renderReadTool>;
  * Handles the `**[id]** [category] (confidence: N.NN, ...)` format.
  */
 function parseKnowledgeToolResult(toolResult: unknown): KnowledgeToolEntry[] {
-  const content =
-    typeof toolResult === 'string'
-      ? toolResult
-      : typeof (toolResult as { content?: string })?.content === 'string'
-        ? (toolResult as { content: string }).content
-        : '';
+  // Extract text content, handling various wrapper formats
+  let content = '';
+  if (typeof toolResult === 'string') {
+    content = toolResult;
+  } else if (isRecord(toolResult)) {
+    const record = toolResult as Record<string, unknown>;
+    content =
+      typeof record.content === 'string'
+        ? record.content
+        : typeof record.result === 'string'
+          ? record.result
+          : '';
+  }
   if (!content) return [];
+
+  // If content looks like JSON, try to parse and extract .result
+  if (content.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(content) as Record<string, unknown>;
+      if (typeof parsed.result === 'string') {
+        content = parsed.result;
+      }
+    } catch {
+      // not JSON, use as-is
+    }
+  }
+
+  // Normalize escaped newlines to actual newlines
+  content = content.replace(/\\n/g, '\n');
 
   const entries: KnowledgeToolEntry[] = [];
   // Match pattern: **[uuid]** [category] (confidence: 0.70, ...)
