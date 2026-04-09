@@ -1,4 +1,4 @@
-import { db } from '@server/database/connection';
+import { db, getFtsTokenizer } from '@server/database/connection';
 
 export interface ArchivedSession {
   id: number;
@@ -224,14 +224,53 @@ export const archiveDb = {
   ): ArchiveSearchResult[] => {
     const limit = options.limit || 100;
 
-    const sanitized = query
+    const cleaned = query
       .replace(/['"]/g, '')
       .split(/\s+/)
       .filter((w) => w.length > 0)
-      .map((w) => `"${w}"`)
       .join(' ');
 
-    if (!sanitized) return [];
+    if (!cleaned) return [];
+
+    const tokenizer = getFtsTokenizer();
+    let useLike = false;
+    let ftsQuery: string;
+
+    if (tokenizer === 'simple') {
+      const escaped = cleaned.replace(/'/g, "''");
+      ftsQuery = `simple_query('${escaped}')`;
+    } else {
+      if (cleaned.length < 3) {
+        useLike = true;
+        ftsQuery = '';
+      } else {
+        ftsQuery = cleaned
+          .split(/\s+/)
+          .map((w) => `"${w}"`)
+          .join(' ');
+      }
+    }
+
+    if (useLike) {
+      let sql = `
+        SELECT
+          am.session_id, am.message_id, am.role, am.content,
+          substr(am.content, 1, 200) as snippet,
+          ars.title as session_title, ars.project_path, ars.archived_at
+        FROM archived_messages am
+        JOIN archived_sessions ars ON ars.original_session_id = am.session_id
+        WHERE am.content LIKE ?
+      `;
+      const params: (string | number)[] = [`%${cleaned}%`];
+      if (options.projectPath) {
+        const basePath = options.projectPath.replace(/\/\.worktrees\/[^/]+$/, '');
+        sql += ' AND (ars.project_path = ? OR ars.project_path LIKE ?)';
+        params.push(options.projectPath, `${basePath}/.worktrees/%`);
+      }
+      sql += ' ORDER BY am.created_at DESC LIMIT ?';
+      params.push(limit);
+      return db.prepare(sql).all(...params) as ArchiveSearchResult[];
+    }
 
     let sql = `
       SELECT
@@ -249,7 +288,7 @@ export const archiveDb = {
       WHERE archived_messages_fts MATCH ?
     `;
 
-    const params: (string | number)[] = [sanitized];
+    const params: (string | number)[] = [ftsQuery];
 
     if (options.projectPath) {
       const basePath = options.projectPath.replace(/\/\.worktrees\/[^/]+$/, '');
