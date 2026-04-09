@@ -33,7 +33,6 @@ export const KnowledgeInjectionCard: React.FC<KnowledgeInjectionCardProps> = ({
 
   if (entries.length === 0) return null;
 
-  const ratedCount = Object.keys(feedbacks).length;
   const visibleEntries = expanded ? entries : entries.slice(0, INITIAL_SHOW);
   const hasMore = entries.length > INITIAL_SHOW;
 
@@ -47,8 +46,7 @@ export const KnowledgeInjectionCard: React.FC<KnowledgeInjectionCardProps> = ({
           <BookOpen className="w-4 h-4" />
           <span>
             {t('memory.injection.collapsedSummary', {
-              total: entries.length,
-              rated: ratedCount,
+              count: entries.length,
             })}
           </span>
           <ChevronDown className="w-3 h-3" />
