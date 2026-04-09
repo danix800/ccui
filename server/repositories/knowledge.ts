@@ -1,3 +1,4 @@
+import { db } from '@server/database/connection';
 import { knowledgeDb } from '@server/database/knowledge';
 import { createLogger } from '@server/utils/logger';
 
@@ -349,6 +350,125 @@ class KnowledgeRepository {
       if (f.rating in summary) summary[f.rating as keyof typeof summary]++;
     }
     return { feedbacks, summary };
+  }
+
+  // ── Observability ──────────────────────────────────────────────────
+
+  getObservabilityStats(days: number = 7): {
+    injection: {
+      totalEvents: number;
+      ftsHitRate: number;
+      fallbackRate: number;
+      emptyRate: number;
+      avgInjectedCount: number;
+      filterRate: number;
+    };
+    feedback: {
+      relevance: { positive: number; negative: number };
+      quality: { positive: number; negative: number };
+      bySource: { human: number; agent: number };
+    };
+    thresholds: Array<{
+      key: string;
+      value: number;
+      minBound: number | null;
+      maxBound: number | null;
+      updatedAt: string;
+      updatedBy: string | null;
+    }>;
+    recentAdjustments: Array<{
+      configKey: string | null;
+      oldValue: number | null;
+      newValue: number | null;
+      createdAt: string;
+    }>;
+  } {
+    const since = `datetime('now', '-${days} days')`;
+
+    // Injection stats
+    const injectionEvents = db
+      .prepare(
+        `SELECT event_type, injected_count, candidates_count, filtered_count
+         FROM knowledge_events
+         WHERE event_type IN ('injection_fts', 'injection_fallback', 'injection_empty')
+           AND created_at > ${since}`
+      )
+      .all() as Array<{
+      event_type: string;
+      injected_count: number | null;
+      candidates_count: number | null;
+      filtered_count: number | null;
+    }>;
+
+    const total = injectionEvents.length;
+    const ftsCount = injectionEvents.filter((e) => e.event_type === 'injection_fts').length;
+    const fallbackCount = injectionEvents.filter(
+      (e) => e.event_type === 'injection_fallback'
+    ).length;
+    const emptyCount = injectionEvents.filter((e) => e.event_type === 'injection_empty').length;
+    const totalInjected = injectionEvents.reduce((sum, e) => sum + (e.injected_count ?? 0), 0);
+    const totalCandidates = injectionEvents.reduce((sum, e) => sum + (e.candidates_count ?? 0), 0);
+    const totalFiltered = injectionEvents.reduce((sum, e) => sum + (e.filtered_count ?? 0), 0);
+
+    // Feedback stats
+    const feedbackRows = db
+      .prepare(
+        `SELECT rating_type, rating, source, COUNT(*) as cnt
+         FROM knowledge_feedback
+         WHERE created_at > ${since}
+         GROUP BY rating_type, rating, source`
+      )
+      .all() as Array<{ rating_type: string; rating: string; source: string; cnt: number }>;
+
+    const feedback = {
+      relevance: { positive: 0, negative: 0 },
+      quality: { positive: 0, negative: 0 },
+      bySource: { human: 0, agent: 0 },
+    };
+    for (const row of feedbackRows) {
+      const dim = row.rating_type === 'quality' ? 'quality' : 'relevance';
+      const pol = row.rating === 'good' ? 'positive' : 'negative';
+      feedback[dim][pol] += row.cnt;
+      const src = row.source === 'agent' ? 'agent' : 'human';
+      feedback.bySource[src] += row.cnt;
+    }
+
+    // Thresholds
+    const thresholds = knowledgeDb.getAllConfig();
+
+    // Recent adjustments
+    const adjustments = db
+      .prepare(
+        `SELECT config_key, old_value, new_value, created_at
+         FROM knowledge_events
+         WHERE event_type = 'threshold_adjusted'
+         ORDER BY created_at DESC LIMIT 20`
+      )
+      .all() as Array<{
+      config_key: string | null;
+      old_value: number | null;
+      new_value: number | null;
+      created_at: string;
+    }>;
+
+    return {
+      injection: {
+        totalEvents: total,
+        ftsHitRate: total > 0 ? ftsCount / total : 0,
+        fallbackRate: total > 0 ? fallbackCount / total : 0,
+        emptyRate: total > 0 ? emptyCount / total : 0,
+        avgInjectedCount: total > 0 ? totalInjected / total : 0,
+        filterRate: totalCandidates > 0 ? 1 - totalFiltered / totalCandidates : 0,
+      },
+      feedback,
+      thresholds,
+      recentAdjustments: adjustments.map((a) => ({
+        configKey: a.config_key,
+        oldValue: a.old_value,
+        newValue: a.new_value,
+        createdAt: a.created_at,
+      })),
+    };
   }
 }
 

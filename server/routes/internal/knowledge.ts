@@ -262,6 +262,20 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
   );
 
   // ============================================================================
+  // GET /api/internal/knowledge/observability — injection/feedback/threshold stats
+  // ============================================================================
+  router.get('/knowledge/observability', localhostOnly, (req: Request, res: Response): void => {
+    try {
+      const days = parseInt(req.query.days as string, 10) || 7;
+      const stats = knowledgeRepo.getObservabilityStats(days);
+      res.json(stats);
+    } catch (error) {
+      log.error('Knowledge: observability error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
+  // ============================================================================
   // GET /api/internal/knowledge/:id — get single entry
   // ============================================================================
   router.get('/knowledge/:id', localhostOnly, (req: Request, res: Response): void => {
