@@ -185,13 +185,16 @@ export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
 
         {/* Entries */}
         <div className="divide-y divide-blue-100 dark:divide-blue-900/50">
-          {entries.map((entry) => {
+          {entries.map((entry, index) => {
             const fb = feedbacks[entry.id] ?? null;
             return (
               <div
                 key={entry.id}
                 className="flex items-center gap-2 px-3 py-1.5 text-xs overflow-hidden"
               >
+                <span className="flex-shrink-0 w-3 text-left text-[10px] text-gray-400 tabular-nums">
+                  {index + 1}
+                </span>
                 <span
                   className={`flex-shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium ${CATEGORY_COLORS[entry.category] ?? ''}`}
                 >

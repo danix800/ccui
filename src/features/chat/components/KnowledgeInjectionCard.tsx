@@ -70,9 +70,10 @@ export const KnowledgeInjectionCard: React.FC<KnowledgeInjectionCardProps> = ({
 
         {/* Entries — all shown, no pagination */}
         <div className="divide-y divide-blue-100 dark:divide-blue-900/50">
-          {entries.map((entry) => (
+          {entries.map((entry, index) => (
             <InjectionEntryRow
               key={entry.id}
+              index={index + 1}
               entry={entry}
               feedback={feedbacks[entry.id] ?? null}
               loading={feedbackLoading[entry.id] ?? false}
@@ -86,11 +87,12 @@ export const KnowledgeInjectionCard: React.FC<KnowledgeInjectionCardProps> = ({
 };
 
 const InjectionEntryRow: React.FC<{
+  index: number;
   entry: KnowledgeEntry;
   feedback: 'good' | 'poor' | null;
   loading: boolean;
   onFeedback: (entryId: string, rating: 'good' | 'poor' | null) => void;
-}> = ({ entry, feedback, loading, onFeedback }) => {
+}> = ({ index, entry, feedback, loading, onFeedback }) => {
   const handleFeedback = (rating: 'good' | 'poor') => {
     if (loading) return;
     onFeedback(entry.id, feedback === rating ? null : rating);
@@ -98,6 +100,9 @@ const InjectionEntryRow: React.FC<{
 
   return (
     <div className="flex items-center gap-2 px-3 py-1.5 text-sm overflow-hidden">
+      <span className="flex-shrink-0 w-3 text-left text-[10px] text-gray-400 tabular-nums">
+        {index}
+      </span>
       <span
         className={`flex-shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium ${CATEGORY_COLORS[entry.category] ?? ''}`}
       >
