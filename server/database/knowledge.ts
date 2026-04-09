@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 
-import { db } from '@server/database/connection';
+import { db, getFtsTokenizer } from '@server/database/connection';
 
 // ============================================================================
 // Types
@@ -131,6 +131,26 @@ function rowToEntry(row: KnowledgeEntryRow & { fts_rank?: number }): KnowledgeEn
     entry.score = -row.fts_rank;
   }
   return entry;
+}
+
+// ============================================================================
+// FTS query builder (adapts to active tokenizer)
+// ============================================================================
+
+function buildFtsQuery(input: string): { ftsQuery: string; useLike: boolean } {
+  const tokenizer = getFtsTokenizer();
+  const escaped = input.replace(/"/g, '""');
+
+  if (tokenizer === 'simple') {
+    // simple tokenizer supports simple_query() helper for Chinese text
+    return { ftsQuery: `simple_query('${escaped}')`, useLike: false };
+  }
+
+  // trigram tokenizer requires at least 3 chars for a match
+  if (escaped.length < 3) {
+    return { ftsQuery: '', useLike: true };
+  }
+  return { ftsQuery: `"${escaped}"`, useLike: false };
 }
 
 // ============================================================================
@@ -304,14 +324,53 @@ const knowledgeDb = {
     } = options;
 
     if (query) {
-      // Use FTS for search — convert multi-word queries to OR for broader matching.
-      // Also strip FTS5 operators to avoid syntax errors.
+      // Build tokenizer-appropriate FTS query
       const sanitized = query
         .replace(/['"*()^{}[\]]/g, ' ')
         .replace(/(^|\s)-/g, '$1')
         .trim();
-      const tokens = sanitized.split(/\s+/).filter(Boolean);
-      const ftsQuery = tokens.length > 1 ? tokens.join(' OR ') : sanitized;
+      const { ftsQuery, useLike } = buildFtsQuery(sanitized);
+
+      if (useLike) {
+        // Trigram tokenizer can't handle short queries — fall back to LIKE
+        let sql = `
+          SELECT ke.* FROM knowledge_entries ke
+          WHERE ke.content LIKE ?
+            AND ke.confidence >= ?
+        `;
+        const likeParams: (string | number)[] = [`%${sanitized}%`, minConfidence];
+
+        if (!includeDeprecated) {
+          sql += " AND ke.status != 'deprecated'";
+        }
+        if (scope) {
+          if (scope === 'global') {
+            sql += " AND ke.scope = 'global'";
+          } else {
+            sql += " AND (ke.scope = ? OR ke.scope = 'global')";
+            likeParams.push(scope);
+          }
+        }
+        if (projectId) {
+          sql += ' AND (ke.project_id = ? OR ke.project_id IS NULL)';
+          likeParams.push(projectId);
+        }
+        if (category) {
+          sql += ' AND ke.category = ?';
+          likeParams.push(category);
+        }
+
+        sql += ` ORDER BY ke.confidence DESC, ke.updated_at DESC LIMIT ?`;
+        likeParams.push(limit);
+
+        const rows = db.prepare(sql).all(...likeParams) as KnowledgeEntryRow[];
+        const entries = rows.map(rowToEntry);
+        if (tags.length > 0) {
+          return entries.filter((e) => tags.some((t) => e.tags.includes(t)));
+        }
+        return entries;
+      }
+
       const ftsParams: (string | number)[] = [ftsQuery];
 
       let sql = `
@@ -423,14 +482,31 @@ const knowledgeDb = {
   // Find similar entries via FTS (for dedup check at write time)
   findSimilar: (content: string, scope: string, category: string, limit = 3): KnowledgeEntry[] => {
     // Use first ~100 chars of content as query to avoid FTS syntax issues.
-    // Strip FTS5 operators: quotes, wildcards, parens, brackets, caret,
-    // and leading dashes (FTS5 treats `-token` as NOT).
     const queryText = content
       .slice(0, 100)
       .replace(/['"*()^{}[\]]/g, ' ')
       .replace(/(^|\s)-/g, '$1')
       .trim();
     if (!queryText) return [];
+
+    const { ftsQuery, useLike } = buildFtsQuery(queryText);
+
+    if (useLike) {
+      // Short query fallback for trigram
+      const rows = db
+        .prepare(
+          `
+        SELECT ke.* FROM knowledge_entries ke
+        WHERE ke.content LIKE ?
+          AND ke.scope = ?
+          AND ke.category = ?
+          AND ke.status = 'active'
+        LIMIT ?
+      `
+        )
+        .all(`%${queryText}%`, scope, category, limit) as KnowledgeEntryRow[];
+      return rows.map(rowToEntry);
+    }
 
     try {
       const rows = db
@@ -446,7 +522,7 @@ const knowledgeDb = {
         LIMIT ?
       `
         )
-        .all(queryText, scope, category, limit) as KnowledgeEntryRow[];
+        .all(ftsQuery, scope, category, limit) as KnowledgeEntryRow[];
       return rows.map(rowToEntry);
     } catch {
       // FTS query may fail if content has special chars — return empty
