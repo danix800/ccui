@@ -784,6 +784,77 @@ const knowledgeDb = {
       },
     };
   },
+
+  // ── Session Knowledge Refs ──────────────────────────────────────────
+  addSessionRef: (sessionId: string, entryId: string, refType: string): void => {
+    db.prepare(
+      `INSERT OR IGNORE INTO session_knowledge_refs (session_id, entry_id, ref_type)
+       VALUES (?, ?, ?)`
+    ).run(sessionId, entryId, refType);
+  },
+
+  getSessionRefs: (
+    sessionId: string
+  ): Array<{ entryId: string; refType: string; createdAt: string }> => {
+    return db
+      .prepare(
+        `SELECT entry_id as entryId, ref_type as refType, created_at as createdAt
+         FROM session_knowledge_refs
+         WHERE session_id = ?
+         ORDER BY created_at ASC`
+      )
+      .all(sessionId) as Array<{ entryId: string; refType: string; createdAt: string }>;
+  },
+
+  // ── Knowledge Feedback ──────────────────────────────────────────────
+  upsertFeedback: (entryId: string, sessionId: string, rating: string, refType: string): void => {
+    db.prepare(
+      `INSERT INTO knowledge_feedback (entry_id, session_id, rating, ref_type)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(entry_id, session_id) DO UPDATE SET
+         rating = excluded.rating,
+         ref_type = excluded.ref_type,
+         created_at = datetime('now')`
+    ).run(entryId, sessionId, rating, refType);
+  },
+
+  getFeedback: (entryId: string, sessionId: string): { rating: string; refType: string } | null => {
+    return (
+      (db
+        .prepare(
+          `SELECT rating, ref_type as refType FROM knowledge_feedback
+           WHERE entry_id = ? AND session_id = ?`
+        )
+        .get(entryId, sessionId) as { rating: string; refType: string } | undefined) ?? null
+    );
+  },
+
+  getFeedbacksByEntry: (
+    entryId: string
+  ): Array<{ sessionId: string; rating: string; refType: string; createdAt: string }> => {
+    return db
+      .prepare(
+        `SELECT session_id as sessionId, rating, ref_type as refType, created_at as createdAt
+         FROM knowledge_feedback WHERE entry_id = ? ORDER BY created_at DESC`
+      )
+      .all(entryId) as Array<{
+      sessionId: string;
+      rating: string;
+      refType: string;
+      createdAt: string;
+    }>;
+  },
+
+  getFeedbacksForSession: (
+    sessionId: string
+  ): Array<{ entryId: string; rating: string; refType: string }> => {
+    return db
+      .prepare(
+        `SELECT entry_id as entryId, rating, ref_type as refType
+         FROM knowledge_feedback WHERE session_id = ?`
+      )
+      .all(sessionId) as Array<{ entryId: string; rating: string; refType: string }>;
+  },
 };
 
 export { knowledgeDb };

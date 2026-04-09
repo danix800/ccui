@@ -262,6 +262,95 @@ class KnowledgeRepository {
   metrics(days: number = 7) {
     return knowledgeDb.metrics(days);
   }
+
+  // ── Session Knowledge Refs ──────────────────────────────────────────
+
+  addSessionRefs(sessionId: string, entryIds: string[], refType: string): void {
+    for (const entryId of entryIds) {
+      knowledgeDb.addSessionRef(sessionId, entryId, refType);
+    }
+  }
+
+  getSessionRefsWithEntries(sessionId: string): Array<{
+    entry: KnowledgeEntry;
+    refType: string;
+    feedback: string | null;
+  }> {
+    const refs = knowledgeDb.getSessionRefs(sessionId);
+    const feedbacks = knowledgeDb.getFeedbacksForSession(sessionId);
+    const feedbackMap = new Map(feedbacks.map((f) => [f.entryId, f.rating]));
+
+    return refs
+      .map((ref) => {
+        const entry = knowledgeDb.getById(ref.entryId);
+        if (!entry) return null;
+        return {
+          entry,
+          refType: ref.refType,
+          feedback: feedbackMap.get(ref.entryId) ?? null,
+        };
+      })
+      .filter((r): r is NonNullable<typeof r> => r !== null);
+  }
+
+  // ── Knowledge Feedback ──────────────────────────────────────────────
+
+  private static RATING_DELTAS: Record<string, number> = {
+    good: 0.1,
+    neutral: 0,
+    poor: -0.15,
+  };
+
+  submitFeedback(
+    entryId: string,
+    sessionId: string,
+    rating: 'good' | 'neutral' | 'poor',
+    refType: string
+  ): { success: boolean; confidence: number } {
+    // Reverse old rating delta if exists
+    const existing = knowledgeDb.getFeedback(entryId, sessionId);
+    if (existing) {
+      const oldDelta = KnowledgeRepository.RATING_DELTAS[existing.rating] ?? 0;
+      if (oldDelta !== 0) {
+        knowledgeDb.reinforceConfidence(entryId, -oldDelta, 0.95);
+      }
+    }
+
+    // Apply new rating delta
+    const newDelta = KnowledgeRepository.RATING_DELTAS[rating] ?? 0;
+    if (newDelta !== 0) {
+      knowledgeDb.reinforceConfidence(entryId, newDelta, 0.95);
+    }
+
+    // Clamp confidence to floor 0.1
+    const entry = knowledgeDb.getById(entryId);
+    if (entry && entry.confidence < 0.1) {
+      knowledgeDb.update(entryId, { confidence: 0.1 });
+    }
+
+    // Save feedback
+    knowledgeDb.upsertFeedback(entryId, sessionId, rating, refType);
+
+    const updated = knowledgeDb.getById(entryId);
+    return { success: !!updated, confidence: updated?.confidence ?? 0 };
+  }
+
+  getEntryFeedback(entryId: string): {
+    feedbacks: Array<{
+      sessionId: string;
+      rating: string;
+      refType: string;
+      createdAt: string;
+    }>;
+    summary: { good: number; neutral: number; poor: number };
+  } {
+    const feedbacks = knowledgeDb.getFeedbacksByEntry(entryId);
+    const summary = { good: 0, neutral: 0, poor: 0 };
+    for (const f of feedbacks) {
+      if (f.rating in summary) summary[f.rating as keyof typeof summary]++;
+    }
+    return { feedbacks, summary };
+  }
 }
 
 export default new KnowledgeRepository();

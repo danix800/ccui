@@ -547,6 +547,31 @@ const runMigrations = (): void => {
           END;
         `);
       }
+
+      // session_knowledge_refs — tracks which entries are associated with a session
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS session_knowledge_refs (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id TEXT NOT NULL,
+          entry_id TEXT NOT NULL,
+          ref_type TEXT NOT NULL,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE(session_id, entry_id, ref_type)
+        );
+        CREATE INDEX IF NOT EXISTS idx_skr_session ON session_knowledge_refs(session_id);
+        CREATE INDEX IF NOT EXISTS idx_skr_entry ON session_knowledge_refs(entry_id);
+
+        CREATE TABLE IF NOT EXISTS knowledge_feedback (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          entry_id TEXT NOT NULL,
+          session_id TEXT NOT NULL,
+          rating TEXT NOT NULL,
+          ref_type TEXT NOT NULL,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE(entry_id, session_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_kf_entry ON knowledge_feedback(entry_id);
+      `);
     }
   } catch (error) {
     const err = error as Error;

@@ -216,6 +216,52 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
   );
 
   // ============================================================================
+  // GET /api/internal/knowledge/session-refs/:sessionId — get session knowledge refs
+  // ============================================================================
+  router.get(
+    '/knowledge/session-refs/:sessionId',
+    localhostOnly,
+    (req: Request, res: Response): void => {
+      try {
+        const refs = knowledgeRepo.getSessionRefsWithEntries(req.params.sessionId);
+        res.json({ success: true, refs });
+      } catch (error) {
+        log.error('Knowledge: session refs error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
+  // ============================================================================
+  // POST /api/internal/knowledge/session-refs — batch add session refs
+  // ============================================================================
+  router.post(
+    '/knowledge/session-refs',
+    localhostOnly,
+    express.json(),
+    (req: Request, res: Response): void => {
+      try {
+        const { sessionId, entryIds, refType } = req.body as {
+          sessionId?: string;
+          entryIds?: string[];
+          refType?: string;
+        };
+
+        if (!sessionId || !entryIds || !refType) {
+          res.status(400).json({ error: 'sessionId, entryIds, and refType are required' });
+          return;
+        }
+
+        knowledgeRepo.addSessionRefs(sessionId, entryIds, refType);
+        res.json({ success: true, count: entryIds.length });
+      } catch (error) {
+        log.error('Knowledge: add session refs error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
+  // ============================================================================
   // GET /api/internal/knowledge/:id — get single entry
   // ============================================================================
   router.get('/knowledge/:id', localhostOnly, (req: Request, res: Response): void => {
@@ -342,6 +388,64 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
       }
     }
   );
+
+  // ============================================================================
+  // POST /api/internal/knowledge/:id/feedback — submit human feedback
+  // ============================================================================
+  router.post(
+    '/knowledge/:id/feedback',
+    localhostOnly,
+    express.json(),
+    (req: Request, res: Response): void => {
+      try {
+        const { sessionId, rating, refType } = req.body as {
+          sessionId?: string;
+          rating?: string;
+          refType?: string;
+        };
+
+        if (!sessionId || !rating || !refType) {
+          res.status(400).json({ error: 'sessionId, rating, and refType are required' });
+          return;
+        }
+
+        if (!['good', 'neutral', 'poor'].includes(rating)) {
+          res.status(400).json({ error: 'rating must be good, neutral, or poor' });
+          return;
+        }
+
+        const result = knowledgeRepo.submitFeedback(
+          req.params.id,
+          sessionId,
+          rating as 'good' | 'neutral' | 'poor',
+          refType
+        );
+
+        if (!result.success) {
+          res.status(404).json({ error: 'Entry not found' });
+          return;
+        }
+
+        res.json({ success: true, confidence: result.confidence, rating });
+      } catch (error) {
+        log.error('Knowledge: feedback error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
+  // ============================================================================
+  // GET /api/internal/knowledge/:id/feedback — get feedback history
+  // ============================================================================
+  router.get('/knowledge/:id/feedback', localhostOnly, (req: Request, res: Response): void => {
+    try {
+      const result = knowledgeRepo.getEntryFeedback(req.params.id);
+      res.json({ success: true, ...result });
+    } catch (error) {
+      log.error('Knowledge: get feedback error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
 
   return router;
 }
