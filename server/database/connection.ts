@@ -55,9 +55,11 @@ export function getFtsTokenizer(): 'simple' | 'trigram' {
 function getSimpleExtensionPath(): string | null {
   if (process.env.FTS5_SIMPLE_PATH) return process.env.FTS5_SIMPLE_PATH;
   const platform = `${process.platform}-${process.arch}`;
-  const ext = process.platform === 'darwin' ? 'simple.dylib' : 'simple.so';
-  const builtIn = path.join(__dirname, '..', 'extensions', 'fts5-simple', platform, ext);
-  if (fs.existsSync(builtIn)) return builtIn.replace(/\.(dylib|so)$/, '');
+  const ext = process.platform === 'darwin' ? 'dylib' : 'so';
+  const extDir = path.join(__dirname, '..', 'extensions', 'fts5-simple', platform);
+  // wangfenjin/simple release ships as libsimple.dylib / libsimple.so
+  const libPath = path.join(extDir, `libsimple.${ext}`);
+  if (fs.existsSync(libPath)) return libPath.replace(/\.(dylib|so)$/, '');
   return null;
 }
 

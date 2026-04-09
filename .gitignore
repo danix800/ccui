@@ -158,5 +158,5 @@ __pycache__/
 # firecrawl
 .firecrawl/
 
-# FTS5 simple extension binaries
-server/extensions/fts5-simple/*/simple.*
+# FTS5 simple extension binaries and dictionaries
+server/extensions/fts5-simple/
