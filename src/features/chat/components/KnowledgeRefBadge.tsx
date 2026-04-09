@@ -1,5 +1,6 @@
 import { ThumbsDown, ThumbsUp } from 'lucide-react';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 const CATEGORY_COLORS: Record<string, string> = {
   pattern: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
@@ -51,13 +52,14 @@ function renderFormattedContent(text: string): React.ReactNode {
 
 /**
  * Content popover that appears on hover with the full knowledge entry text.
+ * Uses a React portal to render at document.body level, avoiding overflow clipping.
  */
 export const ContentPopover: React.FC<{ content: string; children: React.ReactNode }> = ({
   content,
   children,
 }) => {
   const [show, setShow] = useState(false);
-  const [position, setPosition] = useState<'above' | 'below'>('above');
+  const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
   const triggerRef = useRef<HTMLSpanElement>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -65,7 +67,11 @@ export const ContentPopover: React.FC<{ content: string; children: React.ReactNo
     timeoutRef.current = setTimeout(() => {
       if (triggerRef.current) {
         const rect = triggerRef.current.getBoundingClientRect();
-        setPosition(rect.top > 200 ? 'above' : 'below');
+        const showAbove = rect.top > 200;
+        setCoords({
+          top: showAbove ? rect.top + window.scrollY : rect.bottom + window.scrollY + 4,
+          left: rect.left + window.scrollX,
+        });
       }
       setShow(true);
     }, 300);
@@ -74,6 +80,13 @@ export const ContentPopover: React.FC<{ content: string; children: React.ReactNo
   const handleLeave = useCallback(() => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     setShow(false);
+  }, []);
+
+  // Clean up timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    };
   }, []);
 
   if (content.length <= 60) {
@@ -88,16 +101,27 @@ export const ContentPopover: React.FC<{ content: string; children: React.ReactNo
       onMouseLeave={handleLeave}
     >
       {children}
-      {show && (
-        <div
-          className={`absolute left-0 z-50 w-80 max-w-[90vw] p-3 rounded-lg shadow-lg border
-            bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-600
-            text-xs text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap break-words
-            ${position === 'above' ? 'bottom-full mb-2' : 'top-full mt-2'}`}
-        >
-          {renderFormattedContent(content)}
-        </div>
-      )}
+      {show &&
+        coords &&
+        createPortal(
+          <div
+            style={{
+              position: 'absolute',
+              top: coords.top,
+              left: coords.left,
+              transform:
+                triggerRef.current && triggerRef.current.getBoundingClientRect().top > 200
+                  ? 'translateY(-100%) translateY(-8px)'
+                  : undefined,
+            }}
+            className="z-[9999] w-80 max-w-[90vw] p-3 rounded-lg shadow-lg border
+              bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-600
+              text-xs text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap break-words"
+          >
+            {renderFormattedContent(content)}
+          </div>,
+          document.body
+        )}
     </span>
   );
 };
