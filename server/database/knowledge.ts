@@ -150,8 +150,8 @@ function buildFtsQuery(input: string): FtsQueryResult {
   const tokenizer = getFtsTokenizer();
 
   if (tokenizer === 'simple') {
-    // simple_query() is a SQL scalar function — must be called in SQL, not as a bound string
-    return { ftsParam: input, matchExpr: 'MATCH simple_query(?)', useLike: false };
+    // jieba_query() does word-level segmentation for more precise matching
+    return { ftsParam: input, matchExpr: 'MATCH jieba_query(?)', useLike: false };
   }
 
   // trigram tokenizer requires at least 3 chars for a match

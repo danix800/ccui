@@ -68,6 +68,19 @@ function detectFtsTokenizer(database: Database.Database): void {
   if (extPath) {
     try {
       database.loadExtension(extPath);
+      // Initialize jieba dictionary for jieba_query() word-level segmentation
+      const dictDir = path.join(
+        path.dirname(extPath.replace(/$/, `.${process.platform === 'darwin' ? 'dylib' : 'so'}`)),
+        'dict'
+      );
+      if (fs.existsSync(dictDir)) {
+        try {
+          database.exec(`SELECT jieba_dict('${dictDir.replace(/'/g, "''")}')`);
+          log.info(`jieba dict loaded from ${dictDir}`);
+        } catch (e) {
+          log.warn(`Failed to load jieba dict: ${e}`);
+        }
+      }
       ftsTokenizer = 'simple';
       log.info(`FTS5 simple extension loaded from ${extPath}`);
       return;

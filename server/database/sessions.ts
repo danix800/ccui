@@ -321,9 +321,9 @@ const messageIndexDb = {
       let useLike = false;
 
       if (tokenizer === 'simple') {
-        // simple_query() must be called as SQL function, not passed as string param
+        // jieba_query() does word-level segmentation for more precise matching
         sanitizedQuery = cleaned;
-        matchExpr = 'MATCH simple_query(?)';
+        matchExpr = 'MATCH jieba_query(?)';
       } else {
         // trigram requires >= 3 chars
         if (cleaned.length < 3) {

@@ -239,7 +239,7 @@ export const archiveDb = {
 
     if (tokenizer === 'simple') {
       ftsParam = cleaned;
-      matchExpr = 'MATCH simple_query(?)';
+      matchExpr = 'MATCH jieba_query(?)';
     } else {
       if (cleaned.length < 3) {
         useLike = true;
