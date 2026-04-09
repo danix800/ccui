@@ -295,27 +295,40 @@ class KnowledgeRepository {
 
   // ── Knowledge Feedback ──────────────────────────────────────────────
 
-  private static FEEDBACK_STEP = 0.05;
-
   submitFeedback(
     entryId: string,
     sessionId: string,
     rating: 'good' | 'poor',
-    refType: string
+    refType: string,
+    ratingType: 'relevance' | 'quality' = 'relevance',
+    source: 'human' | 'agent' = 'human'
   ): { success: boolean; confidence: number } {
-    const delta =
-      rating === 'good' ? KnowledgeRepository.FEEDBACK_STEP : -KnowledgeRepository.FEEDBACK_STEP;
+    // Only quality feedback adjusts confidence directly
+    if (ratingType === 'quality') {
+      const delta =
+        rating === 'good' ? (source === 'human' ? 0.15 : 0.05) : source === 'human' ? -0.15 : -0.05;
 
-    knowledgeDb.reinforceConfidence(entryId, delta, 0.95);
+      knowledgeDb.reinforceConfidence(entryId, delta, 0.95);
 
-    // Clamp confidence to floor 0
-    const entry = knowledgeDb.getById(entryId);
-    if (entry && entry.confidence < 0) {
-      knowledgeDb.update(entryId, { confidence: 0 });
+      // Clamp confidence to floor 0.1
+      const entry = knowledgeDb.getById(entryId);
+      if (entry && entry.confidence < 0.1) {
+        knowledgeDb.update(entryId, { confidence: 0.1 });
+      }
     }
 
-    // Append feedback log (audit trail)
-    knowledgeDb.insertFeedback(entryId, sessionId, rating, refType);
+    // Append feedback log with extended fields
+    knowledgeDb.insertFeedbackExtended(entryId, sessionId, rating, refType, ratingType, source);
+
+    // Record event for observability
+    knowledgeDb.recordEvent({
+      eventType: ratingType === 'quality' ? 'feedback_quality' : 'feedback_relevance',
+      sessionId,
+      entryId,
+      ratingType,
+      rating: rating === 'good' ? 'positive' : 'negative',
+      feedbackSource: source,
+    });
 
     const updated = knowledgeDb.getById(entryId);
     return { success: !!updated, confidence: updated?.confidence ?? 0 };
