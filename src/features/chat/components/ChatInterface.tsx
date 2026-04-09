@@ -32,6 +32,7 @@ import { CompactBoundaryDivider } from '@/features/chat/components/CompactBounda
 import EditorPanel from '@/features/chat/components/EditorPanel';
 import EmptyStateView from '@/features/chat/components/EmptyStateView';
 import IdleSessionBar from '@/features/chat/components/IdleSessionBar';
+import { KnowledgeInjectionCard } from '@/features/chat/components/KnowledgeInjectionCard';
 import MessageComponent from '@/features/chat/components/MessageComponent';
 import ModeControlsRow from '@/features/chat/components/ModeControlsRow';
 import PaginationIndicators from '@/features/chat/components/PaginationIndicators';
@@ -55,6 +56,7 @@ import { useFabDraggable } from '@/hooks/useFabDraggable';
 import { useFileMentions } from '@/hooks/useFileMentions';
 import { useFileManagement } from '@/hooks/useFileOperations';
 import { useImageTracking } from '@/hooks/useImageOperations';
+import { useKnowledgeFeedback } from '@/hooks/useKnowledgeFeedback';
 import { useMemoryDebugAvailable } from '@/hooks/useMemoryDebug';
 import { usePermissionHandling } from '@/hooks/usePermissions';
 import { usePromptSuggestion } from '@/hooks/usePromptSuggestion';
@@ -286,6 +288,27 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   );
   const [tokenBudget, setTokenBudget] = useState<TokenBudget>(null);
   const tokenUsage = useMemo(() => getTokenUsage(tokenBudget), [tokenBudget]);
+
+  // Knowledge injection feedback
+  const {
+    refs: knowledgeRefs,
+    feedbacks: knowledgeFeedbacks,
+    feedbackLoading,
+    fetchSessionRefs,
+    submitFeedback: submitKnowledgeFeedback,
+  } = useKnowledgeFeedback();
+
+  const injectionEntries = useMemo(
+    () => knowledgeRefs.filter((r) => r.refType === 'injection').map((r) => r.entry),
+    [knowledgeRefs]
+  );
+
+  useEffect(() => {
+    if (currentSessionId) {
+      fetchSessionRefs(currentSessionId);
+    }
+  }, [currentSessionId, fetchSessionRefs]);
+
   const [showOutline, setShowOutline] = useState(
     () => localStorage.getItem('showOutline') === 'true'
   );
@@ -1422,49 +1445,66 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                       }
 
                       return (
-                        <div className="px-0 py-1.5 sm:px-4 sm:py-2">
-                          <MessageComponent
-                            message={message}
-                            index={index}
-                            prevMessage={prevMessage ?? undefined}
-                            createDiff={createDiff}
-                            onFileOpen={handleFileOpenWithImages}
-                            onShowSettings={onShowSettings}
-                            onGrantToolPermission={
-                              handleGrantToolPermission as React.ComponentProps<
-                                typeof MessageComponent
-                              >['onGrantToolPermission']
-                            }
-                            onPermissionDecision={handlePermissionDecision}
-                            pendingPermissionRequests={pendingPermissionRequests}
-                            autoExpandTools={autoExpandTools}
-                            showRawParameters={showRawParameters}
-                            showBashOutput={showBashOutput}
-                            showThinking={showThinking}
-                            selectedProject={selectedProject}
-                            provider={provider}
-                            model={
-                              provider === 'cursor'
-                                ? cursorModel
-                                : provider === 'codex'
-                                  ? codexModel
-                                  : provider === 'opencode'
-                                    ? opencodeModel
-                                    : claudeModel
-                            }
-                            onRegisterImage={registerImagePath}
-                            onRegisterUnifiedImage={registerImage}
-                            onPreviewImage={(img) => {
-                              if (img) {
-                                handleUnifiedImageOpen({
-                                  type: 'data-url',
-                                  src: img.src,
-                                  alt: img.alt || 'Image',
-                                });
+                        <>
+                          {index === 0 && injectionEntries.length > 0 && (
+                            <KnowledgeInjectionCard
+                              entries={injectionEntries}
+                              feedbacks={knowledgeFeedbacks}
+                              feedbackLoading={feedbackLoading}
+                              onFeedback={(entryId, rating) =>
+                                submitKnowledgeFeedback(
+                                  entryId,
+                                  rating,
+                                  'injection',
+                                  currentSessionId!
+                                )
                               }
-                            }}
-                          />
-                        </div>
+                            />
+                          )}
+                          <div className="px-0 py-1.5 sm:px-4 sm:py-2">
+                            <MessageComponent
+                              message={message}
+                              index={index}
+                              prevMessage={prevMessage ?? undefined}
+                              createDiff={createDiff}
+                              onFileOpen={handleFileOpenWithImages}
+                              onShowSettings={onShowSettings}
+                              onGrantToolPermission={
+                                handleGrantToolPermission as React.ComponentProps<
+                                  typeof MessageComponent
+                                >['onGrantToolPermission']
+                              }
+                              onPermissionDecision={handlePermissionDecision}
+                              pendingPermissionRequests={pendingPermissionRequests}
+                              autoExpandTools={autoExpandTools}
+                              showRawParameters={showRawParameters}
+                              showBashOutput={showBashOutput}
+                              showThinking={showThinking}
+                              selectedProject={selectedProject}
+                              provider={provider}
+                              model={
+                                provider === 'cursor'
+                                  ? cursorModel
+                                  : provider === 'codex'
+                                    ? codexModel
+                                    : provider === 'opencode'
+                                      ? opencodeModel
+                                      : claudeModel
+                              }
+                              onRegisterImage={registerImagePath}
+                              onRegisterUnifiedImage={registerImage}
+                              onPreviewImage={(img) => {
+                                if (img) {
+                                  handleUnifiedImageOpen({
+                                    type: 'data-url',
+                                    src: img.src,
+                                    alt: img.alt || 'Image',
+                                  });
+                                }
+                              }}
+                            />
+                          </div>
+                        </>
                       );
                     }}
                     components={{
