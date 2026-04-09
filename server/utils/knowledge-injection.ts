@@ -1,4 +1,5 @@
 import { tokenizeWithJieba } from '@server/database/connection';
+import { knowledgeDb } from '@server/database/knowledge';
 import knowledgeRepo from '@server/repositories/knowledge';
 import { containsCJK, segmentCJKText, CJK_STOPWORDS } from '@server/utils/cjk-segmentation';
 import { formatKnowledgeForContext } from '@server/utils/knowledge-formatter';
@@ -235,6 +236,26 @@ export interface BuildKnowledgeBlockOptions {
  *
  * Returns the formatted block string, or empty string if no relevant entries.
  */
+
+const DEFAULT_THRESHOLDS: Record<string, number> = {
+  gotcha: 0.5,
+  preference: 0.5,
+  fact: 2.0,
+  pattern: 2.0,
+  decision: 1.5,
+};
+
+function getThreshold(category: string): number {
+  // Priority: env var > config table > hardcoded default
+  const envKey = `KNOWLEDGE_MIN_SCORE_${category.toUpperCase()}`;
+  if (process.env[envKey]) return parseFloat(process.env[envKey]!);
+
+  const config = knowledgeDb.getConfig(`score_threshold_${category}`);
+  if (config) return config.value;
+
+  return DEFAULT_THRESHOLDS[category] ?? 1.0;
+}
+
 export async function buildKnowledgeBlock(
   projectPath: string,
   agentType: 'claude' | 'codex' | 'opencode' | 'cursor' = 'claude',
@@ -252,6 +273,18 @@ export async function buildKnowledgeBlock(
 
   let allEntries: KnowledgeEntry[] = [];
 
+  // Track injection path for event recording
+  let injectionPath: 'fts' | 'fallback' | 'empty' = 'empty';
+  let ftsKeywords: string[] = [];
+  let ftsQuery = '';
+  let candidatesBeforeFilter = 0;
+  const droppedEntries: Array<{
+    id: string;
+    category: string;
+    score: number | undefined;
+    threshold: number;
+  }> = [];
+
   // Layer A: FTS keyword matching when taskContext is available
   if (taskContext) {
     const keywords = extractKeywords(taskContext);
@@ -259,6 +292,8 @@ export async function buildKnowledgeBlock(
     if (keywords.length > 0) {
       // Use raw FTS5 OR syntax — jieba_query/simple_query don't support OR
       const rawFtsQuery = keywords.join(' OR ');
+      ftsKeywords = keywords;
+      ftsQuery = rawFtsQuery;
       allEntries = knowledgeRepo.query({
         rawFtsQuery,
         scopes,
@@ -266,6 +301,10 @@ export async function buildKnowledgeBlock(
         limit: 20,
         includeDeprecated: false,
       });
+
+      if (allEntries.length > 0) {
+        injectionPath = 'fts';
+      }
 
       log.debug('Knowledge injection: FTS keyword matching', {
         keywords,
@@ -288,34 +327,34 @@ export async function buildKnowledgeBlock(
     log.debug('Knowledge injection: fallback (gotcha/preference only)', {
       fallbackHits: allEntries.length,
     });
+
+    if (allEntries.length > 0) {
+      injectionPath = 'fallback';
+    }
   }
 
   // Score-based filtering: category-aware thresholds
   // BM25 score (positive, higher = more relevant). Initial values — tune via env vars + logs.
   const SCORE_THRESHOLDS: Record<string, number> = {
-    gotcha: parseFloat(process.env.KNOWLEDGE_MIN_SCORE_GOTCHA ?? '0.5'),
-    preference: parseFloat(process.env.KNOWLEDGE_MIN_SCORE_PREFERENCE ?? '0.5'),
-    fact: parseFloat(process.env.KNOWLEDGE_MIN_SCORE_FACT ?? '2.0'),
-    pattern: parseFloat(process.env.KNOWLEDGE_MIN_SCORE_PATTERN ?? '2.0'),
-    decision: parseFloat(process.env.KNOWLEDGE_MIN_SCORE_DECISION ?? '1.5'),
+    gotcha: getThreshold('gotcha'),
+    preference: getThreshold('preference'),
+    fact: getThreshold('fact'),
+    pattern: getThreshold('pattern'),
+    decision: getThreshold('decision'),
   };
+
+  candidatesBeforeFilter = allEntries.length;
 
   if (allEntries.length > 0 && taskContext) {
     const beforeCount = allEntries.length;
     const filtered: KnowledgeEntry[] = [];
-    const dropped: Array<{
-      id: string;
-      category: string;
-      score: number | undefined;
-      threshold: number;
-    }> = [];
 
     for (const entry of allEntries) {
       const threshold = SCORE_THRESHOLDS[entry.category] ?? 1.0;
       if (entry.score == null || entry.score >= threshold) {
         filtered.push(entry);
       } else {
-        dropped.push({
+        droppedEntries.push({
           id: entry.id.slice(0, 8),
           category: entry.category,
           score: entry.score,
@@ -329,7 +368,7 @@ export async function buildKnowledgeBlock(
     log.debug('Knowledge injection: score filtering', {
       before: beforeCount,
       after: allEntries.length,
-      dropped,
+      dropped: droppedEntries,
       thresholds: SCORE_THRESHOLDS,
     });
   }
@@ -362,7 +401,22 @@ export async function buildKnowledgeBlock(
   // Limit to 10 entries total (down from 15)
   const limited = selected.slice(0, 10);
 
-  if (limited.length === 0) return { block: '', injectedEntryIds: [] };
+  if (limited.length === 0) {
+    try {
+      knowledgeDb.recordEvent({
+        eventType: 'injection_empty',
+        projectPath: projectPath,
+        keywords: ftsKeywords.length > 0 ? ftsKeywords : undefined,
+        ftsQuery: ftsQuery || undefined,
+        candidatesCount: candidatesBeforeFilter,
+        filteredCount: 0,
+        injectedCount: 0,
+      });
+    } catch (e) {
+      log.warn('Failed to record injection event', { err: e });
+    }
+    return { block: '', injectedEntryIds: [] };
+  }
 
   const totalCount = getTotalActiveCount();
 
@@ -376,6 +430,27 @@ export async function buildKnowledgeBlock(
       contentPreview: e.content.slice(0, 40),
     })),
   });
+
+  // Record injection event
+  try {
+    knowledgeDb.recordEvent({
+      eventType: `injection_${injectionPath}` as
+        | 'injection_fts'
+        | 'injection_fallback'
+        | 'injection_empty',
+      projectPath: projectPath,
+      keywords: ftsKeywords.length > 0 ? ftsKeywords : undefined,
+      ftsQuery: ftsQuery || undefined,
+      candidatesCount: candidatesBeforeFilter,
+      filteredCount: allEntries.length,
+      injectedCount: limited.length,
+      injectedIds: limited.map((e) => e.id),
+      dropped: droppedEntries.length > 0 ? droppedEntries : undefined,
+      metadata: { thresholds: SCORE_THRESHOLDS },
+    });
+  } catch (e) {
+    log.warn('Failed to record injection event', { err: e });
+  }
 
   return {
     block: formatKnowledgeForContext(limited, agentType, undefined, totalCount),
