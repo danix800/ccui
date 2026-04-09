@@ -2,6 +2,7 @@ import { tokenizeWithJieba } from '@server/database/connection';
 import { knowledgeDb } from '@server/database/knowledge';
 import knowledgeRepo from '@server/repositories/knowledge';
 import { containsCJK, segmentCJKText, CJK_STOPWORDS } from '@server/utils/cjk-segmentation';
+import { maybeCalibrate } from '@server/utils/knowledge-calibration';
 import { formatKnowledgeForContext } from '@server/utils/knowledge-formatter';
 import { llmSelectRelevant } from '@server/utils/knowledge-llm-select';
 import { createLogger } from '@server/utils/logger';
@@ -450,6 +451,13 @@ export async function buildKnowledgeBlock(
     });
   } catch (e) {
     log.warn('Failed to record injection event', { err: e });
+  }
+
+  // Trigger threshold auto-calibration check
+  try {
+    maybeCalibrate();
+  } catch (e) {
+    log.warn('Knowledge calibration check failed', { err: e });
   }
 
   return {
