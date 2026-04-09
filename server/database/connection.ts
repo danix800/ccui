@@ -567,11 +567,31 @@ const runMigrations = (): void => {
           session_id TEXT NOT NULL,
           rating TEXT NOT NULL,
           ref_type TEXT NOT NULL,
-          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-          UNIQUE(entry_id, session_id)
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );
         CREATE INDEX IF NOT EXISTS idx_kf_entry ON knowledge_feedback(entry_id);
       `);
+
+      // Migration: drop UNIQUE(entry_id, session_id) to allow append-only feedback logs
+      const tableInfo = db
+        .prepare(`SELECT sql FROM sqlite_master WHERE type='table' AND name='knowledge_feedback'`)
+        .get() as { sql: string } | undefined;
+      if (tableInfo?.sql?.includes('UNIQUE(entry_id, session_id)')) {
+        db.exec(`
+          ALTER TABLE knowledge_feedback RENAME TO knowledge_feedback_old;
+          CREATE TABLE knowledge_feedback (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            entry_id TEXT NOT NULL,
+            session_id TEXT NOT NULL,
+            rating TEXT NOT NULL,
+            ref_type TEXT NOT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+          );
+          INSERT INTO knowledge_feedback SELECT * FROM knowledge_feedback_old;
+          DROP TABLE knowledge_feedback_old;
+          CREATE INDEX IF NOT EXISTS idx_kf_entry ON knowledge_feedback(entry_id);
+        `);
+      }
     }
   } catch (error) {
     const err = error as Error;

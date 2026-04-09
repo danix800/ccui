@@ -292,7 +292,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   // Knowledge injection feedback
   const {
     refs: knowledgeRefs,
-    feedbacks: knowledgeFeedbacks,
     feedbackLoading,
     fetchSessionRefs,
     submitFeedback: submitKnowledgeFeedback,
@@ -1449,7 +1448,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                           {index === 0 && injectionEntries.length > 0 && (
                             <KnowledgeInjectionCard
                               entries={injectionEntries}
-                              feedbacks={knowledgeFeedbacks}
                               feedbackLoading={feedbackLoading}
                               onFeedback={(entryId, rating) =>
                                 submitKnowledgeFeedback(
@@ -1502,7 +1500,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                                   });
                                 }
                               }}
-                              knowledgeFeedbacks={knowledgeFeedbacks}
                               onKnowledgeFeedback={(entryId, rating) =>
                                 submitKnowledgeFeedback(
                                   entryId,

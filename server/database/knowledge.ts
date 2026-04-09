@@ -806,27 +806,12 @@ const knowledgeDb = {
       .all(sessionId) as Array<{ entryId: string; refType: string; createdAt: string }>;
   },
 
-  // ── Knowledge Feedback ──────────────────────────────────────────────
-  upsertFeedback: (entryId: string, sessionId: string, rating: string, refType: string): void => {
+  // ── Knowledge Feedback (append-only audit log) ─────────────────────
+  insertFeedback: (entryId: string, sessionId: string, rating: string, refType: string): void => {
     db.prepare(
       `INSERT INTO knowledge_feedback (entry_id, session_id, rating, ref_type)
-       VALUES (?, ?, ?, ?)
-       ON CONFLICT(entry_id, session_id) DO UPDATE SET
-         rating = excluded.rating,
-         ref_type = excluded.ref_type,
-         created_at = datetime('now')`
+       VALUES (?, ?, ?, ?)`
     ).run(entryId, sessionId, rating, refType);
-  },
-
-  getFeedback: (entryId: string, sessionId: string): { rating: string; refType: string } | null => {
-    return (
-      (db
-        .prepare(
-          `SELECT rating, ref_type as refType FROM knowledge_feedback
-           WHERE entry_id = ? AND session_id = ?`
-        )
-        .get(entryId, sessionId) as { rating: string; refType: string } | undefined) ?? null
-    );
   },
 
   getFeedbacksByEntry: (

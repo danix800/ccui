@@ -16,14 +16,12 @@ const CATEGORY_COLORS: Record<string, string> = {
 
 interface KnowledgeInjectionCardProps {
   entries: KnowledgeEntry[];
-  feedbacks: Record<string, 'good' | 'poor'>;
   feedbackLoading: Record<string, boolean>;
-  onFeedback: (entryId: string, rating: 'good' | 'poor' | null) => void;
+  onFeedback: (entryId: string, rating: 'good' | 'poor') => void;
 }
 
 export const KnowledgeInjectionCard: React.FC<KnowledgeInjectionCardProps> = ({
   entries,
-  feedbacks,
   feedbackLoading,
   onFeedback,
 }) => {
@@ -75,7 +73,6 @@ export const KnowledgeInjectionCard: React.FC<KnowledgeInjectionCardProps> = ({
               key={entry.id}
               index={index + 1}
               entry={entry}
-              feedback={feedbacks[entry.id] ?? null}
               loading={feedbackLoading[entry.id] ?? false}
               onFeedback={onFeedback}
             />
@@ -89,15 +86,9 @@ export const KnowledgeInjectionCard: React.FC<KnowledgeInjectionCardProps> = ({
 const InjectionEntryRow: React.FC<{
   index: number;
   entry: KnowledgeEntry;
-  feedback: 'good' | 'poor' | null;
   loading: boolean;
-  onFeedback: (entryId: string, rating: 'good' | 'poor' | null) => void;
-}> = ({ index, entry, feedback, loading, onFeedback }) => {
-  const handleFeedback = (rating: 'good' | 'poor') => {
-    if (loading) return;
-    onFeedback(entry.id, feedback === rating ? null : rating);
-  };
-
+  onFeedback: (entryId: string, rating: 'good' | 'poor') => void;
+}> = ({ index, entry, loading, onFeedback }) => {
   return (
     <div className="flex items-center gap-2 px-3 py-1.5 text-sm overflow-hidden">
       <span className="flex-shrink-0 w-3 text-left text-[10px] text-gray-400 tabular-nums">
@@ -118,24 +109,16 @@ const InjectionEntryRow: React.FC<{
       </span>
       <div className="flex gap-1 flex-shrink-0">
         <button
-          onClick={() => handleFeedback('good')}
+          onClick={() => onFeedback(entry.id, 'good')}
           disabled={loading}
-          className={`p-0.5 rounded transition-colors ${
-            feedback === 'good'
-              ? 'text-green-600 bg-green-100 dark:text-green-400 dark:bg-green-900/40'
-              : 'text-gray-300 hover:text-green-500 dark:text-gray-600 dark:hover:text-green-400'
-          }`}
+          className="p-0.5 rounded transition-colors text-gray-300 hover:text-green-500 dark:text-gray-600 dark:hover:text-green-400"
         >
           <ThumbsUp className="w-3 h-3" />
         </button>
         <button
-          onClick={() => handleFeedback('poor')}
+          onClick={() => onFeedback(entry.id, 'poor')}
           disabled={loading}
-          className={`p-0.5 rounded transition-colors ${
-            feedback === 'poor'
-              ? 'text-red-600 bg-red-100 dark:text-red-400 dark:bg-red-900/40'
-              : 'text-gray-300 hover:text-red-500 dark:text-gray-600 dark:hover:text-red-400'
-          }`}
+          className="p-0.5 rounded transition-colors text-gray-300 hover:text-red-500 dark:text-gray-600 dark:hover:text-red-400"
         >
           <ThumbsDown className="w-3 h-3" />
         </button>

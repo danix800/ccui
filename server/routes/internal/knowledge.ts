@@ -409,15 +409,15 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
           return;
         }
 
-        if (!['good', 'neutral', 'poor'].includes(rating)) {
-          res.status(400).json({ error: 'rating must be good, neutral, or poor' });
+        if (!['good', 'poor'].includes(rating)) {
+          res.status(400).json({ error: 'rating must be good or poor' });
           return;
         }
 
         const result = knowledgeRepo.submitFeedback(
           req.params.id,
           sessionId,
-          rating as 'good' | 'neutral' | 'poor',
+          rating as 'good' | 'poor',
           refType
         );
 

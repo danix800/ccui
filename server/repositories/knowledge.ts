@@ -295,41 +295,27 @@ class KnowledgeRepository {
 
   // ── Knowledge Feedback ──────────────────────────────────────────────
 
-  private static RATING_DELTAS: Record<string, number> = {
-    good: 0.1,
-    neutral: 0,
-    poor: -0.15,
-  };
+  private static FEEDBACK_STEP = 0.05;
 
   submitFeedback(
     entryId: string,
     sessionId: string,
-    rating: 'good' | 'neutral' | 'poor',
+    rating: 'good' | 'poor',
     refType: string
   ): { success: boolean; confidence: number } {
-    // Reverse old rating delta if exists
-    const existing = knowledgeDb.getFeedback(entryId, sessionId);
-    if (existing) {
-      const oldDelta = KnowledgeRepository.RATING_DELTAS[existing.rating] ?? 0;
-      if (oldDelta !== 0) {
-        knowledgeDb.reinforceConfidence(entryId, -oldDelta, 0.95);
-      }
-    }
+    const delta =
+      rating === 'good' ? KnowledgeRepository.FEEDBACK_STEP : -KnowledgeRepository.FEEDBACK_STEP;
 
-    // Apply new rating delta
-    const newDelta = KnowledgeRepository.RATING_DELTAS[rating] ?? 0;
-    if (newDelta !== 0) {
-      knowledgeDb.reinforceConfidence(entryId, newDelta, 0.95);
-    }
+    knowledgeDb.reinforceConfidence(entryId, delta, 0.95);
 
-    // Clamp confidence to floor 0.1
+    // Clamp confidence to floor 0
     const entry = knowledgeDb.getById(entryId);
-    if (entry && entry.confidence < 0.1) {
-      knowledgeDb.update(entryId, { confidence: 0.1 });
+    if (entry && entry.confidence < 0) {
+      knowledgeDb.update(entryId, { confidence: 0 });
     }
 
-    // Save feedback
-    knowledgeDb.upsertFeedback(entryId, sessionId, rating, refType);
+    // Append feedback log (audit trail)
+    knowledgeDb.insertFeedback(entryId, sessionId, rating, refType);
 
     const updated = knowledgeDb.getById(entryId);
     return { success: !!updated, confidence: updated?.confidence ?? 0 };

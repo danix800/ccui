@@ -20,8 +20,7 @@ export interface KnowledgeToolEntry {
 
 interface KnowledgeRefBadgeProps {
   entries: KnowledgeToolEntry[];
-  feedbacks: Record<string, 'good' | 'poor'>;
-  onFeedback: (entryId: string, rating: 'good' | 'poor' | null) => Promise<number | undefined>;
+  onFeedback: (entryId: string, rating: 'good' | 'poor') => Promise<number | undefined>;
   variant?: 'query' | 'save';
 }
 
@@ -133,7 +132,6 @@ export const ContentPopover: React.FC<{ content: string; children: React.ReactNo
  */
 export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
   entries,
-  feedbacks,
   onFeedback,
   variant = 'query',
 }) => {
@@ -144,7 +142,7 @@ export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
   const i18nPrefix = variant === 'save' ? 'memory.saveResult' : 'memory.queryResult';
 
   const handleFeedback = useCallback(
-    async (entryId: string, rating: 'good' | 'poor' | null) => {
+    async (entryId: string, rating: 'good' | 'poor') => {
       const newConfidence = await onFeedback(entryId, rating);
       if (newConfidence !== undefined) {
         setConfidenceOverrides((prev) => ({ ...prev, [entryId]: newConfidence }));
@@ -189,54 +187,43 @@ export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
 
         {/* Entries */}
         <div className="divide-y divide-blue-100 dark:divide-blue-900/50">
-          {entries.map((entry, index) => {
-            const fb = feedbacks[entry.id] ?? null;
-            return (
-              <div
-                key={entry.id}
-                className="flex items-center gap-2 px-3 py-1.5 text-xs overflow-hidden"
+          {entries.map((entry, index) => (
+            <div
+              key={entry.id}
+              className="flex items-center gap-2 px-3 py-1.5 text-xs overflow-hidden"
+            >
+              <span className="flex-shrink-0 w-3 text-left text-[10px] text-gray-400 tabular-nums">
+                {index + 1}
+              </span>
+              <span
+                className={`flex-shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium ${CATEGORY_COLORS[entry.category] ?? ''}`}
               >
-                <span className="flex-shrink-0 w-3 text-left text-[10px] text-gray-400 tabular-nums">
-                  {index + 1}
+                {entry.category}
+              </span>
+              <ContentPopover content={entry.content}>
+                <span className="block truncate text-gray-700 dark:text-gray-300 cursor-default">
+                  {entry.content}
                 </span>
-                <span
-                  className={`flex-shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium ${CATEGORY_COLORS[entry.category] ?? ''}`}
+              </ContentPopover>
+              <span className="flex-shrink-0 text-xs text-gray-400 tabular-nums w-8 text-right">
+                {(confidenceOverrides[entry.id] ?? entry.confidence).toFixed(2)}
+              </span>
+              <div className="flex gap-1 flex-shrink-0">
+                <button
+                  onClick={() => handleFeedback(entry.id, 'good')}
+                  className="p-0.5 rounded transition-colors text-gray-300 hover:text-green-500 dark:text-gray-600 dark:hover:text-green-400"
                 >
-                  {entry.category}
-                </span>
-                <ContentPopover content={entry.content}>
-                  <span className="block truncate text-gray-700 dark:text-gray-300 cursor-default">
-                    {entry.content}
-                  </span>
-                </ContentPopover>
-                <span className="flex-shrink-0 text-xs text-gray-400 tabular-nums w-8 text-right">
-                  {(confidenceOverrides[entry.id] ?? entry.confidence).toFixed(2)}
-                </span>
-                <div className="flex gap-1 flex-shrink-0">
-                  <button
-                    onClick={() => handleFeedback(entry.id, fb === 'good' ? null : 'good')}
-                    className={`p-0.5 rounded transition-colors ${
-                      fb === 'good'
-                        ? 'text-green-600 bg-green-100 dark:text-green-400 dark:bg-green-900/40'
-                        : 'text-gray-300 hover:text-green-500 dark:text-gray-600 dark:hover:text-green-400'
-                    }`}
-                  >
-                    <ThumbsUp className="w-3 h-3" />
-                  </button>
-                  <button
-                    onClick={() => handleFeedback(entry.id, fb === 'poor' ? null : 'poor')}
-                    className={`p-0.5 rounded transition-colors ${
-                      fb === 'poor'
-                        ? 'text-red-600 bg-red-100 dark:text-red-400 dark:bg-red-900/40'
-                        : 'text-gray-300 hover:text-red-500 dark:text-gray-600 dark:hover:text-red-400'
-                    }`}
-                  >
-                    <ThumbsDown className="w-3 h-3" />
-                  </button>
-                </div>
+                  <ThumbsUp className="w-3 h-3" />
+                </button>
+                <button
+                  onClick={() => handleFeedback(entry.id, 'poor')}
+                  className="p-0.5 rounded transition-colors text-gray-300 hover:text-red-500 dark:text-gray-600 dark:hover:text-red-400"
+                >
+                  <ThumbsDown className="w-3 h-3" />
+                </button>
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
       </div>
     </div>

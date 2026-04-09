@@ -180,11 +180,7 @@ interface MessageComponentProps {
   showBashOutput?: boolean;
   showThinking?: boolean;
   t?: unknown;
-  knowledgeFeedbacks?: Record<string, 'good' | 'poor'>;
-  onKnowledgeFeedback?: (
-    entryId: string,
-    rating: 'good' | 'poor' | null
-  ) => Promise<number | undefined>;
+  onKnowledgeFeedback?: (entryId: string, rating: 'good' | 'poor') => Promise<number | undefined>;
   sessionId?: string;
 }
 
@@ -394,7 +390,6 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
     onRegisterUnifiedImage,
     onPreviewImage,
     pendingPermissionRequests,
-    knowledgeFeedbacks,
     onKnowledgeFeedback,
     sessionId: _sessionId,
   }) => {
@@ -1221,7 +1216,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
               'mcp__claude-code-ui__save_knowledge',
               'mcp__claude-code-ui__update_knowledge',
             ];
-            if (toolResultObj && knowledgeFeedbacks && onKnowledgeFeedback) {
+            if (toolResultObj && onKnowledgeFeedback) {
               let entries: KnowledgeToolEntry[] = [];
               let variant: 'query' | 'save' = 'query';
               if (QUERY_TOOLS.includes(toolNameStr)) {
@@ -1234,7 +1229,6 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                 return (
                   <KnowledgeRefBadge
                     entries={entries}
-                    feedbacks={knowledgeFeedbacks}
                     onFeedback={onKnowledgeFeedback}
                     variant={variant}
                   />
