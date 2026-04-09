@@ -90,19 +90,18 @@ export const ContentPopover: React.FC<{ content: string; children: React.ReactNo
     };
   }, []);
 
-  if (content.length <= 60) {
-    return <>{children}</>;
-  }
+  const isShort = content.length <= 60;
 
   return (
     <span
       ref={triggerRef}
       className="relative flex-1 min-w-0"
-      onMouseEnter={handleEnter}
-      onMouseLeave={handleLeave}
+      onMouseEnter={isShort ? undefined : handleEnter}
+      onMouseLeave={isShort ? undefined : handleLeave}
     >
       {children}
-      {show &&
+      {!isShort &&
+        show &&
         coords &&
         createPortal(
           <div
