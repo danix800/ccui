@@ -1,4 +1,6 @@
+import { tokenizeWithJieba } from '@server/database/connection';
 import knowledgeRepo from '@server/repositories/knowledge';
+import { containsCJK, segmentCJKText, CJK_STOPWORDS } from '@server/utils/cjk-segmentation';
 import { formatKnowledgeForContext } from '@server/utils/knowledge-formatter';
 import { llmSelectRelevant } from '@server/utils/knowledge-llm-select';
 import { createLogger } from '@server/utils/logger';
@@ -161,21 +163,48 @@ const STOPWORDS = new Set([
 
 /**
  * Extract search keywords from a task description.
- * Tokenize → remove stopwords → frequency count → return top N.
+ *
+ * For text containing CJK characters:
+ * - Primary: uses jieba_query() for word-level segmentation (when simple extension is loaded)
+ * - Fallback: uses punctuation-based CJK segmentation
+ *
+ * For pure Latin text: uses existing \W+ tokenization with English stopwords.
+ *
+ * Returns top N keywords sorted by frequency.
  */
 export function extractKeywords(text: string, maxKeywords: number = 8): string[] {
-  const words = text.toLowerCase().split(/\W+/).filter(Boolean);
-  const meaningful = words.filter((w) => !STOPWORDS.has(w) && w.length >= 2);
+  let tokens: string[];
+  let method: string;
+
+  if (containsCJK(text)) {
+    const jiebaTokens = tokenizeWithJieba(text);
+    if (jiebaTokens) {
+      tokens = jiebaTokens;
+      method = 'jieba';
+    } else {
+      tokens = segmentCJKText(text);
+      method = 'cjk-fallback';
+    }
+    // Filter both Chinese and English stopwords
+    tokens = tokens.filter((t) => !CJK_STOPWORDS.has(t) && !STOPWORDS.has(t) && t.length >= 2);
+  } else {
+    tokens = text.toLowerCase().split(/\W+/).filter(Boolean);
+    tokens = tokens.filter((w) => !STOPWORDS.has(w) && w.length >= 2);
+    method = 'latin';
+  }
 
   const freq = new Map<string, number>();
-  for (const w of meaningful) {
+  for (const w of tokens) {
     freq.set(w, (freq.get(w) ?? 0) + 1);
   }
 
-  return [...freq.entries()]
+  const keywords = [...freq.entries()]
     .sort((a, b) => b[1] - a[1])
     .slice(0, maxKeywords)
     .map(([word]) => word);
+
+  log.debug('extractKeywords', { method, inputLen: text.length, keywords });
+  return keywords;
 }
 
 /**
