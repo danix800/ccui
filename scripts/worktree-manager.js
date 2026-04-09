@@ -42,12 +42,13 @@ function run(cmd, options = {}) {
 /**
  * Run a command with live output
  */
-function runLive(cmd, args, cwd) {
+function runLive(cmd, args, cwd, env) {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, {
       cwd,
       stdio: 'inherit',
-      shell: true
+      shell: true,
+      env: env ? { ...process.env, ...env } : undefined
     });
     child.on('close', code => {
       if (code === 0) resolve();
@@ -109,7 +110,7 @@ async function create(name, branchName) {
 
   // Install dependencies
   console.log('\nStep 2/3: Installing dependencies...');
-  await runLive('npm', ['install'], worktreePath);
+  await runLive('npm', ['install'], worktreePath, { NODE_ENV: 'development' });
   await runLive('uv', ['--directory', 'mcp-server', 'sync'], worktreePath);
 
   // Show status
