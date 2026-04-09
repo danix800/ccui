@@ -216,9 +216,9 @@ function parseKnowledgeToolResult(toolResult: unknown): KnowledgeToolEntry[] {
     const category = match[2];
     const confidence = parseFloat(match[3]);
 
-    // Extract content line (follows the metadata line)
+    // Extract content line (follows the metadata line, indented with spaces)
     const afterMatch = content.slice(match.index + match[0].length);
-    const contentLine = afterMatch.split('\n').find((l) => l.trim().startsWith(' '));
+    const contentLine = afterMatch.split('\n').find((l) => /^\s+\S/.test(l));
     const entryContent = contentLine?.trim() ?? '';
 
     entries.push({ id, content: entryContent, category, confidence });
