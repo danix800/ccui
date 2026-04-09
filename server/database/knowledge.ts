@@ -82,9 +82,13 @@ export interface UpdateKnowledgeOptions {
 
 export interface QueryKnowledgeOptions {
   query?: string;
+  /** Raw FTS5 query — bypasses jieba_query/simple_query, supports native OR syntax. */
+  rawFtsQuery?: string;
   scope?: string | null;
+  scopes?: string[];
   projectId?: string | null;
   category?: KnowledgeCategory | null;
+  categories?: KnowledgeCategory[];
   tags?: string[];
   minConfidence?: number;
   limit?: number;
@@ -160,6 +164,43 @@ function buildFtsQuery(input: string): FtsQueryResult {
     return { ftsParam: '', matchExpr: '', useLike: true };
   }
   return { ftsParam: `"${escaped}"`, matchExpr: 'MATCH ?', useLike: false };
+}
+
+// ============================================================================
+// Scope / Category clause helpers
+// ============================================================================
+
+function buildScopeClause(
+  scope: string | null | undefined,
+  scopes: string[] | undefined,
+  alias: string = 'ke'
+): { sql: string; params: string[] } {
+  if (scopes && scopes.length > 0) {
+    const placeholders = scopes.map(() => '?').join(', ');
+    return { sql: ` AND ${alias}.scope IN (${placeholders})`, params: [...scopes] };
+  }
+  if (scope) {
+    if (scope === 'global') {
+      return { sql: ` AND ${alias}.scope = 'global'`, params: [] };
+    }
+    return { sql: ` AND (${alias}.scope = ? OR ${alias}.scope = 'global')`, params: [scope] };
+  }
+  return { sql: '', params: [] };
+}
+
+function buildCategoryClause(
+  category: KnowledgeCategory | null | undefined,
+  categories: KnowledgeCategory[] | undefined,
+  alias: string = 'ke'
+): { sql: string; params: string[] } {
+  if (categories && categories.length > 0) {
+    const placeholders = categories.map(() => '?').join(', ');
+    return { sql: ` AND ${alias}.category IN (${placeholders})`, params: [...categories] };
+  }
+  if (category) {
+    return { sql: ` AND ${alias}.category = ?`, params: [category] };
+  }
+  return { sql: '', params: [] };
 }
 
 // ============================================================================
@@ -323,14 +364,55 @@ const knowledgeDb = {
   search: (options: QueryKnowledgeOptions): KnowledgeEntry[] => {
     const {
       query = '',
+      rawFtsQuery,
       scope = null,
+      scopes,
       projectId = null,
       category = null,
+      categories,
       tags = [],
       minConfidence = 0.3,
       limit = 20,
       includeDeprecated = false,
     } = options;
+
+    // Raw FTS5 query — supports native OR syntax, bypasses jieba_query/simple_query
+    if (rawFtsQuery) {
+      let sql = `
+        SELECT ke.*, knowledge_fts.rank AS fts_rank FROM knowledge_entries ke
+        JOIN knowledge_fts ON knowledge_fts.rowid = ke.rowid
+        WHERE knowledge_fts MATCH ?
+          AND ke.confidence >= ?
+      `;
+      const params: (string | number)[] = [rawFtsQuery, minConfidence];
+
+      if (!includeDeprecated) {
+        sql += " AND ke.status != 'deprecated'";
+      }
+
+      const scopeClause = buildScopeClause(scope, scopes, 'ke');
+      sql += scopeClause.sql;
+      params.push(...scopeClause.params);
+
+      if (projectId) {
+        sql += ' AND (ke.project_id = ? OR ke.project_id IS NULL)';
+        params.push(projectId);
+      }
+
+      const catClause = buildCategoryClause(category, categories, 'ke');
+      sql += catClause.sql;
+      params.push(...catClause.params);
+
+      sql += ` ORDER BY knowledge_fts.rank, ke.confidence DESC, ke.updated_at DESC LIMIT ?`;
+      params.push(limit);
+
+      try {
+        const rows = db.prepare(sql).all(...params) as (KnowledgeEntryRow & { fts_rank: number })[];
+        return rows.map(rowToEntry);
+      } catch {
+        return [];
+      }
+    }
 
     if (query) {
       // Build tokenizer-appropriate FTS query
@@ -352,22 +434,19 @@ const knowledgeDb = {
         if (!includeDeprecated) {
           sql += " AND ke.status != 'deprecated'";
         }
-        if (scope) {
-          if (scope === 'global') {
-            sql += " AND ke.scope = 'global'";
-          } else {
-            sql += " AND (ke.scope = ? OR ke.scope = 'global')";
-            likeParams.push(scope);
-          }
-        }
+
+        const likeScopeClause = buildScopeClause(scope, scopes, 'ke');
+        sql += likeScopeClause.sql;
+        likeParams.push(...likeScopeClause.params);
+
         if (projectId) {
           sql += ' AND (ke.project_id = ? OR ke.project_id IS NULL)';
           likeParams.push(projectId);
         }
-        if (category) {
-          sql += ' AND ke.category = ?';
-          likeParams.push(category);
-        }
+
+        const likeCatClause = buildCategoryClause(category, categories, 'ke');
+        sql += likeCatClause.sql;
+        likeParams.push(...likeCatClause.params);
 
         sql += ` ORDER BY ke.confidence DESC, ke.updated_at DESC LIMIT ?`;
         likeParams.push(limit);
@@ -393,23 +472,19 @@ const knowledgeDb = {
       if (!includeDeprecated) {
         sql += " AND ke.status != 'deprecated'";
       }
-      if (scope) {
-        // Match scope exactly or by project/branch prefix
-        if (scope === 'global') {
-          sql += " AND ke.scope = 'global'";
-        } else {
-          sql += " AND (ke.scope = ? OR ke.scope = 'global')";
-          ftsParams.push(scope);
-        }
-      }
+
+      const ftsScopeClause = buildScopeClause(scope, scopes, 'ke');
+      sql += ftsScopeClause.sql;
+      ftsParams.push(...ftsScopeClause.params);
+
       if (projectId) {
         sql += ' AND (ke.project_id = ? OR ke.project_id IS NULL)';
         ftsParams.push(projectId);
       }
-      if (category) {
-        sql += ' AND ke.category = ?';
-        ftsParams.push(category);
-      }
+
+      const ftsCatClause = buildCategoryClause(category, categories, 'ke');
+      sql += ftsCatClause.sql;
+      ftsParams.push(...ftsCatClause.params);
 
       sql += ` ORDER BY knowledge_fts.rank, ke.confidence DESC, ke.updated_at DESC LIMIT ?`;
       ftsParams.push(limit);

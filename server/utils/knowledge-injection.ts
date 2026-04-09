@@ -250,72 +250,108 @@ export async function buildKnowledgeBlock(
     scopes.push(`branch:${branch}`);
   }
 
-  const allEntries: KnowledgeEntry[] = [];
+  let allEntries: KnowledgeEntry[] = [];
 
   // Layer A: FTS keyword matching when taskContext is available
   if (taskContext) {
     const keywords = extractKeywords(taskContext);
 
     if (keywords.length > 0) {
-      const ftsQuery = keywords.join(' OR ');
-
-      for (const scope of scopes) {
-        const entries = knowledgeRepo.query({
-          query: ftsQuery,
-          scope,
-          minConfidence: 0.5,
-          limit: scope === 'global' ? 5 : 10,
-          includeDeprecated: false,
-        });
-        allEntries.push(...entries);
-      }
+      // Use raw FTS5 OR syntax — jieba_query/simple_query don't support OR
+      const rawFtsQuery = keywords.join(' OR ');
+      allEntries = knowledgeRepo.query({
+        rawFtsQuery,
+        scopes,
+        minConfidence: 0.5,
+        limit: 20,
+        includeDeprecated: false,
+      });
 
       log.debug('Knowledge injection: FTS keyword matching', {
         keywords,
+        rawFtsQuery,
         ftsHits: allEntries.length,
       });
     }
   }
 
-  // Fallback: if FTS produced no results or no taskContext, use list mode
+  // Fallback: only gotcha/preference, only when FTS produced nothing
   if (allEntries.length === 0) {
-    for (const scope of scopes) {
-      const entries = knowledgeRepo.query({
-        scope,
-        minConfidence: 0.5,
-        limit: scope === 'global' ? 5 : 10,
-        includeDeprecated: false,
-      });
-      allEntries.push(...entries);
-    }
+    allEntries = knowledgeRepo.query({
+      scopes,
+      categories: ['gotcha', 'preference'],
+      minConfidence: 0.8,
+      limit: 6,
+      includeDeprecated: false,
+    });
+
+    log.debug('Knowledge injection: fallback (gotcha/preference only)', {
+      fallbackHits: allEntries.length,
+    });
   }
 
-  // Deduplicate by ID
-  const seen = new Set<string>();
-  const uniqueEntries = allEntries.filter((e) => {
-    if (seen.has(e.id)) return false;
-    seen.add(e.id);
-    return true;
-  });
+  // Score-based filtering: category-aware thresholds
+  // BM25 score (positive, higher = more relevant). Initial values — tune via env vars + logs.
+  const SCORE_THRESHOLDS: Record<string, number> = {
+    gotcha: parseFloat(process.env.KNOWLEDGE_MIN_SCORE_GOTCHA ?? '0.5'),
+    preference: parseFloat(process.env.KNOWLEDGE_MIN_SCORE_PREFERENCE ?? '0.5'),
+    fact: parseFloat(process.env.KNOWLEDGE_MIN_SCORE_FACT ?? '2.0'),
+    pattern: parseFloat(process.env.KNOWLEDGE_MIN_SCORE_PATTERN ?? '2.0'),
+    decision: parseFloat(process.env.KNOWLEDGE_MIN_SCORE_DECISION ?? '1.5'),
+  };
 
-  // Sort by use_count DESC, then updated_at DESC (FTS rank is already applied by DB)
-  uniqueEntries.sort((a, b) => {
+  if (allEntries.length > 0 && taskContext) {
+    const beforeCount = allEntries.length;
+    const filtered: KnowledgeEntry[] = [];
+    const dropped: Array<{
+      id: string;
+      category: string;
+      score: number | undefined;
+      threshold: number;
+    }> = [];
+
+    for (const entry of allEntries) {
+      const threshold = SCORE_THRESHOLDS[entry.category] ?? 1.0;
+      if (entry.score == null || entry.score >= threshold) {
+        filtered.push(entry);
+      } else {
+        dropped.push({
+          id: entry.id.slice(0, 8),
+          category: entry.category,
+          score: entry.score,
+          threshold,
+        });
+      }
+    }
+
+    allEntries = filtered;
+
+    log.debug('Knowledge injection: score filtering', {
+      before: beforeCount,
+      after: allEntries.length,
+      dropped,
+      thresholds: SCORE_THRESHOLDS,
+    });
+  }
+
+  // Sort by use_count DESC, then updated_at DESC
+  allEntries.sort((a, b) => {
     if (b.useCount !== a.useCount) return b.useCount - a.useCount;
     return b.updatedAt.localeCompare(a.updatedAt);
   });
 
   // Layer B: LLM-assisted selection (optional)
-  let selected = uniqueEntries;
+  let selected = allEntries;
   const llmThreshold = parseInt(process.env.KNOWLEDGE_LLM_THRESHOLD ?? '3', 10);
-  if (options?.useLLMSelection && taskContext && uniqueEntries.length > llmThreshold) {
+  if (options?.useLLMSelection && taskContext && allEntries.length > llmThreshold) {
     try {
-      const selectedIds = await llmSelectRelevant(taskContext, uniqueEntries, 10);
+      const selectedIds = await llmSelectRelevant(taskContext, allEntries, 10);
       const idOrder = new Map(selectedIds.map((id, i) => [id, i]));
-      selected = uniqueEntries
+      selected = allEntries
         .filter((e) => idOrder.has(e.id))
         .sort((a, b) => (idOrder.get(a.id) ?? 99) - (idOrder.get(b.id) ?? 99));
       log.debug('Knowledge injection: LLM selection applied', {
-        candidates: uniqueEntries.length,
+        candidates: allEntries.length,
         selected: selected.length,
       });
     } catch (err) {
@@ -323,21 +359,22 @@ export async function buildKnowledgeBlock(
     }
   }
 
-  // Limit to 15 entries total
-  const limited = selected.slice(0, 15);
+  // Limit to 10 entries total (down from 15)
+  const limited = selected.slice(0, 10);
 
   if (limited.length === 0) return { block: '', injectedEntryIds: [] };
 
   const totalCount = getTotalActiveCount();
 
-  log.debug('Knowledge injection: found entries', {
-    projectId,
-    branch,
+  log.debug('Knowledge injection: final selection', {
     count: limited.length,
-    totalAvailable: totalCount,
-    agentType,
-    usedFts: !!taskContext,
-    usedLlm: !!options?.useLLMSelection,
+    entries: limited.map((e) => ({
+      id: e.id.slice(0, 8),
+      category: e.category,
+      score: e.score?.toFixed(2) ?? 'n/a',
+      confidence: e.confidence,
+      contentPreview: e.content.slice(0, 40),
+    })),
   });
 
   return {
