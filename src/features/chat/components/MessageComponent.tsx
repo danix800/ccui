@@ -255,6 +255,57 @@ function parseKnowledgeToolResult(toolResult: unknown): KnowledgeToolEntry[] {
   return entries;
 }
 
+/**
+ * Parse a single knowledge entry from save_knowledge / update_knowledge result.
+ * Format: "Created knowledge entry:\n  ID: <uuid>\n  Category: ...\n  ...Confidence: ...\n  Content: ..."
+ */
+function parseSaveKnowledgeResult(toolResult: unknown): KnowledgeToolEntry[] {
+  let content = '';
+  if (typeof toolResult === 'string') {
+    content = toolResult;
+  } else if (isRecord(toolResult)) {
+    const record = toolResult as Record<string, unknown>;
+    content =
+      typeof record.content === 'string'
+        ? record.content
+        : typeof record.result === 'string'
+          ? record.result
+          : '';
+  }
+  if (!content) return [];
+
+  // Handle JSON wrapper
+  if (content.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(content) as Record<string, unknown>;
+      if (typeof parsed.result === 'string') {
+        content = parsed.result;
+      }
+    } catch {
+      // not JSON
+    }
+  }
+
+  content = content.replace(/\\n/g, '\n');
+
+  const idMatch = content.match(/ID:\s*([a-f0-9-]+)/);
+  const categoryMatch = content.match(/Category:\s*(\w+)/);
+  const confidenceMatch = content.match(/Confidence:\s*([\d.]+)/);
+  const contentMatch = content.match(/Content:\s*(.+)/);
+
+  if (idMatch && categoryMatch && confidenceMatch) {
+    return [
+      {
+        id: idMatch[1],
+        category: categoryMatch[1],
+        confidence: parseFloat(confidenceMatch[1]),
+        content: contentMatch?.[1]?.trim() ?? '',
+      },
+    ];
+  }
+  return [];
+}
+
 function extractJumpSessionId(
   toolName: unknown,
   toolResult: unknown,
@@ -505,6 +556,8 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
         'mcp__claude-code-ui__query_knowledge',
         'mcp__claude-code-ui__reinforce_knowledge',
         'mcp__claude-code-ui__list_knowledge',
+        'mcp__claude-code-ui__save_knowledge',
+        'mcp__claude-code-ui__update_knowledge',
       ];
       if (KNOWLEDGE_TOOLS.includes(toolName) && input) {
         return renderGenericToolInput(
@@ -1159,18 +1212,22 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
 
           {/* Knowledge ref badges — placed OUTSIDE the tool card to avoid hover overlay */}
           {(() => {
-            const KNOWLEDGE_TOOLS = [
+            const QUERY_TOOLS = [
               'mcp__claude-code-ui__query_knowledge',
               'mcp__claude-code-ui__reinforce_knowledge',
               'mcp__claude-code-ui__list_knowledge',
             ];
-            if (
-              KNOWLEDGE_TOOLS.includes(toolNameStr) &&
-              toolResultObj &&
-              knowledgeFeedbacks &&
-              onKnowledgeFeedback
-            ) {
-              const entries = parseKnowledgeToolResult(toolResultObj);
+            const SAVE_TOOLS = [
+              'mcp__claude-code-ui__save_knowledge',
+              'mcp__claude-code-ui__update_knowledge',
+            ];
+            if (toolResultObj && knowledgeFeedbacks && onKnowledgeFeedback) {
+              let entries: KnowledgeToolEntry[] = [];
+              if (QUERY_TOOLS.includes(toolNameStr)) {
+                entries = parseKnowledgeToolResult(toolResultObj);
+              } else if (SAVE_TOOLS.includes(toolNameStr)) {
+                entries = parseSaveKnowledgeResult(toolResultObj);
+              }
               if (entries.length > 0) {
                 return (
                   <KnowledgeRefBadge
