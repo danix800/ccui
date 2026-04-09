@@ -52,7 +52,7 @@ function renderFormattedContent(text: string): React.ReactNode {
 /**
  * Content popover that appears on hover with the full knowledge entry text.
  */
-const ContentPopover: React.FC<{ content: string; children: React.ReactNode }> = ({
+export const ContentPopover: React.FC<{ content: string; children: React.ReactNode }> = ({
   content,
   children,
 }) => {

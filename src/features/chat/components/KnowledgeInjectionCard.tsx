@@ -2,6 +2,8 @@ import { BookOpen, ChevronDown, ChevronUp, ThumbsDown, ThumbsUp } from 'lucide-r
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { ContentPopover } from '@/features/chat/components/KnowledgeRefBadge';
+
 import type { KnowledgeEntry } from '@/hooks/useKnowledge';
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -117,10 +119,11 @@ const InjectionEntryRow: React.FC<{
       >
         {entry.category}
       </span>
-      <span className="flex-1 truncate text-gray-700 dark:text-gray-300">
-        {entry.content.slice(0, 60)}
-        {entry.content.length > 60 ? '...' : ''}
-      </span>
+      <ContentPopover content={entry.content}>
+        <span className="flex-1 truncate text-gray-700 dark:text-gray-300 cursor-default">
+          {entry.content}
+        </span>
+      </ContentPopover>
       <span className="text-xs text-gray-400 tabular-nums w-8 text-right">
         {entry.confidence.toFixed(2)}
       </span>
