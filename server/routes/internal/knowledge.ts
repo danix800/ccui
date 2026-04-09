@@ -99,6 +99,7 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
       scope,
       projectId,
       category,
+      status,
       tags,
       minConfidence,
       limit,
@@ -131,15 +132,16 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
         res.json({ success: true, entries, mode: 'search' });
       } else {
         // List mode
-        const entries = knowledgeRepo.list({
+        const { entries, totalCount } = knowledgeRepo.list({
           scope: scope ?? null,
           category: (category as KnowledgeCategory | undefined) ?? null,
+          status: (status as 'active' | 'deprecated' | 'contested' | undefined) ?? null,
           sortBy: (sortBy as 'updated_at' | 'confidence' | 'use_count') ?? 'updated_at',
           limit: limit ? parseInt(limit) : 20,
           offset: offset ? parseInt(offset) : 0,
           includeDeprecated: includeDeprecated === 'true',
         });
-        res.json({ success: true, entries, mode: 'list' });
+        res.json({ success: true, entries, totalCount, mode: 'list' });
       }
     } catch (error) {
       log.error('Knowledge: query error', { err: error });

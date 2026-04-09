@@ -181,7 +181,7 @@ class KnowledgeRepository {
   /**
    * List knowledge entries with pagination.
    */
-  list(options: ListKnowledgeOptions): KnowledgeEntry[] {
+  list(options: ListKnowledgeOptions): { entries: KnowledgeEntry[]; totalCount: number } {
     return knowledgeDb.list(options);
   }
 

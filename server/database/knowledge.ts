@@ -94,6 +94,7 @@ export interface QueryKnowledgeOptions {
 export interface ListKnowledgeOptions {
   scope?: string | null;
   category?: KnowledgeCategory | null;
+  status?: KnowledgeStatus | null;
   sortBy?: 'updated_at' | 'confidence' | 'use_count';
   limit?: number;
   offset?: number;
@@ -366,49 +367,57 @@ const knowledgeDb = {
         category: category ?? null,
         sortBy: 'updated_at',
         limit,
-      });
+      }).entries;
     }
   },
 
   // List with pagination (no FTS)
-  list: (options: ListKnowledgeOptions): KnowledgeEntry[] => {
+  list: (options: ListKnowledgeOptions): { entries: KnowledgeEntry[]; totalCount: number } => {
     const {
       scope = null,
       category = null,
+      status = null,
       sortBy = 'updated_at',
       limit = 20,
       offset = 0,
       includeDeprecated = false,
     } = options;
 
-    let sql = 'SELECT * FROM knowledge_entries WHERE 1=1';
-    const params: (string | number)[] = [];
+    let whereSql = ' WHERE 1=1';
+    const whereParams: (string | number)[] = [];
 
-    if (!includeDeprecated) {
-      sql += " AND status != 'deprecated'";
+    if (status) {
+      // Explicit status filter takes precedence
+      whereSql += ' AND status = ?';
+      whereParams.push(status);
+    } else if (!includeDeprecated) {
+      whereSql += " AND status != 'deprecated'";
     }
 
     if (scope) {
       if (scope === 'global') {
-        sql += " AND scope = 'global'";
+        whereSql += " AND scope = 'global'";
       } else {
-        sql += " AND (scope = ? OR scope = 'global')";
-        params.push(scope);
+        whereSql += " AND (scope = ? OR scope = 'global')";
+        whereParams.push(scope);
       }
     }
     if (category) {
-      sql += ' AND category = ?';
-      params.push(category);
+      whereSql += ' AND category = ?';
+      whereParams.push(category);
     }
+
+    const countRow = db
+      .prepare(`SELECT COUNT(*) as cnt FROM knowledge_entries${whereSql}`)
+      .get(...whereParams) as { cnt: number };
 
     const orderCol = ['updated_at', 'confidence', 'use_count'].includes(sortBy)
       ? sortBy
       : 'updated_at';
-    sql += ` ORDER BY ${orderCol} DESC LIMIT ? OFFSET ?`;
-    params.push(limit, offset);
+    const dataSql = `SELECT * FROM knowledge_entries${whereSql} ORDER BY ${orderCol} DESC LIMIT ? OFFSET ?`;
+    const rows = db.prepare(dataSql).all(...whereParams, limit, offset) as KnowledgeEntryRow[];
 
-    const rows = db.prepare(sql).all(...params) as KnowledgeEntryRow[];
-    return rows.map(rowToEntry);
+    return { entries: rows.map(rowToEntry), totalCount: countRow.cnt };
   },
 
   // Find similar entries via FTS (for dedup check at write time)

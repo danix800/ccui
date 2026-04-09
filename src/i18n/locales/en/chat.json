@@ -330,17 +330,46 @@
       "maximize": "Maximize",
       "restore": "Restore"
     },
-    "sidebar": {
-      "files": "Files",
-      "collapse": "Collapse sidebar",
-      "expand": "Expand sidebar",
-      "noFiles": "No memory files"
+    "metrics": {
+      "total": "Total",
+      "active": "Active",
+      "avgConfidence": "Avg Confidence",
+      "deprecated": "Deprecated",
+      "contested": "Contested",
+      "recentCreated": "Recent (7d)",
+      "sources": "Sources",
+      "confidence": "Confidence",
+      "collapse": "Collapse metrics",
+      "expand": "Expand metrics"
     },
-    "empty": {
-      "loading": "Loading...",
-      "noMemory": "No memory files found for this project",
-      "noContent": "This file is empty",
-      "selectFile": "Select a file to view"
+    "entries": {
+      "title": "Knowledge Entries",
+      "empty": "No knowledge entries yet",
+      "expand": "Expand details",
+      "collapse": "Collapse",
+      "deprecate": "Deprecate",
+      "delete": "Delete",
+      "confirmDelete": "Delete this entry?",
+      "used": "used {{count}}x",
+      "search": "Search knowledge...",
+      "allCategories": "All categories",
+      "allStatuses": "All statuses"
+    },
+    "add": {
+      "button": "Add",
+      "title": "Add Knowledge Entry",
+      "content": "Content",
+      "contentPlaceholder": "Enter knowledge content...",
+      "category": "Category",
+      "tags": "Tags",
+      "tagsPlaceholder": "Comma separated",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "pagination": {
+      "prev": "Previous",
+      "next": "Next",
+      "page": "Page {{current}} / {{total}}"
     }
   },
   "canvas": {

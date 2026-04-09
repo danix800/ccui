@@ -2,22 +2,329 @@ import {
   Brain,
   ChevronLeft,
   ChevronRight,
-  FileText,
+  Loader2,
   Maximize2,
   Minimize2,
+  Plus,
   RefreshCw,
+  Search,
+  Trash2,
   X,
+  XCircle,
 } from 'lucide-react';
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 
 import { useDraggable, useResizable } from '@/hooks/useDraggable';
-import { useMemory } from '@/hooks/useMemory';
+import { useKnowledge } from '@/hooks/useKnowledge';
 import { bringToFront } from '@/utils/windowZIndex';
 
+import type { KnowledgeCategory, KnowledgeEntry, KnowledgeMetrics } from '@/hooks/useKnowledge';
 import type { CSSProperties } from 'react';
+
+// ── Constants ──────────────────────────────────────────────────────────────
+
+const CATEGORIES: KnowledgeCategory[] = ['pattern', 'decision', 'gotcha', 'preference', 'fact'];
+
+const CATEGORY_COLORS: Record<KnowledgeCategory, string> = {
+  pattern: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
+  decision: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300',
+  gotcha: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
+  preference: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300',
+  fact: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300',
+};
+
+function confidenceColor(c: number): string {
+  if (c >= 0.7) return 'text-green-600 dark:text-green-400';
+  if (c >= 0.4) return 'text-yellow-600 dark:text-yellow-400';
+  return 'text-red-600 dark:text-red-400';
+}
+
+function formatDate(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+}
+
+// ── Sub-components ─────────────────────────────────────────────────────────
+
+interface MetricsBarProps {
+  metrics: KnowledgeMetrics;
+  t: (key: string, opts?: Record<string, unknown>) => string;
+}
+
+const MetricsBar: React.FC<MetricsBarProps> = ({ metrics, t }) => {
+  const { inventory, activity, lifecycle } = metrics;
+  const activeCount = inventory.byStatus?.active ?? 0;
+  const deprecatedCount = inventory.byStatus?.deprecated ?? 0;
+  const contestedCount = inventory.byStatus?.contested ?? 0;
+
+  return (
+    <div className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 px-3 py-2 flex-shrink-0">
+      <div className="flex flex-wrap gap-2">
+        <StatCard
+          value={inventory.total}
+          label={t('memory.metrics.total')}
+          color="from-blue-50 to-blue-100 dark:from-blue-950 dark:to-blue-900/60 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300"
+        />
+        <StatCard
+          value={activeCount}
+          label={t('memory.metrics.active')}
+          color="from-green-50 to-green-100 dark:from-green-950 dark:to-green-900/60 border-green-200 dark:border-green-800 text-green-700 dark:text-green-300"
+        />
+        <StatCard
+          value={contestedCount}
+          label={t('memory.metrics.contested')}
+          color="from-red-50 to-red-100 dark:from-red-950 dark:to-red-900/60 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300"
+        />
+        <StatCard
+          value={deprecatedCount}
+          label={t('memory.metrics.deprecated')}
+          color="from-gray-50 to-gray-100 dark:from-gray-950 dark:to-gray-900/60 border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400"
+        />
+        <StatCard
+          value={lifecycle.avgConfidence.toFixed(2)}
+          label={t('memory.metrics.avgConfidence')}
+          color="from-amber-50 to-amber-100 dark:from-amber-950 dark:to-amber-900/60 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300"
+        />
+        <StatCard
+          value={activity.recentCreated}
+          label={t('memory.metrics.recentCreated')}
+          color="from-purple-50 to-purple-100 dark:from-purple-950 dark:to-purple-900/60 border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300"
+        />
+      </div>
+    </div>
+  );
+};
+
+const StatCard: React.FC<{ value: string | number; label: string; color?: string }> = ({
+  value,
+  label,
+  color = 'from-gray-50 to-white dark:from-gray-800 dark:to-gray-900 border-gray-200 dark:border-gray-700',
+}) => (
+  <div
+    className={`bg-gradient-to-br ${color} rounded-lg border px-2 py-1.5 text-center flex-1 min-w-[80px]`}
+  >
+    <div className="text-lg font-semibold">{value}</div>
+    <div className="text-[10px] opacity-70 truncate">{label}</div>
+  </div>
+);
+
+interface EntryCardProps {
+  index: number;
+  entry: KnowledgeEntry;
+  expanded: boolean;
+  onToggle: () => void;
+  onDeprecate: () => void;
+  onDelete: () => void;
+  t: (key: string, opts?: Record<string, unknown>) => string;
+}
+
+const EntryCard: React.FC<EntryCardProps> = ({
+  index,
+  entry,
+  expanded,
+  onToggle,
+  onDeprecate,
+  onDelete,
+  t,
+}) => {
+  const isContested = entry.status === 'contested';
+  const isDeprecated = entry.status === 'deprecated';
+
+  return (
+    <div
+      className={`
+        border rounded-md mb-1.5 transition-colors flex
+        ${isContested ? 'border-amber-400 dark:border-amber-600' : 'border-gray-200 dark:border-gray-700'}
+        ${isDeprecated ? 'opacity-60' : ''}
+      `}
+    >
+      {/* Row number */}
+      <div className="flex-shrink-0 w-8 flex items-start justify-center pt-2.5 text-[10px] font-mono text-gray-400 dark:text-gray-500 border-r border-gray-100 dark:border-gray-800">
+        {index}
+      </div>
+
+      {/* Card body */}
+      <div className="flex-1 min-w-0">
+        {/* Card header — clickable */}
+        <button onClick={onToggle} className="w-full text-left px-2.5 py-2 flex items-start gap-2">
+          {/* Category badge */}
+          <span
+            className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-medium flex-shrink-0 mt-0.5 ${CATEGORY_COLORS[entry.category]}`}
+          >
+            {entry.category}
+          </span>
+
+          {/* Content preview */}
+          <span className="flex-1 text-sm text-gray-800 dark:text-gray-200 line-clamp-2 min-w-0">
+            {entry.content}
+          </span>
+
+          {/* Confidence */}
+          <span className={`text-xs font-mono flex-shrink-0 ${confidenceColor(entry.confidence)}`}>
+            {entry.confidence.toFixed(2)}
+          </span>
+        </button>
+
+        {/* Meta row */}
+        <div className="px-2.5 pb-1.5 flex items-center gap-2 text-[10px] text-gray-500 dark:text-gray-400 flex-wrap">
+          {entry.tags.length > 0 && (
+            <span>
+              {entry.tags.map((tag) => (
+                <span
+                  key={tag}
+                  className="inline-block bg-gray-100 dark:bg-gray-800 rounded px-1 py-0.5 mr-0.5"
+                >
+                  {tag}
+                </span>
+              ))}
+            </span>
+          )}
+          <span>{t('memory.entries.used', { count: entry.useCount })}</span>
+          <span>{formatDate(entry.updatedAt)}</span>
+          {isContested && (
+            <span className="text-amber-600 dark:text-amber-400 font-medium">contested</span>
+          )}
+          {isDeprecated && (
+            <span className="text-gray-400 dark:text-gray-500 font-medium">deprecated</span>
+          )}
+        </div>
+
+        {/* Expanded details */}
+        {expanded && (
+          <div className="px-2.5 pb-2 border-t border-gray-100 dark:border-gray-800 pt-2 space-y-1">
+            <div className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
+              {entry.content}
+            </div>
+            {entry.evidence.length > 0 && (
+              <div className="text-xs text-gray-500 dark:text-gray-400">
+                <span className="font-medium">Evidence:</span>
+                <ul className="list-disc list-inside">
+                  {entry.evidence.map((e, i) => (
+                    <li key={i}>{e}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="text-[10px] text-gray-400 dark:text-gray-500 space-x-3">
+              <span>ID: {entry.id.slice(0, 8)}</span>
+              <span>Source: {entry.sourceType}</span>
+              <span>Scope: {entry.scope}</span>
+              <span>Created: {entry.createdAt}</span>
+            </div>
+            {/* Actions */}
+            {entry.status === 'active' && (
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDeprecate();
+                  }}
+                  className="text-xs px-2 py-0.5 rounded border border-amber-300 dark:border-amber-700 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/30 transition-colors"
+                >
+                  {t('memory.entries.deprecate')}
+                </button>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (window.confirm(t('memory.entries.confirmDelete'))) {
+                      onDelete();
+                    }
+                  }}
+                  className="text-xs px-2 py-0.5 rounded border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
+                >
+                  <Trash2 size={10} className="inline mr-0.5" />
+                  {t('memory.entries.delete')}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      {/* end card body */}
+    </div>
+  );
+};
+
+interface AddFormProps {
+  onSave: (content: string, category: KnowledgeCategory, tags: string[]) => Promise<boolean>;
+  onCancel: () => void;
+  t: (key: string) => string;
+}
+
+const AddForm: React.FC<AddFormProps> = ({ onSave, onCancel, t }) => {
+  const [content, setContent] = useState('');
+  const [category, setCategory] = useState<KnowledgeCategory>('pattern');
+  const [tagsInput, setTagsInput] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async (): Promise<void> => {
+    if (!content.trim()) return;
+    setSaving(true);
+    const tags = tagsInput
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+    const ok = await onSave(content.trim(), category, tags);
+    setSaving(false);
+    if (ok) {
+      setContent('');
+      setCategory('pattern');
+      setTagsInput('');
+      onCancel();
+    }
+  };
+
+  return (
+    <div className="border-b border-gray-200 dark:border-gray-700 bg-blue-50/50 dark:bg-blue-900/10 px-3 py-2 space-y-2">
+      <div className="text-xs font-medium text-gray-600 dark:text-gray-300">
+        {t('memory.add.title')}
+      </div>
+      <textarea
+        value={content}
+        onChange={(e) => setContent(e.target.value)}
+        placeholder={t('memory.add.contentPlaceholder')}
+        className="w-full text-sm border border-gray-300 dark:border-gray-600 rounded px-2 py-1.5 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-200 resize-none focus:outline-none focus:ring-1 focus:ring-blue-400"
+        rows={3}
+      />
+      <div className="flex items-center gap-2">
+        <select
+          value={category}
+          onChange={(e) => setCategory(e.target.value as KnowledgeCategory)}
+          className="text-xs border border-gray-300 dark:border-gray-600 rounded px-1.5 py-1 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
+        >
+          {CATEGORIES.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+        <input
+          type="text"
+          value={tagsInput}
+          onChange={(e) => setTagsInput(e.target.value)}
+          placeholder={t('memory.add.tagsPlaceholder')}
+          className="flex-1 text-xs border border-gray-300 dark:border-gray-600 rounded px-1.5 py-1 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
+        />
+        <button
+          onClick={onCancel}
+          className="text-xs px-2 py-1 rounded text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+        >
+          {t('memory.add.cancel')}
+        </button>
+        <button
+          onClick={handleSave}
+          disabled={saving || !content.trim()}
+          className="text-xs px-2 py-1 rounded bg-blue-500 text-white hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        >
+          {saving ? <Loader2 size={12} className="animate-spin" /> : t('memory.add.save')}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+// ── Main Component ─────────────────────────────────────────────────────────
 
 interface Position {
   x: number;
@@ -35,11 +342,7 @@ interface FloatingMemoryProps {
   visible?: boolean;
 }
 
-const FloatingMemory: React.FC<FloatingMemoryProps> = ({
-  projectName,
-  onClose,
-  visible = true,
-}) => {
+const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true }) => {
   const { t } = useTranslation('chat');
   const [isMinimized, setIsMinimized] = useState(
     () => localStorage.getItem('floatingMemoryMinimized') === 'true'
@@ -52,7 +355,10 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({
     size: Size;
   } | null>(null);
   const [zIndex, setZIndex] = useState(() => bringToFront());
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [expandedEntryId, setExpandedEntryId] = useState<string | null>(null);
+  const [searchInput, setSearchInput] = useState('');
+  const searchTimer = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     localStorage.setItem('floatingMemoryMinimized', String(isMinimized));
@@ -63,17 +369,32 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({
 
   const windowRef = useRef<HTMLDivElement>(null);
 
-  const { files, selectedFile, isLoading, selectFile, refresh } = useMemory(projectName);
+  const {
+    entries,
+    metrics,
+    totalCount,
+    isLoadingEntries,
+    isLoadingMetrics,
+    page,
+    pageSize,
+    setPage,
+    filters,
+    setFilters,
+    refresh,
+    addEntry,
+    deleteEntry,
+    deprecateEntry,
+  } = useKnowledge();
 
   const handleFocus = useCallback(() => {
     setZIndex(bringToFront());
   }, []);
 
   const defaultPosition: Position = {
-    x: Math.max(50, (window.innerWidth - 700) / 2),
-    y: Math.max(50, (window.innerHeight - 450) / 2),
+    x: Math.max(50, (window.innerWidth - 520) / 2),
+    y: Math.max(50, (window.innerHeight - 550) / 2),
   };
-  const defaultSize: Size = { width: 700, height: 450 };
+  const defaultSize: Size = { width: 520, height: 550 };
 
   const { isDragging, position, setPosition, handlePointerDown, adjustPositionForViewport } =
     useDraggable(defaultPosition, isMaximized, 'floatingMemoryPosition');
@@ -123,6 +444,20 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({
   const handleTitleDoubleClick = useCallback(() => {
     toggleMaximize();
   }, [toggleMaximize]);
+
+  // Debounced search
+  const handleSearchChange = useCallback(
+    (value: string) => {
+      setSearchInput(value);
+      if (searchTimer.current) clearTimeout(searchTimer.current);
+      searchTimer.current = setTimeout(() => {
+        setFilters({ ...filters, q: value });
+      }, 300);
+    },
+    [filters, setFilters]
+  );
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   if (!visible) return null;
 
@@ -199,11 +534,14 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({
         {/* Right controls */}
         <div className="flex items-center space-x-1 window-controls">
           <button
-            onClick={refresh}
+            onClick={() => refresh()}
             className="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors"
             title={t('memory.refresh')}
           >
-            <RefreshCw size={14} />
+            <RefreshCw
+              size={14}
+              className={isLoadingMetrics || isLoadingEntries ? 'animate-spin' : ''}
+            />
           </button>
           <button
             onClick={toggleMinimize}
@@ -231,101 +569,187 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({
 
       {/* Content */}
       {!isMinimized && (
-        <div className="flex-1 min-h-0 flex overflow-hidden">
-          {/* Sidebar */}
-          {!sidebarCollapsed && (
-            <div className="w-48 flex-shrink-0 border-r border-gray-200 dark:border-gray-700 flex flex-col bg-gray-50 dark:bg-gray-800/50">
-              {/* Sidebar Header */}
-              <div className="p-2 flex items-center justify-between border-b border-gray-200 dark:border-gray-700">
-                <span className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                  {t('memory.sidebar.files')}
-                </span>
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          {/* Toolbar: filters + search + add */}
+          <div className="flex items-center gap-1.5 px-3 py-1.5 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 flex-shrink-0">
+            {/* Category filter */}
+            <select
+              value={filters.category}
+              onChange={(e) =>
+                setFilters({ ...filters, category: e.target.value as KnowledgeCategory | '' })
+              }
+              className="text-xs border border-gray-300 dark:border-gray-600 rounded px-1.5 py-1 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
+            >
+              <option value="">{t('memory.entries.allCategories')}</option>
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+
+            {/* Status filter */}
+            <select
+              value={filters.status}
+              onChange={(e) =>
+                setFilters({
+                  ...filters,
+                  status: e.target.value as '' | 'active' | 'deprecated' | 'contested',
+                })
+              }
+              className="text-xs border border-gray-300 dark:border-gray-600 rounded px-1.5 py-1 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
+            >
+              <option value="">{t('memory.entries.allStatuses')}</option>
+              <option value="active">active</option>
+              <option value="contested">contested</option>
+              <option value="deprecated">deprecated</option>
+            </select>
+
+            {/* Search */}
+            <div className="flex-1 relative">
+              <Search
+                size={12}
+                className="absolute left-1.5 top-1/2 -translate-y-1/2 text-gray-400"
+              />
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                placeholder={t('memory.entries.search')}
+                className="w-full text-xs border border-gray-300 dark:border-gray-600 rounded pl-5 pr-5 py-1 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
+              />
+              {searchInput && (
                 <button
-                  onClick={() => setSidebarCollapsed(true)}
-                  className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors"
-                  title={t('memory.sidebar.collapse')}
+                  onClick={() => handleSearchChange('')}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  <XCircle size={12} />
+                </button>
+              )}
+            </div>
+
+            {/* Add button */}
+            <button
+              onClick={() => setShowAddForm(!showAddForm)}
+              className={`p-1 rounded transition-colors ${
+                showAddForm
+                  ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400'
+                  : 'text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+              }`}
+              title={t('memory.add.button')}
+            >
+              <Plus size={14} />
+            </button>
+          </div>
+
+          {/* Add form (inline) */}
+          {showAddForm && (
+            <AddForm onSave={addEntry} onCancel={() => setShowAddForm(false)} t={t} />
+          )}
+
+          {/* Metrics overview (collapsible) */}
+          {metrics && <MetricsBar metrics={metrics} t={t} />}
+
+          {/* Entry list */}
+          <div className="flex-1 min-h-0 overflow-y-auto px-2 py-1.5">
+            {isLoadingEntries && entries.length === 0 ? (
+              <div className="flex items-center justify-center h-full">
+                <Loader2 size={24} className="animate-spin text-gray-400" />
+              </div>
+            ) : entries.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-full text-gray-400 dark:text-gray-500">
+                <Brain size={36} className="mb-2 opacity-50" />
+                <span className="text-sm">{t('memory.entries.empty')}</span>
+              </div>
+            ) : (
+              entries.map((entry, idx) => (
+                <EntryCard
+                  key={entry.id}
+                  index={(page - 1) * pageSize + idx + 1}
+                  entry={entry}
+                  expanded={expandedEntryId === entry.id}
+                  onToggle={() =>
+                    setExpandedEntryId(expandedEntryId === entry.id ? null : entry.id)
+                  }
+                  onDeprecate={() => deprecateEntry(entry.id)}
+                  onDelete={() => deleteEntry(entry.id)}
+                  t={t}
+                />
+              ))
+            )}
+          </div>
+
+          {/* Footer: category badges + source distribution + pagination */}
+          <div className="flex items-center gap-1.5 px-2 py-1.5 pr-6 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 flex-shrink-0 flex-wrap">
+            {/* Category badges */}
+            {metrics &&
+              Object.entries(metrics.inventory.byCategory ?? {}).map(([cat, count]) => (
+                <span
+                  key={cat}
+                  className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium ${CATEGORY_COLORS[cat as KnowledgeCategory] ?? 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'}`}
+                >
+                  {cat} <strong>{count as number}</strong>
+                </span>
+              ))}
+
+            {/* Source distribution */}
+            {metrics &&
+              Object.entries(metrics.inventory.bySourceType ?? {}).map(([type, count]) => (
+                <span
+                  key={type}
+                  className="inline-flex items-center gap-0.5 text-[10px] text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 rounded px-1.5 py-0.5"
+                >
+                  {type} <strong>{count as number}</strong>
+                </span>
+              ))}
+
+            {/* Confidence histogram (sparkline) */}
+            {metrics &&
+              (() => {
+                const histValues = Object.values(metrics.inventory.confidenceHistogram ?? {});
+                const maxH = histValues.length > 0 ? Math.max(...histValues, 1) : 1;
+                return (
+                  <div
+                    className="inline-flex items-end gap-px h-3 ml-0.5"
+                    title={t('memory.metrics.confidence')}
+                  >
+                    {Object.entries(metrics.inventory.confidenceHistogram ?? {}).map(
+                      ([bucket, val]) => (
+                        <div
+                          key={bucket}
+                          className="w-2 bg-blue-400 dark:bg-blue-500 rounded-sm"
+                          style={{ height: `${Math.max((val / maxH) * 100, 10)}%` }}
+                          title={`${bucket}: ${val}`}
+                        />
+                      )
+                    )}
+                  </div>
+                );
+              })()}
+
+            {/* Spacer */}
+            <div className="flex-1" />
+
+            {/* Pagination */}
+            {totalCount > 0 && (
+              <div className="flex items-center gap-1.5 flex-shrink-0">
+                <button
+                  onClick={() => setPage(Math.max(1, page - 1))}
+                  disabled={page <= 1}
+                  className="p-0.5 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                 >
                   <ChevronLeft size={14} />
                 </button>
-              </div>
-
-              {/* Files List */}
-              <div className="flex-1 overflow-y-auto">
-                {files.length === 0 && !isLoading && (
-                  <div className="p-4 text-center text-xs text-gray-400 dark:text-gray-500">
-                    <FileText size={24} className="mx-auto mb-2 opacity-50" />
-                    <p>{t('memory.sidebar.noFiles')}</p>
-                  </div>
-                )}
-                {files.map((file) => (
-                  <div
-                    key={file.name}
-                    onClick={() => selectFile(file.name)}
-                    className={`px-3 py-2 cursor-pointer border-b border-gray-100 dark:border-gray-800 ${
-                      selectedFile?.name === file.name
-                        ? 'bg-blue-50 dark:bg-blue-900/20 border-l-2 border-l-blue-500'
-                        : 'hover:bg-gray-100 dark:hover:bg-gray-800'
-                    }`}
-                  >
-                    <div className="text-sm font-medium text-gray-700 dark:text-gray-200 truncate">
-                      {file.name}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Collapsed sidebar toggle */}
-          {sidebarCollapsed && (
-            <button
-              onClick={() => setSidebarCollapsed(false)}
-              className="flex-shrink-0 w-8 flex items-center justify-center border-r border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-              title={t('memory.sidebar.expand')}
-            >
-              <ChevronRight size={14} className="text-gray-400" />
-            </button>
-          )}
-
-          {/* Preview Area */}
-          <div className="flex-1 min-w-0 flex flex-col">
-            {selectedFile ? (
-              <>
-                {/* File name bar */}
-                <div className="flex items-center px-3 py-1.5 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
-                  <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
-                    {selectedFile.name}
-                  </span>
-                </div>
-
-                {/* Markdown Preview */}
-                <div className="flex-1 min-h-0 overflow-y-auto p-3 bg-white dark:bg-gray-900">
-                  {selectedFile.content ? (
-                    <div className="prose prose-sm dark:prose-invert max-w-none">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                        {selectedFile.content}
-                      </ReactMarkdown>
-                    </div>
-                  ) : (
-                    <p className="text-sm text-gray-400 dark:text-gray-500 italic">
-                      {t('memory.empty.noContent')}
-                    </p>
-                  )}
-                </div>
-              </>
-            ) : (
-              /* Empty state */
-              <div className="flex-1 flex items-center justify-center">
-                <div className="text-center">
-                  <Brain size={48} className="mx-auto mb-3 text-gray-300 dark:text-gray-600" />
-                  <p className="text-sm text-gray-500 dark:text-gray-400">
-                    {isLoading
-                      ? t('memory.empty.loading')
-                      : files.length === 0
-                        ? t('memory.empty.noMemory')
-                        : t('memory.empty.selectFile')}
-                  </p>
-                </div>
+                <span className="text-[10px] text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                  {t('memory.pagination.page', { current: page, total: totalPages })}
+                </span>
+                <button
+                  onClick={() => setPage(Math.min(totalPages, page + 1))}
+                  disabled={page >= totalPages}
+                  className="p-0.5 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                >
+                  <ChevronRight size={14} />
+                </button>
               </div>
             )}
           </div>
