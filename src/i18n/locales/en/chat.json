@@ -377,6 +377,10 @@
       "showMore": "Show {{count}} more",
       "showLess": "Show less"
     },
+    "queryResult": {
+      "title": "{{count}} knowledge entries referenced",
+      "collapsedSummary": "{{count}} knowledge entries referenced"
+    },
     "feedback": {
       "good": "Helpful",
       "poor": "Not helpful"

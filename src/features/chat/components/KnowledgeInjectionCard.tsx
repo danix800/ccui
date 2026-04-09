@@ -21,8 +21,6 @@ interface KnowledgeInjectionCardProps {
   onFeedback: (entryId: string, rating: 'good' | 'poor' | null) => void;
 }
 
-const INITIAL_SHOW = 3;
-
 export const KnowledgeInjectionCard: React.FC<KnowledgeInjectionCardProps> = ({
   entries,
   feedbacks,
@@ -31,18 +29,14 @@ export const KnowledgeInjectionCard: React.FC<KnowledgeInjectionCardProps> = ({
 }) => {
   const { t } = useTranslation('chat');
   const [expanded, setExpanded] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
 
   if (entries.length === 0) return null;
 
-  const visibleEntries = expanded ? entries : entries.slice(0, INITIAL_SHOW);
-  const hasMore = entries.length > INITIAL_SHOW;
-
-  if (collapsed) {
+  if (!expanded) {
     return (
       <div className="mx-4 mb-2">
         <button
-          onClick={() => setCollapsed(false)}
+          onClick={() => setExpanded(true)}
           className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
         >
           <BookOpen className="w-4 h-4" />
@@ -59,7 +53,7 @@ export const KnowledgeInjectionCard: React.FC<KnowledgeInjectionCardProps> = ({
 
   return (
     <div className="mx-4 mb-3">
-      <div className="border border-blue-200 dark:border-blue-800 rounded-lg bg-blue-50/50 dark:bg-blue-950/30 overflow-hidden">
+      <div className="border border-blue-200 dark:border-blue-800 rounded-lg bg-blue-50/50 dark:bg-blue-950/30">
         {/* Header */}
         <div className="flex items-center justify-between px-3 py-2 border-b border-blue-200/50 dark:border-blue-800/50">
           <div className="flex items-center gap-2 text-sm font-medium text-blue-700 dark:text-blue-300">
@@ -67,16 +61,16 @@ export const KnowledgeInjectionCard: React.FC<KnowledgeInjectionCardProps> = ({
             {t('memory.injection.title', { count: entries.length })}
           </div>
           <button
-            onClick={() => setCollapsed(true)}
+            onClick={() => setExpanded(false)}
             className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
           >
             <ChevronUp className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Entries */}
+        {/* Entries — all shown, no pagination */}
         <div className="divide-y divide-blue-100 dark:divide-blue-900/50">
-          {visibleEntries.map((entry) => (
+          {entries.map((entry) => (
             <InjectionEntryRow
               key={entry.id}
               entry={entry}
@@ -86,16 +80,6 @@ export const KnowledgeInjectionCard: React.FC<KnowledgeInjectionCardProps> = ({
             />
           ))}
         </div>
-
-        {/* Show more */}
-        {hasMore && !expanded && (
-          <button
-            onClick={() => setExpanded(true)}
-            className="w-full px-3 py-1.5 text-xs text-blue-600 dark:text-blue-400 hover:bg-blue-100/50 dark:hover:bg-blue-900/30 transition-colors"
-          >
-            {t('memory.injection.showMore', { count: entries.length - INITIAL_SHOW })}
-          </button>
-        )}
       </div>
     </div>
   );

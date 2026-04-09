@@ -1,6 +1,7 @@
-import { ThumbsDown, ThumbsUp } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronUp, ThumbsDown, ThumbsUp } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 
 const CATEGORY_COLORS: Record<string, string> = {
   pattern: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
@@ -126,47 +127,98 @@ export const ContentPopover: React.FC<{ content: string; children: React.ReactNo
   );
 };
 
+/**
+ * Knowledge query result card — collapsible, matching KnowledgeInjectionCard style.
+ * Default collapsed, expand to show all entries.
+ */
 export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
   entries,
   feedbacks,
   onFeedback,
 }) => {
+  const { t } = useTranslation('chat');
+  const [expanded, setExpanded] = useState(false);
+
   if (entries.length === 0) return null;
 
+  if (!expanded) {
+    return (
+      <div className="mt-2">
+        <button
+          onClick={() => setExpanded(true)}
+          className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
+        >
+          <BookOpen className="w-3.5 h-3.5" />
+          <span>{t('memory.queryResult.collapsedSummary', { count: entries.length })}</span>
+          <ChevronDown className="w-3 h-3" />
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div className="mt-2 space-y-1 border-t border-gray-200 dark:border-gray-700 pt-2">
-      {entries.map((entry) => {
-        const fb = feedbacks[entry.id] ?? null;
-        return (
-          <div key={entry.id} className="flex items-center gap-2 text-xs">
-            <span
-              className={`flex-shrink-0 px-1 py-0.5 rounded text-[10px] font-medium ${CATEGORY_COLORS[entry.category] ?? ''}`}
-            >
-              {entry.category}
-            </span>
-            <ContentPopover content={entry.content}>
-              <span className="block truncate text-gray-600 dark:text-gray-400 cursor-default">
-                {entry.content}
-              </span>
-            </ContentPopover>
-            <span className="flex-shrink-0 text-gray-400 tabular-nums">
-              {entry.confidence.toFixed(2)}
-            </span>
-            <button
-              onClick={() => onFeedback(entry.id, fb === 'good' ? null : 'good')}
-              className={`flex-shrink-0 p-0.5 rounded ${fb === 'good' ? 'text-green-600 bg-green-100 dark:text-green-400 dark:bg-green-900/40' : 'text-gray-300 hover:text-green-500'}`}
-            >
-              <ThumbsUp className="w-3 h-3" />
-            </button>
-            <button
-              onClick={() => onFeedback(entry.id, fb === 'poor' ? null : 'poor')}
-              className={`flex-shrink-0 p-0.5 rounded ${fb === 'poor' ? 'text-red-600 bg-red-100 dark:text-red-400 dark:bg-red-900/40' : 'text-gray-300 hover:text-red-500'}`}
-            >
-              <ThumbsDown className="w-3 h-3" />
-            </button>
+    <div className="mt-2">
+      <div className="border border-blue-200 dark:border-blue-800 rounded-lg bg-blue-50/50 dark:bg-blue-950/30">
+        {/* Header */}
+        <div className="flex items-center justify-between px-3 py-1.5 border-b border-blue-200/50 dark:border-blue-800/50">
+          <div className="flex items-center gap-2 text-xs font-medium text-blue-700 dark:text-blue-300">
+            <BookOpen className="w-3.5 h-3.5" />
+            {t('memory.queryResult.title', { count: entries.length })}
           </div>
-        );
-      })}
+          <button
+            onClick={() => setExpanded(false)}
+            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+          >
+            <ChevronUp className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        {/* Entries */}
+        <div className="divide-y divide-blue-100 dark:divide-blue-900/50">
+          {entries.map((entry) => {
+            const fb = feedbacks[entry.id] ?? null;
+            return (
+              <div key={entry.id} className="flex items-center gap-2 px-3 py-1.5 text-xs">
+                <span
+                  className={`flex-shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium ${CATEGORY_COLORS[entry.category] ?? ''}`}
+                >
+                  {entry.category}
+                </span>
+                <ContentPopover content={entry.content}>
+                  <span className="flex-1 truncate text-gray-700 dark:text-gray-300 cursor-default">
+                    {entry.content}
+                  </span>
+                </ContentPopover>
+                <span className="flex-shrink-0 text-xs text-gray-400 tabular-nums w-8 text-right">
+                  {entry.confidence.toFixed(2)}
+                </span>
+                <div className="flex gap-1 flex-shrink-0">
+                  <button
+                    onClick={() => onFeedback(entry.id, fb === 'good' ? null : 'good')}
+                    className={`p-0.5 rounded transition-colors ${
+                      fb === 'good'
+                        ? 'text-green-600 bg-green-100 dark:text-green-400 dark:bg-green-900/40'
+                        : 'text-gray-300 hover:text-green-500 dark:text-gray-600 dark:hover:text-green-400'
+                    }`}
+                  >
+                    <ThumbsUp className="w-3 h-3" />
+                  </button>
+                  <button
+                    onClick={() => onFeedback(entry.id, fb === 'poor' ? null : 'poor')}
+                    className={`p-0.5 rounded transition-colors ${
+                      fb === 'poor'
+                        ? 'text-red-600 bg-red-100 dark:text-red-400 dark:bg-red-900/40'
+                        : 'text-gray-300 hover:text-red-500 dark:text-gray-600 dark:hover:text-red-400'
+                    }`}
+                  >
+                    <ThumbsDown className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 };
