@@ -315,6 +315,7 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
                   >
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-medium text-gray-700 dark:text-gray-200 truncate">
+                        <span className="text-gray-400 dark:text-gray-500 mr-1">#{nb.id}</span>
                         {nb.title || t('notebook.untitled')}
                       </div>
                       <div className="text-xs text-gray-400 dark:text-gray-500">
