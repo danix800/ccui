@@ -105,6 +105,44 @@ export interface ListKnowledgeOptions {
   includeDeprecated?: boolean;
 }
 
+export type KnowledgeEventType =
+  | 'injection_fts'
+  | 'injection_fallback'
+  | 'injection_empty'
+  | 'extraction_auto'
+  | 'extraction_archaeology'
+  | 'feedback_relevance'
+  | 'feedback_quality'
+  | 'threshold_adjusted';
+
+export interface RecordEventOptions {
+  eventType: KnowledgeEventType;
+  sessionId?: string;
+  projectPath?: string;
+  // Injection fields
+  keywords?: string[];
+  ftsQuery?: string;
+  candidatesCount?: number;
+  filteredCount?: number;
+  injectedCount?: number;
+  injectedIds?: string[];
+  dropped?: Array<{ id: string; category: string; score?: number; threshold: number }>;
+  // Extraction fields
+  entryId?: string;
+  extractionMethod?: string;
+  dedupMatchedId?: string;
+  // Feedback fields
+  ratingType?: 'relevance' | 'quality';
+  rating?: 'positive' | 'negative';
+  feedbackSource?: 'human' | 'agent';
+  // Threshold fields
+  configKey?: string;
+  oldValue?: number;
+  newValue?: number;
+  // Generic
+  metadata?: Record<string, unknown>;
+}
+
 // ============================================================================
 // Row → Domain conversion
 // ============================================================================
@@ -999,6 +1037,130 @@ const knowledgeDb = {
          FROM knowledge_feedback WHERE session_id = ?`
       )
       .all(sessionId) as Array<{ entryId: string; rating: string; refType: string }>;
+  },
+
+  // ── Knowledge Events (Observability) ────────────────────────────────
+
+  recordEvent: (options: RecordEventOptions): void => {
+    db.prepare(
+      `INSERT INTO knowledge_events (
+        event_type, session_id, project_path,
+        keywords, fts_query, candidates_count, filtered_count,
+        injected_count, injected_ids, dropped,
+        entry_id, extraction_method, dedup_matched_id,
+        rating_type, rating, feedback_source,
+        config_key, old_value, new_value,
+        metadata
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      options.eventType,
+      options.sessionId ?? null,
+      options.projectPath ?? null,
+      options.keywords ? JSON.stringify(options.keywords) : null,
+      options.ftsQuery ?? null,
+      options.candidatesCount ?? null,
+      options.filteredCount ?? null,
+      options.injectedCount ?? null,
+      options.injectedIds ? JSON.stringify(options.injectedIds) : null,
+      options.dropped ? JSON.stringify(options.dropped) : null,
+      options.entryId ?? null,
+      options.extractionMethod ?? null,
+      options.dedupMatchedId ?? null,
+      options.ratingType ?? null,
+      options.rating ?? null,
+      options.feedbackSource ?? null,
+      options.configKey ?? null,
+      options.oldValue ?? null,
+      options.newValue ?? null,
+      options.metadata ? JSON.stringify(options.metadata) : null
+    );
+  },
+
+  countEventsSince: (since: string, eventTypes: KnowledgeEventType[]): number => {
+    const placeholders = eventTypes.map(() => '?').join(', ');
+    const row = db
+      .prepare(
+        `SELECT COUNT(*) as cnt FROM knowledge_events
+         WHERE event_type IN (${placeholders}) AND created_at > ?`
+      )
+      .get(...eventTypes, since) as { cnt: number };
+    return row.cnt;
+  },
+
+  getRecentEvents: (
+    eventTypes: KnowledgeEventType[],
+    limit: number = 50
+  ): Array<{ event_type: string; [key: string]: unknown }> => {
+    const placeholders = eventTypes.map(() => '?').join(', ');
+    return db
+      .prepare(
+        `SELECT * FROM knowledge_events
+         WHERE event_type IN (${placeholders})
+         ORDER BY created_at DESC LIMIT ?`
+      )
+      .all(...eventTypes, limit) as Array<{ event_type: string; [key: string]: unknown }>;
+  },
+
+  // ── Knowledge Config ────────────────────────────────────────────────
+
+  getConfig: (
+    key: string
+  ): { value: number; minBound: number | null; maxBound: number | null } | null => {
+    const row = db
+      .prepare('SELECT value, min_bound, max_bound FROM knowledge_config WHERE key = ?')
+      .get(key) as
+      | { value: number; min_bound: number | null; max_bound: number | null }
+      | undefined;
+    if (!row) return null;
+    return { value: row.value, minBound: row.min_bound, maxBound: row.max_bound };
+  },
+
+  setConfig: (key: string, value: number, updatedBy: 'auto' | 'human' = 'auto'): void => {
+    db.prepare(
+      `INSERT INTO knowledge_config (key, value, updated_by, updated_at)
+       VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+       ON CONFLICT(key) DO UPDATE SET value = ?, updated_by = ?, updated_at = CURRENT_TIMESTAMP`
+    ).run(key, value, updatedBy, value, updatedBy);
+  },
+
+  getAllConfig: (): Array<{
+    key: string;
+    value: number;
+    minBound: number | null;
+    maxBound: number | null;
+    updatedAt: string;
+    updatedBy: string | null;
+  }> => {
+    return db
+      .prepare(
+        `SELECT key, value, min_bound as minBound, max_bound as maxBound,
+                updated_at as updatedAt, updated_by as updatedBy
+         FROM knowledge_config ORDER BY key`
+      )
+      .all() as Array<{
+      key: string;
+      value: number;
+      minBound: number | null;
+      maxBound: number | null;
+      updatedAt: string;
+      updatedBy: string | null;
+    }>;
+  },
+
+  // ── Extended Feedback (with rating_type and source) ─────────────────
+
+  insertFeedbackExtended: (
+    entryId: string,
+    sessionId: string,
+    rating: string,
+    refType: string,
+    ratingType: 'relevance' | 'quality' = 'relevance',
+    source: 'human' | 'agent' = 'human'
+  ): void => {
+    db.prepare(
+      `INSERT INTO knowledge_feedback (entry_id, session_id, rating, ref_type, rating_type, source)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    ).run(entryId, sessionId, rating, refType, ratingType, source);
   },
 };
 
