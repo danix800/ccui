@@ -40,6 +40,7 @@ import PermissionBanner from '@/features/chat/components/PermissionBanner';
 import { SessionOutlinePanel } from '@/features/chat/components/SessionOutlinePanel';
 import StatusBarControls from '@/features/chat/components/StatusBarControls';
 import ThinkingIndicator from '@/features/chat/components/ThinkingIndicator';
+import { TurnReviewCard } from '@/features/chat/components/TurnReviewCard';
 import { useChatScroll, useTextareaEffects } from '@/features/chat/hooks/useChatScroll';
 import { useMessageProcessor } from '@/features/chat/hooks/useMessageProcessor';
 import { useSessionActions } from '@/features/chat/hooks/useSessionActions';
@@ -61,6 +62,7 @@ import { useMemoryDebugAvailable } from '@/hooks/useMemoryDebug';
 import { usePermissionHandling } from '@/hooks/usePermissions';
 import { usePromptSuggestion } from '@/hooks/usePromptSuggestion';
 import { useProviderState } from '@/hooks/useProviderState';
+import { useTurnReviews } from '@/hooks/useTurnReviews';
 import { authenticatedFetch } from '@/utils/api';
 import { calculateDiff } from '@/utils/diffUtils';
 import { decodeHtmlEntities } from '@/utils/htmlUtils';
@@ -307,6 +309,21 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       fetchSessionRefs(currentSessionId);
     }
   }, [currentSessionId, fetchSessionRefs]);
+
+  // Turn reviews
+  const {
+    reviews: turnReviews,
+    submitting: turnReviewSubmitting,
+    fetchReviews: fetchTurnReviews,
+    submitReview: submitTurnReview,
+    deleteReview: deleteTurnReview,
+  } = useTurnReviews();
+
+  useEffect(() => {
+    if (currentSessionId) {
+      fetchTurnReviews(currentSessionId);
+    }
+  }, [currentSessionId, fetchTurnReviews]);
 
   const [showOutline, setShowOutline] = useState(
     () => localStorage.getItem('showOutline') === 'true'
@@ -1330,6 +1347,51 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     return deduped;
   }, [chatMessages]);
 
+  // Compute turn index for each message index.
+  // A turn starts at each 'user' message. Returns -1 for messages before the first user message.
+  const turnIndexByMessageIndex = useMemo(() => {
+    const map: Record<number, number> = {};
+    let turnIdx = -1;
+    for (let i = 0; i < visibleMessages.length; i++) {
+      const msg = visibleMessages[i];
+      if (msg.type === 'user' && !(msg as Record<string, unknown>).isCompactBoundary) {
+        turnIdx++;
+      }
+      map[i] = turnIdx;
+    }
+    return map;
+  }, [visibleMessages]);
+
+  // Check if a message is the last in its turn (next message is user or end of list)
+  const isTurnEnd = useCallback(
+    (index: number): boolean => {
+      const currentTurn = turnIndexByMessageIndex[index];
+      if (currentTurn == null || currentTurn < 0) return false;
+      if (index === visibleMessages.length - 1) return true;
+      const nextTurn = turnIndexByMessageIndex[index + 1];
+      return nextTurn != null && nextTurn > currentTurn;
+    },
+    [turnIndexByMessageIndex, visibleMessages.length]
+  );
+
+  const handleTurnReviewSubmit = useCallback(
+    (turnIndex: number, rating: 'good' | 'poor', reason?: string) => {
+      if (currentSessionId) {
+        submitTurnReview(currentSessionId, turnIndex, rating, reason);
+      }
+    },
+    [currentSessionId, submitTurnReview]
+  );
+
+  const handleTurnReviewDelete = useCallback(
+    (turnIndex: number) => {
+      if (currentSessionId) {
+        deleteTurnReview(currentSessionId, turnIndex);
+      }
+    },
+    [currentSessionId, deleteTurnReview]
+  );
+
   // Don't render if no project is selected
   if (!selectedProject) {
     return (
@@ -1511,6 +1573,17 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                               sessionId={currentSessionId ?? undefined}
                             />
                           </div>
+                          {isTurnEnd(index) && turnIndexByMessageIndex[index] >= 0 && (
+                            <TurnReviewCard
+                              turnIndex={turnIndexByMessageIndex[index]}
+                              review={turnReviews[turnIndexByMessageIndex[index]]}
+                              submitting={
+                                turnReviewSubmitting[turnIndexByMessageIndex[index]] ?? false
+                              }
+                              onSubmit={handleTurnReviewSubmit}
+                              onDelete={handleTurnReviewDelete}
+                            />
+                          )}
                         </>
                       );
                     }}

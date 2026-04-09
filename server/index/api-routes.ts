@@ -67,6 +67,7 @@ import searchRoutes from '@server/routes/search';
 import settingsRoutes from '@server/routes/settings';
 import systemRoutes from '@server/routes/system';
 import taskmasterRoutes from '@server/routes/taskmaster';
+import turnReviewsRoutes from '@server/routes/turn-reviews';
 import userRoutes from '@server/routes/user';
 import appSessionService from '@server/services/app-session-service';
 import messageService from '@server/services/message-service';
@@ -567,6 +568,9 @@ export function mountRoutes(app: Application, _PORT: number): void {
 
   // Notebooks API Routes (protected)
   app.use('/api/notebooks', authenticateToken, notebooksRoutes);
+
+  // Turn Review Routes (protected)
+  app.use('/api/turn-reviews', authenticateToken, turnReviewsRoutes);
 
   // Codex API Routes (protected)
   app.use('/api/codex', authenticateToken, codexRoutes);

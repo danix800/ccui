@@ -513,5 +513,16 @@
       "openInBrowser": "Open in browser",
       "version": "Version"
     }
+  },
+  "turnReview": {
+    "rateTurn": "Rate this turn",
+    "good": "Good",
+    "poor": "Poor",
+    "ratedGood": "Rated good",
+    "ratedPoor": "Rated poor",
+    "reasonPlaceholder": "Reason (optional, press Enter to submit)",
+    "submit": "Save",
+    "cancel": "Cancel",
+    "removeReview": "Remove review"
   }
 }

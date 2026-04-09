@@ -14,3 +14,5 @@ export { masterMessagesDb } from '@server/database/master-messages';
 export { orchestrationTasksDb } from '@server/database/orchestration';
 export { notebookDb } from '@server/database/notebooks';
 export type { Notebook, NotebookListItem } from '@server/database/notebooks';
+export { default as turnReviewDb } from '@server/database/turn-reviews';
+export type { TurnReview, TurnRating } from '@server/database/turn-reviews';

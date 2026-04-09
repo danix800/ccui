@@ -293,3 +293,18 @@ CREATE TABLE IF NOT EXISTS token_usage_daily (
 
 CREATE INDEX IF NOT EXISTS idx_token_usage_daily_date ON token_usage_daily(date);
 CREATE INDEX IF NOT EXISTS idx_token_usage_daily_project ON token_usage_daily(project_path);
+
+-- Session turn reviews for human feedback on each conversation turn
+CREATE TABLE IF NOT EXISTS session_turn_reviews (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,              -- Claude Code session ID
+    turn_index INTEGER NOT NULL,           -- 0-based turn number within the session
+    rating TEXT NOT NULL,                  -- 'good' or 'poor'
+    reason TEXT,                           -- Optional free-text reason
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(session_id, turn_index)
+);
+
+CREATE INDEX IF NOT EXISTS idx_turn_reviews_session ON session_turn_reviews(session_id);
+CREATE INDEX IF NOT EXISTS idx_turn_reviews_rating ON session_turn_reviews(rating);

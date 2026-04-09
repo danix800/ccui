@@ -513,5 +513,16 @@
       "openInBrowser": "在浏览器中打开",
       "version": "版本"
     }
+  },
+  "turnReview": {
+    "rateTurn": "评价此轮对话",
+    "good": "好",
+    "poor": "差",
+    "ratedGood": "已评为好",
+    "ratedPoor": "已评为差",
+    "reasonPlaceholder": "原因（可选，按回车提交）",
+    "submit": "保存",
+    "cancel": "取消",
+    "removeReview": "删除评价"
   }
 }
