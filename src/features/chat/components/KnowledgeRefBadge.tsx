@@ -1,5 +1,5 @@
 import { ThumbsDown, ThumbsUp } from 'lucide-react';
-import React from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 
 const CATEGORY_COLORS: Record<string, string> = {
   pattern: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
@@ -22,6 +22,59 @@ interface KnowledgeRefBadgeProps {
   onFeedback: (entryId: string, rating: 'good' | 'poor' | null) => void;
 }
 
+/**
+ * Content popover that appears on hover with the full knowledge entry text.
+ */
+const ContentPopover: React.FC<{ content: string; children: React.ReactNode }> = ({
+  content,
+  children,
+}) => {
+  const [show, setShow] = useState(false);
+  const [position, setPosition] = useState<'above' | 'below'>('above');
+  const triggerRef = useRef<HTMLSpanElement>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleEnter = useCallback(() => {
+    timeoutRef.current = setTimeout(() => {
+      if (triggerRef.current) {
+        const rect = triggerRef.current.getBoundingClientRect();
+        setPosition(rect.top > 200 ? 'above' : 'below');
+      }
+      setShow(true);
+    }, 300);
+  }, []);
+
+  const handleLeave = useCallback(() => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    setShow(false);
+  }, []);
+
+  if (content.length <= 60) {
+    return <>{children}</>;
+  }
+
+  return (
+    <span
+      ref={triggerRef}
+      className="relative flex-1 min-w-0"
+      onMouseEnter={handleEnter}
+      onMouseLeave={handleLeave}
+    >
+      {children}
+      {show && (
+        <div
+          className={`absolute left-0 z-50 w-80 max-w-[90vw] p-3 rounded-lg shadow-lg border
+            bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-600
+            text-xs text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap break-words
+            ${position === 'above' ? 'bottom-full mb-2' : 'top-full mt-2'}`}
+        >
+          {content}
+        </div>
+      )}
+    </span>
+  );
+};
+
 export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
   entries,
   feedbacks,
@@ -36,23 +89,27 @@ export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
         return (
           <div key={entry.id} className="flex items-center gap-2 text-xs">
             <span
-              className={`px-1 py-0.5 rounded text-[10px] font-medium ${CATEGORY_COLORS[entry.category] ?? ''}`}
+              className={`flex-shrink-0 px-1 py-0.5 rounded text-[10px] font-medium ${CATEGORY_COLORS[entry.category] ?? ''}`}
             >
               {entry.category}
             </span>
-            <span className="flex-1 truncate text-gray-600 dark:text-gray-400">
-              {entry.content.slice(0, 50)}
+            <ContentPopover content={entry.content}>
+              <span className="block truncate text-gray-600 dark:text-gray-400 cursor-default">
+                {entry.content}
+              </span>
+            </ContentPopover>
+            <span className="flex-shrink-0 text-gray-400 tabular-nums">
+              {entry.confidence.toFixed(2)}
             </span>
-            <span className="text-gray-400 tabular-nums">{entry.confidence.toFixed(2)}</span>
             <button
               onClick={() => onFeedback(entry.id, fb === 'good' ? null : 'good')}
-              className={`p-0.5 rounded ${fb === 'good' ? 'text-green-600 bg-green-100 dark:text-green-400 dark:bg-green-900/40' : 'text-gray-300 hover:text-green-500'}`}
+              className={`flex-shrink-0 p-0.5 rounded ${fb === 'good' ? 'text-green-600 bg-green-100 dark:text-green-400 dark:bg-green-900/40' : 'text-gray-300 hover:text-green-500'}`}
             >
               <ThumbsUp className="w-3 h-3" />
             </button>
             <button
               onClick={() => onFeedback(entry.id, fb === 'poor' ? null : 'poor')}
-              className={`p-0.5 rounded ${fb === 'poor' ? 'text-red-600 bg-red-100 dark:text-red-400 dark:bg-red-900/40' : 'text-gray-300 hover:text-red-500'}`}
+              className={`flex-shrink-0 p-0.5 rounded ${fb === 'poor' ? 'text-red-600 bg-red-100 dark:text-red-400 dark:bg-red-900/40' : 'text-gray-300 hover:text-red-500'}`}
             >
               <ThumbsDown className="w-3 h-3" />
             </button>
