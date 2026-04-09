@@ -1223,10 +1223,12 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
             ];
             if (toolResultObj && knowledgeFeedbacks && onKnowledgeFeedback) {
               let entries: KnowledgeToolEntry[] = [];
+              let variant: 'query' | 'save' = 'query';
               if (QUERY_TOOLS.includes(toolNameStr)) {
                 entries = parseKnowledgeToolResult(toolResultObj);
               } else if (SAVE_TOOLS.includes(toolNameStr)) {
                 entries = parseSaveKnowledgeResult(toolResultObj);
+                variant = 'save';
               }
               if (entries.length > 0) {
                 return (
@@ -1234,6 +1236,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                     entries={entries}
                     feedbacks={knowledgeFeedbacks}
                     onFeedback={onKnowledgeFeedback}
+                    variant={variant}
                   />
                 );
               }

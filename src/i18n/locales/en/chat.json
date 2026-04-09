@@ -381,6 +381,10 @@
       "title": "{{count}} knowledge entries referenced",
       "collapsedSummary": "{{count}} knowledge entries referenced"
     },
+    "saveResult": {
+      "title": "{{count}} knowledge entries saved",
+      "collapsedSummary": "{{count}} knowledge entries saved"
+    },
     "feedback": {
       "good": "Helpful",
       "poor": "Not helpful"

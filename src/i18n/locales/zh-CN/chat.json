@@ -381,6 +381,10 @@
       "title": "引用了 {{count}} 条知识条目",
       "collapsedSummary": "引用了 {{count}} 条知识条目"
     },
+    "saveResult": {
+      "title": "保存了 {{count}} 条知识条目",
+      "collapsedSummary": "保存了 {{count}} 条知识条目"
+    },
     "feedback": {
       "good": "有帮助",
       "poor": "没帮助"

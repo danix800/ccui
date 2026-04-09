@@ -22,6 +22,7 @@ interface KnowledgeRefBadgeProps {
   entries: KnowledgeToolEntry[];
   feedbacks: Record<string, 'good' | 'poor'>;
   onFeedback: (entryId: string, rating: 'good' | 'poor' | null) => Promise<number | undefined>;
+  variant?: 'query' | 'save';
 }
 
 /**
@@ -134,10 +135,13 @@ export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
   entries,
   feedbacks,
   onFeedback,
+  variant = 'query',
 }) => {
   const { t } = useTranslation('chat');
   const [expanded, setExpanded] = useState(false);
   const [confidenceOverrides, setConfidenceOverrides] = useState<Record<string, number>>({});
+
+  const i18nPrefix = variant === 'save' ? 'memory.saveResult' : 'memory.queryResult';
 
   const handleFeedback = useCallback(
     async (entryId: string, rating: 'good' | 'poor' | null) => {
@@ -159,7 +163,7 @@ export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
           className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
         >
           <BookOpen className="w-3.5 h-3.5" />
-          <span>{t('memory.queryResult.collapsedSummary', { count: entries.length })}</span>
+          <span>{t(`${i18nPrefix}.collapsedSummary`, { count: entries.length })}</span>
           <ChevronDown className="w-3 h-3" />
         </button>
       </div>
@@ -173,7 +177,7 @@ export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
         <div className="flex items-center justify-between px-3 py-1.5 border-b border-blue-200/50 dark:border-blue-800/50">
           <div className="flex items-center gap-2 text-xs font-medium text-blue-700 dark:text-blue-300">
             <BookOpen className="w-3.5 h-3.5" />
-            {t('memory.queryResult.title', { count: entries.length })}
+            {t(`${i18nPrefix}.title`, { count: entries.length })}
           </div>
           <button
             onClick={() => setExpanded(false)}
