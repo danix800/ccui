@@ -42,6 +42,7 @@ import { isRecord } from '@shared/utils/record';
 
 import type { PreviewImageArg } from '@/features/chat/components/UserMessage';
 import type { UnifiedImage } from '@/hooks/useImageOperations';
+import type { TurnReview } from '@/hooks/useTurnReviews';
 import type { PermissionRequest } from '@/types/messageHandlers';
 import type { UnknownRecord } from '@shared/models/core/common';
 
@@ -182,6 +183,12 @@ interface MessageComponentProps {
   t?: unknown;
   onKnowledgeFeedback?: (entryId: string, rating: 'good' | 'poor') => Promise<number | undefined>;
   sessionId?: string;
+  // Turn review props
+  turnIndex?: number;
+  turnReview?: TurnReview;
+  turnReviewSubmitting?: boolean;
+  onTurnReviewSubmit?: (turnIndex: number, rating: 'good' | 'poor', reason?: string) => void;
+  onTurnReviewDelete?: (turnIndex: number) => void;
 }
 
 type UseMessagePermissionsArgs = Parameters<typeof useMessagePermissions>;
@@ -392,6 +399,11 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
     pendingPermissionRequests,
     onKnowledgeFeedback,
     sessionId: _sessionId,
+    turnIndex,
+    turnReview,
+    turnReviewSubmitting,
+    onTurnReviewSubmit,
+    onTurnReviewDelete,
   }) => {
     const { t } = useTranslation('chat');
 
@@ -1430,6 +1442,11 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                   message.toolResult,
                   message.toolInput
                 )}
+                turnIndex={turnIndex}
+                turnReview={turnReview}
+                turnReviewSubmitting={turnReviewSubmitting}
+                onTurnReviewSubmit={onTurnReviewSubmit}
+                onTurnReviewDelete={onTurnReviewDelete}
               />
             )}
           </div>

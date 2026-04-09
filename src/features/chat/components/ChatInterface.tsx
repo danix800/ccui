@@ -40,7 +40,6 @@ import PermissionBanner from '@/features/chat/components/PermissionBanner';
 import { SessionOutlinePanel } from '@/features/chat/components/SessionOutlinePanel';
 import StatusBarControls from '@/features/chat/components/StatusBarControls';
 import ThinkingIndicator from '@/features/chat/components/ThinkingIndicator';
-import { TurnReviewCard } from '@/features/chat/components/TurnReviewCard';
 import { useChatScroll, useTextareaEffects } from '@/features/chat/hooks/useChatScroll';
 import { useMessageProcessor } from '@/features/chat/hooks/useMessageProcessor';
 import { useSessionActions } from '@/features/chat/hooks/useSessionActions';
@@ -1571,19 +1570,25 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                                 )
                               }
                               sessionId={currentSessionId ?? undefined}
+                              turnIndex={
+                                isTurnEnd(index) && turnIndexByMessageIndex[index] >= 0
+                                  ? turnIndexByMessageIndex[index]
+                                  : undefined
+                              }
+                              turnReview={
+                                isTurnEnd(index) && turnIndexByMessageIndex[index] >= 0
+                                  ? turnReviews[turnIndexByMessageIndex[index]]
+                                  : undefined
+                              }
+                              turnReviewSubmitting={
+                                isTurnEnd(index) && turnIndexByMessageIndex[index] >= 0
+                                  ? (turnReviewSubmitting[turnIndexByMessageIndex[index]] ?? false)
+                                  : undefined
+                              }
+                              onTurnReviewSubmit={handleTurnReviewSubmit}
+                              onTurnReviewDelete={handleTurnReviewDelete}
                             />
                           </div>
-                          {isTurnEnd(index) && turnIndexByMessageIndex[index] >= 0 && (
-                            <TurnReviewCard
-                              turnIndex={turnIndexByMessageIndex[index]}
-                              review={turnReviews[turnIndexByMessageIndex[index]]}
-                              submitting={
-                                turnReviewSubmitting[turnIndexByMessageIndex[index]] ?? false
-                              }
-                              onSubmit={handleTurnReviewSubmit}
-                              onDelete={handleTurnReviewDelete}
-                            />
-                          )}
                         </>
                       );
                     }}
