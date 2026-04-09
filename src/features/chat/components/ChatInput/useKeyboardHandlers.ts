@@ -7,6 +7,11 @@ interface FileItem {
   path: string;
 }
 
+interface KnowledgeItem {
+  id: string;
+  content: string;
+}
+
 interface UseKeyboardHandlersParams {
   showCommandMenu: boolean;
   filteredCommands: Command[];
@@ -19,6 +24,12 @@ interface UseKeyboardHandlersParams {
   setSelectedFileIndex: React.Dispatch<React.SetStateAction<number>>;
   selectFile: (file: FileItem) => void;
   setShowFileDropdown: React.Dispatch<React.SetStateAction<boolean>>;
+  showKnowledgeDropdown?: boolean;
+  knowledgeEntries?: KnowledgeItem[];
+  knowledgeSelectedIndex?: number;
+  setKnowledgeSelectedIndex?: React.Dispatch<React.SetStateAction<number>>;
+  selectKnowledge?: (entry: KnowledgeItem) => void;
+  setShowKnowledgeDropdown?: React.Dispatch<React.SetStateAction<boolean>>;
   provider: string;
   permissionMode: string;
   setPermissionMode: React.Dispatch<React.SetStateAction<string>>;
@@ -50,6 +61,12 @@ export function useKeyboardHandlers({
   setSelectedFileIndex,
   selectFile,
   setShowFileDropdown,
+  showKnowledgeDropdown,
+  knowledgeEntries,
+  knowledgeSelectedIndex,
+  setKnowledgeSelectedIndex,
+  selectKnowledge,
+  setShowKnowledgeDropdown,
   provider,
   permissionMode,
   setPermissionMode,
@@ -101,6 +118,39 @@ export function useKeyboardHandlers({
         if (e.key === 'Escape') {
           e.preventDefault();
           setShowFileDropdown(false);
+          return;
+        }
+      }
+
+      // Handle knowledge dropdown navigation
+      if (showKnowledgeDropdown && knowledgeEntries && knowledgeEntries.length > 0) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          setKnowledgeSelectedIndex?.((prev) =>
+            prev < knowledgeEntries.length - 1 ? prev + 1 : 0
+          );
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          setKnowledgeSelectedIndex?.((prev) =>
+            prev > 0 ? prev - 1 : knowledgeEntries.length - 1
+          );
+          return;
+        }
+        if (e.key === 'Tab' || e.key === 'Enter') {
+          e.preventDefault();
+          const idx = knowledgeSelectedIndex ?? -1;
+          if (idx >= 0) {
+            selectKnowledge?.(knowledgeEntries[idx]);
+          } else if (knowledgeEntries.length > 0) {
+            selectKnowledge?.(knowledgeEntries[0]);
+          }
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setShowKnowledgeDropdown?.(false);
           return;
         }
       }
@@ -169,6 +219,12 @@ export function useKeyboardHandlers({
       setSelectedFileIndex,
       selectFile,
       setShowFileDropdown,
+      showKnowledgeDropdown,
+      knowledgeEntries,
+      knowledgeSelectedIndex,
+      setKnowledgeSelectedIndex,
+      selectKnowledge,
+      setShowKnowledgeDropdown,
       provider,
       permissionMode,
       setPermissionMode,

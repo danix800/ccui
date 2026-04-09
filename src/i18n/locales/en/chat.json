@@ -370,6 +370,16 @@
       "prev": "Previous",
       "next": "Next",
       "page": "Page {{current}} / {{total}}"
+    },
+    "injection": {
+      "title": "{{count}} knowledge entries injected",
+      "collapsedSummary": "{{count}} knowledge entries used in this session",
+      "showMore": "Show {{count}} more",
+      "showLess": "Show less"
+    },
+    "feedback": {
+      "good": "Helpful",
+      "poor": "Not helpful"
     }
   },
   "canvas": {

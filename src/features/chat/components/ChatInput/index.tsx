@@ -10,6 +10,7 @@ import FileDropdown from '@/features/chat/components/FileDropdown';
 import InputControls from '@/features/chat/components/InputControls';
 import { useFileMentions } from '@/hooks/useFileMentions';
 import { useImageAttachments } from '@/hooks/useImageOperations';
+import { useKnowledgeMentions } from '@/hooks/useKnowledgeMentions';
 import { useVideoAttachments } from '@/hooks/useVideoAttachments';
 import { authenticatedFetch } from '@/utils/api';
 import { createLogger } from '@/utils/logger';
@@ -393,6 +394,30 @@ function ChatInput({
     setAtSymbolPosition,
   } = useFileMentions(input, cursorPosition);
 
+  const {
+    showKnowledgeDropdown,
+    filteredEntries: knowledgeEntries,
+    selectedIndex: knowledgeSelectedIndex,
+    hashPosition,
+    knowledgeMentions,
+    knowledgeMentionRegex,
+    knowledgeMentionSet,
+    setShowKnowledgeDropdown,
+    setSelectedIndex: setKnowledgeSelectedIndex,
+    addMention,
+  } = useKnowledgeMentions(input, cursorPosition);
+
+  const selectKnowledge = useCallback(
+    (entry: { id: string; content: string }) => {
+      const mention = addMention(entry);
+      const before = input.slice(0, hashPosition);
+      const afterCursor = input.slice(cursorPosition);
+      setInput(before + mention + ' ' + afterCursor);
+      setShowKnowledgeDropdown(false);
+    },
+    [addMention, input, hashPosition, cursorPosition, setInput, setShowKnowledgeDropdown]
+  );
+
   const { handleSubmit: submitMessage } = useMessageSubmit({
     selectedProject,
     selectedSession: selectedSession,
@@ -450,6 +475,34 @@ function ChatInput({
       const trimmedInput = input.trim();
       if (!trimmedInput) return;
 
+      // Process knowledge mentions: extract them and build context block
+      let processedInput = trimmedInput;
+      if (knowledgeMentions.length > 0) {
+        // Strip mention syntax from display text, keep just the label
+        processedInput = trimmedInput.replace(
+          /#\[([^\]]*)\]\([a-f0-9-]+\)/g,
+          (_, label) => `[${label}]`
+        );
+
+        // Append referenced knowledge context
+        const entryIds = knowledgeMentions.map((m) => m.entryId);
+        const refsBlock = knowledgeMentions.map((m) => `- ${m.label} (${m.entryId})`).join('\n');
+        processedInput += `\n\n<referenced-knowledge>\n${refsBlock}\n</referenced-knowledge>`;
+
+        // Write session refs (best-effort, don't block send)
+        if (currentSessionId) {
+          authenticatedFetch('/api/internal/knowledge/session-refs', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              sessionId: currentSessionId,
+              entryIds,
+              refType: 'mention',
+            }),
+          }).catch(() => {});
+        }
+      }
+
       // Intercept slash commands — execute through the command pipeline
       if (trimmedInput.startsWith('/')) {
         const commandName = trimmedInput.split(/\s/)[0];
@@ -464,7 +517,7 @@ function ChatInput({
       if (isLoading && currentSessionId && selectedProject) {
         const userMessage: AppChatMessage = {
           type: 'user',
-          content: trimmedInput,
+          content: processedInput,
           timestamp: new Date(),
         };
         setChatMessages((prev) => [...prev, userMessage]);
@@ -483,7 +536,7 @@ function ChatInput({
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 projectPath: selectedProject.path,
-                message: trimmedInput,
+                message: processedInput,
               }),
             }
           );
@@ -504,7 +557,7 @@ function ChatInput({
         return;
       }
 
-      await submitMessage(e, input, attachedImages, attachedVideo);
+      await submitMessage(e, processedInput, attachedImages, attachedVideo);
     },
     [
       isLoading,
@@ -520,6 +573,7 @@ function ChatInput({
       setInput,
       setIsTextareaExpanded,
       scrollToBottom,
+      knowledgeMentions,
     ]
   );
 
@@ -535,6 +589,12 @@ function ChatInput({
     setSelectedFileIndex,
     selectFile,
     setShowFileDropdown,
+    showKnowledgeDropdown,
+    knowledgeEntries,
+    knowledgeSelectedIndex,
+    setKnowledgeSelectedIndex,
+    selectKnowledge,
+    setShowKnowledgeDropdown,
     provider,
     permissionMode,
     setPermissionMode,
@@ -688,6 +748,29 @@ function ChatInput({
         onSelectFile={selectFile}
         isVisible={showFileDropdown}
       />
+      {showKnowledgeDropdown && knowledgeEntries.length > 0 && (
+        <div className="absolute bottom-full left-0 right-0 mb-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg max-h-64 overflow-y-auto z-50">
+          {knowledgeEntries.map((entry, idx) => (
+            <button
+              key={entry.id}
+              onClick={() => selectKnowledge(entry)}
+              className={`w-full px-3 py-2 text-left text-sm flex items-center gap-2 hover:bg-gray-100 dark:hover:bg-gray-700 ${
+                idx === knowledgeSelectedIndex ? 'bg-blue-50 dark:bg-blue-900/30' : ''
+              }`}
+            >
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300">
+                {entry.category}
+              </span>
+              <span className="flex-1 truncate text-gray-700 dark:text-gray-300">
+                {entry.content.slice(0, 60)}
+              </span>
+              <span className="text-xs text-gray-400 tabular-nums">
+                {entry.confidence.toFixed(2)}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
       <CommandMenu
         commands={filteredCommands}
         selectedIndex={selectedCommandIndex}
@@ -746,6 +829,8 @@ function ChatInput({
           setIsTextareaExpanded={setIsTextareaExpanded}
           fileMentionRegex={fileMentionRegex}
           fileMentionSet={fileMentionSet}
+          knowledgeMentionRegex={knowledgeMentionRegex}
+          knowledgeMentionSet={knowledgeMentionSet}
         >
           <InputControls
             onAttachFiles={open}

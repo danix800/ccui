@@ -7,6 +7,8 @@ interface TextareaWithHighlightProps {
   fileMentionRegex?: RegExp | null;
   fileMentionSet?: Set<string>;
   input: string;
+  knowledgeMentionRegex?: RegExp | null;
+  knowledgeMentionSet?: Set<string>;
   isLoading?: boolean;
   isTextareaExpanded?: boolean;
   onBlur?: () => void;
@@ -21,33 +23,59 @@ interface TextareaWithHighlightProps {
 }
 
 /**
- * Renders input text with highlighted file mentions
+ * Renders input text with highlighted file and knowledge mentions
  */
 function renderInputWithMentions(
   text: string,
   fileMentionRegex: RegExp | null | undefined,
-  fileMentionSet: Set<string> | undefined
+  fileMentionSet: Set<string> | undefined,
+  knowledgeMentionRegex: RegExp | null | undefined,
+  knowledgeMentionSet: Set<string> | undefined
 ): React.ReactNode {
   if (!text) return '';
-  if (!fileMentionRegex) return text;
-  const parts = text.split(fileMentionRegex);
+
+  // Build a combined regex if both types exist
+  const regexParts: string[] = [];
+  if (fileMentionRegex) regexParts.push(fileMentionRegex.source);
+  if (knowledgeMentionRegex) regexParts.push(knowledgeMentionRegex.source);
+
+  if (regexParts.length === 0) return text;
+
+  const combinedRegex = new RegExp(`(${regexParts.join('|')})`, 'g');
+  const parts = text.split(combinedRegex);
+
   return parts.map((part, index) => {
-    // Check if this part is a mention (exact path or path:line)
-    const isMention = fileMentionSet
+    // Check knowledge mention first (format: #[label](id))
+    const isKnowledgeMention = knowledgeMentionSet ? knowledgeMentionSet.has(part) : false;
+    if (isKnowledgeMention) {
+      return (
+        <span
+          key={`k-mention-${index}`}
+          className="bg-green-200/70 -ml-0.5 dark:bg-green-300/40 px-0.5 rounded-md box-decoration-clone text-transparent"
+        >
+          {part}
+        </span>
+      );
+    }
+
+    // Check file mention
+    const isFileMention = fileMentionSet
       ? Array.from(fileMentionSet).some(
           (mentionPath) => part === mentionPath || part.startsWith(mentionPath + ':')
         )
       : false;
-    return isMention ? (
-      <span
-        key={`mention-${index}`}
-        className="bg-blue-200/70 -ml-0.5 dark:bg-blue-300/40 px-0.5 rounded-md box-decoration-clone text-transparent"
-      >
-        {part}
-      </span>
-    ) : (
-      <span key={`text-${index}`}>{part}</span>
-    );
+    if (isFileMention) {
+      return (
+        <span
+          key={`mention-${index}`}
+          className="bg-blue-200/70 -ml-0.5 dark:bg-blue-300/40 px-0.5 rounded-md box-decoration-clone text-transparent"
+        >
+          {part}
+        </span>
+      );
+    }
+
+    return <span key={`text-${index}`}>{part}</span>;
   });
 }
 
@@ -74,6 +102,8 @@ const TextareaWithHighlight = forwardRef<HTMLTextAreaElement, TextareaWithHighli
       setIsTextareaExpanded,
       fileMentionRegex,
       fileMentionSet,
+      knowledgeMentionRegex,
+      knowledgeMentionSet,
     },
     ref
   ) {
@@ -133,7 +163,13 @@ const TextareaWithHighlight = forwardRef<HTMLTextAreaElement, TextareaWithHighli
           className="absolute inset-0 pointer-events-none overflow-hidden rounded-2xl"
         >
           <div className="chat-input-placeholder block w-full pl-4 pr-20 sm:pr-44 py-1.5 sm:py-4 text-transparent text-base leading-6 whitespace-pre-wrap break-words">
-            {renderInputWithMentions(input, fileMentionRegex, fileMentionSet)}
+            {renderInputWithMentions(
+              input,
+              fileMentionRegex,
+              fileMentionSet,
+              knowledgeMentionRegex,
+              knowledgeMentionSet
+            )}
           </div>
         </div>
 

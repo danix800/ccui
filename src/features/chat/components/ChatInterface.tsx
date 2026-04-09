@@ -1502,6 +1502,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                                   });
                                 }
                               }}
+                              knowledgeFeedbacks={knowledgeFeedbacks}
+                              onKnowledgeFeedback={(entryId, rating) =>
+                                submitKnowledgeFeedback(
+                                  entryId,
+                                  rating,
+                                  'tool_query',
+                                  currentSessionId!
+                                )
+                              }
+                              sessionId={currentSessionId ?? undefined}
                             />
                           </div>
                         </>

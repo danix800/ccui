@@ -9,6 +9,10 @@ import OpencodeLogo from '@/components/OpencodeLogo';
 import CopyButton from '@/components/shared/CopyButton';
 import AskUserQuestionTool from '@/features/chat/components/AskUserQuestionTool';
 import InteractivePrompt from '@/features/chat/components/InteractivePrompt';
+import {
+  KnowledgeRefBadge,
+  type KnowledgeToolEntry,
+} from '@/features/chat/components/KnowledgeRefBadge';
 import Markdown from '@/features/chat/components/Markdown';
 import { MediaRenderer } from '@/features/chat/components/MediaRenderer';
 import MessageTimestamp from '@/features/chat/components/MessageTimestamp';
@@ -176,6 +180,9 @@ interface MessageComponentProps {
   showBashOutput?: boolean;
   showThinking?: boolean;
   t?: unknown;
+  knowledgeFeedbacks?: Record<string, 'good' | 'poor'>;
+  onKnowledgeFeedback?: (entryId: string, rating: 'good' | 'poor' | null) => void;
+  sessionId?: string;
 }
 
 type UseMessagePermissionsArgs = Parameters<typeof useMessagePermissions>;
@@ -186,6 +193,39 @@ type RenderExitPlanModeInputArgs = Parameters<typeof renderExitPlanModeInput>;
 type RenderGenericToolInputArgs = Parameters<typeof renderGenericToolInput>;
 
 type RenderReadToolArgs = Parameters<typeof renderReadTool>;
+
+/**
+ * Parse knowledge entries from MCP tool result text.
+ * Handles the `**[id]** [category] (confidence: N.NN, ...)` format.
+ */
+function parseKnowledgeToolResult(toolResult: unknown): KnowledgeToolEntry[] {
+  const content =
+    typeof toolResult === 'string'
+      ? toolResult
+      : typeof (toolResult as { content?: string })?.content === 'string'
+        ? (toolResult as { content: string }).content
+        : '';
+  if (!content) return [];
+
+  const entries: KnowledgeToolEntry[] = [];
+  // Match pattern: **[uuid]** [category] (confidence: 0.70, ...)
+  const entryRegex = /\*\*\[([a-f0-9-]+)\]\*\*\s*\[(\w+)\]\s*\(confidence:\s*([\d.]+)/g;
+  let match;
+  while ((match = entryRegex.exec(content)) !== null) {
+    const id = match[1];
+    const category = match[2];
+    const confidence = parseFloat(match[3]);
+
+    // Extract content line (follows the metadata line)
+    const afterMatch = content.slice(match.index + match[0].length);
+    const contentLine = afterMatch.split('\n').find((l) => l.trim().startsWith(' '));
+    const entryContent = contentLine?.trim() ?? '';
+
+    entries.push({ id, content: entryContent, category, confidence });
+  }
+
+  return entries;
+}
 
 function extractJumpSessionId(
   toolName: unknown,
@@ -275,6 +315,9 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
     onRegisterUnifiedImage,
     onPreviewImage,
     pendingPermissionRequests,
+    knowledgeFeedbacks,
+    onKnowledgeFeedback,
+    sessionId: _sessionId,
   }) => {
     const { t } = useTranslation('chat');
 
@@ -427,6 +470,36 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
           showRawParameters ?? false,
           undefined // renderRawParameters not used
         ) as JSX.Element | null;
+      }
+
+      // Handle knowledge MCP tools — show entries with feedback buttons
+      const KNOWLEDGE_TOOLS = [
+        'mcp__claude-code-ui__query_knowledge',
+        'mcp__claude-code-ui__reinforce_knowledge',
+        'mcp__claude-code-ui__list_knowledge',
+      ];
+      if (
+        KNOWLEDGE_TOOLS.includes(toolName) &&
+        toolResult &&
+        knowledgeFeedbacks &&
+        onKnowledgeFeedback
+      ) {
+        const entries = parseKnowledgeToolResult(toolResult);
+        if (entries.length > 0) {
+          return (
+            <>
+              {renderGenericToolInput(
+                { toolInput: toolInputRaw ?? '' } as RenderGenericToolInputArgs[0],
+                autoExpandTools ?? false
+              )}
+              <KnowledgeRefBadge
+                entries={entries}
+                feedbacks={knowledgeFeedbacks}
+                onFeedback={onKnowledgeFeedback}
+              />
+            </>
+          );
+        }
       }
 
       // Handle other tool inputs for display
