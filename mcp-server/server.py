@@ -53,6 +53,26 @@ def get_headers():
     return headers
 
 
+async def _write_session_refs(session_id: str, entry_ids: list[str], ref_type: str) -> None:
+    """Write session knowledge refs to the backend (best-effort)."""
+    if not session_id or not entry_ids:
+        return
+    try:
+        async with httpx.AsyncClient() as client:
+            await client.post(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge/session-refs",
+                headers=get_headers(),
+                json={
+                    "sessionId": session_id,
+                    "entryIds": entry_ids,
+                    "refType": ref_type,
+                },
+                timeout=10.0,
+            )
+    except Exception:
+        pass  # Best-effort, don't block tool response
+
+
 @mcp.tool()
 async def list_projects() -> str:
     """
@@ -1878,6 +1898,12 @@ async def query_knowledge(
                 if not entries:
                     return "No knowledge entries found matching your query."
 
+                # Track refs (best-effort)
+                entry_ids = [e.get("id") for e in entries if e.get("id")]
+                if entry_ids:
+                    session_id = os.environ.get("APP_SESSION_ID", "")
+                    await _write_session_refs(session_id, entry_ids, "tool_query")
+
                 lines = [f"Found {len(entries)} knowledge entries:\n"]
                 for e in entries:
                     tags_str = ", ".join(e.get("tags", [])) or "none"
@@ -2062,6 +2088,9 @@ async def reinforce_knowledge(
             )
             if response.status_code == 200:
                 data = response.json()
+                # Track ref (best-effort)
+                session_id = os.environ.get("APP_SESSION_ID", "")
+                await _write_session_refs(session_id, [entry_id], "tool_reinforce")
                 return f"Reinforced entry {entry_id}. New confidence: {data.get('confidence', 'unknown')}"
             elif response.status_code == 404:
                 return f"Entry {entry_id} not found."

@@ -550,7 +550,9 @@ describe('Layer 1.4 — buildKnowledgeBlock async safety (I-12, I-16, I-21)', ()
     const result = buildBlock('/tmp/test-project', 'claude', undefined);
     expect(result).toBeInstanceOf(Promise);
     const resolved = await result;
-    expect(typeof resolved).toBe('string');
+    expect(typeof resolved).toBe('object');
+    expect(resolved).toHaveProperty('block');
+    expect(resolved).toHaveProperty('injectedEntryIds');
   });
 
   test('I-16: buildKnowledgeBlock falls back gracefully when LLM selection throws', async () => {
@@ -565,7 +567,7 @@ describe('Layer 1.4 — buildKnowledgeBlock async safety (I-12, I-16, I-21)', ()
     const result = await buildBlock('/tmp/test-project', 'claude', 'websocket reconnect', {
       useLLMSelection: false,
     });
-    expect(typeof result).toBe('string'); // doesn't throw
+    expect(typeof result).toBe('object'); // doesn't throw
   });
 
   test('I-21: buildKnowledgeInjectionForMessage returns original message on internal error', async () => {

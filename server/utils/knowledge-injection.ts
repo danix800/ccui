@@ -8,6 +8,11 @@ import type { KnowledgeEntry } from '@server/database/knowledge';
 
 const log = createLogger(import.meta.url);
 
+export interface KnowledgeBlockResult {
+  block: string;
+  injectedEntryIds: string[];
+}
+
 // Stopwords for keyword extraction — common English + generic programming terms
 const STOPWORDS = new Set([
   'the',
@@ -206,7 +211,7 @@ export async function buildKnowledgeBlock(
   agentType: 'claude' | 'codex' | 'opencode' | 'cursor' = 'claude',
   taskContext?: string,
   options?: BuildKnowledgeBlockOptions
-): Promise<string> {
+): Promise<KnowledgeBlockResult> {
   const projectId = resolveProjectId(projectPath);
   const branch = getCurrentBranch(projectPath);
 
@@ -292,7 +297,7 @@ export async function buildKnowledgeBlock(
   // Limit to 15 entries total
   const limited = selected.slice(0, 15);
 
-  if (limited.length === 0) return '';
+  if (limited.length === 0) return { block: '', injectedEntryIds: [] };
 
   const totalCount = getTotalActiveCount();
 
@@ -306,7 +311,10 @@ export async function buildKnowledgeBlock(
     usedLlm: !!options?.useLLMSelection,
   });
 
-  return formatKnowledgeForContext(limited, agentType, undefined, totalCount);
+  return {
+    block: formatKnowledgeForContext(limited, agentType, undefined, totalCount),
+    injectedEntryIds: limited.map((e) => e.id),
+  };
 }
 
 /**
@@ -327,7 +335,7 @@ export async function buildKnowledgeInjectionForMessage(
   try {
     const agentType = provider as 'claude' | 'codex' | 'opencode' | 'cursor';
     const useLLMSelection = process.env.KNOWLEDGE_LLM_SELECTION !== 'false';
-    const knowledgeBlock = await buildKnowledgeBlock(projectPath, agentType, message, {
+    const { block: knowledgeBlock } = await buildKnowledgeBlock(projectPath, agentType, message, {
       useLLMSelection,
     });
     if (knowledgeBlock) {

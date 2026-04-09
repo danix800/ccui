@@ -34,6 +34,7 @@ import {
   createCanUseToolCallback,
 } from '@server/claude-sdk/tool-executor';
 import appSessionRepository from '@server/repositories/app-session';
+import knowledgeRepo from '@server/repositories/knowledge';
 import { buildKnowledgeBlock } from '@server/utils/knowledge-injection';
 import { createLogger } from '@server/utils/logger';
 import { CLAUDE_MODELS } from '@shared/modelConstants';
@@ -279,14 +280,30 @@ async function queryClaudeSDK(
       // Only inject on new sessions, not resumes
       try {
         const useLLMSelection = process.env.KNOWLEDGE_LLM_SELECTION === 'true';
-        const knowledgeBlock = await buildKnowledgeBlock(options.cwd, 'claude', command, {
-          useLLMSelection,
-        });
+        const { block: knowledgeBlock, injectedEntryIds } = await buildKnowledgeBlock(
+          options.cwd,
+          'claude',
+          command,
+          {
+            useLLMSelection,
+          }
+        );
         if (knowledgeBlock) {
           const existingAppend =
             (sdkOptions.systemPrompt as { append?: string } | undefined)?.append ?? '';
           (sdkOptions.systemPrompt as { append?: string }).append = existingAppend + knowledgeBlock;
-          log.info('Knowledge injection: appended shared knowledge to system prompt');
+          log.info('Knowledge injection: appended shared knowledge to system prompt', {
+            entryCount: injectedEntryIds.length,
+          });
+
+          // Track which entries were injected into this session
+          if (injectedEntryIds.length > 0 && options.appSessionId) {
+            try {
+              knowledgeRepo.addSessionRefs(options.appSessionId, injectedEntryIds, 'injection');
+            } catch (refErr) {
+              log.warn('Failed to track injection refs', { err: refErr });
+            }
+          }
         }
       } catch (err) {
         // Knowledge injection is best-effort — never block session creation
@@ -309,6 +326,13 @@ async function queryClaudeSDK(
     // Load MCP configuration
     const mcpServers = await loadMcpConfig(options.cwd);
     if (mcpServers) {
+      // Inject APP_SESSION_ID into claude-code-ui MCP so it can track session refs
+      if (mcpServers['claude-code-ui'] && options.appSessionId) {
+        mcpServers['claude-code-ui'].env = {
+          ...mcpServers['claude-code-ui'].env,
+          APP_SESSION_ID: options.appSessionId,
+        };
+      }
       sdkOptions.mcpServers = mcpServers;
     }
 

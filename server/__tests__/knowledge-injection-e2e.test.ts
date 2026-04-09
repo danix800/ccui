@@ -305,11 +305,12 @@ describe('S-03: Knowledge Injection on Session Start (FTS + Layer C)', () => {
     seedDatabaseEntries(3);
     seedUnrelatedEntries(4);
 
-    const output = await buildBlock(
+    const result = await buildBlock(
       PROJECT_PATH,
       'claude',
       'fix the WebSocket reconnect logic bug'
     );
+    const output = result.block;
 
     expect(output).not.toBe('');
     // WebSocket entries must be injected (FTS matched websocket/reconnect keywords)
@@ -363,7 +364,8 @@ describe('S-03: Knowledge Injection on Session Start (FTS + Layer C)', () => {
     seedDatabaseEntries(3);
     seedUnrelatedEntries(4);
 
-    const output = await buildBlock(PROJECT_PATH, 'claude', 'run database migration');
+    const result = await buildBlock(PROJECT_PATH, 'claude', 'run database migration');
+    const output = result.block;
 
     expect(output).not.toBe('');
     // Database entries must be injected
@@ -381,7 +383,8 @@ describe('S-03: Knowledge Injection on Session Start (FTS + Layer C)', () => {
     seedDatabaseEntries(3);
     seedUnrelatedEntries(4);
 
-    const output = await buildBlock(PROJECT_PATH, 'claude', '');
+    const result = await buildBlock(PROJECT_PATH, 'claude', '');
+    const output = result.block;
 
     expect(output).not.toBe('');
     // In list mode entries from at least one topic must appear
@@ -413,7 +416,8 @@ describe('S-09: FTS injection vs list injection comparison (Layer A)', () => {
     seedAuthEntries(); // 10 auth in global scope
     seedCachingEntries(); // 10 cache in project scope
 
-    const output = await buildBlock(PROJECT_PATH, 'claude', 'implement JWT refresh token rotation');
+    const result = await buildBlock(PROJECT_PATH, 'claude', 'implement JWT refresh token rotation');
+    const output = result.block;
 
     expect(output).not.toBe('');
 
@@ -436,7 +440,8 @@ describe('S-09: FTS injection vs list injection comparison (Layer A)', () => {
     seedAuthEntries(); // 10 auth in global scope
     seedCachingEntries(); // 10 cache in project scope
 
-    const output = await buildBlock(PROJECT_PATH, 'claude', undefined);
+    const result = await buildBlock(PROJECT_PATH, 'claude', undefined);
+    const output = result.block;
 
     expect(output).not.toBe('');
 
@@ -458,12 +463,13 @@ describe('S-09: FTS injection vs list injection comparison (Layer A)', () => {
     seedAuthEntries(); // 10 auth in global scope
     seedCachingEntries(); // 10 cache in project scope
 
-    const output = await buildBlock(
+    const result = await buildBlock(
       PROJECT_PATH,
       'claude',
       // Clearly unrelated keywords not present in any auth/cache entry content
       'saxophone jazz performance notes scales'
     );
+    const output = result.block;
 
     expect(output).not.toBe('');
 
