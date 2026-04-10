@@ -5,8 +5,8 @@ import { fileURLToPath } from 'url';
 import request from 'supertest';
 import WebSocket from 'ws';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const _setupFilename = fileURLToPath(import.meta.url);
+const _setupDirname = path.dirname(_setupFilename);
 
 // Read port from server state file (written by jest.globalSetup.js)
 function getTestPort(): number {
@@ -16,7 +16,7 @@ function getTestPort(): number {
       return port;
     }
   }
-  const stateFile = path.join(__dirname, '..', '..', '.test-server-state.json');
+  const stateFile = path.join(_setupDirname, '..', '..', '.test-server-state.json');
   try {
     const stateData = fs.readFileSync(stateFile, 'utf8');
     const { port } = JSON.parse(stateData);

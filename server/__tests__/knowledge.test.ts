@@ -74,6 +74,55 @@ const KNOWLEDGE_SCHEMA = `
     INSERT INTO knowledge_fts(rowid, content, tags, category)
     VALUES (new.rowid, new.content, new.tags, new.category);
   END;
+
+  CREATE TABLE IF NOT EXISTS knowledge_feedback (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    entry_id TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    rating TEXT NOT NULL,
+    ref_type TEXT NOT NULL,
+    rating_type TEXT DEFAULT 'relevance',
+    source TEXT DEFAULT 'human',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (entry_id) REFERENCES knowledge_entries(id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_kf_entry ON knowledge_feedback(entry_id);
+
+  CREATE TABLE IF NOT EXISTS knowledge_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_type TEXT NOT NULL,
+    session_id TEXT,
+    project_path TEXT,
+    keywords TEXT,
+    fts_query TEXT,
+    candidates_count INTEGER,
+    filtered_count INTEGER,
+    injected_count INTEGER,
+    injected_ids TEXT,
+    dropped TEXT,
+    entry_id TEXT,
+    extraction_method TEXT,
+    dedup_matched_id TEXT,
+    rating_type TEXT,
+    rating TEXT,
+    feedback_source TEXT,
+    config_key TEXT,
+    old_value REAL,
+    new_value REAL,
+    metadata TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE INDEX IF NOT EXISTS idx_ke_type ON knowledge_events(event_type);
+  CREATE INDEX IF NOT EXISTS idx_ke_created ON knowledge_events(created_at);
+
+  CREATE TABLE IF NOT EXISTS knowledge_config (
+    key TEXT PRIMARY KEY,
+    value REAL NOT NULL,
+    min_bound REAL,
+    max_bound REAL,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_by TEXT DEFAULT 'system'
+  );
 `;
 
 const testDb = new Database(':memory:');
@@ -85,6 +134,9 @@ testDb.exec(KNOWLEDGE_SCHEMA);
 
 jest.unstable_mockModule('@server/database/connection', () => ({
   db: testDb,
+  getFtsTokenizer: jest.fn(() => 'trigram'),
+  isJiebaAvailable: jest.fn(() => false),
+  tokenizeWithJieba: jest.fn(() => null),
   initializeDatabase: jest.fn(),
   runMigrations: jest.fn(),
 }));
@@ -132,6 +184,10 @@ beforeAll(async () => {
 
 // Clear knowledge data before each unit test
 beforeEach(() => {
+  // Delete FK-dependent tables first, then referenced tables
+  testDb.exec('DELETE FROM knowledge_feedback');
+  testDb.exec('DELETE FROM knowledge_events');
+  testDb.exec('DELETE FROM knowledge_config');
   testDb.exec('DELETE FROM knowledge_entries');
   jest.clearAllMocks();
 });
@@ -1029,5 +1085,135 @@ describe('E2E S-01 — Complete Knowledge Lifecycle', () => {
     const purged = kDb.purgeOldDeprecated(90);
     expect(purged).toBeGreaterThanOrEqual(1);
     expect(kDb.getById(entry.id)).toBeNull();
+  });
+});
+
+// ============================================================================
+// LAYER 1.7 — Observability (events, config, feedback, calibration)
+// ============================================================================
+
+describe('Layer 1.7 — Observability (events, config, feedback, calibration)', () => {
+  test('recordEvent writes to knowledge_events table', () => {
+    kDb.recordEvent({
+      eventType: 'injection_fts',
+      projectPath: '/test/project',
+      keywords: ['test', 'keyword'],
+      ftsQuery: 'test OR keyword',
+      injectedCount: 3,
+      candidatesCount: 5,
+      filteredCount: 2,
+      metadata: { thresholds: { fact: 2.0 }, candidatesByCategory: { fact: 3, gotcha: 2 } },
+    });
+
+    const events = kDb.getRecentEvents(['injection_fts'], 10);
+    expect(events).toHaveLength(1);
+    expect(events[0].event_type).toBe('injection_fts');
+    expect(events[0].project_path).toBe('/test/project');
+    expect(events[0].injected_count).toBe(3);
+  });
+
+  test('countEventsSince counts events after a given timestamp', () => {
+    kDb.recordEvent({ eventType: 'injection_fts' });
+    kDb.recordEvent({ eventType: 'injection_fallback' });
+    kDb.recordEvent({ eventType: 'injection_empty' });
+    kDb.recordEvent({ eventType: 'feedback_relevance' }); // not in filter
+
+    const count = kDb.countEventsSince('2000-01-01', [
+      'injection_fts',
+      'injection_fallback',
+      'injection_empty',
+    ]);
+    expect(count).toBe(3);
+  });
+
+  test('getConfig returns null for missing key', () => {
+    expect(kDb.getConfig('nonexistent')).toBeNull();
+  });
+
+  test('setConfig creates and updates config', () => {
+    kDb.setConfig('test_threshold', 1.5, 'auto');
+    const config = kDb.getConfig('test_threshold');
+    expect(config).not.toBeNull();
+    expect(config!.value).toBe(1.5);
+
+    kDb.setConfig('test_threshold', 2.0, 'human');
+    const updated = kDb.getConfig('test_threshold');
+    expect(updated!.value).toBe(2.0);
+  });
+
+  test('getAllConfig returns all config entries', () => {
+    kDb.setConfig('key_a', 1.0, 'auto');
+    kDb.setConfig('key_b', 2.0, 'auto');
+
+    const all = kDb.getAllConfig();
+    expect(all.length).toBeGreaterThanOrEqual(2);
+    expect(all.find((c: any) => c.key === 'key_a')).toBeDefined();
+  });
+
+  test('insertFeedbackExtended writes with rating_type and source', () => {
+    const entry = kDb.create('test content', 'fact', {
+      scope: 'global',
+      tags: ['test'],
+      confidence: 0.8,
+    });
+
+    kDb.insertFeedbackExtended(entry.id, 'session-1', 'good', 'manual', 'quality', 'human');
+
+    const rows = testDb
+      .prepare('SELECT * FROM knowledge_feedback WHERE entry_id = ?')
+      .all(entry.id) as any[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0].rating_type).toBe('quality');
+    expect(rows[0].source).toBe('human');
+  });
+
+  test('countNegativeFeedbackByCategory filters by category', () => {
+    const factEntry = kDb.create('fact content', 'fact', { confidence: 0.8 });
+    const gotchaEntry = kDb.create('gotcha content', 'gotcha', { confidence: 0.8 });
+
+    kDb.recordEvent({
+      eventType: 'feedback_relevance',
+      entryId: factEntry.id,
+      rating: 'negative',
+    });
+    kDb.recordEvent({
+      eventType: 'feedback_relevance',
+      entryId: factEntry.id,
+      rating: 'negative',
+    });
+    kDb.recordEvent({
+      eventType: 'feedback_relevance',
+      entryId: gotchaEntry.id,
+      rating: 'negative',
+    });
+
+    const factCount = kDb.countNegativeFeedbackByCategory('fact', '2000-01-01');
+    const gotchaCount = kDb.countNegativeFeedbackByCategory('gotcha', '2000-01-01');
+
+    expect(factCount).toBe(2);
+    expect(gotchaCount).toBe(1);
+  });
+
+  test('submitFeedback with quality ratingType adjusts confidence', () => {
+    const entry = kDb.create('test', 'fact', { confidence: 0.7 });
+
+    // Quality positive human: delta = +0.15 (from source === 'human' branch)
+    const r1 = kRepo.submitFeedback(entry.id, 'sess-1', 'good', 'manual', 'quality', 'human');
+    expect(r1.success).toBe(true);
+    expect(r1.confidence).toBeCloseTo(0.85, 2);
+
+    // Relevance positive: does NOT adjust confidence, returns current value
+    const r2 = kRepo.submitFeedback(entry.id, 'sess-1', 'good', 'manual', 'relevance', 'human');
+    expect(r2.success).toBe(true);
+    expect(r2.confidence).toBeCloseTo(0.85, 2); // unchanged
+  });
+
+  test('submitFeedback with relevance ratingType does not change confidence', () => {
+    const entry = kDb.create('test', 'fact', { confidence: 0.7 });
+
+    // Relevance feedback: no confidence change regardless of rating
+    const r = kRepo.submitFeedback(entry.id, 'sess-1', 'poor', 'manual', 'relevance', 'human');
+    expect(r.success).toBe(true);
+    expect(r.confidence).toBeCloseTo(0.7, 2); // unchanged
   });
 });
