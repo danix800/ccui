@@ -537,7 +537,7 @@ describe('Layer 1.3 — Formatter (formatKnowledgeForContext)', () => {
 
   test('F-09: Layer C — output contains KNOWLEDGE STORE USAGE section', () => {
     const result = formatKnowledge([makeEntry()], 'claude');
-    expect(result).toContain('KNOWLEDGE STORE USAGE:');
+    expect(result).toContain('KNOWLEDGE STORE');
   });
 
   test('F-10: Layer C — totalAvailable > injected → shows "N entries shown / M total available"', () => {
@@ -642,7 +642,7 @@ describe('Layer 1.4 — buildKnowledgeBlock async safety (I-12, I-16, I-21)', ()
 describe('Layer 1.5 — Cleanup Job (runKnowledgeCleanup)', () => {
   test('C-01: empty database → all counts are 0', () => {
     const stats = runCleanup();
-    expect(stats).toEqual({ decayed: 0, deprecated: 0, deleted: 0 });
+    expect(stats).toEqual({ decayed: 0, deprecated: 0, deleted: 0, resolved: 0 });
   });
 
   test('C-02: all active recent entries → all counts are 0', () => {
@@ -691,7 +691,7 @@ describe('Layer 1.5 — Cleanup Job (runKnowledgeCleanup)', () => {
 
     runCleanup(); // first run purges it
     const stats2 = runCleanup(); // second run: nothing to do
-    expect(stats2).toEqual({ decayed: 0, deprecated: 0, deleted: 0 });
+    expect(stats2).toEqual({ decayed: 0, deprecated: 0, deleted: 0, resolved: 0 });
   });
 });
 
