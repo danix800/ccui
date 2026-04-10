@@ -904,9 +904,9 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                     </svg>
                     Prompt ({taskPrompt.length} chars)
                   </summary>
-                  <pre className="mt-1 text-xs bg-gray-50 dark:bg-gray-800/50 border border-gray-200/60 dark:border-gray-700/60 p-3 rounded-lg whitespace-pre-wrap break-words overflow-hidden text-gray-700 dark:text-gray-300 font-mono max-h-[300px] overflow-y-auto">
-                    {taskPrompt}
-                  </pre>
+                  <div className="mt-1 text-xs bg-gray-50 dark:bg-gray-800/50 border border-gray-200/60 dark:border-gray-700/60 p-3 rounded-lg overflow-hidden text-gray-700 dark:text-gray-300 max-h-[300px] overflow-y-auto prose prose-xs dark:prose-invert prose-pre:text-xs prose-pre:p-2 prose-code:text-xs">
+                    <Markdown>{taskPrompt}</Markdown>
+                  </div>
                 </details>
               </div>
             )}
