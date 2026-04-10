@@ -414,12 +414,9 @@ export class SessionEntryCache {
 export const sessionEntryCache = new SessionEntryCache();
 
 /**
- * Derive the projectName from a cwd, matching the pattern used by the Claude CLI.
- * This must produce the same string that appears in API route params (:projectName).
+ * @deprecated Use `pathToProjectName` from `@shared/utils/project-name` directly.
  */
-export function cwdToProjectName(cwd: string): string {
-  return cwd.replace(/[\\/:\s~_.]/g, '-');
-}
+export { pathToProjectName as cwdToProjectName } from '@shared/utils/project-name';
 
 /**
  * Build the full project directory path from a projectName.

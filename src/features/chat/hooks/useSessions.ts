@@ -351,7 +351,7 @@ export const useSessions = (
     try {
       const currentSessionCount =
         (project.sessions?.length || 0) + (additionalSessions[project.name]?.length || 0);
-      const response = await api.sessions(project.name, 5, currentSessionCount);
+      const response = await api.sessions(project.path, 5, currentSessionCount);
 
       if (response.ok) {
         const raw = await response.json();

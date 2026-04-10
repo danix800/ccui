@@ -619,7 +619,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     fetchRawEntries: outlineFetchRawEntries,
     loadMoreRawEntries: outlineLoadMoreRawEntries,
   } = useSessionOutline({
-    projectName: selectedProject?.name ?? '',
+    projectName: selectedProject?.path ?? '',
     sessionId: currentSessionId,
     convertedMessages,
     enabled: showOutline,

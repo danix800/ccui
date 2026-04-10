@@ -124,7 +124,7 @@ const FileTreeContextMenu: React.FC<FileTreeContextMenuProps> = ({
     const newPath = `${parentDir}/${renameValue.trim()}`;
 
     try {
-      const res = await api.renameFile(selectedProject.name, item.path, newPath);
+      const res = await api.renameFile(selectedProject.path, item.path, newPath);
       if (res.ok) {
         onRefresh();
       } else {
@@ -144,7 +144,7 @@ const FileTreeContextMenu: React.FC<FileTreeContextMenuProps> = ({
     }
 
     try {
-      const res = await api.deleteFile(selectedProject.name, item.path);
+      const res = await api.deleteFile(selectedProject.path, item.path);
       if (res.ok) {
         onRefresh();
       } else {

@@ -399,7 +399,7 @@ export function useSessionLoader<TChatMessage>({
         // For system-initiated changes, preserve existing messages and rely on WebSocket
         if (!isSystemSessionChangeRef.current) {
           const messages = await loadSessionMessages(
-            selectedProject.name,
+            selectedProject.path,
             selectedSession.id,
             false,
             selectedSession.provider || 'claude'

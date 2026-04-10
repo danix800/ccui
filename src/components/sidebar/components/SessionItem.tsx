@@ -130,8 +130,8 @@ const SessionItem: React.FC<SessionItemProps> = ({
 
   const handleDelete = useCallback(() => {
     closeContextMenu();
-    onDeleteSession(project.name, sessionId, sessionName, session.provider);
-  }, [closeContextMenu, onDeleteSession, project.name, sessionId, sessionName, session.provider]);
+    onDeleteSession(project.path, sessionId, sessionName, session.provider);
+  }, [closeContextMenu, onDeleteSession, project.path, sessionId, sessionName, session.provider]);
 
   const handleCopyAppId = useCallback(async () => {
     try {
@@ -372,10 +372,10 @@ const SessionItem: React.FC<SessionItemProps> = ({
                 className="w-5 h-5 rounded-md bg-red-50 dark:bg-red-900/20 flex items-center justify-center active:scale-95 transition-transform opacity-70 ml-1"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onDeleteSession(project.name, sessionId, sessionName, session.provider);
+                  onDeleteSession(project.path, sessionId, sessionName, session.provider);
                 }}
                 onTouchEnd={handleTouchClick(() =>
-                  onDeleteSession(project.name, sessionId, sessionName, session.provider)
+                  onDeleteSession(project.path, sessionId, sessionName, session.provider)
                 )}
               >
                 <Trash2 className="w-2.5 h-2.5 text-red-600 dark:text-red-400" />
@@ -466,7 +466,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
               onKeyDown={(e) => {
                 e.stopPropagation();
                 if (e.key === 'Enter') {
-                  onUpdateSessionSummary(project.name, sessionId, editingSessionName || '');
+                  onUpdateSessionSummary(project.path, sessionId, editingSessionName || '');
                 } else if (e.key === 'Escape') {
                   onCancelEditingSession();
                 }

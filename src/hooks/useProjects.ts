@@ -621,9 +621,9 @@ export const useProjectManagement = ({
     setEditingName('');
   };
 
-  const saveProjectName = async (projectName: string) => {
+  const saveProjectName = async (projectPath: string) => {
     try {
-      const response = await api.renameProject(projectName, editingName);
+      const response = await api.renameProject(projectPath, editingName);
 
       if (response.ok) {
         // Refresh projects to get updated data
@@ -656,7 +656,7 @@ export const useProjectManagement = ({
     setDeletingProjects((prev: Set<string>) => new Set([...prev, project.name]));
 
     try {
-      const response = await api.deleteProject(project.name, !isEmpty);
+      const response = await api.deleteProject(project.path, !isEmpty);
 
       if (response.ok) {
         if (onProjectDelete) {
@@ -686,7 +686,7 @@ export const useProjectManagement = ({
     setDeleteAllSessionsConfirmation(null);
 
     try {
-      const response = await api.deleteAllSessions(project.name);
+      const response = await api.deleteAllSessions(project.path);
 
       if (response.ok) {
         // Refresh projects to update the UI

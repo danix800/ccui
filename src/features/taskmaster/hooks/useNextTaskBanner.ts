@@ -45,7 +45,7 @@ export const useNextTaskBanner = (
 
     setIsLoading(true);
     try {
-      const response = await api.taskmaster.init(currentProject.name);
+      const response = await api.taskmaster.init(currentProject.path);
       if (response.ok) {
         await refreshProjects();
         setShowTaskOptions(false);

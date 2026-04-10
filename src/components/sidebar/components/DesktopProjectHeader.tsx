@@ -111,7 +111,7 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
                 placeholder={t('projects.projectNamePlaceholder')}
                 autoFocus
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') onSaveProjectName(project.name, editingName || '');
+                  if (e.key === 'Enter') onSaveProjectName(project.path, editingName || '');
                   if (e.key === 'Escape') onCancelEditing();
                 }}
               />
@@ -181,7 +181,7 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
               className="w-6 h-6 text-green-600 hover:text-green-700 hover:bg-green-50 dark:hover:bg-green-900/20 flex items-center justify-center rounded cursor-pointer transition-colors"
               onClick={(e) => {
                 e.stopPropagation();
-                onSaveProjectName(project.name, editingName || '');
+                onSaveProjectName(project.path, editingName || '');
               }}
             >
               <Check className="w-3 h-3" />

@@ -1,5 +1,7 @@
 // Utility function for authenticated API calls
 
+import { pathToProjectName } from '@shared/utils/project-name';
+
 import type { UnknownRecord } from '@shared/models/core/common';
 
 export interface FetchOptions extends RequestInit {
@@ -94,10 +96,12 @@ export const api = {
     authenticatedFetch(`/api/sessions/${sessionId}/acknowledge`, {
       method: 'POST',
     }),
-  sessions: (projectName: string, limit: number = 5, offset: number = 0): Promise<Response> =>
-    authenticatedFetch(`/api/projects/${projectName}/sessions?limit=${limit}&offset=${offset}`),
+  sessions: (projectPath: string, limit: number = 5, offset: number = 0): Promise<Response> =>
+    authenticatedFetch(
+      `/api/projects/${pathToProjectName(projectPath)}/sessions?limit=${limit}&offset=${offset}`
+    ),
   sessionMessages: (
-    projectName: string,
+    projectPath: string,
     sessionId: string,
     limit: number | null = null,
     offset: number = 0,
@@ -109,12 +113,13 @@ export const api = {
       params.append('offset', offset.toString());
     }
     const queryString = params.toString();
+    const encodedName = pathToProjectName(projectPath);
 
     // App-session IDs must use unified project endpoint so backend can resolve
     // provider_session_id and merge indexed/provider messages correctly.
     if (sessionId.startsWith('app-')) {
       return authenticatedFetch(
-        `/api/projects/${projectName}/sessions/${sessionId}/messages${queryString ? `?${queryString}` : ''}`
+        `/api/projects/${encodedName}/sessions/${sessionId}/messages${queryString ? `?${queryString}` : ''}`
       );
     }
 
@@ -125,34 +130,34 @@ export const api = {
     } else if (provider === 'cursor') {
       url = `/api/cursor/sessions/${sessionId}/messages${queryString ? `?${queryString}` : ''}`;
     } else {
-      url = `/api/projects/${projectName}/sessions/${sessionId}/messages${queryString ? `?${queryString}` : ''}`;
+      url = `/api/projects/${encodedName}/sessions/${sessionId}/messages${queryString ? `?${queryString}` : ''}`;
     }
     return authenticatedFetch(url);
   },
   sessionOutline: (
-    projectName: string,
+    projectPath: string,
     sessionId: string,
     detail: string = 'user_only'
   ): Promise<Response> => {
     const params = new URLSearchParams();
     if (detail) params.set('detail', detail);
     return authenticatedFetch(
-      `/api/projects/${projectName}/sessions/${sessionId}/outline?${params.toString()}`
+      `/api/projects/${pathToProjectName(projectPath)}/sessions/${sessionId}/outline?${params.toString()}`
     );
   },
   sessionOutlineTree: (
-    projectName: string,
+    projectPath: string,
     sessionId: string,
     detail: string = 'full'
   ): Promise<Response> => {
     const params = new URLSearchParams();
     if (detail) params.set('detail', detail);
     return authenticatedFetch(
-      `/api/projects/${projectName}/sessions/${sessionId}/outline/tree?${params.toString()}`
+      `/api/projects/${pathToProjectName(projectPath)}/sessions/${sessionId}/outline/tree?${params.toString()}`
     );
   },
   sessionOutlineRaw: (
-    projectName: string,
+    projectPath: string,
     sessionId: string,
     options: { file?: string; types?: string[]; offset?: number; limit?: number } = {}
   ): Promise<Response> => {
@@ -162,39 +167,45 @@ export const api = {
     if (options.offset) params.set('offset', String(options.offset));
     if (options.limit) params.set('limit', String(options.limit));
     return authenticatedFetch(
-      `/api/projects/${projectName}/sessions/${sessionId}/outline/raw?${params.toString()}`
+      `/api/projects/${pathToProjectName(projectPath)}/sessions/${sessionId}/outline/raw?${params.toString()}`
     );
   },
-  renameProject: (projectName: string, displayName: string): Promise<Response> =>
-    authenticatedFetch(`/api/projects/${projectName}/rename`, {
+  renameProject: (projectPath: string, displayName: string): Promise<Response> =>
+    authenticatedFetch(`/api/projects/${pathToProjectName(projectPath)}/rename`, {
       method: 'PUT',
       body: JSON.stringify({ displayName }),
     }),
-  deleteSession: (projectName: string, sessionId: string): Promise<Response> =>
-    authenticatedFetch(`/api/projects/${projectName}/sessions/${sessionId}`, {
+  deleteSession: (projectPath: string, sessionId: string): Promise<Response> =>
+    authenticatedFetch(`/api/projects/${pathToProjectName(projectPath)}/sessions/${sessionId}`, {
       method: 'DELETE',
     }),
   updateSessionSummary: (
-    projectName: string,
+    projectPath: string,
     sessionId: string,
     summary: string
   ): Promise<Response> =>
-    authenticatedFetch(`/api/projects/${projectName}/sessions/${sessionId}/summary`, {
-      method: 'PUT',
-      body: JSON.stringify({ summary }),
-    }),
-  deleteAllSessions: (projectName: string): Promise<Response> =>
-    authenticatedFetch(`/api/projects/${projectName}/sessions`, {
+    authenticatedFetch(
+      `/api/projects/${pathToProjectName(projectPath)}/sessions/${sessionId}/summary`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ summary }),
+      }
+    ),
+  deleteAllSessions: (projectPath: string): Promise<Response> =>
+    authenticatedFetch(`/api/projects/${pathToProjectName(projectPath)}/sessions`, {
       method: 'DELETE',
     }),
   deleteCodexSession: (sessionId: string): Promise<Response> =>
     authenticatedFetch(`/api/codex/sessions/${sessionId}`, {
       method: 'DELETE',
     }),
-  deleteProject: (projectName: string, force: boolean = false): Promise<Response> =>
-    authenticatedFetch(`/api/projects/${projectName}${force ? '?force=true' : ''}`, {
-      method: 'DELETE',
-    }),
+  deleteProject: (projectPath: string, force: boolean = false): Promise<Response> =>
+    authenticatedFetch(
+      `/api/projects/${pathToProjectName(projectPath)}${force ? '?force=true' : ''}`,
+      {
+        method: 'DELETE',
+      }
+    ),
   createProject: (path: string): Promise<Response> =>
     authenticatedFetch('/api/projects/create', {
       method: 'POST',
@@ -205,24 +216,24 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(workspaceData),
     }),
-  readFile: (projectName: string, filePath: string): Promise<Response> =>
+  readFile: (projectPath: string, filePath: string): Promise<Response> =>
     authenticatedFetch(
-      `/api/projects/${projectName}/file?filePath=${encodeURIComponent(filePath)}`
+      `/api/projects/${pathToProjectName(projectPath)}/file?filePath=${encodeURIComponent(filePath)}`
     ),
-  saveFile: (projectName: string, filePath: string, content: string): Promise<Response> =>
-    authenticatedFetch(`/api/projects/${projectName}/file`, {
+  saveFile: (projectPath: string, filePath: string, content: string): Promise<Response> =>
+    authenticatedFetch(`/api/projects/${pathToProjectName(projectPath)}/file`, {
       method: 'PUT',
       body: JSON.stringify({ filePath, content }),
     }),
-  getFiles: (projectName: string): Promise<Response> =>
-    authenticatedFetch(`/api/projects/${projectName}/files`),
-  renameFile: (projectName: string, oldPath: string, newPath: string): Promise<Response> =>
-    authenticatedFetch(`/api/projects/${projectName}/file/rename`, {
+  getFiles: (projectPath: string): Promise<Response> =>
+    authenticatedFetch(`/api/projects/${pathToProjectName(projectPath)}/files`),
+  renameFile: (projectPath: string, oldPath: string, newPath: string): Promise<Response> =>
+    authenticatedFetch(`/api/projects/${pathToProjectName(projectPath)}/file/rename`, {
       method: 'POST',
       body: JSON.stringify({ oldPath, newPath }),
     }),
-  deleteFile: (projectName: string, filePath: string): Promise<Response> =>
-    authenticatedFetch(`/api/projects/${projectName}/file/delete`, {
+  deleteFile: (projectPath: string, filePath: string): Promise<Response> =>
+    authenticatedFetch(`/api/projects/${pathToProjectName(projectPath)}/file/delete`, {
       method: 'POST',
       body: JSON.stringify({ filePath }),
     }),
@@ -236,21 +247,21 @@ export const api = {
   // TaskMaster endpoints
   taskmaster: {
     // Initialize TaskMaster in a project
-    init: (projectName: string): Promise<Response> =>
-      authenticatedFetch(`/api/taskmaster/init/${projectName}`, {
+    init: (projectPath: string): Promise<Response> =>
+      authenticatedFetch(`/api/taskmaster/init/${pathToProjectName(projectPath)}`, {
         method: 'POST',
       }),
 
     // Add a new task
-    addTask: (projectName: string, task: TaskMasterTask): Promise<Response> =>
-      authenticatedFetch(`/api/taskmaster/add-task/${projectName}`, {
+    addTask: (projectPath: string, task: TaskMasterTask): Promise<Response> =>
+      authenticatedFetch(`/api/taskmaster/add-task/${pathToProjectName(projectPath)}`, {
         method: 'POST',
         body: JSON.stringify(task),
       }),
 
     // Parse PRD to generate tasks
-    parsePRD: (projectName: string, prdRequest: TaskMasterPRDRequest): Promise<Response> =>
-      authenticatedFetch(`/api/taskmaster/parse-prd/${projectName}`, {
+    parsePRD: (projectPath: string, prdRequest: TaskMasterPRDRequest): Promise<Response> =>
+      authenticatedFetch(`/api/taskmaster/parse-prd/${pathToProjectName(projectPath)}`, {
         method: 'POST',
         body: JSON.stringify(prdRequest),
       }),
@@ -259,18 +270,21 @@ export const api = {
     getTemplates: (): Promise<Response> => authenticatedFetch('/api/taskmaster/prd-templates'),
 
     // Apply a PRD template
-    applyTemplate: (projectName: string, templateRequest: TaskMasterTemplate): Promise<Response> =>
-      authenticatedFetch(`/api/taskmaster/apply-template/${projectName}`, {
+    applyTemplate: (projectPath: string, templateRequest: TaskMasterTemplate): Promise<Response> =>
+      authenticatedFetch(`/api/taskmaster/apply-template/${pathToProjectName(projectPath)}`, {
         method: 'POST',
         body: JSON.stringify(templateRequest),
       }),
 
     // Update a task
-    updateTask: (projectName: string, taskId: string, updates: TaskUpdateData): Promise<Response> =>
-      authenticatedFetch(`/api/taskmaster/update-task/${projectName}/${taskId}`, {
-        method: 'PUT',
-        body: JSON.stringify(updates),
-      }),
+    updateTask: (projectPath: string, taskId: string, updates: TaskUpdateData): Promise<Response> =>
+      authenticatedFetch(
+        `/api/taskmaster/update-task/${pathToProjectName(projectPath)}/${taskId}`,
+        {
+          method: 'PUT',
+          body: JSON.stringify(updates),
+        }
+      ),
   },
 
   // Browse filesystem for project suggestions

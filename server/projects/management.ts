@@ -15,6 +15,7 @@ import { getCodexSessions, deleteCodexSession } from '@server/projects/codex-ses
 import { loadProjectConfig, saveProjectConfig } from '@server/projects/config';
 import { extractProjectDirectory, generateDisplayName } from '@server/projects/discovery';
 import { createLogger } from '@server/utils/logger';
+import { pathToProjectName } from '@shared/utils/project-name';
 
 const log = createLogger(import.meta.url);
 
@@ -55,7 +56,7 @@ async function addProjectManually(
   }
 
   // Generate project name (encode path for use as directory name)
-  const projectName = absolutePath.replace(/[\\/:\s~_.]/g, '-');
+  const projectName = pathToProjectName(absolutePath);
 
   // Check if project already exists in config
   const config = await loadProjectConfig();

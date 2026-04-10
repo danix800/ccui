@@ -75,6 +75,7 @@ import projectService from '@server/services/project-service';
 import sessionService from '@server/services/session-service';
 import { createLogger } from '@server/utils/logger';
 import { SessionMessageDtoSchema, SessionMessagesResponseDtoSchema } from '@shared/models';
+import { pathToProjectName } from '@shared/utils/project-name';
 import { isRecord } from '@shared/utils/record';
 
 import type { SessionMessageDto, SessionMessagesResponseDto } from '@shared/models';
@@ -145,6 +146,7 @@ interface ProjectRequest extends Request {
     force?: string;
     filePath?: string;
     path?: string;
+    projectPath?: string;
   };
   body: {
     displayName?: string;
@@ -589,7 +591,7 @@ export function mountRoutes(app: Application, _PORT: number): void {
     res.json({
       workspacePath: AI_MASTER_WORKSPACE,
       // The encoded project name that Claude Code will use
-      projectName: AI_MASTER_WORKSPACE.replace(/[\\/.\s~_]/g, '-').replace(/^-/, ''),
+      projectName: pathToProjectName(AI_MASTER_WORKSPACE),
     });
   });
 
@@ -701,6 +703,17 @@ export function mountRoutes(app: Application, _PORT: number): void {
       setPendingGetProjectsPromise(null);
       setIsGetProjectsRunning(false);
     }
+  });
+
+  // Middleware: resolve project identity.
+  // If `?projectPath=` query param is provided and :projectName is the literal
+  // placeholder default, encode projectPath and inject it as projectName.
+  // This allows callers to pass raw project paths instead of pre-encoded names.
+  app.param('projectName', (req: Request, _res: Response, next, value: string) => {
+    if (!value && req.query.projectPath) {
+      req.params.projectName = pathToProjectName(req.query.projectPath as string);
+    }
+    next();
   });
 
   app.get(

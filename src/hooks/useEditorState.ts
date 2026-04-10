@@ -63,7 +63,7 @@ export function useEditorState(): UseEditorStateReturn {
     const file: FileObject = {
       name: isDataUrl ? filePath.replace('__data_url__:', '') : filePath.split('/').pop() || '',
       path: filePath,
-      projectName: selectedProject?.name,
+      projectName: selectedProject?.path,
       diffInfo: diffInfo,
     };
 
@@ -127,7 +127,7 @@ export function useEditorState(): UseEditorStateReturn {
       setEditingImage({
         name: newImage.filePath?.split('/').pop() || '',
         path: newImage.filePath ?? '',
-        projectName: selectedProject?.name,
+        projectName: selectedProject?.path,
       });
     } else {
       setEditingImage({

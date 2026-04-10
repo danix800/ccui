@@ -23,6 +23,7 @@ import readline from 'readline';
 
 import { sessionEntryCache } from '@server/services/session-entry-cache';
 import { createLogger } from '@server/utils/logger';
+import { pathToProjectName } from '@shared/utils/project-name';
 
 import type { RawEntry } from '@server/services/session-entry-cache';
 
@@ -62,7 +63,7 @@ const POLL_INTERVAL_MS = 600;
  * projectName is the cwd path with certain characters replaced by hyphens.
  */
 function cwdToProjectDir(cwd: string): string {
-  const projectName = cwd.replace(/[\\/:\s~_.]/g, '-');
+  const projectName = pathToProjectName(cwd);
   return path.join(os.homedir(), '.claude', 'projects', projectName);
 }
 

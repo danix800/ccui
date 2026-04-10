@@ -63,7 +63,7 @@ const TaskDetail: React.FC<TaskDetailProps> = ({
 
       if (Object.keys(updates).length > 0) {
         const response = await api.taskmaster.updateTask(
-          currentProject.name,
+          currentProject.path,
           String(task.id),
           updates
         );

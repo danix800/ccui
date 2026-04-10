@@ -107,7 +107,7 @@ interface FlatFile {
 
 import type { ProjectViewModel } from '@shared/models';
 
-type Project = Pick<ProjectViewModel, 'name'>;
+type Project = Pick<ProjectViewModel, 'name' | 'path'>;
 
 function filterProjectFiles(items: ProjectFile[], query: string): ProjectFile[] {
   return items.reduce((filtered: ProjectFile[], item) => {
@@ -161,7 +161,7 @@ export function useFileManagement(
     if (!selectedProject) return;
 
     try {
-      const response = await api.getFiles(selectedProject.name);
+      const response = await api.getFiles(selectedProject.path);
       if (!response.ok) return;
 
       const files = await response.json();
@@ -249,7 +249,7 @@ export function useFileTreeData(selectedProject: Project | null) {
 
     setLoading(true);
     try {
-      const response = await api.getFiles(selectedProject.name);
+      const response = await api.getFiles(selectedProject.path);
 
       if (!response.ok) {
         const errorText = await response.text();

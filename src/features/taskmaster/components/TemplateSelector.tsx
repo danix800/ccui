@@ -74,7 +74,7 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({
     setIsApplying(true);
     try {
       // Apply template
-      const applyResponse = await api.taskmaster.applyTemplate(currentProject.name, {
+      const applyResponse = await api.taskmaster.applyTemplate(currentProject.path, {
         templateId: selectedTemplate.id,
         fileName,
         customizations,
@@ -86,7 +86,7 @@ const TemplateSelector: React.FC<TemplateSelectorProps> = ({
       }
 
       // Parse PRD to generate tasks
-      const parseResponse = await api.taskmaster.parsePRD(currentProject.name, {
+      const parseResponse = await api.taskmaster.parsePRD(currentProject.path, {
         fileName,
         numTasks: 10,
       });

@@ -120,7 +120,7 @@ const MobileProjectHeader: React.FC<MobileProjectHeaderProps> = ({
                   autoComplete="off"
                   onClick={(e) => e.stopPropagation()}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') onSaveProjectName(project.name, editingName || '');
+                    if (e.key === 'Enter') onSaveProjectName(project.path, editingName || '');
                     if (e.key === 'Escape') onCancelEditing();
                   }}
                   style={{
@@ -210,7 +210,7 @@ const MobileProjectHeader: React.FC<MobileProjectHeaderProps> = ({
                   className="w-8 h-8 rounded-lg bg-green-500 dark:bg-green-600 flex items-center justify-center active:scale-90 transition-all duration-150 shadow-sm active:shadow-none"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onSaveProjectName(project.name, editingName || '');
+                    onSaveProjectName(project.path, editingName || '');
                   }}
                 >
                   <Check className="w-4 h-4 text-white" />

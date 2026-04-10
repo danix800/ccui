@@ -60,7 +60,7 @@ export const useDeleteConfirmation = ({
     setDeletingProjects((prev) => new Set([...prev, project.name]));
 
     try {
-      const response = await api.deleteProject(project.name, force);
+      const response = await api.deleteProject(project.path, force);
 
       if (response.ok) {
         // Update frontend state after successful backend deletion

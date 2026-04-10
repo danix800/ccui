@@ -74,14 +74,14 @@ const handleItemClick = (
       name: item.name,
       path: item.path,
       projectPath: selectedProject.path,
-      projectName: selectedProject.name,
+      projectName: selectedProject.path,
     });
   } else {
     setSelectedFile({
       name: item.name,
       path: item.path,
       projectPath: selectedProject.path,
-      projectName: selectedProject.name,
+      projectName: selectedProject.path,
     });
   }
 };

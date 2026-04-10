@@ -12,6 +12,7 @@ import { getSessionMessages as getClaudeMessages } from '@server/projects/claude
 import { getCodexSessionMessages } from '@server/projects/codex-sessions';
 import { getProvider } from '@server/providers/index';
 import { sessionEntryCache } from '@server/services/session-entry-cache';
+import { pathToProjectName } from '@shared/utils/project-name';
 import { isPlainRecord } from '@shared/utils/record';
 
 import type {
@@ -22,10 +23,6 @@ import type {
 function toServiceMessage(value: unknown): ServiceMessage {
   if (isPlainRecord(value)) return value as ServiceMessage;
   return { content: String(value) };
-}
-
-function encodeClaudeProjectNameFromPath(projectPath: string): string {
-  return projectPath.replace(/[\\/.\s~_]/g, '-');
 }
 
 interface MessageOptions {
@@ -164,7 +161,7 @@ class MessageService {
               .replace(/\/+$/, '')
           : null;
       const claudeProjectName = normalizedProjectPath
-        ? encodeClaudeProjectNameFromPath(normalizedProjectPath)
+        ? pathToProjectName(normalizedProjectPath)
         : projectName;
 
       result = await getClaudeMessages(claudeProjectName, sessionId, limit, offset);
