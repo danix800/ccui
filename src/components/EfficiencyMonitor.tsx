@@ -1,0 +1,288 @@
+import { Loader2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { useObservability } from '@/hooks/useObservability';
+
+import type { ObservabilityData } from '@/hooks/useObservability';
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+
+function rateColor(value: number, greenBelow: boolean, thresholds: [number, number]): string {
+  const [good, warn] = thresholds;
+  if (greenBelow) {
+    if (value < good) return 'text-green-600 dark:text-green-400';
+    if (value < warn) return 'text-yellow-600 dark:text-yellow-400';
+    return 'text-red-600 dark:text-red-400';
+  }
+  // greenAbove
+  if (value > good) return 'text-green-600 dark:text-green-400';
+  if (value > warn) return 'text-yellow-600 dark:text-yellow-400';
+  return 'text-red-600 dark:text-red-400';
+}
+
+function formatTimeAgo(
+  iso: string,
+  t: (key: string, opts?: Record<string, unknown>) => string
+): string {
+  const diff = Date.now() - new Date(iso).getTime();
+  const minutes = Math.floor(diff / 60_000);
+  if (minutes < 1) return t('memory.efficiency.timeAgo.justNow');
+  if (minutes < 60) return t('memory.efficiency.timeAgo.minutesAgo', { count: minutes });
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return t('memory.efficiency.timeAgo.hoursAgo', { count: hours });
+  const days = Math.floor(hours / 24);
+  return t('memory.efficiency.timeAgo.daysAgo', { count: days });
+}
+
+function formatDate(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+}
+
+function extractCategory(key: string): string {
+  return key.replace('score_threshold_', '');
+}
+
+// ── Sub-sections ───────────────────────────────────────────────────────────
+
+function InjectionCards({ data, t }: { data: ObservabilityData; t: (k: string) => string }) {
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2.5 text-center">
+        <div
+          className={`text-lg font-bold ${rateColor(data.injection.ftsHitRate, false, [0.7, 0.4])}`}
+        >
+          {(data.injection.ftsHitRate * 100).toFixed(0)}%
+        </div>
+        <div className="text-[10px] text-gray-500 dark:text-gray-400">
+          {t('memory.efficiency.ftsHitRate')}
+        </div>
+      </div>
+      <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2.5 text-center">
+        <div
+          className={`text-lg font-bold ${rateColor(data.injection.fallbackRate, true, [0.2, 0.5])}`}
+        >
+          {(data.injection.fallbackRate * 100).toFixed(0)}%
+        </div>
+        <div className="text-[10px] text-gray-500 dark:text-gray-400">
+          {t('memory.efficiency.fallbackRate')}
+        </div>
+      </div>
+      <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2.5 text-center">
+        <div
+          className={`text-lg font-bold ${rateColor(data.injection.emptyRate, true, [0.1, 0.3])}`}
+        >
+          {(data.injection.emptyRate * 100).toFixed(0)}%
+        </div>
+        <div className="text-[10px] text-gray-500 dark:text-gray-400">
+          {t('memory.efficiency.emptyRate')}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FeedbackRow({ data, t }: { data: ObservabilityData; t: (k: string) => string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600 dark:text-gray-400">
+      <span className="font-medium">{t('memory.efficiency.relevance')}</span>
+      <span className="text-green-600 dark:text-green-400">
+        +{data.feedback.relevance.positive}
+      </span>
+      <span className="text-red-600 dark:text-red-400">-{data.feedback.relevance.negative}</span>
+      <span className="mx-1 text-gray-300 dark:text-gray-600">|</span>
+      <span className="font-medium">{t('memory.efficiency.quality')}</span>
+      <span className="text-green-600 dark:text-green-400">+{data.feedback.quality.positive}</span>
+      <span className="text-red-600 dark:text-red-400">-{data.feedback.quality.negative}</span>
+      <span className="mx-1 text-gray-300 dark:text-gray-600">|</span>
+      <span className="font-medium">{t('memory.efficiency.source')}</span>
+      <span>
+        {t('memory.efficiency.human')} {data.feedback.bySource.human}
+      </span>
+      <span>
+        · {t('memory.efficiency.agent')} {data.feedback.bySource.agent}
+      </span>
+    </div>
+  );
+}
+
+function ThresholdTable({ data, t }: { data: ObservabilityData; t: (k: string) => string }) {
+  const thresholds = data.thresholds.filter((th) => th.key !== 'calibration_window');
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-xs">
+        <thead>
+          <tr className="text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
+            <th className="text-left py-1 font-medium">{t('memory.efficiency.category')}</th>
+            <th className="text-right py-1 font-medium">{t('memory.efficiency.currentValue')}</th>
+            <th className="text-right py-1 font-medium">{t('memory.efficiency.range')}</th>
+            <th className="text-right py-1 font-medium">{t('memory.efficiency.updatedBy')}</th>
+            <th className="text-right py-1 font-medium">{t('memory.efficiency.updatedAt')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {thresholds.map((th) => (
+            <tr key={th.key} className="border-b border-gray-100 dark:border-gray-800">
+              <td className="py-1 text-gray-700 dark:text-gray-300">{extractCategory(th.key)}</td>
+              <td className="py-1 text-right font-mono text-gray-700 dark:text-gray-300">
+                {th.value.toFixed(2)}
+              </td>
+              <td className="py-1 text-right text-gray-400 dark:text-gray-500">
+                [{th.minBound ?? '?'} - {th.maxBound ?? '?'}]
+              </td>
+              <td className="py-1 text-right">
+                <span
+                  className={
+                    th.updatedBy === 'auto'
+                      ? 'text-blue-600 dark:text-blue-400 font-medium'
+                      : 'text-gray-400 dark:text-gray-500'
+                  }
+                >
+                  {th.updatedBy === 'auto'
+                    ? t('memory.efficiency.auto')
+                    : t('memory.efficiency.system')}
+                </span>
+              </td>
+              <td className="py-1 text-right text-gray-400 dark:text-gray-500">
+                {formatDate(th.updatedAt)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function AdjustmentsList({
+  data,
+  t,
+}: {
+  data: ObservabilityData;
+  t: (key: string, opts?: Record<string, unknown>) => string;
+}) {
+  if (data.recentAdjustments.length === 0) {
+    return (
+      <p className="text-xs text-gray-400 dark:text-gray-500 italic">
+        {t('memory.efficiency.noAdjustments')}
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-1">
+      {data.recentAdjustments.slice(0, 5).map((adj, i) => (
+        <div key={i} className="flex items-center justify-between text-xs">
+          <span className="text-gray-700 dark:text-gray-300">
+            <span className="font-medium">{extractCategory(adj.configKey)}</span>:{' '}
+            <span className="font-mono">{adj.oldValue.toFixed(2)}</span>
+            {' \u2192 '}
+            <span className="font-mono">{adj.newValue.toFixed(2)}</span>
+          </span>
+          <span className="text-gray-400 dark:text-gray-500 ml-2 shrink-0">
+            {formatTimeAgo(adj.timestamp, t)}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── Main Component ─────────────────────────────────────────────────────────
+
+interface EfficiencyMonitorProps {
+  enabled: boolean;
+}
+
+const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
+  const { t } = useTranslation('chat');
+  const [days, setDays] = useState(7);
+  const { data, isLoading, error } = useObservability(days, enabled);
+
+  if (isLoading && !data) {
+    return (
+      <div className="flex-1 flex items-center justify-center p-6">
+        <Loader2 size={20} className="animate-spin text-gray-400" />
+      </div>
+    );
+  }
+
+  if (error && !data) {
+    return (
+      <div className="flex-1 flex items-center justify-center p-6">
+        <p className="text-sm text-red-500">{error}</p>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="flex-1 flex items-center justify-center p-6">
+        <p className="text-xs text-gray-400">{t('memory.efficiency.noData')}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-3">
+      {/* Time range selector */}
+      <div className="flex items-center justify-between">
+        <span className="text-xs text-gray-500 dark:text-gray-400">
+          {data.injection.totalEvents} {t('memory.efficiency.totalEvents')}
+          {data.injection.totalEvents > 0 && (
+            <span className="ml-2">
+              · {t('memory.efficiency.avgInjected')} {data.injection.avgInjectedCount.toFixed(1)}{' '}
+              {t('memory.efficiency.entries')}
+            </span>
+          )}
+        </span>
+        <div className="flex rounded border border-gray-300 dark:border-gray-600 overflow-hidden">
+          {[7, 30].map((d) => (
+            <button
+              key={d}
+              onClick={() => setDays(d)}
+              className={`px-2 py-0.5 text-[10px] transition-colors ${
+                days === d
+                  ? 'bg-blue-500 text-white'
+                  : 'bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
+              }`}
+            >
+              {d === 7 ? t('memory.efficiency.days7') : t('memory.efficiency.days30')}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Section 1: Injection metrics */}
+      <InjectionCards data={data} t={t} />
+
+      {/* Section 2: Feedback distribution */}
+      <div>
+        <h4 className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
+          {t('memory.efficiency.feedback')}
+        </h4>
+        <FeedbackRow data={data} t={t} />
+      </div>
+
+      {/* Section 3: Threshold status */}
+      <div>
+        <h4 className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
+          {t('memory.efficiency.thresholds')}
+        </h4>
+        <ThresholdTable data={data} t={t} />
+      </div>
+
+      {/* Section 4: Recent adjustments */}
+      <div>
+        <h4 className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
+          {t('memory.efficiency.adjustments')}
+        </h4>
+        <AdjustmentsList data={data} t={t} />
+      </div>
+    </div>
+  );
+};
+
+export default EfficiencyMonitor;
