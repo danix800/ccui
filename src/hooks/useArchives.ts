@@ -45,6 +45,8 @@ export interface ArchiveSearchResult {
 export function useArchives() {
   const [sessions, setSessions] = useState<ArchivedSession[]>([]);
   const [total, setTotal] = useState(0);
+  const [sessionsHasMore, setSessionsHasMore] = useState(false);
+  const [isLoadingMoreSessions, setIsLoadingMoreSessions] = useState(false);
   const [selectedSession, setSelectedSession] = useState<ArchivedSession | null>(null);
   const [messages, setMessages] = useState<ArchivedMessage[]>([]);
   const [messagesTotalCount, setMessagesTotalCount] = useState(0);
@@ -62,6 +64,7 @@ export function useArchives() {
         const data = await response.json();
         setSessions(data.sessions);
         setTotal(data.total);
+        setSessionsHasMore(offset + limit < data.total);
       }
     } catch (error) {
       log.error('Failed to fetch archived sessions', { err: error });
@@ -69,6 +72,27 @@ export function useArchives() {
       setIsLoading(false);
     }
   }, []);
+
+  const loadMoreSessions = useCallback(
+    async (projectPath?: string, limit = 20) => {
+      if (!sessionsHasMore || isLoadingMoreSessions) return;
+      setIsLoadingMoreSessions(true);
+      try {
+        const response = await api.archives.list({ projectPath, limit, offset: sessions.length });
+        if (response.ok) {
+          const data = await response.json();
+          setSessions((prev) => [...prev, ...data.sessions]);
+          setTotal(data.total);
+          setSessionsHasMore(sessions.length + data.sessions.length < data.total);
+        }
+      } catch (error) {
+        log.error('Failed to load more sessions', { err: error });
+      } finally {
+        setIsLoadingMoreSessions(false);
+      }
+    },
+    [sessionsHasMore, isLoadingMoreSessions, sessions.length]
+  );
 
   const selectSession = useCallback(async (session: ArchivedSession) => {
     setSelectedSession(session);
@@ -167,6 +191,8 @@ export function useArchives() {
   return {
     sessions,
     total,
+    sessionsHasMore,
+    isLoadingMoreSessions,
     selectedSession,
     messages,
     messagesTotalCount,
@@ -177,6 +203,7 @@ export function useArchives() {
     searchQuery,
     setSearchQuery,
     fetchSessions,
+    loadMoreSessions,
     selectSession,
     loadMoreMessages,
     search,

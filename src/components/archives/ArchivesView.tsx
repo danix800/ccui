@@ -326,6 +326,9 @@ const ArchivesView: React.FC = () => {
   const listRef = useRef<ArchiveSessionListHandle>(null);
   const {
     sessions,
+    total,
+    sessionsHasMore,
+    isLoadingMoreSessions,
     selectedSession,
     messages,
     messagesTotalCount,
@@ -336,6 +339,7 @@ const ArchivesView: React.FC = () => {
     searchQuery,
     setSearchQuery,
     fetchSessions,
+    loadMoreSessions,
     selectSession,
     loadMoreMessages,
     search,
@@ -469,12 +473,32 @@ const ArchivesView: React.FC = () => {
             ))}
           </div>
         ) : (
-          <ArchiveSessionList
-            ref={listRef}
-            sessions={sessions}
-            onSelect={selectSession}
-            onDelete={deleteSession}
-          />
+          <>
+            <ArchiveSessionList
+              ref={listRef}
+              sessions={sessions}
+              onSelect={selectSession}
+              onDelete={deleteSession}
+            />
+            {sessions.length > 0 && (
+              <div className="px-4 py-3 border-t border-gray-200 dark:border-gray-700 text-center">
+                <div className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+                  Showing {sessions.length} of {total} sessions
+                </div>
+                {sessionsHasMore && !isLoadingMoreSessions && (
+                  <button
+                    onClick={() => loadMoreSessions()}
+                    className="text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300"
+                  >
+                    Load more sessions
+                  </button>
+                )}
+                {isLoadingMoreSessions && (
+                  <div className="text-sm text-gray-500 dark:text-gray-400">Loading...</div>
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>
