@@ -35,7 +35,7 @@ export function runKnowledgeCleanup(): CleanupStats {
  * Gated by KNOWLEDGE_AUTO_EXTRACT env var.
  */
 export function autoExtractSessionKnowledge(sessionId: string, projectPath?: string): void {
-  if (process.env.KNOWLEDGE_AUTO_EXTRACT === 'false') return;
+  if (process.env.KNOWLEDGE_AUTO_EXTRACT !== 'true') return;
 
   try {
     if (knowledgeRepo.hasEntriesForSession(sessionId)) {
