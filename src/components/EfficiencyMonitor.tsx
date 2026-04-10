@@ -214,11 +214,12 @@ function InfoTooltip({ t }: { t: (k: string) => string }) {
     if (!btnRef.current) return;
     const r = btnRef.current.getBoundingClientRect();
     const tooltipW = 288; // w-72 = 18rem = 288px
-    let left = r.right - tooltipW;
-    // If it would go off-screen left, align to left edge with margin
+    // Prefer popping right; fall back left if no room
+    let left = r.left; // right-side first
+    if (left + tooltipW > window.innerWidth - 8) {
+      left = r.right - tooltipW; // fall back to left-side
+    }
     if (left < 8) left = 8;
-    // If it would go off-screen right
-    if (left + tooltipW > window.innerWidth - 8) left = window.innerWidth - tooltipW - 8;
     setPos({ top: r.bottom + 4, left });
   }, []);
 
