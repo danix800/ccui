@@ -32,6 +32,16 @@ export interface KnowledgeEntryRow {
   status: string;
 }
 
+export interface ExtractionProgress {
+  session_id: string;
+  project_name: string;
+  processed_up_to: number;
+  total_messages: number;
+  last_processed_at: string;
+  extracted_count: number;
+  skipped_count: number;
+}
+
 export interface KnowledgeEntry {
   id: string;
   content: string;
@@ -1179,6 +1189,83 @@ const knowledgeDb = {
       `INSERT INTO knowledge_feedback (entry_id, session_id, rating, ref_type, rating_type, source)
        VALUES (?, ?, ?, ?, ?, ?)`
     ).run(entryId, sessionId, rating, refType, ratingType, source);
+  },
+};
+
+// ============================================================================
+// Extraction Progress (Archaeology Agent)
+// ============================================================================
+
+export const extractionProgressDb = {
+  /**
+   * Get or create extraction progress for a session.
+   */
+  getProgress(sessionId: string): ExtractionProgress | null {
+    return db
+      .prepare('SELECT * FROM extraction_progress WHERE session_id = ?')
+      .get(sessionId) as ExtractionProgress | null;
+  },
+
+  /**
+   * List sessions with unprocessed messages.
+   * Returns sessions where total_messages > processed_up_to.
+   */
+  getPendingSessions(projectName: string, limit: number = 20): ExtractionProgress[] {
+    return db
+      .prepare(
+        `SELECT * FROM extraction_progress
+         WHERE project_name = ? AND processed_up_to < total_messages
+         ORDER BY last_processed_at ASC
+         LIMIT ?`
+      )
+      .all(projectName, limit) as ExtractionProgress[];
+  },
+
+  /**
+   * Upsert extraction progress for a session.
+   */
+  upsertProgress(
+    sessionId: string,
+    projectName: string,
+    processedUpTo: number,
+    totalMessages: number,
+    extractedCount: number,
+    skippedCount: number
+  ): void {
+    db.prepare(
+      `INSERT INTO extraction_progress
+         (session_id, project_name, processed_up_to, total_messages,
+          last_processed_at, extracted_count, skipped_count)
+       VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, ?, ?)
+       ON CONFLICT(session_id) DO UPDATE SET
+         processed_up_to = excluded.processed_up_to,
+         total_messages = excluded.total_messages,
+         last_processed_at = CURRENT_TIMESTAMP,
+         extracted_count = extraction_progress.extracted_count + excluded.extracted_count,
+         skipped_count = extraction_progress.skipped_count + excluded.skipped_count`
+    ).run(sessionId, projectName, processedUpTo, totalMessages, extractedCount, skippedCount);
+  },
+
+  /**
+   * Register a session for archaeology tracking (called when session data is discovered).
+   * Only inserts if no row exists yet.
+   */
+  registerSession(sessionId: string, projectName: string, totalMessages: number): void {
+    db.prepare(
+      `INSERT OR IGNORE INTO extraction_progress
+         (session_id, project_name, processed_up_to, total_messages, extracted_count, skipped_count)
+       VALUES (?, ?, 0, ?, 0, 0)`
+    ).run(sessionId, projectName, totalMessages);
+  },
+
+  /**
+   * Update total_messages for a session (when session grows).
+   */
+  updateTotalMessages(sessionId: string, totalMessages: number): void {
+    db.prepare('UPDATE extraction_progress SET total_messages = ? WHERE session_id = ?').run(
+      totalMessages,
+      sessionId
+    );
   },
 };
 

@@ -932,6 +932,31 @@ const runMigrations = (): void => {
           `);
         }
       }
+
+      // ── extraction_progress table ──
+      {
+        const tables = db
+          .prepare(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='extraction_progress'"
+          )
+          .all() as TableInfo[];
+        if (tables.length === 0) {
+          log.info('Running migration: Creating extraction_progress table');
+          db.exec(`
+            CREATE TABLE IF NOT EXISTS extraction_progress (
+              session_id TEXT NOT NULL PRIMARY KEY,
+              project_name TEXT NOT NULL,
+              processed_up_to INTEGER NOT NULL DEFAULT 0,
+              total_messages INTEGER DEFAULT 0,
+              last_processed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+              extracted_count INTEGER DEFAULT 0,
+              skipped_count INTEGER DEFAULT 0
+            );
+            CREATE INDEX IF NOT EXISTS idx_ep_project ON extraction_progress(project_name);
+            CREATE INDEX IF NOT EXISTS idx_ep_last ON extraction_progress(last_processed_at);
+          `);
+        }
+      }
     }
   } catch (error) {
     const err = error as Error;
