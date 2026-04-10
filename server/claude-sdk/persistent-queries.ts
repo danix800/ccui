@@ -89,6 +89,31 @@ function resetQueryTimeout(sessionKey: string): void {
 }
 
 /**
+ * Suspends the idle timeout for a persistent Query without closing it.
+ * Use this when entering a human-interactive wait (permission approval,
+ * AskUserQuestion) where the wait duration is unbounded and should NOT
+ * count towards the idle timeout.
+ *
+ * Call resumeQueryTimeout() when the wait ends to restart the idle timer.
+ */
+function suspendQueryTimeout(sessionKey: string): void {
+  if (queryTimeouts.has(sessionKey)) {
+    clearTimeout(queryTimeouts.get(sessionKey)!);
+    queryTimeouts.delete(sessionKey);
+    log.debug(`Suspended idle timeout for ${sessionKey}`);
+  }
+}
+
+/**
+ * Resumes the idle timeout after a human-interactive wait ends.
+ * Equivalent to resetQueryTimeout — starts a fresh idle timer.
+ */
+function resumeQueryTimeout(sessionKey: string): void {
+  resetQueryTimeout(sessionKey);
+  log.debug(`Resumed idle timeout for ${sessionKey}`);
+}
+
+/**
  * Renames a persistent Query entry from one session key to another.
  * Used when a new session's real session ID arrives and the query needs
  * to be moved from the temporary key (e.g. {cwd}-new-{timestamp}) to
@@ -182,6 +207,8 @@ export {
   createPersistentQuery,
   renamePersistentQuery,
   resetQueryTimeout,
+  suspendQueryTimeout,
+  resumeQueryTimeout,
   closePersistentQuery,
   closeAllPersistentQueries,
   getPersistentQueryStats,

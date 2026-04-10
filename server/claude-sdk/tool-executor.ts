@@ -10,7 +10,11 @@ import {
   waitForFileBasedApproval,
   matchesToolPermission,
 } from '@server/claude-sdk/permission-approval';
-import { resetQueryTimeout } from '@server/claude-sdk/persistent-queries';
+import {
+  resetQueryTimeout,
+  suspendQueryTimeout,
+  resumeQueryTimeout,
+} from '@server/claude-sdk/persistent-queries';
 import { updateSessionStatus } from '@server/claude-sdk/session-management';
 import { createRequestId } from '@server/claude-sdk/utilities';
 import { notifyAskUserQuestion, notifyPermissionRequest } from '@server/notifications/events';
@@ -346,6 +350,12 @@ async function handleFileBasedPermission({
     fileBasedHook: true,
   });
 
+  // Suspend the idle timeout while waiting for AI Master's file-based decision.
+  if (currentSessionId) {
+    const sessionKey = `${options?.cwd || 'global'}-${currentSessionId}`;
+    suspendQueryTimeout(sessionKey);
+  }
+
   // Wait for file-based decision from AI Master
   const fileDecision = await waitForFileBasedApproval(
     fileRequestId,
@@ -369,9 +379,9 @@ async function handleFileBasedPermission({
   // Restore session status
   if (currentSessionId) {
     updateSessionStatus(currentSessionId, 'running');
-    // Reset keep-alive timeout after the file-based permission wait
+    // Resume the idle timeout now that the decision has been received.
     const sessionKey = `${options?.cwd || 'global'}-${currentSessionId}`;
-    resetQueryTimeout(sessionKey);
+    resumeQueryTimeout(sessionKey);
   }
 
   if (!fileDecision) {
@@ -455,6 +465,14 @@ async function handleUIPermission({
     );
   }
 
+  // Suspend the idle timeout while waiting for human interaction.
+  // The wait duration is unbounded (user may step away) and must not
+  // count towards the keep-alive timer.
+  if (currentSessionId) {
+    const sessionKey = `${sdkOptions.cwd || 'global'}-${currentSessionId}`;
+    suspendQueryTimeout(sessionKey);
+  }
+
   // Wait for the UI; if the SDK cancels, notify the UI so it can dismiss the banner.
   // This does not retry or resurface the prompt; it just reflects the cancellation.
   const decision = await waitForToolApproval(requestId, {
@@ -472,11 +490,9 @@ async function handleUIPermission({
   // Restore session status to running after getting response
   if (currentSessionId) {
     updateSessionStatus(currentSessionId, 'running');
-    // Reset keep-alive timeout after the (potentially long) permission wait.
-    // The CLI will resume processing immediately; the idle timer must not
-    // carry over stale time from the wait period.
+    // Resume the idle timeout now that the human interaction is over.
     const sessionKey = `${sdkOptions.cwd || 'global'}-${currentSessionId}`;
-    resetQueryTimeout(sessionKey);
+    resumeQueryTimeout(sessionKey);
   }
 
   if (!decision) {
