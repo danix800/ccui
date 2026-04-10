@@ -382,6 +382,15 @@ class KnowledgeRepository {
       newValue: number | null;
       createdAt: string;
     }>;
+    extraction: {
+      totalExtracted: number;
+      sessionsProcessed: number;
+      pendingSessions: number;
+      survivalRate: number;
+      citationRate: number;
+      avgCurrentConfidence: number;
+      dedupSkipRate: number;
+    };
   } {
     // Clamp days to a reasonable range
     const clampedDays = Math.min(Math.max(days, 1), 365);
@@ -453,6 +462,120 @@ class KnowledgeRepository {
       created_at: string;
     }>;
 
+    // ── Extraction (Archaeology) stats ──────────────────────────────────
+
+    const extraction = {
+      totalExtracted: 0,
+      sessionsProcessed: 0,
+      pendingSessions: 0,
+      survivalRate: 0,
+      citationRate: 0,
+      avgCurrentConfidence: 0,
+      dedupSkipRate: 0,
+    };
+
+    try {
+      // totalExtracted
+      const extractedRow = db
+        .prepare(`SELECT COUNT(*) as cnt FROM knowledge_entries WHERE source_type = 'extraction'`)
+        .get() as { cnt: number };
+      extraction.totalExtracted = extractedRow.cnt;
+
+      // sessionsProcessed + pendingSessions
+      const progressRow = db
+        .prepare(
+          `SELECT
+             COUNT(CASE WHEN processed_up_to > 0 THEN 1 END) as processed,
+             COUNT(CASE WHEN total_messages = 0 OR processed_up_to < total_messages THEN 1 END) as pending
+           FROM extraction_progress`
+        )
+        .get() as { processed: number; pending: number };
+      extraction.sessionsProcessed = progressRow.processed;
+      extraction.pendingSessions = progressRow.pending;
+
+      // survivalRate (entries older than 30 days)
+      const survivalRow = db
+        .prepare(
+          `SELECT
+             COUNT(CASE WHEN status = 'active' THEN 1 END) as survived,
+             COUNT(*) as total
+           FROM knowledge_entries
+           WHERE source_type = 'extraction'
+             AND created_at < datetime('now', '-30 days')`
+        )
+        .get() as { survived: number; total: number };
+      extraction.survivalRate =
+        survivalRow.total > 0 ? survivalRow.survived / survivalRow.total : 0;
+
+      // avgCurrentConfidence
+      const confRow = db
+        .prepare(
+          `SELECT COALESCE(AVG(confidence), 0) as avg_conf
+           FROM knowledge_entries
+           WHERE source_type = 'extraction' AND status = 'active'`
+        )
+        .get() as { avg_conf: number };
+      extraction.avgCurrentConfidence = confRow.avg_conf;
+
+      // citationRate — cross-reference extraction entry IDs with injection events
+      const extractionIds = db
+        .prepare(`SELECT id FROM knowledge_entries WHERE source_type = 'extraction'`)
+        .all() as Array<{ id: string }>;
+
+      if (extractionIds.length > 0) {
+        const injectionRows = db
+          .prepare(
+            `SELECT injected_ids FROM knowledge_events
+             WHERE event_type IN ('injection_fts', 'injection_fallback')
+               AND injected_ids IS NOT NULL
+               AND created_at > datetime('now', ?)`
+          )
+          .all(daysStr) as Array<{ injected_ids: string }>;
+
+        const injectedSet = new Set<string>();
+        for (const row of injectionRows) {
+          try {
+            const ids = JSON.parse(row.injected_ids) as string[];
+            for (const id of ids) injectedSet.add(id);
+          } catch {
+            // skip malformed JSON
+          }
+        }
+
+        const cited = extractionIds.filter((r) => injectedSet.has(r.id)).length;
+        extraction.citationRate = cited / extractionIds.length;
+      }
+
+      // dedupSkipRate — from extraction_archaeology event metadata
+      const archEvents = db
+        .prepare(
+          `SELECT metadata FROM knowledge_events
+           WHERE event_type = 'extraction_archaeology'
+             AND metadata IS NOT NULL
+             AND created_at > datetime('now', ?)`
+        )
+        .all(daysStr) as Array<{ metadata: string }>;
+
+      let totalDedup = 0;
+      let totalExtractedFromEvents = 0;
+      for (const evt of archEvents) {
+        try {
+          const meta = JSON.parse(evt.metadata) as {
+            dedupMatchCount?: number;
+            extractedCount?: number;
+          };
+          totalDedup += meta.dedupMatchCount ?? 0;
+          totalExtractedFromEvents += meta.extractedCount ?? 0;
+        } catch {
+          // skip malformed JSON
+        }
+      }
+      const dedupTotal = totalDedup + totalExtractedFromEvents;
+      extraction.dedupSkipRate = dedupTotal > 0 ? totalDedup / dedupTotal : 0;
+    } catch {
+      // extraction_progress table may not exist yet — return zeros
+    }
+
     return {
       injection: {
         totalEvents: total,
@@ -470,6 +593,7 @@ class KnowledgeRepository {
         newValue: a.new_value,
         createdAt: a.created_at,
       })),
+      extraction,
     };
   }
 }

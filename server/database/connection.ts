@@ -779,6 +779,7 @@ const runMigrations = (): void => {
           CREATE INDEX IF NOT EXISTS idx_knowledge_status ON knowledge_entries(status);
           CREATE INDEX IF NOT EXISTS idx_knowledge_confidence ON knowledge_entries(confidence DESC);
           CREATE INDEX IF NOT EXISTS idx_knowledge_updated ON knowledge_entries(updated_at DESC);
+          CREATE INDEX IF NOT EXISTS idx_knowledge_source_type ON knowledge_entries(source_type);
 
           CREATE TRIGGER IF NOT EXISTS knowledge_ai AFTER INSERT ON knowledge_entries BEGIN
             INSERT INTO knowledge_fts(rowid, content, tags, category)
