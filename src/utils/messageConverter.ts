@@ -157,8 +157,26 @@ function extractToolResultText(content: unknown): string {
     return '';
   }
 
-  // Pretty-print the content array so structured data (agentId, usage, etc.)
-  // remains readable — consistent with real-time display formatting.
+  // Check if this is an array of content blocks with { type, text }
+  const textParts: string[] = [];
+  let isContentBlocks = true;
+  for (const item of content) {
+    if (item && typeof item === 'object' && 'type' in item) {
+      if (item.type === 'text' && typeof (item as Record<string, unknown>).text === 'string') {
+        textParts.push((item as Record<string, unknown>).text as string);
+      }
+      // Skip non-text content blocks (e.g., images)
+    } else {
+      isContentBlocks = false;
+      break;
+    }
+  }
+
+  if (isContentBlocks && textParts.length > 0) {
+    return textParts.join('\n\n');
+  }
+
+  // Fallback: Pretty-print the content array
   try {
     return JSON.stringify(content, null, 2);
   } catch {

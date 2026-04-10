@@ -9,6 +9,7 @@ import OpencodeLogo from '@/components/OpencodeLogo';
 import CopyButton from '@/components/shared/CopyButton';
 import AskUserQuestionTool from '@/features/chat/components/AskUserQuestionTool';
 import InteractivePrompt from '@/features/chat/components/InteractivePrompt';
+import Markdown from '@/features/chat/components/Markdown';
 import { MediaRenderer } from '@/features/chat/components/MediaRenderer';
 import MessageTimestamp from '@/features/chat/components/MessageTimestamp';
 import SearchTool from '@/features/chat/components/SearchTool';
@@ -952,9 +953,9 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                       </svg>
                       Tool Result ({resultContent.length} chars)
                     </summary>
-                    <pre className="mt-1 text-xs bg-gray-50 dark:bg-gray-800/50 border border-gray-200/60 dark:border-gray-700/60 p-3 rounded-lg whitespace-pre-wrap break-words overflow-hidden text-gray-700 dark:text-gray-300 font-mono max-h-[300px] overflow-y-auto">
-                      {resultContent}
-                    </pre>
+                    <div className="mt-1 text-xs bg-gray-50 dark:bg-gray-800/50 border border-gray-200/60 dark:border-gray-700/60 p-3 rounded-lg overflow-hidden text-gray-700 dark:text-gray-300 max-h-[300px] overflow-y-auto prose prose-xs dark:prose-invert prose-pre:text-xs prose-pre:p-2 prose-code:text-xs">
+                      <Markdown>{resultContent}</Markdown>
+                    </div>
                   </details>
                 );
               })()}
