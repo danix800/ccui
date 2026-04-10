@@ -14,7 +14,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 // Use DATABASE_PATH environment variable if set, otherwise use default location
-const DB_PATH = process.env.DATABASE_PATH || path.join(__dirname, 'auth.db');
+export const DB_PATH = process.env.DATABASE_PATH || path.join(__dirname, 'auth.db');
 const INIT_SQL_PATH = path.join(__dirname, 'init.sql');
 
 // Ensure database directory exists if custom path is provided
@@ -298,6 +298,43 @@ function migrateFtsTables(database: Database.Database): void {
 type ColumnInfo = { name: string } & UnknownRecord;
 
 type TableInfo = { name: string } & UnknownRecord;
+
+// ── Schema version tracking ─────────────────────────────────────────────────
+
+/**
+ * The current schema version represented by this codebase.
+ * Increment this when adding new migrations that require a pre-migration backup.
+ */
+export const LATEST_SCHEMA_VERSION = 1;
+
+function ensureSchemaVersionTable(): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS schema_version (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      version INTEGER NOT NULL,
+      applied_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      description TEXT
+    )
+  `);
+}
+
+/**
+ * Returns the highest schema version recorded in the database, or 0 if none.
+ */
+export function getSchemaVersion(): number {
+  ensureSchemaVersionTable();
+  const row = db.prepare('SELECT version FROM schema_version ORDER BY id DESC LIMIT 1').get() as
+    | { version: number }
+    | undefined;
+  return row?.version ?? 0;
+}
+
+function recordSchemaVersion(version: number, description: string): void {
+  db.prepare('INSERT INTO schema_version (version, description) VALUES (?, ?)').run(
+    version,
+    description
+  );
+}
 
 const runMigrations = (): void => {
   try {
@@ -967,12 +1004,29 @@ const runMigrations = (): void => {
 };
 
 // Initialize database with schema
-const initializeDatabase = async (): Promise<void> => {
+const initializeDatabase = async (onPreMigration?: () => Promise<void>): Promise<void> => {
   try {
     const initSQL = fs.readFileSync(INIT_SQL_PATH, 'utf8');
     db.exec(initSQL);
     log.info('Database initialized successfully');
+
+    // Check if a schema upgrade is needed before running migrations
+    const currentVersion = getSchemaVersion();
+    if (currentVersion > 0 && currentVersion < LATEST_SCHEMA_VERSION) {
+      log.info('Schema upgrade detected, creating pre-migration backup', {
+        from: currentVersion,
+        to: LATEST_SCHEMA_VERSION,
+      });
+      await onPreMigration?.();
+    }
+
     runMigrations();
+
+    // Record baseline version if this is the first time schema_version is populated
+    if (getSchemaVersion() === 0) {
+      recordSchemaVersion(LATEST_SCHEMA_VERSION, 'baseline - all existing migrations applied');
+      log.info('Schema version recorded', { version: LATEST_SCHEMA_VERSION });
+    }
 
     // Migrate FTS tables to Chinese-capable tokenizer if needed
     migrateFtsTables(db);

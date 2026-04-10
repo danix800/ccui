@@ -25,6 +25,11 @@ import {
   getPtySessionsMap,
 } from '@server/index/shared-state';
 import { stopStream } from '@server/notifications/stream-client';
+import {
+  createBackup,
+  startBackupService,
+  stopBackupService,
+} from '@server/services/backup-service';
 import indexer from '@server/services/indexer';
 import knowledgeLifecycle from '@server/services/knowledge-lifecycle';
 import { createLogger } from '@server/utils/logger';
@@ -47,7 +52,9 @@ export async function startServer(PORT: number): Promise<void> {
     const serverDir = getServerDir();
 
     // Initialize authentication database
-    await initializeDatabase();
+    await initializeDatabase(async () => {
+      await createBackup('pre-migration');
+    });
 
     // Load AI Master template
     await loadAIMasterTemplate();
@@ -90,6 +97,9 @@ export async function startServer(PORT: number): Promise<void> {
 
       // Start knowledge lifecycle service (periodic cleanup)
       knowledgeLifecycle.start();
+
+      // Start database backup service
+      startBackupService();
     });
   } catch (error) {
     log.error('Failed to start server:', { err: error });
@@ -110,6 +120,9 @@ async function gracefulCleanup(): Promise<void> {
 
   // 2.5. Stop knowledge lifecycle service
   knowledgeLifecycle.stop();
+
+  // 2.6. Stop database backup service
+  stopBackupService();
 
   // 3. Stop all openvscode-server editor instances
   stopAllEditors();
