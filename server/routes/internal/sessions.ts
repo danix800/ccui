@@ -16,13 +16,12 @@ import {
 } from '@server/claude-sdk';
 import { spawnCursor } from '@server/cursor-cli';
 import { sessionMetadataDb } from '@server/database/db';
+import { autoExtractSessionKnowledge } from '@server/jobs/knowledge-extraction';
 import { queryCodex } from '@server/openai-codex';
 import { runOpencode } from '@server/opencode-cli';
-import knowledgeRepo from '@server/repositories/knowledge';
 import appSessionService from '@server/services/app-session-service';
 import { buildKnowledgeInjectionForMessage } from '@server/utils/knowledge-injection';
 import { createLogger } from '@server/utils/logger';
-import { resolveProjectId, getCurrentBranch } from '@server/utils/project-identity';
 import { transformToContractEvents } from '@server/ws/adapters/index';
 import { OPENCODE_MODELS, CODEX_MODELS, CURSOR_MODELS } from '@shared/modelConstants';
 import { isPlainRecord } from '@shared/utils/record';
@@ -851,34 +850,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         // Auto-extract knowledge from summary if explicitly enabled (default: disabled)
         // The naive approach of storing raw summaries produces low-quality entries.
         // Use the archaeology agent (P2) for high-quality extraction instead.
-        if (process.env.KNOWLEDGE_AUTO_EXTRACT === 'true') {
-          try {
-            if (!knowledgeRepo.hasEntriesForSession(sessionId)) {
-              const session = getSession(sessionId);
-              const projectPath = session?.projectPath;
-              const scope = projectPath ? `project:${resolveProjectId(projectPath)}` : 'global';
-              const branch = projectPath ? getCurrentBranch(projectPath) : null;
-
-              knowledgeRepo.save(summary, 'fact', {
-                scope: scope as 'global' | `project:${string}` | `branch:${string}`,
-                projectId: projectPath ? resolveProjectId(projectPath) : null,
-                branch,
-                confidence: 0.6,
-                sourceType: 'extraction',
-                sourceId: sessionId,
-                tags: ['auto-extracted', 'session-summary'],
-              });
-              log.info('Knowledge auto-extraction: saved session summary', { sessionId, scope });
-            } else {
-              log.debug('Knowledge auto-extraction: skipped, session already has entries', {
-                sessionId,
-              });
-            }
-          } catch (err) {
-            // Best-effort — never block summary setting
-            log.warn('Knowledge auto-extraction failed, continuing', { err, sessionId });
-          }
-        }
+        autoExtractSessionKnowledge(sessionId, undefined);
 
         res.json({ success: true, message: 'Summary set' });
       } else {

@@ -21,7 +21,7 @@ import {
 } from '@server/claude-sdk/suggestion';
 import { appSessionDb } from '@server/database/app-sessions';
 import { tokenUsageDb } from '@server/database/token-usage';
-import { autoExtractSessionKnowledge } from '@server/jobs/knowledge-cleanup';
+import { autoExtractSessionKnowledge } from '@server/jobs/knowledge-extraction';
 import { notifySessionCompleted, notifySessionError } from '@server/notifications/events';
 import { sessionEntryCache, cwdToProjectName } from '@server/services/session-entry-cache';
 import { createLogger } from '@server/utils/logger';
