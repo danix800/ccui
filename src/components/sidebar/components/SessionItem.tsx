@@ -479,7 +479,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
               className="w-6 h-6 bg-green-50 hover:bg-green-100 dark:bg-green-900/20 dark:hover:bg-green-900/40 rounded flex items-center justify-center"
               onClick={(e) => {
                 e.stopPropagation();
-                onUpdateSessionSummary(project.name, sessionId, editingSessionName || '');
+                onUpdateSessionSummary(project.path, sessionId, editingSessionName || '');
               }}
               title={t('tooltips.save')}
             >

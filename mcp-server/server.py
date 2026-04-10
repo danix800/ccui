@@ -2249,7 +2249,7 @@ async def knowledge_metrics(days: int = 7) -> str:
 
 @mcp.tool()
 async def archaeology_get_pending_sessions(
-    project_name: str,
+    project_path: str,
     limit: int = 20,
 ) -> str:
     """
@@ -2259,10 +2259,11 @@ async def archaeology_get_pending_sessions(
     knowledge extraction. Use this as the first step in an archaeology run.
 
     Args:
-        project_name: Project name to filter sessions (encoded project path)
+        project_path: The full path to the project directory
         limit: Maximum number of sessions to return (default: 20)
     """
     try:
+        project_name = path_to_project_name(project_path)
         async with httpx.AsyncClient() as client:
             response = await client.get(
                 f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge/archaeology/pending",
@@ -2293,7 +2294,7 @@ async def archaeology_get_pending_sessions(
 @mcp.tool()
 async def archaeology_get_unprocessed_messages(
     session_id: str,
-    project_name: str,
+    project_path: str,
 ) -> str:
     """
     Get unprocessed messages from a session for knowledge extraction.
@@ -2303,9 +2304,10 @@ async def archaeology_get_unprocessed_messages(
 
     Args:
         session_id: Session ID to read messages from
-        project_name: Project name (encoded project path)
+        project_path: The full path to the project directory
     """
     try:
+        project_name = path_to_project_name(project_path)
         async with httpx.AsyncClient() as client:
             response = await client.get(
                 f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge/archaeology/sessions/{session_id}/unprocessed",
@@ -2345,7 +2347,7 @@ async def archaeology_get_unprocessed_messages(
 @mcp.tool()
 async def archaeology_mark_processed(
     session_id: str,
-    project_name: str,
+    project_path: str,
     processed_up_to: int,
     extracted_count: int = 0,
     skipped_count: int = 0,
@@ -2358,12 +2360,13 @@ async def archaeology_mark_processed(
 
     Args:
         session_id: Session ID that was processed
-        project_name: Project name (encoded project path)
+        project_path: The full path to the project directory
         processed_up_to: Message index up to which processing is complete
         extracted_count: Number of knowledge entries extracted in this batch
         skipped_count: Number of candidates skipped (duplicates, low quality)
     """
     try:
+        project_name = path_to_project_name(project_path)
         async with httpx.AsyncClient() as client:
             response = await client.post(
                 f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge/archaeology/sessions/{session_id}/mark-processed",

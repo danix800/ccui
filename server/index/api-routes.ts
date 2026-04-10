@@ -709,8 +709,8 @@ export function mountRoutes(app: Application, _PORT: number): void {
   // If `?projectPath=` query param is provided and :projectName is the literal
   // placeholder default, encode projectPath and inject it as projectName.
   // This allows callers to pass raw project paths instead of pre-encoded names.
-  app.param('projectName', (req: Request, _res: Response, next, value: string) => {
-    if (!value && req.query.projectPath) {
+  app.param('projectName', (req: Request, _res: Response, next, _value: string) => {
+    if (req.query.projectPath) {
       req.params.projectName = pathToProjectName(req.query.projectPath as string);
     }
     next();

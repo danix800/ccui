@@ -1,4 +1,5 @@
 import { api } from '@/utils/api';
+import { pathToProjectName } from '@shared/utils/project-name';
 
 import type { TaskMasterTask as Task } from '@/features/taskmaster/types';
 import type { ProjectViewModel, User } from '@shared/models';
@@ -43,7 +44,9 @@ export class TaskMasterTaskService {
     }
 
     // Load tasks from the TaskMaster API endpoint
-    const response = await api.get(`/taskmaster/tasks/${encodeURIComponent(project.name)}`);
+    const response = await api.get(
+      `/taskmaster/tasks/${encodeURIComponent(pathToProjectName(project.path))}`
+    );
 
     if (!response.ok) {
       const errorData = await response.json();

@@ -2,6 +2,7 @@ import React from 'react';
 
 import { authenticatedFetch } from '@/utils/api';
 import { createLogger } from '@/utils/logger';
+import { pathToProjectName } from '@shared/utils/project-name';
 
 import type { PreviewImageArg } from '@/features/chat/components/UserMessage';
 
@@ -47,7 +48,7 @@ const LazyImage: React.FC<LazyImageProps> = ({
 
         // Use the files/content API to fetch the image
         const response = await authenticatedFetch(
-          `/api/projects/${projectName}/files/content?path=${encodeURIComponent(imagePath)}`
+          `/api/projects/${pathToProjectName(projectName)}/files/content?path=${encodeURIComponent(imagePath)}`
         );
 
         if (!response.ok) {

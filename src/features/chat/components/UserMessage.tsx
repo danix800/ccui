@@ -11,6 +11,7 @@ import { useBubbleResize } from '@/hooks/useBubbleResize';
 import { authenticatedFetch } from '@/utils/api';
 import { createLogger } from '@/utils/logger';
 import { extractSessionIdentities } from '@/utils/sessionIdentityParser';
+import { pathToProjectName } from '@shared/utils/project-name';
 
 import type { SenderType } from '@/utils/messageConverter';
 import type { SessionIdentity } from '@/utils/sessionIdentityParser';
@@ -277,7 +278,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
     videoLoadingRef.current = true;
     try {
       const response = await authenticatedFetch(
-        `/api/projects/${projectName}/files/content?path=${encodeURIComponent(videoPath)}`
+        `/api/projects/${pathToProjectName(projectName)}/files/content?path=${encodeURIComponent(videoPath)}`
       );
       if (!response.ok) throw new Error('Failed to load video');
       const blob = await response.blob();

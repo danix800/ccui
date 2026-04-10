@@ -11,6 +11,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { useFileTreeData, useFileTreeViewMode, useFileSearch } from '@/hooks/useFileOperations';
 import { authenticatedFetch } from '@/utils/api';
 import { isImageFile } from '@/utils/fileUtils';
+import { pathToProjectName } from '@shared/utils/project-name';
 
 import type { FileItem } from '@/components/CodeEditor';
 import type { FileContextMenuState } from '@/components/FileTree/FileTreeContextMenu';
@@ -25,7 +26,7 @@ const InlineImageViewer: React.FC<{ file: FileItem; onClose: () => void }> = ({
   file,
   onClose,
 }) => {
-  const imagePath = `/api/projects/${file.projectName}/files/content?path=${encodeURIComponent(file.path)}`;
+  const imagePath = `/api/projects/${pathToProjectName(file.projectName)}/files/content?path=${encodeURIComponent(file.path)}`;
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

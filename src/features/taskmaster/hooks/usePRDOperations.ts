@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { authenticatedFetch, api } from '@/utils/api';
 import { createLogger } from '@/utils/logger';
 import { PRDFileLoader } from '@/utils/PRDFileLoader';
+import { pathToProjectName } from '@shared/utils/project-name';
 
 const log = createLogger('usePRDOperations');
 
@@ -419,17 +420,19 @@ export function usePRDConflictDetector(
   // Fetch existing PRDs for conflict detection
   useEffect(() => {
     const fetchExistingPRDs = async () => {
-      if (!project?.name) {
-        log.debug('No project name available', { project });
+      if (!project?.path) {
+        log.debug('No project path available', { project });
         return;
       }
 
       try {
         setLoading(true);
         setError(null);
-        log.debug('Fetching PRDs for project', { projectName: project.name });
+        log.debug('Fetching PRDs for project', { projectPath: project.path });
 
-        const response = await api.get(`/taskmaster/prd/${encodeURIComponent(project.name)}`);
+        const response = await api.get(
+          `/taskmaster/prd/${encodeURIComponent(pathToProjectName(project.path))}`
+        );
 
         if (response.ok) {
           const data = await response.json();
@@ -451,7 +454,7 @@ export function usePRDConflictDetector(
     };
 
     fetchExistingPRDs();
-  }, [project, project?.name]);
+  }, [project, project?.path]);
 
   /**
    * Check if a filename would conflict with existing PRDs
@@ -491,13 +494,15 @@ export function usePRDConflictDetector(
    * Refresh the list of existing PRDs
    */
   const refreshPRDs = async (): Promise<void> => {
-    if (!project?.name) return;
+    if (!project?.path) return;
 
     try {
       setLoading(true);
       setError(null);
 
-      const response = await api.get(`/taskmaster/prd/${encodeURIComponent(project.name)}`);
+      const response = await api.get(
+        `/taskmaster/prd/${encodeURIComponent(pathToProjectName(project.path))}`
+      );
 
       if (response.ok) {
         const data = await response.json();
