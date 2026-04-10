@@ -10,6 +10,7 @@ import {
   waitForFileBasedApproval,
   matchesToolPermission,
 } from '@server/claude-sdk/permission-approval';
+import { resetQueryTimeout } from '@server/claude-sdk/persistent-queries';
 import { updateSessionStatus } from '@server/claude-sdk/session-management';
 import { createRequestId } from '@server/claude-sdk/utilities';
 import { notifyAskUserQuestion, notifyPermissionRequest } from '@server/notifications/events';
@@ -335,6 +336,14 @@ async function handleFileBasedPermission({
     fileBasedHook: true,
   });
 
+  // Extend the persistent query timeout while waiting for permission approval
+  // to prevent the 5-min BROWSER_KEEP_ALIVE_MS timer from closing the stream
+  if (options?.cwd && currentSessionId) {
+    const sessionKey = `${options.cwd}-${currentSessionId}`;
+    resetQueryTimeout(sessionKey);
+    log.debug('Reset persistent query timeout for file-based permission wait', { sessionKey });
+  }
+
   // Wait for file-based decision from AI Master
   const fileDecision = await waitForFileBasedApproval(
     fileRequestId,
@@ -439,6 +448,14 @@ async function handleUIPermission({
       inputSummary || undefined,
       requestId
     );
+  }
+
+  // Extend the persistent query timeout while waiting for permission approval
+  // to prevent the 5-min BROWSER_KEEP_ALIVE_MS timer from closing the stream
+  if (sdkOptions.cwd && currentSessionId) {
+    const sessionKey = `${sdkOptions.cwd}-${currentSessionId}`;
+    resetQueryTimeout(sessionKey);
+    log.debug('Reset persistent query timeout for UI permission wait', { sessionKey });
   }
 
   // Wait for the UI; if the SDK cancels, notify the UI so it can dismiss the banner.
