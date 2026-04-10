@@ -58,7 +58,7 @@
     "e2e:report": "playwright show-report",
     "release": "./release.sh",
     "fts:install": "bash scripts/download-fts5-simple.sh",
-    "postinstall": "cd mcp-server && ./setup.sh; bash scripts/postinstall-fts5.sh",
+    "postinstall": "scripts/postinstall-fts5.sh && cd mcp-server && ./setup.sh",
     "setup-mcp": "cd mcp-server && ./setup.sh",
     "prepare": "husky"
   },
