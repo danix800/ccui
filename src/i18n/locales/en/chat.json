@@ -366,6 +366,17 @@
         "minutesAgo": "{{count}}m ago",
         "hoursAgo": "{{count}}h ago",
         "daysAgo": "{{count}}d ago"
+      },
+      "guide": {
+        "injection": "Injection Metrics",
+        "injectionDesc": "FTS Hit: % of queries where full-text search found relevant knowledge (higher is better). Fallback: % that fell back to random injection (lower is better). Empty: % with no knowledge injected at all (lower is better).",
+        "feedback": "Feedback Distribution",
+        "feedbackDesc": "User and Agent ratings of injected knowledge. Relevance: was the knowledge related to the conversation? Quality: was the content accurate and useful? Source shows counts from human vs. Agent feedback.",
+        "thresholds": "Threshold Status",
+        "thresholdsDesc": "Confidence thresholds per category — knowledge below these values won't be injected. Range shows allowed bounds. 'auto' means the system calibrated this based on feedback.",
+        "adjustments": "Recent Adjustments",
+        "adjustmentsDesc": "History of automatic threshold calibrations. Shows old→new value changes and the trigger reason (e.g., filter rate too high).",
+        "colors": "Colors: green = healthy · yellow = attention · red = action needed"
       }
     },
     "metrics": {

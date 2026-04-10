@@ -1,5 +1,5 @@
-import { Loader2, RefreshCw } from 'lucide-react';
-import React, { useState } from 'react';
+import { Info, Loader2, RefreshCw } from 'lucide-react';
+import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useObservability } from '@/hooks/useObservability';
@@ -190,6 +190,66 @@ function AdjustmentsList({
   );
 }
 
+// ── Info Tooltip ───────────────────────────────────────────────────────────
+
+function InfoTooltip({ t }: { t: (k: string) => string }) {
+  const [show, setShow] = useState(false);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleEnter = () => {
+    if (hideTimer.current) {
+      clearTimeout(hideTimer.current);
+      hideTimer.current = null;
+    }
+    setShow(true);
+  };
+
+  const handleLeave = () => {
+    hideTimer.current = setTimeout(() => setShow(false), 200);
+  };
+
+  return (
+    <div className="relative" onMouseEnter={handleEnter} onMouseLeave={handleLeave}>
+      <button className="p-0.5 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors">
+        <Info size={13} />
+      </button>
+      {show && (
+        <div className="absolute right-0 top-6 z-50 w-72 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-xl p-3 text-xs text-gray-600 dark:text-gray-300 space-y-2.5">
+          <div>
+            <h5 className="font-semibold text-gray-800 dark:text-gray-100 mb-0.5">
+              {t('memory.efficiency.guide.injection')}
+            </h5>
+            <p>{t('memory.efficiency.guide.injectionDesc')}</p>
+          </div>
+          <div>
+            <h5 className="font-semibold text-gray-800 dark:text-gray-100 mb-0.5">
+              {t('memory.efficiency.guide.feedback')}
+            </h5>
+            <p>{t('memory.efficiency.guide.feedbackDesc')}</p>
+          </div>
+          <div>
+            <h5 className="font-semibold text-gray-800 dark:text-gray-100 mb-0.5">
+              {t('memory.efficiency.guide.thresholds')}
+            </h5>
+            <p>{t('memory.efficiency.guide.thresholdsDesc')}</p>
+          </div>
+          <div>
+            <h5 className="font-semibold text-gray-800 dark:text-gray-100 mb-0.5">
+              {t('memory.efficiency.guide.adjustments')}
+            </h5>
+            <p>{t('memory.efficiency.guide.adjustmentsDesc')}</p>
+          </div>
+          <div className="pt-1 border-t border-gray-100 dark:border-gray-700">
+            <p className="text-[10px] text-gray-400 dark:text-gray-500">
+              {t('memory.efficiency.guide.colors')}
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Main Component ─────────────────────────────────────────────────────────
 
 interface EfficiencyMonitorProps {
@@ -227,17 +287,20 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-3">
-      {/* Top bar: sample count, refresh, day toggle */}
+      {/* Top bar: sample count, info, refresh, day toggle */}
       <div className="flex items-center justify-between">
-        <span className="text-xs text-gray-500 dark:text-gray-400">
-          {data.injection.totalEvents} {t('memory.efficiency.totalEvents')}
-          {data.injection.totalEvents > 0 && (
-            <span className="ml-2">
-              · {t('memory.efficiency.avgInjected')} {data.injection.avgInjectedCount.toFixed(1)}{' '}
-              {t('memory.efficiency.entries')}
-            </span>
-          )}
-        </span>
+        <div className="flex items-center gap-1">
+          <span className="text-xs text-gray-500 dark:text-gray-400">
+            {data.injection.totalEvents} {t('memory.efficiency.totalEvents')}
+            {data.injection.totalEvents > 0 && (
+              <span className="ml-2">
+                · {t('memory.efficiency.avgInjected')} {data.injection.avgInjectedCount.toFixed(1)}{' '}
+                {t('memory.efficiency.entries')}
+              </span>
+            )}
+          </span>
+          <InfoTooltip t={t} />
+        </div>
         <div className="flex items-center gap-1.5">
           <button
             onClick={() => refresh()}
