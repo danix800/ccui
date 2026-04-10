@@ -553,9 +553,9 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
           </div>
         </div>
 
-        {/* Tab buttons */}
+        {/* Tab buttons — right-aligned, adjacent to controls */}
         {!isMinimized && (
-          <div className="flex window-controls">
+          <div className="flex ml-auto window-controls">
             {(['knowledge', 'efficiency'] as const).map((tabId) => (
               <button
                 key={tabId}
@@ -577,16 +577,18 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
 
         {/* Right controls */}
         <div className="flex items-center space-x-1 window-controls">
-          <button
-            onClick={() => refresh()}
-            className="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors"
-            title={t('memory.refresh')}
-          >
-            <RefreshCw
-              size={14}
-              className={isLoadingMetrics || isLoadingEntries ? 'animate-spin' : ''}
-            />
-          </button>
+          {activeTab === 'knowledge' && (
+            <button
+              onClick={() => refresh()}
+              className="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors"
+              title={t('memory.refresh')}
+            >
+              <RefreshCw
+                size={14}
+                className={isLoadingMetrics || isLoadingEntries ? 'animate-spin' : ''}
+              />
+            </button>
+          )}
           <button
             onClick={toggleMinimize}
             className="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors"
