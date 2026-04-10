@@ -2279,10 +2279,13 @@ async def archaeology_get_pending_sessions(
 
                 lines = [f"Found {len(sessions)} pending sessions:\n"]
                 for s in sessions:
+                    topic = s.get("topic")
+                    topic_line = f"\n  Topic: {topic}" if topic else ""
                     lines.append(
                         f"- Session {s['sessionId']}: "
                         f"{s['unprocessedCount']} unprocessed messages "
                         f"(total: {s['totalMessages']}, processed: {s['processedUpTo']})"
+                        f"{topic_line}"
                     )
                 return "\n".join(lines)
             else:
@@ -2295,47 +2298,66 @@ async def archaeology_get_pending_sessions(
 async def archaeology_get_unprocessed_messages(
     session_id: str,
     project_path: str,
+    limit: int | None = None,
+    offset: int | None = None,
 ) -> str:
     """
     Get unprocessed messages from a session for knowledge extraction.
 
-    Returns messages from the last processed position onward. Use this to
-    read through a session's conversation and identify extractable knowledge.
+    Returns filtered conversation messages (empty messages excluded) from the
+    last processed position onward. Each message includes a cursor value for
+    incremental progress tracking.
 
     Args:
         session_id: Session ID to read messages from
         project_path: The full path to the project directory
+        limit: Maximum number of messages to return (default: all)
+        offset: Skip this many filtered messages before returning (default: 0)
     """
     try:
         project_name = path_to_project_name(project_path)
+        params: dict[str, str] = {"projectName": project_name}
+        if limit is not None:
+            params["limit"] = str(limit)
+        if offset is not None:
+            params["offset"] = str(offset)
+
         async with httpx.AsyncClient() as client:
             response = await client.get(
                 f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge/archaeology/sessions/{session_id}/unprocessed",
-                params={"projectName": project_name},
+                params=params,
                 headers=get_headers(),
                 timeout=60.0,
             )
             if response.status_code == 200:
                 data = response.json()
                 messages = data.get("messages", [])
-                total = data.get("total", 0)
-                processed_up_to = data.get("processedUpTo", 0)
+                stats = data.get("stats", {})
+                filtered_total = data.get("filteredTotal", 0)
+                returned_count = data.get("returnedCount", 0)
+                has_more = data.get("hasMore", False)
 
                 if not messages:
                     return f"No unprocessed messages for session {session_id}."
 
                 lines = [
-                    f"Session {session_id}: {len(messages)} unprocessed messages "
-                    f"(from index {processed_up_to}, total in session: {total})\n"
+                    f"Session {session_id}: {filtered_total} filtered messages "
+                    f"(raw total: {data.get('total', 0)})",
+                    f"Stats: {stats.get('userCount', 0)} user, "
+                    f"{stats.get('assistantCount', 0)} assistant, "
+                    f"{stats.get('totalChars', 0)} chars, "
+                    f"avg {stats.get('avgLength', 0)} chars/msg",
+                    f"Showing {returned_count} of {filtered_total} (hasMore: {has_more})\n",
                 ]
 
                 for msg in messages:
                     role = msg.get("role", "unknown")
                     content = msg.get("content", "")
+                    cursor = msg.get("cursor", "")
                     # Truncate very long messages for readability
                     if isinstance(content, str) and len(content) > 2000:
                         content = content[:2000] + "... [truncated]"
-                    lines.append(f"[{role}]: {content}\n")
+                    lines.append(f"[cursor:{cursor}][{role}]: {content}\n")
 
                 return "\n".join(lines)
             else:
@@ -2348,7 +2370,7 @@ async def archaeology_get_unprocessed_messages(
 async def archaeology_mark_processed(
     session_id: str,
     project_path: str,
-    processed_up_to: int,
+    cursor: int,
     extracted_count: int = 0,
     skipped_count: int = 0,
 ) -> str:
@@ -2356,14 +2378,14 @@ async def archaeology_mark_processed(
     Mark extraction progress for a session after processing its messages.
 
     Call this after analyzing a session's messages and extracting any knowledge.
-    Records how far processing has reached and extraction statistics.
+    Pass the cursor value from the last processed message to record progress.
 
     Args:
         session_id: Session ID that was processed
         project_path: The full path to the project directory
-        processed_up_to: Message index up to which processing is complete
+        cursor: Cursor value from the last processed message
         extracted_count: Number of knowledge entries extracted in this batch
-        skipped_count: Number of candidates skipped (duplicates, low quality)
+        skipped_count: Number of candidates reviewed but not extracted
     """
     try:
         project_name = path_to_project_name(project_path)
@@ -2372,7 +2394,7 @@ async def archaeology_mark_processed(
                 f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge/archaeology/sessions/{session_id}/mark-processed",
                 json={
                     "projectName": project_name,
-                    "processedUpTo": processed_up_to,
+                    "cursor": cursor,
                     "extractedCount": extracted_count,
                     "skippedCount": skipped_count,
                 },
@@ -2381,7 +2403,7 @@ async def archaeology_mark_processed(
             )
             if response.status_code == 200:
                 return (
-                    f"Marked session {session_id} as processed up to message {processed_up_to}. "
+                    f"Marked session {session_id} progress at cursor {cursor}. "
                     f"Extracted: {extracted_count}, Skipped: {skipped_count}."
                 )
             else:

@@ -155,9 +155,10 @@ export default function createArchaeologyRouter(dependencies: ArchaeologyDepende
           uuid?: string;
         }
         const allFiltered = (result.messages as RawMessage[])
-          .filter((m) => m.type && conversationTypes.has(m.type) && m.message)
-          .map((m) => {
-            const rawContent = m.message!.content;
+          .map((m, i) => ({ raw: m, rawIndex: baseOffset + i }))
+          .filter(({ raw }) => raw.type && conversationTypes.has(raw.type) && raw.message)
+          .map(({ raw, rawIndex }) => {
+            const rawContent = raw.message!.content;
             let text = '';
             if (typeof rawContent === 'string') {
               text = rawContent;
@@ -168,10 +169,11 @@ export default function createArchaeologyRouter(dependencies: ArchaeologyDepende
                 .join('\n');
             }
             return {
-              role: m.message!.role ?? m.type,
+              cursor: rawIndex + 1, // opaque cursor: next read position
+              role: raw.message!.role ?? raw.type,
               content: text,
-              timestamp: m.timestamp,
-              uuid: m.uuid,
+              timestamp: raw.timestamp,
+              uuid: raw.uuid,
             };
           })
           // Filter out empty-content messages (tool calls, system noise)
@@ -196,7 +198,7 @@ export default function createArchaeologyRouter(dependencies: ArchaeologyDepende
           success: true,
           sessionId,
           projectName,
-          processedUpTo: baseOffset,
+          cursor: baseOffset,
           messages: paginated,
           total: result.total,
           filteredTotal: allFiltered.length,
@@ -226,22 +228,23 @@ export default function createArchaeologyRouter(dependencies: ArchaeologyDepende
     express.json(),
     (req: Request, res: Response): void => {
       const { sessionId } = req.params;
-      const { projectName, processedUpTo, extractedCount, skippedCount } = req.body;
+      const { projectName, cursor, processedUpTo, extractedCount, skippedCount } = req.body;
+      const position = cursor ?? processedUpTo; // cursor preferred, processedUpTo for backward compat
 
-      if (!projectName || processedUpTo === undefined) {
-        res.status(400).json({ error: 'projectName and processedUpTo are required' });
+      if (!projectName || position === undefined) {
+        res.status(400).json({ error: 'projectName and cursor are required' });
         return;
       }
 
       try {
         // Get total messages to store alongside progress
         const existing = extractionProgressDb.getProgress(sessionId);
-        const totalMessages = existing?.total_messages ?? processedUpTo;
+        const totalMessages = existing?.total_messages ?? position;
 
         extractionProgressDb.upsertProgress(
           sessionId,
           projectName,
-          processedUpTo,
+          position,
           totalMessages,
           extractedCount ?? 0,
           skippedCount ?? 0
@@ -249,7 +252,7 @@ export default function createArchaeologyRouter(dependencies: ArchaeologyDepende
 
         log.info('Archaeology: marked progress', {
           sessionId,
-          processedUpTo,
+          cursor: position,
           extractedCount,
           skippedCount,
         });
@@ -257,7 +260,7 @@ export default function createArchaeologyRouter(dependencies: ArchaeologyDepende
         res.json({
           success: true,
           sessionId,
-          processedUpTo,
+          cursor: position,
         });
       } catch (error) {
         log.error('Archaeology: mark-processed error', { err: error, sessionId });
