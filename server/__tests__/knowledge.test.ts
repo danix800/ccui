@@ -1232,6 +1232,79 @@ describe('Layer 1.7 — Observability (events, config, feedback, calibration)', 
     expect(r.success).toBe(true);
     expect(r.confidence).toBeCloseTo(0.7, 2); // unchanged
   });
+
+  describe('Extraction metrics in getObservabilityStats', () => {
+    test('OBS-EXT-01: returns zero extraction stats when no extraction data exists', () => {
+      const stats = kRepo.getObservabilityStats(7);
+      expect(stats.extraction).toBeDefined();
+      expect(stats.extraction.totalExtracted).toBe(0);
+      expect(stats.extraction.sessionsProcessed).toBe(0);
+      expect(stats.extraction.pendingSessions).toBe(0);
+      expect(stats.extraction.survivalRate).toBe(0);
+      expect(stats.extraction.citationRate).toBe(0);
+      expect(stats.extraction.avgCurrentConfidence).toBe(0);
+      expect(stats.extraction.dedupSkipRate).toBe(0);
+    });
+
+    test('OBS-EXT-02: totalExtracted counts entries with source_type extraction', () => {
+      kDb.create('extracted fact 1', 'fact', { sourceType: 'extraction', confidence: 0.6 });
+      kDb.create('extracted fact 2', 'fact', { sourceType: 'extraction', confidence: 0.7 });
+      kDb.create('normal fact', 'fact', { sourceType: 'session', confidence: 0.8 });
+
+      const stats = kRepo.getObservabilityStats(7);
+      expect(stats.extraction.totalExtracted).toBe(2);
+    });
+
+    test('OBS-EXT-03: avgCurrentConfidence averages active extraction entries', () => {
+      kDb.create('e1', 'fact', { sourceType: 'extraction', confidence: 0.6 });
+      kDb.create('e2', 'fact', { sourceType: 'extraction', confidence: 0.8 });
+
+      const stats = kRepo.getObservabilityStats(7);
+      expect(stats.extraction.avgCurrentConfidence).toBeCloseTo(0.7, 2);
+    });
+
+    test('OBS-EXT-04: sessionsProcessed and pendingSessions from extraction_progress', () => {
+      epDb.registerSession('s1', 'proj', 50);
+      epDb.registerSession('s2', 'proj', 30);
+      epDb.upsertProgress('s1', 'proj', 50, 50, 5, 10); // fully processed
+
+      const stats = kRepo.getObservabilityStats(7);
+      expect(stats.extraction.sessionsProcessed).toBe(1);
+      expect(stats.extraction.pendingSessions).toBe(1); // s2 unprocessed
+    });
+
+    test('OBS-EXT-05: citationRate from injection event injected_ids', () => {
+      const e1 = kDb.create('cited', 'fact', { sourceType: 'extraction', confidence: 0.6 });
+      const e2 = kDb.create('uncited', 'fact', { sourceType: 'extraction', confidence: 0.6 });
+
+      // Record injection event that includes e1 but not e2
+      kDb.recordEvent({
+        eventType: 'injection_fts',
+        injectedCount: 1,
+        injectedIds: [e1.id],
+      });
+
+      const stats = kRepo.getObservabilityStats(30);
+      expect(stats.extraction.citationRate).toBeCloseTo(0.5, 2); // 1 of 2 cited
+      // Verify e2 is used to suppress unused variable warning
+      expect(e2.id).toBeDefined();
+    });
+
+    test('OBS-EXT-06: dedupSkipRate from extraction_archaeology event metadata', () => {
+      kDb.recordEvent({
+        eventType: 'extraction_archaeology',
+        metadata: { extractedCount: 3, dedupMatchCount: 2 },
+      });
+      kDb.recordEvent({
+        eventType: 'extraction_archaeology',
+        metadata: { extractedCount: 5, dedupMatchCount: 0 },
+      });
+
+      const stats = kRepo.getObservabilityStats(30);
+      // total dedup = 2, total extracted = 8, denominator = 10
+      expect(stats.extraction.dedupSkipRate).toBeCloseTo(0.2, 2);
+    });
+  });
 });
 
 // ============================================================================
