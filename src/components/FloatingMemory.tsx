@@ -15,6 +15,7 @@ import {
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import EfficiencyMonitor from '@/components/EfficiencyMonitor';
 import { useDraggable, useResizable } from '@/hooks/useDraggable';
 import { useKnowledge } from '@/hooks/useKnowledge';
 import { bringToFront } from '@/utils/windowZIndex';
@@ -360,6 +361,27 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
   const [searchInput, setSearchInput] = useState('');
   const searchTimer = useRef<NodeJS.Timeout | null>(null);
 
+  type MemoryTab = 'knowledge' | 'efficiency';
+
+  const [activeTab, setActiveTab] = useState<MemoryTab>(() => {
+    try {
+      const saved = localStorage.getItem('floatingMemoryTab') as MemoryTab | null;
+      if (saved && ['knowledge', 'efficiency'].includes(saved)) return saved;
+    } catch {
+      /* ignore */
+    }
+    return 'knowledge';
+  });
+
+  const setTab = useCallback((tab: MemoryTab) => {
+    setActiveTab(tab);
+    try {
+      localStorage.setItem('floatingMemoryTab', tab);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   useEffect(() => {
     localStorage.setItem('floatingMemoryMinimized', String(isMinimized));
   }, [isMinimized]);
@@ -531,6 +553,28 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
           </div>
         </div>
 
+        {/* Tab buttons */}
+        {!isMinimized && (
+          <div className="flex">
+            {(['knowledge', 'efficiency'] as const).map((tabId) => (
+              <button
+                key={tabId}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setTab(tabId);
+                }}
+                className={`px-2.5 py-1 text-[11px] border-b-2 transition-colors ${
+                  activeTab === tabId
+                    ? 'text-gray-700 dark:text-gray-200 border-blue-500'
+                    : 'text-gray-400 dark:text-gray-500 border-transparent hover:text-gray-600 dark:hover:text-gray-300'
+                }`}
+              >
+                {t(`memory.tabs.${tabId}`)}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Right controls */}
         <div className="flex items-center space-x-1 window-controls">
           <button
@@ -570,189 +614,195 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
       {/* Content */}
       {!isMinimized && (
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-          {/* Toolbar: filters + search + add */}
-          <div className="flex items-center gap-1.5 px-3 py-1.5 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 flex-shrink-0">
-            {/* Category filter */}
-            <select
-              value={filters.category}
-              onChange={(e) =>
-                setFilters({ ...filters, category: e.target.value as KnowledgeCategory | '' })
-              }
-              className="text-xs border border-gray-300 dark:border-gray-600 rounded px-1.5 py-1 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
-            >
-              <option value="">{t('memory.entries.allCategories')}</option>
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-
-            {/* Status filter */}
-            <select
-              value={filters.status}
-              onChange={(e) =>
-                setFilters({
-                  ...filters,
-                  status: e.target.value as '' | 'active' | 'deprecated' | 'contested',
-                })
-              }
-              className="text-xs border border-gray-300 dark:border-gray-600 rounded px-1.5 py-1 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
-            >
-              <option value="">{t('memory.entries.allStatuses')}</option>
-              <option value="active">active</option>
-              <option value="contested">contested</option>
-              <option value="deprecated">deprecated</option>
-            </select>
-
-            {/* Search */}
-            <div className="flex-1 relative">
-              <Search
-                size={12}
-                className="absolute left-1.5 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-              <input
-                type="text"
-                value={searchInput}
-                onChange={(e) => handleSearchChange(e.target.value)}
-                placeholder={t('memory.entries.search')}
-                className="w-full text-xs border border-gray-300 dark:border-gray-600 rounded pl-5 pr-5 py-1 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
-              />
-              {searchInput && (
-                <button
-                  onClick={() => handleSearchChange('')}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  <XCircle size={12} />
-                </button>
-              )}
-            </div>
-
-            {/* Add button */}
-            <button
-              onClick={() => setShowAddForm(!showAddForm)}
-              className={`p-1 rounded transition-colors ${
-                showAddForm
-                  ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400'
-                  : 'text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
-              }`}
-              title={t('memory.add.button')}
-            >
-              <Plus size={14} />
-            </button>
-          </div>
-
-          {/* Add form (inline) */}
-          {showAddForm && (
-            <AddForm onSave={addEntry} onCancel={() => setShowAddForm(false)} t={t} />
-          )}
-
-          {/* Metrics overview (collapsible) */}
-          {metrics && <MetricsBar metrics={metrics} t={t} />}
-
-          {/* Entry list */}
-          <div className="flex-1 min-h-0 overflow-y-auto px-2 py-1.5">
-            {isLoadingEntries && entries.length === 0 ? (
-              <div className="flex items-center justify-center h-full">
-                <Loader2 size={24} className="animate-spin text-gray-400" />
-              </div>
-            ) : entries.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full text-gray-400 dark:text-gray-500">
-                <Brain size={36} className="mb-2 opacity-50" />
-                <span className="text-sm">{t('memory.entries.empty')}</span>
-              </div>
-            ) : (
-              entries.map((entry, idx) => (
-                <EntryCard
-                  key={entry.id}
-                  index={(page - 1) * pageSize + idx + 1}
-                  entry={entry}
-                  expanded={expandedEntryId === entry.id}
-                  onToggle={() =>
-                    setExpandedEntryId(expandedEntryId === entry.id ? null : entry.id)
+          {activeTab === 'efficiency' ? (
+            <EfficiencyMonitor enabled={activeTab === 'efficiency'} />
+          ) : (
+            <>
+              {/* Toolbar: filters + search + add */}
+              <div className="flex items-center gap-1.5 px-3 py-1.5 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 flex-shrink-0">
+                {/* Category filter */}
+                <select
+                  value={filters.category}
+                  onChange={(e) =>
+                    setFilters({ ...filters, category: e.target.value as KnowledgeCategory | '' })
                   }
-                  onDeprecate={() => deprecateEntry(entry.id)}
-                  onDelete={() => deleteEntry(entry.id)}
-                  t={t}
-                />
-              ))
-            )}
-          </div>
-
-          {/* Footer: category badges + source distribution + pagination */}
-          <div className="flex items-center gap-1.5 px-2 py-1.5 pr-6 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 flex-shrink-0 flex-wrap">
-            {/* Category badges */}
-            {metrics &&
-              Object.entries(metrics.inventory.byCategory ?? {}).map(([cat, count]) => (
-                <span
-                  key={cat}
-                  className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium ${CATEGORY_COLORS[cat as KnowledgeCategory] ?? 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'}`}
+                  className="text-xs border border-gray-300 dark:border-gray-600 rounded px-1.5 py-1 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
                 >
-                  {cat} <strong>{count as number}</strong>
-                </span>
-              ))}
+                  <option value="">{t('memory.entries.allCategories')}</option>
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
 
-            {/* Source distribution */}
-            {metrics &&
-              Object.entries(metrics.inventory.bySourceType ?? {}).map(([type, count]) => (
-                <span
-                  key={type}
-                  className="inline-flex items-center gap-0.5 text-[10px] text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 rounded px-1.5 py-0.5"
+                {/* Status filter */}
+                <select
+                  value={filters.status}
+                  onChange={(e) =>
+                    setFilters({
+                      ...filters,
+                      status: e.target.value as '' | 'active' | 'deprecated' | 'contested',
+                    })
+                  }
+                  className="text-xs border border-gray-300 dark:border-gray-600 rounded px-1.5 py-1 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
                 >
-                  {type} <strong>{count as number}</strong>
-                </span>
-              ))}
+                  <option value="">{t('memory.entries.allStatuses')}</option>
+                  <option value="active">active</option>
+                  <option value="contested">contested</option>
+                  <option value="deprecated">deprecated</option>
+                </select>
 
-            {/* Confidence histogram (sparkline) */}
-            {metrics &&
-              (() => {
-                const histValues = Object.values(metrics.inventory.confidenceHistogram ?? {});
-                const maxH = histValues.length > 0 ? Math.max(...histValues, 1) : 1;
-                return (
-                  <div
-                    className="inline-flex items-end gap-px h-3 ml-0.5"
-                    title={t('memory.metrics.confidence')}
-                  >
-                    {Object.entries(metrics.inventory.confidenceHistogram ?? {}).map(
-                      ([bucket, val]) => (
-                        <div
-                          key={bucket}
-                          className="w-2 bg-blue-400 dark:bg-blue-500 rounded-sm"
-                          style={{ height: `${Math.max((val / maxH) * 100, 10)}%` }}
-                          title={`${bucket}: ${val}`}
-                        />
-                      )
-                    )}
-                  </div>
-                );
-              })()}
+                {/* Search */}
+                <div className="flex-1 relative">
+                  <Search
+                    size={12}
+                    className="absolute left-1.5 top-1/2 -translate-y-1/2 text-gray-400"
+                  />
+                  <input
+                    type="text"
+                    value={searchInput}
+                    onChange={(e) => handleSearchChange(e.target.value)}
+                    placeholder={t('memory.entries.search')}
+                    className="w-full text-xs border border-gray-300 dark:border-gray-600 rounded pl-5 pr-5 py-1 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                  />
+                  {searchInput && (
+                    <button
+                      onClick={() => handleSearchChange('')}
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    >
+                      <XCircle size={12} />
+                    </button>
+                  )}
+                </div>
 
-            {/* Spacer */}
-            <div className="flex-1" />
-
-            {/* Pagination */}
-            {totalCount > 0 && (
-              <div className="flex items-center gap-1.5 flex-shrink-0">
+                {/* Add button */}
                 <button
-                  onClick={() => setPage(Math.max(1, page - 1))}
-                  disabled={page <= 1}
-                  className="p-0.5 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                  onClick={() => setShowAddForm(!showAddForm)}
+                  className={`p-1 rounded transition-colors ${
+                    showAddForm
+                      ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400'
+                      : 'text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                  }`}
+                  title={t('memory.add.button')}
                 >
-                  <ChevronLeft size={14} />
-                </button>
-                <span className="text-[10px] text-gray-500 dark:text-gray-400 whitespace-nowrap">
-                  {t('memory.pagination.page', { current: page, total: totalPages })}
-                </span>
-                <button
-                  onClick={() => setPage(Math.min(totalPages, page + 1))}
-                  disabled={page >= totalPages}
-                  className="p-0.5 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                >
-                  <ChevronRight size={14} />
+                  <Plus size={14} />
                 </button>
               </div>
-            )}
-          </div>
+
+              {/* Add form (inline) */}
+              {showAddForm && (
+                <AddForm onSave={addEntry} onCancel={() => setShowAddForm(false)} t={t} />
+              )}
+
+              {/* Metrics overview (collapsible) */}
+              {metrics && <MetricsBar metrics={metrics} t={t} />}
+
+              {/* Entry list */}
+              <div className="flex-1 min-h-0 overflow-y-auto px-2 py-1.5">
+                {isLoadingEntries && entries.length === 0 ? (
+                  <div className="flex items-center justify-center h-full">
+                    <Loader2 size={24} className="animate-spin text-gray-400" />
+                  </div>
+                ) : entries.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center h-full text-gray-400 dark:text-gray-500">
+                    <Brain size={36} className="mb-2 opacity-50" />
+                    <span className="text-sm">{t('memory.entries.empty')}</span>
+                  </div>
+                ) : (
+                  entries.map((entry, idx) => (
+                    <EntryCard
+                      key={entry.id}
+                      index={(page - 1) * pageSize + idx + 1}
+                      entry={entry}
+                      expanded={expandedEntryId === entry.id}
+                      onToggle={() =>
+                        setExpandedEntryId(expandedEntryId === entry.id ? null : entry.id)
+                      }
+                      onDeprecate={() => deprecateEntry(entry.id)}
+                      onDelete={() => deleteEntry(entry.id)}
+                      t={t}
+                    />
+                  ))
+                )}
+              </div>
+
+              {/* Footer: category badges + source distribution + pagination */}
+              <div className="flex items-center gap-1.5 px-2 py-1.5 pr-6 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 flex-shrink-0 flex-wrap">
+                {/* Category badges */}
+                {metrics &&
+                  Object.entries(metrics.inventory.byCategory ?? {}).map(([cat, count]) => (
+                    <span
+                      key={cat}
+                      className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium ${CATEGORY_COLORS[cat as KnowledgeCategory] ?? 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'}`}
+                    >
+                      {cat} <strong>{count as number}</strong>
+                    </span>
+                  ))}
+
+                {/* Source distribution */}
+                {metrics &&
+                  Object.entries(metrics.inventory.bySourceType ?? {}).map(([type, count]) => (
+                    <span
+                      key={type}
+                      className="inline-flex items-center gap-0.5 text-[10px] text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 rounded px-1.5 py-0.5"
+                    >
+                      {type} <strong>{count as number}</strong>
+                    </span>
+                  ))}
+
+                {/* Confidence histogram (sparkline) */}
+                {metrics &&
+                  (() => {
+                    const histValues = Object.values(metrics.inventory.confidenceHistogram ?? {});
+                    const maxH = histValues.length > 0 ? Math.max(...histValues, 1) : 1;
+                    return (
+                      <div
+                        className="inline-flex items-end gap-px h-3 ml-0.5"
+                        title={t('memory.metrics.confidence')}
+                      >
+                        {Object.entries(metrics.inventory.confidenceHistogram ?? {}).map(
+                          ([bucket, val]) => (
+                            <div
+                              key={bucket}
+                              className="w-2 bg-blue-400 dark:bg-blue-500 rounded-sm"
+                              style={{ height: `${Math.max((val / maxH) * 100, 10)}%` }}
+                              title={`${bucket}: ${val}`}
+                            />
+                          )
+                        )}
+                      </div>
+                    );
+                  })()}
+
+                {/* Spacer */}
+                <div className="flex-1" />
+
+                {/* Pagination */}
+                {totalCount > 0 && (
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <button
+                      onClick={() => setPage(Math.max(1, page - 1))}
+                      disabled={page <= 1}
+                      className="p-0.5 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <ChevronLeft size={14} />
+                    </button>
+                    <span className="text-[10px] text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                      {t('memory.pagination.page', { current: page, total: totalPages })}
+                    </span>
+                    <button
+                      onClick={() => setPage(Math.min(totalPages, page + 1))}
+                      disabled={page >= totalPages}
+                      className="p-0.5 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
         </div>
       )}
 
