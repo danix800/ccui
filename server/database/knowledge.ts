@@ -1201,9 +1201,11 @@ export const extractionProgressDb = {
    * Get or create extraction progress for a session.
    */
   getProgress(sessionId: string): ExtractionProgress | null {
-    return db
-      .prepare('SELECT * FROM extraction_progress WHERE session_id = ?')
-      .get(sessionId) as ExtractionProgress | null;
+    return (
+      (db.prepare('SELECT * FROM extraction_progress WHERE session_id = ?').get(sessionId) as
+        | ExtractionProgress
+        | undefined) ?? null
+    );
   },
 
   /**

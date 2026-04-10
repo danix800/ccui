@@ -123,6 +123,18 @@ const KNOWLEDGE_SCHEMA = `
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_by TEXT DEFAULT 'system'
   );
+
+  CREATE TABLE IF NOT EXISTS extraction_progress (
+    session_id TEXT NOT NULL PRIMARY KEY,
+    project_name TEXT NOT NULL,
+    processed_up_to INTEGER NOT NULL DEFAULT 0,
+    total_messages INTEGER DEFAULT 0,
+    last_processed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    extracted_count INTEGER DEFAULT 0,
+    skipped_count INTEGER DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS idx_ep_project ON extraction_progress(project_name);
+  CREATE INDEX IF NOT EXISTS idx_ep_last ON extraction_progress(last_processed_at);
 `;
 
 const testDb = new Database(':memory:');
@@ -162,6 +174,7 @@ jest.unstable_mockModule('@server/utils/project-identity', () => ({
 // ============================================================================
 
 let kDb: any; // knowledgeDb
+let epDb: any; // extractionProgressDb
 let kRepo: any; // knowledgeRepo (default export)
 let formatKnowledge: any;
 let extractKW: any;
@@ -171,7 +184,9 @@ let runCleanup: any;
 let llmSelect: any;
 
 beforeAll(async () => {
-  kDb = (await import('@server/database/knowledge')).knowledgeDb;
+  const knowledgeMod = await import('@server/database/knowledge');
+  kDb = knowledgeMod.knowledgeDb;
+  epDb = knowledgeMod.extractionProgressDb;
   kRepo = (await import('@server/repositories/knowledge')).default;
   formatKnowledge = (await import('@server/utils/knowledge-formatter')).formatKnowledgeForContext;
   const injMod = await import('@server/utils/knowledge-injection');
@@ -189,6 +204,7 @@ beforeEach(() => {
   testDb.exec('DELETE FROM knowledge_events');
   testDb.exec('DELETE FROM knowledge_config');
   testDb.exec('DELETE FROM knowledge_entries');
+  testDb.exec('DELETE FROM extraction_progress');
   jest.clearAllMocks();
 });
 
@@ -1215,5 +1231,79 @@ describe('Layer 1.7 — Observability (events, config, feedback, calibration)', 
     const r = kRepo.submitFeedback(entry.id, 'sess-1', 'poor', 'manual', 'relevance', 'human');
     expect(r.success).toBe(true);
     expect(r.confidence).toBeCloseTo(0.7, 2); // unchanged
+  });
+});
+
+// ============================================================================
+// Layer 2: Extraction Progress (Archaeology)
+// ============================================================================
+
+describe('Layer 2: Extraction Progress (Archaeology)', () => {
+  beforeEach(() => {
+    testDb.exec('DELETE FROM extraction_progress');
+  });
+
+  test('EP-01: registerSession creates initial progress row', () => {
+    epDb.registerSession('session-1', 'test-project', 50);
+    const progress = epDb.getProgress('session-1');
+    expect(progress).not.toBeNull();
+    expect(progress!.session_id).toBe('session-1');
+    expect(progress!.project_name).toBe('test-project');
+    expect(progress!.processed_up_to).toBe(0);
+    expect(progress!.total_messages).toBe(50);
+    expect(progress!.extracted_count).toBe(0);
+  });
+
+  test('EP-02: registerSession is idempotent (INSERT OR IGNORE)', () => {
+    epDb.registerSession('session-1', 'test-project', 50);
+    epDb.registerSession('session-1', 'test-project', 100);
+    const progress = epDb.getProgress('session-1');
+    expect(progress!.total_messages).toBe(50); // first insert wins
+  });
+
+  test('EP-03: upsertProgress updates existing row with cumulative counts', () => {
+    epDb.registerSession('session-1', 'test-project', 50);
+    epDb.upsertProgress('session-1', 'test-project', 20, 50, 3, 15);
+    const p1 = epDb.getProgress('session-1');
+    expect(p1!.processed_up_to).toBe(20);
+    expect(p1!.extracted_count).toBe(3);
+
+    // Second upsert — counts should accumulate
+    epDb.upsertProgress('session-1', 'test-project', 40, 50, 2, 8);
+    const p2 = epDb.getProgress('session-1');
+    expect(p2!.processed_up_to).toBe(40);
+    expect(p2!.extracted_count).toBe(5); // 3 + 2
+    expect(p2!.skipped_count).toBe(23); // 15 + 8
+  });
+
+  test('EP-04: getPendingSessions returns only sessions with unprocessed messages', () => {
+    epDb.registerSession('s1', 'proj', 50);
+    epDb.registerSession('s2', 'proj', 30);
+    epDb.upsertProgress('s1', 'proj', 50, 50, 5, 10); // fully processed
+
+    const pending = epDb.getPendingSessions('proj');
+    expect(pending).toHaveLength(1);
+    expect(pending[0].session_id).toBe('s2');
+  });
+
+  test('EP-05: getPendingSessions filters by projectName', () => {
+    epDb.registerSession('s1', 'proj-a', 50);
+    epDb.registerSession('s2', 'proj-b', 30);
+
+    const pendingA = epDb.getPendingSessions('proj-a');
+    expect(pendingA).toHaveLength(1);
+    expect(pendingA[0].session_id).toBe('s1');
+  });
+
+  test('EP-06: updateTotalMessages updates message count', () => {
+    epDb.registerSession('s1', 'proj', 50);
+    epDb.updateTotalMessages('s1', 80);
+    const progress = epDb.getProgress('s1');
+    expect(progress!.total_messages).toBe(80);
+  });
+
+  test('EP-07: getProgress returns null for unknown session', () => {
+    const progress = epDb.getProgress('nonexistent');
+    expect(progress).toBeNull();
   });
 });
