@@ -11,6 +11,12 @@ import type { Request, Response } from 'express';
 
 const log = createLogger(import.meta.url);
 
+/**
+ * Environment variables for read-only git operations.
+ * Prevents index.lock creation during status/rev-parse calls.
+ */
+const GIT_READONLY_ENV = { ...process.env, GIT_OPTIONAL_LOCKS: '0' };
+
 const router = express.Router();
 
 // interface UserInfo {
@@ -33,7 +39,10 @@ router.get('/api/version', (req: Request, res: Response): void => {
     // Get current git branch
     let branch = '';
     try {
-      branch = execSync('git rev-parse --abbrev-ref HEAD', { encoding: 'utf-8' }).trim();
+      branch = execSync('git rev-parse --abbrev-ref HEAD', {
+        encoding: 'utf-8',
+        env: GIT_READONLY_ENV,
+      }).trim();
     } catch {
       branch = 'unknown';
     }
@@ -44,7 +53,10 @@ router.get('/api/version', (req: Request, res: Response): void => {
     // Check if working tree is dirty
     let dirty = false;
     try {
-      const status = execSync('git status --porcelain', { encoding: 'utf-8' }).trim();
+      const status = execSync('git status --porcelain', {
+        encoding: 'utf-8',
+        env: GIT_READONLY_ENV,
+      }).trim();
       dirty = status.length > 0;
     } catch {
       // Ignore
@@ -67,7 +79,10 @@ router.get('/api/version', (req: Request, res: Response): void => {
     // Optionally get tag if on a tagged commit
     let tag: string | undefined;
     try {
-      tag = execSync('git describe --exact-match --tags 2>/dev/null', { encoding: 'utf-8' }).trim();
+      tag = execSync('git describe --exact-match --tags 2>/dev/null', {
+        encoding: 'utf-8',
+        env: GIT_READONLY_ENV,
+      }).trim();
     } catch {
       // Not on a tagged commit
     }

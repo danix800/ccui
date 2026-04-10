@@ -7,6 +7,12 @@ import type { GitInfo, GitStatus } from '@shared/models/core/project';
 
 const execAsync = promisify(exec);
 
+/**
+ * Environment variables for read-only git operations.
+ * Prevents index.lock creation during status/rev-parse calls.
+ */
+const GIT_READONLY_ENV = { ...process.env, GIT_OPTIONAL_LOCKS: '0' };
+
 // Type definitions
 interface GitConfig {
   git_name: string | null;
@@ -24,7 +30,10 @@ interface ExecResult {
  */
 export function getHeadCommitShort(): string {
   try {
-    return execSync('git rev-parse --short=7 HEAD', { encoding: 'utf8' }).trim();
+    return execSync('git rev-parse --short=7 HEAD', {
+      encoding: 'utf8',
+      env: GIT_READONLY_ENV,
+    }).trim();
   } catch {
     return 'unknown';
   }
@@ -73,7 +82,7 @@ export async function getGitInfo(dirPath: string): Promise<GitInfo | undefined> 
   // the main worktree has .git as a *directory*.
   const isWorktree = dotGitStat.isFile();
 
-  const execOpts = { cwd: dirPath, timeout: 5000 };
+  const execOpts = { cwd: dirPath, timeout: 5000, env: GIT_READONLY_ENV };
 
   try {
     const [branchResult, statusResult, shaResult] = await Promise.all([

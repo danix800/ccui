@@ -68,6 +68,7 @@ export async function getGitRemoteUrl(repoPath: string): Promise<string> {
     const gitProcess = spawn('git', ['config', '--get', 'remote.origin.url'], {
       cwd: repoPath,
       stdio: ['pipe', 'pipe', 'pipe'],
+      env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
     });
 
     let stdout = '';
@@ -106,6 +107,7 @@ export async function getCommitMessages(projectPath: string, limit: number = 5):
     const gitProcess = spawn('git', ['log', `-${limit}`, '--pretty=format:%s'], {
       cwd: projectPath,
       stdio: ['pipe', 'pipe', 'pipe'],
+      env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
     });
 
     let stdout = '';

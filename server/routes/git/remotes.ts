@@ -1,6 +1,11 @@
 import express from 'express';
 
-import { getActualProjectPath, validateGitRepository, execAsync } from '@server/routes/git/shared';
+import {
+  getActualProjectPath,
+  validateGitRepository,
+  execAsync,
+  GIT_READONLY_ENV,
+} from '@server/routes/git/shared';
 import { createLogger } from '@server/utils/logger';
 
 import type { Request, Response } from 'express';
@@ -24,6 +29,7 @@ router.post('/fetch', async (req: Request, res: Response) => {
     // Get current branch and its upstream remote
     const { stdout: currentBranch } = await execAsync('git rev-parse --abbrev-ref HEAD', {
       cwd: projectPath,
+      env: GIT_READONLY_ENV,
     });
     const branch = currentBranch.trim();
 
@@ -31,6 +37,7 @@ router.post('/fetch', async (req: Request, res: Response) => {
     try {
       const { stdout } = await execAsync(`git rev-parse --abbrev-ref ${branch}@{upstream}`, {
         cwd: projectPath,
+        env: GIT_READONLY_ENV,
       });
       remoteName = stdout.trim().split('/')[0]; // Extract remote name
     } catch (_error) {
@@ -78,6 +85,7 @@ router.post('/pull', async (req: Request, res: Response) => {
     try {
       const { stdout } = await execAsync(`git rev-parse --abbrev-ref ${branch}@{upstream}`, {
         cwd: projectPath,
+        env: GIT_READONLY_ENV,
       });
       const tracking = stdout.trim();
       remoteName = tracking.split('/')[0]; // Extract remote name
@@ -154,6 +162,7 @@ router.post('/push', async (req: Request, res: Response) => {
     try {
       const { stdout } = await execAsync(`git rev-parse --abbrev-ref ${branch}@{upstream}`, {
         cwd: projectPath,
+        env: GIT_READONLY_ENV,
       });
       const tracking = stdout.trim();
       remoteName = tracking.split('/')[0]; // Extract remote name
@@ -225,6 +234,7 @@ router.post('/publish', async (req: Request, res: Response) => {
     // Get current branch to verify it matches the requested branch
     const { stdout: currentBranch } = await execAsync('git rev-parse --abbrev-ref HEAD', {
       cwd: projectPath,
+      env: GIT_READONLY_ENV,
     });
     const currentBranchName = currentBranch.trim();
 
@@ -237,7 +247,7 @@ router.post('/publish', async (req: Request, res: Response) => {
     // Check if remote exists
     let remoteName = 'origin';
     try {
-      const { stdout } = await execAsync('git remote', { cwd: projectPath });
+      const { stdout } = await execAsync('git remote', { cwd: projectPath, env: GIT_READONLY_ENV });
       const remotes = stdout
         .trim()
         .split('\n')

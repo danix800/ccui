@@ -1,6 +1,11 @@
 import express from 'express';
 
-import { getActualProjectPath, validateGitRepository, execAsync } from '@server/routes/git/shared';
+import {
+  getActualProjectPath,
+  validateGitRepository,
+  execAsync,
+  GIT_READONLY_ENV,
+} from '@server/routes/git/shared';
 import { createLogger } from '@server/utils/logger';
 
 import type { Request, Response } from 'express';
@@ -24,7 +29,10 @@ router.get('/branches', async (req: Request, res: Response) => {
     await validateGitRepository(projectPath);
 
     // Get all branches
-    const { stdout } = await execAsync('git branch -a', { cwd: projectPath });
+    const { stdout } = await execAsync('git branch -a', {
+      cwd: projectPath,
+      env: GIT_READONLY_ENV,
+    });
 
     // Parse branches
     const branches = stdout

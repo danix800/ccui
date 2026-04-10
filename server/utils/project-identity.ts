@@ -53,6 +53,7 @@ function gitOutput(args: string, cwd: string): string | null {
       encoding: 'utf8',
       stdio: ['pipe', 'pipe', 'pipe'],
       timeout: 3000,
+      env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
     }).trim();
   } catch {
     return null;

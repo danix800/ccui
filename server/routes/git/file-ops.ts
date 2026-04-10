@@ -3,7 +3,12 @@ import path from 'path';
 
 import express from 'express';
 
-import { getActualProjectPath, validateGitRepository, execAsync } from '@server/routes/git/shared';
+import {
+  getActualProjectPath,
+  validateGitRepository,
+  execAsync,
+  GIT_READONLY_ENV,
+} from '@server/routes/git/shared';
 import { createLogger } from '@server/utils/logger';
 
 import type { Request, Response } from 'express';
@@ -30,6 +35,7 @@ router.post('/discard', async (req: Request, res: Response) => {
     // Check file status to determine correct discard command
     const { stdout: statusOutput } = await execAsync(`git status --porcelain "${file}"`, {
       cwd: projectPath,
+      env: GIT_READONLY_ENV,
     });
 
     if (!statusOutput.trim()) {
@@ -81,6 +87,7 @@ router.post('/delete-untracked', async (req: Request, res: Response) => {
     // Check if file is actually untracked
     const { stdout: statusOutput } = await execAsync(`git status --porcelain "${file}"`, {
       cwd: projectPath,
+      env: GIT_READONLY_ENV,
     });
 
     if (!statusOutput.trim()) {

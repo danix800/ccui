@@ -8,6 +8,7 @@ import {
   validateGitRepository,
   stripDiffHeaders,
   execAsync,
+  GIT_READONLY_ENV,
 } from '@server/routes/git/shared';
 import { createLogger } from '@server/utils/logger';
 
@@ -37,6 +38,7 @@ router.get('/status', async (req: Request, res: Response) => {
     try {
       const { stdout: branchOutput } = await execAsync('git rev-parse --abbrev-ref HEAD', {
         cwd: projectPath,
+        env: GIT_READONLY_ENV,
       });
       branch = branchOutput.trim();
     } catch (error) {
@@ -53,6 +55,7 @@ router.get('/status', async (req: Request, res: Response) => {
     // Get git status
     const { stdout: statusOutput } = await execAsync('git status --porcelain', {
       cwd: projectPath,
+      env: GIT_READONLY_ENV,
     });
 
     const modified: string[] = [];
@@ -123,6 +126,7 @@ router.get('/diff', async (req: Request, res: Response) => {
     // Check if file is untracked or deleted
     const { stdout: statusOutput } = await execAsync(`git status --porcelain "${file}"`, {
       cwd: projectPath,
+      env: GIT_READONLY_ENV,
     });
     const isUntracked = statusOutput.startsWith('??');
     const isDeleted = statusOutput.trim().startsWith('D ') || statusOutput.trim().startsWith(' D');
@@ -147,6 +151,7 @@ router.get('/diff', async (req: Request, res: Response) => {
       // For deleted files, show the entire file content from HEAD as deletions
       const { stdout: fileContent } = await execAsync(`git show HEAD:"${file}"`, {
         cwd: projectPath,
+        env: GIT_READONLY_ENV,
       });
       const lines = fileContent.split('\n');
       diff =
@@ -157,6 +162,7 @@ router.get('/diff', async (req: Request, res: Response) => {
       // First check for unstaged changes (working tree vs index)
       const { stdout: unstagedDiff } = await execAsync(`git diff -- "${file}"`, {
         cwd: projectPath,
+        env: GIT_READONLY_ENV,
       });
 
       if (unstagedDiff) {
@@ -166,6 +172,7 @@ router.get('/diff', async (req: Request, res: Response) => {
         // If no unstaged changes, check for staged changes (index vs HEAD)
         const { stdout: stagedDiff } = await execAsync(`git diff --cached -- "${file}"`, {
           cwd: projectPath,
+          env: GIT_READONLY_ENV,
         });
         diff = stripDiffHeaders(stagedDiff) || '';
       }
@@ -198,6 +205,7 @@ router.get('/file-with-diff', async (req: Request, res: Response) => {
     // Check file status
     const { stdout: statusOutput } = await execAsync(`git status --porcelain "${file}"`, {
       cwd: projectPath,
+      env: GIT_READONLY_ENV,
     });
     const isUntracked = statusOutput.startsWith('??');
     const isDeleted = statusOutput.trim().startsWith('D ') || statusOutput.trim().startsWith(' D');
@@ -209,6 +217,7 @@ router.get('/file-with-diff', async (req: Request, res: Response) => {
       // For deleted files, get content from HEAD
       const { stdout: headContent } = await execAsync(`git show HEAD:"${file}"`, {
         cwd: projectPath,
+        env: GIT_READONLY_ENV,
       });
       oldContent = headContent;
       currentContent = headContent; // Show the deleted content in editor
@@ -229,6 +238,7 @@ router.get('/file-with-diff', async (req: Request, res: Response) => {
         try {
           const { stdout: headContent } = await execAsync(`git show HEAD:"${file}"`, {
             cwd: projectPath,
+            env: GIT_READONLY_ENV,
           });
           oldContent = headContent;
         } catch (_error) {
@@ -265,6 +275,7 @@ router.get('/remote-status', async (req: Request, res: Response) => {
     // Get current branch
     const { stdout: currentBranch } = await execAsync('git rev-parse --abbrev-ref HEAD', {
       cwd: projectPath,
+      env: GIT_READONLY_ENV,
     });
     const branch = currentBranch.trim();
 
@@ -274,6 +285,7 @@ router.get('/remote-status', async (req: Request, res: Response) => {
     try {
       const { stdout } = await execAsync(`git rev-parse --abbrev-ref ${branch}@{upstream}`, {
         cwd: projectPath,
+        env: GIT_READONLY_ENV,
       });
       trackingBranch = stdout.trim();
       remoteName = trackingBranch.split('/')[0]; // Extract remote name (e.g., "origin/main" -> "origin")
@@ -282,7 +294,10 @@ router.get('/remote-status', async (req: Request, res: Response) => {
       let hasRemote = false;
       let remoteName = null;
       try {
-        const { stdout } = await execAsync('git remote', { cwd: projectPath });
+        const { stdout } = await execAsync('git remote', {
+          cwd: projectPath,
+          env: GIT_READONLY_ENV,
+        });
         const remotes = stdout
           .trim()
           .split('\n')
@@ -307,7 +322,7 @@ router.get('/remote-status', async (req: Request, res: Response) => {
     // Get ahead/behind counts
     const { stdout: countOutput } = await execAsync(
       `git rev-list --count --left-right ${trackingBranch}...HEAD`,
-      { cwd: projectPath }
+      { cwd: projectPath, env: GIT_READONLY_ENV }
     );
 
     const [behind, ahead] = countOutput.trim().split('\t').map(Number);

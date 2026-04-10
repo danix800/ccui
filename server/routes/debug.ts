@@ -228,6 +228,12 @@ router.get('/memory/event-listeners', (_req: Request, res: Response): void => {
 
 const execAsync = promisify(exec);
 
+/**
+ * Environment variables for read-only git operations.
+ * Prevents index.lock creation during status/rev-parse calls.
+ */
+const GIT_READONLY_ENV = { ...process.env, GIT_OPTIONAL_LOCKS: '0' };
+
 interface DevServerState {
   server?: {
     pid: number;
@@ -287,6 +293,7 @@ async function listGitWorktrees(): Promise<
   const { stdout } = await execAsync('git worktree list --porcelain', {
     cwd: getProjectRoot(),
     timeout: 5000,
+    env: GIT_READONLY_ENV,
   });
 
   const result: Array<{ path: string; branch: string; isMain: boolean }> = [];
@@ -356,8 +363,8 @@ async function getWorktreeGitInfo(
 ): Promise<WorktreeGitInfo | null> {
   try {
     const [headResult, statusResult] = await Promise.all([
-      execAsync('git rev-parse --short=7 HEAD', { cwd: wtPath }),
-      execAsync('git status --porcelain', { cwd: wtPath }).catch(() => ({
+      execAsync('git rev-parse --short=7 HEAD', { cwd: wtPath, env: GIT_READONLY_ENV }),
+      execAsync('git status --porcelain', { cwd: wtPath, env: GIT_READONLY_ENV }).catch(() => ({
         stdout: '',
         stderr: '',
       })),

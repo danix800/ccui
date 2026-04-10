@@ -5,7 +5,12 @@ import express from 'express';
 
 import { queryClaudeSDK } from '@server/claude-sdk';
 import { spawnCursor } from '@server/cursor-cli';
-import { getActualProjectPath, validateGitRepository, execAsync } from '@server/routes/git/shared';
+import {
+  getActualProjectPath,
+  validateGitRepository,
+  execAsync,
+  GIT_READONLY_ENV,
+} from '@server/routes/git/shared';
 import { createLogger } from '@server/utils/logger';
 import { isRecord } from '@shared/utils/record';
 
@@ -76,7 +81,7 @@ router.post('/initial-commit', async (req: Request, res: Response) => {
 
     // Check if there are already commits
     try {
-      await execAsync('git rev-parse HEAD', { cwd: projectPath });
+      await execAsync('git rev-parse HEAD', { cwd: projectPath, env: GIT_READONLY_ENV });
       return res
         .status(400)
         .json({ error: 'Repository already has commits. Use regular commit instead.' });
@@ -189,7 +194,7 @@ router.get('/commits', async (req: Request, res: Response) => {
     // Get commit log with stats
     const { stdout } = await execAsync(
       `git log --pretty=format:'%H|%an|%ae|%ad|%D|%s' --date=relative -n ${limit}`,
-      { cwd: projectPath }
+      { cwd: projectPath, env: GIT_READONLY_ENV }
     );
 
     const commits = stdout
@@ -213,6 +218,7 @@ router.get('/commits', async (req: Request, res: Response) => {
       try {
         const { stdout: stats } = await execAsync(`git show --stat --format='' ${commit.hash}`, {
           cwd: projectPath,
+          env: GIT_READONLY_ENV,
         });
         commit.stats = stats.trim().split('\n').pop() || ''; // Get the summary line
       } catch (_error) {
@@ -242,7 +248,10 @@ router.get('/commit-diff', async (req: Request, res: Response) => {
     const projectPath = await getActualProjectPath(project);
 
     // Get diff for the commit
-    const { stdout } = await execAsync(`git show ${commit}`, { cwd: projectPath });
+    const { stdout } = await execAsync(`git show ${commit}`, {
+      cwd: projectPath,
+      env: GIT_READONLY_ENV,
+    });
 
     res.json({ diff: stdout });
   } catch (error) {
@@ -279,7 +288,10 @@ router.post('/generate-commit-message', async (req: Request, res: Response) => {
     let diffContext = '';
     for (const file of files) {
       try {
-        const { stdout } = await execAsync(`git diff HEAD -- "${file}"`, { cwd: projectPath });
+        const { stdout } = await execAsync(`git diff HEAD -- "${file}"`, {
+          cwd: projectPath,
+          env: GIT_READONLY_ENV,
+        });
         if (stdout) {
           diffContext += `\n--- ${file} ---\n${stdout}`;
         }

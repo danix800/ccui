@@ -10,6 +10,17 @@ const execAsync = promisify(exec);
 
 const log = createLogger(import.meta.url);
 
+/**
+ * Environment variables for read-only git operations.
+ * GIT_OPTIONAL_LOCKS=0 prevents git from refreshing the index stat cache
+ * (which creates index.lock) during read-only commands like `git status`,
+ * `git diff`, `git log`, etc. This avoids lock conflicts with concurrent
+ * git write operations (e.g., from Claude Code agent sessions).
+ *
+ * See: https://git-scm.com/docs/git#Documentation/git.txt-codeGITOPTIONALLOCKScode
+ */
+export const GIT_READONLY_ENV = { ...process.env, GIT_OPTIONAL_LOCKS: '0' };
+
 // Helper function to get the actual project path from the encoded project name
 export async function getActualProjectPath(projectName: string): Promise<string> {
   try {
@@ -65,6 +76,7 @@ export async function validateGitRepository(projectPath: string): Promise<void> 
     // Use --show-toplevel to get the root of the git repository
     const { stdout: gitRoot } = await execAsync('git rev-parse --show-toplevel', {
       cwd: projectPath,
+      env: GIT_READONLY_ENV,
     });
     const normalizedGitRoot = path.resolve(gitRoot.trim());
     const normalizedProjectPath = path.resolve(projectPath);
