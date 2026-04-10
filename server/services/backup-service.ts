@@ -1,3 +1,4 @@
+import { execSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { pipeline } from 'stream/promises';
@@ -39,11 +40,20 @@ function formatTimestamp(): string {
   return new Date().toISOString().replace(/[-:]/g, '').split('.')[0];
 }
 
+function getGitShortSha(): string {
+  try {
+    return execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
+  } catch {
+    return 'unknown';
+  }
+}
+
 export interface BackupInfo {
   filename: string;
   size: number;
   mtime: Date;
   version: number;
+  commit: string;
   reason: string;
 }
 
@@ -61,8 +71,9 @@ export async function createBackup(
   }
 
   const version = getSchemaVersion();
+  const commit = getGitShortSha();
   const timestamp = formatTimestamp();
-  const filename = `auth.v${version}.${timestamp}.${reason}.db.gz`;
+  const filename = `auth.v${version}.${commit}.${timestamp}.${reason}.db.gz`;
   const finalPath = path.join(backupDir, filename);
   const tempPath = finalPath.replace('.db.gz', '.db.tmp');
 
@@ -140,13 +151,14 @@ export function listBackups(): BackupInfo[] {
       .map((filename) => {
         const filepath = path.join(backupDir, filename);
         const stat = fs.statSync(filepath);
-        // Filename format: auth.v{version}.{timestamp}.{reason}.db.gz
+        // Filename format: auth.v{version}.{commit}.{timestamp}.{reason}.db.gz
         const stem = filename.slice(0, -'.db.gz'.length);
         const parts = stem.split('.');
         const versionMatch = parts[1]?.match(/^v(\d+)$/);
         const version = versionMatch ? parseInt(versionMatch[1], 10) : 0;
-        const reason = parts.slice(3).join('.') || 'unknown';
-        return { filename, size: stat.size, mtime: stat.mtime, version, reason };
+        const commit = parts[2] || 'unknown';
+        const reason = parts.slice(4).join('.') || 'unknown';
+        return { filename, size: stat.size, mtime: stat.mtime, version, commit, reason };
       })
       .sort((a, b) => b.mtime.getTime() - a.mtime.getTime());
   } catch (err) {
