@@ -646,7 +646,9 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
       // Ensure toolName is a string for further processing
       const toolNameStr = typeof toolName === 'string' ? toolName : '';
       const toolInputStr = typeof toolInput === 'string' ? toolInput : '';
-      const toolResultObj = toolResult as { isError?: boolean; content?: string } | undefined;
+      const toolResultObj = toolResult as
+        | { isError?: boolean; content?: string; rawContent?: string }
+        | undefined;
       const hiddenToolNames = [
         'Edit',
         'ApplyPatch',
@@ -935,6 +937,11 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                     : String(resultRecord?.content ?? '')
                 );
                 if (!resultContent) return null;
+                const rawJson =
+                  resultRecord &&
+                  typeof (resultRecord as Record<string, unknown>).rawContent === 'string'
+                    ? ((resultRecord as Record<string, unknown>).rawContent as string)
+                    : undefined;
                 return (
                   <details>
                     <summary className="cursor-pointer text-sm text-green-700 dark:text-green-400 py-1 select-none flex items-center gap-1.5">
@@ -953,8 +960,25 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                       </svg>
                       Tool Result ({resultContent.length} chars)
                     </summary>
-                    <div className="mt-1 text-xs bg-gray-50 dark:bg-gray-800/50 border border-gray-200/60 dark:border-gray-700/60 p-3 rounded-lg overflow-hidden text-gray-700 dark:text-gray-300 max-h-[300px] overflow-y-auto prose prose-xs dark:prose-invert prose-pre:text-xs prose-pre:p-2 prose-code:text-xs">
+                    <div className="group/result relative mt-1 text-xs bg-gray-50 dark:bg-gray-800/50 border border-gray-200/60 dark:border-gray-700/60 p-3 rounded-lg overflow-hidden text-gray-700 dark:text-gray-300 max-h-[300px] overflow-y-auto prose prose-xs dark:prose-invert prose-pre:text-xs prose-pre:p-2 prose-code:text-xs">
                       <Markdown>{resultContent}</Markdown>
+                      {/* Hover copy buttons */}
+                      <div className="sticky bottom-0 flex justify-end gap-1 pt-1 opacity-0 group-hover/result:opacity-100 transition-opacity">
+                        {rawJson && (
+                          <CopyButton
+                            text={rawJson}
+                            variant="ghost"
+                            className="!p-1 text-[10px] flex items-center gap-0.5 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm rounded shadow-sm border border-gray-200/60 dark:border-gray-700/60"
+                            label="JSON"
+                          />
+                        )}
+                        <CopyButton
+                          text={resultContent}
+                          variant="ghost"
+                          className="!p-1 text-[10px] flex items-center gap-0.5 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm rounded shadow-sm border border-gray-200/60 dark:border-gray-700/60"
+                          label="Markdown"
+                        />
+                      </div>
                     </div>
                   </details>
                 );

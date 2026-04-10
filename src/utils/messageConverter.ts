@@ -71,6 +71,8 @@ export interface ImagePath {
 
 export interface ToolResult {
   content: string;
+  /** Raw JSON string of the original content block array (only set when content was extracted from blocks) */
+  rawContent?: string;
   isError?: boolean;
   timestamp?: Date;
   toolUseResult?: unknown;
@@ -78,6 +80,8 @@ export interface ToolResult {
 
 export interface ToolResultDisplay {
   content: string;
+  /** Raw JSON string of the original content block array (only set when content was extracted from blocks) */
+  rawContent?: string;
   isError: boolean;
   toolUseResult?: unknown;
 }
@@ -149,12 +153,12 @@ function stringifyUnknown(value: unknown): string {
   }
 }
 
-function extractToolResultText(content: unknown): string {
+function extractToolResultText(content: unknown): { text: string; rawJson?: string } {
   if (typeof content === 'string') {
-    return content;
+    return { text: content };
   }
   if (!Array.isArray(content)) {
-    return '';
+    return { text: '' };
   }
 
   // Check if this is an array of content blocks with { type, text }
@@ -173,14 +177,18 @@ function extractToolResultText(content: unknown): string {
   }
 
   if (isContentBlocks && textParts.length > 0) {
-    return textParts.join('\n\n');
+    try {
+      return { text: textParts.join('\n\n'), rawJson: JSON.stringify(content, null, 2) };
+    } catch {
+      return { text: textParts.join('\n\n') };
+    }
   }
 
   // Fallback: Pretty-print the content array
   try {
-    return JSON.stringify(content, null, 2);
+    return { text: JSON.stringify(content, null, 2) };
   } catch {
-    return String(content);
+    return { text: String(content) };
   }
 }
 
@@ -196,8 +204,10 @@ export function convertSessionMessages(rawMessages: RawMessage[]): ConvertedMess
     if (msg.message?.role === 'user' && Array.isArray(msg.message?.content)) {
       for (const part of msg.message.content) {
         if (part.type === 'tool_result' && part.tool_use_id) {
+          const extracted = extractToolResultText(part.content);
           toolResults.set(part.tool_use_id, {
-            content: extractToolResultText(part.content),
+            content: extracted.text,
+            rawContent: extracted.rawJson,
             isError: part.is_error,
             timestamp: new Date(msg.timestamp || Date.now()),
             // Extract structured tool result data (e.g., for Grep, Glob)
@@ -265,8 +275,10 @@ export function convertSessionMessages(rawMessages: RawMessage[]): ConvertedMess
               // Find matching tool_use in converted and attach result
               for (let i = converted.length - 1; i >= 0; i--) {
                 if (converted[i].isToolUse && converted[i].toolCallId === part.tool_use_id) {
+                  const extracted2 = extractToolResultText(part.content);
                   converted[i].toolResult = {
-                    content: extractToolResultText(part.content),
+                    content: extracted2.text,
+                    rawContent: extracted2.rawJson,
                     isError: part.is_error || false,
                   };
                   break;
