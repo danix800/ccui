@@ -119,6 +119,8 @@ temp/
 *.sqlite
 *.sqlite3 
 
+server/database/backups
+
 logs
 dev-debug.log
 .debug
