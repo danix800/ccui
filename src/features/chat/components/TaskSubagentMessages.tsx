@@ -91,7 +91,7 @@ function renderChildToolCard(child: ChildMessage, idx: number): React.ReactNode 
             {inputSummary && (
               <>
                 <span className="text-gray-400 dark:text-gray-500">-</span>
-                <span className="font-mono truncate max-w-[200px]">{inputSummary}</span>
+                <span className="font-mono truncate min-w-0 flex-1">{inputSummary}</span>
               </>
             )}
             {child.toolResult != null && (
