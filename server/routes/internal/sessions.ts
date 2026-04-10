@@ -848,8 +848,10 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
 
       const success = setSessionSummary(sessionId, summary);
       if (success) {
-        // Auto-extract knowledge from summary if enabled and session didn't save any manually
-        if (process.env.KNOWLEDGE_AUTO_EXTRACT !== 'false') {
+        // Auto-extract knowledge from summary if explicitly enabled (default: disabled)
+        // The naive approach of storing raw summaries produces low-quality entries.
+        // Use the archaeology agent (P2) for high-quality extraction instead.
+        if (process.env.KNOWLEDGE_AUTO_EXTRACT === 'true') {
           try {
             if (!knowledgeRepo.hasEntriesForSession(sessionId)) {
               const session = getSession(sessionId);
