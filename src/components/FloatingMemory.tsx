@@ -555,7 +555,7 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
 
         {/* Tab buttons */}
         {!isMinimized && (
-          <div className="flex">
+          <div className="flex window-controls">
             {(['knowledge', 'efficiency'] as const).map((tabId) => (
               <button
                 key={tabId}
