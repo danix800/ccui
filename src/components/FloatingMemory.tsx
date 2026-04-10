@@ -213,8 +213,8 @@ const EntryCard: React.FC<EntryCardProps> = ({
               <span>Created: {entry.createdAt}</span>
             </div>
             {/* Actions */}
-            {entry.status === 'active' && (
-              <div className="flex items-center gap-2 pt-1">
+            <div className="flex items-center gap-2 pt-1">
+              {entry.status === 'active' && (
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
@@ -224,20 +224,20 @@ const EntryCard: React.FC<EntryCardProps> = ({
                 >
                   {t('memory.entries.deprecate')}
                 </button>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (window.confirm(t('memory.entries.confirmDelete'))) {
-                      onDelete();
-                    }
-                  }}
-                  className="text-xs px-2 py-0.5 rounded border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
-                >
-                  <Trash2 size={10} className="inline mr-0.5" />
-                  {t('memory.entries.delete')}
-                </button>
-              </div>
-            )}
+              )}
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (window.confirm(t('memory.entries.confirmDelete'))) {
+                    onDelete();
+                  }
+                }}
+                className="text-xs px-2 py-0.5 rounded border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
+              >
+                <Trash2 size={10} className="inline mr-0.5" />
+                {t('memory.entries.delete')}
+              </button>
+            </div>
           </div>
         )}
       </div>

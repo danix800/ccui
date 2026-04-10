@@ -2137,6 +2137,34 @@ async def cleanup_knowledge() -> str:
 
 
 @mcp.tool()
+async def delete_knowledge(entry_id: str) -> str:
+    """
+    Permanently delete a knowledge entry by ID.
+
+    This is a hard-delete and cannot be undone. Use link_knowledge(action='deprecate')
+    for a soft-delete that can be recovered via cleanup_knowledge.
+
+    Args:
+        entry_id: The ID of the knowledge entry to permanently delete
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.delete(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge/{entry_id}",
+                headers=get_headers(),
+                timeout=30.0,
+            )
+            if response.status_code == 200:
+                return f"Knowledge entry {entry_id} permanently deleted."
+            elif response.status_code == 404:
+                return f"Entry {entry_id} not found."
+            else:
+                return f"Error: HTTP {response.status_code} — {response.text}"
+    except Exception as e:
+        return f"Error deleting knowledge entry: {str(e)}"
+
+
+@mcp.tool()
 async def knowledge_metrics(days: int = 7) -> str:
     """
     Get detailed knowledge store metrics for observability.
