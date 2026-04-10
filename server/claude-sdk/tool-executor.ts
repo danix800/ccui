@@ -10,6 +10,7 @@ import {
   waitForFileBasedApproval,
   matchesToolPermission,
 } from '@server/claude-sdk/permission-approval';
+import { resetQueryTimeout } from '@server/claude-sdk/persistent-queries';
 import { updateSessionStatus } from '@server/claude-sdk/session-management';
 import { createRequestId } from '@server/claude-sdk/utilities';
 import { notifyAskUserQuestion, notifyPermissionRequest } from '@server/notifications/events';
@@ -159,6 +160,16 @@ export function createCanUseToolCallback({
   ): Promise<CanUseToolResult> => {
     // Debug log to track permission mode
     log.debug(`canUseTool Tool: ${toolName}, permissionMode: ${sdkOptions.permissionMode}`);
+
+    // Reset keep-alive timeout: the CLI is alive and actively requesting
+    // permission. Without this reset, the idle timer can fire while we wait
+    // for user approval in the UI, closing the stdin stream and causing
+    // "Stream closed" errors on the next control request.
+    const activeSessionId = getSessionId();
+    if (activeSessionId) {
+      const sessionKey = `${sdkOptions.cwd || 'global'}-${activeSessionId}`;
+      resetQueryTimeout(sessionKey);
+    }
 
     // AskUserQuestion always requires interactive UI input from the user.
     // Route it directly to the UI permission flow so the frontend can collect
@@ -358,6 +369,9 @@ async function handleFileBasedPermission({
   // Restore session status
   if (currentSessionId) {
     updateSessionStatus(currentSessionId, 'running');
+    // Reset keep-alive timeout after the file-based permission wait
+    const sessionKey = `${options?.cwd || 'global'}-${currentSessionId}`;
+    resetQueryTimeout(sessionKey);
   }
 
   if (!fileDecision) {
@@ -458,6 +472,11 @@ async function handleUIPermission({
   // Restore session status to running after getting response
   if (currentSessionId) {
     updateSessionStatus(currentSessionId, 'running');
+    // Reset keep-alive timeout after the (potentially long) permission wait.
+    // The CLI will resume processing immediately; the idle timer must not
+    // carry over stale time from the wait period.
+    const sessionKey = `${sdkOptions.cwd || 'global'}-${currentSessionId}`;
+    resetQueryTimeout(sessionKey);
   }
 
   if (!decision) {
