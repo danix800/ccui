@@ -1,0 +1,105 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
+
+const log = createLogger('useObservability');
+
+// ── Types ──────────────────────────────────────────────────────────────────
+
+export interface ObservabilityData {
+  injection: {
+    totalEvents: number;
+    ftsHitRate: number;
+    fallbackRate: number;
+    emptyRate: number;
+    avgInjectedCount: number;
+    filterRate: number;
+  };
+  feedback: {
+    relevance: { positive: number; negative: number };
+    quality: { positive: number; negative: number };
+    bySource: { human: number; agent: number };
+  };
+  thresholds: Array<{
+    key: string;
+    value: number;
+    minBound: number | null;
+    maxBound: number | null;
+    updatedAt: string;
+    updatedBy: string | null;
+  }>;
+  recentAdjustments: Array<{
+    configKey: string;
+    oldValue: number;
+    newValue: number;
+    reason: string;
+    timestamp: string;
+  }>;
+}
+
+// ── Hook ───────────────────────────────────────────────────────────────────
+
+const REFRESH_INTERVAL = 60_000; // 60 seconds
+
+export function useObservability(
+  days: number,
+  enabled: boolean
+): {
+  data: ObservabilityData | null;
+  isLoading: boolean;
+  error: string | null;
+  refresh: () => Promise<void>;
+} {
+  const [data, setData] = useState<ObservabilityData | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const fetchData = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const res = await authenticatedFetch(`/api/internal/knowledge/observability?days=${days}`);
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const json = (await res.json()) as ObservabilityData;
+      setData(json);
+      log.debug('Observability data fetched', { days, totalEvents: json.injection.totalEvents });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unknown error';
+      setError(msg);
+      log.error('Failed to fetch observability data', { err: msg });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [days]);
+
+  // Fetch on mount and when days/enabled changes
+  useEffect(() => {
+    if (!enabled) return;
+    fetchData();
+  }, [enabled, fetchData]);
+
+  // Auto-refresh when enabled
+  useEffect(() => {
+    if (!enabled) {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+      return;
+    }
+
+    timerRef.current = setInterval(fetchData, REFRESH_INTERVAL);
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [enabled, fetchData]);
+
+  return { data, isLoading, error, refresh: fetchData };
+}
