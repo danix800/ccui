@@ -201,6 +201,97 @@ function AdjustmentsList({
   );
 }
 
+// ── Extraction Section ───────────────────────────────────────────────────────
+
+function ExtractionSection({
+  data,
+  t,
+}: {
+  data: NonNullable<ObservabilityData['extraction']>;
+  t: (k: string) => string;
+}) {
+  return (
+    <>
+      <div className="grid grid-cols-4 gap-2">
+        <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2.5 text-center">
+          <div className="text-lg font-bold text-gray-700 dark:text-gray-200">
+            {data.totalExtracted}
+          </div>
+          <div className="text-[10px] text-gray-500 dark:text-gray-400">
+            {t('memory.efficiency.totalExtracted')}
+          </div>
+        </div>
+        <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2.5 text-center">
+          <div
+            className={`text-lg font-bold ${
+              data.totalExtracted > 0
+                ? rateColor(data.survivalRate, false, [0.6, 0.3])
+                : 'text-gray-400 dark:text-gray-500'
+            }`}
+          >
+            {data.totalExtracted > 0
+              ? `${(data.survivalRate * 100).toFixed(0)}%`
+              : t('memory.efficiency.insufficientData')}
+          </div>
+          <div className="text-[10px] text-gray-500 dark:text-gray-400">
+            {t('memory.efficiency.survivalRate')}
+          </div>
+        </div>
+        <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2.5 text-center">
+          <div
+            className={`text-lg font-bold ${
+              data.totalExtracted > 0
+                ? rateColor(data.citationRate, false, [0.5, 0.2])
+                : 'text-gray-400 dark:text-gray-500'
+            }`}
+          >
+            {data.totalExtracted > 0
+              ? `${(data.citationRate * 100).toFixed(0)}%`
+              : t('memory.efficiency.insufficientData')}
+          </div>
+          <div className="text-[10px] text-gray-500 dark:text-gray-400">
+            {t('memory.efficiency.citationRate')}
+          </div>
+        </div>
+        <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2.5 text-center">
+          <div
+            className={`text-lg font-bold ${
+              data.totalExtracted > 0
+                ? rateColor(data.avgCurrentConfidence, false, [0.6, 0.4])
+                : 'text-gray-400 dark:text-gray-500'
+            }`}
+          >
+            {data.totalExtracted > 0
+              ? data.avgCurrentConfidence.toFixed(2)
+              : t('memory.efficiency.insufficientData')}
+          </div>
+          <div className="text-[10px] text-gray-500 dark:text-gray-400">
+            {t('memory.efficiency.avgConfidence')}
+          </div>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 text-xs text-gray-600 dark:text-gray-400 mt-1">
+        <span>
+          {t('memory.efficiency.sessionsProcessed')} {data.sessionsProcessed}{' '}
+          {t('memory.efficiency.sessions')}
+        </span>
+        <span className="text-gray-300 dark:text-gray-600">·</span>
+        <span>
+          {t('memory.efficiency.sessionsPending')} {data.pendingSessions}{' '}
+          {t('memory.efficiency.sessions')}
+        </span>
+        <span className="text-gray-300 dark:text-gray-600">·</span>
+        <span>
+          {t('memory.efficiency.dedupSkipRate')}{' '}
+          <span className={rateColor(data.dedupSkipRate, true, [0.3, 0.6])}>
+            {(data.dedupSkipRate * 100).toFixed(0)}%
+          </span>
+        </span>
+      </div>
+    </>
+  );
+}
+
 // ── Info Tooltip ───────────────────────────────────────────────────────────
 
 function InfoTooltip({ t }: { t: (k: string) => string }) {
@@ -421,6 +512,17 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
         </h4>
         <AdjustmentsList data={data} t={t} />
       </div>
+
+      {/* Section 5: Extraction (conditional) */}
+      {data.extraction &&
+        (data.extraction.totalExtracted > 0 || data.extraction.pendingSessions > 0) && (
+          <div className="border-t border-gray-200 dark:border-gray-700 pt-2">
+            <h4 className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
+              {t('memory.efficiency.extraction')}
+            </h4>
+            <ExtractionSection data={data.extraction} t={t} />
+          </div>
+        )}
     </div>
   );
 };
