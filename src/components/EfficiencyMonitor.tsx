@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react';
+import { Loader2, RefreshCw } from 'lucide-react';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -199,7 +199,7 @@ interface EfficiencyMonitorProps {
 const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
   const { t } = useTranslation('chat');
   const [days, setDays] = useState(7);
-  const { data, isLoading, error, nextRefreshIn } = useObservability(days, enabled);
+  const { data, isLoading, error, nextRefreshIn, refresh } = useObservability(days, enabled);
 
   if (isLoading && !data) {
     return (
@@ -227,7 +227,7 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-3">
-      {/* Time range selector */}
+      {/* Top bar: sample count, refresh, day toggle */}
       <div className="flex items-center justify-between">
         <span className="text-xs text-gray-500 dark:text-gray-400">
           {data.injection.totalEvents} {t('memory.efficiency.totalEvents')}
@@ -238,20 +238,30 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
             </span>
           )}
         </span>
-        <div className="flex rounded border border-gray-300 dark:border-gray-600 overflow-hidden">
-          {[7, 30].map((d) => (
-            <button
-              key={d}
-              onClick={() => setDays(d)}
-              className={`px-2 py-0.5 text-[10px] transition-colors ${
-                days === d
-                  ? 'bg-blue-500 text-white'
-                  : 'bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
-              }`}
-            >
-              {d === 7 ? t('memory.efficiency.days7') : t('memory.efficiency.days30')}
-            </button>
-          ))}
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => refresh()}
+            className="flex items-center gap-1 px-1 py-0.5 text-[10px] text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+            title={t('memory.refresh')}
+          >
+            <RefreshCw size={10} className={isLoading ? 'animate-spin' : ''} />
+            <span>{isLoading ? '...' : `${nextRefreshIn}s`}</span>
+          </button>
+          <div className="flex rounded border border-gray-300 dark:border-gray-600 overflow-hidden">
+            {[7, 30].map((d) => (
+              <button
+                key={d}
+                onClick={() => setDays(d)}
+                className={`px-2 py-0.5 text-[10px] transition-colors ${
+                  days === d
+                    ? 'bg-blue-500 text-white'
+                    : 'bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
+                }`}
+              >
+                {d === 7 ? t('memory.efficiency.days7') : t('memory.efficiency.days30')}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -280,11 +290,6 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
           {t('memory.efficiency.adjustments')}
         </h4>
         <AdjustmentsList data={data} t={t} />
-      </div>
-
-      {/* Auto-refresh countdown */}
-      <div className="text-[10px] text-gray-400 dark:text-gray-500 text-right pt-1">
-        {isLoading ? '...' : t('memory.efficiency.refreshIn', { seconds: nextRefreshIn })}
       </div>
     </div>
   );
