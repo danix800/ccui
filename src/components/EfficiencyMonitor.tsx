@@ -349,33 +349,22 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-3">
-      {/* Top bar: left = sample + day toggle, right = refresh + info */}
+      {/* Global controls: day toggle + refresh + info */}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-gray-500 dark:text-gray-400">
-            {data.injection.totalEvents} {t('memory.efficiency.totalEvents')}
-            {data.injection.totalEvents > 0 && (
-              <span className="ml-2">
-                · {t('memory.efficiency.avgInjected')} {data.injection.avgInjectedCount.toFixed(1)}{' '}
-                {t('memory.efficiency.entries')}
-              </span>
-            )}
-          </span>
-          <div className="flex rounded border border-gray-300 dark:border-gray-600 overflow-hidden">
-            {[7, 30].map((d) => (
-              <button
-                key={d}
-                onClick={() => setDays(d)}
-                className={`px-2 py-0.5 text-[10px] transition-colors ${
-                  days === d
-                    ? 'bg-blue-500 text-white'
-                    : 'bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
-                }`}
-              >
-                {d === 7 ? t('memory.efficiency.days7') : t('memory.efficiency.days30')}
-              </button>
-            ))}
-          </div>
+        <div className="flex rounded border border-gray-300 dark:border-gray-600 overflow-hidden">
+          {[7, 30].map((d) => (
+            <button
+              key={d}
+              onClick={() => setDays(d)}
+              className={`px-2 py-0.5 text-[10px] transition-colors ${
+                days === d
+                  ? 'bg-blue-500 text-white'
+                  : 'bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
+              }`}
+            >
+              {d === 7 ? t('memory.efficiency.days7') : t('memory.efficiency.days30')}
+            </button>
+          ))}
         </div>
         <div className="flex items-center gap-1">
           <button
@@ -391,10 +380,26 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
       </div>
 
       {/* Section 1: Injection metrics */}
-      <InjectionCards data={data} t={t} />
+      <div className="border-t border-gray-200 dark:border-gray-700 pt-2">
+        <div className="flex items-center justify-between mb-1">
+          <h4 className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+            {t('memory.efficiency.guide.injection')}
+          </h4>
+          <span className="text-[10px] text-gray-400 dark:text-gray-500">
+            {data.injection.totalEvents} {t('memory.efficiency.totalEvents')}
+            {data.injection.totalEvents > 0 && (
+              <span className="ml-1">
+                · {t('memory.efficiency.avgInjected')} {data.injection.avgInjectedCount.toFixed(1)}{' '}
+                {t('memory.efficiency.entries')}
+              </span>
+            )}
+          </span>
+        </div>
+        <InjectionCards data={data} t={t} />
+      </div>
 
       {/* Section 2: Feedback distribution */}
-      <div>
+      <div className="border-t border-gray-200 dark:border-gray-700 pt-2">
         <h4 className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
           {t('memory.efficiency.feedback')}
         </h4>
@@ -402,7 +407,7 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
       </div>
 
       {/* Section 3: Threshold status */}
-      <div>
+      <div className="border-t border-gray-200 dark:border-gray-700 pt-2">
         <h4 className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
           {t('memory.efficiency.thresholds')}
         </h4>
@@ -410,7 +415,7 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
       </div>
 
       {/* Section 4: Recent adjustments */}
-      <div>
+      <div className="border-t border-gray-200 dark:border-gray-700 pt-2">
         <h4 className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
           {t('memory.efficiency.adjustments')}
         </h4>
