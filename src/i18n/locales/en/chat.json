@@ -330,6 +330,43 @@
       "maximize": "Maximize",
       "restore": "Restore"
     },
+    "tabs": {
+      "knowledge": "Knowledge",
+      "efficiency": "Efficiency"
+    },
+    "efficiency": {
+      "ftsHitRate": "FTS Hit",
+      "fallbackRate": "Fallback",
+      "emptyRate": "Empty",
+      "totalEvents": "samples",
+      "avgInjected": "avg injected",
+      "entries": "entries",
+      "feedback": "Feedback",
+      "relevance": "Relevance",
+      "quality": "Quality",
+      "source": "Source",
+      "human": "Human",
+      "agent": "Agent",
+      "thresholds": "Thresholds",
+      "category": "Category",
+      "currentValue": "Value",
+      "range": "Range",
+      "updatedBy": "Updated By",
+      "updatedAt": "Updated At",
+      "system": "system",
+      "auto": "auto",
+      "adjustments": "Recent Adjustments",
+      "noAdjustments": "No adjustments yet",
+      "days7": "7d",
+      "days30": "30d",
+      "noData": "No data",
+      "timeAgo": {
+        "justNow": "just now",
+        "minutesAgo": "{{count}}m ago",
+        "hoursAgo": "{{count}}h ago",
+        "daysAgo": "{{count}}d ago"
+      }
+    },
     "metrics": {
       "total": "Total",
       "active": "Active",

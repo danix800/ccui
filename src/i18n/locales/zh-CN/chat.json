@@ -330,6 +330,43 @@
       "maximize": "最大化",
       "restore": "还原"
     },
+    "tabs": {
+      "knowledge": "知识库",
+      "efficiency": "效率"
+    },
+    "efficiency": {
+      "ftsHitRate": "FTS 命中",
+      "fallbackRate": "回退率",
+      "emptyRate": "空注入率",
+      "totalEvents": "样本",
+      "avgInjected": "平均注入",
+      "entries": "条",
+      "feedback": "反馈分布",
+      "relevance": "相关性",
+      "quality": "质量",
+      "source": "来源",
+      "human": "人工",
+      "agent": "Agent",
+      "thresholds": "阈值状态",
+      "category": "分类",
+      "currentValue": "当前值",
+      "range": "范围",
+      "updatedBy": "更新者",
+      "updatedAt": "更新时间",
+      "system": "系统",
+      "auto": "自动",
+      "adjustments": "最近调整",
+      "noAdjustments": "暂无调整记录",
+      "days7": "7天",
+      "days30": "30天",
+      "noData": "暂无数据",
+      "timeAgo": {
+        "justNow": "刚刚",
+        "minutesAgo": "{{count}}分钟前",
+        "hoursAgo": "{{count}}小时前",
+        "daysAgo": "{{count}}天前"
+      }
+    },
     "metrics": {
       "total": "总数",
       "active": "活跃",
