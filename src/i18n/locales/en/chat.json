@@ -362,6 +362,17 @@
       "days30": "30d",
       "noData": "No data",
       "refreshIn": "refresh in {{seconds}}s",
+      "extraction": "Extraction",
+      "totalExtracted": "Extracted",
+      "survivalRate": "Survival",
+      "citationRate": "Citation",
+      "avgConfidence": "Confidence",
+      "sessionsProcessed": "Processed",
+      "sessionsPending": "Pending",
+      "dedupSkipRate": "dedup skipped",
+      "sessions": "sessions",
+      "noExtractionData": "No extraction data yet",
+      "insufficientData": "Not enough data",
       "timeAgo": {
         "justNow": "just now",
         "minutesAgo": "{{count}}m ago",
@@ -377,6 +388,8 @@
         "thresholdsDesc": "Confidence thresholds per category — knowledge below these values won't be injected. Range shows allowed bounds. 'auto' means the system calibrated this based on feedback.",
         "adjustments": "Recent Adjustments",
         "adjustmentsDesc": "History of automatic threshold calibrations. Shows old→new value changes and the trigger reason (e.g., filter rate too high).",
+        "extraction": "Extraction Metrics",
+        "extractionDesc": "Survival: % of extracted entries still active after 30 days. Citation: % used in session injections. Dedup skip: % matching existing entries. Confidence: average confidence of active extracted entries.",
         "colors": "Colors: green = healthy · yellow = attention · red = action needed"
       }
     },

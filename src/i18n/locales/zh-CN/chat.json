@@ -362,6 +362,17 @@
       "days30": "30天",
       "noData": "暂无数据",
       "refreshIn": "{{seconds}}秒后刷新",
+      "extraction": "知识提取",
+      "totalExtracted": "已提取",
+      "survivalRate": "存活率",
+      "citationRate": "引用率",
+      "avgConfidence": "置信度",
+      "sessionsProcessed": "已处理",
+      "sessionsPending": "待处理",
+      "dedupSkipRate": "去重跳过",
+      "sessions": "会话",
+      "noExtractionData": "暂无提取数据",
+      "insufficientData": "数据不足",
       "timeAgo": {
         "justNow": "刚刚",
         "minutesAgo": "{{count}}分钟前",
@@ -377,6 +388,8 @@
         "thresholdsDesc": "各分类知识的置信度阈值，低于此值的知识不会被注入。范围表示允许的调整区间。「自动」表示系统根据反馈自动校准过。",
         "adjustments": "最近调整",
         "adjustmentsDesc": "系统自动校准阈值的历史记录。显示旧值→新值的变化和触发原因（如过滤率过高）。",
+        "extraction": "提取指标",
+        "extractionDesc": "存活率: 提取的知识条目在 30 天后仍然活跃的比例。引用率: 被注入到会话中使用过的比例。去重跳过: 与已有条目重复而跳过的比例。置信度: 活跃提取条目的平均置信度。",
         "colors": "颜色含义: 绿色=健康 · 黄色=需关注 · 红色=需干预"
       }
     },
