@@ -8,7 +8,7 @@ import os from 'os';
 import path from 'path';
 
 import { handleImages, cleanupTempFiles } from '@server/claude-sdk/image-handling';
-import { loadMcpConfig } from '@server/claude-sdk/mcp-config';
+import { loadMcpConfig, hasBrowserMCP } from '@server/claude-sdk/mcp-config';
 import {
   runPersistentMessageLoop,
   handleQueryCompletion,
@@ -268,6 +268,7 @@ async function queryClaudeSDK(
   let sessionCreatedSent = false;
   let tempImagePaths: string[] = [];
   let tempDir: string | null = null;
+  let browserMCP = false;
   let persistentWrapper: PersistentQueryWrapper | null = null;
 
   try {
@@ -361,6 +362,8 @@ async function queryClaudeSDK(
       getSessionId: () => capturedSessionId || sessionId || null,
     });
 
+    // Check if browser MCP is present (still needed for timeout management)
+    browserMCP = hasBrowserMCP(mcpServers);
     let queryInstance: unknown;
     let sessionInput: unknown = null;
     let tempSessionKey: string | null = null;
@@ -475,7 +478,7 @@ async function queryClaudeSDK(
 
     // Handle error completion
     handleQueryError({
-      isPersistent: !!persistentWrapper,
+      isPersistent: !!(persistentWrapper && browserMCP),
       capturedSessionId,
       sessionId,
       options,
@@ -490,14 +493,10 @@ async function queryClaudeSDK(
       errorMessage = 'Tool permission request failed: The request timed out. Please try again.';
     }
 
-    // Use the friendly message when available, otherwise use the original error
-    const errorForClient =
-      errorMessage !== getErrorMessage(error) ? new Error(errorMessage) : errorObj;
-
     // Send error to WebSocket
     sendErrorEvent({
       ws,
-      error: errorForClient,
+      error: errorObj,
       capturedSessionId: capturedSessionId || undefined,
       sessionId,
     });

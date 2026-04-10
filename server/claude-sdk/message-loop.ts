@@ -4,7 +4,7 @@
  */
 
 import { transformMessage, extractTokenBudget } from '@server/claude-sdk/message-handling';
-import { resetQueryTimeout, renamePersistentQuery } from '@server/claude-sdk/persistent-queries';
+import { resetQueryTimeout } from '@server/claude-sdk/persistent-queries';
 import {
   addSession,
   getSession,
@@ -555,7 +555,7 @@ export async function runPersistentMessageLoop({
     if (tempSessionKey && result.capturedSessionId && !capturedSessionId) {
       const realSessionKey = `${options.cwd || 'global'}-${result.capturedSessionId}`;
       log.debug(`Remapping persistent Query from ${tempSessionKey} to ${realSessionKey}`);
-      renamePersistentQuery(tempSessionKey, realSessionKey);
+      // Note: The actual remapping would need to be handled in persistent-queries.js
     }
 
     if (result.shouldBreak) {

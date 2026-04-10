@@ -89,33 +89,6 @@ function resetQueryTimeout(sessionKey: string): void {
 }
 
 /**
- * Renames a persistent Query entry from one session key to another.
- * Used when a new session's real session ID arrives and the query needs
- * to be moved from the temporary key (e.g. {cwd}-new-{timestamp}) to
- * the real key ({cwd}-{sessionId}).
- */
-function renamePersistentQuery(oldKey: string, newKey: string): void {
-  const wrapper = persistentQueries.get(oldKey);
-  if (!wrapper) {
-    log.debug(`renamePersistentQuery: no entry found for old key ${oldKey}`);
-    return;
-  }
-
-  // Move the wrapper to the new key
-  persistentQueries.delete(oldKey);
-  persistentQueries.set(newKey, wrapper);
-
-  // Clear the old timeout and reset under the new key
-  if (queryTimeouts.has(oldKey)) {
-    clearTimeout(queryTimeouts.get(oldKey)!);
-    queryTimeouts.delete(oldKey);
-  }
-  resetQueryTimeout(newKey);
-
-  log.info(`Renamed persistent Query: ${oldKey} -> ${newKey}`);
-}
-
-/**
  * Closes a persistent Query instance
  */
 async function closePersistentQuery(sessionKey: string): Promise<void> {
@@ -180,7 +153,6 @@ function getPersistentQueryStats(): PersistentQueryStats {
 export {
   getPersistentQuery,
   createPersistentQuery,
-  renamePersistentQuery,
   resetQueryTimeout,
   closePersistentQuery,
   closeAllPersistentQueries,
