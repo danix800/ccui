@@ -8,10 +8,21 @@ const log = createLogger(import.meta.url);
 const DEFAULT_CATEGORIES = ['gotcha', 'preference', 'fact', 'pattern', 'decision'] as const;
 
 /**
+ * In-memory injection counter to avoid hitting DB on every call.
+ * Only checks DB when counter reaches the check interval.
+ */
+let injectionCounter = 0;
+const CHECK_INTERVAL = 10; // Check DB every N injections
+
+/**
  * Check if enough events have accumulated to trigger a calibration cycle.
  * Called after each buildKnowledgeBlock() invocation.
+ * Uses an in-memory counter to avoid DB queries on every call.
  */
 export function maybeCalibrate(): void {
+  injectionCounter++;
+  if (injectionCounter < CHECK_INTERVAL) return;
+  injectionCounter = 0;
   const windowConfig = knowledgeDb.getConfig('calibration_window');
   const windowSize = windowConfig?.value ?? 50;
 
@@ -40,18 +51,23 @@ function calibrateAllCategories(since: string): void {
   const injectionTypes: KnowledgeEventType[] = ['injection_fts', 'injection_fallback'];
   const events = knowledgeDb.getRecentEvents(injectionTypes, 200);
 
-  // Filter to events since last calibration
-  const relevant = events.filter((e) => (e.created_at as string) > since);
+  // Filter to events since last calibration using normalized comparison
+  const sinceNorm = since.replace('T', ' ').replace('Z', '');
+  const relevant = events.filter((e) => {
+    const ts = (e.created_at as string).replace('T', ' ').replace('Z', '');
+    return ts > sinceNorm;
+  });
   if (relevant.length < 20) return; // Not enough data
 
   for (const category of DEFAULT_CATEGORIES) {
-    calibrateCategory(category, relevant);
+    calibrateCategory(category, relevant, since);
   }
 }
 
 function calibrateCategory(
   category: string,
-  events: Array<{ event_type: string; [key: string]: unknown }>
+  events: Array<{ event_type: string; [key: string]: unknown }>,
+  since: string
 ): void {
   const configKey = `score_threshold_${category}`;
   const config = knowledgeDb.getConfig(configKey);
@@ -61,19 +77,29 @@ function calibrateCategory(
   const minBound = config.minBound ?? 0.1;
   const maxBound = config.maxBound ?? 10.0;
 
-  // Calculate filter rate for this category from dropped entries
+  // Calculate filter rate for this category from dropped entries and per-category candidates
   let totalCandidates = 0;
   let totalDropped = 0;
 
   for (const event of events) {
-    if (!event.dropped) continue;
     try {
-      const dropped = JSON.parse(event.dropped as string) as Array<{ category: string }>;
+      // Use per-category candidate counts from metadata if available
+      const metadata = event.metadata ? JSON.parse(event.metadata as string) : null;
+      const catCandidates = metadata?.candidatesByCategory?.[category] as number | undefined;
+
+      const dropped = event.dropped
+        ? (JSON.parse(event.dropped as string) as Array<{ category: string }>)
+        : [];
       const catDropped = dropped.filter((d) => d.category === category).length;
-      if (catDropped > 0 || (event.candidates_count as number) > 0) {
+
+      if (catCandidates != null) {
+        // Accurate count from recorded metadata
+        totalCandidates += catCandidates;
         totalDropped += catDropped;
-        // Estimate candidates for this category (rough — we don't store per-category candidates)
-        totalCandidates += catDropped + 1; // At least the dropped ones + assume 1 passed
+      } else if (catDropped > 0) {
+        // Legacy fallback: estimate candidates from dropped + 1
+        totalDropped += catDropped;
+        totalCandidates += catDropped + 1;
       }
     } catch {
       // Skip malformed events
@@ -84,9 +110,8 @@ function calibrateCategory(
 
   const filterRate = totalDropped / totalCandidates;
 
-  // Check for negative relevance feedback signals
-  const feedbackEvents = knowledgeDb.getRecentEvents(['feedback_relevance'], 50);
-  const negativeRelevance = feedbackEvents.filter((e) => e.rating === 'negative').length;
+  // Check for negative relevance feedback signals for THIS category
+  const negativeRelevance = knowledgeDb.countNegativeFeedbackByCategory(category, since);
 
   let newThreshold = currentThreshold;
   let reason = '';

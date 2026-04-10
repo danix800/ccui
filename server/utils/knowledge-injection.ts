@@ -346,6 +346,12 @@ export async function buildKnowledgeBlock(
 
   candidatesBeforeFilter = allEntries.length;
 
+  // Count per-category candidates before filtering (used by calibration)
+  const candidatesByCategory: Record<string, number> = {};
+  for (const entry of allEntries) {
+    candidatesByCategory[entry.category] = (candidatesByCategory[entry.category] ?? 0) + 1;
+  }
+
   if (allEntries.length > 0 && taskContext) {
     const beforeCount = allEntries.length;
     const filtered: KnowledgeEntry[] = [];
@@ -447,7 +453,7 @@ export async function buildKnowledgeBlock(
       injectedCount: limited.length,
       injectedIds: limited.map((e) => e.id),
       dropped: droppedEntries.length > 0 ? droppedEntries : undefined,
-      metadata: { thresholds: SCORE_THRESHOLDS },
+      metadata: { thresholds: SCORE_THRESHOLDS, candidatesByCategory },
     });
   } catch (e) {
     log.warn('Failed to record injection event', { err: e });

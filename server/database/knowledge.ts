@@ -1101,6 +1101,24 @@ const knowledgeDb = {
       .all(...eventTypes, limit) as Array<{ event_type: string; [key: string]: unknown }>;
   },
 
+  /**
+   * Count negative relevance feedback events for entries of a specific category.
+   * Joins knowledge_events (feedback_relevance) with knowledge_entries to filter by category.
+   */
+  countNegativeFeedbackByCategory: (category: string, since: string): number => {
+    const row = db
+      .prepare(
+        `SELECT COUNT(*) as cnt FROM knowledge_events ke
+         JOIN knowledge_entries e ON ke.entry_id = e.id
+         WHERE ke.event_type = 'feedback_relevance'
+           AND ke.rating = 'negative'
+           AND e.category = ?
+           AND ke.created_at > ?`
+      )
+      .get(category, since) as { cnt: number };
+    return row.cnt;
+  },
+
   // ── Knowledge Config ────────────────────────────────────────────────
 
   getConfig: (

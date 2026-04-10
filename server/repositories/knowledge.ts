@@ -383,7 +383,9 @@ class KnowledgeRepository {
       createdAt: string;
     }>;
   } {
-    const since = `datetime('now', '-${days} days')`;
+    // Clamp days to a reasonable range
+    const clampedDays = Math.min(Math.max(days, 1), 365);
+    const daysStr = `-${clampedDays} days`;
 
     // Injection stats
     const injectionEvents = db
@@ -391,9 +393,9 @@ class KnowledgeRepository {
         `SELECT event_type, injected_count, candidates_count, filtered_count
          FROM knowledge_events
          WHERE event_type IN ('injection_fts', 'injection_fallback', 'injection_empty')
-           AND created_at > ${since}`
+           AND created_at > datetime('now', ?)`
       )
-      .all() as Array<{
+      .all(daysStr) as Array<{
       event_type: string;
       injected_count: number | null;
       candidates_count: number | null;
@@ -415,10 +417,10 @@ class KnowledgeRepository {
       .prepare(
         `SELECT rating_type, rating, source, COUNT(*) as cnt
          FROM knowledge_feedback
-         WHERE created_at > ${since}
+         WHERE created_at > datetime('now', ?)
          GROUP BY rating_type, rating, source`
       )
-      .all() as Array<{ rating_type: string; rating: string; source: string; cnt: number }>;
+      .all(daysStr) as Array<{ rating_type: string; rating: string; source: string; cnt: number }>;
 
     const feedback = {
       relevance: { positive: 0, negative: 0 },
