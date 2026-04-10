@@ -1,10 +1,10 @@
-import { execSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { pipeline } from 'stream/promises';
 import zlib from 'zlib';
 
 import { db, DB_PATH, getSchemaVersion } from '@server/database/connection';
+import { getHeadCommitShort } from '@server/utils/gitConfig';
 import { createLogger } from '@server/utils/logger';
 
 const log = createLogger(import.meta.url);
@@ -40,14 +40,6 @@ function formatTimestamp(): string {
   return new Date().toISOString().replace(/[-:]/g, '').split('.')[0];
 }
 
-function getGitShortSha(): string {
-  try {
-    return execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
-  } catch {
-    return 'unknown';
-  }
-}
-
 export interface BackupInfo {
   filename: string;
   size: number;
@@ -71,7 +63,7 @@ export async function createBackup(
   }
 
   const version = getSchemaVersion();
-  const commit = getGitShortSha();
+  const commit = getHeadCommitShort();
   const timestamp = formatTimestamp();
   const filename = `auth.v${version}.${commit}.${timestamp}.${reason}.db.gz`;
   const finalPath = path.join(backupDir, filename);

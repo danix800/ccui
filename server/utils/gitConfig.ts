@@ -1,4 +1,4 @@
-import { exec } from 'child_process';
+import { exec, execSync } from 'child_process';
 import { lstat } from 'fs/promises';
 import { join } from 'path';
 import { promisify } from 'util';
@@ -16,6 +16,18 @@ interface GitConfig {
 interface ExecResult {
   stdout: string;
   stderr: string;
+}
+
+/**
+ * Synchronously get the short SHA of the current HEAD commit.
+ * Returns 'unknown' if not in a git repo or git is unavailable.
+ */
+export function getHeadCommitShort(): string {
+  try {
+    return execSync('git rev-parse --short=7 HEAD', { encoding: 'utf8' }).trim();
+  } catch {
+    return 'unknown';
+  }
 }
 
 /**

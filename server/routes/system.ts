@@ -4,6 +4,7 @@ import path from 'path';
 
 import express from 'express';
 
+import { getHeadCommitShort } from '@server/utils/gitConfig';
 import { createLogger } from '@server/utils/logger';
 
 import type { Request, Response } from 'express';
@@ -38,12 +39,7 @@ router.get('/api/version', (req: Request, res: Response): void => {
     }
 
     // Get current HEAD commit (what's on disk now)
-    let headCommit = '';
-    try {
-      headCommit = execSync('git rev-parse --short=7 HEAD', { encoding: 'utf-8' }).trim();
-    } catch {
-      headCommit = 'unknown';
-    }
+    const headCommit = getHeadCommitShort();
 
     // Check if working tree is dirty
     let dirty = false;
