@@ -2203,6 +2203,151 @@ async def knowledge_metrics(days: int = 7) -> str:
         return f"Error fetching metrics: {str(e)}"
 
 
+# ============================================================================
+# Knowledge Archaeology Tools
+# ============================================================================
+
+
+@mcp.tool()
+async def archaeology_get_pending_sessions(
+    project_name: str,
+    limit: int = 20,
+) -> str:
+    """
+    Get sessions with unprocessed messages for knowledge archaeology extraction.
+
+    Returns sessions that have new conversation turns not yet analyzed for
+    knowledge extraction. Use this as the first step in an archaeology run.
+
+    Args:
+        project_name: Project name to filter sessions (encoded project path)
+        limit: Maximum number of sessions to return (default: 20)
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge/archaeology/pending",
+                params={"projectName": project_name, "limit": str(limit)},
+                headers=get_headers(),
+                timeout=30.0,
+            )
+            if response.status_code == 200:
+                data = response.json()
+                sessions = data.get("sessions", [])
+                if not sessions:
+                    return "No pending sessions found for archaeology extraction."
+
+                lines = [f"Found {len(sessions)} pending sessions:\n"]
+                for s in sessions:
+                    lines.append(
+                        f"- Session {s['sessionId']}: "
+                        f"{s['unprocessedCount']} unprocessed messages "
+                        f"(total: {s['totalMessages']}, processed: {s['processedUpTo']})"
+                    )
+                return "\n".join(lines)
+            else:
+                return f"Error: HTTP {response.status_code} — {response.text[:200]}"
+    except Exception as e:
+        return f"Error fetching pending sessions: {str(e)}"
+
+
+@mcp.tool()
+async def archaeology_get_unprocessed_messages(
+    session_id: str,
+    project_name: str,
+) -> str:
+    """
+    Get unprocessed messages from a session for knowledge extraction.
+
+    Returns messages from the last processed position onward. Use this to
+    read through a session's conversation and identify extractable knowledge.
+
+    Args:
+        session_id: Session ID to read messages from
+        project_name: Project name (encoded project path)
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge/archaeology/sessions/{session_id}/unprocessed",
+                params={"projectName": project_name},
+                headers=get_headers(),
+                timeout=60.0,
+            )
+            if response.status_code == 200:
+                data = response.json()
+                messages = data.get("messages", [])
+                total = data.get("total", 0)
+                processed_up_to = data.get("processedUpTo", 0)
+
+                if not messages:
+                    return f"No unprocessed messages for session {session_id}."
+
+                lines = [
+                    f"Session {session_id}: {len(messages)} unprocessed messages "
+                    f"(from index {processed_up_to}, total in session: {total})\n"
+                ]
+
+                for msg in messages:
+                    role = msg.get("role", "unknown")
+                    content = msg.get("content", "")
+                    # Truncate very long messages for readability
+                    if isinstance(content, str) and len(content) > 2000:
+                        content = content[:2000] + "... [truncated]"
+                    lines.append(f"[{role}]: {content}\n")
+
+                return "\n".join(lines)
+            else:
+                return f"Error: HTTP {response.status_code} — {response.text[:200]}"
+    except Exception as e:
+        return f"Error fetching unprocessed messages: {str(e)}"
+
+
+@mcp.tool()
+async def archaeology_mark_processed(
+    session_id: str,
+    project_name: str,
+    processed_up_to: int,
+    extracted_count: int = 0,
+    skipped_count: int = 0,
+) -> str:
+    """
+    Mark extraction progress for a session after processing its messages.
+
+    Call this after analyzing a session's messages and extracting any knowledge.
+    Records how far processing has reached and extraction statistics.
+
+    Args:
+        session_id: Session ID that was processed
+        project_name: Project name (encoded project path)
+        processed_up_to: Message index up to which processing is complete
+        extracted_count: Number of knowledge entries extracted in this batch
+        skipped_count: Number of candidates skipped (duplicates, low quality)
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge/archaeology/sessions/{session_id}/mark-processed",
+                json={
+                    "projectName": project_name,
+                    "processedUpTo": processed_up_to,
+                    "extractedCount": extracted_count,
+                    "skippedCount": skipped_count,
+                },
+                headers=get_headers(),
+                timeout=30.0,
+            )
+            if response.status_code == 200:
+                return (
+                    f"Marked session {session_id} as processed up to message {processed_up_to}. "
+                    f"Extracted: {extracted_count}, Skipped: {skipped_count}."
+                )
+            else:
+                return f"Error: HTTP {response.status_code} — {response.text[:200]}"
+    except Exception as e:
+        return f"Error marking progress: {str(e)}"
+
+
 if __name__ == "__main__":
     _log("Starting MCP server via mcp.run()...")
     mcp.run()
