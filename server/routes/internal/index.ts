@@ -30,29 +30,7 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
     return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
   };
 
-  // Middleware to ensure requests are from localhost only
-  const localhostOnly = (req: Request, res: Response, next: NextFunction): void | Response => {
-    if (isLocalhost(req)) {
-      return next();
-    }
-    return res.status(403).json({ error: 'Internal API - localhost only' });
-  };
-
-  // Add localhostOnly to dependencies
-  const extendedDependencies = {
-    ...dependencies,
-    localhostOnly,
-  };
-
-  // Mount all the sub-routers
-  const projectsRouter = createProjectsRouter(extendedDependencies);
-  const sessionsRouter = createSessionsRouter(extendedDependencies);
-  const messagesRouter = createMessagesRouter(extendedDependencies);
-  const aiMasterRouter = createAiMasterRouter(extendedDependencies);
-  const orchestrationRouter = createOrchestrationRouter(extendedDependencies);
-  const archiveRouter = createArchiveRouter(extendedDependencies);
-  const notebooksRouter = createNotebooksRouter(extendedDependencies);
-  // For token-usage routes, allow either localhost OR authenticated requests (LAN access)
+  // Allow either localhost (MCP/CLI) OR authenticated requests (LAN access)
   const localhostOrAuthenticated = (req: Request, res: Response, next: NextFunction): void => {
     if (isLocalhost(req)) {
       return next();
@@ -60,9 +38,19 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
     void authenticateToken(req, res, next);
   };
 
-  const tokenUsageRouter = createTokenUsageRouter({ localhostOnly: localhostOrAuthenticated });
-  const knowledgeRouter = createKnowledgeRouter(extendedDependencies);
-  const archaeologyRouter = createArchaeologyRouter(extendedDependencies);
+  const authDeps = { ...dependencies, localhostOnly: localhostOrAuthenticated };
+
+  // Mount all the sub-routers
+  const projectsRouter = createProjectsRouter(authDeps);
+  const sessionsRouter = createSessionsRouter(authDeps);
+  const messagesRouter = createMessagesRouter(authDeps);
+  const aiMasterRouter = createAiMasterRouter(authDeps);
+  const orchestrationRouter = createOrchestrationRouter(authDeps);
+  const archiveRouter = createArchiveRouter(authDeps);
+  const notebooksRouter = createNotebooksRouter(authDeps);
+  const tokenUsageRouter = createTokenUsageRouter(authDeps);
+  const knowledgeRouter = createKnowledgeRouter(authDeps);
+  const archaeologyRouter = createArchaeologyRouter(authDeps);
 
   // Use the routers
   router.use('/', projectsRouter);
