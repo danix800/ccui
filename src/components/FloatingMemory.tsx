@@ -6,7 +6,6 @@ import {
   Maximize2,
   Minimize2,
   Plus,
-  RefreshCw,
   Search,
   Trash2,
   X,
@@ -396,13 +395,11 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
     metrics,
     totalCount,
     isLoadingEntries,
-    isLoadingMetrics,
     page,
     pageSize,
     setPage,
     filters,
     setFilters,
-    refresh,
     addEntry,
     deleteEntry,
     deprecateEntry,
@@ -677,18 +674,6 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
                   title={t('memory.add.button')}
                 >
                   <Plus size={14} />
-                </button>
-
-                {/* Refresh button */}
-                <button
-                  onClick={() => refresh()}
-                  className="p-1 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-                  title={t('memory.refresh')}
-                >
-                  <RefreshCw
-                    size={14}
-                    className={isLoadingMetrics || isLoadingEntries ? 'animate-spin' : ''}
-                  />
                 </button>
               </div>
 
