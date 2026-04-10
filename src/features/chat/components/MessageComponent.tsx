@@ -937,11 +937,18 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                     : String(resultRecord?.content ?? '')
                 );
                 if (!resultContent) return null;
+                // rawContent: content block JSON if available, otherwise full result object JSON
                 const rawJson =
                   resultRecord &&
                   typeof (resultRecord as Record<string, unknown>).rawContent === 'string'
                     ? ((resultRecord as Record<string, unknown>).rawContent as string)
-                    : undefined;
+                    : (() => {
+                        try {
+                          return JSON.stringify(toolResultObj, null, 2);
+                        } catch {
+                          return resultContent;
+                        }
+                      })();
                 return (
                   <details>
                     <summary className="cursor-pointer text-sm text-green-700 dark:text-green-400 py-1 select-none flex items-center gap-1.5">
@@ -964,14 +971,12 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                       <Markdown>{resultContent}</Markdown>
                       {/* Hover copy buttons */}
                       <div className="sticky bottom-0 flex justify-end gap-1 pt-1 opacity-0 group-hover/result:opacity-100 transition-opacity">
-                        {rawJson && (
-                          <CopyButton
-                            text={rawJson}
-                            variant="ghost"
-                            className="!p-1 text-[10px] flex items-center gap-0.5 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm rounded shadow-sm border border-gray-200/60 dark:border-gray-700/60"
-                            label="JSON"
-                          />
-                        )}
+                        <CopyButton
+                          text={rawJson}
+                          variant="ghost"
+                          className="!p-1 text-[10px] flex items-center gap-0.5 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm rounded shadow-sm border border-gray-200/60 dark:border-gray-700/60"
+                          label="JSON"
+                        />
                         <CopyButton
                           text={resultContent}
                           variant="ghost"
