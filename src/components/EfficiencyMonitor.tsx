@@ -1,5 +1,6 @@
 import { Info, Loader2, RefreshCw } from 'lucide-react';
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { useObservability } from '@/hooks/useObservability';
@@ -194,13 +195,29 @@ function AdjustmentsList({
 
 function InfoTooltip({ t }: { t: (k: string) => string }) {
   const [show, setShow] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const updatePos = useCallback(() => {
+    if (!btnRef.current) return;
+    const r = btnRef.current.getBoundingClientRect();
+    const tooltipW = 288; // w-72 = 18rem = 288px
+    let left = r.right - tooltipW;
+    // If it would go off-screen left, align to left edge with margin
+    if (left < 8) left = 8;
+    // If it would go off-screen right
+    if (left + tooltipW > window.innerWidth - 8) left = window.innerWidth - tooltipW - 8;
+    setPos({ top: r.bottom + 4, left });
+  }, []);
 
   const handleEnter = () => {
     if (hideTimer.current) {
       clearTimeout(hideTimer.current);
       hideTimer.current = null;
     }
+    updatePos();
     setShow(true);
   };
 
@@ -208,45 +225,79 @@ function InfoTooltip({ t }: { t: (k: string) => string }) {
     hideTimer.current = setTimeout(() => setShow(false), 200);
   };
 
+  // Re-enter from tooltip itself (so hovering the tooltip keeps it open)
+  const handleTooltipEnter = () => {
+    if (hideTimer.current) {
+      clearTimeout(hideTimer.current);
+      hideTimer.current = null;
+    }
+  };
+
+  // Reposition on scroll/resize while visible
+  useEffect(() => {
+    if (!show) return;
+    const onUpdate = () => updatePos();
+    window.addEventListener('scroll', onUpdate, true);
+    window.addEventListener('resize', onUpdate);
+    return () => {
+      window.removeEventListener('scroll', onUpdate, true);
+      window.removeEventListener('resize', onUpdate);
+    };
+  }, [show, updatePos]);
+
   return (
-    <div className="relative" onMouseEnter={handleEnter} onMouseLeave={handleLeave}>
-      <button className="p-0.5 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors">
+    <>
+      <button
+        ref={btnRef}
+        onMouseEnter={handleEnter}
+        onMouseLeave={handleLeave}
+        className="p-0.5 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+      >
         <Info size={13} />
       </button>
-      {show && (
-        <div className="absolute right-0 top-6 z-50 w-72 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-xl p-3 text-xs text-gray-600 dark:text-gray-300 space-y-2.5">
-          <div>
-            <h5 className="font-semibold text-gray-800 dark:text-gray-100 mb-0.5">
-              {t('memory.efficiency.guide.injection')}
-            </h5>
-            <p>{t('memory.efficiency.guide.injectionDesc')}</p>
-          </div>
-          <div>
-            <h5 className="font-semibold text-gray-800 dark:text-gray-100 mb-0.5">
-              {t('memory.efficiency.guide.feedback')}
-            </h5>
-            <p>{t('memory.efficiency.guide.feedbackDesc')}</p>
-          </div>
-          <div>
-            <h5 className="font-semibold text-gray-800 dark:text-gray-100 mb-0.5">
-              {t('memory.efficiency.guide.thresholds')}
-            </h5>
-            <p>{t('memory.efficiency.guide.thresholdsDesc')}</p>
-          </div>
-          <div>
-            <h5 className="font-semibold text-gray-800 dark:text-gray-100 mb-0.5">
-              {t('memory.efficiency.guide.adjustments')}
-            </h5>
-            <p>{t('memory.efficiency.guide.adjustmentsDesc')}</p>
-          </div>
-          <div className="pt-1 border-t border-gray-100 dark:border-gray-700">
-            <p className="text-[10px] text-gray-400 dark:text-gray-500">
-              {t('memory.efficiency.guide.colors')}
-            </p>
-          </div>
-        </div>
-      )}
-    </div>
+      {show &&
+        pos &&
+        createPortal(
+          <div
+            ref={tooltipRef}
+            onMouseEnter={handleTooltipEnter}
+            onMouseLeave={handleLeave}
+            className="fixed z-[9999] w-72 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-xl p-3 text-xs text-gray-600 dark:text-gray-300 space-y-2.5"
+            style={{ top: pos.top, left: pos.left }}
+          >
+            <div>
+              <h5 className="font-semibold text-gray-800 dark:text-gray-100 mb-0.5">
+                {t('memory.efficiency.guide.injection')}
+              </h5>
+              <p>{t('memory.efficiency.guide.injectionDesc')}</p>
+            </div>
+            <div>
+              <h5 className="font-semibold text-gray-800 dark:text-gray-100 mb-0.5">
+                {t('memory.efficiency.guide.feedback')}
+              </h5>
+              <p>{t('memory.efficiency.guide.feedbackDesc')}</p>
+            </div>
+            <div>
+              <h5 className="font-semibold text-gray-800 dark:text-gray-100 mb-0.5">
+                {t('memory.efficiency.guide.thresholds')}
+              </h5>
+              <p>{t('memory.efficiency.guide.thresholdsDesc')}</p>
+            </div>
+            <div>
+              <h5 className="font-semibold text-gray-800 dark:text-gray-100 mb-0.5">
+                {t('memory.efficiency.guide.adjustments')}
+              </h5>
+              <p>{t('memory.efficiency.guide.adjustmentsDesc')}</p>
+            </div>
+            <div className="pt-1 border-t border-gray-100 dark:border-gray-700">
+              <p className="text-[10px] text-gray-400 dark:text-gray-500">
+                {t('memory.efficiency.guide.colors')}
+              </p>
+            </div>
+          </div>,
+          document.body
+        )}
+    </>
   );
 }
 
@@ -287,9 +338,9 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-3">
-      {/* Top bar: sample count, info, refresh, day toggle */}
+      {/* Top bar: left = sample + day toggle, right = refresh + info */}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-2">
           <span className="text-xs text-gray-500 dark:text-gray-400">
             {data.injection.totalEvents} {t('memory.efficiency.totalEvents')}
             {data.injection.totalEvents > 0 && (
@@ -299,17 +350,6 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
               </span>
             )}
           </span>
-          <InfoTooltip t={t} />
-        </div>
-        <div className="flex items-center gap-1.5">
-          <button
-            onClick={() => refresh()}
-            className="flex items-center gap-1 px-1 py-0.5 text-[10px] text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
-            title={t('memory.refresh')}
-          >
-            <RefreshCw size={10} className={isLoading ? 'animate-spin' : ''} />
-            <span>{isLoading ? '...' : `${nextRefreshIn}s`}</span>
-          </button>
           <div className="flex rounded border border-gray-300 dark:border-gray-600 overflow-hidden">
             {[7, 30].map((d) => (
               <button
@@ -325,6 +365,17 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
               </button>
             ))}
           </div>
+        </div>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => refresh()}
+            className="flex items-center gap-1 px-1 py-0.5 text-[10px] text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+            title={t('memory.refresh')}
+          >
+            <RefreshCw size={10} className={isLoading ? 'animate-spin' : ''} />
+            <span>{isLoading ? '...' : `${nextRefreshIn}s`}</span>
+          </button>
+          <InfoTooltip t={t} />
         </div>
       </div>
 
