@@ -105,12 +105,46 @@ export default function createArchaeologyRouter(dependencies: ArchaeologyDepende
           limit: null, // all remaining messages
         });
 
+        // Filter to conversation messages only and flatten structure.
+        // Raw JSONL entries have role/content nested under `message`,
+        // and include non-conversation types (last-prompt, progress, queue-operation).
+        const conversationTypes = new Set(['user', 'assistant', 'human']);
+        interface RawMessage {
+          type?: string;
+          message?: {
+            role?: string;
+            content?: string | Array<{ type: string; text?: string }>;
+          };
+          timestamp?: string;
+          uuid?: string;
+        }
+        const flatMessages = (result.messages as RawMessage[])
+          .filter((m) => m.type && conversationTypes.has(m.type) && m.message)
+          .map((m) => {
+            const rawContent = m.message!.content;
+            let text = '';
+            if (typeof rawContent === 'string') {
+              text = rawContent;
+            } else if (Array.isArray(rawContent)) {
+              text = rawContent
+                .filter((c) => c.type === 'text' && c.text)
+                .map((c) => c.text)
+                .join('\n');
+            }
+            return {
+              role: m.message!.role ?? m.type,
+              content: text,
+              timestamp: m.timestamp,
+              uuid: m.uuid,
+            };
+          });
+
         res.json({
           success: true,
           sessionId,
           projectName,
           processedUpTo: offset,
-          messages: result.messages,
+          messages: flatMessages,
           total: result.total,
         });
       } catch (error) {
