@@ -226,7 +226,7 @@ function getTestPort(): number {
 }
 
 // Helper: get auth token from the running test server
-async function getAuthToken(): Promise<string> {
+async function _getAuthToken(): Promise<string> {
   const BASE = `http://localhost:${getTestPort()}`;
   const status = await request(BASE).get('/api/auth/status');
   if (status.body.needsSetup) {
@@ -633,7 +633,7 @@ describe('Layer 1.4 — buildKnowledgeBlock async safety (I-12, I-16, I-21)', ()
 
     // Mock llmSelectRelevant to throw
     const llmMod = await import('@server/utils/knowledge-llm-select');
-    const originalFn = llmMod.llmSelectRelevant;
+    const _originalFn = llmMod.llmSelectRelevant;
     // We cannot re-mock ESM, but we can verify behavior with env var
     // Test with useLLMSelection=false (default) → no LLM call, no error
     const result = await buildBlock('/tmp/test-project', 'claude', 'websocket reconnect', {

@@ -147,7 +147,7 @@ export function useKnowledge(): UseKnowledgeReturn {
           const currentOffset = (page - 1) * PAGE_SIZE;
           if (fetchedEntries.length >= PAGE_SIZE) {
             // At least one more page exists
-            setTotalCount(Math.max(totalCount, currentOffset + fetchedEntries.length + 1));
+            setTotalCount((prev) => Math.max(prev, currentOffset + fetchedEntries.length + 1));
           } else {
             setTotalCount(currentOffset + fetchedEntries.length);
           }
