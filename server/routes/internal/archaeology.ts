@@ -45,6 +45,7 @@ export default function createArchaeologyRouter(dependencies: ArchaeologyDepende
           processedUpTo: number;
           unprocessedCount: number;
           lastProcessedAt: string | null;
+          topic: string | null;
         }[] = [];
 
         for (const session of allSessions.sessions) {
@@ -62,6 +63,7 @@ export default function createArchaeologyRouter(dependencies: ArchaeologyDepende
               processedUpTo,
               unprocessedCount: totalMessages - processedUpTo,
               lastProcessedAt: progress?.last_processed_at ?? null,
+              topic: null, // populated below after limit
             });
           }
         }
@@ -69,6 +71,40 @@ export default function createArchaeologyRouter(dependencies: ArchaeologyDepende
         // 3. Sort by most unprocessed first, apply limit
         pendingSessions.sort((a, b) => b.unprocessedCount - a.unprocessedCount);
         const limited = pendingSessions.slice(0, limitNum);
+
+        // 4. Extract topic hint from first user message for each session
+        interface TopicRawMessage {
+          type?: string;
+          message?: { role?: string; content?: string | Array<{ type: string; text?: string }> };
+        }
+        await Promise.all(
+          limited.map(async (s) => {
+            try {
+              const first = await messageService.getMessages(s.sessionId, {
+                projectName: projectName as string,
+                offset: 0,
+                limit: 5,
+              });
+              const userMsg = (first.messages as TopicRawMessage[]).find(
+                (m) => (m.type === 'user' || m.type === 'human') && m.message
+              );
+              if (userMsg?.message) {
+                const raw = userMsg.message.content;
+                let text = '';
+                if (typeof raw === 'string') text = raw;
+                else if (Array.isArray(raw)) {
+                  text = raw
+                    .filter((c) => c.type === 'text' && c.text)
+                    .map((c) => c.text)
+                    .join(' ');
+                }
+                s.topic = text.slice(0, 120) || null;
+              }
+            } catch {
+              // Non-critical: leave topic as null
+            }
+          })
+        );
 
         res.json({ success: true, sessions: limited });
       } catch (error) {
@@ -87,7 +123,7 @@ export default function createArchaeologyRouter(dependencies: ArchaeologyDepende
     localhostOnly,
     async (req: Request, res: Response): Promise<void> => {
       const { sessionId } = req.params;
-      const { projectName } = req.query;
+      const { projectName, limit: queryLimit, offset: queryOffset } = req.query;
 
       if (!projectName || typeof projectName !== 'string') {
         res.status(400).json({ error: 'projectName query parameter is required' });
@@ -96,13 +132,13 @@ export default function createArchaeologyRouter(dependencies: ArchaeologyDepende
 
       try {
         const progress = extractionProgressDb.getProgress(sessionId);
-        const offset = progress?.processed_up_to ?? 0;
+        const baseOffset = progress?.processed_up_to ?? 0;
 
         // Use MessageService for provider-agnostic message access
         const result = await messageService.getMessages(sessionId, {
           projectName,
-          offset,
-          limit: null, // all remaining messages
+          offset: baseOffset,
+          limit: null, // fetch all remaining, filter/paginate below
         });
 
         // Filter to conversation messages only and flatten structure.
@@ -118,7 +154,7 @@ export default function createArchaeologyRouter(dependencies: ArchaeologyDepende
           timestamp?: string;
           uuid?: string;
         }
-        const flatMessages = (result.messages as RawMessage[])
+        const allFiltered = (result.messages as RawMessage[])
           .filter((m) => m.type && conversationTypes.has(m.type) && m.message)
           .map((m) => {
             const rawContent = m.message!.content;
@@ -137,15 +173,41 @@ export default function createArchaeologyRouter(dependencies: ArchaeologyDepende
               timestamp: m.timestamp,
               uuid: m.uuid,
             };
-          });
+          })
+          // Filter out empty-content messages (tool calls, system noise)
+          .filter((m) => m.content.trim() !== '');
+
+        // Compute stats before pagination
+        let userCount = 0;
+        let assistantCount = 0;
+        let totalChars = 0;
+        for (const m of allFiltered) {
+          if (m.role === 'user' || m.role === 'human') userCount++;
+          else if (m.role === 'assistant') assistantCount++;
+          totalChars += m.content.length;
+        }
+
+        // Apply pagination on the filtered set
+        const pgOffset = queryOffset ? parseInt(queryOffset as string) : 0;
+        const pgLimit = queryLimit ? parseInt(queryLimit as string) : allFiltered.length;
+        const paginated = allFiltered.slice(pgOffset, pgOffset + pgLimit);
 
         res.json({
           success: true,
           sessionId,
           projectName,
-          processedUpTo: offset,
-          messages: flatMessages,
+          processedUpTo: baseOffset,
+          messages: paginated,
           total: result.total,
+          filteredTotal: allFiltered.length,
+          returnedCount: paginated.length,
+          hasMore: pgOffset + pgLimit < allFiltered.length,
+          stats: {
+            userCount,
+            assistantCount,
+            totalChars,
+            avgLength: allFiltered.length > 0 ? Math.round(totalChars / allFiltered.length) : 0,
+          },
         });
       } catch (error) {
         log.error('Archaeology: unprocessed messages error', { err: error, sessionId });
