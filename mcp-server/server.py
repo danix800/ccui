@@ -73,6 +73,15 @@ async def _write_session_refs(session_id: str, entry_ids: list[str], ref_type: s
         pass  # Best-effort, don't block tool response
 
 
+def path_to_project_name(project_path: str) -> str:
+    """Convert a project path to encoded project name matching backend convention.
+
+    Replaces all of: / \\ : whitespace ~ _ . with hyphens.
+    Must stay in sync with the backend regex in server/projects/management.ts.
+    """
+    return re.sub(r'[\\/:\s~_.]', '-', project_path)
+
+
 @mcp.tool()
 async def list_projects() -> str:
     """
@@ -109,13 +118,14 @@ async def list_projects() -> str:
 
 
 @mcp.tool()
-async def list_sessions(project_name: str) -> str:
+async def list_sessions(project_path: str) -> str:
     """
     List all sessions for a specific project.
 
     Args:
-        project_name: The encoded project name (e.g., "-Users-xxx-project")
+        project_path: The full path to the project directory
     """
+    project_name = path_to_project_name(project_path)
     try:
         async with httpx.AsyncClient() as client:
             response = await client.get(
@@ -463,7 +473,7 @@ async def abort_session(session_id: str) -> str:
 
 @mcp.tool()
 async def get_session_messages(
-    project_name: str,
+    project_path: str,
     session_id: str,
     limit: int = 10
 ) -> str:
@@ -471,10 +481,11 @@ async def get_session_messages(
     Get recent messages from a Claude Code session.
 
     Args:
-        project_name: The encoded project name
+        project_path: The full path to the project directory
         session_id: The session ID
         limit: Maximum number of messages to return (default: 10)
     """
+    project_name = path_to_project_name(project_path)
     try:
         async with httpx.AsyncClient() as client:
             response = await client.get(
@@ -512,14 +523,15 @@ async def get_session_messages(
 
 
 @mcp.tool()
-async def delete_session(project_name: str, session_id: str) -> str:
+async def delete_session(project_path: str, session_id: str) -> str:
     """
     Delete a session from a project.
 
     Args:
-        project_name: The encoded project name (e.g., "-Users-xxx-project")
+        project_path: The full path to the project directory
         session_id: The session ID to delete
     """
+    project_name = path_to_project_name(project_path)
     try:
         async with httpx.AsyncClient() as client:
             response = await client.delete(
@@ -541,14 +553,15 @@ async def delete_session(project_name: str, session_id: str) -> str:
 
 
 @mcp.tool()
-async def delete_project(project_name: str, force: bool = False) -> str:
+async def delete_project(project_path: str, force: bool = False) -> str:
     """
     Delete a project from Claude Code UI.
 
     Args:
-        project_name: The encoded project name (e.g., "-Users-xxx-project")
+        project_path: The full path to the project directory
         force: If True, delete project even if it has sessions (default: False)
     """
+    project_name = path_to_project_name(project_path)
     try:
         async with httpx.AsyncClient() as client:
             response = await client.delete(
@@ -692,9 +705,7 @@ async def get_session_messages_resource(session_id: str) -> str:
                 return json.dumps({"error": "Session not found or not active"})
 
             # Convert project path to encoded name
-            project_name = project_path.replace('/', '-').replace('~', '')
-            if project_name.startswith('-'):
-                project_name = project_name  # Keep leading dash
+            project_name = path_to_project_name(project_path)
 
             # Get messages
             response = await client.get(
