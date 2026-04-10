@@ -1,6 +1,7 @@
 import express from 'express';
 
 import { extractionProgressDb } from '@server/database/knowledge';
+import { getSessions } from '@server/projects/claude-sessions';
 import messageService from '@server/services/message-service';
 import { createLogger } from '@server/utils/logger';
 
@@ -22,7 +23,7 @@ export default function createArchaeologyRouter(dependencies: ArchaeologyDepende
   router.get(
     '/knowledge/archaeology/pending',
     localhostOnly,
-    (req: Request, res: Response): void => {
+    async (req: Request, res: Response): Promise<void> => {
       const { projectName, limit } = req.query;
 
       if (!projectName || typeof projectName !== 'string') {
@@ -31,22 +32,45 @@ export default function createArchaeologyRouter(dependencies: ArchaeologyDepende
       }
 
       try {
-        const sessions = extractionProgressDb.getPendingSessions(
-          projectName,
-          limit ? parseInt(limit as string) : 20
-        );
+        const limitNum = limit ? parseInt(limit as string) : 20;
 
-        res.json({
-          success: true,
-          sessions: sessions.map((s) => ({
-            sessionId: s.session_id,
-            projectName: s.project_name,
-            totalMessages: s.total_messages,
-            processedUpTo: s.processed_up_to,
-            unprocessedCount: s.total_messages - s.processed_up_to,
-            lastProcessedAt: s.last_processed_at,
-          })),
-        });
+        // 1. Get ALL sessions from disk
+        const allSessions = await getSessions(projectName, 1000, 0);
+
+        // 2. Cross-reference with extraction_progress to find unprocessed sessions
+        const pendingSessions: {
+          sessionId: string;
+          projectName: string;
+          totalMessages: number;
+          processedUpTo: number;
+          unprocessedCount: number;
+          lastProcessedAt: string | null;
+        }[] = [];
+
+        for (const session of allSessions.sessions) {
+          const totalMessages = session.messageCount ?? 0;
+          if (totalMessages === 0) continue;
+
+          const progress = extractionProgressDb.getProgress(session.id);
+          const processedUpTo = progress?.processed_up_to ?? 0;
+
+          if (processedUpTo < totalMessages) {
+            pendingSessions.push({
+              sessionId: session.id,
+              projectName,
+              totalMessages,
+              processedUpTo,
+              unprocessedCount: totalMessages - processedUpTo,
+              lastProcessedAt: progress?.last_processed_at ?? null,
+            });
+          }
+        }
+
+        // 3. Sort by most unprocessed first, apply limit
+        pendingSessions.sort((a, b) => b.unprocessedCount - a.unprocessedCount);
+        const limited = pendingSessions.slice(0, limitNum);
+
+        res.json({ success: true, sessions: limited });
       } catch (error) {
         log.error('Archaeology: pending sessions error', { err: error });
         res.status(500).json({ error: (error as Error).message });
