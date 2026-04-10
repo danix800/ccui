@@ -36,6 +36,15 @@ export interface ObservabilityData {
     reason: string;
     timestamp: string;
   }>;
+  extraction?: {
+    totalExtracted: number;
+    sessionsProcessed: number;
+    pendingSessions: number;
+    survivalRate: number;
+    citationRate: number;
+    avgCurrentConfidence: number;
+    dedupSkipRate: number;
+  };
 }
 
 // ── Hook ───────────────────────────────────────────────────────────────────
