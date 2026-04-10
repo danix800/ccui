@@ -577,18 +577,6 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
 
         {/* Right controls */}
         <div className="flex items-center space-x-1 window-controls">
-          {activeTab === 'knowledge' && (
-            <button
-              onClick={() => refresh()}
-              className="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors"
-              title={t('memory.refresh')}
-            >
-              <RefreshCw
-                size={14}
-                className={isLoadingMetrics || isLoadingEntries ? 'animate-spin' : ''}
-              />
-            </button>
-          )}
           <button
             onClick={toggleMinimize}
             className="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors"
@@ -689,6 +677,18 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
                   title={t('memory.add.button')}
                 >
                   <Plus size={14} />
+                </button>
+
+                {/* Refresh button */}
+                <button
+                  onClick={() => refresh()}
+                  className="p-1 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                  title={t('memory.refresh')}
+                >
+                  <RefreshCw
+                    size={14}
+                    className={isLoadingMetrics || isLoadingEntries ? 'animate-spin' : ''}
+                  />
                 </button>
               </div>
 
