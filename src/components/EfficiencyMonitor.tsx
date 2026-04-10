@@ -391,6 +391,12 @@ function InfoTooltip({ t }: { t: (k: string) => string }) {
               </h5>
               <p>{t('memory.efficiency.guide.adjustmentsDesc')}</p>
             </div>
+            <div>
+              <h5 className="font-semibold text-gray-800 dark:text-gray-100 mb-0.5">
+                {t('memory.efficiency.guide.extraction')}
+              </h5>
+              <p>{t('memory.efficiency.guide.extractionDesc')}</p>
+            </div>
             <div className="pt-1 border-t border-gray-100 dark:border-gray-700">
               <p className="text-[10px] text-gray-400 dark:text-gray-500">
                 {t('memory.efficiency.guide.colors')}
