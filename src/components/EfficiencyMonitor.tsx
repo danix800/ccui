@@ -49,7 +49,7 @@ function extractCategory(key: string): string {
 
 function InjectionCards({ data, t }: { data: ObservabilityData; t: (k: string) => string }) {
   return (
-    <div className="grid grid-cols-3 gap-2">
+    <div className="grid grid-cols-4 gap-2">
       <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2.5 text-center">
         <div
           className={`text-lg font-bold ${rateColor(data.injection.ftsHitRate, false, [0.7, 0.4])}`}
@@ -78,6 +78,16 @@ function InjectionCards({ data, t }: { data: ObservabilityData; t: (k: string) =
         </div>
         <div className="text-[10px] text-gray-500 dark:text-gray-400">
           {t('memory.efficiency.emptyRate')}
+        </div>
+      </div>
+      <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2.5 text-center">
+        <div
+          className={`text-lg font-bold ${rateColor(data.injection.filterRate, true, [0.3, 0.6])}`}
+        >
+          {(data.injection.filterRate * 100).toFixed(0)}%
+        </div>
+        <div className="text-[10px] text-gray-500 dark:text-gray-400">
+          {t('memory.efficiency.filterRate')}
         </div>
       </div>
     </div>

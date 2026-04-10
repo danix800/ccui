@@ -338,6 +338,7 @@
       "ftsHitRate": "FTS Hit",
       "fallbackRate": "Fallback",
       "emptyRate": "Empty",
+      "filterRate": "Filtered",
       "totalEvents": "samples",
       "avgInjected": "avg injected",
       "entries": "entries",
@@ -369,7 +370,7 @@
       },
       "guide": {
         "injection": "Injection Metrics",
-        "injectionDesc": "FTS Hit: % of queries where full-text search found relevant knowledge (higher is better). Fallback: % that fell back to random injection (lower is better). Empty: % with no knowledge injected at all (lower is better).",
+        "injectionDesc": "FTS Hit: % of queries where full-text search found relevant knowledge (higher is better). Fallback: % that fell back to random injection (lower is better). Empty: % with no knowledge injected at all (lower is better). Filtered: % filtered out by confidence thresholds (lower is better).",
         "feedback": "Feedback Distribution",
         "feedbackDesc": "User and Agent ratings of injected knowledge. Relevance: was the knowledge related to the conversation? Quality: was the content accurate and useful? Source shows counts from human vs. Agent feedback.",
         "thresholds": "Threshold Status",
