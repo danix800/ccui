@@ -529,6 +529,14 @@ export async function runPersistentMessageLoop({
   while (true) {
     const { value: message, done } = await iterator.next();
 
+    // Reset keep-alive timeout on every iteration: as long as the SDK
+    // yields messages the CLI child process is alive and the persistent
+    // query must not be reaped by the idle timer.
+    if (currentCapturedSessionId) {
+      const sessionKey = `${options.cwd || 'global'}-${currentCapturedSessionId}`;
+      resetQueryTimeout(sessionKey);
+    }
+
     if (done || !message) {
       loopCompleted = true;
       break;
