@@ -360,6 +360,7 @@
       "days7": "7d",
       "days30": "30d",
       "noData": "No data",
+      "refreshIn": "refresh in {{seconds}}s",
       "timeAgo": {
         "justNow": "just now",
         "minutesAgo": "{{count}}m ago",

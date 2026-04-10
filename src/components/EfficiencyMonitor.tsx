@@ -199,7 +199,7 @@ interface EfficiencyMonitorProps {
 const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
   const { t } = useTranslation('chat');
   const [days, setDays] = useState(7);
-  const { data, isLoading, error } = useObservability(days, enabled);
+  const { data, isLoading, error, nextRefreshIn } = useObservability(days, enabled);
 
   if (isLoading && !data) {
     return (
@@ -280,6 +280,11 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
           {t('memory.efficiency.adjustments')}
         </h4>
         <AdjustmentsList data={data} t={t} />
+      </div>
+
+      {/* Auto-refresh countdown */}
+      <div className="text-[10px] text-gray-400 dark:text-gray-500 text-right pt-1">
+        {isLoading ? '...' : t('memory.efficiency.refreshIn', { seconds: nextRefreshIn })}
       </div>
     </div>
   );

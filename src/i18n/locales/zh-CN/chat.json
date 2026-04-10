@@ -360,6 +360,7 @@
       "days7": "7天",
       "days30": "30天",
       "noData": "暂无数据",
+      "refreshIn": "{{seconds}}秒后刷新",
       "timeAgo": {
         "justNow": "刚刚",
         "minutesAgo": "{{count}}分钟前",

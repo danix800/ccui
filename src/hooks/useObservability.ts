@@ -40,7 +40,7 @@ export interface ObservabilityData {
 
 // ── Hook ───────────────────────────────────────────────────────────────────
 
-const REFRESH_INTERVAL = 60_000; // 60 seconds
+const REFRESH_INTERVAL_S = 60; // 60 seconds
 
 export function useObservability(
   days: number,
@@ -49,12 +49,16 @@ export function useObservability(
   data: ObservabilityData | null;
   isLoading: boolean;
   error: string | null;
+  nextRefreshIn: number;
   refresh: () => Promise<void>;
 } {
   const [data, setData] = useState<ObservabilityData | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastFetchedAt, setLastFetchedAt] = useState(0);
+  const [nextRefreshIn, setNextRefreshIn] = useState(REFRESH_INTERVAL_S);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const fetchData = useCallback(async () => {
     setIsLoading(true);
@@ -66,6 +70,8 @@ export function useObservability(
       }
       const json = (await res.json()) as ObservabilityData;
       setData(json);
+      setLastFetchedAt(Date.now());
+      setNextRefreshIn(REFRESH_INTERVAL_S);
       log.debug('Observability data fetched', { days, totalEvents: json.injection.totalEvents });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unknown error';
@@ -92,7 +98,7 @@ export function useObservability(
       return;
     }
 
-    timerRef.current = setInterval(fetchData, REFRESH_INTERVAL);
+    timerRef.current = setInterval(fetchData, REFRESH_INTERVAL_S * 1000);
     return () => {
       if (timerRef.current) {
         clearInterval(timerRef.current);
@@ -101,5 +107,24 @@ export function useObservability(
     };
   }, [enabled, fetchData]);
 
-  return { data, isLoading, error, refresh: fetchData };
+  // Countdown ticker — updates every second
+  useEffect(() => {
+    if (!enabled || !lastFetchedAt) {
+      return;
+    }
+
+    countdownRef.current = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - lastFetchedAt) / 1000);
+      setNextRefreshIn(Math.max(0, REFRESH_INTERVAL_S - elapsed));
+    }, 1000);
+
+    return () => {
+      if (countdownRef.current) {
+        clearInterval(countdownRef.current);
+        countdownRef.current = null;
+      }
+    };
+  }, [enabled, lastFetchedAt]);
+
+  return { data, isLoading, error, nextRefreshIn, refresh: fetchData };
 }
