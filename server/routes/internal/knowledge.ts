@@ -350,6 +350,20 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
   );
 
   // ============================================================================
+  // DELETE /api/internal/knowledge/all — factory reset
+  // ============================================================================
+  router.delete('/knowledge/all', localhostOnly, (_req: Request, res: Response): void => {
+    try {
+      const result = knowledgeRepo.clearAll();
+      log.info('Knowledge: factory reset completed', result);
+      res.json({ success: true, ...result });
+    } catch (error) {
+      log.error('Knowledge: factory reset error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
+  // ============================================================================
   // DELETE /api/internal/knowledge/:id — delete entry
   // ============================================================================
   router.delete('/knowledge/:id', localhostOnly, (req: Request, res: Response): void => {
