@@ -17,10 +17,13 @@ import { useTranslation } from 'react-i18next';
 import EfficiencyMonitor from '@/components/EfficiencyMonitor';
 import { useDraggable, useResizable } from '@/hooks/useDraggable';
 import { useKnowledge } from '@/hooks/useKnowledge';
+import { createLogger } from '@/utils/logger';
 import { bringToFront } from '@/utils/windowZIndex';
 
 import type { KnowledgeCategory, KnowledgeEntry, KnowledgeMetrics } from '@/hooks/useKnowledge';
 import type { CSSProperties } from 'react';
+
+const log = createLogger('FloatingMemory');
 
 // ── Constants ──────────────────────────────────────────────────────────────
 
@@ -370,6 +373,64 @@ interface FloatingMemoryProps {
   visible?: boolean;
 }
 
+function ClearAllModal({
+  onConfirm,
+  onCancel,
+  t,
+}: {
+  onConfirm: () => void;
+  onCancel: () => void;
+  t: (key: string, opts?: Record<string, unknown>) => string;
+}) {
+  const [input, setInput] = useState('');
+  const confirmed = input === 'CLEAR';
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[9999]">
+      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-5 max-w-md w-full mx-4">
+        <h3 className="text-base font-semibold text-red-600 dark:text-red-400 mb-3">
+          {t('memory.clearAll.title')}
+        </h3>
+        <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">
+          {t('memory.clearAll.warning', { seedCount: 3 })}
+        </p>
+        <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+          {t('memory.clearAll.confirmLabel')}
+        </label>
+        <input
+          type="text"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md
+                     bg-white dark:bg-gray-700 text-sm mb-4
+                     focus:ring-2 focus:ring-red-500 focus:border-transparent"
+          placeholder="CLEAR"
+          autoFocus
+        />
+        <div className="flex justify-end gap-2">
+          <button
+            onClick={onCancel}
+            className="px-3 py-1.5 text-sm rounded-md
+                       text-gray-600 dark:text-gray-300
+                       hover:bg-gray-100 dark:hover:bg-gray-700"
+          >
+            {t('memory.clearAll.cancel')}
+          </button>
+          <button
+            onClick={onConfirm}
+            disabled={!confirmed}
+            className="px-3 py-1.5 text-sm rounded-md font-medium
+                       bg-red-600 text-white
+                       hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            {t('memory.clearAll.confirm')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true }) => {
   const { t } = useTranslation('chat');
   const [isMinimized, setIsMinimized] = useState(
@@ -431,11 +492,22 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
     addEntry,
     deleteEntry,
     deprecateEntry,
+    clearAll,
   } = useKnowledge();
 
   const handleFocus = useCallback(() => {
     setZIndex(bringToFront());
   }, []);
+
+  const [showClearAllModal, setShowClearAllModal] = useState(false);
+
+  const handleClearAll = useCallback(async () => {
+    setShowClearAllModal(false);
+    const result = await clearAll();
+    if (result) {
+      log.info('Knowledge factory reset complete', result);
+    }
+  }, [clearAll]);
 
   const defaultPosition: Position = {
     x: Math.max(50, (window.innerWidth - 520) / 2),
@@ -703,6 +775,13 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
                 >
                   <Plus size={14} />
                 </button>
+                <button
+                  onClick={() => setShowClearAllModal(true)}
+                  className="p-1 rounded transition-colors text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40 hover:text-red-600"
+                  title={t('memory.clearAll.button')}
+                >
+                  <Trash2 size={14} />
+                </button>
               </div>
 
               {/* Add form (inline) */}
@@ -865,6 +944,13 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
             onPointerDown={(e) => handleResizePointerDown(e, 'bottom-left', position)}
           />
         </>
+      )}
+      {showClearAllModal && (
+        <ClearAllModal
+          onConfirm={handleClearAll}
+          onCancel={() => setShowClearAllModal(false)}
+          t={t}
+        />
       )}
     </div>
   );
