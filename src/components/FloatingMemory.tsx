@@ -7,6 +7,8 @@ import {
   Minimize2,
   Plus,
   Search,
+  ThumbsDown,
+  ThumbsUp,
   Trash2,
   X,
   XCircle,
@@ -196,9 +198,15 @@ const EntryCard: React.FC<EntryCardProps> = ({
           <span className="text-orange-500 dark:text-orange-400">
             {t('memory.entries.dropped', { count: entry.dropCount })}
           </span>
-          <span>
-            <span className="text-green-600 dark:text-green-400">+{entry.feedbackPositive}</span>
-            <span className="ml-0.5 text-red-500 dark:text-red-400">-{entry.feedbackNegative}</span>
+          <span className="inline-flex items-center gap-0.5">
+            <span className="inline-flex items-center text-green-600 dark:text-green-400">
+              <ThumbsUp className="w-2.5 h-2.5 mr-px" />
+              {entry.feedbackPositive}
+            </span>
+            <span className="inline-flex items-center pl-1.5 text-red-500 dark:text-red-400">
+              <ThumbsDown className="w-2.5 h-2.5 mr-px" />
+              {entry.feedbackNegative}
+            </span>
           </span>
           <span>{formatDate(entry.updatedAt)}</span>
           {isContested && (
