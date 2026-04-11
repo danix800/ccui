@@ -18,10 +18,10 @@
     "source_tool": "manual"
   },
   {
-    "content": "Knowledge Extraction Quality Criteria:\n\n应该提取：跨会话可复用的知识、架构决策及理由、踩坑经验、代码模式、项目事实。\n不应该提取：一次性调试信息、过于具体的修复步骤、会话上下文信息、通用编程知识。\n格式要求：内容简洁聚焦一个知识点；包含足够上下文让没读过原始会话的人也能理解；选择准确的 category；添加有意义的 tags；evidence 引用相关源文件和行号。",
+    "content": "知识提取质量标准（Knowledge Extraction Quality Criteria）：\n\n应该提取：跨会话可复用的知识、架构决策及理由、踩坑经验、代码模式、项目事实。\n不应该提取：一次性调试信息、过于具体的修复步骤、会话上下文信息、通用编程知识。\n格式要求：内容简洁聚焦一个知识点；包含足够上下文让没读过原始会话的人也能理解；选择准确的 category；添加有意义的 tags；evidence 引用相关源文件和行号。",
     "category": "preference",
     "scope": "project:github.com/danix800/claudecodeui",
-    "tags": ["archaeology", "extraction", "quality", "knowledge-store"],
+    "tags": ["archaeology", "extraction", "quality", "knowledge-store", "知识提取", "质量标准"],
     "confidence": 0.95,
     "source_type": "human",
     "source_tool": "manual"

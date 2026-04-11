@@ -366,12 +366,19 @@ export async function buildKnowledgeBlock(
 
   // Score-based filtering: category-aware thresholds
   // BM25 score (positive, higher = more relevant). Initial values — tune via env vars + logs.
+  //
+  // IMPORTANT: FTS5 simple tokenizer produces BM25 scores ~6 orders of magnitude lower
+  // for CJK queries vs Latin queries (e.g., 0.000002 vs 0.8) due to CJK segmentation
+  // producing many more tokens which dilute per-token weight. We scale thresholds down
+  // for CJK queries to compensate.
+  const isCJKQuery = ftsKeywords.some((kw) => containsCJK(kw));
+  const cjkScale = isCJKQuery ? 1e-5 : 1;
   const SCORE_THRESHOLDS: Record<string, number> = {
-    gotcha: getThreshold('gotcha'),
-    preference: getThreshold('preference'),
-    fact: getThreshold('fact'),
-    pattern: getThreshold('pattern'),
-    decision: getThreshold('decision'),
+    gotcha: getThreshold('gotcha') * cjkScale,
+    preference: getThreshold('preference') * cjkScale,
+    fact: getThreshold('fact') * cjkScale,
+    pattern: getThreshold('pattern') * cjkScale,
+    decision: getThreshold('decision') * cjkScale,
   };
 
   candidatesBeforeFilter = allEntries.length;
