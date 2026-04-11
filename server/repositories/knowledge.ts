@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { db } from '@server/database/connection';
 import { knowledgeDb } from '@server/database/knowledge';
 import { createLogger } from '@server/utils/logger';
@@ -595,6 +597,40 @@ class KnowledgeRepository {
       })),
       extraction,
     };
+  }
+
+  /**
+   * Factory reset: clear all knowledge tables, then re-import seed entries.
+   */
+  clearAll(): { deleted: Record<string, number>; seeded: number } {
+    const deleted = knowledgeDb.clearAll();
+    log.info('Knowledge: cleared all tables', { deleted });
+
+    // Re-import seed knowledge
+    let seeded = 0;
+    try {
+      const seedPath = new URL('../../data/seed-knowledge.json', import.meta.url);
+      const seedData = JSON.parse(readFileSync(seedPath, 'utf-8'));
+      if (Array.isArray(seedData)) {
+        for (const seed of seedData) {
+          knowledgeDb.create(seed.content, seed.category, {
+            scope: seed.scope,
+            tags: seed.tags ?? [],
+            confidence: seed.confidence ?? 0.7,
+            sourceType: seed.source_type ?? 'human',
+            sourceTool: seed.source_tool ?? 'manual',
+            projectId: seed.project_id ?? null,
+            evidence: seed.evidence ?? [],
+          });
+          seeded++;
+        }
+      }
+      log.info('Knowledge: re-imported seed entries', { seeded });
+    } catch (err) {
+      log.warn('Knowledge: failed to load seed data (continuing without seeds)', { err });
+    }
+
+    return { deleted, seeded };
   }
 }
 
