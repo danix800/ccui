@@ -29,6 +29,7 @@ import RewindMessageSelector from '@/components/RewindMessageSelector';
 import { BranchBanner } from '@/features/chat/components/BranchBanner';
 import ChatInput from '@/features/chat/components/ChatInput';
 import { CompactBoundaryDivider } from '@/features/chat/components/CompactBoundaryDivider';
+import CompactingIndicator from '@/features/chat/components/CompactingIndicator';
 import EditorPanel from '@/features/chat/components/EditorPanel';
 import EmptyStateView from '@/features/chat/components/EmptyStateView';
 import IdleSessionBar from '@/features/chat/components/IdleSessionBar';
@@ -279,6 +280,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   });
   const [chatMessages, setChatMessages] = useState<MessageComponentMessage[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isCompacting, setIsCompacting] = useState<boolean>(false);
   const [showRewindSelector, setShowRewindSelector] = useState(false);
   const [pendingResumeSessionAt, setPendingResumeSessionAt] = useState<string | null>(null);
   // Ref to suppress external message reloads and the convertedMessages→chatMessages useEffect
@@ -1108,6 +1110,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     setStreamingMessage,
     setStreamingThinking,
     setClaudeStatus: setClaudeStatusText,
+    setIsCompacting,
     setShowPermissionBanner,
     onReplaceTemporarySession,
     onNavigateToSession,
@@ -1604,7 +1607,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                       ),
                       Footer: () => (
                         <>
-                          {isLoading && <ThinkingIndicator />}
+                          {isCompacting && (
+                            <CompactingIndicator onTimeout={() => setIsCompacting(false)} />
+                          )}
+                          {isLoading && !isCompacting && <ThinkingIndicator />}
                           <div ref={messagesEndRef} />
                         </>
                       ),

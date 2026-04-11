@@ -69,6 +69,11 @@ export const WsSessionCreatedEventSchema = WsBaseEventSchema.extend({
   providerSessionId: z.string().optional(),
 });
 
+export const WsSessionCompactingEventSchema = WsBaseEventSchema.extend({
+  type: z.literal('session.compacting'),
+  isCompacting: z.boolean(),
+});
+
 // ============================================================================
 // PROJECT EVENTS
 // ============================================================================
@@ -241,6 +246,7 @@ export const WsEventSchema = z.discriminatedUnion('type', [
   WsChatToolResultEventSchema,
   WsSessionStatusEventSchema,
   WsSessionCreatedEventSchema,
+  WsSessionCompactingEventSchema,
   WsProjectsUpdatedEventSchema,
   WsTaskMasterProjectUpdatedEventSchema,
   WsTaskMasterTasksUpdatedEventSchema,
@@ -268,6 +274,7 @@ export type WsChatToolCallEvent = z.infer<typeof WsChatToolCallEventSchema>;
 export type WsChatToolResultEvent = z.infer<typeof WsChatToolResultEventSchema>;
 export type WsSessionStatusEvent = z.infer<typeof WsSessionStatusEventSchema>;
 export type WsSessionCreatedEvent = z.infer<typeof WsSessionCreatedEventSchema>;
+export type WsSessionCompactingEvent = z.infer<typeof WsSessionCompactingEventSchema>;
 export type WsProjectsUpdatedEvent = z.infer<typeof WsProjectsUpdatedEventSchema>;
 export type WsTaskMasterProjectUpdatedEvent = z.infer<typeof WsTaskMasterProjectUpdatedEventSchema>;
 export type WsTaskMasterTasksUpdatedEvent = z.infer<typeof WsTaskMasterTasksUpdatedEventSchema>;

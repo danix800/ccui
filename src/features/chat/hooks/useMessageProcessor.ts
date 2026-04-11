@@ -58,6 +58,7 @@ interface UseMessageProcessorProps<TChatMessage, TPermissionRequest, TTokenBudge
   setStreamingMessage: (message: string) => void;
   setStreamingThinking: (thinking: string) => void;
   setClaudeStatus: (status: string | null) => void;
+  setIsCompacting: (isCompacting: boolean) => void;
   setShowPermissionBanner: (show: boolean) => void;
   // Callbacks
   onReplaceTemporarySession?: (tempSessionId: string, realSessionId: string) => void;
@@ -108,6 +109,7 @@ export function useMessageProcessor<
   setStreamingMessage,
   setStreamingThinking,
   setClaudeStatus,
+  setIsCompacting,
   setShowPermissionBanner,
   // Callbacks
   onReplaceTemporarySession,
@@ -176,6 +178,7 @@ export function useMessageProcessor<
       setStreamingMessage,
       setStreamingThinking,
       setClaudeStatus,
+      setIsCompacting,
       setShowPermissionBanner,
       currentSessionId,
       activeViewSessionId:
@@ -281,6 +284,7 @@ export function useMessageProcessor<
     setStreamingMessage,
     setStreamingThinking,
     setClaudeStatus,
+    setIsCompacting,
     setShowPermissionBanner,
     onReplaceTemporarySession,
     onNavigateToSession,

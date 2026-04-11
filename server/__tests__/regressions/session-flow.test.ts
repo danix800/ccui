@@ -34,6 +34,7 @@ function createDeps(overrides: Partial<MessageHandlerDeps> = {}): MessageHandler
     setIsLoading: jest.fn(),
     setCanAbortSession: jest.fn(),
     setClaudeStatus: jest.fn(),
+    setIsCompacting: jest.fn(),
     setCurrentSessionId: jest.fn(),
     setIsSystemSessionChange: jest.fn(),
     setTokenBudget: jest.fn(),

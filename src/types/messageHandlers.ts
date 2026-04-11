@@ -56,6 +56,7 @@ export interface MessageHandlerDeps {
   setIsLoading: (loading: boolean) => void;
   setCanAbortSession: (canAbort: boolean) => void;
   setClaudeStatus: (status: string | null) => void;
+  setIsCompacting: (isCompacting: boolean) => void;
   setCurrentSessionId: (sessionId: string | null) => void;
   setIsSystemSessionChange: (isSystemChange: boolean) => void;
   setTokenBudget: (budget: TokenBudget | null) => void;

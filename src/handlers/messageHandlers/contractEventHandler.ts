@@ -86,6 +86,10 @@ export function handleWsEvent(event: WsEvent, deps: MessageHandlerDeps): void {
       handleSessionCreated(event, deps);
       break;
 
+    case 'session.compacting':
+      handleSessionCompacting(event, deps);
+      break;
+
     case 'permission.request':
       handlePermissionRequest(event, deps);
       break;
@@ -656,6 +660,8 @@ function handleSessionStatus(
     if (!event.sessionId || !activeViewSessionId || activeViewSessionId === event.sessionId) {
       setStreamingMessage('');
       setStreamingThinking('');
+      // Clear compacting state when session stops processing
+      deps.setIsCompacting(false);
       // Don't reset showPermissionBanner — PermissionBanner visibility is
       // driven by currentSessionRequests.length, so it self-hides when empty.
     }
@@ -754,6 +760,22 @@ function handleSessionCreated(
     if (deps.onNavigateToSession) {
       deps.onNavigateToSession(event.sessionId);
     }
+  }
+}
+
+/**
+ * Handle session compacting status updates
+ */
+function handleSessionCompacting(
+  event: WsEvent & { type: 'session.compacting' },
+  deps: MessageHandlerDeps
+): void {
+  const { setIsCompacting, activeViewSessionId } = deps;
+
+  // Only update compacting state for the currently viewed session (or when sessionId is absent)
+  if (!event.sessionId || !activeViewSessionId || activeViewSessionId === event.sessionId) {
+    log.debug('Compacting state change', { isCompacting: event.isCompacting });
+    setIsCompacting(event.isCompacting);
   }
 }
 

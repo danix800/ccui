@@ -44,6 +44,7 @@ export const useAppWebSocket = (
       setIsLoading: () => {},
       setCanAbortSession: () => {},
       setClaudeStatus: () => {},
+      setIsCompacting: () => {},
       setCurrentSessionId: () => {},
       setIsSystemSessionChange: () => {},
       setTokenBudget: () => {},

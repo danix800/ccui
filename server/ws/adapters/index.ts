@@ -51,6 +51,18 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
       // Handle Claude streaming response
       const data = isPlainRecord(event.data) ? event.data : null;
 
+      // Detect system/status messages (compacting state) forwarded via claude-response
+      if (data && data.type === 'system' && data.subtype === 'status') {
+        const isCompacting = data.status === 'compacting';
+        events.push({
+          type: 'session.compacting',
+          isCompacting,
+          sessionId,
+          timestamp,
+        });
+        break;
+      }
+
       // Extract parent_tool_use_id from SDK message envelope.
       // For SDKPartialAssistantMessage / SDKAssistantMessage the field sits at the
       // top-level of the SDK message object (i.e. data.parent_tool_use_id).
