@@ -432,6 +432,15 @@
       "save": "Save",
       "cancel": "Cancel"
     },
+    "clearAll": {
+      "button": "Clear All",
+      "title": "Factory Reset Knowledge Store",
+      "warning": "This will permanently delete ALL knowledge entries, events, feedback, configuration, and extraction progress. Seed knowledge ({{seedCount}} entries) will be re-imported automatically.",
+      "confirmLabel": "Type CLEAR to confirm",
+      "confirm": "Clear All",
+      "cancel": "Cancel",
+      "success": "Cleared {{total}} items, re-seeded {{seeded}} entries"
+    },
     "pagination": {
       "prev": "Previous",
       "next": "Next",

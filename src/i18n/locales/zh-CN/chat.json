@@ -432,6 +432,15 @@
       "save": "保存",
       "cancel": "取消"
     },
+    "clearAll": {
+      "button": "清除全部",
+      "title": "知识库恢复出厂",
+      "warning": "这将永久删除所有知识条目、事件记录、反馈、配置和提取进度。种子知识（{{seedCount}} 条）将自动重新导入。",
+      "confirmLabel": "输入 CLEAR 以确认",
+      "confirm": "清除全部",
+      "cancel": "取消",
+      "success": "已清除 {{total}} 项，重新导入 {{seeded}} 条种子知识"
+    },
     "pagination": {
       "prev": "上一页",
       "next": "下一页",
