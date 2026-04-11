@@ -30,6 +30,11 @@ export interface KnowledgeEntryRow {
   use_count: number;
   supersedes: string | null; // JSON array
   status: string;
+  injection_count: number;
+  drop_count: number;
+  last_injected_at: string | null;
+  feedback_positive: number;
+  feedback_negative: number;
 }
 
 export interface ExtractionProgress {
@@ -62,6 +67,11 @@ export interface KnowledgeEntry {
   supersedes: string[];
   status: KnowledgeStatus;
   score?: number; // FTS relevance score (only present in search results)
+  injectionCount: number;
+  dropCount: number;
+  lastInjectedAt: string | null;
+  feedbackPositive: number;
+  feedbackNegative: number;
 }
 
 export interface CreateKnowledgeOptions {
@@ -177,6 +187,11 @@ function rowToEntry(row: KnowledgeEntryRow & { fts_rank?: number }): KnowledgeEn
     useCount: row.use_count,
     supersedes: row.supersedes ? (JSON.parse(row.supersedes) as string[]) : [],
     status: row.status as KnowledgeStatus,
+    injectionCount: row.injection_count ?? 0,
+    dropCount: row.drop_count ?? 0,
+    lastInjectedAt: row.last_injected_at ?? null,
+    feedbackPositive: row.feedback_positive ?? 0,
+    feedbackNegative: row.feedback_negative ?? 0,
   };
   // FTS rank is negative (closer to 0 = more relevant); convert to positive score
   if (row.fts_rank != null) {
@@ -391,6 +406,40 @@ const knowledgeDb = {
       WHERE id = ?
     `
     ).run(id);
+  },
+
+  /**
+   * Increment injection_count and set last_injected_at for multiple entries.
+   */
+  incrementInjectionCounts: (ids: string[]): void => {
+    if (ids.length === 0) return;
+    const placeholders = ids.map(() => '?').join(', ');
+    db.prepare(
+      `UPDATE knowledge_entries
+       SET injection_count = injection_count + 1, last_injected_at = CURRENT_TIMESTAMP
+       WHERE id IN (${placeholders})`
+    ).run(...ids);
+  },
+
+  /**
+   * Increment drop_count for multiple entries.
+   */
+  incrementDropCounts: (ids: string[]): void => {
+    if (ids.length === 0) return;
+    const placeholders = ids.map(() => '?').join(', ');
+    db.prepare(
+      `UPDATE knowledge_entries
+       SET drop_count = drop_count + 1
+       WHERE id IN (${placeholders})`
+    ).run(...ids);
+  },
+
+  /**
+   * Increment feedback_positive or feedback_negative for an entry.
+   */
+  incrementFeedback: (id: string, isPositive: boolean): void => {
+    const col = isPositive ? 'feedback_positive' : 'feedback_negative';
+    db.prepare(`UPDATE knowledge_entries SET ${col} = ${col} + 1 WHERE id = ?`).run(id);
   },
 
   // Update status (supersede / deprecate / contest)
