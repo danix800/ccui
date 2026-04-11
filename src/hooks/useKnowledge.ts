@@ -27,6 +27,11 @@ export interface KnowledgeEntry {
   createdAt: string;
   updatedAt: string;
   lastUsedAt: string | null;
+  injectionCount: number;
+  dropCount: number;
+  lastInjectedAt: string | null;
+  feedbackPositive: number;
+  feedbackNegative: number;
 }
 
 export interface KnowledgeMetrics {

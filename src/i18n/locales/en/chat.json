@@ -414,6 +414,9 @@
       "delete": "Delete",
       "confirmDelete": "Delete this entry?",
       "used": "used {{count}}x",
+      "injected": "↗{{count}}",
+      "dropped": "↘{{count}}",
+      "lastInjected": "Last injected: {{date}}",
       "search": "Search knowledge...",
       "allCategories": "All categories",
       "allStatuses": "All statuses"

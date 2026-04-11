@@ -414,6 +414,9 @@
       "delete": "删除",
       "confirmDelete": "确认删除此条目？",
       "used": "使用 {{count}} 次",
+      "injected": "↗{{count}}",
+      "dropped": "↘{{count}}",
+      "lastInjected": "最后注入: {{date}}",
       "search": "搜索知识...",
       "allCategories": "所有分类",
       "allStatuses": "所有状态"
