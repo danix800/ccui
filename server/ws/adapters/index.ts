@@ -60,7 +60,6 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
           sessionId,
           timestamp,
         });
-        break;
       }
 
       // Extract parent_tool_use_id from SDK message envelope.

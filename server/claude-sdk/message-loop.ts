@@ -389,22 +389,6 @@ function processMessage({
 
   const currentSessionId = sessionState.capturedSessionId || sessionId;
 
-  // Detect SDK system/status messages (compacting state) and forward to frontend
-  if (msg.type === 'system') {
-    const systemMsg = msg as { subtype?: string; status?: string | null };
-    if (systemMsg.subtype === 'status') {
-      const isCompacting = systemMsg.status === 'compacting';
-      log.info('SDK status change detected', { status: systemMsg.status, isCompacting });
-      const maybeSender = ws as { send?: (data: unknown) => void };
-      maybeSender.send?.({
-        type: 'session.compacting',
-        isCompacting,
-        sessionId: currentSessionId || undefined,
-        timestamp: Date.now(),
-      });
-    }
-  }
-
   // Check if session has been aborted - stop sending messages to the frontend
   // but still persist token data from result messages so cost is recorded
   if (currentSessionId && isSessionAborted(currentSessionId)) {

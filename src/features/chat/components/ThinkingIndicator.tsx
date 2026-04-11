@@ -1,33 +1,12 @@
 import React from 'react';
 
-import ClaudeLogo from '@/components/ClaudeLogo.jsx';
-import CodexLogo from '@/components/CodexLogo.jsx';
-import CursorLogo from '@/components/CursorLogo';
-import OpencodeLogo from '@/components/OpencodeLogo';
+import { useProviderBranding } from '@/features/chat/hooks/useProviderBranding';
 
 /**
  * ThinkingIndicator - Shows animated "thinking" state when Claude/Cursor/Codex is processing
  */
 function ThinkingIndicator() {
-  const provider = localStorage.getItem('selected-provider') || 'claude';
-
-  const Logo =
-    provider === 'cursor'
-      ? CursorLogo
-      : provider === 'codex'
-        ? CodexLogo
-        : provider === 'opencode'
-          ? OpencodeLogo
-          : ClaudeLogo;
-
-  const name =
-    provider === 'cursor'
-      ? 'Cursor'
-      : provider === 'codex'
-        ? 'Codex'
-        : provider === 'opencode'
-          ? 'OpenCode'
-          : 'Claude';
+  const { Logo, name } = useProviderBranding();
 
   return (
     <div className="chat-message assistant">

@@ -1,47 +1,28 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 
-import ClaudeLogo from '@/components/ClaudeLogo.jsx';
-import CodexLogo from '@/components/CodexLogo.jsx';
-import CursorLogo from '@/components/CursorLogo';
-import OpencodeLogo from '@/components/OpencodeLogo';
+import { useProviderBranding } from '@/features/chat/hooks/useProviderBranding';
+
+const COMPACT_TIMEOUT_MS = 60_000;
 
 /**
  * CompactingIndicator - Shows animated "compacting context" state
  * when the session is compressing its context window.
  * Includes a 60-second timeout to auto-hide if the end signal is lost.
+ * The parent controls mount/unmount via isCompacting state.
  */
 function CompactingIndicator({ onTimeout }: { onTimeout?: () => void }) {
-  const [visible, setVisible] = useState(true);
-  const provider = localStorage.getItem('selected-provider') || 'claude';
+  const { Logo, name } = useProviderBranding();
 
-  const Logo =
-    provider === 'cursor'
-      ? CursorLogo
-      : provider === 'codex'
-        ? CodexLogo
-        : provider === 'opencode'
-          ? OpencodeLogo
-          : ClaudeLogo;
+  // Stable ref for the callback so the timer doesn't reset on re-renders
+  const onTimeoutRef = useRef(onTimeout);
+  onTimeoutRef.current = onTimeout;
 
-  const name =
-    provider === 'cursor'
-      ? 'Cursor'
-      : provider === 'codex'
-        ? 'Codex'
-        : provider === 'opencode'
-          ? 'OpenCode'
-          : 'Claude';
-
-  // Timeout protection: auto-hide after 60s if end signal is lost
   useEffect(() => {
     const timer = setTimeout(() => {
-      setVisible(false);
-      onTimeout?.();
-    }, 60_000);
+      onTimeoutRef.current?.();
+    }, COMPACT_TIMEOUT_MS);
     return () => clearTimeout(timer);
-  }, [onTimeout]);
-
-  if (!visible) return null;
+  }, []);
 
   return (
     <div className="chat-message assistant">
