@@ -562,6 +562,30 @@ const knowledgeDb = {
     }
   },
 
+  /**
+   * Get document frequencies for a list of terms.
+   * Returns how many active entries contain each term (via FTS match).
+   */
+  getDocFrequencies: (terms: string[]): Map<string, number> => {
+    const result = new Map<string, number>();
+    const stmt = db.prepare(`
+      SELECT COUNT(*) as cnt FROM knowledge_entries ke
+      JOIN knowledge_fts ON knowledge_fts.rowid = ke.rowid
+      WHERE knowledge_fts MATCH ?
+        AND ke.status != 'deprecated'
+    `);
+    for (const term of terms) {
+      try {
+        const row = stmt.get(term) as { cnt: number } | undefined;
+        result.set(term, row?.cnt ?? 0);
+      } catch {
+        // FTS match can fail on special characters — treat as 0
+        result.set(term, 0);
+      }
+    }
+    return result;
+  },
+
   // List with pagination (no FTS)
   list: (options: ListKnowledgeOptions): { entries: KnowledgeEntry[]; totalCount: number } => {
     const {

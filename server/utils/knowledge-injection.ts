@@ -242,9 +242,9 @@ export interface BuildKnowledgeBlockOptions {
 const DEFAULT_THRESHOLDS: Record<string, number> = {
   gotcha: 0.5,
   preference: 0.5,
-  fact: 2.0,
-  pattern: 2.0,
-  decision: 1.5,
+  fact: 2.5,
+  pattern: 3.0,
+  decision: 2.0,
 };
 
 function getThreshold(category: string): number {
@@ -295,9 +295,35 @@ export async function buildKnowledgeBlock(
     const keywords = extractKeywords(cleanedTaskContext);
 
     if (keywords.length > 0) {
+      // IDF filtering: remove keywords that appear in >50% of entries
+      const totalActive = getTotalActiveCount();
+      let filteredKeywords = keywords;
+      if (totalActive >= 4) {
+        // Only apply when corpus is large enough for DF to be meaningful
+        const docFreqs = knowledgeDb.getDocFrequencies(keywords);
+        const dfThreshold = totalActive * 0.5;
+        filteredKeywords = keywords.filter((kw) => (docFreqs.get(kw) ?? 0) <= dfThreshold);
+
+        // Floor guarantee: keep at least 2 keywords (lowest DF)
+        if (filteredKeywords.length < 2) {
+          filteredKeywords = [...keywords]
+            .sort((a, b) => (docFreqs.get(a) ?? 0) - (docFreqs.get(b) ?? 0))
+            .slice(0, 2);
+        }
+
+        if (filteredKeywords.length < keywords.length) {
+          log.info('Knowledge injection: IDF keyword filtering', {
+            before: keywords,
+            after: filteredKeywords,
+            docFreqs: Object.fromEntries(docFreqs),
+            totalActive,
+          });
+        }
+      }
+
       // Use raw FTS5 OR syntax — jieba_query/simple_query don't support OR
-      const rawFtsQuery = keywords.join(' OR ');
-      ftsKeywords = keywords;
+      const rawFtsQuery = filteredKeywords.join(' OR ');
+      ftsKeywords = filteredKeywords;
       ftsQuery = rawFtsQuery;
       allEntries = knowledgeRepo.query({
         rawFtsQuery,
@@ -350,11 +376,41 @@ export async function buildKnowledgeBlock(
 
   candidatesBeforeFilter = allEntries.length;
 
+  // Multi-keyword hit count filter: require entries to match multiple query keywords
+  if (allEntries.length > 0 && ftsKeywords.length > 1) {
+    const minHits = ftsKeywords.length <= 3 ? 1 : ftsKeywords.length <= 5 ? 2 : 3;
+    const beforeHitFilter = allEntries.length;
+    allEntries = allEntries.filter((entry) => {
+      const content = entry.content.toLowerCase();
+      const hitCount = ftsKeywords.filter((kw) => content.includes(kw.toLowerCase())).length;
+      return hitCount >= minHits;
+    });
+
+    if (allEntries.length < beforeHitFilter) {
+      log.info('Knowledge injection: keyword hit count filter', {
+        minHits,
+        keywordCount: ftsKeywords.length,
+        before: beforeHitFilter,
+        after: allEntries.length,
+      });
+    }
+  }
+
   // Count per-category candidates before filtering (used by calibration)
   const candidatesByCategory: Record<string, number> = {};
   for (const entry of allEntries) {
     candidatesByCategory[entry.category] = (candidatesByCategory[entry.category] ?? 0) + 1;
   }
+
+  // Build per-entry scoring detail for observability
+  const perEntryScores: Array<{
+    id: string;
+    category: string;
+    score: number | undefined;
+    keywordHits: number;
+    kept: boolean;
+    reason?: string;
+  }> = [];
 
   if (allEntries.length > 0 && cleanedTaskContext) {
     const beforeCount = allEntries.length;
@@ -362,14 +418,33 @@ export async function buildKnowledgeBlock(
 
     for (const entry of allEntries) {
       const threshold = SCORE_THRESHOLDS[entry.category] ?? 1.0;
+      const hitCount = ftsKeywords.filter((kw) =>
+        entry.content.toLowerCase().includes(kw.toLowerCase())
+      ).length;
+
       if (entry.score == null || entry.score >= threshold) {
         filtered.push(entry);
+        perEntryScores.push({
+          id: entry.id.slice(0, 8),
+          category: entry.category,
+          score: entry.score,
+          keywordHits: hitCount,
+          kept: true,
+        });
       } else {
         droppedEntries.push({
           id: entry.id.slice(0, 8),
           category: entry.category,
           score: entry.score,
           threshold,
+        });
+        perEntryScores.push({
+          id: entry.id.slice(0, 8),
+          category: entry.category,
+          score: entry.score,
+          keywordHits: hitCount,
+          kept: false,
+          reason: `score_below_threshold(${threshold})`,
         });
       }
     }
@@ -422,6 +497,7 @@ export async function buildKnowledgeBlock(
         candidatesCount: candidatesBeforeFilter,
         filteredCount: 0,
         injectedCount: 0,
+        metadata: { perEntryScores },
       });
     } catch (e) {
       log.warn('Failed to record injection event', { err: e });
@@ -457,7 +533,7 @@ export async function buildKnowledgeBlock(
       injectedCount: limited.length,
       injectedIds: limited.map((e) => e.id),
       dropped: droppedEntries.length > 0 ? droppedEntries : undefined,
-      metadata: { thresholds: SCORE_THRESHOLDS, candidatesByCategory },
+      metadata: { thresholds: SCORE_THRESHOLDS, candidatesByCategory, perEntryScores },
     });
   } catch (e) {
     log.warn('Failed to record injection event', { err: e });
