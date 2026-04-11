@@ -412,6 +412,8 @@ export async function buildKnowledgeBlock(
     reason?: string;
   }> = [];
 
+  const droppedFullIds: string[] = [];
+
   if (allEntries.length > 0 && cleanedTaskContext) {
     const beforeCount = allEntries.length;
     const filtered: KnowledgeEntry[] = [];
@@ -438,6 +440,7 @@ export async function buildKnowledgeBlock(
           score: entry.score,
           threshold,
         });
+        droppedFullIds.push(entry.id);
         perEntryScores.push({
           id: entry.id.slice(0, 8),
           category: entry.category,
@@ -537,6 +540,16 @@ export async function buildKnowledgeBlock(
     });
   } catch (e) {
     log.warn('Failed to record injection event', { err: e });
+  }
+
+  // Increment per-entry observability counters
+  try {
+    knowledgeDb.incrementInjectionCounts(limited.map((e) => e.id));
+    if (droppedFullIds.length > 0) {
+      knowledgeDb.incrementDropCounts(droppedFullIds);
+    }
+  } catch (e) {
+    log.warn('Failed to increment per-entry counters', { err: e });
   }
 
   // Trigger threshold auto-calibration check
