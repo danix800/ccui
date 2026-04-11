@@ -83,6 +83,7 @@ interface UseKnowledgeReturn {
   addEntry: (content: string, category: KnowledgeCategory, tags: string[]) => Promise<boolean>;
   deleteEntry: (id: string) => Promise<boolean>;
   deprecateEntry: (id: string) => Promise<boolean>;
+  clearAll: () => Promise<{ deleted: Record<string, number>; seeded: number } | null>;
 }
 
 const PAGE_SIZE = 20;
@@ -246,6 +247,28 @@ export function useKnowledge(): UseKnowledgeReturn {
     [refresh]
   );
 
+  // ── Clear all (factory reset) ─────────────────────────────────────────────
+
+  const clearAll = useCallback(async (): Promise<{
+    deleted: Record<string, number>;
+    seeded: number;
+  } | null> => {
+    try {
+      const res = await authenticatedFetch(`${API_BASE}/knowledge/all`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (data.success) {
+        await refresh();
+        return { deleted: data.deleted, seeded: data.seeded };
+      }
+      return null;
+    } catch (error) {
+      log.error('Failed to clear all knowledge', { err: error });
+      return null;
+    }
+  }, [refresh]);
+
   // ── Effects ──────────────────────────────────────────────────────────────
 
   useEffect(() => {
@@ -276,5 +299,6 @@ export function useKnowledge(): UseKnowledgeReturn {
     addEntry,
     deleteEntry,
     deprecateEntry,
+    clearAll,
   };
 }
