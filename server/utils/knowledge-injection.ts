@@ -311,7 +311,7 @@ export async function buildKnowledgeBlock(
         injectionPath = 'fts';
       }
 
-      log.debug('Knowledge injection: FTS keyword matching', {
+      log.info('Knowledge injection: FTS keyword matching', {
         keywords,
         rawFtsQuery,
         ftsHits: allEntries.length,
@@ -329,7 +329,7 @@ export async function buildKnowledgeBlock(
       includeDeprecated: false,
     });
 
-    log.debug('Knowledge injection: fallback (gotcha/preference only)', {
+    log.info('Knowledge injection: fallback (gotcha/preference only)', {
       fallbackHits: allEntries.length,
     });
 
@@ -376,7 +376,7 @@ export async function buildKnowledgeBlock(
 
     allEntries = filtered;
 
-    log.debug('Knowledge injection: score filtering', {
+    log.info('Knowledge injection: score filtering', {
       before: beforeCount,
       after: allEntries.length,
       dropped: droppedEntries,
@@ -400,7 +400,7 @@ export async function buildKnowledgeBlock(
       selected = allEntries
         .filter((e) => idOrder.has(e.id))
         .sort((a, b) => (idOrder.get(a.id) ?? 99) - (idOrder.get(b.id) ?? 99));
-      log.debug('Knowledge injection: LLM selection applied', {
+      log.info('Knowledge injection: LLM selection applied', {
         candidates: allEntries.length,
         selected: selected.length,
       });
@@ -431,7 +431,7 @@ export async function buildKnowledgeBlock(
 
   const totalCount = getTotalActiveCount();
 
-  log.debug('Knowledge injection: final selection', {
+  log.info('Knowledge injection: final selection', {
     count: limited.length,
     entries: limited.map((e) => ({
       id: e.id.slice(0, 8),
