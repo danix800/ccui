@@ -627,7 +627,7 @@ class KnowledgeRepository {
   private importSeeds(): number {
     let seeded = 0;
     try {
-      const seedPath = new URL('../../data/seed-knowledge.json', import.meta.url);
+      const seedPath = new URL('../data/seed-knowledge.json', import.meta.url);
       const seedData = JSON.parse(readFileSync(seedPath, 'utf-8'));
       if (Array.isArray(seedData)) {
         for (const seed of seedData) {
