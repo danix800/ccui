@@ -922,6 +922,24 @@ const runMigrations = (): void => {
         }
       }
 
+      // Migration: Add per-entry observability columns to knowledge_entries
+      {
+        const cols = db.prepare("PRAGMA table_info('knowledge_entries')").all() as Array<{
+          name: string;
+        }>;
+        const colNames = cols.map((c) => c.name);
+        if (!colNames.includes('injection_count')) {
+          log.info('Running migration: Adding per-entry observability columns');
+          db.exec(`
+            ALTER TABLE knowledge_entries ADD COLUMN injection_count INTEGER DEFAULT 0;
+            ALTER TABLE knowledge_entries ADD COLUMN drop_count INTEGER DEFAULT 0;
+            ALTER TABLE knowledge_entries ADD COLUMN last_injected_at DATETIME;
+            ALTER TABLE knowledge_entries ADD COLUMN feedback_positive INTEGER DEFAULT 0;
+            ALTER TABLE knowledge_entries ADD COLUMN feedback_negative INTEGER DEFAULT 0;
+          `);
+        }
+      }
+
       // Migration: Create knowledge_config table for tunable parameters
       {
         const configTables = db
