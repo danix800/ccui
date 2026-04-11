@@ -12,6 +12,7 @@ import readline from 'readline';
 
 import { sessionEntryCache } from '@server/services/session-entry-cache';
 import { createLogger } from '@server/utils/logger';
+import { stripMessageMetadata } from '@server/utils/message-metadata';
 
 const log = createLogger(import.meta.url);
 
@@ -27,18 +28,7 @@ import type {
 // ======================= Interfaces ========================
 
 /** Strip sender-type markers, identity blocks, and legacy AI Master prefix from message text */
-function stripSenderMarkers(text: string): string {
-  let result = text.replace(/^<!-- sender-type:(?:user|master|session) -->/, '');
-  // Remove session identity blocks (parent/child/master)
-  result = result.replace(
-    /<!-- session-identity:(?:parent|child|master)-start -->[\s\S]*?<!-- session-identity:(?:parent|child|master)-end -->/g,
-    ''
-  );
-  if (result.startsWith('[AI Master] ')) {
-    result = result.slice('[AI Master] '.length);
-  }
-  return result.trim();
-}
+const stripSenderMarkers = stripMessageMetadata;
 
 interface SessionMessage {
   role: 'user' | 'assistant' | 'system';

@@ -6,6 +6,7 @@ import { maybeCalibrate } from '@server/utils/knowledge-calibration';
 import { formatKnowledgeForContext } from '@server/utils/knowledge-formatter';
 import { llmSelectRelevant } from '@server/utils/knowledge-llm-select';
 import { createLogger } from '@server/utils/logger';
+import { stripMessageMetadata } from '@server/utils/message-metadata';
 import { resolveProjectId, getCurrentBranch } from '@server/utils/project-identity';
 
 import type { KnowledgeEntry } from '@server/database/knowledge';
@@ -266,6 +267,9 @@ export async function buildKnowledgeBlock(
   const projectId = resolveProjectId(projectPath);
   const branch = getCurrentBranch(projectPath);
 
+  // Strip injected metadata from taskContext before keyword extraction
+  const cleanedTaskContext = taskContext ? stripMessageMetadata(taskContext) : taskContext;
+
   // Query across all relevant scopes
   const scopes: string[] = ['global', `project:${projectId}`];
   if (branch) {
@@ -287,8 +291,8 @@ export async function buildKnowledgeBlock(
   }> = [];
 
   // Layer A: FTS keyword matching when taskContext is available
-  if (taskContext) {
-    const keywords = extractKeywords(taskContext);
+  if (cleanedTaskContext) {
+    const keywords = extractKeywords(cleanedTaskContext);
 
     if (keywords.length > 0) {
       // Use raw FTS5 OR syntax — jieba_query/simple_query don't support OR
@@ -352,7 +356,7 @@ export async function buildKnowledgeBlock(
     candidatesByCategory[entry.category] = (candidatesByCategory[entry.category] ?? 0) + 1;
   }
 
-  if (allEntries.length > 0 && taskContext) {
+  if (allEntries.length > 0 && cleanedTaskContext) {
     const beforeCount = allEntries.length;
     const filtered: KnowledgeEntry[] = [];
 
@@ -389,9 +393,9 @@ export async function buildKnowledgeBlock(
   // Layer B: LLM-assisted selection (optional)
   let selected = allEntries;
   const llmThreshold = parseInt(process.env.KNOWLEDGE_LLM_THRESHOLD ?? '3', 10);
-  if (options?.useLLMSelection && taskContext && allEntries.length > llmThreshold) {
+  if (options?.useLLMSelection && cleanedTaskContext && allEntries.length > llmThreshold) {
     try {
-      const selectedIds = await llmSelectRelevant(taskContext, allEntries, 10);
+      const selectedIds = await llmSelectRelevant(cleanedTaskContext, allEntries, 10);
       const idOrder = new Map(selectedIds.map((id, i) => [id, i]));
       selected = allEntries
         .filter((e) => idOrder.has(e.id))
