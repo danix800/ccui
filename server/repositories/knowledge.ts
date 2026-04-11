@@ -606,7 +606,25 @@ class KnowledgeRepository {
     const deleted = knowledgeDb.clearAll();
     log.info('Knowledge: cleared all tables', { deleted });
 
-    // Re-import seed knowledge
+    const seeded = this.importSeeds();
+    return { deleted, seeded };
+  }
+
+  /**
+   * Import seed knowledge if the store is empty (first-time bootstrap).
+   * Called on server startup — only inserts when zero entries exist.
+   */
+  seedIfEmpty(): number {
+    const { totalCount } = knowledgeDb.list({ limit: 1, offset: 0 });
+    if (totalCount > 0) return 0;
+
+    log.info('Knowledge: empty store detected, importing seeds');
+    return this.importSeeds();
+  }
+
+  // ── Private helpers ─────────────────────────────────────────────────────
+
+  private importSeeds(): number {
     let seeded = 0;
     try {
       const seedPath = new URL('../../data/seed-knowledge.json', import.meta.url);
@@ -625,12 +643,11 @@ class KnowledgeRepository {
           seeded++;
         }
       }
-      log.info('Knowledge: re-imported seed entries', { seeded });
+      log.info('Knowledge: imported seed entries', { seeded });
     } catch (err) {
       log.warn('Knowledge: failed to load seed data (continuing without seeds)', { err });
     }
-
-    return { deleted, seeded };
+    return seeded;
   }
 }
 

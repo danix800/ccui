@@ -1,4 +1,5 @@
 import { runKnowledgeCleanup } from '@server/jobs/knowledge-cleanup';
+import knowledgeRepo from '@server/repositories/knowledge';
 import { createLogger } from '@server/utils/logger';
 
 const log = createLogger(import.meta.url);
@@ -11,6 +12,9 @@ class KnowledgeLifecycleService {
 
   start(): void {
     log.info('Starting knowledge lifecycle service');
+
+    // Seed knowledge if store is empty (first-time bootstrap)
+    knowledgeRepo.seedIfEmpty();
 
     // Run cleanup once on startup
     this.runCleanup();
