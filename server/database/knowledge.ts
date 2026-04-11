@@ -397,6 +397,35 @@ const knowledgeDb = {
     return result.changes > 0;
   },
 
+  // Clear all knowledge data (factory reset)
+  clearAll: (): Record<string, number> => {
+    const counts: Record<string, number> = {};
+    const transaction = db.transaction(() => {
+      // Order matters: delete referencing tables first
+      counts.feedback = (
+        db.prepare('DELETE FROM knowledge_feedback').run() as { changes: number }
+      ).changes;
+      counts.sessionRefs = (
+        db.prepare('DELETE FROM session_knowledge_refs').run() as { changes: number }
+      ).changes;
+      counts.events = (
+        db.prepare('DELETE FROM knowledge_events').run() as { changes: number }
+      ).changes;
+      counts.config = (
+        db.prepare('DELETE FROM knowledge_config').run() as { changes: number }
+      ).changes;
+      counts.extractionProgress = (
+        db.prepare('DELETE FROM extraction_progress').run() as { changes: number }
+      ).changes;
+      // Entries last — FTS5 triggers auto-sync the knowledge_fts table
+      counts.entries = (
+        db.prepare('DELETE FROM knowledge_entries').run() as { changes: number }
+      ).changes;
+    });
+    transaction();
+    return counts;
+  },
+
   // Increment use_count and update last_used_at
   incrementUseCount: (id: string): void => {
     db.prepare(
