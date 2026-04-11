@@ -193,25 +193,13 @@ const EntryCard: React.FC<EntryCardProps> = ({
           >
             {t('memory.entries.injected', { count: entry.injectionCount })}
           </span>
-          {entry.dropCount > 0 && (
-            <span className="text-orange-500 dark:text-orange-400">
-              {t('memory.entries.dropped', { count: entry.dropCount })}
-            </span>
-          )}
-          {(entry.feedbackPositive > 0 || entry.feedbackNegative > 0) && (
-            <span>
-              {entry.feedbackPositive > 0 && (
-                <span className="text-green-600 dark:text-green-400">
-                  +{entry.feedbackPositive}
-                </span>
-              )}
-              {entry.feedbackNegative > 0 && (
-                <span className="ml-0.5 text-red-500 dark:text-red-400">
-                  -{entry.feedbackNegative}
-                </span>
-              )}
-            </span>
-          )}
+          <span className="text-orange-500 dark:text-orange-400">
+            {t('memory.entries.dropped', { count: entry.dropCount })}
+          </span>
+          <span>
+            <span className="text-green-600 dark:text-green-400">+{entry.feedbackPositive}</span>
+            <span className="ml-0.5 text-red-500 dark:text-red-400">-{entry.feedbackNegative}</span>
+          </span>
           <span>{formatDate(entry.updatedAt)}</span>
           {isContested && (
             <span className="text-amber-600 dark:text-amber-400 font-medium">contested</span>
