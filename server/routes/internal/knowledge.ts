@@ -1,5 +1,6 @@
 import express from 'express';
 
+import { knowledgeDb } from '@server/database/knowledge';
 import { runKnowledgeCleanup } from '@server/jobs/knowledge-cleanup';
 import knowledgeRepo from '@server/repositories/knowledge';
 import knowledgeLifecycle from '@server/services/knowledge-lifecycle';
@@ -443,6 +444,9 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
             : 'relevance',
           validSources.includes(source ?? '') ? (source as 'human' | 'agent') : 'human'
         );
+
+        // Increment per-entry feedback counter
+        knowledgeDb.incrementFeedback(req.params.id, rating === 'good');
 
         if (!result.success) {
           res.status(404).json({ error: 'Entry not found' });
