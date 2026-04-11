@@ -240,11 +240,11 @@ export interface BuildKnowledgeBlockOptions {
  */
 
 const DEFAULT_THRESHOLDS: Record<string, number> = {
-  gotcha: 0.5,
-  preference: 0.5,
-  fact: 2.5,
-  pattern: 3.0,
-  decision: 2.0,
+  gotcha: 0.3,
+  preference: 0.3,
+  fact: 0.5,
+  pattern: 0.5,
+  decision: 0.8,
 };
 
 function getThreshold(category: string): number {
@@ -376,14 +376,26 @@ export async function buildKnowledgeBlock(
 
   candidatesBeforeFilter = allEntries.length;
 
-  // Multi-keyword hit count filter: require entries to match multiple query keywords
+  // Multi-keyword hit count filter: require entries to match multiple query keywords.
+  // Matches against both content AND tags to handle multilingual entries
+  // (e.g., Chinese content with English tags).
   if (allEntries.length > 0 && ftsKeywords.length > 1) {
-    const minHits = ftsKeywords.length <= 3 ? 1 : ftsKeywords.length <= 5 ? 2 : 3;
+    const minHits = ftsKeywords.length <= 3 ? 1 : 2;
     const beforeHitFilter = allEntries.length;
+    const hitFilterDetail: Array<{ id: string; category: string; hits: number; kept: boolean }> =
+      [];
     allEntries = allEntries.filter((entry) => {
-      const content = entry.content.toLowerCase();
-      const hitCount = ftsKeywords.filter((kw) => content.includes(kw.toLowerCase())).length;
-      return hitCount >= minHits;
+      // Combine content + tags for matching (tags are always English, content may be CJK)
+      const searchable = (entry.content + ' ' + entry.tags.join(' ')).toLowerCase();
+      const hitCount = ftsKeywords.filter((kw) => searchable.includes(kw.toLowerCase())).length;
+      const kept = hitCount >= minHits;
+      hitFilterDetail.push({
+        id: entry.id.slice(0, 8),
+        category: entry.category,
+        hits: hitCount,
+        kept,
+      });
+      return kept;
     });
 
     if (allEntries.length < beforeHitFilter) {
@@ -392,6 +404,7 @@ export async function buildKnowledgeBlock(
         keywordCount: ftsKeywords.length,
         before: beforeHitFilter,
         after: allEntries.length,
+        perEntry: hitFilterDetail,
       });
     }
   }
@@ -420,9 +433,8 @@ export async function buildKnowledgeBlock(
 
     for (const entry of allEntries) {
       const threshold = SCORE_THRESHOLDS[entry.category] ?? 1.0;
-      const hitCount = ftsKeywords.filter((kw) =>
-        entry.content.toLowerCase().includes(kw.toLowerCase())
-      ).length;
+      const searchable = (entry.content + ' ' + entry.tags.join(' ')).toLowerCase();
+      const hitCount = ftsKeywords.filter((kw) => searchable.includes(kw.toLowerCase())).length;
 
       if (entry.score == null || entry.score >= threshold) {
         filtered.push(entry);
