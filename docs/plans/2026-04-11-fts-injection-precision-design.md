@@ -100,6 +100,50 @@ This enables data-driven threshold tuning without guesswork.
 | `server/database/knowledge.ts`        | Add `getDocFrequencies()` method                                               |
 | `server/utils/knowledge-injection.ts` | Add IDF filter, keyword hit filter, update thresholds, enhance event recording |
 
+## Observability Impact
+
+The existing efficiency panel (`EfficiencyMonitor.tsx → useObservability.ts → GET /api/internal/knowledge/observability`) reads aggregate metrics from `knowledge_events`. This change does NOT require UI modifications, but one metric's semantics shifts:
+
+| Metric     | Before                      | After                      | Impact                                                                                                                                                                           |
+| ---------- | --------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FTS 命中率 | `ftsCount / total`          | Same                       | None                                                                                                                                                                             |
+| 回退率     | `fallbackCount / total`     | Same                       | None                                                                                                                                                                             |
+| 空注入率   | `emptyCount / total`        | Same formula, may decrease | Values change, semantics unchanged                                                                                                                                               |
+| 过滤率     | `1 - filtered / candidates` | Same formula               | **Semantic shift**: previously reflected BM25-only filtering; now `candidates` is reduced by keyword hit filter first, so the rate reflects BM25 filtering on a pre-filtered set |
+
+The `per_entry_scores` data in `metadata` is additive — existing code that reads `metadata` (e.g. extraction dedup stats) is unaffected since it accesses different keys.
+
+**No UI changes needed.** The semantic shift in filter rate is acceptable for now. If per-layer filtering visibility is needed later, separate counters can be added to the event record as an incremental improvement.
+
+## Testing Strategy
+
+### Unit Tests (pre-merge gate)
+
+Add tests in `server/__tests__/knowledge-injection.test.ts`:
+
+1. **IDF filtering**:
+   - Mock `getDocFrequencies()` returning high DF for "消息" (>50%) → verify it's removed
+   - Verify floor guarantee: when all keywords exceed threshold, keep 2 lowest-DF words
+   - Edge case: fewer than 2 keywords input → no filtering
+
+2. **Multi-keyword hit count**:
+   - 6 keywords → require 3 hits: entry with 1 hit dropped, entry with 3 hits kept
+   - 3 keywords → require 1 hit: entry with 1 hit kept
+   - Edge case: 0 keywords → no filtering applied
+
+3. **Threshold changes**:
+   - Verify new default thresholds (pattern=3.0, fact=2.5, decision=2.0)
+   - Verify env var override still works
+
+### Integration Verification (manual, pre-merge)
+
+Reproduce the original bug scenario on the worktree dev server:
+
+1. Start worktree dev server
+2. Create a session with the same archaeology extraction prompt
+3. Check injection logs — the 3 OOM/recursion/performance entries should no longer appear
+4. Verify that relevant entries (extraction workflow, quality criteria) are injected instead
+
 ## Risks
 
 - **IDF instability with small corpus**: When knowledge store has < 20 entries, DF ratios are noisy. Mitigated by the floor guarantee (keep ≥ 2 keywords).
