@@ -13,6 +13,7 @@ export type KnowledgeStatus = 'active' | 'deprecated' | 'contested';
 export interface KnowledgeEntry {
   id: string;
   content: string;
+  title: string;
   category: KnowledgeCategory;
   scope: string;
   projectId: string | null;
