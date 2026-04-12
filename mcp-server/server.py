@@ -2021,21 +2021,15 @@ async def list_knowledge(
             if response.status_code == 200:
                 data = response.json()
                 entries = data.get("entries", [])
+                total = data.get("totalCount", len(entries))
                 if not entries:
-                    return "No knowledge entries found."
-
-                lines = [f"Knowledge entries (offset={offset}, showing {len(entries)}):\n"]
-                for e in entries:
-                    tags_str = ", ".join(e.get("tags", [])) or "none"
-                    lines.append(
-                        f"**[{e.get('id', '')}]** [{e.get('category')}] "
-                        f"confidence={e.get('confidence', 0):.2f} "
-                        f"scope={e.get('scope')} "
-                        f"used={e.get('useCount', 0)}x\n"
-                        f"  {e.get('content', '')[:120]}\n"
-                        f"  Tags: {tags_str}"
-                    )
-                return "\n\n".join(lines)
+                    return json.dumps({"count": 0, "total": total, "entries": []})
+                return json.dumps({
+                    "count": len(entries),
+                    "total": total,
+                    "offset": offset,
+                    "entries": [_fmt_knowledge_entry(e) for e in entries],
+                })
             else:
                 return f"Error listing knowledge: HTTP {response.status_code} — {response.text[:200]}"
     except Exception as e:
