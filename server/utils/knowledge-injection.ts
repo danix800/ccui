@@ -238,8 +238,8 @@ export interface BuildKnowledgeBlockOptions {
  * Returns the formatted block string, or empty string if no relevant entries.
  */
 
-// Maximum number of entries to inject (configurable via env var)
-const MAX_INJECTION_COUNT = parseInt(process.env.KNOWLEDGE_MAX_INJECT ?? '10', 10);
+/** Max entries to inject. Override: KNOWLEDGE_MAX_INJECT=5 */
+const KNOWLEDGE_MAX_INJECT = parseInt(process.env.KNOWLEDGE_MAX_INJECT ?? '10', 10);
 
 export async function buildKnowledgeBlock(
   projectPath: string,
@@ -424,7 +424,7 @@ export async function buildKnowledgeBlock(
   }
 
   // Limit to top-N entries by BM25 score
-  const limited = selected.slice(0, MAX_INJECTION_COUNT);
+  const limited = selected.slice(0, KNOWLEDGE_MAX_INJECT);
 
   if (limited.length === 0) {
     try {
