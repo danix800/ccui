@@ -1826,23 +1826,15 @@ async def save_knowledge(
             if response.status_code in (200, 201):
                 data = response.json()
                 entry = data.get("entry", {})
-                created = data.get("created", True)
-                action = "Created" if created else "Updated (dedup)"
-                result = (
-                    f"{action} knowledge entry:\n"
-                    f"  ID: {entry.get('id')}\n"
-                    f"  Category: {entry.get('category')}\n"
-                    f"  Scope: {entry.get('scope')}\n"
-                    f"  Confidence: {entry.get('confidence')}\n"
-                    f"  Content: {entry.get('content', '')[:120]}"
-                )
+                payload: dict = {"id": entry.get("id")}
                 conflicts = data.get("conflicts", [])
                 if conflicts:
-                    result += "\n\n⚠️ Potential conflicts detected:\n"
-                    for c in conflicts:
-                        result += f"  - [{c.get('id', '?')}] {c.get('content', '?')[:80]} (now contested)\n"
-                    result += "\nReview these entries and use link_knowledge to resolve conflicts."
-                return result
+                    payload["conflicts"] = [
+                        {"id": c.get("id"), "content": c.get("content", "")[:80]}
+                        for c in conflicts
+                    ]
+                    payload["conflict_note"] = "Review conflicts with link_knowledge to resolve."
+                return json.dumps(payload)
             else:
                 return f"Error saving knowledge: HTTP {response.status_code} — {response.text[:200]}"
     except Exception as e:
