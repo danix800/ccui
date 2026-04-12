@@ -577,6 +577,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
       // Handle knowledge MCP tools — entries with feedback buttons rendered OUTSIDE the tool card
       const KNOWLEDGE_TOOLS = [
         'mcp__claude-code-ui__query_knowledge',
+        'mcp__claude-code-ui__get_knowledge',
         'mcp__claude-code-ui__reinforce_knowledge',
         'mcp__claude-code-ui__list_knowledge',
         'mcp__claude-code-ui__save_knowledge',
@@ -1237,6 +1238,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
           {(() => {
             const QUERY_TOOLS = [
               'mcp__claude-code-ui__query_knowledge',
+              'mcp__claude-code-ui__get_knowledge',
               'mcp__claude-code-ui__reinforce_knowledge',
               'mcp__claude-code-ui__list_knowledge',
             ];
