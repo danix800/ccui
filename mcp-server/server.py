@@ -1751,6 +1751,7 @@ _log("MCP server ready.")
 
 @mcp.tool()
 async def save_knowledge(
+    title: str,
     content: str,
     category: str,
     scope: str = "global",
@@ -1779,6 +1780,7 @@ async def save_knowledge(
     If a highly similar entry already exists, it will be updated rather than duplicated.
 
     Args:
+        title: A concise semantic summary of the knowledge (shown in catalog)
         content: The knowledge itself (be concise and specific)
         category: One of: pattern | decision | gotcha | preference | fact
         scope: 'global', 'project:<project_id>', or 'branch:<branch_name>'
@@ -1795,6 +1797,7 @@ async def save_knowledge(
     try:
         async with httpx.AsyncClient() as client:
             payload = {
+                "title": title,
                 "content": content,
                 "category": category,
                 "scope": scope,
@@ -1849,7 +1852,6 @@ async def save_knowledge(
 @mcp.tool()
 async def query_knowledge(
     query: str = "",
-    entry_ids: list[str] = [],
     scope: Optional[str] = None,
     project_id: Optional[str] = None,
     category: Optional[str] = None,
@@ -1870,9 +1872,6 @@ async def query_knowledge(
 
     Args:
         query: Full-text search query (leave empty to list all matching filters)
-        entry_ids: List of specific entry IDs to fetch directly (bypasses FTS).
-            Use this to look up catalog entries by ID after seeing the catalog
-            in the system prompt (e.g., entry_ids=["abc12345", "def67890"]).
         scope: Filter by scope: 'global', 'project:<id>', or 'branch:<name>'
         project_id: Filter by project identifier (e.g. "github.com/user/repo")
         category: Filter: pattern | decision | gotcha | preference | fact
@@ -1883,48 +1882,6 @@ async def query_knowledge(
     """
     try:
         async with httpx.AsyncClient() as client:
-            # Direct ID lookup — bypasses FTS entirely
-            if entry_ids:
-                entries = []
-                for entry_id in entry_ids:
-                    response = await client.get(
-                        f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge/{entry_id}",
-                        headers=get_headers(),
-                        timeout=30.0,
-                    )
-                    if response.status_code == 200:
-                        data = response.json()
-                        entry = data.get("entry")
-                        if entry:
-                            if not include_deprecated and entry.get("status") == "deprecated":
-                                continue
-                            entries.append(entry)
-
-                if not entries:
-                    return "No knowledge entries found for the given IDs."
-
-                # Track refs (best-effort)
-                found_ids = [e.get("id") for e in entries if e.get("id")]
-                if found_ids:
-                    session_id = os.environ.get("APP_SESSION_ID", "")
-                    await _write_session_refs(session_id, found_ids, "tool_query")
-
-                lines = [f"Found {len(entries)} knowledge entries:\n"]
-                for e in entries:
-                    tags_str = ", ".join(e.get("tags", [])) or "none"
-                    evidence_str = ", ".join(e.get("evidence", [])) or "none"
-                    lines.append(
-                        f"**[{e.get('id', '')}]** [{e.get('category')}] "
-                        f"(confidence: {e.get('confidence', 0):.2f}, "
-                        f"scope: {e.get('scope')}, "
-                        f"status: {e.get('status')})\n"
-                        f"  {e.get('content', '')}\n"
-                        f"  Tags: {tags_str} | Evidence: {evidence_str}\n"
-                        f"  Updated: {e.get('updatedAt', '')[:10]} | "
-                        f"Used: {e.get('useCount', 0)}x"
-                    )
-                return "\n\n".join(lines)
-
             params: dict = {
                 "minConfidence": str(min_confidence),
                 "limit": str(limit),
@@ -1956,10 +1913,10 @@ async def query_knowledge(
                     return "No knowledge entries found matching your query."
 
                 # Track refs (best-effort)
-                entry_ids_found = [e.get("id") for e in entries if e.get("id")]
-                if entry_ids_found:
+                entry_ids = [e.get("id") for e in entries if e.get("id")]
+                if entry_ids:
                     session_id = os.environ.get("APP_SESSION_ID", "")
-                    await _write_session_refs(session_id, entry_ids_found, "tool_query")
+                    await _write_session_refs(session_id, entry_ids, "tool_query")
 
                 lines = [f"Found {len(entries)} knowledge entries:\n"]
                 for e in entries:
@@ -1979,6 +1936,66 @@ async def query_knowledge(
                 return "\n\n".join(lines)
             else:
                 return f"Error querying knowledge: HTTP {response.status_code} — {response.text[:200]}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def get_knowledge(
+    entry_ids: list[str],
+) -> str:
+    """
+    Get full content of specific knowledge entries by ID.
+
+    Use this after reviewing the knowledge catalog injected in your context.
+    Pass the 8-character ID prefixes shown in the catalog to read full details.
+
+    Args:
+        entry_ids: List of entry IDs or ID prefixes (e.g. ["3530c40b", "a1b2c3d4"])
+    """
+    if not entry_ids:
+        return "Error: entry_ids must be a non-empty list."
+
+    try:
+        entries = []
+        async with httpx.AsyncClient() as client:
+            for eid in entry_ids:
+                # Support 8-char prefix matching: try exact first, fall back to prefix search
+                response = await client.get(
+                    f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge/{eid}",
+                    headers=get_headers(),
+                    timeout=30.0,
+                )
+                if response.status_code == 200:
+                    data = response.json()
+                    entry = data.get("entry")
+                    if entry and entry.get("status") != "deprecated":
+                        entries.append(entry)
+
+        if not entries:
+            return "No knowledge entries found for the given IDs."
+
+        # Track refs (best-effort)
+        found_ids = [e.get("id") for e in entries if e.get("id")]
+        if found_ids:
+            session_id = os.environ.get("APP_SESSION_ID", "")
+            await _write_session_refs(session_id, found_ids, "tool_query")
+
+        lines = [f"Found {len(entries)} knowledge entries:\n"]
+        for e in entries:
+            tags_str = ", ".join(e.get("tags", [])) or "none"
+            evidence_str = ", ".join(e.get("evidence", [])) or "none"
+            lines.append(
+                f"**[{e.get('id', '')}]** [{e.get('category')}] "
+                f"(confidence: {e.get('confidence', 0):.2f}, "
+                f"scope: {e.get('scope')}, "
+                f"status: {e.get('status')})\n"
+                f"  {e.get('content', '')}\n"
+                f"  Tags: {tags_str} | Evidence: {evidence_str}\n"
+                f"  Updated: {e.get('updatedAt', '')[:10]} | "
+                f"Used: {e.get('useCount', 0)}x"
+            )
+        return "\n\n".join(lines)
     except Exception as e:
         return f"Error: {str(e)}"
 

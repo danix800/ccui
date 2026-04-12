@@ -68,6 +68,7 @@ class KnowledgeRepository {
         );
         knowledgeDb.update(candidate.id, {
           content,
+          title: options.title ?? candidate.title,
           confidence: updatedConfidence,
           evidence: options.evidence ?? candidate.evidence,
           tags: options.tags ?? candidate.tags,

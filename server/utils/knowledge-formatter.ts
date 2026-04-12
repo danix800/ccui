@@ -140,60 +140,39 @@ using the save_knowledge tool.`;
 
 /**
  * Build agent-specific behavior hints for catalog mode.
- * Tells the agent how to use the catalog: look up full details via entry_ids.
+ * Tells the agent how to use the catalog: look up full details via get_knowledge.
  */
-function buildCatalogBehaviorHints(
-  agentType: AgentType,
-  injectedCount: number,
-  totalAvailable?: number
-): string {
-  const availableHint =
-    totalAvailable && totalAvailable > injectedCount
-      ? `\n  ${injectedCount} entries shown / ${totalAvailable} total available in knowledge store.`
-      : '';
-
+function buildCatalogBehaviorHints(agentType: AgentType): string {
   if (agentType === 'claude') {
     return `
-KNOWLEDGE STORE — CROSS-SESSION MEMORY:
-- These ${injectedCount} entries complement your local MEMORY.md.${availableHint}
-- Use \`query_knowledge(entry_ids=[...])\` to read full details of entries relevant to your task.
-- Use \`query_knowledge\` when you need knowledge about a topic not covered here or in MEMORY.md.
-- Use \`reinforce_knowledge\` when you verify or rely on an entry from this block.
-
-WHEN TO SAVE KNOWLEDGE (use \`save_knowledge\`):
-As you work, save knowledge that other sessions or projects should know:
-- Stable patterns and conventions confirmed during this session
-- Key architectural decisions, important file paths, and project structure
-- Solutions to problems and debugging insights you discovered
-- Integration points, API contracts, and deployment configurations
-Do NOT save: session-specific context, temporary state, or speculative conclusions.
-Save knowledge DURING your work, not just at the end — insights are easy to forget.`;
+KNOWLEDGE CATALOG — Review titles below, use get_knowledge(entry_ids=[...]) to read full content.`;
   }
 
-  // Non-Claude agents: knowledge store is their primary memory
   return `
-KNOWLEDGE STORE — YOUR PERSISTENT MEMORY:
-- These ${injectedCount} entries are your persistent memory across sessions.${availableHint}
-- Use \`query_knowledge(entry_ids=[...])\` to read full details of entries relevant to your task.
-- ALWAYS call \`query_knowledge\` at the start of a task to check for relevant prior knowledge.
-- Use \`reinforce_knowledge\` when you verify or rely on an entry from this block.
+KNOWLEDGE CATALOG — Review titles below, use get_knowledge(entry_ids=[...]) to read full content.
+ALWAYS review this catalog at the start of a task to check for relevant prior knowledge.`;
+}
 
-WHEN TO SAVE KNOWLEDGE (use \`save_knowledge\`):
-You have NO local memory — the knowledge store is your ONLY way to remember across sessions.
-Save knowledge as you work:
-- Stable patterns and conventions confirmed during this session
-- Key architectural decisions, important file paths, and project structure
-- Solutions to problems and debugging insights you discovered
-- Integration points, API contracts, and deployment configurations
-Do NOT save: session-specific context, temporary state, or speculative conclusions.
-Save knowledge DURING your work, not just at the end — insights are easy to forget.`;
+/**
+ * Build catalog footer with usage hints.
+ */
+function buildCatalogFooter(): string {
+  return (
+    `Use get_knowledge(entry_ids=["<id>", ...]) to read full content of specific entries.\n` +
+    `Use query_knowledge(query="your topic") to search for knowledge not in this catalog.\n` +
+    `Use save_knowledge(title="...", ...) when you discover insights worth persisting across sessions.`
+  );
 }
 
 /**
  * Format knowledge entries as a compact catalog for injection into a session's
  * initial context. Each entry is rendered as a single line with an 8-char ID,
- * category, and a short content preview. The model can call
- * `query_knowledge(entry_ids=[...])` to read full details on demand.
+ * category, and a title preview. The model can call
+ * `get_knowledge(entry_ids=[...])` to read full details on demand.
+ *
+ * This is the progressive disclosure pattern:
+ * - L0 (always in context): catalog titles
+ * - L2 (on demand): get_knowledge for full content
  *
  * Groups entries by scope (project first, then global), same as
  * `formatKnowledgeForContext`.
@@ -207,18 +186,7 @@ export function formatKnowledgeCatalog(
 ): string {
   if (entries.length === 0 && !totalAvailable) return '';
 
-  const priority = agentType === 'claude' ? 'supplementary' : 'primary';
-
-  const note =
-    priority === 'supplementary'
-      ? `NOTE: Your local auto-memory (MEMORY.md, topic files) takes precedence
-for project-specific facts. These entries provide cross-project and
-cross-session context that your local memory may not have.`
-      : `NOTE: These entries are your persistent memory across sessions.
-Use them as context for your work. You can save new knowledge
-using the save_knowledge tool.`;
-
-  const behaviorHints = buildCatalogBehaviorHints(agentType, entries.length, totalAvailable);
+  const behaviorHints = buildCatalogBehaviorHints(agentType);
 
   // Group by scope
   const projectEntries = entries.filter((e) => e.scope.startsWith('project:'));
@@ -249,24 +217,29 @@ using the save_knowledge tool.`;
   }
 
   const body = sections.join('\n\n');
+  const footer = buildCatalogFooter();
+
+  const matched = entries.length;
+  const total = totalAvailable ?? matched;
 
   return (
-    `\n<shared-knowledge source="ccui-knowledge-store" priority="${priority}">\n` +
-    `${note}\n` +
+    `\n<shared-knowledge-catalog source="ccui-knowledge-store" matched="${matched}" total="${total}">\n` +
     `${behaviorHints}\n\n` +
-    `${body}\n` +
-    `</shared-knowledge>\n`
+    `${body}\n\n` +
+    `${footer}\n` +
+    `</shared-knowledge-catalog>\n`
   );
 }
 
 /**
  * Format a single knowledge entry as a compact catalog line.
+ * Uses entry.title when available, falls back to content[:80] with newlines replaced.
  */
 function formatCatalogEntry(entry: KnowledgeEntry): string {
   const shortId = entry.id.slice(0, 8);
-  const preview = entry.content.length > 80 ? entry.content.slice(0, 80) + '...' : entry.content;
+  const title = entry.title || entry.content.slice(0, 80).replace(/\n/g, ' ');
   const tagsStr = entry.tags.length > 0 ? ` (tags: ${entry.tags.join(', ')})` : '';
-  return `- [${shortId}] [${entry.category}] ${preview}${tagsStr}`;
+  return `- [${shortId}] [${entry.category}] ${title}${tagsStr}`;
 }
 
 /**

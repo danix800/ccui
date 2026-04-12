@@ -192,28 +192,28 @@ function migrateFtsTables(database: Database.Database): void {
         DROP TABLE IF EXISTS knowledge_fts;
 
         CREATE VIRTUAL TABLE knowledge_fts USING fts5(
-          content, tags, category,
+          title, content, tags, category,
           content='knowledge_entries',
           content_rowid='rowid',
           tokenize='${targetTokenize}'
         );
 
-        INSERT INTO knowledge_fts(rowid, content, tags, category)
-          SELECT rowid, content, tags, category FROM knowledge_entries;
+        INSERT INTO knowledge_fts(rowid, title, content, tags, category)
+          SELECT rowid, title, content, tags, category FROM knowledge_entries;
 
         CREATE TRIGGER knowledge_ai AFTER INSERT ON knowledge_entries BEGIN
-          INSERT INTO knowledge_fts(rowid, content, tags, category)
-            VALUES (new.rowid, new.content, new.tags, new.category);
+          INSERT INTO knowledge_fts(rowid, title, content, tags, category)
+            VALUES (new.rowid, new.title, new.content, new.tags, new.category);
         END;
         CREATE TRIGGER knowledge_ad AFTER DELETE ON knowledge_entries BEGIN
-          INSERT INTO knowledge_fts(knowledge_fts, rowid, content, tags, category)
-            VALUES('delete', old.rowid, old.content, old.tags, old.category);
+          INSERT INTO knowledge_fts(knowledge_fts, rowid, title, content, tags, category)
+            VALUES('delete', old.rowid, old.title, old.content, old.tags, old.category);
         END;
         CREATE TRIGGER knowledge_au AFTER UPDATE ON knowledge_entries BEGIN
-          INSERT INTO knowledge_fts(knowledge_fts, rowid, content, tags, category)
-            VALUES('delete', old.rowid, old.content, old.tags, old.category);
-          INSERT INTO knowledge_fts(rowid, content, tags, category)
-            VALUES (new.rowid, new.content, new.tags, new.category);
+          INSERT INTO knowledge_fts(knowledge_fts, rowid, title, content, tags, category)
+            VALUES('delete', old.rowid, old.title, old.content, old.tags, old.category);
+          INSERT INTO knowledge_fts(rowid, title, content, tags, category)
+            VALUES (new.rowid, new.title, new.content, new.tags, new.category);
         END;
       `);
       log.info('Migrated knowledge_fts');
@@ -778,6 +778,7 @@ const runMigrations = (): void => {
           CREATE TABLE IF NOT EXISTS knowledge_entries (
             id            TEXT PRIMARY KEY,
             content       TEXT NOT NULL,
+            title         TEXT DEFAULT '',
             scope         TEXT NOT NULL DEFAULT 'global',
             project_id    TEXT,
             branch        TEXT,
@@ -802,6 +803,7 @@ const runMigrations = (): void => {
           );
 
           CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_fts USING fts5(
+            title,
             content,
             tags,
             category,
@@ -819,20 +821,20 @@ const runMigrations = (): void => {
           CREATE INDEX IF NOT EXISTS idx_knowledge_source_type ON knowledge_entries(source_type);
 
           CREATE TRIGGER IF NOT EXISTS knowledge_ai AFTER INSERT ON knowledge_entries BEGIN
-            INSERT INTO knowledge_fts(rowid, content, tags, category)
-            VALUES (new.rowid, new.content, new.tags, new.category);
+            INSERT INTO knowledge_fts(rowid, title, content, tags, category)
+            VALUES (new.rowid, new.title, new.content, new.tags, new.category);
           END;
 
           CREATE TRIGGER IF NOT EXISTS knowledge_ad AFTER DELETE ON knowledge_entries BEGIN
-            INSERT INTO knowledge_fts(knowledge_fts, rowid, content, tags, category)
-            VALUES('delete', old.rowid, old.content, old.tags, old.category);
+            INSERT INTO knowledge_fts(knowledge_fts, rowid, title, content, tags, category)
+            VALUES('delete', old.rowid, old.title, old.content, old.tags, old.category);
           END;
 
           CREATE TRIGGER IF NOT EXISTS knowledge_au AFTER UPDATE ON knowledge_entries BEGIN
-            INSERT INTO knowledge_fts(knowledge_fts, rowid, content, tags, category)
-            VALUES('delete', old.rowid, old.content, old.tags, old.category);
-            INSERT INTO knowledge_fts(rowid, content, tags, category)
-            VALUES (new.rowid, new.content, new.tags, new.category);
+            INSERT INTO knowledge_fts(knowledge_fts, rowid, title, content, tags, category)
+            VALUES('delete', old.rowid, old.title, old.content, old.tags, old.category);
+            INSERT INTO knowledge_fts(rowid, title, content, tags, category)
+            VALUES (new.rowid, new.title, new.content, new.tags, new.category);
           END;
         `);
       }
@@ -986,6 +988,16 @@ const runMigrations = (): void => {
             ALTER TABLE knowledge_feedback ADD COLUMN rating_type TEXT DEFAULT 'relevance';
             ALTER TABLE knowledge_feedback ADD COLUMN source TEXT DEFAULT 'human';
           `);
+        }
+      }
+
+      // Migration: Add title column to knowledge_entries
+      {
+        const keCols = db.pragma('table_info(knowledge_entries)') as ColumnInfo[];
+        const keColNames = keCols.map((col) => col.name);
+        if (!keColNames.includes('title')) {
+          log.info('Running migration: Adding title column to knowledge_entries');
+          db.exec(`ALTER TABLE knowledge_entries ADD COLUMN title TEXT DEFAULT ''`);
         }
       }
 

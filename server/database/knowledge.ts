@@ -14,6 +14,7 @@ export type KnowledgeSourceType = 'session' | 'human' | 'extraction' | 'seed';
 export interface KnowledgeEntryRow {
   id: string;
   content: string;
+  title: string;
   scope: string;
   project_id: string | null;
   branch: string | null;
@@ -50,6 +51,7 @@ export interface ExtractionProgress {
 export interface KnowledgeEntry {
   id: string;
   content: string;
+  title: string;
   scope: KnowledgeScope;
   projectId: string | null;
   branch: string | null;
@@ -75,6 +77,7 @@ export interface KnowledgeEntry {
 }
 
 export interface CreateKnowledgeOptions {
+  title?: string;
   scope?: KnowledgeScope;
   projectId?: string | null;
   branch?: string | null;
@@ -89,6 +92,7 @@ export interface CreateKnowledgeOptions {
 
 export interface UpdateKnowledgeOptions {
   content?: string;
+  title?: string;
   category?: KnowledgeCategory;
   scope?: KnowledgeScope;
   projectId?: string | null;
@@ -171,6 +175,7 @@ function rowToEntry(row: KnowledgeEntryRow & { fts_rank?: number }): KnowledgeEn
   const entry: KnowledgeEntry = {
     id: row.id,
     content: row.content,
+    title: row.title ?? '',
     scope: row.scope as KnowledgeScope,
     projectId: row.project_id,
     branch: row.branch,
@@ -279,6 +284,7 @@ const knowledgeDb = {
   ): KnowledgeEntry => {
     const id = randomUUID();
     const {
+      title = '',
       scope = 'global',
       projectId = null,
       branch = null,
@@ -294,13 +300,14 @@ const knowledgeDb = {
     db.prepare(
       `
       INSERT INTO knowledge_entries (
-        id, content, scope, project_id, branch, category, tags,
+        id, content, title, scope, project_id, branch, category, tags,
         confidence, source_type, source_id, source_tool, evidence, supersedes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `
     ).run(
       id,
       content,
+      title,
       scope,
       projectId,
       branch,
@@ -338,6 +345,10 @@ const knowledgeDb = {
     if (options.content !== undefined) {
       sets.push('content = ?');
       params.push(options.content);
+    }
+    if (options.title !== undefined) {
+      sets.push('title = ?');
+      params.push(options.title);
     }
     if (options.category !== undefined) {
       sets.push('category = ?');

@@ -38,6 +38,7 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
     const {
       content,
       category,
+      title,
       scope,
       projectId,
       branch,
@@ -72,6 +73,7 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
         content,
         category as KnowledgeCategory,
         {
+          title: typeof title === 'string' ? title : undefined,
           scope: parseScope(scope),
           projectId: projectId as string | null | undefined,
           branch: branch as string | null | undefined,
@@ -306,6 +308,7 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
       const { id } = req.params;
       const {
         content,
+        title,
         category,
         scope,
         projectId,
@@ -327,6 +330,7 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
       try {
         const entry = knowledgeRepo.update(id, {
           content: typeof content === 'string' ? content : undefined,
+          title: typeof title === 'string' ? title : undefined,
           category: category as KnowledgeCategory | undefined,
           scope: parseScope(scope),
           projectId: projectId as string | null | undefined,
