@@ -99,9 +99,9 @@ const InjectionEntryRow: React.FC<{
       >
         {entry.category}
       </span>
-      <ContentPopover content={entry.content}>
+      <ContentPopover content={entry.content} alwaysShow={!!entry.title}>
         <span className="block truncate text-gray-700 dark:text-gray-300 cursor-default">
-          {entry.content}
+          {entry.title || entry.content}
         </span>
       </ContentPopover>
       <span className="flex-shrink-0 text-xs text-gray-400 tabular-nums w-8 text-right">
