@@ -205,7 +205,7 @@ type RenderReadToolArgs = Parameters<typeof renderReadTool>;
  * Handles the `**[id]** [category] (confidence: N.NN, ...)` format.
  */
 function parseKnowledgeToolResult(toolResult: unknown): KnowledgeToolEntry[] {
-  // Extract text content, handling various wrapper formats
+  // Extract content string (unchanged from current)
   let content = '';
   if (typeof toolResult === 'string') {
     content = toolResult;
@@ -220,41 +220,54 @@ function parseKnowledgeToolResult(toolResult: unknown): KnowledgeToolEntry[] {
   }
   if (!content) return [];
 
-  // If content looks like JSON, try to parse and extract .result
-  if (content.startsWith('{')) {
+  // Unwrap JSON wrapper if present
+  let inner = content;
+  if (inner.startsWith('{')) {
     try {
-      const parsed = JSON.parse(content) as Record<string, unknown>;
-      if (typeof parsed.result === 'string') {
-        content = parsed.result;
+      const parsed = JSON.parse(inner) as Record<string, unknown>;
+      if (typeof parsed.result === 'string') inner = parsed.result;
+    } catch {
+      /* not wrapped */
+    }
+  }
+  inner = inner.replace(/\\n/g, '\n');
+
+  // ── NEW: Try structured JSON format {"count": N, "entries": [...]} ──
+  if (inner.trimStart().startsWith('{')) {
+    try {
+      const json = JSON.parse(inner) as Record<string, unknown>;
+      const entries = Array.isArray(json.entries) ? json.entries : [];
+      if (entries.length > 0) {
+        return entries
+          .filter((e): e is Record<string, unknown> => isRecord(e) && typeof e.id === 'string')
+          .map((e) => ({
+            id: e.id as string,
+            title: typeof e.title === 'string' ? e.title : '',
+            content: typeof e.content === 'string' ? e.content : '',
+            category: typeof e.category === 'string' ? e.category : 'fact',
+            confidence: typeof e.confidence === 'number' ? e.confidence : 0,
+          }));
       }
     } catch {
-      // not JSON, use as-is
+      /* not valid JSON — fall through to text parsing */
     }
   }
 
-  // Normalize escaped newlines to actual newlines
-  content = content.replace(/\\n/g, '\n');
-
+  // ── FALLBACK: Existing regex/text parsing (backward compat) ──
   const entries: KnowledgeToolEntry[] = [];
-  // Match pattern: **[uuid]** [category] (confidence: 0.70, ..., status: ...)
-  // Captures everything up to and including the closing parenthesis
   const entryRegex = /\*\*\[([a-f0-9-]+)\]\*\*\s*\[(\w+)\]\s*\(confidence:\s*([\d.]+)[^)]*\)/g;
   let match;
-  while ((match = entryRegex.exec(content)) !== null) {
+  while ((match = entryRegex.exec(inner)) !== null) {
     const id = match[1];
     const category = match[2];
     const confidence = parseFloat(match[3]);
-
-    // Extract content: text between the closing ')' and the next 'Tags:' or next entry '**['
-    const afterClose = content.slice(match.index + match[0].length);
+    const afterClose = inner.slice(match.index + match[0].length);
     const endMarker = afterClose.search(/\n\s*Tags:|(?=\*\*\[)/);
     const contentBlock =
       endMarker > 0 ? afterClose.slice(0, endMarker) : (afterClose.split('\n')[1] ?? '');
     const entryContent = contentBlock.replace(/\n/g, ' ').trim();
-
     entries.push({ id, title: '', content: entryContent, category, confidence });
   }
-
   return entries;
 }
 
