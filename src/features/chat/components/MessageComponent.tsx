@@ -230,9 +230,9 @@ function parseKnowledgeToolResult(toolResult: unknown): KnowledgeToolEntry[] {
       /* not wrapped */
     }
   }
-  inner = inner.replace(/\\n/g, '\n');
-
   // ── NEW: Try structured JSON format {"count": N, "entries": [...]} ──
+  // Note: must try JSON parse BEFORE the \\n→\n replace, because that replace
+  // corrupts JSON by turning escaped newlines into bare newlines inside string values.
   if (inner.trimStart().startsWith('{')) {
     try {
       const json = JSON.parse(inner) as Record<string, unknown>;
@@ -254,6 +254,7 @@ function parseKnowledgeToolResult(toolResult: unknown): KnowledgeToolEntry[] {
   }
 
   // ── FALLBACK: Existing regex/text parsing (backward compat) ──
+  inner = inner.replace(/\\n/g, '\n');
   const entries: KnowledgeToolEntry[] = [];
   const entryRegex = /\*\*\[([a-f0-9-]+)\]\*\*\s*\[(\w+)\]\s*\(confidence:\s*([\d.]+)[^)]*\)/g;
   let match;
