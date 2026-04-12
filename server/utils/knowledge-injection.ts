@@ -2,7 +2,6 @@ import { tokenizeWithJieba } from '@server/database/connection';
 import { knowledgeDb } from '@server/database/knowledge';
 import knowledgeRepo from '@server/repositories/knowledge';
 import { containsCJK, segmentCJKText, CJK_STOPWORDS } from '@server/utils/cjk-segmentation';
-import { maybeCalibrate } from '@server/utils/knowledge-calibration';
 import { formatKnowledgeForContext } from '@server/utils/knowledge-formatter';
 import { llmSelectRelevant } from '@server/utils/knowledge-llm-select';
 import { createLogger } from '@server/utils/logger';
@@ -239,24 +238,8 @@ export interface BuildKnowledgeBlockOptions {
  * Returns the formatted block string, or empty string if no relevant entries.
  */
 
-const DEFAULT_THRESHOLDS: Record<string, number> = {
-  gotcha: 0.3,
-  preference: 0.3,
-  fact: 0.5,
-  pattern: 0.5,
-  decision: 0.8,
-};
-
-function getThreshold(category: string): number {
-  // Priority: env var > config table > hardcoded default
-  const envKey = `KNOWLEDGE_MIN_SCORE_${category.toUpperCase()}`;
-  if (process.env[envKey]) return parseFloat(process.env[envKey]!);
-
-  const config = knowledgeDb.getConfig(`score_threshold_${category}`);
-  if (config) return config.value;
-
-  return DEFAULT_THRESHOLDS[category] ?? 1.0;
-}
+// Maximum number of entries to inject (configurable via env var)
+const MAX_INJECTION_COUNT = parseInt(process.env.KNOWLEDGE_MAX_INJECT ?? '10', 10);
 
 export async function buildKnowledgeBlock(
   projectPath: string,
@@ -283,12 +266,6 @@ export async function buildKnowledgeBlock(
   let ftsKeywords: string[] = [];
   let ftsQuery = '';
   let candidatesBeforeFilter = 0;
-  const droppedEntries: Array<{
-    id: string;
-    category: string;
-    score: number | undefined;
-    threshold: number;
-  }> = [];
 
   // Layer A: FTS keyword matching when taskContext is available
   if (cleanedTaskContext) {
@@ -364,23 +341,6 @@ export async function buildKnowledgeBlock(
     }
   }
 
-  // Score-based filtering: category-aware thresholds
-  // BM25 score (positive, higher = more relevant). Initial values — tune via env vars + logs.
-  //
-  // IMPORTANT: FTS5 simple tokenizer produces BM25 scores ~6 orders of magnitude lower
-  // for CJK queries vs Latin queries (e.g., 0.000002 vs 0.8) due to CJK segmentation
-  // producing many more tokens which dilute per-token weight. We scale thresholds down
-  // for CJK queries to compensate.
-  const isCJKQuery = ftsKeywords.some((kw) => containsCJK(kw));
-  const cjkScale = isCJKQuery ? 1e-5 : 1;
-  const SCORE_THRESHOLDS: Record<string, number> = {
-    gotcha: getThreshold('gotcha') * cjkScale,
-    preference: getThreshold('preference') * cjkScale,
-    fact: getThreshold('fact') * cjkScale,
-    pattern: getThreshold('pattern') * cjkScale,
-    decision: getThreshold('decision') * cjkScale,
-  };
-
   candidatesBeforeFilter = allEntries.length;
 
   // Multi-keyword hit count filter: require entries to match multiple query keywords.
@@ -416,73 +376,30 @@ export async function buildKnowledgeBlock(
     }
   }
 
-  // Count per-category candidates before filtering (used by calibration)
-  const candidatesByCategory: Record<string, number> = {};
-  for (const entry of allEntries) {
-    candidatesByCategory[entry.category] = (candidatesByCategory[entry.category] ?? 0) + 1;
-  }
-
   // Build per-entry scoring detail for observability
   const perEntryScores: Array<{
     id: string;
     category: string;
     score: number | undefined;
     keywordHits: number;
-    kept: boolean;
-    reason?: string;
   }> = [];
 
-  const droppedFullIds: string[] = [];
-
-  if (allEntries.length > 0 && cleanedTaskContext) {
-    const beforeCount = allEntries.length;
-    const filtered: KnowledgeEntry[] = [];
-
-    for (const entry of allEntries) {
-      const threshold = SCORE_THRESHOLDS[entry.category] ?? 1.0;
-      const searchable = (entry.content + ' ' + entry.tags.join(' ')).toLowerCase();
-      const hitCount = ftsKeywords.filter((kw) => searchable.includes(kw.toLowerCase())).length;
-
-      if (entry.score == null || entry.score >= threshold) {
-        filtered.push(entry);
-        perEntryScores.push({
-          id: entry.id.slice(0, 8),
-          category: entry.category,
-          score: entry.score,
-          keywordHits: hitCount,
-          kept: true,
-        });
-      } else {
-        droppedEntries.push({
-          id: entry.id.slice(0, 8),
-          category: entry.category,
-          score: entry.score,
-          threshold,
-        });
-        droppedFullIds.push(entry.id);
-        perEntryScores.push({
-          id: entry.id.slice(0, 8),
-          category: entry.category,
-          score: entry.score,
-          keywordHits: hitCount,
-          kept: false,
-          reason: `score_below_threshold(${threshold})`,
-        });
-      }
-    }
-
-    allEntries = filtered;
-
-    log.info('Knowledge injection: score filtering', {
-      before: beforeCount,
-      after: allEntries.length,
-      dropped: droppedEntries,
-      thresholds: SCORE_THRESHOLDS,
+  for (const entry of allEntries) {
+    const searchable = (entry.content + ' ' + entry.tags.join(' ')).toLowerCase();
+    const hitCount = ftsKeywords.filter((kw) => searchable.includes(kw.toLowerCase())).length;
+    perEntryScores.push({
+      id: entry.id.slice(0, 8),
+      category: entry.category,
+      score: entry.score,
+      keywordHits: hitCount,
     });
   }
 
-  // Sort by use_count DESC, then updated_at DESC
+  // Sort by BM25 score DESC (higher = more relevant), then use_count DESC as tiebreaker
   allEntries.sort((a, b) => {
+    const scoreA = a.score ?? 0;
+    const scoreB = b.score ?? 0;
+    if (scoreB !== scoreA) return scoreB - scoreA;
     if (b.useCount !== a.useCount) return b.useCount - a.useCount;
     return b.updatedAt.localeCompare(a.updatedAt);
   });
@@ -506,8 +423,8 @@ export async function buildKnowledgeBlock(
     }
   }
 
-  // Limit to 10 entries total (down from 15)
-  const limited = selected.slice(0, 10);
+  // Limit to top-N entries by BM25 score
+  const limited = selected.slice(0, MAX_INJECTION_COUNT);
 
   if (limited.length === 0) {
     try {
@@ -554,8 +471,7 @@ export async function buildKnowledgeBlock(
       filteredCount: allEntries.length,
       injectedCount: limited.length,
       injectedIds: limited.map((e) => e.id),
-      dropped: droppedEntries.length > 0 ? droppedEntries : undefined,
-      metadata: { thresholds: SCORE_THRESHOLDS, candidatesByCategory, perEntryScores },
+      metadata: { perEntryScores },
     });
   } catch (e) {
     log.warn('Failed to record injection event', { err: e });
@@ -564,18 +480,8 @@ export async function buildKnowledgeBlock(
   // Increment per-entry observability counters
   try {
     knowledgeDb.incrementInjectionCounts(limited.map((e) => e.id));
-    if (droppedFullIds.length > 0) {
-      knowledgeDb.incrementDropCounts(droppedFullIds);
-    }
   } catch (e) {
     log.warn('Failed to increment per-entry counters', { err: e });
-  }
-
-  // Trigger threshold auto-calibration check
-  try {
-    maybeCalibrate();
-  } catch (e) {
-    log.warn('Knowledge calibration check failed', { err: e });
   }
 
   return {
