@@ -252,7 +252,7 @@ function parseKnowledgeToolResult(toolResult: unknown): KnowledgeToolEntry[] {
       endMarker > 0 ? afterClose.slice(0, endMarker) : (afterClose.split('\n')[1] ?? '');
     const entryContent = contentBlock.replace(/\n/g, ' ').trim();
 
-    entries.push({ id, content: entryContent, category, confidence });
+    entries.push({ id, title: '', content: entryContent, category, confidence });
   }
 
   return entries;
@@ -300,6 +300,7 @@ function parseSaveKnowledgeResult(toolResult: unknown): KnowledgeToolEntry[] {
     return [
       {
         id: idMatch[1],
+        title: '',
         category: categoryMatch[1],
         confidence: parseFloat(confidenceMatch[1]),
         content: contentMatch?.[1]?.trim() ?? '',

@@ -13,6 +13,7 @@ const CATEGORY_COLORS: Record<string, string> = {
 
 export interface KnowledgeToolEntry {
   id: string;
+  title: string; // empty string if no title
   content: string;
   category: string;
   confidence: number;
@@ -55,10 +56,11 @@ function renderFormattedContent(text: string): React.ReactNode {
  * Content popover that appears on hover with the full knowledge entry text.
  * Uses a React portal to render at document.body level, avoiding overflow clipping.
  */
-export const ContentPopover: React.FC<{ content: string; children: React.ReactNode }> = ({
-  content,
-  children,
-}) => {
+export const ContentPopover: React.FC<{
+  content: string;
+  alwaysShow?: boolean;
+  children: React.ReactNode;
+}> = ({ content, alwaysShow = false, children }) => {
   const [show, setShow] = useState(false);
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
   const triggerRef = useRef<HTMLSpanElement>(null);
@@ -90,7 +92,7 @@ export const ContentPopover: React.FC<{ content: string; children: React.ReactNo
     };
   }, []);
 
-  const isShort = content.length <= 60;
+  const isShort = !alwaysShow && content.length <= 60;
 
   return (
     <span
@@ -200,9 +202,9 @@ export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
               >
                 {entry.category}
               </span>
-              <ContentPopover content={entry.content}>
+              <ContentPopover content={entry.content} alwaysShow={!!entry.title}>
                 <span className="block truncate text-gray-700 dark:text-gray-300 cursor-default">
-                  {entry.content}
+                  {entry.title || entry.content}
                 </span>
               </ContentPopover>
               <span className="flex-shrink-0 text-xs text-gray-400 tabular-nums w-8 text-right">
