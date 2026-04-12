@@ -1849,6 +1849,7 @@ async def save_knowledge(
 @mcp.tool()
 async def query_knowledge(
     query: str = "",
+    entry_ids: list[str] = [],
     scope: Optional[str] = None,
     project_id: Optional[str] = None,
     category: Optional[str] = None,
@@ -1869,6 +1870,9 @@ async def query_knowledge(
 
     Args:
         query: Full-text search query (leave empty to list all matching filters)
+        entry_ids: List of specific entry IDs to fetch directly (bypasses FTS).
+            Use this to look up catalog entries by ID after seeing the catalog
+            in the system prompt (e.g., entry_ids=["abc12345", "def67890"]).
         scope: Filter by scope: 'global', 'project:<id>', or 'branch:<name>'
         project_id: Filter by project identifier (e.g. "github.com/user/repo")
         category: Filter: pattern | decision | gotcha | preference | fact
@@ -1879,6 +1883,48 @@ async def query_knowledge(
     """
     try:
         async with httpx.AsyncClient() as client:
+            # Direct ID lookup — bypasses FTS entirely
+            if entry_ids:
+                entries = []
+                for entry_id in entry_ids:
+                    response = await client.get(
+                        f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge/{entry_id}",
+                        headers=get_headers(),
+                        timeout=30.0,
+                    )
+                    if response.status_code == 200:
+                        data = response.json()
+                        entry = data.get("entry")
+                        if entry:
+                            if not include_deprecated and entry.get("status") == "deprecated":
+                                continue
+                            entries.append(entry)
+
+                if not entries:
+                    return "No knowledge entries found for the given IDs."
+
+                # Track refs (best-effort)
+                found_ids = [e.get("id") for e in entries if e.get("id")]
+                if found_ids:
+                    session_id = os.environ.get("APP_SESSION_ID", "")
+                    await _write_session_refs(session_id, found_ids, "tool_query")
+
+                lines = [f"Found {len(entries)} knowledge entries:\n"]
+                for e in entries:
+                    tags_str = ", ".join(e.get("tags", [])) or "none"
+                    evidence_str = ", ".join(e.get("evidence", [])) or "none"
+                    lines.append(
+                        f"**[{e.get('id', '')}]** [{e.get('category')}] "
+                        f"(confidence: {e.get('confidence', 0):.2f}, "
+                        f"scope: {e.get('scope')}, "
+                        f"status: {e.get('status')})\n"
+                        f"  {e.get('content', '')}\n"
+                        f"  Tags: {tags_str} | Evidence: {evidence_str}\n"
+                        f"  Updated: {e.get('updatedAt', '')[:10]} | "
+                        f"Used: {e.get('useCount', 0)}x"
+                    )
+                return "\n\n".join(lines)
+
             params: dict = {
                 "minConfidence": str(min_confidence),
                 "limit": str(limit),
@@ -1910,10 +1956,10 @@ async def query_knowledge(
                     return "No knowledge entries found matching your query."
 
                 # Track refs (best-effort)
-                entry_ids = [e.get("id") for e in entries if e.get("id")]
-                if entry_ids:
+                entry_ids_found = [e.get("id") for e in entries if e.get("id")]
+                if entry_ids_found:
                     session_id = os.environ.get("APP_SESSION_ID", "")
-                    await _write_session_refs(session_id, entry_ids, "tool_query")
+                    await _write_session_refs(session_id, entry_ids_found, "tool_query")
 
                 lines = [f"Found {len(entries)} knowledge entries:\n"]
                 for e in entries:

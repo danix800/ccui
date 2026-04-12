@@ -2,7 +2,8 @@ import { tokenizeWithJieba } from '@server/database/connection';
 import { knowledgeDb } from '@server/database/knowledge';
 import knowledgeRepo from '@server/repositories/knowledge';
 import { containsCJK, segmentCJKText, CJK_STOPWORDS } from '@server/utils/cjk-segmentation';
-import { formatKnowledgeForContext } from '@server/utils/knowledge-formatter';
+import { maybeCalibrate } from '@server/utils/knowledge-calibration';
+import { formatKnowledgeCatalog, formatKnowledgeForContext } from '@server/utils/knowledge-formatter';
 import { llmSelectRelevant } from '@server/utils/knowledge-llm-select';
 import { createLogger } from '@server/utils/logger';
 import { stripMessageMetadata } from '@server/utils/message-metadata';
@@ -224,7 +225,9 @@ export interface BuildKnowledgeBlockOptions {
 
 /**
  * Build knowledge injection block for a given project path.
- * Queries the knowledge store for relevant entries and formats them.
+ * Queries the knowledge store for relevant entries and formats them as a
+ * compact catalog. The model can call `query_knowledge(entry_ids=[...])` to
+ * read full details on demand (progressive disclosure pattern).
  *
  * Layers:
  * - Layer A: FTS keyword matching from taskContext (zero-cost)
@@ -235,7 +238,7 @@ export interface BuildKnowledgeBlockOptions {
  * - core.ts (system prompt append for Claude sessions)
  * - sessions.ts (message prepend for non-Claude providers)
  *
- * Returns the formatted block string, or empty string if no relevant entries.
+ * Returns the formatted catalog block string, or empty string if no relevant entries.
  */
 
 /** Max entries to inject. Override: KNOWLEDGE_MAX_INJECT=5 */
@@ -423,8 +426,9 @@ export async function buildKnowledgeBlock(
     }
   }
 
-  // Limit to top-N entries by BM25 score
-  const limited = selected.slice(0, KNOWLEDGE_MAX_INJECT);
+  // Limit to KNOWLEDGE_CATALOG_SIZE entries (default 10)
+  const KNOWLEDGE_CATALOG_SIZE = parseInt(process.env.KNOWLEDGE_CATALOG_SIZE ?? '10', 10);
+  const limited = selected.slice(0, KNOWLEDGE_CATALOG_SIZE);
 
   if (limited.length === 0) {
     try {
@@ -485,7 +489,7 @@ export async function buildKnowledgeBlock(
   }
 
   return {
-    block: formatKnowledgeForContext(limited, agentType, undefined, totalCount),
+    block: formatKnowledgeCatalog(limited, agentType, totalCount),
     injectedEntryIds: limited.map((e) => e.id),
   };
 }
