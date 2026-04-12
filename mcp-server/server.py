@@ -1920,7 +1920,7 @@ async def query_knowledge(
                 data = response.json()
                 entries = data.get("entries", [])
                 if not entries:
-                    return "No knowledge entries found matching your query."
+                    return json.dumps({"count": 0, "entries": []})
 
                 # Track refs (best-effort)
                 entry_ids = [e.get("id") for e in entries if e.get("id")]
@@ -1928,22 +1928,7 @@ async def query_knowledge(
                     session_id = os.environ.get("APP_SESSION_ID", "")
                     await _write_session_refs(session_id, entry_ids, "tool_query")
 
-                lines = [f"Found {len(entries)} knowledge entries:\n"]
-                for e in entries:
-                    tags_str = ", ".join(e.get("tags", [])) or "none"
-                    evidence_str = ", ".join(e.get("evidence", [])) or "none"
-                    score_str = f", relevance: {e['score']:.4f}" if e.get("score") is not None else ""
-                    lines.append(
-                        f"**[{e.get('id', '')}]** [{e.get('category')}] "
-                        f"(confidence: {e.get('confidence', 0):.2f}, "
-                        f"scope: {e.get('scope')}, "
-                        f"status: {e.get('status')}{score_str})\n"
-                        f"  {e.get('content', '')}\n"
-                        f"  Tags: {tags_str} | Evidence: {evidence_str}\n"
-                        f"  Updated: {e.get('updatedAt', '')[:10]} | "
-                        f"Used: {e.get('useCount', 0)}x"
-                    )
-                return "\n\n".join(lines)
+                return json.dumps({"count": len(entries), "entries": [_fmt_knowledge_entry(e) for e in entries]})
             else:
                 return f"Error querying knowledge: HTTP {response.status_code} — {response.text[:200]}"
     except Exception as e:
