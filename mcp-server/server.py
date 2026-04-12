@@ -1749,6 +1749,24 @@ _log("MCP server ready.")
 # Knowledge Store Tools
 # ============================================================================
 
+
+def _fmt_knowledge_entry(e: dict) -> dict:
+    """Format a knowledge entry dict for structured JSON tool responses."""
+    return {
+        "id": e.get("id", ""),
+        "title": e.get("title") or "",
+        "content": e.get("content", ""),
+        "category": e.get("category", ""),
+        "confidence": e.get("confidence", 0),
+        "scope": e.get("scope", ""),
+        "tags": e.get("tags", []),
+        "status": e.get("status", ""),
+        "updatedAt": (e.get("updatedAt") or "")[:10],
+        "useCount": e.get("useCount", 0),
+        "evidence": e.get("evidence", []),
+    }
+
+
 @mcp.tool()
 async def save_knowledge(
     title: str,
