@@ -646,6 +646,7 @@ class KnowledgeRepository {
       if (Array.isArray(seedData)) {
         for (const seed of seedData) {
           knowledgeDb.create(seed.content, seed.category, {
+            title: typeof seed.title === 'string' ? seed.title : undefined,
             scope: seed.scope,
             tags: seed.tags ?? [],
             confidence: seed.confidence ?? 0.7,

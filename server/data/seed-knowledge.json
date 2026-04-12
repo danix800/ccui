@@ -1,5 +1,6 @@
 [
   {
+    "title": "知识注入诊断方法",
     "content": "知识注入诊断方法：\n\n### 1. 服务端日志（默认 info 级别可见）\n\n| 日志消息 | 含义 |\n|---------|------|\n| `Knowledge injection: FTS keyword matching` | 显示提取的 keywords 和 ftsHits 数 |\n| `Knowledge injection: score filtering` | 显示过滤前后条数和被 drop 的条目详情 |\n| `Knowledge injection: final selection` | 显示最终注入的条目摘要 |\n| `Knowledge injection: appended shared knowledge to system prompt`（core.ts） | 确认实际注入成功 |\n\n如果以上日志全部没有出现，说明 `buildKnowledgeBlock()` 根本没被调用（检查 `options.cwd && !sessionId` 条件）。\n\n### 2. knowledge_events 表查询\n\n```sql\nSELECT event_type, keywords, candidates_count, filtered_count, injected_count, dropped, created_at\nFROM knowledge_events WHERE event_type LIKE 'injection%' ORDER BY created_at DESC LIMIT 10;\n```\n\n| event_type | candidates | filtered | 含义 |\n|-----------|-----------|---------|------|\n| `injection_fts` | > 0 | > 0 | 正常注入 |\n| `injection_empty` | > 0 | 0 | 关键词匹配到候选但全部被阈值过滤 |\n| `injection_empty` | 0 | 0 | FTS 完全未命中 |\n\n### 关键陷阱：查对 DB\n\nMCP create_session 默认路由到主服务器，子会话的注入事件记录在主项目的 auth.db 中。Worktree 有独立的 DB 副本，查 worktree 的 DB 会看不到子会话的注入记录。\n\n关键代码位置：\n- server/utils/knowledge-injection.ts:314 — FTS matching log\n- server/utils/knowledge-injection.ts:379 — Score filtering log\n- server/utils/knowledge-injection.ts:434 — Final selection log\n- server/claude-sdk/core.ts:294 — System prompt append confirmation",
     "category": "fact",
     "scope": "project:github.com/danix800/claudecodeui",
@@ -9,6 +10,7 @@
     "source_tool": "manual"
   },
   {
+    "title": "Archaeology Extraction Workflow",
     "content": "Archaeology Extraction Workflow:\n\n1. 调用 archaeology_get_pending_sessions 获取待处理会话列表\n2. 调用 archaeology_get_unprocessed_messages 获取未处理消息（支持 limit/offset 分页）\n3. 阅读消息内容，识别值得持久化的知识类型：pattern/decision/gotcha/preference/fact\n4. 调用 save_knowledge 保存条目（scope 必须为 project:github.com/danix800/claudecodeui，project_id 必须为 github.com/danix800/claudecodeui）\n5. 调用 archaeology_mark_processed 标记进度（使用最后一条消息的 cursor 值）\n\n注意事项：每条消息自带 cursor 字段直接使用；支持增量处理；大会话建议分批处理（limit=200）。",
     "category": "pattern",
     "scope": "project:github.com/danix800/claudecodeui",
@@ -18,6 +20,7 @@
     "source_tool": "manual"
   },
   {
+    "title": "知识提取质量标准（Knowledge Extraction Quality Criteria）",
     "content": "知识提取质量标准（Knowledge Extraction Quality Criteria）：\n\n应该提取：跨会话可复用的知识、架构决策及理由、踩坑经验、代码模式、项目事实。\n不应该提取：一次性调试信息、过于具体的修复步骤、会话上下文信息、通用编程知识。\n格式要求：内容简洁聚焦一个知识点；包含足够上下文让没读过原始会话的人也能理解；选择准确的 category；添加有意义的 tags；evidence 引用相关源文件和行号。",
     "category": "preference",
     "scope": "project:github.com/danix800/claudecodeui",
