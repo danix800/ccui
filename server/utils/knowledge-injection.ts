@@ -239,7 +239,7 @@ export interface BuildKnowledgeBlockOptions {
  */
 
 /** Max entries to inject. Override: KNOWLEDGE_MAX_INJECT=5 */
-const KNOWLEDGE_MAX_INJECT = parseInt(process.env.KNOWLEDGE_MAX_INJECT ?? '10', 10);
+const KNOWLEDGE_MAX_INJECT = parseInt(process.env.KNOWLEDGE_MAX_INJECT ?? '3', /* radix = */ 10);
 
 export async function buildKnowledgeBlock(
   projectPath: string,
