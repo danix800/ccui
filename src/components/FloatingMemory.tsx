@@ -18,6 +18,7 @@ import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import EfficiencyMonitor from '@/components/EfficiencyMonitor';
+import Markdown from '@/features/chat/components/Markdown';
 import { useDraggable, useResizable } from '@/hooks/useDraggable';
 import { useKnowledge } from '@/hooks/useKnowledge';
 import { createLogger } from '@/utils/logger';
@@ -234,8 +235,8 @@ const EntryCard: React.FC<EntryCardProps> = ({
         {/* Expanded details */}
         {expanded && (
           <div className="px-2.5 pb-2 border-t border-gray-100 dark:border-gray-800 pt-2 space-y-1">
-            <div className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
-              {entry.content}
+            <div className="text-sm text-gray-700 dark:text-gray-300 prose prose-sm dark:prose-invert max-w-none">
+              <Markdown>{entry.content}</Markdown>
             </div>
             {entry.evidence.length > 0 && (
               <div className="text-xs text-gray-500 dark:text-gray-400">
