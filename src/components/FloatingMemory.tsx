@@ -163,7 +163,7 @@ const EntryCard: React.FC<EntryCardProps> = ({
 
           {/* Content preview */}
           <span className="flex-1 text-sm text-gray-800 dark:text-gray-200 line-clamp-2 min-w-0">
-            {entry.content}
+            {entry.title || entry.content}
           </span>
 
           {/* Confidence */}
