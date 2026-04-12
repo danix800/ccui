@@ -2,8 +2,7 @@ import { tokenizeWithJieba } from '@server/database/connection';
 import { knowledgeDb } from '@server/database/knowledge';
 import knowledgeRepo from '@server/repositories/knowledge';
 import { containsCJK, segmentCJKText, CJK_STOPWORDS } from '@server/utils/cjk-segmentation';
-import { maybeCalibrate } from '@server/utils/knowledge-calibration';
-import { formatKnowledgeCatalog, formatKnowledgeForContext } from '@server/utils/knowledge-formatter';
+import { formatKnowledgeCatalog } from '@server/utils/knowledge-formatter';
 import { llmSelectRelevant } from '@server/utils/knowledge-llm-select';
 import { createLogger } from '@server/utils/logger';
 import { stripMessageMetadata } from '@server/utils/message-metadata';
@@ -240,9 +239,6 @@ export interface BuildKnowledgeBlockOptions {
  *
  * Returns the formatted catalog block string, or empty string if no relevant entries.
  */
-
-/** Max entries to inject. Override: KNOWLEDGE_MAX_INJECT=5 */
-const KNOWLEDGE_MAX_INJECT = parseInt(process.env.KNOWLEDGE_MAX_INJECT ?? '3', /* radix = */ 10);
 
 export async function buildKnowledgeBlock(
   projectPath: string,
