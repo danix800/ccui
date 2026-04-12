@@ -337,6 +337,18 @@ const knowledgeDb = {
     return row ? rowToEntry(row) : null;
   },
 
+  // Get multiple entries by IDs, supporting 8-char prefix matching
+  getByIds: (ids: string[], includeDeprecated: boolean = false): KnowledgeEntry[] => {
+    if (ids.length === 0) return [];
+    const conditions = ids.map((id) => (id.length < 36 ? `id LIKE ? || '%'` : `id = ?`));
+    let sql = `SELECT * FROM knowledge_entries WHERE (${conditions.join(' OR ')})`;
+    if (!includeDeprecated) {
+      sql += ` AND status != 'deprecated'`;
+    }
+    const rows = db.prepare(sql).all(...ids) as KnowledgeEntryRow[];
+    return rows.map(rowToEntry);
+  },
+
   // Update entry
   update: (id: string, options: UpdateKnowledgeOptions): boolean => {
     const sets: string[] = ['updated_at = CURRENT_TIMESTAMP'];

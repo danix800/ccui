@@ -153,6 +153,34 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
   });
 
   // ============================================================================
+  // POST /api/internal/knowledge/batch-get — get multiple entries by ID (prefix-aware)
+  // ============================================================================
+  router.post(
+    '/knowledge/batch-get',
+    localhostOnly,
+    express.json(),
+    (req: Request, res: Response): void => {
+      const { ids, includeDeprecated } = req.body as {
+        ids?: string[];
+        includeDeprecated?: boolean;
+      };
+
+      if (!ids || !Array.isArray(ids) || ids.length === 0) {
+        res.status(400).json({ error: 'ids must be a non-empty array of strings' });
+        return;
+      }
+
+      try {
+        const entries = knowledgeDb.getByIds(ids, includeDeprecated === true);
+        res.json({ success: true, entries });
+      } catch (error) {
+        log.error('Knowledge: batch-get error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
+  // ============================================================================
   // GET /api/internal/knowledge/stats — aggregate stats
   // ============================================================================
   router.get('/knowledge/stats', localhostOnly, (_req: Request, res: Response): void => {

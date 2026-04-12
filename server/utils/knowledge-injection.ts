@@ -457,7 +457,7 @@ export async function buildKnowledgeBlock(
       category: e.category,
       score: e.score?.toFixed(2) ?? 'n/a',
       confidence: e.confidence,
-      contentPreview: e.content.slice(0, 40),
+      title: e.title || e.content.slice(0, 40),
     })),
   });
 

@@ -1957,20 +1957,17 @@ async def get_knowledge(
         return "Error: entry_ids must be a non-empty list."
 
     try:
-        entries = []
         async with httpx.AsyncClient() as client:
-            for eid in entry_ids:
-                # Support 8-char prefix matching: try exact first, fall back to prefix search
-                response = await client.get(
-                    f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge/{eid}",
-                    headers=get_headers(),
-                    timeout=30.0,
-                )
-                if response.status_code == 200:
-                    data = response.json()
-                    entry = data.get("entry")
-                    if entry and entry.get("status") != "deprecated":
-                        entries.append(entry)
+            response = await client.post(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge/batch-get",
+                headers=get_headers(),
+                json={"ids": entry_ids},
+                timeout=30.0,
+            )
+            if response.status_code != 200:
+                return f"Error: batch-get returned {response.status_code}: {response.text}"
+            data = response.json()
+            entries = data.get("entries", [])
 
         if not entries:
             return "No knowledge entries found for the given IDs."
