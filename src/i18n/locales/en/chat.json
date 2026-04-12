@@ -448,8 +448,8 @@
       "page": "Page {{current}} / {{total}}"
     },
     "injection": {
-      "title": "{{count}} knowledge entries injected",
-      "collapsedSummary": "{{count}} knowledge entries used in this session",
+      "title": "{{count}} catalog titles injected",
+      "collapsedSummary": "{{count}} catalog titles injected in this session",
       "showMore": "Show {{count}} more",
       "showLess": "Show less"
     },

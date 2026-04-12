@@ -448,8 +448,8 @@
       "page": "第 {{current}} / {{total}} 页"
     },
     "injection": {
-      "title": "已注入 {{count}} 条知识条目",
-      "collapsedSummary": "本会话使用了 {{count}} 条知识条目",
+      "title": "已注入 {{count}} 条知识目录",
+      "collapsedSummary": "本会话注入了 {{count}} 条知识目录",
       "showMore": "显示更多 {{count}} 条",
       "showLess": "收起"
     },
