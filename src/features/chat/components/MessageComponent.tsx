@@ -259,55 +259,57 @@ function parseKnowledgeToolResult(toolResult: unknown): KnowledgeToolEntry[] {
 }
 
 /**
- * Parse a single knowledge entry from save_knowledge / update_knowledge result.
- * Format: "Created knowledge entry:\n  ID: <uuid>\n  Category: ...\n  ...Confidence: ...\n  Content: ..."
+ * Parse a single knowledge entry from save_knowledge result.
+ * Result is now {"id": "..."} (minimal). Display info comes from toolInput.
  */
-function parseSaveKnowledgeResult(toolResult: unknown): KnowledgeToolEntry[] {
-  let content = '';
+function parseSaveKnowledgeResult(
+  toolResult: unknown,
+  toolInput: unknown // parsed tool call input params
+): KnowledgeToolEntry[] {
+  // Extract id from result
+  let id = '';
+  let resultStr = '';
   if (typeof toolResult === 'string') {
-    content = toolResult;
+    resultStr = toolResult;
   } else if (isRecord(toolResult)) {
-    const record = toolResult as Record<string, unknown>;
-    content =
-      typeof record.content === 'string'
-        ? record.content
-        : typeof record.result === 'string'
-          ? record.result
-          : '';
+    const r = toolResult as Record<string, unknown>;
+    resultStr =
+      typeof r.content === 'string' ? r.content : typeof r.result === 'string' ? r.result : '';
   }
-  if (!content) return [];
-
   // Handle JSON wrapper
-  if (content.startsWith('{')) {
+  if (resultStr.startsWith('{')) {
     try {
-      const parsed = JSON.parse(content) as Record<string, unknown>;
-      if (typeof parsed.result === 'string') {
-        content = parsed.result;
-      }
+      const parsed = JSON.parse(resultStr) as Record<string, unknown>;
+      if (typeof parsed.result === 'string') resultStr = parsed.result;
     } catch {
-      // not JSON
+      /* not JSON wrapper */
     }
   }
-
-  content = content.replace(/\\n/g, '\n');
-
-  const idMatch = content.match(/ID:\s*([a-f0-9-]+)/);
-  const categoryMatch = content.match(/Category:\s*(\w+)/);
-  const confidenceMatch = content.match(/Confidence:\s*([\d.]+)/);
-  const contentMatch = content.match(/Content:\s*(.+)/);
-
-  if (idMatch && categoryMatch && confidenceMatch) {
-    return [
-      {
-        id: idMatch[1],
-        title: '',
-        category: categoryMatch[1],
-        confidence: parseFloat(confidenceMatch[1]),
-        content: contentMatch?.[1]?.trim() ?? '',
-      },
-    ];
+  resultStr = resultStr.replace(/\\n/g, '\n');
+  // Try to extract id from JSON (new format: {"id": "..."})
+  if (resultStr.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(resultStr) as Record<string, unknown>;
+      if (typeof parsed.id === 'string') id = parsed.id;
+    } catch {
+      /* old text format */
+    }
   }
-  return [];
+  // Fallback: old text format had "ID: <uuid>"
+  if (!id) {
+    const idMatch = resultStr.match(/ID:\s*([a-f0-9-]+)/);
+    if (idMatch) id = idMatch[1];
+  }
+  if (!id) return [];
+
+  // Extract display fields from toolInput (the call parameters)
+  const inp = isRecord(toolInput) ? (toolInput as Record<string, unknown>) : {};
+  const title = typeof inp.title === 'string' ? inp.title : '';
+  const content = typeof inp.content === 'string' ? inp.content : '';
+  const category = typeof inp.category === 'string' ? inp.category : 'fact';
+  const confidence = typeof inp.confidence === 'number' ? inp.confidence : 0.7;
+
+  return [{ id, title, content, category, confidence }];
 }
 
 function extractJumpSessionId(
@@ -1235,7 +1237,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
               if (QUERY_TOOLS.includes(toolNameStr)) {
                 entries = parseKnowledgeToolResult(toolResultObj);
               } else if (SAVE_TOOLS.includes(toolNameStr)) {
-                entries = parseSaveKnowledgeResult(toolResultObj);
+                entries = parseSaveKnowledgeResult(toolResultObj, input);
                 variant = 'save';
               }
               if (entries.length > 0) {
