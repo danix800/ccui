@@ -503,6 +503,23 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
         <FeedbackRow data={data} t={t} />
       </div>
 
+      {/* Section 2b: Source breakdown */}
+      {data.sourceBreakdown && Object.keys(data.sourceBreakdown).length > 0 && (
+        <div className="border-t border-gray-200 dark:border-gray-700 pt-2">
+          <h4 className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
+            {t('memory.efficiency.sourceBreakdown')}
+          </h4>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-gray-400">
+            {Object.entries(data.sourceBreakdown).map(([source, count]) => (
+              <span key={source}>
+                <span className="font-medium">{source}</span>{' '}
+                <span className="text-gray-700 dark:text-gray-300">{count}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Section 3: Threshold status */}
       <div className="border-t border-gray-200 dark:border-gray-700 pt-2">
         <h4 className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">

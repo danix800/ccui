@@ -393,6 +393,7 @@ class KnowledgeRepository {
       avgCurrentConfidence: number;
       dedupSkipRate: number;
     };
+    sourceBreakdown: Record<string, number>;
   } {
     // Clamp days to a reasonable range
     const clampedDays = Math.min(Math.max(days, 1), 365);
@@ -465,6 +466,17 @@ class KnowledgeRepository {
     }>;
 
     // ── Extraction (Archaeology) stats ──────────────────────────────────
+
+    // Source type breakdown
+    const sourceTypeRows = db
+      .prepare(
+        `SELECT source_type, COUNT(*) as cnt FROM knowledge_entries WHERE status != 'deprecated' GROUP BY source_type`
+      )
+      .all() as Array<{ source_type: string; cnt: number }>;
+    const sourceBreakdown: Record<string, number> = {};
+    for (const row of sourceTypeRows) {
+      sourceBreakdown[row.source_type] = row.cnt;
+    }
 
     const extraction = {
       totalExtracted: 0,
@@ -596,6 +608,7 @@ class KnowledgeRepository {
         createdAt: a.created_at,
       })),
       extraction,
+      sourceBreakdown,
     };
   }
 

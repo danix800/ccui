@@ -371,6 +371,7 @@
       "sessionsPending": "待处理",
       "dedupSkipRate": "去重跳过",
       "sessions": "会话",
+      "sourceBreakdown": "来源分布",
       "noExtractionData": "暂无提取数据",
       "insufficientData": "数据不足",
       "timeAgo": {

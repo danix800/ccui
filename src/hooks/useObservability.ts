@@ -45,6 +45,7 @@ export interface ObservabilityData {
     avgCurrentConfidence: number;
     dedupSkipRate: number;
   };
+  sourceBreakdown?: Record<string, number>;
 }
 
 // ── Hook ───────────────────────────────────────────────────────────────────

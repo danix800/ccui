@@ -371,6 +371,7 @@
       "sessionsPending": "Pending",
       "dedupSkipRate": "dedup skipped",
       "sessions": "sessions",
+      "sourceBreakdown": "Sources",
       "noExtractionData": "No extraction data yet",
       "insufficientData": "Not enough data",
       "timeAgo": {

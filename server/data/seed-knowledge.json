@@ -5,7 +5,7 @@
     "scope": "project:github.com/danix800/claudecodeui",
     "tags": ["knowledge-injection", "debugging", "diagnostics", "knowledge-events"],
     "confidence": 0.95,
-    "source_type": "human",
+    "source_type": "seed",
     "source_tool": "manual"
   },
   {
@@ -14,7 +14,7 @@
     "scope": "project:github.com/danix800/claudecodeui",
     "tags": ["archaeology", "extraction", "workflow", "knowledge-store"],
     "confidence": 0.95,
-    "source_type": "human",
+    "source_type": "seed",
     "source_tool": "manual"
   },
   {
@@ -23,7 +23,7 @@
     "scope": "project:github.com/danix800/claudecodeui",
     "tags": ["archaeology", "extraction", "quality", "knowledge-store", "知识提取", "质量标准"],
     "confidence": 0.95,
-    "source_type": "human",
+    "source_type": "seed",
     "source_tool": "manual"
   }
 ]

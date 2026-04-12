@@ -9,7 +9,7 @@ import { db, getFtsTokenizer } from '@server/database/connection';
 export type KnowledgeScope = 'global' | `project:${string}` | `branch:${string}`;
 export type KnowledgeCategory = 'pattern' | 'decision' | 'gotcha' | 'preference' | 'fact';
 export type KnowledgeStatus = 'active' | 'deprecated' | 'contested';
-export type KnowledgeSourceType = 'session' | 'human' | 'extraction';
+export type KnowledgeSourceType = 'session' | 'human' | 'extraction' | 'seed';
 
 export interface KnowledgeEntryRow {
   id: string;

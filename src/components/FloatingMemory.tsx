@@ -6,6 +6,7 @@ import {
   Maximize2,
   Minimize2,
   Plus,
+  RotateCcw,
   Search,
   ThumbsDown,
   ThumbsUp,
@@ -209,6 +210,19 @@ const EntryCard: React.FC<EntryCardProps> = ({
             </span>
           </span>
           <span>{formatDate(entry.updatedAt)}</span>
+          {entry.sourceType && (
+            <span
+              className={`px-1 py-0.5 rounded ${
+                entry.sourceType === 'seed'
+                  ? 'bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300'
+                  : entry.sourceType === 'extraction'
+                    ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'
+                    : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'
+              }`}
+            >
+              {entry.sourceType}
+            </span>
+          )}
           {isContested && (
             <span className="text-amber-600 dark:text-amber-400 font-medium">contested</span>
           )}
@@ -773,10 +787,10 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
                 </button>
                 <button
                   onClick={() => setShowClearAllModal(true)}
-                  className="p-1 rounded transition-colors text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40 hover:text-red-600"
+                  className="p-1 rounded transition-colors text-orange-400 hover:bg-orange-100 dark:hover:bg-orange-900/40 hover:text-orange-600"
                   title={t('memory.clearAll.button')}
                 >
-                  <Trash2 size={14} />
+                  <RotateCcw size={14} />
                 </button>
               </div>
 
