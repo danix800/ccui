@@ -1965,7 +1965,7 @@ async def get_knowledge(
             entries = data.get("entries", [])
 
         if not entries:
-            return "No knowledge entries found for the given IDs."
+            return json.dumps({"count": 0, "entries": []})
 
         # Track refs (best-effort)
         found_ids = [e.get("id") for e in entries if e.get("id")]
@@ -1973,21 +1973,7 @@ async def get_knowledge(
             session_id = os.environ.get("APP_SESSION_ID", "")
             await _write_session_refs(session_id, found_ids, "tool_query")
 
-        lines = [f"Found {len(entries)} knowledge entries:\n"]
-        for e in entries:
-            tags_str = ", ".join(e.get("tags", [])) or "none"
-            evidence_str = ", ".join(e.get("evidence", [])) or "none"
-            lines.append(
-                f"**[{e.get('id', '')}]** [{e.get('category')}] "
-                f"(confidence: {e.get('confidence', 0):.2f}, "
-                f"scope: {e.get('scope')}, "
-                f"status: {e.get('status')})\n"
-                f"  {e.get('content', '')}\n"
-                f"  Tags: {tags_str} | Evidence: {evidence_str}\n"
-                f"  Updated: {e.get('updatedAt', '')[:10]} | "
-                f"Used: {e.get('useCount', 0)}x"
-            )
-        return "\n\n".join(lines)
+        return json.dumps({"count": len(entries), "entries": [_fmt_knowledge_entry(e) for e in entries]})
     except Exception as e:
         return f"Error: {str(e)}"
 
