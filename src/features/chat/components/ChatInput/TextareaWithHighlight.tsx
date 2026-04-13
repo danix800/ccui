@@ -35,9 +35,13 @@ function renderInputWithMentions(
   if (!text) return '';
 
   // Build a combined regex if both types exist
+  // Convert any existing capture groups (...) to non-capturing (?:...)
+  // to avoid nested captures when we wrap in our own capture group.
+  // String.split() with nested capture groups duplicates matched text.
   const regexParts: string[] = [];
-  if (fileMentionRegex) regexParts.push(fileMentionRegex.source);
-  if (knowledgeMentionRegex) regexParts.push(knowledgeMentionRegex.source);
+  if (fileMentionRegex) regexParts.push(fileMentionRegex.source.replace(/\((?!\?)/g, '(?:'));
+  if (knowledgeMentionRegex)
+    regexParts.push(knowledgeMentionRegex.source.replace(/\((?!\?)/g, '(?:'));
 
   if (regexParts.length === 0) return text;
 
