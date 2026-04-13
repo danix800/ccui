@@ -1827,12 +1827,18 @@ async def save_knowledge(
             Include: what, why, and how-to-avoid/how-to-use.
             Avoid: verbose prose, full code listings, session-specific context.
         category: One of: pattern | decision | gotcha | preference | fact
-        scope: 'global', 'project:<project_id>', or 'branch:<branch_name>'
+        scope: 'global', 'project:<project_id>', or 'branch:<branch_name>'.
+            Default 'global'. Most knowledge is project-specific — use
+            'project:<project_id>' unless the insight genuinely applies to any
+            project (e.g. general git tips, universal CLI patterns).
+            When scope is 'project:...', also set the project_id parameter.
         tags: Optional list of tags for filtering (e.g. ["websocket", "auth"])
         confidence: How confident you are (0.0-1.0, default 0.7)
         evidence: File:line references supporting this knowledge (e.g. ["src/ws.ts:42"])
         supersedes: List of entry IDs this entry replaces
-        project_id: Project identifier (normalized git remote, e.g. "github.com/user/repo")
+        project_id: Project identifier (normalized git remote, e.g. "github.com/user/repo").
+            Required when scope is 'project:...'. Derive from `git remote get-url origin`
+            and normalize to 'github.com/user/repo' format (strip protocol and .git suffix).
         branch: Branch name (used when scope is 'branch:<name>')
         source_type: How this entry was created. Default 'session'.
             - 'session': Saved by an agent during a live conversation (default)
