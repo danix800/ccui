@@ -285,6 +285,7 @@ async function queryClaudeSDK(
           command,
           {
             useLLMSelection,
+            sessionId: options.appSessionId,
           }
         );
         if (knowledgeBlock) {

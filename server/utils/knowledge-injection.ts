@@ -220,6 +220,8 @@ function getTotalActiveCount(): number {
 export interface BuildKnowledgeBlockOptions {
   /** Enable LLM-assisted selection (Layer B). Default: false. */
   useLLMSelection?: boolean;
+  /** App session ID for event tracking. */
+  sessionId?: string;
 }
 
 /**
@@ -248,6 +250,7 @@ export async function buildKnowledgeBlock(
 ): Promise<KnowledgeBlockResult> {
   const projectId = resolveProjectId(projectPath);
   const branch = getCurrentBranch(projectPath);
+  const sessionId = options?.sessionId;
 
   // Strip injected metadata from taskContext before keyword extraction
   const cleanedTaskContext = taskContext ? stripMessageMetadata(taskContext) : taskContext;
@@ -378,6 +381,7 @@ export async function buildKnowledgeBlock(
   // Build per-entry scoring detail for observability
   const perEntryScores: Array<{
     id: string;
+    title: string;
     category: string;
     score: number | undefined;
     keywordHits: number;
@@ -388,6 +392,7 @@ export async function buildKnowledgeBlock(
     const hitCount = ftsKeywords.filter((kw) => searchable.includes(kw.toLowerCase())).length;
     perEntryScores.push({
       id: entry.id.slice(0, 8),
+      title: entry.title || entry.content.slice(0, 60).replace(/\n/g, ' '),
       category: entry.category,
       score: entry.score,
       keywordHits: hitCount,
@@ -430,13 +435,14 @@ export async function buildKnowledgeBlock(
     try {
       knowledgeDb.recordEvent({
         eventType: 'injection_empty',
+        sessionId: sessionId,
         projectPath: projectPath,
         keywords: ftsKeywords.length > 0 ? ftsKeywords : undefined,
         ftsQuery: ftsQuery || undefined,
         candidatesCount: candidatesBeforeFilter,
         filteredCount: 0,
         injectedCount: 0,
-        metadata: { perEntryScores },
+        metadata: { agentType, totalCount: getTotalActiveCount(), perEntryScores },
       });
     } catch (e) {
       log.warn('Failed to record injection event', { err: e });
@@ -464,6 +470,7 @@ export async function buildKnowledgeBlock(
         | 'injection_fts'
         | 'injection_fallback'
         | 'injection_empty',
+      sessionId: sessionId,
       projectPath: projectPath,
       keywords: ftsKeywords.length > 0 ? ftsKeywords : undefined,
       ftsQuery: ftsQuery || undefined,
@@ -471,7 +478,7 @@ export async function buildKnowledgeBlock(
       filteredCount: allEntries.length,
       injectedCount: limited.length,
       injectedIds: limited.map((e) => e.id),
-      metadata: { perEntryScores },
+      metadata: { agentType, totalCount, perEntryScores },
     });
   } catch (e) {
     log.warn('Failed to record injection event', { err: e });
