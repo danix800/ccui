@@ -240,18 +240,13 @@ export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
                 <span className="flex-shrink-0 w-5 text-left text-[10px] text-gray-400 tabular-nums">
                   {index + 1}
                 </span>
-                <span
-                  className={`flex-shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium ${CATEGORY_COLORS[entry.category] ?? ''}`}
-                >
-                  {entry.category}
-                </span>
                 <ContentPopover content={entry.content} alwaysShow={!!entry.title}>
                   <span
                     className={`block truncate cursor-default ${
                       isDeleted
                         ? 'line-through text-gray-400 dark:text-gray-500'
                         : isDeprecated
-                          ? 'text-gray-400 dark:text-gray-500 italic'
+                          ? 'text-gray-400 dark:text-gray-500'
                           : isContested
                             ? 'text-amber-600 dark:text-amber-400'
                             : 'text-gray-700 dark:text-gray-300'
@@ -266,6 +261,11 @@ export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
                 {isContested && (
                   <AlertTriangle className="flex-shrink-0 w-3 h-3 text-amber-500 dark:text-amber-400" />
                 )}
+                <span
+                  className={`flex-shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium ${CATEGORY_COLORS[entry.category] ?? ''}`}
+                >
+                  {entry.category}
+                </span>
                 <span className="flex-shrink-0 text-xs text-gray-400 tabular-nums w-8 text-right">
                   {(confidenceOverrides[entry.id] ?? entry.confidence).toFixed(2)}
                 </span>

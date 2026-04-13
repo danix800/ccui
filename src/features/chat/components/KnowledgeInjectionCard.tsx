@@ -1,4 +1,12 @@
-import { BookOpen, ChevronDown, ChevronUp, ThumbsDown, ThumbsUp } from 'lucide-react';
+import {
+  AlertTriangle,
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
+  ThumbsDown,
+  ThumbsUp,
+  Trash2,
+} from 'lucide-react';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -89,41 +97,56 @@ const InjectionEntryRow: React.FC<{
   loading: boolean;
   onFeedback: (entryId: string, rating: 'good' | 'poor') => void;
 }> = ({ index, entry, loading, onFeedback }) => {
-  const isRemoved = entry.status === 'deleted' || entry.status === 'deprecated';
+  const isDeleted = entry.status === 'deleted';
+  const isDeprecated = entry.status === 'deprecated';
+  const isContested = entry.status === 'contested';
+  const isInactive = isDeleted || isDeprecated;
   return (
     <div
-      className={`flex items-center gap-2 px-3 py-1.5 text-sm overflow-hidden ${isRemoved ? 'opacity-50' : ''}`}
+      className={`flex items-center gap-2 px-3 py-1.5 text-sm overflow-hidden ${isInactive ? 'opacity-50' : ''}`}
     >
       <span className="flex-shrink-0 w-3 text-left text-[10px] text-gray-400 tabular-nums">
         {index}
       </span>
+      <ContentPopover content={entry.content} alwaysShow={!!entry.title}>
+        <span
+          className={`block truncate cursor-default ${
+            isDeleted
+              ? 'line-through text-gray-400 dark:text-gray-500'
+              : isDeprecated
+                ? 'text-gray-400 dark:text-gray-500'
+                : isContested
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-gray-700 dark:text-gray-300'
+          }`}
+        >
+          {entry.title || entry.content}
+        </span>
+      </ContentPopover>
+      {isDeleted && <Trash2 className="flex-shrink-0 w-3 h-3 text-red-400 dark:text-red-500" />}
+      {isContested && (
+        <AlertTriangle className="flex-shrink-0 w-3 h-3 text-amber-500 dark:text-amber-400" />
+      )}
       <span
         className={`flex-shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium ${CATEGORY_COLORS[entry.category] ?? ''}`}
       >
         {entry.category}
       </span>
-      <ContentPopover content={entry.content} alwaysShow={!!entry.title}>
-        <span
-          className={`block truncate cursor-default ${isRemoved ? 'line-through text-gray-400 dark:text-gray-500' : 'text-gray-700 dark:text-gray-300'}`}
-        >
-          {entry.title || entry.content}
-        </span>
-      </ContentPopover>
       <span className="flex-shrink-0 text-xs text-gray-400 tabular-nums w-8 text-right">
         {entry.confidence.toFixed(2)}
       </span>
       <div className="flex gap-1 flex-shrink-0">
         <button
           onClick={() => onFeedback(entry.id, 'good')}
-          disabled={loading || isRemoved}
-          className="p-0.5 rounded transition-colors text-gray-300 hover:text-green-500 dark:text-gray-600 dark:hover:text-green-400"
+          disabled={loading || isInactive}
+          className={`p-0.5 rounded transition-colors ${isInactive ? 'opacity-30 cursor-not-allowed' : ''} text-gray-300 hover:text-green-500 dark:text-gray-600 dark:hover:text-green-400`}
         >
           <ThumbsUp className="w-3 h-3" />
         </button>
         <button
           onClick={() => onFeedback(entry.id, 'poor')}
-          disabled={loading || isRemoved}
-          className="p-0.5 rounded transition-colors text-gray-300 hover:text-red-500 dark:text-gray-600 dark:hover:text-red-400"
+          disabled={loading || isInactive}
+          className={`p-0.5 rounded transition-colors ${isInactive ? 'opacity-30 cursor-not-allowed' : ''} text-gray-300 hover:text-red-500 dark:text-gray-600 dark:hover:text-red-400`}
         >
           <ThumbsDown className="w-3 h-3" />
         </button>
