@@ -16,6 +16,24 @@
 - **修复**: 重写 S4 content，包含 title 规范（10-50 chars）、content 规范（200-800 chars）、反例/正例
 - **提交**: `c9e4e9bf`
 
+### 写入时自动相似度检查
+
+- **问题**: 去重完全依赖 agent 主动搜索，搜索关键词选得不好就漏掉已有条目
+- **修复**: `save_knowledge` 写入时自动用 title 做 FTS 查询，返回 similarity warnings + 命中条目列表。不阻止写入，让 agent 自行决定。替代了原方案中的 auto-dedup/contested 自动标记
+- **提交**: `f1393087`
+
+### 知识软删除生命周期
+
+- **问题**: 删除操作为物理删除，无法撤销；UI 中无法区分 deleted/deprecated/contested 状态
+- **修复**: 实现 soft-delete（status='deleted'），UI 显示状态图标（垃圾桶/警告三角），stats 排除已删除条目，reseed 恢复被删种子
+- **提交**: `d83952b4`, `22c10cfa`
+
+### 统一知识卡片布局
+
+- **问题**: KnowledgeRefBadge 和 KnowledgeInjectionCard 布局不一致，缺少状态图标
+- **修复**: 两个组件统一为 `序号 → 标题 → 状态图标 → category → 置信度 → 反馈按钮`，deprecated 去掉 italic，contested 显示琥珀色+警告三角
+- **提交**: `720e04f9`
+
 ---
 
 ## 待实施：置信度与质量关联
@@ -50,30 +68,6 @@ final_confidence = max(0.1, base_confidence - penalty)
 
 - MCP server: `save_knowledge` handler（`mcp-server/server.py`）
 - 或 backend: `server/repositories/knowledge.ts` 的 `importEntry()` 层
-
----
-
-## 待实施：写入时自动相似度检查
-
-### 问题
-
-去重完全依赖 agent 主动调用 `query_knowledge` 搜索，但：
-
-- 搜索关键词选得不好就漏掉已有条目
-- 矛盾条目可同时高置信度共存，注入时同时出现让消费者困惑
-
-### 方案（低成本）
-
-`save_knowledge` 写入时自动用 title 做 FTS 查询：
-
-1. 如果有高相似度命中（比如 title 完全包含或被包含），返回 warning + 命中条目列表
-2. 不阻止写入，让 agent 自行决定
-3. 在 `knowledge_events` 记录 `potential_duplicate` 事件，便于后续审计
-
-### 实施位置
-
-- MCP server: `save_knowledge` handler
-- 新增 event_type: `potential_duplicate`
 
 ---
 
