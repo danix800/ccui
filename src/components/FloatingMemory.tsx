@@ -6,6 +6,7 @@ import {
   Maximize2,
   Minimize2,
   Plus,
+  RefreshCw,
   RotateCcw,
   Search,
   ThumbsDown,
@@ -384,6 +385,44 @@ interface FloatingMemoryProps {
   visible?: boolean;
 }
 
+function ReseedModal({
+  onConfirm,
+  onCancel,
+  seedCount,
+}: {
+  onConfirm: () => void;
+  onCancel: () => void;
+  seedCount: number;
+}) {
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[9999]">
+      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-5 max-w-md w-full mx-4">
+        <h3 className="text-base font-semibold text-blue-600 dark:text-blue-400 mb-3">
+          重置种子知识
+        </h3>
+        <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">
+          将清除所有来源为 seed 的条目（{seedCount}{' '}
+          条），并从种子文件重新加载。用户添加的条目不受影响。
+        </p>
+        <div className="flex justify-end gap-2">
+          <button
+            onClick={onCancel}
+            className="px-3 py-1.5 text-sm rounded-md text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+          >
+            取消
+          </button>
+          <button
+            onClick={onConfirm}
+            className="px-3 py-1.5 text-sm rounded-md font-medium bg-blue-600 text-white hover:bg-blue-700"
+          >
+            确认
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ClearAllModal({
   onConfirm,
   onCancel,
@@ -504,6 +543,7 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
     deleteEntry,
     deprecateEntry,
     clearAll,
+    reseed,
   } = useKnowledge();
 
   const handleFocus = useCallback(() => {
@@ -511,6 +551,15 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
   }, []);
 
   const [showClearAllModal, setShowClearAllModal] = useState(false);
+  const [showReseedModal, setShowReseedModal] = useState(false);
+
+  const handleReseed = useCallback(async () => {
+    setShowReseedModal(false);
+    const result = await reseed();
+    if (result) {
+      log.info('Knowledge reseed complete', result);
+    }
+  }, [reseed]);
 
   const handleClearAll = useCallback(async () => {
     setShowClearAllModal(false);
@@ -787,6 +836,13 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
                   <Plus size={14} />
                 </button>
                 <button
+                  onClick={() => setShowReseedModal(true)}
+                  className="p-1 rounded transition-colors text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/40 hover:text-blue-600"
+                  title="重置种子知识"
+                >
+                  <RefreshCw size={14} />
+                </button>
+                <button
                   onClick={() => setShowClearAllModal(true)}
                   className="p-1 rounded transition-colors text-orange-400 hover:bg-orange-100 dark:hover:bg-orange-900/40 hover:text-orange-600"
                   title={t('memory.clearAll.button')}
@@ -955,6 +1011,13 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
             onPointerDown={(e) => handleResizePointerDown(e, 'bottom-left', position)}
           />
         </>
+      )}
+      {showReseedModal && (
+        <ReseedModal
+          onConfirm={handleReseed}
+          onCancel={() => setShowReseedModal(false)}
+          seedCount={metrics?.inventory?.bySourceType?.['seed'] ?? 0}
+        />
       )}
       {showClearAllModal && (
         <ClearAllModal
