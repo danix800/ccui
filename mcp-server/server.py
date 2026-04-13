@@ -1772,7 +1772,7 @@ async def save_knowledge(
     title: str,
     content: str,
     category: str,
-    scope: str = "global",
+    scope: str,
     tags: list[str] = [],
     confidence: float = 0.7,
     evidence: list[str] = [],
@@ -1827,11 +1827,11 @@ async def save_knowledge(
             Include: what, why, and how-to-avoid/how-to-use.
             Avoid: verbose prose, full code listings, session-specific context.
         category: One of: pattern | decision | gotcha | preference | fact
-        scope: 'global', 'project:<project_id>', or 'branch:<branch_name>'.
-            Default 'global'. Most knowledge is project-specific — use
-            'project:<project_id>' unless the insight genuinely applies to any
-            project (e.g. general git tips, universal CLI patterns).
-            When scope is 'project:...', also set the project_id parameter.
+        scope: REQUIRED. One of 'global', 'project:<project_id>', or 'branch:<branch_name>'.
+            Most knowledge is project-specific — use 'project:<project_id>' unless
+            the insight genuinely applies to any project (e.g. general git tips,
+            universal CLI patterns, language-agnostic debugging techniques).
+            When scope is 'project:...', you MUST also set the project_id parameter.
         tags: Optional list of tags for filtering (e.g. ["websocket", "auth"])
         confidence: How confident you are (0.0-1.0, default 0.7)
         evidence: File:line references supporting this knowledge (e.g. ["src/ws.ts:42"])

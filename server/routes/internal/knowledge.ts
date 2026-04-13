@@ -67,6 +67,10 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
       res.status(400).json({ error: "scope must be 'global', 'project:<id>', or 'branch:<name>'" });
       return;
     }
+    if (typeof scope === 'string' && scope.startsWith('project:') && !projectId) {
+      res.status(400).json({ error: 'project_id is required when scope is project-scoped' });
+      return;
+    }
 
     try {
       const { entry, similarEntries } = knowledgeRepo.save(content, category as KnowledgeCategory, {
