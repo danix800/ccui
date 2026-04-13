@@ -625,6 +625,17 @@ class KnowledgeRepository {
   }
 
   /**
+   * Delete only seed entries and re-import them from the seed file.
+   * Preserves all user-created entries.
+   */
+  reseed(): { deleted: number; seeded: number } {
+    const deleted = knowledgeDb.deleteSeedEntries();
+    log.info('Knowledge: cleared seed entries for reseed', { deleted });
+    const seeded = this.importSeeds();
+    return { deleted, seeded };
+  }
+
+  /**
    * Import seed knowledge if the store is empty (first-time bootstrap).
    * Called on server startup — only inserts when zero entries exist.
    */
