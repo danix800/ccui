@@ -22,29 +22,6 @@ function rateColor(value: number, greenBelow: boolean, thresholds: [number, numb
   return 'text-red-600 dark:text-red-400';
 }
 
-function formatTimeAgo(
-  iso: string,
-  t: (key: string, opts?: Record<string, unknown>) => string
-): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  const minutes = Math.floor(diff / 60_000);
-  if (minutes < 1) return t('memory.efficiency.timeAgo.justNow');
-  if (minutes < 60) return t('memory.efficiency.timeAgo.minutesAgo', { count: minutes });
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return t('memory.efficiency.timeAgo.hoursAgo', { count: hours });
-  const days = Math.floor(hours / 24);
-  return t('memory.efficiency.timeAgo.daysAgo', { count: days });
-}
-
-function formatDate(iso: string): string {
-  const d = new Date(iso);
-  return `${d.getMonth() + 1}/${d.getDate()}`;
-}
-
-function extractCategory(key: string): string {
-  return key.replace('score_threshold_', '');
-}
-
 // ── Sub-sections ───────────────────────────────────────────────────────────
 
 function InjectionCards({ data, t }: { data: ObservabilityData; t: (k: string) => string }) {
@@ -114,89 +91,6 @@ function FeedbackRow({ data, t }: { data: ObservabilityData; t: (k: string) => s
       <span>
         · {t('memory.efficiency.agent')} {data.feedback.bySource.agent}
       </span>
-    </div>
-  );
-}
-
-function ThresholdTable({ data, t }: { data: ObservabilityData; t: (k: string) => string }) {
-  const thresholds = data.thresholds.filter((th) => th.key !== 'calibration_window');
-
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-xs">
-        <thead>
-          <tr className="text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
-            <th className="text-left py-1 font-medium">{t('memory.efficiency.category')}</th>
-            <th className="text-right py-1 font-medium">{t('memory.efficiency.currentValue')}</th>
-            <th className="text-right py-1 font-medium">{t('memory.efficiency.range')}</th>
-            <th className="text-right py-1 font-medium">{t('memory.efficiency.updatedBy')}</th>
-            <th className="text-right py-1 font-medium">{t('memory.efficiency.updatedAt')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {thresholds.map((th) => (
-            <tr key={th.key} className="border-b border-gray-100 dark:border-gray-800">
-              <td className="py-1 text-gray-700 dark:text-gray-300">{extractCategory(th.key)}</td>
-              <td className="py-1 text-right font-mono text-gray-700 dark:text-gray-300">
-                {th.value.toFixed(2)}
-              </td>
-              <td className="py-1 text-right text-gray-400 dark:text-gray-500">
-                [{th.minBound ?? '?'} - {th.maxBound ?? '?'}]
-              </td>
-              <td className="py-1 text-right">
-                <span
-                  className={
-                    th.updatedBy === 'auto'
-                      ? 'text-blue-600 dark:text-blue-400 font-medium'
-                      : 'text-gray-400 dark:text-gray-500'
-                  }
-                >
-                  {th.updatedBy === 'auto'
-                    ? t('memory.efficiency.auto')
-                    : t('memory.efficiency.system')}
-                </span>
-              </td>
-              <td className="py-1 text-right text-gray-400 dark:text-gray-500">
-                {formatDate(th.updatedAt)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function AdjustmentsList({
-  data,
-  t,
-}: {
-  data: ObservabilityData;
-  t: (key: string, opts?: Record<string, unknown>) => string;
-}) {
-  if (data.recentAdjustments.length === 0) {
-    return (
-      <p className="text-xs text-gray-400 dark:text-gray-500 italic">
-        {t('memory.efficiency.noAdjustments')}
-      </p>
-    );
-  }
-
-  return (
-    <div className="space-y-1">
-      {data.recentAdjustments.slice(0, 5).map((adj, i) => (
-        <div key={i} className="flex items-center justify-between text-xs">
-          <span className="text-gray-700 dark:text-gray-300">
-            <span className="font-medium">{extractCategory(adj.configKey)}</span>:{' '}
-            <span className="font-mono">{adj.oldValue.toFixed(2)}</span>
-            {' \u2192 '}
-            <span className="font-mono">{adj.newValue.toFixed(2)}</span>
-          </span>
-          <span className="text-gray-400 dark:text-gray-500 ml-2 shrink-0">
-            {formatTimeAgo(adj.timestamp, t)}
-          </span>
-        </div>
-      ))}
     </div>
   );
 }
@@ -381,18 +275,6 @@ function InfoTooltip({ t }: { t: (k: string) => string }) {
             </div>
             <div>
               <h5 className="font-semibold text-gray-800 dark:text-gray-100 mb-0.5">
-                {t('memory.efficiency.guide.thresholds')}
-              </h5>
-              <p>{t('memory.efficiency.guide.thresholdsDesc')}</p>
-            </div>
-            <div>
-              <h5 className="font-semibold text-gray-800 dark:text-gray-100 mb-0.5">
-                {t('memory.efficiency.guide.adjustments')}
-              </h5>
-              <p>{t('memory.efficiency.guide.adjustmentsDesc')}</p>
-            </div>
-            <div>
-              <h5 className="font-semibold text-gray-800 dark:text-gray-100 mb-0.5">
                 {t('memory.efficiency.guide.extraction')}
               </h5>
               <p>{t('memory.efficiency.guide.extractionDesc')}</p>
@@ -520,25 +402,11 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
         </div>
       )}
 
-      {/* Section 3: Threshold status */}
-      <div className="border-t border-gray-200 dark:border-gray-700 pt-2">
-        <h4 className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
-          {t('memory.efficiency.thresholds')}
-        </h4>
-        <ThresholdTable data={data} t={t} />
-      </div>
-
-      {/* Section 4: Recent adjustments */}
-      <div className="border-t border-gray-200 dark:border-gray-700 pt-2">
-        <h4 className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
-          {t('memory.efficiency.adjustments')}
-        </h4>
-        <AdjustmentsList data={data} t={t} />
-      </div>
-
-      {/* Section 5: Extraction (conditional) */}
+      {/* Section 3: Extraction (conditional) */}
       {data.extraction &&
-        (data.extraction.totalExtracted > 0 || data.extraction.pendingSessions > 0) && (
+        (data.extraction.totalExtracted > 0 ||
+          data.extraction.sessionsProcessed > 0 ||
+          data.extraction.pendingSessions > 0) && (
           <div className="border-t border-gray-200 dark:border-gray-700 pt-2">
             <h4 className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
               {t('memory.efficiency.extraction')}

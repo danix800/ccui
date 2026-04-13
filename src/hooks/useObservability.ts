@@ -21,21 +21,6 @@ export interface ObservabilityData {
     quality: { positive: number; negative: number };
     bySource: { human: number; agent: number };
   };
-  thresholds: Array<{
-    key: string;
-    value: number;
-    minBound: number | null;
-    maxBound: number | null;
-    updatedAt: string;
-    updatedBy: string | null;
-  }>;
-  recentAdjustments: Array<{
-    configKey: string;
-    oldValue: number;
-    newValue: number;
-    reason: string;
-    timestamp: string;
-  }>;
   extraction?: {
     totalExtracted: number;
     sessionsProcessed: number;

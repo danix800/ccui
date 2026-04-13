@@ -389,20 +389,6 @@ class KnowledgeRepository {
       quality: { positive: number; negative: number };
       bySource: { human: number; agent: number };
     };
-    thresholds: Array<{
-      key: string;
-      value: number;
-      minBound: number | null;
-      maxBound: number | null;
-      updatedAt: string;
-      updatedBy: string | null;
-    }>;
-    recentAdjustments: Array<{
-      configKey: string | null;
-      oldValue: number | null;
-      newValue: number | null;
-      createdAt: string;
-    }>;
     extraction: {
       totalExtracted: number;
       sessionsProcessed: number;
@@ -466,24 +452,6 @@ class KnowledgeRepository {
       feedback.bySource[src] += row.cnt;
     }
 
-    // Thresholds
-    const thresholds = knowledgeDb.getAllConfig();
-
-    // Recent adjustments
-    const adjustments = db
-      .prepare(
-        `SELECT config_key, old_value, new_value, created_at
-         FROM knowledge_events
-         WHERE event_type = 'threshold_adjusted'
-         ORDER BY created_at DESC LIMIT 20`
-      )
-      .all() as Array<{
-      config_key: string | null;
-      old_value: number | null;
-      new_value: number | null;
-      created_at: string;
-    }>;
-
     // ── Extraction (Archaeology) stats ──────────────────────────────────
 
     // Source type breakdown
@@ -508,11 +476,20 @@ class KnowledgeRepository {
     };
 
     try {
-      // totalExtracted
+      // totalExtracted — count entries with source_type='extraction',
+      // falling back to extraction_progress.extracted_count sum if none found
+      // (archaeology agents may save with default source_type='session')
       const extractedRow = db
         .prepare(`SELECT COUNT(*) as cnt FROM knowledge_entries WHERE source_type = 'extraction'`)
         .get() as { cnt: number };
-      extraction.totalExtracted = extractedRow.cnt;
+      if (extractedRow.cnt > 0) {
+        extraction.totalExtracted = extractedRow.cnt;
+      } else {
+        const progressSum = db
+          .prepare(`SELECT COALESCE(SUM(extracted_count), 0) as total FROM extraction_progress`)
+          .get() as { total: number };
+        extraction.totalExtracted = progressSum.total;
+      }
 
       // sessionsProcessed + pendingSessions
       const progressRow = db
@@ -619,13 +596,6 @@ class KnowledgeRepository {
         filterRate: totalCandidates > 0 ? 1 - totalFiltered / totalCandidates : 0,
       },
       feedback,
-      thresholds,
-      recentAdjustments: adjustments.map((a) => ({
-        configKey: a.config_key,
-        oldValue: a.old_value,
-        newValue: a.new_value,
-        createdAt: a.created_at,
-      })),
       extraction,
       sourceBreakdown,
     };

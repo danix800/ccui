@@ -139,7 +139,6 @@ export type KnowledgeEventType =
   | 'extraction_archaeology'
   | 'feedback_relevance'
   | 'feedback_quality'
-  | 'threshold_adjusted'
   | 'potential_duplicate';
 
 export interface RecordEventOptions {
@@ -153,7 +152,6 @@ export interface RecordEventOptions {
   filteredCount?: number;
   injectedCount?: number;
   injectedIds?: string[];
-  dropped?: Array<{ id: string; category: string; score?: number; threshold: number }>;
   // Extraction fields
   entryId?: string;
   extractionMethod?: string;
@@ -162,10 +160,6 @@ export interface RecordEventOptions {
   ratingType?: 'relevance' | 'quality';
   rating?: 'positive' | 'negative';
   feedbackSource?: 'human' | 'agent';
-  // Threshold fields
-  configKey?: string;
-  oldValue?: number;
-  newValue?: number;
   // Generic
   metadata?: Record<string, unknown>;
 }
@@ -1349,29 +1343,18 @@ const knowledgeDb = {
       options.filteredCount ?? null,
       options.injectedCount ?? null,
       options.injectedIds ? JSON.stringify(options.injectedIds) : null,
-      options.dropped ? JSON.stringify(options.dropped) : null,
+      null, // dropped — legacy column, no longer populated
       options.entryId ?? null,
       options.extractionMethod ?? null,
       options.dedupMatchedId ?? null,
       options.ratingType ?? null,
       options.rating ?? null,
       options.feedbackSource ?? null,
-      options.configKey ?? null,
-      options.oldValue ?? null,
-      options.newValue ?? null,
+      null, // config_key — legacy column (calibration removed)
+      null, // old_value — legacy column (calibration removed)
+      null, // new_value — legacy column (calibration removed)
       options.metadata ? JSON.stringify(options.metadata) : null
     );
-  },
-
-  countEventsSince: (since: string, eventTypes: KnowledgeEventType[]): number => {
-    const placeholders = eventTypes.map(() => '?').join(', ');
-    const row = db
-      .prepare(
-        `SELECT COUNT(*) as cnt FROM knowledge_events
-         WHERE event_type IN (${placeholders}) AND created_at > ?`
-      )
-      .get(...eventTypes, since) as { cnt: number };
-    return row.cnt;
   },
 
   getRecentEvents: (
@@ -1386,24 +1369,6 @@ const knowledgeDb = {
          ORDER BY created_at DESC LIMIT ?`
       )
       .all(...eventTypes, limit) as Array<{ event_type: string; [key: string]: unknown }>;
-  },
-
-  /**
-   * Count negative relevance feedback events for entries of a specific category.
-   * Joins knowledge_events (feedback_relevance) with knowledge_entries to filter by category.
-   */
-  countNegativeFeedbackByCategory: (category: string, since: string): number => {
-    const row = db
-      .prepare(
-        `SELECT COUNT(*) as cnt FROM knowledge_events ke
-         JOIN knowledge_entries e ON ke.entry_id = e.id
-         WHERE ke.event_type = 'feedback_relevance'
-           AND ke.rating = 'negative'
-           AND e.category = ?
-           AND ke.created_at > ?`
-      )
-      .get(category, since) as { cnt: number };
-    return row.cnt;
   },
 
   // ── Knowledge Config ────────────────────────────────────────────────

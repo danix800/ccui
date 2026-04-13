@@ -959,22 +959,9 @@ const runMigrations = (): void => {
               updated_by TEXT
             );
           `);
-          // Seed default threshold values
-          const seeds = [
-            ['score_threshold_gotcha', 0.5, 0.1, 5.0],
-            ['score_threshold_preference', 0.5, 0.1, 5.0],
-            ['score_threshold_fact', 2.0, 0.5, 10.0],
-            ['score_threshold_pattern', 2.0, 0.5, 10.0],
-            ['score_threshold_decision', 1.5, 0.3, 8.0],
-            ['calibration_window', 50, 20, 200],
-          ] as const;
-          const insert = db.prepare(
-            `INSERT OR IGNORE INTO knowledge_config (key, value, min_bound, max_bound, updated_by)
-             VALUES (?, ?, ?, ?, 'system')`
-          );
-          for (const [key, value, min, max] of seeds) {
-            insert.run(key, value, min, max);
-          }
+          // Note: knowledge_config table is used by seed_checksum (reseedIfChanged).
+          // Score threshold seeds were removed — calibration system no longer applies
+          // in catalog-based injection mode.
         }
       }
 
