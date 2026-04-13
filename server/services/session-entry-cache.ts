@@ -60,6 +60,8 @@ interface CachedAgent {
   fileOffset: number;
   lastAccess: number;
   refreshPromise: Promise<void> | null;
+  /** True when entries were added via appendAgentFromStream but offset not yet synced */
+  hasPendingStreamData: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -159,6 +161,7 @@ export class SessionEntryCache {
         fileOffset: 0,
         lastAccess: Date.now(),
         refreshPromise: null,
+        hasPendingStreamData: false,
       };
       this.agents.set(key, cached);
     }
@@ -225,12 +228,14 @@ export class SessionEntryCache {
         fileOffset: 0,
         lastAccess: Date.now(),
         refreshPromise: null,
+        hasPendingStreamData: false,
       };
       this.agents.set(key, cached);
     }
 
     cached.lastAccess = Date.now();
     cached.entries.push(entry);
+    cached.hasPendingStreamData = true;
   }
 
   /**
@@ -352,6 +357,12 @@ export class SessionEntryCache {
       stat = await fs.stat(filePath);
     } catch {
       return; // file doesn't exist yet
+    }
+
+    if (cached.hasPendingStreamData) {
+      cached.entries.length = 0;
+      cached.fileOffset = 0;
+      cached.hasPendingStreamData = false;
     }
 
     if (stat.size <= cached.fileOffset) return;
