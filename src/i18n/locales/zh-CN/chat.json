@@ -420,7 +420,8 @@
       "lastInjected": "最后注入: {{date}}",
       "search": "搜索知识...",
       "allCategories": "所有分类",
-      "allStatuses": "所有状态"
+      "allStatuses": "所有状态",
+      "allSources": "所有来源"
     },
     "add": {
       "button": "添加",

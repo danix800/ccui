@@ -123,6 +123,7 @@ export interface ListKnowledgeOptions {
   scope?: string | null;
   category?: KnowledgeCategory | null;
   status?: KnowledgeStatus | null;
+  sourceType?: string | null;
   sortBy?: 'updated_at' | 'confidence' | 'use_count';
   limit?: number;
   offset?: number;
@@ -726,6 +727,7 @@ const knowledgeDb = {
       scope = null,
       category = null,
       status = null,
+      sourceType = null,
       sortBy = 'updated_at',
       limit = 20,
       offset = 0,
@@ -754,6 +756,10 @@ const knowledgeDb = {
     if (category) {
       whereSql += ' AND category = ?';
       whereParams.push(category);
+    }
+    if (sourceType) {
+      whereSql += ' AND source_type = ?';
+      whereParams.push(sourceType);
     }
 
     const countRow = db

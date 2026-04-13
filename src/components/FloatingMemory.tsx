@@ -1,13 +1,13 @@
 import {
   Brain,
+  BrushCleaning,
   ChevronLeft,
   ChevronRight,
+  Leaf,
   Loader2,
   Maximize2,
   Minimize2,
   Plus,
-  RefreshCw,
-  RotateCcw,
   Search,
   ThumbsDown,
   ThumbsUp,
@@ -175,62 +175,69 @@ const EntryCard: React.FC<EntryCardProps> = ({
         </button>
 
         {/* Meta row */}
-        <div className="px-2.5 pb-1.5 flex items-center gap-2 text-[10px] text-gray-500 dark:text-gray-400 flex-wrap">
-          {entry.tags.length > 0 && (
-            <span>
-              {entry.tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="inline-block bg-gray-100 dark:bg-gray-800 rounded px-1 py-0.5 mr-0.5"
-                >
-                  {tag}
-                </span>
-              ))}
-            </span>
-          )}
-          <span
-            className="text-green-600 dark:text-green-400"
-            title={
-              entry.lastInjectedAt
-                ? t('memory.entries.lastInjected', { date: formatDate(entry.lastInjectedAt) })
-                : undefined
-            }
-          >
-            {t('memory.entries.injected', { count: entry.injectionCount })}
-          </span>
-          <span className="text-orange-500 dark:text-orange-400">
-            {t('memory.entries.dropped', { count: entry.dropCount })}
-          </span>
-          <span className="inline-flex items-center gap-0.5">
-            <span className="inline-flex items-center text-green-600 dark:text-green-400">
-              <ThumbsUp className="w-2.5 h-2.5 mr-px" />
-              {entry.feedbackPositive}
-            </span>
-            <span className="inline-flex items-center pl-1.5 text-red-500 dark:text-red-400">
-              <ThumbsDown className="w-2.5 h-2.5 mr-px" />
-              {entry.feedbackNegative}
-            </span>
-          </span>
-          <span>{formatDate(entry.updatedAt)}</span>
-          {entry.sourceType && (
+        <div className="px-2.5 pb-1.5 flex items-center text-[10px] text-gray-500 dark:text-gray-400">
+          {/* Left: tags + source badge + status */}
+          <div className="flex items-center gap-1 flex-wrap min-w-0">
+            {entry.tags.length > 0 && (
+              <span>
+                {entry.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="inline-block bg-gray-100 dark:bg-gray-800 rounded px-1 py-0.5 mr-0.5"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </span>
+            )}
+            {entry.sourceType && (
+              <span
+                className={`px-1 py-0.5 rounded ${
+                  entry.sourceType === 'seed'
+                    ? 'bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300'
+                    : entry.sourceType === 'extraction'
+                      ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'
+                      : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'
+                }`}
+              >
+                {entry.sourceType}
+              </span>
+            )}
+            {isContested && (
+              <span className="text-amber-600 dark:text-amber-400 font-medium">contested</span>
+            )}
+            {isDeprecated && (
+              <span className="text-gray-400 dark:text-gray-500 font-medium">deprecated</span>
+            )}
+          </div>
+
+          {/* Right: stats */}
+          <div className="flex items-center gap-2 ml-auto flex-shrink-0">
             <span
-              className={`px-1 py-0.5 rounded ${
-                entry.sourceType === 'seed'
-                  ? 'bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300'
-                  : entry.sourceType === 'extraction'
-                    ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'
-                    : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'
-              }`}
+              className="text-green-600 dark:text-green-400"
+              title={
+                entry.lastInjectedAt
+                  ? t('memory.entries.lastInjected', { date: formatDate(entry.lastInjectedAt) })
+                  : undefined
+              }
             >
-              {entry.sourceType}
+              {t('memory.entries.injected', { count: entry.injectionCount })}
             </span>
-          )}
-          {isContested && (
-            <span className="text-amber-600 dark:text-amber-400 font-medium">contested</span>
-          )}
-          {isDeprecated && (
-            <span className="text-gray-400 dark:text-gray-500 font-medium">deprecated</span>
-          )}
+            <span className="text-orange-500 dark:text-orange-400">
+              {t('memory.entries.dropped', { count: entry.dropCount })}
+            </span>
+            <span className="inline-flex items-center gap-0.5">
+              <span className="inline-flex items-center text-green-600 dark:text-green-400">
+                <ThumbsUp className="w-2.5 h-2.5 mr-px" />
+                {entry.feedbackPositive}
+              </span>
+              <span className="inline-flex items-center pl-1.5 text-red-500 dark:text-red-400">
+                <ThumbsDown className="w-2.5 h-2.5 mr-px" />
+                {entry.feedbackNegative}
+              </span>
+            </span>
+            <span>{formatDate(entry.updatedAt)}</span>
+          </div>
         </div>
 
         {/* Expanded details */}
@@ -773,7 +780,7 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
                   onChange={(e) =>
                     setFilters({ ...filters, category: e.target.value as KnowledgeCategory | '' })
                   }
-                  className="text-xs border border-gray-300 dark:border-gray-600 rounded px-1.5 py-1 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                  className="text-xs border border-gray-300 dark:border-gray-600 rounded px-1.5 py-1 min-w-[5.5rem] bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
                 >
                   <option value="">{t('memory.entries.allCategories')}</option>
                   {CATEGORIES.map((c) => (
@@ -792,12 +799,25 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
                       status: e.target.value as '' | 'active' | 'deprecated' | 'contested',
                     })
                   }
-                  className="text-xs border border-gray-300 dark:border-gray-600 rounded px-1.5 py-1 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                  className="text-xs border border-gray-300 dark:border-gray-600 rounded px-1.5 py-1 min-w-[5.5rem] bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
                 >
                   <option value="">{t('memory.entries.allStatuses')}</option>
                   <option value="active">active</option>
                   <option value="contested">contested</option>
                   <option value="deprecated">deprecated</option>
+                </select>
+
+                {/* Source filter */}
+                <select
+                  value={filters.sourceType}
+                  onChange={(e) => setFilters({ ...filters, sourceType: e.target.value })}
+                  className="text-xs border border-gray-300 dark:border-gray-600 rounded px-1.5 py-1 min-w-[5.5rem] bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                >
+                  <option value="">{t('memory.entries.allSources')}</option>
+                  <option value="seed">seed</option>
+                  <option value="session">session</option>
+                  <option value="human">human</option>
+                  <option value="extraction">extraction</option>
                 </select>
 
                 {/* Search */}
@@ -837,17 +857,17 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
                 </button>
                 <button
                   onClick={() => setShowReseedModal(true)}
-                  className="p-1 rounded transition-colors text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/40 hover:text-blue-600"
+                  className="p-1 rounded transition-colors text-green-500 hover:bg-green-100 dark:hover:bg-green-900/40 hover:text-green-600"
                   title="重置种子知识"
                 >
-                  <RefreshCw size={14} />
+                  <Leaf size={14} />
                 </button>
                 <button
                   onClick={() => setShowClearAllModal(true)}
-                  className="p-1 rounded transition-colors text-orange-400 hover:bg-orange-100 dark:hover:bg-orange-900/40 hover:text-orange-600"
+                  className="p-1 rounded transition-colors text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40 hover:text-red-600"
                   title={t('memory.clearAll.button')}
                 >
-                  <RotateCcw size={14} />
+                  <BrushCleaning size={14} />
                 </button>
               </div>
 

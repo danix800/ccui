@@ -420,7 +420,8 @@
       "lastInjected": "Last injected: {{date}}",
       "search": "Search knowledge...",
       "allCategories": "All categories",
-      "allStatuses": "All statuses"
+      "allStatuses": "All statuses",
+      "allSources": "All sources"
     },
     "add": {
       "button": "Add",

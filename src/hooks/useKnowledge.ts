@@ -61,6 +61,7 @@ export interface KnowledgeMetrics {
 export interface KnowledgeFilters {
   category: KnowledgeCategory | '';
   status: '' | 'active' | 'deprecated' | 'contested';
+  sourceType: string;
   q: string;
 }
 
@@ -101,6 +102,7 @@ export function useKnowledge(): UseKnowledgeReturn {
   const [filters, setFilters] = useState<KnowledgeFilters>({
     category: '',
     status: '',
+    sourceType: '',
     q: '',
   });
 
@@ -134,6 +136,7 @@ export function useKnowledge(): UseKnowledgeReturn {
       params.set('limit', String(PAGE_SIZE));
       params.set('offset', String((page - 1) * PAGE_SIZE));
       if (filters.category) params.set('category', filters.category);
+      if (filters.sourceType) params.set('sourceType', filters.sourceType);
       if (filters.status) {
         params.set('status', filters.status);
       } else {
@@ -306,7 +309,7 @@ export function useKnowledge(): UseKnowledgeReturn {
   // Reset page on filter change
   useEffect(() => {
     setPage(1);
-  }, [filters.category, filters.status, filters.q]);
+  }, [filters.category, filters.status, filters.sourceType, filters.q]);
 
   return {
     entries,
