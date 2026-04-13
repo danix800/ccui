@@ -1815,8 +1815,12 @@ async def save_knowledge(
         supersedes: List of entry IDs this entry replaces
         project_id: Project identifier (normalized git remote, e.g. "github.com/user/repo")
         branch: Branch name (used when scope is 'branch:<name>')
-        source_type: 'session' | 'human' | 'extraction'
-        source_tool: 'claude-code' | 'codex' | 'opencode' | 'manual'
+        source_type: How this entry was created. Default 'session'.
+            - 'session': Saved by an agent during a live conversation (default)
+            - 'extraction': Mined from archived/historical sessions by archaeology jobs
+            - 'human': Manually added by a user
+        source_tool: Which tool/client created this entry.
+            'claude-code' | 'codex' | 'opencode' | 'manual'
         source_id: Session ID or identifier of the session saving this knowledge
     """
     try:
