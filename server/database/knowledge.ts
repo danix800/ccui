@@ -451,7 +451,27 @@ const knowledgeDb = {
 
   // Delete only seed entries (source_type = 'seed')
   deleteSeedEntries: (): number => {
-    const result = db.prepare("DELETE FROM knowledge_entries WHERE source_type = 'seed'").run() as {
+    // Collect IDs of all seed entries first
+    const seedIds = (
+      db.prepare("SELECT id FROM knowledge_entries WHERE source_type = 'seed'").all() as Array<{
+        id: string;
+      }>
+    ).map((r) => r.id);
+
+    if (seedIds.length === 0) return 0;
+
+    const placeholders = seedIds.map(() => '?').join(',');
+
+    // Clean up related rows (no FK cascade in SQLite without pragma)
+    db.prepare(`DELETE FROM session_knowledge_refs WHERE entry_id IN (${placeholders})`).run(
+      ...seedIds
+    );
+    db.prepare(`DELETE FROM knowledge_feedback WHERE entry_id IN (${placeholders})`).run(
+      ...seedIds
+    );
+
+    // Delete the seed entries themselves
+    const result = db.prepare(`DELETE FROM knowledge_entries WHERE source_type = 'seed'`).run() as {
       changes: number;
     };
     return result.changes;
