@@ -494,6 +494,17 @@ const knowledgeDb = {
     return result.changes;
   },
 
+  // Count seed entries that were manually deleted (for startup reseed check)
+  countDeletedSeeds: (): number => {
+    const row = db
+      .prepare(
+        `SELECT COUNT(*) as cnt FROM knowledge_entries
+         WHERE source_type = 'seed' AND status = 'deleted'`
+      )
+      .get() as { cnt: number };
+    return row.cnt;
+  },
+
   // Increment use_count and update last_used_at
   incrementUseCount: (id: string): void => {
     db.prepare(
@@ -1133,10 +1144,14 @@ const knowledgeDb = {
       .prepare(`SELECT status, COUNT(*) as cnt FROM knowledge_entries GROUP BY status`)
       .all() as { status: string; cnt: number }[];
     const categoryRows = db
-      .prepare(`SELECT category, COUNT(*) as cnt FROM knowledge_entries GROUP BY category`)
+      .prepare(
+        `SELECT category, COUNT(*) as cnt FROM knowledge_entries WHERE status != 'deleted' GROUP BY category`
+      )
       .all() as { category: string; cnt: number }[];
     const sourceTypeRows = db
-      .prepare(`SELECT source_type, COUNT(*) as cnt FROM knowledge_entries GROUP BY source_type`)
+      .prepare(
+        `SELECT source_type, COUNT(*) as cnt FROM knowledge_entries WHERE status != 'deleted' GROUP BY source_type`
+      )
       .all() as { source_type: string; cnt: number }[];
 
     // Confidence histogram: 5 buckets (0-0.2, 0.2-0.4, 0.4-0.6, 0.6-0.8, 0.8-1.0)
@@ -1152,6 +1167,7 @@ const knowledgeDb = {
           END as bucket,
           COUNT(*) as cnt
         FROM knowledge_entries
+        WHERE status != 'deleted'
         GROUP BY bucket
         ORDER BY bucket`
       )

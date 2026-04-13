@@ -1,4 +1,12 @@
-import { BookOpen, ChevronDown, ChevronUp, ThumbsDown, ThumbsUp } from 'lucide-react';
+import {
+  AlertTriangle,
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
+  ThumbsDown,
+  ThumbsUp,
+  Trash2,
+} from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -220,11 +228,14 @@ export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
         <div className="divide-y divide-blue-100 dark:divide-blue-900/50">
           {entries.map((entry, index) => {
             const currentStatus = statusOverrides[entry.id] ?? entry.status;
-            const isRemoved = currentStatus === 'deleted' || currentStatus === 'deprecated';
+            const isDeleted = currentStatus === 'deleted';
+            const isDeprecated = currentStatus === 'deprecated';
+            const isContested = currentStatus === 'contested';
+            const isInactive = isDeleted || isDeprecated;
             return (
               <div
                 key={entry.id}
-                className={`flex items-center gap-2 px-3 py-1.5 text-xs overflow-hidden ${isRemoved ? 'opacity-50' : ''}`}
+                className={`flex items-center gap-2 px-3 py-1.5 text-xs overflow-hidden ${isInactive ? 'opacity-50' : ''}`}
               >
                 <span className="flex-shrink-0 w-5 text-left text-[10px] text-gray-400 tabular-nums">
                   {index + 1}
@@ -236,26 +247,40 @@ export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
                 </span>
                 <ContentPopover content={entry.content} alwaysShow={!!entry.title}>
                   <span
-                    className={`block truncate cursor-default ${isRemoved ? 'line-through text-gray-400 dark:text-gray-500' : 'text-gray-700 dark:text-gray-300'}`}
+                    className={`block truncate cursor-default ${
+                      isDeleted
+                        ? 'line-through text-gray-400 dark:text-gray-500'
+                        : isDeprecated
+                          ? 'text-gray-400 dark:text-gray-500 italic'
+                          : isContested
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-gray-700 dark:text-gray-300'
+                    }`}
                   >
                     {entry.title || entry.content}
                   </span>
                 </ContentPopover>
+                {isDeleted && (
+                  <Trash2 className="flex-shrink-0 w-3 h-3 text-red-400 dark:text-red-500" />
+                )}
+                {isContested && (
+                  <AlertTriangle className="flex-shrink-0 w-3 h-3 text-amber-500 dark:text-amber-400" />
+                )}
                 <span className="flex-shrink-0 text-xs text-gray-400 tabular-nums w-8 text-right">
                   {(confidenceOverrides[entry.id] ?? entry.confidence).toFixed(2)}
                 </span>
                 <div className="flex gap-1 flex-shrink-0">
                   <button
                     onClick={() => handleFeedback(entry.id, 'good')}
-                    disabled={isRemoved}
-                    className="p-0.5 rounded transition-colors text-gray-300 hover:text-green-500 dark:text-gray-600 dark:hover:text-green-400"
+                    disabled={isInactive}
+                    className={`p-0.5 rounded transition-colors ${isInactive ? 'opacity-30 cursor-not-allowed' : ''} text-gray-300 hover:text-green-500 dark:text-gray-600 dark:hover:text-green-400`}
                   >
                     <ThumbsUp className="w-3 h-3" />
                   </button>
                   <button
                     onClick={() => handleFeedback(entry.id, 'poor')}
-                    disabled={isRemoved}
-                    className="p-0.5 rounded transition-colors text-gray-300 hover:text-red-500 dark:text-gray-600 dark:hover:text-red-400"
+                    disabled={isInactive}
+                    className={`p-0.5 rounded transition-colors ${isInactive ? 'opacity-30 cursor-not-allowed' : ''} text-gray-300 hover:text-red-500 dark:text-gray-600 dark:hover:text-red-400`}
                   >
                     <ThumbsDown className="w-3 h-3" />
                   </button>

@@ -667,6 +667,12 @@ class KnowledgeRepository {
     const stored = knowledgeDb.getConfig('seed_checksum');
 
     if (stored && stored.value === newChecksum) {
+      // Even if checksum matches, reseed if any seed entries were manually deleted
+      const deletedSeeds = knowledgeDb.countDeletedSeeds();
+      if (deletedSeeds > 0) {
+        log.info('Knowledge: found deleted seed entries, forcing reseed', { deletedSeeds });
+        return this.reseed();
+      }
       log.debug('Knowledge: seed file unchanged, skipping reseed', {
         checksum: newChecksum,
       });

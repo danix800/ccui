@@ -380,22 +380,34 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
   );
 
   // ============================================================================
-  // POST /api/internal/knowledge/reseed — reseed if seed file content changed
+  // POST /api/internal/knowledge/reseed — reseed (force=true skips checksum)
   // ============================================================================
-  router.post('/knowledge/reseed', localhostOnly, (_req: Request, res: Response): void => {
-    try {
-      const result = knowledgeRepo.reseedIfChanged();
-      if (result === null) {
-        res.json({ success: true, skipped: true, reason: 'seed file unchanged' });
-        return;
+  router.post(
+    '/knowledge/reseed',
+    localhostOnly,
+    express.json(),
+    (req: Request, res: Response): void => {
+      try {
+        const force = (req.body as { force?: boolean })?.force === true;
+        if (force) {
+          const result = knowledgeRepo.reseed();
+          log.info('Knowledge: forced reseed completed', result);
+          res.json({ success: true, forced: true, ...result });
+          return;
+        }
+        const result = knowledgeRepo.reseedIfChanged();
+        if (result === null) {
+          res.json({ success: true, skipped: true, reason: 'seed file unchanged' });
+          return;
+        }
+        log.info('Knowledge: reseed completed', result);
+        res.json({ success: true, ...result });
+      } catch (error) {
+        log.error('Knowledge: reseed error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
       }
-      log.info('Knowledge: reseed completed', result);
-      res.json({ success: true, ...result });
-    } catch (error) {
-      log.error('Knowledge: reseed error', { err: error });
-      res.status(500).json({ error: (error as Error).message });
     }
-  });
+  );
 
   // ============================================================================
   // DELETE /api/internal/knowledge/all — factory reset
