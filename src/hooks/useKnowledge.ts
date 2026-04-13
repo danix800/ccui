@@ -85,6 +85,7 @@ interface UseKnowledgeReturn {
   deleteEntry: (id: string) => Promise<boolean>;
   deprecateEntry: (id: string) => Promise<boolean>;
   clearAll: () => Promise<{ deleted: Record<string, number>; seeded: number } | null>;
+  reseed: () => Promise<{ deleted: number; seeded: number } | null>;
 }
 
 const PAGE_SIZE = 20;
@@ -270,6 +271,28 @@ export function useKnowledge(): UseKnowledgeReturn {
     }
   }, [refresh]);
 
+  // ── Reseed ────────────────────────────────────────────────────────────────
+
+  const reseed = useCallback(async (): Promise<{
+    deleted: number;
+    seeded: number;
+  } | null> => {
+    try {
+      const res = await authenticatedFetch(`${API_BASE}/knowledge/reseed`, {
+        method: 'POST',
+      });
+      const data = await res.json();
+      if (data.success) {
+        await refresh();
+        return { deleted: data.deleted, seeded: data.seeded };
+      }
+      return null;
+    } catch (error) {
+      log.error('Failed to reseed knowledge', { err: error });
+      return null;
+    }
+  }, [refresh]);
+
   // ── Effects ──────────────────────────────────────────────────────────────
 
   useEffect(() => {
@@ -301,5 +324,6 @@ export function useKnowledge(): UseKnowledgeReturn {
     deleteEntry,
     deprecateEntry,
     clearAll,
+    reseed,
   };
 }
