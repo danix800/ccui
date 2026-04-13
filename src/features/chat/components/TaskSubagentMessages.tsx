@@ -8,6 +8,7 @@
 
 import React, { useEffect, useRef } from 'react';
 
+import Markdown from '@/features/chat/components/Markdown';
 import { isRecord } from '@shared/utils/record';
 
 // ---------------------------------------------------------------------------
@@ -205,7 +206,9 @@ const TaskSubagentMessages: React.FC<TaskSubagentMessagesProps> = ({
               key={`child-text-${idx}`}
               className="text-xs text-gray-600 dark:text-gray-400 py-1 pl-2 border-l-2 border-purple-200/50 dark:border-purple-700/50"
             >
-              <span className="whitespace-pre-wrap break-words">{content}</span>
+              <Markdown className="prose prose-xs dark:prose-invert max-w-none text-xs text-gray-600 dark:text-gray-400 prose-p:my-0.5 prose-headings:text-xs prose-pre:text-xs prose-code:text-xs">
+                {content}
+              </Markdown>
               {child.isStreaming && (
                 <span className="inline-block w-1.5 h-3 bg-purple-400 dark:bg-purple-500 animate-pulse ml-0.5 align-text-bottom rounded-sm" />
               )}
