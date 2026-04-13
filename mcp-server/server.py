@@ -1787,12 +1787,31 @@ async def save_knowledge(
     Save a knowledge entry to the shared CCUI knowledge store.
 
     Knowledge entries capture insights that are worth persisting across sessions.
-    Before saving, prefer categories carefully:
-      - 'pattern': Recurring code/architecture patterns discovered in this project
-      - 'decision': Architecture or design decisions and their rationale
-      - 'gotcha': Footguns, non-obvious behaviors, things that caused bugs
-      - 'preference': User or team preferences for tools, style, conventions
-      - 'fact': Project facts: URLs, ports, API limits, credentials structure
+    Choose the category carefully:
+
+      - 'pattern': Recurring code/architecture patterns observed in the project.
+        Example: "All backend modules use createLogger(import.meta.url) for logging"
+        Use when: you notice a convention that repeats across multiple files or modules.
+        vs preference: pattern is observed from code; preference is explicitly stated by the user.
+
+      - 'decision': Architecture or design decisions WITH rationale (why, not just what).
+        Example: "Chose SQLite over Postgres for zero-ops single-machine deployment"
+        Use when: recording WHY a technical choice was made, not just what the choice is.
+        vs fact: decision includes rationale; fact is just an objective datum.
+
+      - 'gotcha': Non-obvious pitfalls, footguns, things that caused or could cause bugs.
+        Example: "git rebase on shared files can silently drop code — always diff-verify before merge"
+        Use when: something surprised you or caused a bug due to non-intuitive behavior.
+        vs pattern: gotcha is a negative lesson (what NOT to do); pattern is a positive convention.
+
+      - 'preference': Explicit user or team preferences for tools, style, or conventions.
+        Example: "User requires diagnostic logging before any code fix — no guess-and-fix"
+        Use when: the user or team explicitly states how they want things done.
+        vs pattern: preference is a stated instruction; pattern is an observed practice.
+
+      - 'fact': Objective project facts — URLs, ports, API limits, credentials structure.
+        Example: "Test credentials: test/test1234; dev server port read from .dev-server.json"
+        Use when: recording a concrete, verifiable piece of information with no rationale needed.
 
     The system checks for similar entries and returns warnings if found.
     A new entry is always created — review the warnings and use
