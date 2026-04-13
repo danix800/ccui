@@ -348,9 +348,25 @@ const UserMessage: React.FC<UserMessageProps> = ({
             </div>
           </summary>
           <div className="mt-2 pl-3 border-l-2 border-purple-200 dark:border-purple-700">
-            <pre className="text-xs text-gray-600 dark:text-gray-400 whitespace-pre-wrap overflow-x-auto max-h-64 overflow-y-auto bg-gray-50 dark:bg-gray-800/50 p-2 rounded">
-              {String(message.content ?? '')}
-            </pre>
+            <div className="max-h-96 overflow-y-auto bg-gray-50 dark:bg-gray-800/50 p-3 rounded">
+              <div
+                className="prose prose-xs prose-purple dark:prose-invert max-w-none
+                prose-headings:text-purple-800 dark:prose-headings:text-purple-300
+                prose-headings:text-sm prose-headings:font-semibold prose-headings:mt-3 prose-headings:mb-1
+                prose-p:text-xs prose-p:text-gray-600 dark:prose-p:text-gray-400 prose-p:my-1
+                prose-li:text-xs prose-li:text-gray-600 dark:prose-li:text-gray-400
+                prose-code:text-xs prose-code:text-purple-700 dark:prose-code:text-purple-300
+                prose-pre:text-xs prose-pre:bg-gray-100 dark:prose-pre:bg-gray-900/50 prose-pre:my-1
+                prose-table:text-xs
+                prose-a:text-purple-600 dark:prose-a:text-purple-400
+                prose-strong:text-gray-700 dark:prose-strong:text-gray-300
+                [&_hr]:my-2"
+              >
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                  {String(message.content ?? '')}
+                </ReactMarkdown>
+              </div>
+            </div>
           </div>
         </details>
       </div>
