@@ -382,6 +382,20 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
   );
 
   // ============================================================================
+  // POST /api/internal/knowledge/reseed — clear seed entries and re-import
+  // ============================================================================
+  router.post('/knowledge/reseed', localhostOnly, (_req: Request, res: Response): void => {
+    try {
+      const result = knowledgeRepo.reseed();
+      log.info('Knowledge: reseed completed', result);
+      res.json({ success: true, ...result });
+    } catch (error) {
+      log.error('Knowledge: reseed error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
+  // ============================================================================
   // DELETE /api/internal/knowledge/all — factory reset
   // ============================================================================
   router.delete('/knowledge/all', localhostOnly, (_req: Request, res: Response): void => {
