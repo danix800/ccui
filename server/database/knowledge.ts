@@ -449,6 +449,14 @@ const knowledgeDb = {
     return counts;
   },
 
+  // Delete only seed entries (source_type = 'seed')
+  deleteSeedEntries: (): number => {
+    const result = db.prepare("DELETE FROM knowledge_entries WHERE source_type = 'seed'").run() as {
+      changes: number;
+    };
+    return result.changes;
+  },
+
   // Increment use_count and update last_used_at
   incrementUseCount: (id: string): void => {
     db.prepare(
