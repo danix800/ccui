@@ -2194,8 +2194,8 @@ async def cleanup_knowledge() -> str:
     resolve contested entries, purge old deprecated entries.
 
     This performs four operations:
-    1. Decay: Entries not used in 30+ days lose 0.1 confidence (floor 0.1)
-    2. Deprecate: Entries with confidence < 0.3 and unused 30+ days → deprecated
+    1. Decay: Entries idle 14+ days lose 0.01 confidence/day (floor 0.1)
+    2. Deprecate: Entries with confidence < 0.3 and idle 14+ days → deprecated
     3. Resolve: Contested entries with confidence gap > 0.3 after 7+ days → winner stays, loser deprecated
     4. Purge: Deprecated entries older than 90 days → permanently deleted
 

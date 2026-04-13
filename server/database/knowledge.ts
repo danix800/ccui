@@ -915,10 +915,10 @@ const knowledgeDb = {
     return result.changes > 0;
   },
 
-  // Decay confidence for stale entries
+  // Decay confidence for stale entries (fixed -0.01 per cleanup run, not proportional)
   decayStaleEntries: (
-    daysThreshold: number = 30,
-    decayAmount: number = 0.1,
+    daysThreshold: number = 14,
+    decayAmount: number = 0.01,
     floor: number = 0.1
   ): number => {
     const result = db
@@ -927,8 +927,8 @@ const knowledgeDb = {
       UPDATE knowledge_entries
       SET confidence = MAX(?, confidence - ?), updated_at = datetime('now')
       WHERE status = 'active'
-        AND last_used_at IS NOT NULL
-        AND last_used_at < datetime('now', '-' || ? || ' days')
+        AND source_type != 'seed'
+        AND COALESCE(last_used_at, created_at) < datetime('now', '-' || ? || ' days')
         AND confidence > ?
     `
       )
@@ -947,8 +947,9 @@ const knowledgeDb = {
       UPDATE knowledge_entries
       SET status = 'deprecated', updated_at = datetime('now')
       WHERE status = 'active'
+        AND source_type != 'seed'
         AND confidence < ?
-        AND (last_used_at IS NULL OR last_used_at < datetime('now', '-' || ? || ' days'))
+        AND COALESCE(last_used_at, created_at) < datetime('now', '-' || ? || ' days')
     `
       )
       .run(confidenceThreshold, daysThreshold) as { changes: number };

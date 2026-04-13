@@ -1,3 +1,4 @@
+import { knowledgeDb } from '@server/database/knowledge';
 import { runKnowledgeCleanup } from '@server/jobs/knowledge-cleanup';
 import knowledgeRepo from '@server/repositories/knowledge';
 import { createLogger } from '@server/utils/logger';
@@ -5,10 +6,19 @@ import { createLogger } from '@server/utils/logger';
 const log = createLogger(import.meta.url);
 
 const CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
+const LAST_CLEANUP_KEY = 'last_cleanup_at';
+
+/** Milliseconds from now until next local midnight (00:00). */
+function msUntilMidnight(): number {
+  const now = new Date();
+  const midnight = new Date(now);
+  midnight.setDate(midnight.getDate() + 1);
+  midnight.setHours(0, 0, 0, 0);
+  return midnight.getTime() - now.getTime();
+}
 
 class KnowledgeLifecycleService {
-  private cleanupTimer: NodeJS.Timeout | null = null;
-  private lastCleanupAt: number = 0;
+  private midnightTimer: NodeJS.Timeout | null = null;
 
   start(): void {
     log.info('Starting knowledge lifecycle service');
@@ -16,38 +26,55 @@ class KnowledgeLifecycleService {
     // Reseed on startup only if seed file content has changed
     knowledgeRepo.reseedIfChanged();
 
-    // Run cleanup once on startup
-    this.runCleanup();
+    // Run cleanup on startup only if stale (>24h since last run, persisted)
+    this.triggerIfStale();
 
-    // Schedule periodic cleanup
-    this.cleanupTimer = setInterval(() => {
-      this.runCleanup();
-    }, CLEANUP_INTERVAL_MS);
+    // Schedule cleanup at next midnight, then repeat daily
+    this.scheduleMidnight();
   }
 
   stop(): void {
-    if (this.cleanupTimer) {
-      clearInterval(this.cleanupTimer);
-      this.cleanupTimer = null;
+    if (this.midnightTimer) {
+      clearTimeout(this.midnightTimer);
+      this.midnightTimer = null;
     }
     log.info('Stopped knowledge lifecycle service');
   }
 
   /**
    * Lazy trigger: call from knowledge read/write paths.
-   * Runs cleanup only if last run was > 24h ago.
+   * Runs cleanup only if last run was > 24h ago (persisted in DB).
    */
   triggerIfStale(): void {
-    const elapsed = Date.now() - this.lastCleanupAt;
+    const lastRun = knowledgeDb.getConfig(LAST_CLEANUP_KEY);
+    const lastRunAt = lastRun?.value ?? 0;
+    const elapsed = Date.now() - lastRunAt;
     if (elapsed > CLEANUP_INTERVAL_MS) {
       this.runCleanup();
     }
   }
 
+  /** Schedule a cleanup at the next local midnight, then chain the next day. */
+  private scheduleMidnight(): void {
+    const delay = msUntilMidnight();
+    log.debug('Knowledge cleanup scheduled for next midnight', {
+      delayMs: delay,
+      delayHours: +(delay / 3600000).toFixed(1),
+    });
+
+    this.midnightTimer = setTimeout(() => {
+      this.triggerIfStale();
+      this.scheduleMidnight(); // chain next midnight
+    }, delay);
+
+    // Allow the process to exit even if this timer is pending
+    this.midnightTimer.unref();
+  }
+
   private runCleanup(): void {
     try {
       const stats = runKnowledgeCleanup();
-      this.lastCleanupAt = Date.now();
+      knowledgeDb.setConfig(LAST_CLEANUP_KEY, Date.now(), 'auto');
 
       const { decayed, deprecated, purgedDeprecated, purgedDeleted, resolved } = stats;
       if (

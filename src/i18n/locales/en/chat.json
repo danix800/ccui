@@ -372,7 +372,7 @@
         "extraction": "Extraction Metrics",
         "extractionDesc": "Survival: % of extracted entries still active after 30 days. Citation: % used in session injections. Dedup skip: % matching existing entries. Confidence: average confidence of active extracted entries.",
         "confidence": "Confidence System",
-        "confidenceDesc": "A trustworthiness score (0–1) for each knowledge entry. Starts at 0.7, increases by +0.05 on citation (cap 0.95), decays by -0.1 after 30 days unused (floor 0.1). Entries below 0.3 that stay idle are auto-deprecated. Search filters entries ≥0.3 by default and ranks higher confidence first. Human feedback adjusts ±0.15, Agent feedback ±0.05.",
+        "confidenceDesc": "A trustworthiness score (0–1) for each knowledge entry. Starts at 0.7, increases by +0.05 on citation (cap 0.95), decays by -0.01/day after 14 days idle (floor 0.1). Entries below 0.3 that stay idle are auto-deprecated. Search filters entries ≥0.3 by default and ranks higher confidence first. Human feedback adjusts ±0.15, Agent feedback ±0.05.",
         "colors": "Colors: green = healthy · yellow = attention · red = action needed"
       }
     },
