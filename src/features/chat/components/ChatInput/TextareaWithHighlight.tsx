@@ -51,7 +51,7 @@ function renderInputWithMentions(
       return (
         <span
           key={`k-mention-${index}`}
-          className="bg-green-200/70 -ml-0.5 dark:bg-green-300/40 px-0.5 rounded-md box-decoration-clone text-transparent"
+          className="bg-green-200/70 dark:bg-green-300/40 rounded-md box-decoration-clone text-transparent"
         >
           {part}
         </span>
@@ -68,7 +68,7 @@ function renderInputWithMentions(
       return (
         <span
           key={`mention-${index}`}
-          className="bg-blue-200/70 -ml-0.5 dark:bg-blue-300/40 px-0.5 rounded-md box-decoration-clone text-transparent"
+          className="bg-blue-200/70 dark:bg-blue-300/40 rounded-md box-decoration-clone text-transparent"
         >
           {part}
         </span>
@@ -201,7 +201,7 @@ const TextareaWithHighlight = forwardRef<HTMLTextAreaElement, TextareaWithHighli
               })
             }
             disabled={disabled}
-            className={`chat-input-placeholder block w-full pl-4 pr-20 sm:pr-44 py-1.5 sm:py-4 bg-transparent rounded-2xl focus:outline-none text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 disabled:opacity-50 resize-none min-h-[50px] sm:min-h-[80px] max-h-[40vh] sm:max-h-[300px] overflow-y-auto text-base leading-6 transition-all duration-200${promptSuggestion ? ' placeholder-suggestion' : ''}`}
+            className={`chat-input-placeholder block w-full pl-4 pr-20 sm:pr-44 py-1.5 sm:py-4 bg-transparent rounded-2xl focus:outline-none text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 disabled:opacity-50 resize-none min-h-[50px] sm:min-h-[80px] max-h-[40vh] sm:max-h-[300px] overflow-y-auto text-base leading-6 whitespace-pre-wrap break-words transition-colors duration-200${promptSuggestion ? ' placeholder-suggestion' : ''}`}
           />
           {children}
         </div>
