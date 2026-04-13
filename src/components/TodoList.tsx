@@ -69,9 +69,9 @@ const TodoList: React.FC<TodoListProps> = ({ todos, isResult = false }) => {
           key={todo.id || `todo-${index}`}
           className="flex items-start gap-3 p-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm hover:shadow-md dark:shadow-gray-900/50 transition-shadow"
         >
-          <div className="flex-shrink-0 mt-0.5">{getStatusIcon(todo.status)}</div>
+          <div className="flex-shrink-0 mt-1 pt-1">{getStatusIcon(todo.status)}</div>
 
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-0 mt-0.5 pt-1">
             <div className="flex items-start justify-between gap-2 mb-2">
               <p
                 className={`text-sm font-medium ${todo.status === 'completed' ? 'line-through text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-gray-100'}`}
