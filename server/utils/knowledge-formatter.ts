@@ -142,15 +142,32 @@ using the save_knowledge tool.`;
  * Build agent-specific behavior hints for catalog mode.
  * Tells the agent how to use the catalog: look up full details via get_knowledge.
  */
-function buildCatalogBehaviorHints(agentType: AgentType): string {
+function buildCatalogBehaviorHints(
+  agentType: AgentType,
+  injectedCount: number,
+  totalAvailable?: number
+): string {
+  const availableHint =
+    totalAvailable && totalAvailable > injectedCount
+      ? ` (${injectedCount} matched your task / ${totalAvailable} total in store)`
+      : ` (${injectedCount} entries matched your task)`;
+
+  const preamble = `KNOWLEDGE CATALOG — Cross-session memory${availableHint}.
+Titles below are index summaries only — full entries contain the actual knowledge (code patterns, decisions, gotchas, etc.).`;
+
+  const readInstruction = `BEFORE starting your task: call get_knowledge(entry_ids=[...]) for any entries whose titles look relevant. Do this first, not after you've already started working.`;
+
   if (agentType === 'claude') {
     return `
-KNOWLEDGE CATALOG — Review titles below, use get_knowledge(entry_ids=[...]) to read full content.`;
+${preamble}
+${readInstruction}
+These entries complement your local MEMORY.md with cross-session knowledge saved by other agents.`;
   }
 
   return `
-KNOWLEDGE CATALOG — Review titles below, use get_knowledge(entry_ids=[...]) to read full content.
-ALWAYS review this catalog at the start of a task to check for relevant prior knowledge.`;
+${preamble}
+${readInstruction}
+You have no other persistent memory — this catalog is your only source of prior context.`;
 }
 
 /**
@@ -158,9 +175,9 @@ ALWAYS review this catalog at the start of a task to check for relevant prior kn
  */
 function buildCatalogFooter(): string {
   return (
-    `Use get_knowledge(entry_ids=["<id>", ...]) to read full content of specific entries.\n` +
-    `Use query_knowledge(query="your topic") to search for knowledge not in this catalog.\n` +
-    `Use save_knowledge(title="...", ...) when you discover insights worth persisting across sessions.`
+    `get_knowledge(entry_ids=["<8-char-id>", ...]) — read full content of entries above.\n` +
+    `query_knowledge(query="topic") — search for knowledge not matched in this catalog.\n` +
+    `save_knowledge(title="...", content="...", category="...", scope="...") — persist new insights for future sessions.`
   );
 }
 
@@ -186,7 +203,7 @@ export function formatKnowledgeCatalog(
 ): string {
   if (entries.length === 0 && !totalAvailable) return '';
 
-  const behaviorHints = buildCatalogBehaviorHints(agentType);
+  const behaviorHints = buildCatalogBehaviorHints(agentType, entries.length, totalAvailable);
 
   // Group by scope
   const projectEntries = entries.filter((e) => e.scope.startsWith('project:'));
