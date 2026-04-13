@@ -42,6 +42,13 @@ const CATEGORY_COLORS: Record<KnowledgeCategory, string> = {
   fact: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300',
 };
 
+const SOURCE_COLORS: Record<string, string> = {
+  seed: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+  human: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300',
+  extraction: 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300',
+  session: 'bg-amber-800/10 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400',
+};
+
 function confidenceColor(c: number): string {
   if (c >= 0.7) return 'text-green-600 dark:text-green-400';
   if (c >= 0.4) return 'text-yellow-600 dark:text-yellow-400';
@@ -176,7 +183,7 @@ const EntryCard: React.FC<EntryCardProps> = ({
 
         {/* Meta row */}
         <div className="px-2.5 pb-1.5 flex items-center text-[10px] text-gray-500 dark:text-gray-400">
-          {/* Left: tags + source badge + status */}
+          {/* Left: tags + status */}
           <div className="flex items-center gap-1 flex-wrap min-w-0">
             {entry.tags.length > 0 && (
               <span>
@@ -190,19 +197,6 @@ const EntryCard: React.FC<EntryCardProps> = ({
                 ))}
               </span>
             )}
-            {entry.sourceType && (
-              <span
-                className={`px-1 py-0.5 rounded ${
-                  entry.sourceType === 'seed'
-                    ? 'bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300'
-                    : entry.sourceType === 'extraction'
-                      ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'
-                      : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'
-                }`}
-              >
-                {entry.sourceType}
-              </span>
-            )}
             {isContested && (
               <span className="text-amber-600 dark:text-amber-400 font-medium">contested</span>
             )}
@@ -211,8 +205,15 @@ const EntryCard: React.FC<EntryCardProps> = ({
             )}
           </div>
 
-          {/* Right: stats */}
+          {/* Right: source badge + stats */}
           <div className="flex items-center gap-2 ml-auto flex-shrink-0">
+            {entry.sourceType && (
+              <span
+                className={`px-1 py-0.5 rounded ${SOURCE_COLORS[entry.sourceType] ?? 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'}`}
+              >
+                {entry.sourceType}
+              </span>
+            )}
             <span
               className="text-green-600 dark:text-green-400"
               title={
@@ -780,7 +781,7 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
                   onChange={(e) =>
                     setFilters({ ...filters, category: e.target.value as KnowledgeCategory | '' })
                   }
-                  className="text-xs border border-gray-300 dark:border-gray-600 rounded px-1.5 py-1 min-w-[5.5rem] bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                  className="text-xs border border-gray-300 dark:border-gray-600 rounded px-1.5 py-1 min-w-[7rem] bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
                 >
                   <option value="">{t('memory.entries.allCategories')}</option>
                   {CATEGORIES.map((c) => (
@@ -799,7 +800,7 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
                       status: e.target.value as '' | 'active' | 'deprecated' | 'contested',
                     })
                   }
-                  className="text-xs border border-gray-300 dark:border-gray-600 rounded px-1.5 py-1 min-w-[5.5rem] bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                  className="text-xs border border-gray-300 dark:border-gray-600 rounded px-1.5 py-1 min-w-[7rem] bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
                 >
                   <option value="">{t('memory.entries.allStatuses')}</option>
                   <option value="active">active</option>
@@ -811,7 +812,7 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
                 <select
                   value={filters.sourceType}
                   onChange={(e) => setFilters({ ...filters, sourceType: e.target.value })}
-                  className="text-xs border border-gray-300 dark:border-gray-600 rounded px-1.5 py-1 min-w-[5.5rem] bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                  className="text-xs border border-gray-300 dark:border-gray-600 rounded px-1.5 py-1 min-w-[7rem] bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
                 >
                   <option value="">{t('memory.entries.allSources')}</option>
                   <option value="seed">seed</option>
@@ -921,17 +922,6 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
                     </span>
                   ))}
 
-                {/* Source distribution */}
-                {metrics &&
-                  Object.entries(metrics.inventory.bySourceType ?? {}).map(([type, count]) => (
-                    <span
-                      key={type}
-                      className="inline-flex items-center gap-0.5 text-[10px] text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 rounded px-1.5 py-0.5"
-                    >
-                      {type} <strong>{count as number}</strong>
-                    </span>
-                  ))}
-
                 {/* Confidence histogram (sparkline) */}
                 {metrics &&
                   (() => {
@@ -958,6 +948,17 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
 
                 {/* Spacer */}
                 <div className="flex-1" />
+
+                {/* Source distribution (right-aligned) */}
+                {metrics &&
+                  Object.entries(metrics.inventory.bySourceType ?? {}).map(([type, count]) => (
+                    <span
+                      key={type}
+                      className={`inline-flex items-center gap-0.5 text-[10px] rounded px-1.5 py-0.5 ${SOURCE_COLORS[type] ?? 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'}`}
+                    >
+                      {type} <strong>{count as number}</strong>
+                    </span>
+                  ))}
 
                 {/* Pagination */}
                 {totalCount > 0 && (
