@@ -17,9 +17,8 @@ import type {
 
 const log = createLogger(import.meta.url);
 
-// Similarity threshold: if the top FTS result has content overlap > this,
-// treat as a duplicate and update instead of inserting.
-const DEDUP_SIMILARITY_THRESHOLD = 0.6;
+// Minimum Jaccard similarity to include in warnings
+const SIMILARITY_THRESHOLD = 0.3;
 
 /**
  * Compute a simple content overlap ratio between two strings.
@@ -33,94 +32,108 @@ function contentSimilarity(a: string, b: string): number {
   return union.size === 0 ? 0 : intersection.size / union.size;
 }
 
+export interface SimilarEntry {
+  entry: KnowledgeEntry;
+  similarity: number;
+  matchedBy: 'content' | 'title' | 'both';
+}
+
 /**
  * Knowledge Repository
  *
- * Provides data access for knowledge_entries with write-time dedup,
- * FTS search, scope filtering, and use_count tracking.
+ * Provides data access for knowledge_entries with write-time similarity
+ * warnings, FTS search, scope filtering, and use_count tracking.
  */
 class KnowledgeRepository {
   /**
-   * Save a new knowledge entry. Checks for near-duplicates via FTS before
-   * inserting — if a highly similar entry exists in the same scope/category,
-   * updates it rather than creating a duplicate.
+   * Save a new knowledge entry. Always creates a new entry.
+   * Checks for similar entries (by content and title) and returns them as
+   * warnings — the agent/user decides whether to supersede, deprecate, or keep both.
    */
   save(
     content: string,
     category: KnowledgeCategory,
     options: CreateKnowledgeOptions = {}
-  ): { entry: KnowledgeEntry; created: boolean; conflicts: KnowledgeEntry[] } {
+  ): { entry: KnowledgeEntry; created: true; similarEntries: SimilarEntry[] } {
     const scope = options.scope ?? 'global';
+    const title = options.title ?? '';
 
-    // Write-time dedup check
-    const similar = knowledgeDb.findSimilar(content, scope, category, 3);
-    for (const candidate of similar) {
-      const sim = contentSimilarity(content, candidate.content);
-      if (sim >= DEDUP_SIMILARITY_THRESHOLD) {
-        log.info('Knowledge: dedup hit, updating existing entry', {
-          id: candidate.id,
-          similarity: sim.toFixed(2),
-        });
-        // Update the existing entry with new content/metadata, bump confidence slightly
-        const updatedConfidence = Math.min(
-          0.95,
-          (options.confidence ?? candidate.confidence) + 0.02
-        );
-        knowledgeDb.update(candidate.id, {
-          content,
-          title: options.title ?? candidate.title,
-          confidence: updatedConfidence,
-          evidence: options.evidence ?? candidate.evidence,
-          tags: options.tags ?? candidate.tags,
-        });
-        const updated = knowledgeDb.getById(candidate.id);
-        return { entry: updated!, created: false, conflicts: [] };
-      }
-    }
-
-    // No duplicate — create new entry
+    // Always create the new entry
     const entry = knowledgeDb.create(content, category, options);
     log.info('Knowledge: created entry', { id: entry.id, scope, category });
 
-    // Detect conflicts: entries in same scope+category with overlapping but non-duplicate content
-    const conflicts = this.detectConflicts({ content, scope, category });
-    if (conflicts.length > 0) {
-      for (const conflict of conflicts) {
-        if (conflict.status === 'active') {
-          knowledgeDb.updateStatus(conflict.id, 'contested');
-        }
-      }
-      log.info('Knowledge: conflicts detected', {
+    // Find similar entries by content (FTS on full index: title+content+tags+category)
+    const similarEntries = this.findSimilarEntries(entry.id, content, title, scope, category);
+
+    // Record event if similar entries found
+    if (similarEntries.length > 0) {
+      log.info('Knowledge: similar entries found', {
         newId: entry.id,
-        conflictIds: conflicts.map((c) => c.id),
+        similar: similarEntries.map((s) => ({
+          id: s.entry.id,
+          similarity: s.similarity.toFixed(2),
+          matchedBy: s.matchedBy,
+        })),
+      });
+      knowledgeDb.recordEvent({
+        eventType: 'potential_duplicate',
+        entryId: entry.id,
+        metadata: {
+          similarEntries: similarEntries.map((s) => ({
+            id: s.entry.id,
+            title: s.entry.title,
+            category: s.entry.category,
+            similarity: +s.similarity.toFixed(2),
+            matchedBy: s.matchedBy,
+          })),
+        },
       });
     }
 
-    return { entry, created: true, conflicts };
+    return { entry, created: true, similarEntries };
   }
 
   /**
-   * Detect potential conflicts: entries in same scope+category with overlapping
-   * keywords but different enough content to suggest contradiction.
+   * Find similar entries by content and title in one pass.
+   * Uses FTS to recall candidates from both content and title, then scores
+   * each candidate by Jaccard content similarity.
    */
-  private detectConflicts(entry: {
-    content: string;
-    scope: string;
-    category: string;
-  }): KnowledgeEntry[] {
-    const candidates = knowledgeDb.search({
-      query: entry.content.split(/\s+/).slice(0, 5).join(' '),
-      scope: entry.scope,
-      category: entry.category as KnowledgeCategory,
-      limit: 5,
-      includeDeprecated: false,
-    });
+  private findSimilarEntries(
+    excludeId: string,
+    content: string,
+    title: string,
+    scope: string,
+    category: string
+  ): SimilarEntry[] {
+    const seen = new Map<string, SimilarEntry>();
 
-    // Same topic (sim >= 0.3) but different enough not to be a dedup (< DEDUP_SIMILARITY_THRESHOLD)
-    return candidates.filter((c) => {
-      const sim = contentSimilarity(entry.content, c.content);
-      return sim >= 0.3 && sim < DEDUP_SIMILARITY_THRESHOLD;
-    });
+    // Content-based candidates (using findSimilar — FTS on first 100 chars)
+    const contentCandidates = knowledgeDb.findSimilar(content, scope, category, 5);
+    for (const c of contentCandidates) {
+      if (c.id === excludeId) continue;
+      const sim = contentSimilarity(content, c.content);
+      if (sim >= SIMILARITY_THRESHOLD) {
+        seen.set(c.id, { entry: c, similarity: sim, matchedBy: 'content' });
+      }
+    }
+
+    // Title-based candidates (FTS on title column)
+    if (title.length >= 3) {
+      const titleCandidates = knowledgeDb.findByTitle(title, scope, excludeId, 5);
+      for (const t of titleCandidates) {
+        if (t.id === excludeId) continue;
+        const existing = seen.get(t.id);
+        if (existing) {
+          existing.matchedBy = 'both';
+        } else {
+          const sim = contentSimilarity(content, t.content);
+          seen.set(t.id, { entry: t, similarity: sim, matchedBy: 'title' });
+        }
+      }
+    }
+
+    // Sort by similarity descending
+    return [...seen.values()].sort((a, b) => b.similarity - a.similarity);
   }
 
   /**

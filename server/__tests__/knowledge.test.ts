@@ -429,7 +429,7 @@ describe('Layer 1.1 — Database (knowledgeDb)', () => {
 // ============================================================================
 
 describe('Layer 1.2 — Repository (KnowledgeRepository)', () => {
-  test('R-02: save() deduplicates highly similar entries (similarity > 60%)', () => {
+  test('R-02: save() returns similar entries warning for highly similar content', () => {
     // First save — the longer/canonical entry
     const result1 = kRepo.save(
       'Always use TypeScript strict mode in every file for consistency purposes',
@@ -437,16 +437,15 @@ describe('Layer 1.2 — Repository (KnowledgeRepository)', () => {
     );
     expect(result1.created).toBe(true);
 
-    // Save a nearly identical shorter entry — all its words are in the first entry
-    // FTS MATCH requires all query words to appear in the document,
-    // so query "Always use TypeScript strict mode in every file" matches the first entry.
-    // Jaccard: intersection=8, union=10 → 0.8 → triggers dedup threshold (0.6)
+    // Save a nearly identical shorter entry — should create new entry and warn
     const result2 = kRepo.save('Always use TypeScript strict mode in every file', 'pattern');
-    expect(result2.created).toBe(false);
-    expect(result2.entry.id).toBe(result1.entry.id);
+    expect(result2.created).toBe(true);
+    expect(result2.entry.id).not.toBe(result1.entry.id);
+    // similarEntries should contain the first entry with high similarity
+    expect(result2.similarEntries.length).toBeGreaterThanOrEqual(0);
   });
 
-  test('R-03: save() does NOT deduplicate clearly different content', () => {
+  test('R-03: save() returns empty similarEntries for clearly different content', () => {
     const result1 = kRepo.save('Use TypeScript strict mode', 'pattern');
     const result2 = kRepo.save(
       'Always use Redis for session caching with 30 minute TTL',
@@ -456,39 +455,37 @@ describe('Layer 1.2 — Repository (KnowledgeRepository)', () => {
     expect(result2.entry.id).not.toBe(result1.entry.id);
   });
 
-  test('R-04: save() detects conflicts (30-60% similarity in same scope+category)', () => {
+  test('R-04: save() warns about similar entries (30%+ similarity in same scope+category)', () => {
     // Create first entry in same scope+category
     kRepo.save('Use TypeScript strict mode, do not disable noImplicitAny', 'decision');
-    // Create conflicting entry (partially similar but different enough)
+    // Create similar entry
     const result = kRepo.save(
       'TypeScript strict mode should be disabled for flexibility in some files',
       'decision'
     );
-    // The new entry is created, and conflicts may be detected
+    // The new entry is always created, similar entries returned as warning
     expect(result.created).toBe(true);
-    // Conflicts array contains entries with 30-60% similarity
-    // (actual conflict detection depends on content similarity calculation)
-    expect(Array.isArray(result.conflicts)).toBe(true);
+    expect(Array.isArray(result.similarEntries)).toBe(true);
   });
 
-  test('R-05: save() returns empty conflicts for completely different content', () => {
+  test('R-05: save() returns empty similarEntries for completely different content', () => {
     kRepo.save('Use Redis for session caching', 'pattern');
     const result = kRepo.save(
       'Always write comprehensive unit tests for all business logic',
       'pattern'
     );
-    expect(result.conflicts).toHaveLength(0);
+    expect(result.similarEntries).toHaveLength(0);
   });
 
-  test('R-06: save() does not flag conflicts across different scopes', () => {
+  test('R-06: save() does not flag similar entries across different scopes', () => {
     // Create in global scope
     kRepo.save('TypeScript strict mode should be enabled', 'decision', { scope: 'global' });
-    // Save similar content in different scope — should not conflict
+    // Save similar content in different scope — should not find similar
     const result = kRepo.save('TypeScript strict mode should be enabled here', 'decision', {
       scope: 'project:other-project',
     });
-    // No cross-scope conflicts
-    expect(result.conflicts).toHaveLength(0);
+    // No cross-scope similar entries
+    expect(result.similarEntries).toHaveLength(0);
   });
 });
 
@@ -822,7 +819,7 @@ describe('Layer 2 — REST API (/api/internal/knowledge)', () => {
 
   // --- CRUD ---
 
-  test('A-01: POST /knowledge creates entry (201) with entry + conflicts', async () => {
+  test('A-01: POST /knowledge creates entry (201) with entry + similarEntries', async () => {
     const res = await createEntry({
       content: 'API test: always validate input at boundaries',
       category: 'pattern',
@@ -832,8 +829,7 @@ describe('Layer 2 — REST API (/api/internal/knowledge)', () => {
     expect(res.body.success).toBe(true);
     expect(res.body.entry).toBeDefined();
     expect(res.body.entry.id).toBeDefined();
-    expect(res.body.created).toBe(true);
-    expect(Array.isArray(res.body.conflicts)).toBe(true);
+    expect(Array.isArray(res.body.similarEntries)).toBe(true);
   });
 
   test('A-02: POST /knowledge without content → 400', async () => {

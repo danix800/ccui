@@ -69,24 +69,20 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
     }
 
     try {
-      const { entry, created, conflicts } = knowledgeRepo.save(
-        content,
-        category as KnowledgeCategory,
-        {
-          title: typeof title === 'string' ? title : undefined,
-          scope: parseScope(scope),
-          projectId: projectId as string | null | undefined,
-          branch: branch as string | null | undefined,
-          tags: Array.isArray(tags) ? (tags as string[]) : [],
-          confidence: typeof confidence === 'number' ? confidence : undefined,
-          sourceType: sourceType as 'session' | 'human' | 'extraction' | undefined,
-          sourceId: sourceId as string | null | undefined,
-          sourceTool: sourceTool as string | null | undefined,
-          evidence: Array.isArray(evidence) ? (evidence as string[]) : [],
-          supersedes: Array.isArray(supersedes) ? (supersedes as string[]) : [],
-        }
-      );
-      res.status(created ? 201 : 200).json({ success: true, entry, created, conflicts });
+      const { entry, similarEntries } = knowledgeRepo.save(content, category as KnowledgeCategory, {
+        title: typeof title === 'string' ? title : undefined,
+        scope: parseScope(scope),
+        projectId: projectId as string | null | undefined,
+        branch: branch as string | null | undefined,
+        tags: Array.isArray(tags) ? (tags as string[]) : [],
+        confidence: typeof confidence === 'number' ? confidence : undefined,
+        sourceType: sourceType as 'session' | 'human' | 'extraction' | undefined,
+        sourceId: sourceId as string | null | undefined,
+        sourceTool: sourceTool as string | null | undefined,
+        evidence: Array.isArray(evidence) ? (evidence as string[]) : [],
+        supersedes: Array.isArray(supersedes) ? (supersedes as string[]) : [],
+      });
+      res.status(201).json({ success: true, entry, similarEntries });
     } catch (error) {
       log.error('Knowledge: save error', { err: error });
       res.status(500).json({ error: (error as Error).message });

@@ -1794,8 +1794,9 @@ async def save_knowledge(
       - 'preference': User or team preferences for tools, style, conventions
       - 'fact': Project facts: URLs, ports, API limits, credentials structure
 
-    The system automatically deduplicates similar entries in the same scope/category.
-    If a highly similar entry already exists, it will be updated rather than duplicated.
+    The system checks for similar entries and returns warnings if found.
+    A new entry is always created — review the warnings and use
+    link_knowledge(action='supersede') to replace older entries if appropriate.
 
     Args:
         title: A concise, self-contained summary (10-50 chars recommended).
@@ -1851,13 +1852,24 @@ async def save_knowledge(
                 data = response.json()
                 entry = data.get("entry", {})
                 payload: dict = {"id": entry.get("id")}
-                conflicts = data.get("conflicts", [])
-                if conflicts:
-                    payload["conflicts"] = [
-                        {"id": c.get("id"), "content": c.get("content", "")[:80]}
-                        for c in conflicts
-                    ]
-                    payload["conflict_note"] = "Review conflicts with link_knowledge to resolve."
+                similar = data.get("similarEntries", [])
+                if similar:
+                    lines = []
+                    for s in similar:
+                        e = s.get("entry", {})
+                        sim = s.get("similarity", 0)
+                        matched = s.get("matchedBy", "content")
+                        sim_pct = f"{sim * 100:.0f}%"
+                        lines.append(
+                            f'- [{e.get("id","")[:8]}] [{e.get("category","")}] '
+                            f'"{e.get("title","")}" (similarity: {sim_pct}, matched by: {matched})'
+                        )
+                    payload["similar_entries_warning"] = (
+                        "Similar entries already exist in the knowledge store:\n"
+                        + "\n".join(lines)
+                        + "\nReview with query_knowledge(entry_ids=[...]) and use "
+                        "link_knowledge(action='supersede') to replace if appropriate."
+                    )
                 return json.dumps(payload)
             else:
                 return f"Error saving knowledge: HTTP {response.status_code} — {response.text[:200]}"

@@ -138,7 +138,8 @@ export type KnowledgeEventType =
   | 'extraction_archaeology'
   | 'feedback_relevance'
   | 'feedback_quality'
-  | 'threshold_adjusted';
+  | 'threshold_adjusted'
+  | 'potential_duplicate';
 
 export interface RecordEventOptions {
   eventType: KnowledgeEventType;
@@ -822,6 +823,57 @@ const knowledgeDb = {
       return rows.map(rowToEntry);
     } catch {
       // FTS query may fail if content has special chars — return empty
+      return [];
+    }
+  },
+
+  // Find entries with similar titles via FTS (for duplicate warning at write time)
+  findByTitle: (title: string, scope: string, excludeId?: string, limit = 5): KnowledgeEntry[] => {
+    const queryText = title
+      .replace(/['"*()^{}[\]]/g, ' ')
+      .replace(/(^|\s)-/g, '$1')
+      .trim();
+    if (!queryText || queryText.length < 3) return [];
+
+    const { ftsParam, matchExpr, useLike } = buildFtsQuery(queryText);
+
+    const excludeClause = excludeId ? 'AND ke.id != ?' : '';
+    const baseParams = excludeId ? [scope, excludeId, limit] : [scope, limit];
+
+    if (useLike) {
+      const rows = db
+        .prepare(
+          `
+        SELECT ke.* FROM knowledge_entries ke
+        WHERE ke.title LIKE ?
+          AND ke.scope = ?
+          ${excludeClause}
+          AND ke.status = 'active'
+        LIMIT ?
+      `
+        )
+        .all(`%${queryText}%`, ...baseParams) as KnowledgeEntryRow[];
+      return rows.map(rowToEntry);
+    }
+
+    try {
+      const rows = db
+        .prepare(
+          `
+        SELECT ke.*, knowledge_fts.rank AS fts_rank
+        FROM knowledge_entries ke
+        JOIN knowledge_fts ON knowledge_fts.rowid = ke.rowid
+        WHERE knowledge_fts.title ${matchExpr}
+          AND ke.scope = ?
+          ${excludeClause}
+          AND ke.status = 'active'
+        ORDER BY knowledge_fts.rank
+        LIMIT ?
+      `
+        )
+        .all(ftsParam, ...baseParams) as (KnowledgeEntryRow & { fts_rank?: number })[];
+      return rows.map(rowToEntry);
+    } catch {
       return [];
     }
   },
