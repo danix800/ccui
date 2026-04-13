@@ -159,10 +159,14 @@ function migrateFtsTables(database: Database.Database): void {
         .prepare(`SELECT sql FROM sqlite_master WHERE type='table' AND name=?`)
         .get(tableName) as { sql: string } | undefined;
       if (!row) return true; // Table doesn't exist, will be created fresh
+      const sql = row.sql.toLowerCase();
       const hasTarget =
-        row.sql.toLowerCase().includes(`tokenize='${targetTokenize}'`) ||
-        row.sql.toLowerCase().includes(`tokenize = '${targetTokenize}'`);
-      return !hasTarget;
+        sql.includes(`tokenize='${targetTokenize}'`) ||
+        sql.includes(`tokenize = '${targetTokenize}'`);
+      if (!hasTarget) return true; // tokenizer mismatch
+      // Also check for missing columns (e.g. title added later)
+      if (tableName === 'knowledge_fts' && !sql.includes('title')) return true;
+      return false;
     } catch {
       return false;
     }
