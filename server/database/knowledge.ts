@@ -462,19 +462,24 @@ const knowledgeDb = {
 
     const placeholders = seedIds.map(() => '?').join(',');
 
-    // Clean up related rows (no FK cascade in SQLite without pragma)
-    db.prepare(`DELETE FROM session_knowledge_refs WHERE entry_id IN (${placeholders})`).run(
-      ...seedIds
-    );
-    db.prepare(`DELETE FROM knowledge_feedback WHERE entry_id IN (${placeholders})`).run(
-      ...seedIds
-    );
+    const doDelete = db.transaction(() => {
+      // Clean up related rows (no FK cascade in SQLite without pragma)
+      db.prepare(`DELETE FROM session_knowledge_refs WHERE entry_id IN (${placeholders})`).run(
+        ...seedIds
+      );
+      db.prepare(`DELETE FROM knowledge_feedback WHERE entry_id IN (${placeholders})`).run(
+        ...seedIds
+      );
 
-    // Delete the seed entries themselves
-    const result = db.prepare(`DELETE FROM knowledge_entries WHERE source_type = 'seed'`).run() as {
-      changes: number;
-    };
-    return result.changes;
+      // Delete the seed entries themselves
+      return (
+        db.prepare(`DELETE FROM knowledge_entries WHERE source_type = 'seed'`).run() as {
+          changes: number;
+        }
+      ).changes;
+    });
+
+    return doDelete();
   },
 
   // Increment use_count and update last_used_at
