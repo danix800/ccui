@@ -1798,8 +1798,14 @@ async def save_knowledge(
     If a highly similar entry already exists, it will be updated rather than duplicated.
 
     Args:
-        title: A concise semantic summary of the knowledge (shown in catalog)
-        content: The knowledge itself (be concise and specific)
+        title: A concise, self-contained summary (10-50 chars recommended).
+            Shown as a one-line catalog index — too short loses precision,
+            too long bloats the injected system prompt.
+            Do NOT repeat the category in the title (catalog already shows [category] title).
+        content: The full knowledge entry (200-800 chars recommended).
+            Must be understandable without reading the original session.
+            Include: what, why, and how-to-avoid/how-to-use.
+            Avoid: verbose prose, full code listings, session-specific context.
         category: One of: pattern | decision | gotcha | preference | fact
         scope: 'global', 'project:<project_id>', or 'branch:<branch_name>'
         tags: Optional list of tags for filtering (e.g. ["websocket", "auth"])

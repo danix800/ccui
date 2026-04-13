@@ -53,6 +53,23 @@ Only extract knowledge that would genuinely help a future session working on a s
 
 If the answer is "maybe" — skip it. Only extract clear, actionable knowledge.
 
+### Title & content guidelines:
+
+**Title** (10-50 chars):
+
+- Self-contained summary — a reader seeing only the title should know what this is about
+- Do NOT repeat the category in the title — catalog already shows `[gotcha] title`, so writing "XXX (Gotcha)" is redundant
+- Bad: "bug修复" (too vague), "Stream closed 错误 (Gotcha)" (repeats category), "在 ChatInterface.tsx 的 useEffect 中因为 deps 数组缺少 sessionId 导致..." (too long)
+- Good: "useEffect stale closure — 缺少 sessionId dep", "Stream closed 错误在 CLI 子进程内部被吞掉"
+
+**Content** (200-800 chars):
+
+- Must stand alone — understandable without the original session context
+- Structure: what happened → why → how to avoid or apply
+- Include key details: file paths, function names, error messages when relevant
+- Avoid: full code blocks (use snippets), step-by-step debugging logs, verbose narrative
+- If content exceeds 800 chars, split into multiple focused entries or trim to essentials
+
 ## Process
 
 1. Call `archaeology_get_pending_sessions()` to find sessions with unprocessed messages
