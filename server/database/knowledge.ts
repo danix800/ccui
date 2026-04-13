@@ -1113,6 +1113,7 @@ const knowledgeDb = {
       byStatus: Record<string, number>;
       byCategory: Record<string, number>;
       bySourceType: Record<string, number>;
+      byScope: Record<string, number>;
       confidenceHistogram: Record<string, number>;
     };
     activity: {
@@ -1148,6 +1149,11 @@ const knowledgeDb = {
         `SELECT source_type, COUNT(*) as cnt FROM knowledge_entries WHERE status != 'deleted' GROUP BY source_type`
       )
       .all() as { source_type: string; cnt: number }[];
+    const scopeRows = db
+      .prepare(
+        `SELECT scope, COUNT(*) as cnt FROM knowledge_entries WHERE status != 'deleted' GROUP BY scope`
+      )
+      .all() as { scope: string; cnt: number }[];
 
     // Confidence histogram: 5 buckets (0-0.2, 0.2-0.4, 0.4-0.6, 0.6-0.8, 0.8-1.0)
     const confRows = db
@@ -1242,6 +1248,7 @@ const knowledgeDb = {
         byStatus: toRecord(statusRows, 'status'),
         byCategory: toRecord(categoryRows, 'category'),
         bySourceType: toRecord(sourceTypeRows, 'source_type'),
+        byScope: toRecord(scopeRows, 'scope'),
         confidenceHistogram: toRecord(confRows, 'bucket'),
       },
       activity: {

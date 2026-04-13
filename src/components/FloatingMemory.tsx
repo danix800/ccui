@@ -821,6 +821,21 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
                   <option value="extraction">extraction</option>
                 </select>
 
+                {/* Scope filter */}
+                <select
+                  value={filters.scope}
+                  onChange={(e) => setFilters({ ...filters, scope: e.target.value })}
+                  className="text-xs border border-gray-300 dark:border-gray-600 rounded px-1.5 py-1 min-w-[5rem] max-w-[8rem] truncate bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                >
+                  <option value="">{t('memory.entries.allScopes')}</option>
+                  {metrics?.inventory?.byScope &&
+                    Object.keys(metrics.inventory.byScope).map((s) => (
+                      <option key={s} value={s}>
+                        {s === 'global' ? 'global' : s.replace('project:', '')}
+                      </option>
+                    ))}
+                </select>
+
                 {/* Search */}
                 <div className="flex-1 relative">
                   <Search

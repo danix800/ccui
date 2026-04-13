@@ -41,6 +41,7 @@ export interface KnowledgeMetrics {
     byStatus: Record<string, number>;
     byCategory: Record<string, number>;
     bySourceType: Record<string, number>;
+    byScope: Record<string, number>;
     confidenceHistogram: Record<string, number>;
   };
   activity: {
@@ -62,6 +63,7 @@ export interface KnowledgeFilters {
   category: KnowledgeCategory | '';
   status: '' | 'active' | 'deprecated' | 'contested';
   sourceType: string;
+  scope: string;
   q: string;
 }
 
@@ -103,6 +105,7 @@ export function useKnowledge(): UseKnowledgeReturn {
     category: '',
     status: '',
     sourceType: '',
+    scope: '',
     q: '',
   });
 
@@ -137,6 +140,7 @@ export function useKnowledge(): UseKnowledgeReturn {
       params.set('offset', String((page - 1) * PAGE_SIZE));
       if (filters.category) params.set('category', filters.category);
       if (filters.sourceType) params.set('sourceType', filters.sourceType);
+      if (filters.scope) params.set('scope', filters.scope);
       if (filters.status) {
         params.set('status', filters.status);
       } else {
@@ -309,7 +313,7 @@ export function useKnowledge(): UseKnowledgeReturn {
   // Reset page on filter change
   useEffect(() => {
     setPage(1);
-  }, [filters.category, filters.status, filters.sourceType, filters.q]);
+  }, [filters.category, filters.status, filters.sourceType, filters.scope, filters.q]);
 
   return {
     entries,

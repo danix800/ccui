@@ -403,7 +403,8 @@
       "search": "Search knowledge...",
       "allCategories": "All categories",
       "allStatuses": "All statuses",
-      "allSources": "All sources"
+      "allSources": "All sources",
+      "allScopes": "All scopes"
     },
     "add": {
       "button": "Add",
