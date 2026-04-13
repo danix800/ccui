@@ -246,6 +246,7 @@ function parseKnowledgeToolResult(toolResult: unknown): KnowledgeToolEntry[] {
             content: typeof e.content === 'string' ? e.content : '',
             category: typeof e.category === 'string' ? e.category : 'fact',
             confidence: typeof e.confidence === 'number' ? e.confidence : 0,
+            status: typeof e.status === 'string' ? e.status : undefined,
           }));
       }
     } catch {

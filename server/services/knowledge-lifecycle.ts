@@ -13,8 +13,8 @@ class KnowledgeLifecycleService {
   start(): void {
     log.info('Starting knowledge lifecycle service');
 
-    // Reseed on every startup: clear old seed entries and re-import from seed file
-    knowledgeRepo.reseed();
+    // Reseed on startup only if seed file content has changed
+    knowledgeRepo.reseedIfChanged();
 
     // Run cleanup once on startup
     this.runCleanup();
@@ -49,8 +49,14 @@ class KnowledgeLifecycleService {
       const stats = runKnowledgeCleanup();
       this.lastCleanupAt = Date.now();
 
-      const { decayed, deprecated, deleted, resolved } = stats;
-      if (decayed > 0 || deprecated > 0 || deleted > 0 || resolved > 0) {
+      const { decayed, deprecated, purgedDeprecated, purgedDeleted, resolved } = stats;
+      if (
+        decayed > 0 ||
+        deprecated > 0 ||
+        purgedDeprecated > 0 ||
+        purgedDeleted > 0 ||
+        resolved > 0
+      ) {
         log.info('Knowledge lifecycle cleanup completed', { ...stats });
       } else {
         log.debug('Knowledge lifecycle cleanup: nothing to do');

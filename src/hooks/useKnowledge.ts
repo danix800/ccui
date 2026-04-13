@@ -8,7 +8,7 @@ const log = createLogger('useKnowledge');
 // ── Types ──────────────────────────────────────────────────────────────────
 
 export type KnowledgeCategory = 'pattern' | 'decision' | 'gotcha' | 'preference' | 'fact';
-export type KnowledgeStatus = 'active' | 'deprecated' | 'contested';
+export type KnowledgeStatus = 'active' | 'deprecated' | 'contested' | 'deleted';
 
 export interface KnowledgeEntry {
   id: string;

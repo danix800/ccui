@@ -2203,13 +2203,17 @@ async def cleanup_knowledge() -> str:
 @mcp.tool()
 async def delete_knowledge(entry_id: str) -> str:
     """
-    Permanently delete a knowledge entry by ID.
+    Soft-delete a knowledge entry by ID.
 
-    This is a hard-delete and cannot be undone. Use link_knowledge(action='deprecate')
-    for a soft-delete that can be recovered via cleanup_knowledge.
+    Marks the entry as 'deleted'. It will no longer appear in queries or
+    injections, but session refs are preserved. A background cleanup job
+    will hard-delete it after 30 days if no active sessions reference it.
+
+    Use link_knowledge(action='deprecate') instead if the knowledge is
+    outdated but still has reference value.
 
     Args:
-        entry_id: The ID of the knowledge entry to permanently delete
+        entry_id: The ID of the knowledge entry to delete
     """
     try:
         async with httpx.AsyncClient() as client:
@@ -2219,7 +2223,7 @@ async def delete_knowledge(entry_id: str) -> str:
                 timeout=30.0,
             )
             if response.status_code == 200:
-                return f"Knowledge entry {entry_id} permanently deleted."
+                return f"Knowledge entry {entry_id} marked as deleted (soft-delete). It will be permanently removed after 30 days."
             elif response.status_code == 404:
                 return f"Entry {entry_id} not found."
             else:

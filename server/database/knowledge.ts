@@ -8,7 +8,7 @@ import { db, getFtsTokenizer } from '@server/database/connection';
 
 export type KnowledgeScope = 'global' | `project:${string}` | `branch:${string}`;
 export type KnowledgeCategory = 'pattern' | 'decision' | 'gotcha' | 'preference' | 'fact';
-export type KnowledgeStatus = 'active' | 'deprecated' | 'contested';
+export type KnowledgeStatus = 'active' | 'deprecated' | 'contested' | 'deleted';
 export type KnowledgeSourceType = 'session' | 'human' | 'extraction' | 'seed';
 
 export interface KnowledgeEntryRow {
@@ -77,6 +77,7 @@ export interface KnowledgeEntry {
 }
 
 export interface CreateKnowledgeOptions {
+  id?: string;
   title?: string;
   scope?: KnowledgeScope;
   projectId?: string | null;
@@ -284,8 +285,8 @@ const knowledgeDb = {
     category: KnowledgeCategory,
     options: CreateKnowledgeOptions = {}
   ): KnowledgeEntry => {
-    const id = randomUUID();
     const {
+      id: providedId,
       title = '',
       scope = 'global',
       projectId = null,
@@ -299,12 +300,30 @@ const knowledgeDb = {
       supersedes = [],
     } = options;
 
+    const id = providedId ?? randomUUID();
+
     db.prepare(
       `
       INSERT INTO knowledge_entries (
         id, content, title, scope, project_id, branch, category, tags,
         confidence, source_type, source_id, source_tool, evidence, supersedes
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        content = excluded.content,
+        title = excluded.title,
+        scope = excluded.scope,
+        project_id = excluded.project_id,
+        branch = excluded.branch,
+        category = excluded.category,
+        tags = excluded.tags,
+        confidence = excluded.confidence,
+        source_type = excluded.source_type,
+        source_id = excluded.source_id,
+        source_tool = excluded.source_tool,
+        evidence = excluded.evidence,
+        supersedes = excluded.supersedes,
+        status = 'active',
+        updated_at = datetime('now')
     `
     ).run(
       id,
@@ -345,8 +364,10 @@ const knowledgeDb = {
     const conditions = ids.map((id) => (id.length < 36 ? `id LIKE ? || '%'` : `id = ?`));
     let sql = `SELECT * FROM knowledge_entries WHERE (${conditions.join(' OR ')})`;
     if (!includeDeprecated) {
-      sql += ` AND status != 'deprecated'`;
+      sql += ` AND status NOT IN ('deprecated', 'deleted')`;
     }
+    // When includeDeprecated=true, return ALL statuses (including deleted)
+    // so callers can check current status of referenced entries
     const rows = db.prepare(sql).all(...ids) as KnowledgeEntryRow[];
     return rows.map(rowToEntry);
   },
@@ -413,8 +434,18 @@ const knowledgeDb = {
     return result.changes > 0;
   },
 
-  // Delete entry
+  // Soft-delete entry (mark as deleted, keep data for grace period)
   delete: (id: string): boolean => {
+    const result = db
+      .prepare(
+        `UPDATE knowledge_entries SET status = 'deleted', updated_at = datetime('now') WHERE id = ?`
+      )
+      .run(id) as { changes: number };
+    return result.changes > 0;
+  },
+
+  // Hard-delete entry (permanent removal, for lifecycle cleanup only)
+  hardDelete: (id: string): boolean => {
     // FTS is kept in sync by the knowledge_ad trigger
     const result = db.prepare('DELETE FROM knowledge_entries WHERE id = ?').run(id) as {
       changes: number;
@@ -451,37 +482,16 @@ const knowledgeDb = {
     return counts;
   },
 
-  // Delete only seed entries (source_type = 'seed')
-  deleteSeedEntries: (): number => {
-    // Collect IDs of all seed entries first
-    const seedIds = (
-      db.prepare("SELECT id FROM knowledge_entries WHERE source_type = 'seed'").all() as Array<{
-        id: string;
-      }>
-    ).map((r) => r.id);
-
-    if (seedIds.length === 0) return 0;
-
-    const placeholders = seedIds.map(() => '?').join(',');
-
-    const doDelete = db.transaction(() => {
-      // Clean up related rows (no FK cascade in SQLite without pragma)
-      db.prepare(`DELETE FROM session_knowledge_refs WHERE entry_id IN (${placeholders})`).run(
-        ...seedIds
-      );
-      db.prepare(`DELETE FROM knowledge_feedback WHERE entry_id IN (${placeholders})`).run(
-        ...seedIds
-      );
-
-      // Delete the seed entries themselves
-      return (
-        db.prepare(`DELETE FROM knowledge_entries WHERE source_type = 'seed'`).run() as {
-          changes: number;
-        }
-      ).changes;
-    });
-
-    return doDelete();
+  // Deprecate seed entries (soft-delete: mark as deprecated, preserve refs)
+  deprecateSeedEntries: (): number => {
+    const result = db
+      .prepare(
+        `UPDATE knowledge_entries
+         SET status = 'deprecated', updated_at = datetime('now')
+         WHERE source_type = 'seed' AND status IN ('active', 'contested')`
+      )
+      .run() as { changes: number };
+    return result.changes;
   },
 
   // Increment use_count and update last_used_at
@@ -571,7 +581,9 @@ const knowledgeDb = {
       const params: (string | number)[] = [rawFtsQuery, minConfidence];
 
       if (!includeDeprecated) {
-        sql += " AND ke.status != 'deprecated'";
+        sql += " AND ke.status NOT IN ('deprecated', 'deleted')";
+      } else {
+        sql += " AND ke.status != 'deleted'";
       }
 
       const scopeClause = buildScopeClause(scope, scopes, 'ke');
@@ -616,7 +628,9 @@ const knowledgeDb = {
         const likeParams: (string | number)[] = [`%${sanitized}%`, minConfidence];
 
         if (!includeDeprecated) {
-          sql += " AND ke.status != 'deprecated'";
+          sql += " AND ke.status NOT IN ('deprecated', 'deleted')";
+        } else {
+          sql += " AND ke.status != 'deleted'";
         }
 
         const likeScopeClause = buildScopeClause(scope, scopes, 'ke');
@@ -654,7 +668,9 @@ const knowledgeDb = {
       ftsParams.push(minConfidence);
 
       if (!includeDeprecated) {
-        sql += " AND ke.status != 'deprecated'";
+        sql += " AND ke.status NOT IN ('deprecated', 'deleted')";
+      } else {
+        sql += " AND ke.status != 'deleted'";
       }
 
       const ftsScopeClause = buildScopeClause(scope, scopes, 'ke');
@@ -708,7 +724,7 @@ const knowledgeDb = {
       SELECT COUNT(*) as cnt FROM knowledge_entries ke
       JOIN knowledge_fts ON knowledge_fts.rowid = ke.rowid
       WHERE knowledge_fts MATCH ?
-        AND ke.status != 'deprecated'
+        AND ke.status NOT IN ('deprecated', 'deleted')
     `);
     for (const term of terms) {
       try {
@@ -743,7 +759,9 @@ const knowledgeDb = {
       whereSql += ' AND status = ?';
       whereParams.push(status);
     } else if (!includeDeprecated) {
-      whereSql += " AND status != 'deprecated'";
+      whereSql += " AND status NOT IN ('deprecated', 'deleted')";
+    } else {
+      whereSql += " AND status != 'deleted'";
     }
 
     if (scope) {
@@ -992,18 +1010,39 @@ const knowledgeDb = {
     return resolved;
   },
 
-  // Purge old deprecated entries
-  purgeOldDeprecated: (daysThreshold: number = 90): number => {
-    const result = db
-      .prepare(
-        `
-      DELETE FROM knowledge_entries
-      WHERE status = 'deprecated'
-        AND updated_at < datetime('now', '-' || ? || ' days')
-    `
-      )
-      .run(daysThreshold) as { changes: number };
-    return result.changes;
+  // Purge old soft-deleted entries (hard-delete after grace period, skip if active session refs)
+  purgeOldEntries: (
+    deprecatedDays: number = 90,
+    deletedDays: number = 30
+  ): { deprecated: number; deleted: number } => {
+    const purge = db.transaction(() => {
+      // Purge deprecated entries older than deprecatedDays with no active session refs
+      const dep = db
+        .prepare(
+          `
+        DELETE FROM knowledge_entries
+        WHERE status = 'deprecated'
+          AND updated_at < datetime('now', '-' || ? || ' days')
+          AND id NOT IN (SELECT entry_id FROM session_knowledge_refs)
+      `
+        )
+        .run(deprecatedDays) as { changes: number };
+
+      // Purge deleted entries older than deletedDays with no active session refs
+      const del = db
+        .prepare(
+          `
+        DELETE FROM knowledge_entries
+        WHERE status = 'deleted'
+          AND updated_at < datetime('now', '-' || ? || ' days')
+          AND id NOT IN (SELECT entry_id FROM session_knowledge_refs)
+      `
+        )
+        .run(deletedDays) as { changes: number };
+
+      return { deprecated: dep.changes, deleted: del.changes };
+    });
+    return purge();
   },
 
   // Count entries by source_id (to check if a session already saved knowledge)
@@ -1021,20 +1060,26 @@ const knowledgeDb = {
     byCategory: Record<string, number>;
     byStatus: Record<string, number>;
   } => {
-    const totalRow = db.prepare(`SELECT COUNT(*) as cnt FROM knowledge_entries`).get() as {
-      cnt: number;
-    };
+    const totalRow = db
+      .prepare(`SELECT COUNT(*) as cnt FROM knowledge_entries WHERE status != 'deleted'`)
+      .get() as { cnt: number };
 
     const scopeRows = db
-      .prepare(`SELECT scope, COUNT(*) as cnt FROM knowledge_entries GROUP BY scope`)
+      .prepare(
+        `SELECT scope, COUNT(*) as cnt FROM knowledge_entries WHERE status != 'deleted' GROUP BY scope`
+      )
       .all() as { scope: string; cnt: number }[];
 
     const categoryRows = db
-      .prepare(`SELECT category, COUNT(*) as cnt FROM knowledge_entries GROUP BY category`)
+      .prepare(
+        `SELECT category, COUNT(*) as cnt FROM knowledge_entries WHERE status != 'deleted' GROUP BY category`
+      )
       .all() as { category: string; cnt: number }[];
 
     const statusRows = db
-      .prepare(`SELECT status, COUNT(*) as cnt FROM knowledge_entries GROUP BY status`)
+      .prepare(
+        `SELECT status, COUNT(*) as cnt FROM knowledge_entries WHERE status != 'deleted' GROUP BY status`
+      )
       .all() as { status: string; cnt: number }[];
 
     const toRecord = (rows: { cnt: number }[], key: string): Record<string, number> => {
@@ -1081,9 +1126,9 @@ const knowledgeDb = {
     const daysStr = String(days);
 
     // --- Inventory ---
-    const totalRow = db.prepare(`SELECT COUNT(*) as cnt FROM knowledge_entries`).get() as {
-      cnt: number;
-    };
+    const totalRow = db
+      .prepare(`SELECT COUNT(*) as cnt FROM knowledge_entries WHERE status != 'deleted'`)
+      .get() as { cnt: number };
     const statusRows = db
       .prepare(`SELECT status, COUNT(*) as cnt FROM knowledge_entries GROUP BY status`)
       .all() as { status: string; cnt: number }[];

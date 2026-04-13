@@ -89,8 +89,11 @@ const InjectionEntryRow: React.FC<{
   loading: boolean;
   onFeedback: (entryId: string, rating: 'good' | 'poor') => void;
 }> = ({ index, entry, loading, onFeedback }) => {
+  const isRemoved = entry.status === 'deleted' || entry.status === 'deprecated';
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5 text-sm overflow-hidden">
+    <div
+      className={`flex items-center gap-2 px-3 py-1.5 text-sm overflow-hidden ${isRemoved ? 'opacity-50' : ''}`}
+    >
       <span className="flex-shrink-0 w-3 text-left text-[10px] text-gray-400 tabular-nums">
         {index}
       </span>
@@ -100,7 +103,9 @@ const InjectionEntryRow: React.FC<{
         {entry.category}
       </span>
       <ContentPopover content={entry.content} alwaysShow={!!entry.title}>
-        <span className="block truncate text-gray-700 dark:text-gray-300 cursor-default">
+        <span
+          className={`block truncate cursor-default ${isRemoved ? 'line-through text-gray-400 dark:text-gray-500' : 'text-gray-700 dark:text-gray-300'}`}
+        >
           {entry.title || entry.content}
         </span>
       </ContentPopover>
@@ -110,14 +115,14 @@ const InjectionEntryRow: React.FC<{
       <div className="flex gap-1 flex-shrink-0">
         <button
           onClick={() => onFeedback(entry.id, 'good')}
-          disabled={loading}
+          disabled={loading || isRemoved}
           className="p-0.5 rounded transition-colors text-gray-300 hover:text-green-500 dark:text-gray-600 dark:hover:text-green-400"
         >
           <ThumbsUp className="w-3 h-3" />
         </button>
         <button
           onClick={() => onFeedback(entry.id, 'poor')}
-          disabled={loading}
+          disabled={loading || isRemoved}
           className="p-0.5 rounded transition-colors text-gray-300 hover:text-red-500 dark:text-gray-600 dark:hover:text-red-400"
         >
           <ThumbsDown className="w-3 h-3" />

@@ -655,7 +655,13 @@ describe('Layer 1.4 — buildKnowledgeBlock async safety (I-12, I-16, I-21)', ()
 describe('Layer 1.5 — Cleanup Job (runKnowledgeCleanup)', () => {
   test('C-01: empty database → all counts are 0', () => {
     const stats = runCleanup();
-    expect(stats).toEqual({ decayed: 0, deprecated: 0, deleted: 0, resolved: 0 });
+    expect(stats).toEqual({
+      decayed: 0,
+      deprecated: 0,
+      purgedDeprecated: 0,
+      purgedDeleted: 0,
+      resolved: 0,
+    });
   });
 
   test('C-02: all active recent entries → all counts are 0', () => {
@@ -664,7 +670,8 @@ describe('Layer 1.5 — Cleanup Job (runKnowledgeCleanup)', () => {
     const stats = runCleanup();
     expect(stats.decayed).toBe(0);
     expect(stats.deprecated).toBe(0);
-    expect(stats.deleted).toBe(0);
+    expect(stats.purgedDeprecated).toBe(0);
+    expect(stats.purgedDeleted).toBe(0);
   });
 
   test('C-03: stale entries get decayed/deprecated; old deprecated get purged', () => {
@@ -689,8 +696,39 @@ describe('Layer 1.5 — Cleanup Job (runKnowledgeCleanup)', () => {
     // staleEntry might get decayed (confidence > 0.1) or deprecated (confidence < 0.3 and stale)
     expect(stats.deprecated).toBeGreaterThanOrEqual(0);
     // oldDeprecated (100 days old) should be purged
-    expect(stats.deleted).toBeGreaterThanOrEqual(1);
+    expect(stats.purgedDeprecated).toBeGreaterThanOrEqual(1);
     expect(kDb.getById(oldDeprecated.id)).toBeNull();
+  });
+
+  test('C-03b: old deleted entries get purged after 30 days', () => {
+    const entry = kDb.create('To be deleted', 'pattern');
+    // Soft-delete it
+    kDb.delete(entry.id);
+    // Age it past the 30-day threshold
+    testDb
+      .prepare(`UPDATE knowledge_entries SET updated_at = datetime('now', '-35 days') WHERE id = ?`)
+      .run(entry.id);
+
+    const stats = runCleanup();
+    expect(stats.purgedDeleted).toBeGreaterThanOrEqual(1);
+    expect(kDb.getById(entry.id)).toBeNull();
+  });
+
+  test('C-03c: deprecated entry with active session ref is NOT purged', () => {
+    const entry = kDb.create('Referenced deprecated', 'pattern');
+    // Add a session ref
+    kDb.addSessionRef('test-session-ref', entry.id, 'injection');
+    // Deprecate and age it
+    testDb
+      .prepare(
+        `UPDATE knowledge_entries SET status = 'deprecated', updated_at = datetime('now', '-100 days') WHERE id = ?`
+      )
+      .run(entry.id);
+
+    const stats = runCleanup();
+    // Should NOT be purged because it has a session ref
+    expect(kDb.getById(entry.id)).not.toBeNull();
+    expect(kDb.getById(entry.id)!.status).toBe('deprecated');
   });
 
   test('C-04: idempotency — second cleanup call returns all zeros', () => {
@@ -704,7 +742,13 @@ describe('Layer 1.5 — Cleanup Job (runKnowledgeCleanup)', () => {
 
     runCleanup(); // first run purges it
     const stats2 = runCleanup(); // second run: nothing to do
-    expect(stats2).toEqual({ decayed: 0, deprecated: 0, deleted: 0, resolved: 0 });
+    expect(stats2).toEqual({
+      decayed: 0,
+      deprecated: 0,
+      purgedDeprecated: 0,
+      purgedDeleted: 0,
+      resolved: 0,
+    });
   });
 });
 
@@ -924,7 +968,7 @@ describe('Layer 2 — REST API (/api/internal/knowledge)', () => {
     expect(res.body.entry.confidence).toBe(0.9);
   });
 
-  test('A-11: DELETE /knowledge/:id → 200; subsequent GET → 404', async () => {
+  test('A-11: DELETE /knowledge/:id → 200 (soft-delete); subsequent GET returns entry with status=deleted', async () => {
     const created = await createEntry({
       content: 'API delete test entry',
       category: 'pattern',
@@ -934,11 +978,13 @@ describe('Layer 2 — REST API (/api/internal/knowledge)', () => {
     const delRes = await request(BASE()).delete(`${KNOWLEDGE_BASE}/${id}`);
     expect(delRes.status).toBe(200);
 
-    // Remove from cleanup list since already deleted
-    createdIds = createdIds.filter((i) => i !== id);
-
+    // Entry still exists but with status 'deleted'
     const getRes = await request(BASE()).get(`${KNOWLEDGE_BASE}/${id}`);
-    expect(getRes.status).toBe(404);
+    expect(getRes.status).toBe(200);
+    expect(getRes.body.entry.status).toBe('deleted');
+
+    // Remove from cleanup list
+    createdIds = createdIds.filter((i) => i !== id);
   });
 
   // --- Lifecycle ---
@@ -1094,8 +1140,8 @@ describe('E2E S-01 — Complete Knowledge Lifecycle', () => {
     testDb
       .prepare(`UPDATE knowledge_entries SET updated_at = datetime('now', '-91 days') WHERE id = ?`)
       .run(entry.id);
-    const purged = kDb.purgeOldDeprecated(90);
-    expect(purged).toBeGreaterThanOrEqual(1);
+    const purged = kDb.purgeOldEntries(90, 30);
+    expect(purged.deprecated).toBeGreaterThanOrEqual(1);
     expect(kDb.getById(entry.id)).toBeNull();
   });
 });

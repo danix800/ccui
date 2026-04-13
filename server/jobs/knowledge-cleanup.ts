@@ -7,18 +7,22 @@ export interface CleanupStats {
   decayed: number;
   deprecated: number;
   resolved: number;
-  deleted: number;
+  purgedDeprecated: number;
+  purgedDeleted: number;
 }
 
 export function runKnowledgeCleanup(): CleanupStats {
   const decayed = knowledgeDb.decayStaleEntries(30, 0.1, 0.1);
   const deprecated = knowledgeDb.deprecateLowConfidence(0.3, 30);
   const resolved = knowledgeDb.resolveContestedEntries(0.3, 7);
-  const deleted = knowledgeDb.purgeOldDeprecated(90);
+  const { deprecated: purgedDeprecated, deleted: purgedDeleted } = knowledgeDb.purgeOldEntries(
+    90,
+    30
+  );
 
-  const stats = { decayed, deprecated, resolved, deleted };
+  const stats = { decayed, deprecated, resolved, purgedDeprecated, purgedDeleted };
 
-  if (decayed > 0 || deprecated > 0 || resolved > 0 || deleted > 0) {
+  if (decayed > 0 || deprecated > 0 || resolved > 0 || purgedDeprecated > 0 || purgedDeleted > 0) {
     log.info('Knowledge cleanup completed', stats);
   }
 

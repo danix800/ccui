@@ -17,6 +17,7 @@ export interface KnowledgeToolEntry {
   content: string;
   category: string;
   confidence: number;
+  status?: string;
 }
 
 interface KnowledgeRefBadgeProps {
@@ -140,6 +141,34 @@ export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
   const { t } = useTranslation('chat');
   const [expanded, setExpanded] = useState(true);
   const [confidenceOverrides, setConfidenceOverrides] = useState<Record<string, number>>({});
+  const [statusOverrides, setStatusOverrides] = useState<Record<string, string>>({});
+
+  // Fetch current status for all referenced entries (they may have been deleted/deprecated since)
+  useEffect(() => {
+    if (entries.length === 0) return;
+    const ids = entries.map((e) => e.id);
+    fetch('/api/internal/knowledge/batch-get', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids, includeDeprecated: true }),
+    })
+      .then((r) => r.json())
+      .then((data: { entries?: Array<{ id: string; status: string }> }) => {
+        if (!data.entries) return;
+        const map: Record<string, string> = {};
+        for (const e of data.entries) {
+          if (e.status !== 'active') map[e.id] = e.status;
+        }
+        // IDs not returned at all → hard-deleted
+        for (const id of ids) {
+          if (!data.entries.some((e) => e.id === id)) map[id] = 'deleted';
+        }
+        if (Object.keys(map).length > 0) setStatusOverrides(map);
+      })
+      .catch(() => {
+        /* silent — status display is best-effort */
+      });
+  }, [entries]);
 
   const i18nPrefix = variant === 'save' ? 'memory.saveResult' : 'memory.queryResult';
 
@@ -189,43 +218,51 @@ export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
 
         {/* Entries */}
         <div className="divide-y divide-blue-100 dark:divide-blue-900/50">
-          {entries.map((entry, index) => (
-            <div
-              key={entry.id}
-              className="flex items-center gap-2 px-3 py-1.5 text-xs overflow-hidden"
-            >
-              <span className="flex-shrink-0 w-3 text-left text-[10px] text-gray-400 tabular-nums">
-                {index + 1}
-              </span>
-              <span
-                className={`flex-shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium ${CATEGORY_COLORS[entry.category] ?? ''}`}
+          {entries.map((entry, index) => {
+            const currentStatus = statusOverrides[entry.id] ?? entry.status;
+            const isRemoved = currentStatus === 'deleted' || currentStatus === 'deprecated';
+            return (
+              <div
+                key={entry.id}
+                className={`flex items-center gap-2 px-3 py-1.5 text-xs overflow-hidden ${isRemoved ? 'opacity-50' : ''}`}
               >
-                {entry.category}
-              </span>
-              <ContentPopover content={entry.content} alwaysShow={!!entry.title}>
-                <span className="block truncate text-gray-700 dark:text-gray-300 cursor-default">
-                  {entry.title || entry.content}
+                <span className="flex-shrink-0 w-5 text-left text-[10px] text-gray-400 tabular-nums">
+                  {index + 1}
                 </span>
-              </ContentPopover>
-              <span className="flex-shrink-0 text-xs text-gray-400 tabular-nums w-8 text-right">
-                {(confidenceOverrides[entry.id] ?? entry.confidence).toFixed(2)}
-              </span>
-              <div className="flex gap-1 flex-shrink-0">
-                <button
-                  onClick={() => handleFeedback(entry.id, 'good')}
-                  className="p-0.5 rounded transition-colors text-gray-300 hover:text-green-500 dark:text-gray-600 dark:hover:text-green-400"
+                <span
+                  className={`flex-shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium ${CATEGORY_COLORS[entry.category] ?? ''}`}
                 >
-                  <ThumbsUp className="w-3 h-3" />
-                </button>
-                <button
-                  onClick={() => handleFeedback(entry.id, 'poor')}
-                  className="p-0.5 rounded transition-colors text-gray-300 hover:text-red-500 dark:text-gray-600 dark:hover:text-red-400"
-                >
-                  <ThumbsDown className="w-3 h-3" />
-                </button>
+                  {entry.category}
+                </span>
+                <ContentPopover content={entry.content} alwaysShow={!!entry.title}>
+                  <span
+                    className={`block truncate cursor-default ${isRemoved ? 'line-through text-gray-400 dark:text-gray-500' : 'text-gray-700 dark:text-gray-300'}`}
+                  >
+                    {entry.title || entry.content}
+                  </span>
+                </ContentPopover>
+                <span className="flex-shrink-0 text-xs text-gray-400 tabular-nums w-8 text-right">
+                  {(confidenceOverrides[entry.id] ?? entry.confidence).toFixed(2)}
+                </span>
+                <div className="flex gap-1 flex-shrink-0">
+                  <button
+                    onClick={() => handleFeedback(entry.id, 'good')}
+                    disabled={isRemoved}
+                    className="p-0.5 rounded transition-colors text-gray-300 hover:text-green-500 dark:text-gray-600 dark:hover:text-green-400"
+                  >
+                    <ThumbsUp className="w-3 h-3" />
+                  </button>
+                  <button
+                    onClick={() => handleFeedback(entry.id, 'poor')}
+                    disabled={isRemoved}
+                    className="p-0.5 rounded transition-colors text-gray-300 hover:text-red-500 dark:text-gray-600 dark:hover:text-red-400"
+                  >
+                    <ThumbsDown className="w-3 h-3" />
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

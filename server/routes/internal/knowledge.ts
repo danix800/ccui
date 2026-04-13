@@ -380,11 +380,15 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
   );
 
   // ============================================================================
-  // POST /api/internal/knowledge/reseed — clear seed entries and re-import
+  // POST /api/internal/knowledge/reseed — reseed if seed file content changed
   // ============================================================================
   router.post('/knowledge/reseed', localhostOnly, (_req: Request, res: Response): void => {
     try {
-      const result = knowledgeRepo.reseed();
+      const result = knowledgeRepo.reseedIfChanged();
+      if (result === null) {
+        res.json({ success: true, skipped: true, reason: 'seed file unchanged' });
+        return;
+      }
       log.info('Knowledge: reseed completed', result);
       res.json({ success: true, ...result });
     } catch (error) {

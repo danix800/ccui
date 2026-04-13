@@ -214,7 +214,7 @@ export function extractKeywords(text: string, maxKeywords: number = 8): string[]
  */
 function getTotalActiveCount(): number {
   const stats = knowledgeRepo.stats();
-  return stats.total - (stats.byStatus['deprecated'] ?? 0);
+  return stats.total - (stats.byStatus['deprecated'] ?? 0) - (stats.byStatus['deleted'] ?? 0);
 }
 
 export interface BuildKnowledgeBlockOptions {

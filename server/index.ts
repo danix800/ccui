@@ -134,7 +134,12 @@ if (backfilled > 0) {
 // Run knowledge store cleanup on startup (non-fatal)
 try {
   const cleanupStats = runKnowledgeCleanup();
-  if (cleanupStats.decayed > 0 || cleanupStats.deprecated > 0 || cleanupStats.deleted > 0) {
+  if (
+    cleanupStats.decayed > 0 ||
+    cleanupStats.deprecated > 0 ||
+    cleanupStats.purgedDeprecated > 0 ||
+    cleanupStats.purgedDeleted > 0
+  ) {
     log.info('Startup knowledge cleanup', { ...cleanupStats });
   }
 } catch (err) {

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { db } from '@server/database/connection';
@@ -300,7 +301,11 @@ class KnowledgeRepository {
     return refs
       .map((ref) => {
         const entry = knowledgeDb.getById(ref.entryId);
-        if (!entry) return null;
+        if (!entry) {
+          // Entry was hard-deleted (should be rare after soft-delete migration).
+          // Skip silently — lifecycle cleanup will remove orphaned refs eventually.
+          return null;
+        }
         return {
           entry,
           refType: ref.refType,
@@ -638,14 +643,42 @@ class KnowledgeRepository {
   }
 
   /**
-   * Delete only seed entries and re-import them from the seed file.
-   * Preserves all user-created entries.
+   * Deprecate old seed entries and re-import from the seed file.
+   * Preserves all user-created entries. Old seeds become deprecated
+   * (not hard-deleted) so active session refs are not broken.
    */
-  reseed(): { deleted: number; seeded: number } {
-    const deleted = knowledgeDb.deleteSeedEntries();
-    log.info('Knowledge: cleared seed entries for reseed', { deleted });
+  reseed(): { deprecated: number; seeded: number } {
+    const deprecated = knowledgeDb.deprecateSeedEntries();
+    log.info('Knowledge: deprecated seed entries for reseed', { deprecated });
     const seeded = this.importSeeds();
-    return { deleted, seeded };
+    return { deprecated, seeded };
+  }
+
+  /**
+   * Reseed only if the seed file content has changed since last import.
+   * Uses a CRC32-based numeric checksum stored in knowledge_config.
+   * Returns null if skipped (no change), or the reseed result.
+   */
+  reseedIfChanged(): { deprecated: number; seeded: number } | null {
+    const seedContent = this.readSeedFile();
+    if (seedContent === null) return null;
+
+    const newChecksum = this.computeChecksum(seedContent);
+    const stored = knowledgeDb.getConfig('seed_checksum');
+
+    if (stored && stored.value === newChecksum) {
+      log.debug('Knowledge: seed file unchanged, skipping reseed', {
+        checksum: newChecksum,
+      });
+      return null;
+    }
+
+    log.info('Knowledge: seed file changed, reseeding', {
+      oldChecksum: stored?.value ?? null,
+      newChecksum,
+    });
+    const result = this.reseed();
+    return result;
   }
 
   /**
@@ -665,11 +698,16 @@ class KnowledgeRepository {
   private importSeeds(): number {
     let seeded = 0;
     try {
-      const seedPath = new URL('../data/seed-knowledge.json', import.meta.url);
-      const seedData = JSON.parse(readFileSync(seedPath, 'utf-8'));
+      const seedContent = this.readSeedFile();
+      if (seedContent === null) return 0;
+
+      const seedData = JSON.parse(seedContent);
       if (Array.isArray(seedData)) {
         for (const seed of seedData) {
+          // Deterministic ID: same seed content always gets the same ID
+          const seedId = this.computeSeedId(seed.content, seed.category, seed.scope ?? 'global');
           knowledgeDb.create(seed.content, seed.category, {
+            id: seedId,
             title: typeof seed.title === 'string' ? seed.title : undefined,
             scope: seed.scope,
             tags: seed.tags ?? [],
@@ -682,11 +720,48 @@ class KnowledgeRepository {
           seeded++;
         }
       }
-      log.info('Knowledge: imported seed entries', { seeded });
+      // Always save checksum after successful import so reseedIfChanged() can skip next time
+      const checksum = this.computeChecksum(seedContent);
+      knowledgeDb.setConfig('seed_checksum', checksum, 'auto');
+      log.info('Knowledge: imported seed entries', { seeded, checksum });
     } catch (err) {
       log.warn('Knowledge: failed to load seed data (continuing without seeds)', { err });
     }
     return seeded;
+  }
+
+  private readSeedFile(): string | null {
+    try {
+      const seedPath = new URL('../data/seed-knowledge.json', import.meta.url);
+      return readFileSync(seedPath, 'utf-8');
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Compute a numeric checksum from seed file content.
+   * Uses first 8 hex chars of SHA-256 parsed as integer, fitting in REAL column.
+   */
+  private computeChecksum(content: string): number {
+    const hex = createHash('sha256').update(content).digest('hex').slice(0, 8);
+    return parseInt(hex, 16);
+  }
+
+  /**
+   * Compute a deterministic UUID-like ID for a seed entry.
+   * Same content+category+scope always produces the same ID.
+   */
+  private computeSeedId(content: string, category: string, scope: string): string {
+    const hash = createHash('sha256').update(`${scope}:${category}:${content}`).digest('hex');
+    // Format as UUID v5-like: 8-4-4-4-12
+    return [
+      hash.slice(0, 8),
+      hash.slice(8, 12),
+      hash.slice(12, 16),
+      hash.slice(16, 20),
+      hash.slice(20, 32),
+    ].join('-');
   }
 }
 
