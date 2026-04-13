@@ -13,8 +13,8 @@ class KnowledgeLifecycleService {
   start(): void {
     log.info('Starting knowledge lifecycle service');
 
-    // Seed knowledge if store is empty (first-time bootstrap)
-    knowledgeRepo.seedIfEmpty();
+    // Reseed on every startup: clear old seed entries and re-import from seed file
+    knowledgeRepo.reseed();
 
     // Run cleanup once on startup
     this.runCleanup();
