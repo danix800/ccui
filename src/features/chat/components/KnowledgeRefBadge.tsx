@@ -138,7 +138,7 @@ export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
   variant = 'query',
 }) => {
   const { t } = useTranslation('chat');
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const [confidenceOverrides, setConfidenceOverrides] = useState<Record<string, number>>({});
 
   const i18nPrefix = variant === 'save' ? 'memory.saveResult' : 'memory.queryResult';
