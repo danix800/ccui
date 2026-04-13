@@ -212,6 +212,8 @@ export function formatKnowledgeCatalog(
 
   const sections: string[] = [];
 
+  const formatLine = `Format: [id] [category] title (tags: ...)  — use id in get_knowledge(entry_ids=["id", ...])`;
+
   if (projectEntries.length > 0) {
     sections.push(
       `## Project knowledge (${projectEntries.length} entries)\n` +
@@ -242,6 +244,7 @@ export function formatKnowledgeCatalog(
   return (
     `\n<shared-knowledge-catalog source="ccui-knowledge-store" matched="${matched}" total="${total}">\n` +
     `${behaviorHints}\n\n` +
+    `${formatLine}\n\n` +
     `${body}\n\n` +
     `${footer}\n` +
     `</shared-knowledge-catalog>\n`
