@@ -11,6 +11,21 @@ const knowledgeDbTyped = knowledgeDb as unknown as KnowledgeDb;
 const CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const LAST_CLEANUP_KEY = 'last_cleanup_at';
 
+interface CleanupStatus {
+  lastRunAt: number | null;
+  lastRunResult: 'success' | 'error' | null;
+  lastRunStats: {
+    decayed: number;
+    deprecated: number;
+    purgedDeprecated: number;
+    purgedDeleted: number;
+    resolved: number;
+  } | null;
+  lastRunDurationMs: number | null;
+  nextRunAt: number;
+  isRunning: boolean;
+}
+
 /** Milliseconds from now until next local midnight (00:00). */
 function msUntilMidnight(): number {
   const now = new Date();
@@ -22,6 +37,15 @@ function msUntilMidnight(): number {
 
 class KnowledgeLifecycleService {
   private midnightTimer: NodeJS.Timeout | null = null;
+
+  private status: CleanupStatus = {
+    lastRunAt: null,
+    lastRunResult: null,
+    lastRunStats: null,
+    lastRunDurationMs: null,
+    nextRunAt: Date.now() + msUntilMidnight(),
+    isRunning: false,
+  };
 
   start(): void {
     log.info('Starting knowledge lifecycle service');
@@ -60,9 +84,12 @@ class KnowledgeLifecycleService {
   /** Schedule a cleanup at the next local midnight, then chain the next day. */
   private scheduleMidnight(): void {
     const delay = msUntilMidnight();
-    log.debug('Knowledge cleanup scheduled for next midnight', {
+    this.status.nextRunAt = Date.now() + delay;
+
+    log.debug('Knowledge lifecycle: scheduled next cleanup', {
       delayMs: delay,
       delayHours: +(delay / 3600000).toFixed(1),
+      nextRunAt: new Date(this.status.nextRunAt).toISOString(),
     });
 
     this.midnightTimer = setTimeout(() => {
@@ -75,12 +102,20 @@ class KnowledgeLifecycleService {
   }
 
   private runCleanup(): void {
+    const startTime = Date.now();
+    this.status.isRunning = true;
+
     try {
       const stats = runKnowledgeCleanup();
       knowledgeDbTyped.setConfig(LAST_CLEANUP_KEY, Date.now(), 'auto');
 
       // Take metrics snapshot for trend observability
       knowledgeDbTyped.takeMetricsSnapshot();
+
+      this.status.lastRunAt = Date.now();
+      this.status.lastRunResult = 'success';
+      this.status.lastRunStats = stats;
+      this.status.lastRunDurationMs = Date.now() - startTime;
 
       const { decayed, deprecated, purgedDeprecated, purgedDeleted, resolved } = stats;
       if (
@@ -90,13 +125,25 @@ class KnowledgeLifecycleService {
         purgedDeleted > 0 ||
         resolved > 0
       ) {
-        log.info('Knowledge lifecycle cleanup completed', { ...stats });
+        log.info('Knowledge lifecycle cleanup completed', {
+          ...stats,
+          durationMs: this.status.lastRunDurationMs,
+        });
       } else {
         log.debug('Knowledge lifecycle cleanup: nothing to do');
       }
     } catch (err) {
+      this.status.lastRunResult = 'error';
+      this.status.lastRunDurationMs = Date.now() - startTime;
       log.error('Knowledge lifecycle cleanup failed', { err });
+    } finally {
+      this.status.isRunning = false;
     }
+  }
+
+  /** Get current lifecycle status for API */
+  getStatus(): CleanupStatus {
+    return { ...this.status };
   }
 }
 
