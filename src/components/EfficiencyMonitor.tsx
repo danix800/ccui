@@ -453,11 +453,13 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
             {lifecycleStatus.isRunning ? (
               <>
                 <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                <span className="text-xs">正在运行...</span>
+                <span className="text-xs">{t('memory.efficiency.lifecycle.running')}</span>
               </>
             ) : (
               <>
-                <span className="text-xs text-muted-foreground">下次衰减</span>
+                <span className="text-xs text-muted-foreground">
+                  {t('memory.efficiency.lifecycle.nextRun')}
+                </span>
                 <span className="text-xs font-mono font-medium">{timeUntilNext}</span>
               </>
             )}
@@ -465,9 +467,9 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
           <div className="h-3.5 w-px bg-border" />
           <div className="flex items-center gap-3 text-[10px]">
             <span className="text-muted-foreground">
-              上次运行:{' '}
+              {t('memory.efficiency.lifecycle.lastRun')}:{' '}
               {lifecycleStatus.lastRunAt
-                ? new Date(lifecycleStatus.lastRunAt).toLocaleString('zh-CN', {
+                ? new Date(lifecycleStatus.lastRunAt).toLocaleString(undefined, {
                     month: '2-digit',
                     day: '2-digit',
                     hour: '2-digit',
@@ -482,18 +484,22 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
                     lifecycleStatus.lastRunResult === 'success' ? 'text-green-500' : 'text-red-500'
                   }
                 >
-                  {lifecycleStatus.lastRunResult === 'success' ? '成功' : '失败'}
+                  {lifecycleStatus.lastRunResult === 'success'
+                    ? t('memory.efficiency.lifecycle.success')
+                    : t('memory.efficiency.lifecycle.failed')}
                 </span>
                 {lifecycleStatus.lastRunDurationMs && (
                   <span className="text-muted-foreground">
-                    耗时 {lifecycleStatus.lastRunDurationMs}ms
+                    {t('memory.efficiency.lifecycle.duration')} {lifecycleStatus.lastRunDurationMs}
+                    ms
                   </span>
                 )}
               </>
             )}
             {lifecycleStatus.lastRunStats && (
               <span className="text-muted-foreground">
-                衰减{lifecycleStatus.lastRunStats.decayed} 废弃
+                {t('memory.efficiency.lifecycle.decayed')}
+                {lifecycleStatus.lastRunStats.decayed} {t('memory.efficiency.lifecycle.deprecated')}
                 {lifecycleStatus.lastRunStats.deprecated}
               </span>
             )}
@@ -563,16 +569,18 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
         <div className="border-t border-gray-200 dark:border-gray-700 pt-2 mt-3">
           <div className="flex items-center justify-between mb-2">
             <h4 className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-              趋势
+              {t('memory.efficiency.trend.title')}
             </h4>
             <span className="text-[10px] text-muted-foreground">
-              {metricsHistory.dates.length} 天
+              {metricsHistory.dates.length} {t('memory.efficiency.trend.days')}
             </span>
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-4 gap-2">
             {/* Row 1 */}
             <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2 space-y-1">
-              <div className="text-[10px] text-gray-500 dark:text-gray-400">平均置信度</div>
+              <div className="text-[10px] text-gray-500 dark:text-gray-400">
+                {t('memory.efficiency.trend.avgConfidence')}
+              </div>
               <Sparkline
                 data={(metricsHistory.series.avg_confidence?.slice(-30) || []).filter(
                   (v): v is number => v !== null
@@ -582,7 +590,9 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
               />
             </div>
             <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2 space-y-1">
-              <div className="text-[10px] text-gray-500 dark:text-gray-400">活跃条目</div>
+              <div className="text-[10px] text-gray-500 dark:text-gray-400">
+                {t('memory.efficiency.trend.activeCount')}
+              </div>
               <Sparkline
                 data={(metricsHistory.series.active_count?.slice(-30) || []).filter(
                   (v): v is number => v !== null
@@ -592,7 +602,9 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
               />
             </div>
             <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2 space-y-1">
-              <div className="text-[10px] text-gray-500 dark:text-gray-400">闲置条目</div>
+              <div className="text-[10px] text-gray-500 dark:text-gray-400">
+                {t('memory.efficiency.trend.staleCount')}
+              </div>
               <Sparkline
                 data={(metricsHistory.series.stale_count?.slice(-30) || []).filter(
                   (v): v is number => v !== null
@@ -601,9 +613,10 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
                 formatValue={(v) => String(Math.round(v))}
               />
             </div>
-            {/* Row 2 */}
             <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2 space-y-1">
-              <div className="text-[10px] text-gray-500 dark:text-gray-400">废弃条目</div>
+              <div className="text-[10px] text-gray-500 dark:text-gray-400">
+                {t('memory.efficiency.trend.deprecatedCount')}
+              </div>
               <Sparkline
                 data={(metricsHistory.series.deprecated_count?.slice(-30) || []).filter(
                   (v): v is number => v !== null
@@ -612,14 +625,53 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
                 formatValue={(v) => String(Math.round(v))}
               />
             </div>
+            {/* Row 2 */}
             <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2 space-y-1">
-              <div className="text-[10px] text-gray-500 dark:text-gray-400">总条目数</div>
+              <div className="text-[10px] text-gray-500 dark:text-gray-400">
+                {t('memory.efficiency.trend.totalEntries')}
+              </div>
               <Sparkline
                 data={(metricsHistory.series.total_entries?.slice(-30) || []).filter(
                   (v): v is number => v !== null
                 )}
-                trend="up"
+                trend="neutral"
                 formatValue={(v) => String(Math.round(v))}
+              />
+            </div>
+            <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2 space-y-1">
+              <div className="text-[10px] text-gray-500 dark:text-gray-400">
+                {t('memory.efficiency.trend.ftsHitRate')}
+              </div>
+              <Sparkline
+                data={(metricsHistory.series.fts_hit_rate?.slice(-30) || []).filter(
+                  (v): v is number => v !== null
+                )}
+                trend="up"
+                formatValue={(v) => `${(v * 100).toFixed(0)}%`}
+              />
+            </div>
+            <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2 space-y-1">
+              <div className="text-[10px] text-gray-500 dark:text-gray-400">
+                {t('memory.efficiency.trend.emptyRate')}
+              </div>
+              <Sparkline
+                data={(metricsHistory.series.empty_rate?.slice(-30) || []).filter(
+                  (v): v is number => v !== null
+                )}
+                trend="down"
+                formatValue={(v) => `${(v * 100).toFixed(0)}%`}
+              />
+            </div>
+            <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2 space-y-1">
+              <div className="text-[10px] text-gray-500 dark:text-gray-400">
+                {t('memory.efficiency.trend.citationRate')}
+              </div>
+              <Sparkline
+                data={(metricsHistory.series.citation_rate?.slice(-30) || []).filter(
+                  (v): v is number => v !== null
+                )}
+                trend="up"
+                formatValue={(v) => `${(v * 100).toFixed(0)}%`}
               />
             </div>
           </div>

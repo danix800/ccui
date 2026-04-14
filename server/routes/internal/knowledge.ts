@@ -228,7 +228,7 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
   // ============================================================================
   // GET /api/internal/knowledge/lifecycle/status — lifecycle service status
   // ============================================================================
-  router.get('/knowledge/lifecycle/status', localhostOnly, (req: Request, res: Response): void => {
+  router.get('/knowledge/lifecycle/status', localhostOnly, (_req: Request, res: Response): void => {
     try {
       const status = knowledgeLifecycle.getStatus();
       res.json({ success: true, ...status });

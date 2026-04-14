@@ -371,7 +371,8 @@
         "success": "成功",
         "failed": "失败",
         "decayed": "衰减",
-        "deprecated": "废弃"
+        "deprecated": "废弃",
+        "duration": "耗时"
       },
       "trend": {
         "title": "趋势",
@@ -382,7 +383,8 @@
         "totalEntries": "总条目数",
         "ftsHitRate": "FTS 命中率",
         "emptyRate": "空注入率",
-        "citationRate": "引用率"
+        "citationRate": "引用率",
+        "days": "天"
       },
       "guide": {
         "injection": "注入指标",

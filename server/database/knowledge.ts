@@ -1497,6 +1497,46 @@ const knowledgeDb = {
         ],
       ];
 
+      // Compute ratio metrics (require active_count as denominator)
+      const activeCount = (
+        db.prepare(`SELECT COUNT(*) as v FROM knowledge_entries WHERE status = 'active'`).get() as {
+          v: number;
+        }
+      ).v;
+
+      if (activeCount > 0) {
+        const usedCount = (
+          db
+            .prepare(
+              `SELECT COUNT(*) as v FROM knowledge_entries WHERE status = 'active' AND use_count > 0`
+            )
+            .get() as { v: number }
+        ).v;
+        metrics.push(['fts_hit_rate', usedCount / activeCount]);
+
+        const unusedCount = (
+          db
+            .prepare(
+              `SELECT COUNT(*) as v FROM knowledge_entries WHERE status = 'active' AND use_count = 0`
+            )
+            .get() as { v: number }
+        ).v;
+        metrics.push(['empty_rate', unusedCount / activeCount]);
+
+        const withEvidenceCount = (
+          db
+            .prepare(
+              `SELECT COUNT(*) as v FROM knowledge_entries WHERE status = 'active' AND evidence IS NOT NULL AND evidence != '[]' AND evidence != ''`
+            )
+            .get() as { v: number }
+        ).v;
+        metrics.push(['citation_rate', withEvidenceCount / activeCount]);
+      } else {
+        metrics.push(['fts_hit_rate', 0]);
+        metrics.push(['empty_rate', 0]);
+        metrics.push(['citation_rate', 0]);
+      }
+
       const stmt = db.prepare(
         `INSERT OR IGNORE INTO knowledge_metrics_snapshots (snapshot_date, metric_key, value) VALUES (?, ?, ?)`
       );

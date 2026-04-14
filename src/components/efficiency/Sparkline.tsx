@@ -25,7 +25,7 @@ export const Sparkline: React.FC<SparklineProps> = ({
   formatValue = (v) => String(v),
   trend,
 }) => {
-  const { pathD, areaD, points, lastValue, minValue, maxValue } = useMemo(() => {
+  const { pathD, areaD, points, lastValue } = useMemo(() => {
     const validData = data.map((v, i) => ({ v, i })).filter((d) => d.v != null);
     if (validData.length === 0) {
       return { pathD: '', areaD: '', points: [], lastValue: null, minValue: 0, maxValue: 0 };
@@ -40,7 +40,8 @@ export const Sparkline: React.FC<SparklineProps> = ({
     const chartHeight = height - padding * 2;
 
     const points = validData.map(({ v, i }, idx) => {
-      const x = (idx / (validData.length - 1)) * width;
+      // Single data point: center it horizontally
+      const x = validData.length === 1 ? width / 2 : (idx / (validData.length - 1)) * width;
       const y = padding + chartHeight - ((v - minValue) / range) * chartHeight;
       return { x, y, v, label: labels[i] ?? undefined };
     });
@@ -52,7 +53,7 @@ export const Sparkline: React.FC<SparklineProps> = ({
     const lastValue = showLastValue && points.length > 0 ? points[points.length - 1].v : null;
 
     return { pathD, areaD, points, lastValue, minValue, maxValue };
-  }, [data, labels, width, height, color, fillOpacity, showDots, showLastValue]);
+  }, [data, labels, width, height, showLastValue]);
 
   const strokeColor = trend === 'up' ? '#22c55e' : trend === 'down' ? '#ef4444' : color;
 
