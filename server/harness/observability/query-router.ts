@@ -1,9 +1,10 @@
+import { serverLogAdapter } from '@server/harness/observability/server-log-adapter';
 import { createLogger } from '@server/utils/logger';
 
 const log = createLogger(import.meta.url);
 
 export interface ObservabilityQuery {
-  source?: string; // adapter name, e.g. 'stripe', 'github'
+  source?: string; // adapter name, e.g. 'server-log'
   queryType: string; // 'logs' | 'metrics' | 'events'
   query: string; // free-form query
   timeRange?: string; // e.g. '1h', '24h', '7d'
@@ -17,19 +18,33 @@ export interface ObservabilityResult {
 
 /**
  * Route observability queries to the appropriate adapter.
- * Phase 1: stub implementation — returns a "not configured" message.
- * Phase 2: will load adapter configs and route to external APIs.
+ *
+ * Supported sources:
+ * - 'server-log' (or omitted): query CCUI's own server.log file
+ *
+ * Unknown sources return an error message in data.
  */
 export async function queryObservability(query: ObservabilityQuery): Promise<ObservabilityResult> {
-  log.info('observability query', { source: query.source, queryType: query.queryType });
+  const source = query.source ?? 'server-log';
+  log.info('observability query', { source, queryType: query.queryType });
 
-  // Stub: no adapters configured yet
+  if (source === 'server-log') {
+    const entries = serverLogAdapter.query({
+      query: query.query,
+      timeRange: query.timeRange,
+    });
+    return {
+      source,
+      data: entries,
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  // Unknown adapter
+  log.warn('unknown observability adapter', { source });
   return {
-    source: query.source || 'none',
-    data: {
-      message:
-        'No observability adapters configured. Add adapter configs to enable external data queries.',
-    },
+    source,
+    data: { message: `Unknown adapter: '${source}'. Supported adapters: server-log` },
     timestamp: new Date().toISOString(),
   };
 }

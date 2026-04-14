@@ -30,6 +30,16 @@
     "source_tool": "manual"
   },
   {
+    "title": "Harness Engineering: Planner-Generator-Evaluator Workflow",
+    "content": "Harness Engineering orchestration workflow for AI-driven development:\n\n**Role: Planner**\nOrchestrates the full workflow using these steps:\n\n1. `create_feature_list(session_id, features)` — Create a feature checklist for the Generator to track\n2. `create_session(initial_message='<role>generator</role> ...')` — Launch Generator session; role tag at the start of initial_message is auto-replaced by full role prompt on server\n3. Wait for Generator callback → `get_report(session_id, type='completion')` — Retrieve Generator deliverable\n4. `create_session(initial_message='<role>evaluator</role> ...')` — Launch Evaluator with Generator's output\n5. `get_report(session_id, type='evaluation')` — Review evaluation report; decide to merge or iterate\n\n**Role Tags**: Place `<role>generator</role>` or `<role>evaluator</role>` at the START of initial_message. The server automatically replaces the tag with the full role system prompt.\n\n**Available MCP Tools for Harness Roles**:\n- `create_feature_list` — Initialize feature tracking\n- `update_feature` — Mark features as done/in-progress/blocked\n- `get_feature_list` — Query feature status (filter by status)\n- `get_feature_stats` — Get completion statistics\n- `submit_completion` — Generator submits deliverable report\n- `submit_evaluation` — Evaluator submits review with recommendation\n- `get_report` — Planner retrieves any report by session_id + type\n- `query_observability` — Query server logs, metrics, events for debugging",
+    "category": "pattern",
+    "scope": "global",
+    "tags": ["harness", "orchestration", "planner"],
+    "confidence": 0.9,
+    "source_type": "seed",
+    "source_tool": "manual"
+  },
+  {
     "title": "知识提取质量标准（Knowledge Extraction Quality Criteria）",
     "content": "知识提取质量标准（Knowledge Extraction Quality Criteria）：\n\n**提取范围**\n应提取：跨会话可复用知识、架构决策及理由、踩坑经验、代码模式、项目事实。\n不应提取：一次性调试信息、具体修复步骤、会话上下文、通用编程知识、已在 AGENT.md/CLAUDE.md 中的内容。\n\n**Title 规范（10-50 chars）**\n- 自包含摘要——仅看标题就能知道这条知识是关于什么的\n- 禁止在标题中重复 category（目录已显示 [gotcha] title，标题再写 (Gotcha) 是冗余）\n- 反例: \"bug修复\"（太模糊）、\"XXX (Gotcha)\"（重复分类）\n- 正例: \"useEffect stale closure — 缺少 sessionId dep\"\n\n**Content 规范（200-800 chars）**\n- 必须脱离原始会话上下文独立可读\n- 结构: 现象/事实 → 原因/决策理由 → 如何避免/如何使用\n- 包含关键细节: 文件路径、函数名、错误信息\n- 避免: 完整代码块（用片段）、调试日志流水账、冗长叙述\n- 超过 800 chars 应拆分为多条聚焦条目\n\n**其他要求**\n- 选择准确的 category（pattern/decision/gotcha/preference/fact）\n- 添加有意义的 tags\n- evidence 引用相关源文件路径\n- 创建前必须用 query_knowledge 检查去重",
     "category": "preference",
