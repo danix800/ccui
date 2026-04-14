@@ -1933,6 +1933,9 @@ async def query_knowledge(
     """
     Query the shared CCUI knowledge store for relevant entries.
 
+    Returns catalog summaries (title, category, tags) — NOT full content.
+    To read full content of specific entries, use get_knowledge(entry_ids=[...]).
+
     Supports full-text search (when query is provided) and structured filtering.
     Use this to retrieve cross-session, cross-project knowledge accumulated by
     any agent (Claude Code, Codex, OpenCode, or human-entered).
@@ -1988,7 +1991,11 @@ async def query_knowledge(
                     session_id = os.environ.get("APP_SESSION_ID", "")
                     await _write_session_refs(session_id, entry_ids, "tool_query")
 
-                return json.dumps({"count": len(entries), "entries": [_fmt_knowledge_entry(e) for e in entries]})
+                return json.dumps({
+                    "count": len(entries),
+                    "entries": [_fmt_knowledge_catalog_entry(e) for e in entries],
+                    "hint": "Use get_knowledge(entry_ids=[...]) to read full content of entries above.",
+                })
             else:
                 return f"Error querying knowledge: HTTP {response.status_code} — {response.text[:200]}"
     except Exception as e:
