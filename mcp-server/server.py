@@ -1767,6 +1767,19 @@ def _fmt_knowledge_entry(e: dict) -> dict:
     }
 
 
+def _fmt_knowledge_catalog_entry(e: dict) -> dict:
+    """Format a knowledge entry as catalog summary (title + ID only, no content)."""
+    return {
+        "id": e.get("id", "")[:8],
+        "title": e.get("title") or "",
+        "category": e.get("category", ""),
+        "confidence": e.get("confidence", 0),
+        "scope": e.get("scope", ""),
+        "tags": e.get("tags", []),
+        "updatedAt": (e.get("updatedAt") or "")[:10],
+    }
+
+
 @mcp.tool()
 async def save_knowledge(
     title: str,
