@@ -56,6 +56,32 @@ interface SessionOutlinePanelProps {
 const DETAIL_VALUES: OutlineDetail[] = ['user_only', 'with_reply', 'with_all_text', 'full'];
 
 // ---------------------------------------------------------------------------
+// HighlightText – renders text with matched query segments highlighted
+// ---------------------------------------------------------------------------
+
+const HighlightText: React.FC<{ text: string; query: string }> = ({ text, query }) => {
+  if (!query) return <>{text}</>;
+  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const parts = text.split(new RegExp(`(${escaped})`, 'gi'));
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 === 1 ? (
+          <mark
+            key={i}
+            className="bg-yellow-200 dark:bg-yellow-700 text-inherit rounded-sm not-italic"
+          >
+            {part}
+          </mark>
+        ) : (
+          <span key={i}>{part}</span>
+        )
+      )}
+    </>
+  );
+};
+
+// ---------------------------------------------------------------------------
 // DetailSelector – custom dropdown matching RawFileSelector style
 // ---------------------------------------------------------------------------
 
@@ -162,6 +188,12 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   const [rawCurrentFile, setRawCurrentFile] = useState<string>('main');
   const [copyToastMsg, setCopyToastMsg] = useState<string | null>(null);
 
+  // Search state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
   // Sync rawCurrentFile from rawData
   useEffect(() => {
     if (rawData?.currentFile) {
@@ -229,6 +261,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
       setSelectedBranch(null);
       setViewMode('linear');
       setRawCurrentFile('main');
+      setSearchQuery('');
     }
   }, [sessionId]);
 
@@ -273,6 +306,82 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
     return result;
   }, [activeMessageIds, entries]);
 
+  // Branch-filtered entries for Linear view (all entries shown, not search-filtered).
+  const branchFilteredEntries = useMemo(() => {
+    if (branchOptions.length > 1 && selectedBranch && selectedBranch.path.length > 0) {
+      return entries.filter(
+        (entry) =>
+          entry.messageType === 'compact_boundary' ||
+          (entry.uuid && selectedBranch.path.includes(entry.uuid))
+      );
+    }
+    return entries;
+  }, [entries, branchOptions, selectedBranch]);
+
+  // Ordered list of entries matching the search query (for navigation).
+  const matchedEntries = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    return branchFilteredEntries.filter((entry) => {
+      if (entry.messageType === 'compact_boundary') return false;
+      const contentMatch = entry.content?.toLowerCase().includes(q) ?? false;
+      const toolNameMatch = entry.toolName?.toLowerCase().includes(q) ?? false;
+      return contentMatch || toolNameMatch;
+    });
+  }, [branchFilteredEntries, searchQuery]);
+
+  // Set of matched entry IDs for O(1) lookup during rendering.
+  const matchedEntryIdSet = useMemo(
+    () => new Set(matchedEntries.map((e) => e.id)),
+    [matchedEntries]
+  );
+
+  // Clamp currentMatchIndex when matches change.
+  useEffect(() => {
+    if (matchedEntries.length === 0) {
+      setCurrentMatchIndex(0);
+    } else if (currentMatchIndex >= matchedEntries.length) {
+      setCurrentMatchIndex(0);
+    }
+  }, [matchedEntries, currentMatchIndex]);
+
+  // Navigation callbacks for cycling through search matches.
+  const goToNextMatch = useCallback(() => {
+    if (matchedEntries.length === 0) return;
+    const next = (currentMatchIndex + 1) % matchedEntries.length;
+    setCurrentMatchIndex(next);
+    const entry = matchedEntries[next];
+    onNavigate(entry.id, entry.messageIndex);
+  }, [matchedEntries, currentMatchIndex, onNavigate]);
+
+  const goToPrevMatch = useCallback(() => {
+    if (matchedEntries.length === 0) return;
+    const prev = (currentMatchIndex - 1 + matchedEntries.length) % matchedEntries.length;
+    setCurrentMatchIndex(prev);
+    const entry = matchedEntries[prev];
+    onNavigate(entry.id, entry.messageIndex);
+  }, [matchedEntries, currentMatchIndex, onNavigate]);
+
+  // Auto-scroll outline list to the current search match.
+  useEffect(() => {
+    if (matchedEntries.length === 0 || !listRef.current) return;
+    const entry = matchedEntries[currentMatchIndex];
+    if (!entry) return;
+    const el = listRef.current.querySelector(`[data-entry-id="${entry.id}"]`);
+    if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [matchedEntries, currentMatchIndex]);
+
+  // Jump to first match when search query produces results.
+  useEffect(() => {
+    if (matchedEntries.length > 0) {
+      setCurrentMatchIndex(0);
+      const entry = matchedEntries[0];
+      onNavigate(entry.id, entry.messageIndex);
+    }
+    // Only trigger when matchedEntries identity changes (query or entries changed).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matchedEntries]);
+
   // Auto-scroll the outline panel to keep the entire highlighted region visible.
   // Scroll to the last highlighted entry so the bottom of the range is always shown.
   // With `block: 'nearest'`, this only scrolls when the entry is outside the viewport.
@@ -291,6 +400,21 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
       lastActiveBtn.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
   }, [activeEntryIds]);
+
+  // Ctrl+F / Cmd+F to focus search input when panel has keyboard focus
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const handler = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'f' && viewMode === 'linear') {
+        e.preventDefault();
+        e.stopPropagation();
+        searchInputRef.current?.focus();
+      }
+    };
+    panel.addEventListener('keydown', handler);
+    return () => panel.removeEventListener('keydown', handler);
+  }, [viewMode]);
 
   // Auto-fetch raw data on first switch to raw mode
   const rawFetchedRef = useRef(false);
@@ -314,12 +438,14 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
 
   return (
     <div
-      className="relative flex-shrink-0 bg-white dark:bg-gray-900 border-l border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden"
+      ref={panelRef}
+      tabIndex={-1}
+      className="relative flex-shrink-0 bg-white dark:bg-gray-900 border-l border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden outline-none"
       style={{ width: width ?? 288 }}
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-gray-700">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-gray-700 gap-1.5">
+        <div className="flex items-center gap-2 flex-shrink-0">
           {/* View mode toggle */}
           <div className="flex rounded border border-gray-300 dark:border-gray-600 overflow-hidden">
             <button
@@ -358,8 +484,83 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
           </div>
         </div>
 
+        {/* Inline search – Linear view only */}
+        {viewMode === 'linear' && (
+          <div className="flex items-center gap-0.5 flex-1 min-w-0 px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 border border-transparent focus-within:border-gray-300 dark:focus-within:border-gray-600 transition-colors">
+            <svg
+              className="w-2.5 h-2.5 text-gray-400 flex-shrink-0"
+              viewBox="0 0 16 16"
+              fill="currentColor"
+            >
+              <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.099zm-5.242 1.156a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11z" />
+            </svg>
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  setSearchQuery('');
+                  searchInputRef.current?.blur();
+                } else if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (e.shiftKey) {
+                    goToPrevMatch();
+                  } else {
+                    goToNextMatch();
+                  }
+                }
+              }}
+              placeholder="Search..."
+              className="flex-1 min-w-0 bg-transparent text-[11px] text-gray-700 dark:text-gray-300 placeholder-gray-400 dark:placeholder-gray-500 outline-none"
+            />
+            {searchQuery.trim() && matchedEntries.length > 0 && (
+              <span className="text-[10px] text-gray-400 dark:text-gray-500 tabular-nums flex-shrink-0">
+                {currentMatchIndex + 1}/{matchedEntries.length}
+              </span>
+            )}
+            {searchQuery.trim() && matchedEntries.length === 0 && (
+              <span className="text-[10px] text-red-400 dark:text-red-500 flex-shrink-0">0</span>
+            )}
+            {searchQuery.trim() && (
+              <>
+                <button
+                  onClick={goToPrevMatch}
+                  disabled={matchedEntries.length === 0}
+                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 disabled:opacity-30 flex-shrink-0 p-0"
+                  title="Previous match (Shift+Enter)"
+                >
+                  <svg className="w-3 h-3" viewBox="0 0 16 16" fill="currentColor">
+                    <path d="M4.427 9.573a.75.75 0 0 1 0-1.06l3.25-3.25a.75.75 0 0 1 1.06 0l3.25 3.25a.75.75 0 1 1-1.06 1.06L8.207 6.853l-2.72 2.72a.75.75 0 0 1-1.06 0z" />
+                  </svg>
+                </button>
+                <button
+                  onClick={goToNextMatch}
+                  disabled={matchedEntries.length === 0}
+                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 disabled:opacity-30 flex-shrink-0 p-0"
+                  title="Next match (Enter)"
+                >
+                  <svg className="w-3 h-3" viewBox="0 0 16 16" fill="currentColor">
+                    <path d="M11.573 6.427a.75.75 0 0 1 0 1.06l-3.25 3.25a.75.75 0 0 1-1.06 0l-3.25-3.25a.75.75 0 1 1 1.06-1.06l2.72 2.72 2.72-2.72a.75.75 0 0 1 1.06 0z" />
+                  </svg>
+                </button>
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 flex-shrink-0 p-0"
+                  title="Clear search (Escape)"
+                >
+                  <svg className="w-3 h-3" viewBox="0 0 16 16" fill="currentColor">
+                    <path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.75.75 0 1 1 1.06 1.06L9.06 8l3.22 3.22a.75.75 0 1 1-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 0 1-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06z" />
+                  </svg>
+                </button>
+              </>
+            )}
+          </div>
+        )}
+
         {/* Right side: mode-specific controls */}
-        <div className="flex items-center gap-2 ml-auto">
+        <div className="flex items-center gap-2 flex-shrink-0">
           {viewMode === 'raw' ? (
             <>
               {/* File selector */}
@@ -505,91 +706,89 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
             </div>
           )
         ) : (
-          // Linear view (existing)
-          (() => {
-            // Only filter by branch when there are multiple branches (forks exist).
-            // For single-branch sessions (including OpenCode which has no forking),
-            // show all entries without filtering.
-            const filteredEntries =
-              branchOptions.length > 1 && selectedBranch && selectedBranch.path.length > 0
-                ? entries.filter(
-                    (entry) =>
-                      entry.messageType === 'compact_boundary' ||
-                      (entry.uuid && selectedBranch.path.includes(entry.uuid))
-                  )
-                : entries;
-            return (
-              <>
-                {isLoading ? (
-                  <div className="p-4 text-center text-sm text-gray-400">Loading...</div>
-                ) : filteredEntries.length === 0 ? (
-                  <div className="p-4 text-center text-sm text-gray-400">No entries</div>
-                ) : (
-                  filteredEntries.map((entry) => {
-                    // Render compact_boundary as a divider
-                    if (entry.messageType === 'compact_boundary') {
-                      return (
-                        <div
-                          key={`${entry.id}-${entry.globalIndex}`}
-                          className="flex items-center gap-2 px-3 py-1 border-b border-dashed border-gray-100 dark:border-gray-800"
-                        >
-                          <div className="flex-1 border-t border-dashed border-amber-300 dark:border-amber-700" />
-                          <span className="text-[10px] text-amber-600 dark:text-amber-400 whitespace-nowrap">
-                            {entry.content || 'compact'}
-                          </span>
-                          <div className="flex-1 border-t border-dashed border-amber-300 dark:border-amber-700" />
-                        </div>
-                      );
-                    }
+          // Linear view – show all entries, highlight search matches
+          <>
+            {isLoading ? (
+              <div className="p-4 text-center text-sm text-gray-400">Loading...</div>
+            ) : branchFilteredEntries.length === 0 ? (
+              <div className="p-4 text-center text-sm text-gray-400">No entries</div>
+            ) : (
+              branchFilteredEntries.map((entry) => {
+                // Render compact_boundary as a divider
+                if (entry.messageType === 'compact_boundary') {
+                  return (
+                    <div
+                      key={`${entry.id}-${entry.globalIndex}`}
+                      className="flex items-center gap-2 px-3 py-1 border-b border-dashed border-gray-100 dark:border-gray-800"
+                    >
+                      <div className="flex-1 border-t border-dashed border-amber-300 dark:border-amber-700" />
+                      <span className="text-[10px] text-amber-600 dark:text-amber-400 whitespace-nowrap">
+                        {entry.content || 'compact'}
+                      </span>
+                      <div className="flex-1 border-t border-dashed border-amber-300 dark:border-amber-700" />
+                    </div>
+                  );
+                }
 
-                    const isActive = activeEntryIds.has(entry.id);
-                    return (
-                      <button
-                        key={`${entry.id}-${entry.globalIndex}`}
-                        data-entry-id={entry.id}
-                        onClick={() => onNavigate(entry.id, entry.messageIndex)}
-                        className={`w-full text-left px-3 py-1 border-b transition-colors ${
-                          isActive
+                const isActive = activeEntryIds.has(entry.id);
+                const isMatch = matchedEntryIdSet.has(entry.id);
+                const isCurrentMatch =
+                  isMatch &&
+                  matchedEntries.length > 0 &&
+                  matchedEntries[currentMatchIndex]?.id === entry.id;
+                return (
+                  <button
+                    key={`${entry.id}-${entry.globalIndex}`}
+                    data-entry-id={entry.id}
+                    onClick={() => onNavigate(entry.id, entry.messageIndex)}
+                    className={`w-full text-left px-3 py-1 border-b transition-colors ${
+                      isCurrentMatch
+                        ? 'bg-yellow-50 dark:bg-yellow-500/15 border-yellow-200 dark:border-yellow-500/30'
+                        : isMatch
+                          ? 'bg-yellow-50/50 dark:bg-yellow-500/5 border-yellow-100 dark:border-yellow-500/10'
+                          : isActive
                             ? 'bg-blue-50 dark:bg-blue-500/15 border-blue-100 dark:border-blue-500/30'
                             : 'hover:bg-gray-100 dark:hover:bg-gray-800 border-gray-100 dark:border-gray-800'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`text-xs font-medium flex-shrink-0 ${
+                          entry.role === 'user'
+                            ? 'text-blue-600 dark:text-blue-400'
+                            : 'text-green-600 dark:text-green-400'
                         }`}
                       >
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className={`text-xs font-medium flex-shrink-0 ${
-                              entry.role === 'user'
-                                ? 'text-blue-600 dark:text-blue-400'
-                                : 'text-green-600 dark:text-green-400'
-                            }`}
-                          >
-                            {entry.role === 'user' ? 'U' : 'A'}
-                          </span>
-                          {entry.messageType === 'tool_use' && (
-                            <span className="text-[10px] px-1 py-0 rounded bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300 flex-shrink-0">
-                              {entry.toolName || 'tool'}
-                            </span>
+                        {entry.role === 'user' ? 'U' : 'A'}
+                      </span>
+                      {entry.messageType === 'tool_use' && (
+                        <span className="text-[10px] px-1 py-0 rounded bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300 flex-shrink-0">
+                          {entry.toolName || 'tool'}
+                        </span>
+                      )}
+                      {entry.messageType === 'thinking' && (
+                        <span className="text-[10px] px-1 py-0 rounded bg-yellow-100 dark:bg-yellow-900 text-yellow-700 dark:text-yellow-300 flex-shrink-0">
+                          thinking
+                        </span>
+                      )}
+                      {entry.content && (
+                        <span className="text-xs text-gray-500 dark:text-gray-400 truncate min-w-0">
+                          {isMatch ? (
+                            <HighlightText text={entry.content} query={searchQuery} />
+                          ) : (
+                            entry.content
                           )}
-                          {entry.messageType === 'thinking' && (
-                            <span className="text-[10px] px-1 py-0 rounded bg-yellow-100 dark:bg-yellow-900 text-yellow-700 dark:text-yellow-300 flex-shrink-0">
-                              thinking
-                            </span>
-                          )}
-                          {entry.content && (
-                            <span className="text-xs text-gray-500 dark:text-gray-400 truncate min-w-0">
-                              {entry.content}
-                            </span>
-                          )}
-                          <span className="text-[10px] text-gray-400 ml-auto flex-shrink-0">
-                            {formatTime(entry.timestamp)}
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })
-                )}
-              </>
-            );
-          })()
+                        </span>
+                      )}
+                      <span className="text-[10px] text-gray-400 ml-auto flex-shrink-0">
+                        {formatTime(entry.timestamp)}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </>
         )}
       </div>
 
