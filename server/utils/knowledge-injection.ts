@@ -222,6 +222,8 @@ export interface BuildKnowledgeBlockOptions {
   useLLMSelection?: boolean;
   /** App session ID for event tracking. */
   sessionId?: string;
+  /** Entry IDs to exclude from results (for dedup across turns). */
+  excludeEntryIds?: string[];
 }
 
 /**
@@ -374,6 +376,20 @@ export async function buildKnowledgeBlock(
         before: beforeHitFilter,
         after: allEntries.length,
         perEntry: hitFilterDetail,
+      });
+    }
+  }
+
+  // Dedup filter: exclude entries already injected in previous turns
+  if (options?.excludeEntryIds && options.excludeEntryIds.length > 0) {
+    const excludeSet = new Set(options.excludeEntryIds);
+    const beforeDedup = allEntries.length;
+    allEntries = allEntries.filter((entry) => !excludeSet.has(entry.id));
+    if (allEntries.length < beforeDedup) {
+      log.info('Knowledge injection: dedup filter removed already-injected entries', {
+        before: beforeDedup,
+        after: allEntries.length,
+        excludedCount: beforeDedup - allEntries.length,
       });
     }
   }
