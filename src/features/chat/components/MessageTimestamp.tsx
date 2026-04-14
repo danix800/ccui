@@ -3,6 +3,7 @@ import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
+import TTSButton from '@/components/shared/TTSButton';
 import MessageMetadataTooltip from '@/features/chat/components/MessageMetadataTooltip';
 
 import type { TurnReview } from '@/hooks/useTurnReviews';
@@ -156,6 +157,14 @@ const MessageTimestamp: React.FC<MessageTimestampProps> = ({
                 />
               </svg>
             </Link>
+          )}
+          {/* TTS button for assistant messages with content */}
+          {message.type === 'assistant' && message.content && !message.isToolUse && (
+            <TTSButton
+              contentId={message.id || `msg-${message.timestamp}`}
+              text={String(message.content)}
+              className="opacity-0 group-hover:opacity-100 transition-opacity"
+            />
           )}
           {/* Copy button for assistant messages with content */}
           {message.type === 'assistant' && message.content && !message.isToolUse && CopyButton && (
