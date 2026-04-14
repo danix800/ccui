@@ -1,6 +1,6 @@
 // src/components/shared/TTSButton.tsx
 import { Pause, Volume2 } from 'lucide-react';
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useTTS } from '@/tts/useTTS';
@@ -17,22 +17,80 @@ interface TTSButtonProps {
 const TTSButton: React.FC<TTSButtonProps> = ({ contentId, text, className = '' }) => {
   const { t } = useTranslation('chat');
   const { speak, pause, resume, stop, state, currentId, isSupported } = useTTS();
+  const [isClickBlocked, setIsClickBlocked] = useState(false);
+  const clickTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const isThisPlaying = currentId === contentId && state === 'playing';
   const isThisPaused = currentId === contentId && state === 'paused';
   const isActive = isThisPlaying || isThisPaused;
 
-  const handleClick = useCallback(() => {
-    if (isThisPlaying) {
-      pause();
-    } else if (isThisPaused) {
-      resume();
-    } else {
-      // Stop any current playback, start this one
-      if (state !== 'idle') stop();
-      speak(contentId, text);
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (clickTimeoutRef.current) {
+        clearTimeout(clickTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  // Reset block state when global state changes to idle
+  useEffect(() => {
+    if (state === 'idle') {
+      setIsClickBlocked(false);
+      if (clickTimeoutRef.current) {
+        clearTimeout(clickTimeoutRef.current);
+        clickTimeoutRef.current = null;
+      }
     }
-  }, [isThisPlaying, isThisPaused, state, pause, resume, stop, speak, contentId, text]);
+  }, [state]);
+
+  const handleClick = useCallback(() => {
+    // Prevent rapid clicks (debounce)
+    if (isClickBlocked) {
+      return;
+    }
+
+    if (isThisPlaying) {
+      // Clicking while playing -> pause
+      pause();
+      // Allow re-click after short delay
+      setIsClickBlocked(true);
+      clickTimeoutRef.current = setTimeout(() => {
+        setIsClickBlocked(false);
+        clickTimeoutRef.current = null;
+      }, 200);
+    } else if (isThisPaused) {
+      // Clicking while paused -> resume
+      resume();
+      // Allow re-click after short delay
+      setIsClickBlocked(true);
+      clickTimeoutRef.current = setTimeout(() => {
+        setIsClickBlocked(false);
+        clickTimeoutRef.current = null;
+      }, 200);
+    } else {
+      // Idle or other message -> stop current and start new
+      stop();
+      speak(contentId, text);
+      // Block clicks for a bit to prevent rapid triggering
+      setIsClickBlocked(true);
+      clickTimeoutRef.current = setTimeout(() => {
+        setIsClickBlocked(false);
+        clickTimeoutRef.current = null;
+      }, 300);
+    }
+  }, [
+    isThisPlaying,
+    isThisPaused,
+    state,
+    pause,
+    resume,
+    stop,
+    speak,
+    contentId,
+    text,
+    isClickBlocked,
+  ]);
 
   if (!isSupported) return null;
 
