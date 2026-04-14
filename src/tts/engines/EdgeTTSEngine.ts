@@ -20,6 +20,19 @@ const VOICES_URL = '/api/tts/voices';
 // Maximum characters per request to avoid timeouts
 const MAX_SEGMENT_CHARS = 500;
 
+/**
+ * Get auth token from localStorage for API requests
+ */
+function getAuthHeaders(): Record<string, string> {
+  const isPlatform = import.meta.env.VITE_IS_PLATFORM === 'true';
+  const token = localStorage.getItem('auth-token');
+
+  if (!isPlatform && token) {
+    return { Authorization: `Bearer ${token}` };
+  }
+  return {};
+}
+
 export class EdgeTTSEngine implements ITTSEngine {
   readonly name = 'edge-tts';
   readonly supportsStreaming = false;
@@ -92,7 +105,9 @@ export class EdgeTTSEngine implements ITTSEngine {
     if (this.voicesCache) return this.voicesCache;
 
     try {
-      const resp = await fetch(VOICES_URL);
+      const resp = await fetch(VOICES_URL, {
+        headers: getAuthHeaders(),
+      });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = (await resp.json()) as { voices: TTSVoice[] };
       this.voicesCache = data.voices;
@@ -190,7 +205,10 @@ export class EdgeTTSEngine implements ITTSEngine {
 
     const resp = await fetch(SPEAK_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders(),
+      },
       body: JSON.stringify(body),
     });
 
