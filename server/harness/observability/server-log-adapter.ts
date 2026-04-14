@@ -14,7 +14,15 @@ export interface ParsedLogEntry {
 }
 
 // Log line format: [2026-01-01T12:00:00.000Z] [INFO ] [module-name] message key=value ...
+// Note: server.log contains ANSI color codes (e.g. \x1b[36m), so we strip them before matching.
 const LOG_LINE_RE = /^\[(\d{4}-\d{2}-\d{2}T[\d:.]+Z)\]\s+\[(\w+)\s*\]\s+\[([^\]]+)\]\s+(.+)$/;
+
+// eslint-disable-next-line no-control-regex
+const ANSI_RE = /\x1b\[[0-9;]*m/g;
+
+function stripAnsi(str: string): string {
+  return str.replace(ANSI_RE, '');
+}
 
 /**
  * Parse a timeRange string like '1h', '24h', '7d' into milliseconds.
@@ -128,7 +136,7 @@ export class ServerLogAdapter {
     for (const line of lines) {
       if (!line.trim()) continue;
 
-      const match = LOG_LINE_RE.exec(line);
+      const match = LOG_LINE_RE.exec(stripAnsi(line));
       if (!match) continue;
 
       const [, timestamp, level, module, rest] = match;
