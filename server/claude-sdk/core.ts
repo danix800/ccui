@@ -288,18 +288,31 @@ async function queryClaudeSDK(
     // Map CLI options to SDK format
     const sdkOptions = mapCliOptionsToSDK(options);
 
-    // Inject knowledge store entries into session context
-    if (options.cwd && !sessionId) {
-      // Only inject on new sessions, not resumes
+    // Inject knowledge store entries into session context (every turn, with dedup)
+    if (options.cwd) {
       try {
         const useLLMSelection = process.env.KNOWLEDGE_LLM_SELECTION === 'true';
+        const effectiveSessionId = options.appSessionId || sessionId;
+
+        // For resumed sessions, query already-injected entry IDs to avoid duplicates
+        let excludeEntryIds: string[] = [];
+        if (sessionId && effectiveSessionId) {
+          try {
+            const refs = knowledgeRepo.getSessionRefsWithEntries(effectiveSessionId);
+            excludeEntryIds = refs.map((r) => r.entry.id);
+          } catch (refErr) {
+            log.warn('Failed to query session refs for dedup', { err: refErr });
+          }
+        }
+
         const { block: knowledgeBlock, injectedEntryIds } = await buildKnowledgeBlock(
           options.cwd,
           'claude',
           command,
           {
             useLLMSelection,
-            sessionId: options.appSessionId,
+            sessionId: effectiveSessionId,
+            excludeEntryIds,
           }
         );
         if (knowledgeBlock) {
@@ -308,19 +321,20 @@ async function queryClaudeSDK(
           (sdkOptions.systemPrompt as { append?: string }).append = existingAppend + knowledgeBlock;
           log.info('Knowledge injection: appended shared knowledge to system prompt', {
             entryCount: injectedEntryIds.length,
+            isResume: !!sessionId,
           });
 
           // Track which entries were injected into this session
-          if (injectedEntryIds.length > 0 && options.appSessionId) {
+          if (injectedEntryIds.length > 0 && effectiveSessionId) {
             try {
-              knowledgeRepo.addSessionRefs(options.appSessionId, injectedEntryIds, 'injection');
+              knowledgeRepo.addSessionRefs(effectiveSessionId, injectedEntryIds, 'injection');
             } catch (refErr) {
               log.warn('Failed to track injection refs', { err: refErr });
             }
           }
         }
       } catch (err) {
-        // Knowledge injection is best-effort — never block session creation
+        // Knowledge injection is best-effort — never block session
         log.warn('Knowledge injection failed, continuing without', { err });
       }
     }
