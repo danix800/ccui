@@ -35,7 +35,8 @@ interface ContentPanelsProps {
   handleFileOpen: (
     filePath: string,
     diffInfo?: DiffInfo | null,
-    imageList?: UnifiedImage[]
+    imageList?: UnifiedImage[],
+    currentImage?: UnifiedImage | null
   ) => void;
 
   // Input focus

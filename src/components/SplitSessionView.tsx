@@ -37,7 +37,12 @@ interface SplitSessionViewProps {
   messages: InboundWsEventWithMeta[];
 
   // File handling
-  onFileOpen: (filePath: string, diffInfo?: DiffInfo | null, imageList?: UnifiedImage[]) => void;
+  onFileOpen: (
+    filePath: string,
+    diffInfo?: DiffInfo | null,
+    imageList?: UnifiedImage[],
+    currentImage?: UnifiedImage | null
+  ) => void;
 
   // Input focus
   onInputFocusChange: (focused: boolean) => void;

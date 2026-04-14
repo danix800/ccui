@@ -34,7 +34,8 @@ interface UseEditorStateReturn {
     filePath: string,
     diffInfo?: DiffInfo | null,
     imageList?: UnifiedImage[] | null,
-    selectedProject?: ProjectViewModel | null
+    selectedProject?: ProjectViewModel | null,
+    currentImage?: UnifiedImage | null
   ) => void;
   handleImageNavigate: (
     direction: 'next' | 'prev',
@@ -58,7 +59,8 @@ export function useEditorState(): UseEditorStateReturn {
     filePath: string,
     diffInfo: DiffInfo | null = null,
     imageList: UnifiedImage[] | null = null,
-    selectedProject?: ProjectViewModel | null
+    selectedProject?: ProjectViewModel | null,
+    currentImage?: UnifiedImage | null
   ): void => {
     // Check if this is a synthetic data-url path
     const isDataUrl = filePath.startsWith('__data_url__:');
@@ -71,23 +73,28 @@ export function useEditorState(): UseEditorStateReturn {
       diffInfo: diffInfo,
     };
 
-    // For data-url images, find the matching UnifiedImage to get the src
-    if (isDataUrl && imageList) {
-      const altName = filePath.replace('__data_url__:', '');
-      const match = imageList.find((img) => img.type === 'data-url' && img.alt === altName);
-      log.debug('data-url image lookup', {
-        altName,
-        imageListLength: imageList.length,
-        imageListAlts: imageList.map((img) => ({
-          type: img.type,
-          alt: img.alt,
-          hasSrc: Boolean(img.src),
-        })),
-        matchFound: Boolean(match),
-        matchHasSrc: Boolean(match?.src),
-      });
-      if (match?.src) {
-        file.src = match.src;
+    // For data-url images, set the src directly from currentImage or fallback to imageList lookup
+    if (isDataUrl) {
+      if (currentImage?.src) {
+        // Direct passthrough — most reliable path
+        file.src = currentImage.src;
+        log.debug('data-url image: src set from currentImage', {
+          altName: file.name,
+          srcPreview: currentImage.src.slice(0, 60),
+        });
+      } else if (imageList) {
+        // Fallback: search imageList by alt name
+        const altName = filePath.replace('__data_url__:', '');
+        const match = imageList.find((img) => img.type === 'data-url' && img.alt === altName);
+        log.debug('data-url image: fallback lookup', {
+          altName,
+          imageListLength: imageList.length,
+          matchFound: Boolean(match),
+          matchHasSrc: Boolean(match?.src),
+        });
+        if (match?.src) {
+          file.src = match.src;
+        }
       }
     }
 

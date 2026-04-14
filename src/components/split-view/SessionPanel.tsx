@@ -41,7 +41,12 @@ interface SessionPanelProps {
 
   // Navigation and file handling
   onNavigateToSession: (projectId: string, sessionId: string) => void;
-  onFileOpen: (filePath: string, diffInfo?: DiffInfo | null, imageList?: UnifiedImage[]) => void;
+  onFileOpen: (
+    filePath: string,
+    diffInfo?: DiffInfo | null,
+    imageList?: UnifiedImage[],
+    currentImage?: UnifiedImage | null
+  ) => void;
   onShowSettings: () => void;
 
   // Chat settings

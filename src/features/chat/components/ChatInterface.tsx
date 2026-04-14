@@ -92,7 +92,12 @@ interface ChatInterfaceProps {
   messages: InboundWsEventWithMeta[];
 
   // File handling
-  onFileOpen: (filePath: string, diffInfo?: DiffInfo | null, imageList?: UnifiedImage[]) => void;
+  onFileOpen: (
+    filePath: string,
+    diffInfo?: DiffInfo | null,
+    imageList?: UnifiedImage[],
+    currentImage?: UnifiedImage | null
+  ) => void;
 
   // Input focus
   onInputFocusChange?: (focused: boolean) => void;
@@ -889,14 +894,19 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico'];
 
   const handleFileOpenViaVSCode = useCallback(
-    (filePath: string, diffInfo?: DiffInfo | null, imageList?: UnifiedImage[]) => {
+    (
+      filePath: string,
+      diffInfo?: DiffInfo | null,
+      imageList?: UnifiedImage[],
+      currentImage?: UnifiedImage | null
+    ) => {
       const isDataUrl = filePath.startsWith('__data_url__:');
       const isImage =
         isDataUrl || IMAGE_EXTENSIONS.some((ext) => filePath.toLowerCase().endsWith(ext));
 
       if (isImage) {
         // Images still use the original handler (image viewer)
-        onFileOpen(filePath, diffInfo, imageList);
+        onFileOpen(filePath, diffInfo, imageList, currentImage);
         return;
       }
 

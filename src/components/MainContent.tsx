@@ -156,9 +156,10 @@ const MainContent: React.FC<MainContentProps> = ({
   const handleFileOpen = (
     filePath: string,
     diffInfo: DiffInfo | null = null,
-    imageList: UnifiedImage[] | null = null
+    imageList: UnifiedImage[] | null = null,
+    currentImage?: UnifiedImage | null
   ) => {
-    editorState.handleFileOpen(filePath, diffInfo, imageList, selectedProject);
+    editorState.handleFileOpen(filePath, diffInfo, imageList, selectedProject, currentImage);
   };
 
   // Wrapper function for image navigate to pass selectedProject

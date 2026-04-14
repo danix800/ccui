@@ -234,7 +234,12 @@ export function useImageTracking({
   onFileOpen,
 }: {
   selectedSession: SessionListItem | null;
-  onFileOpen: (filePath: string, diffInfo?: DiffInfo | null, imageList?: UnifiedImage[]) => void;
+  onFileOpen: (
+    filePath: string,
+    diffInfo?: DiffInfo | null,
+    imageList?: UnifiedImage[],
+    currentImage?: UnifiedImage | null
+  ) => void;
 }) {
   // Ref to store unified images as they're rendered
   const imagesRef = useRef<UnifiedImage[]>([]);
@@ -310,7 +315,7 @@ export function useImageTracking({
         filePath,
         imageListLength: imageList.length,
       });
-      onFileOpen(filePath, null, imageList);
+      onFileOpen(filePath, null, imageList, image);
     },
     [onFileOpen, getImages, registerImage]
   );
