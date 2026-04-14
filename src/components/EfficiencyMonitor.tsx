@@ -3,9 +3,33 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
+import { Sparkline } from '@/components/efficiency/Sparkline';
 import { useObservability } from '@/hooks/useObservability';
+import { createLogger } from '@/utils/logger';
 
 import type { ObservabilityData } from '@/hooks/useObservability';
+
+const log = createLogger('EfficiencyMonitor');
+
+interface MetricsHistory {
+  dates: string[];
+  series: Record<string, (number | null)[]>;
+}
+
+interface LifecycleStatus {
+  lastRunAt: number | null;
+  lastRunResult: 'success' | 'error' | null;
+  lastRunStats: {
+    decayed: number;
+    deprecated: number;
+    purgedDeprecated: number;
+    purgedDeleted: number;
+    resolved: number;
+  } | null;
+  lastRunDurationMs: number | null;
+  nextRunAt: number;
+  isRunning: boolean;
+}
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -308,6 +332,61 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
   const [days, setDays] = useState(7);
   const { data, isLoading, error, nextRefreshIn, refresh } = useObservability(days, enabled);
 
+  // Metrics history state
+  const [metricsHistory, setMetricsHistory] = useState<MetricsHistory | null>(null);
+
+  // Lifecycle status state
+  const [lifecycleStatus, setLifecycleStatus] = useState<LifecycleStatus | null>(null);
+
+  // Countdown timer state
+  const [timeUntilNext, setTimeUntilNext] = useState<string>('00:00:00');
+
+  // Fetch metrics history on mount
+  useEffect(() => {
+    fetch('/api/internal/knowledge/metrics/history?days=30')
+      .then((res) => res.json())
+      .then(setMetricsHistory)
+      .catch((err) => log.error('Failed to fetch metrics history', { err }));
+  }, []);
+
+  // Fetch lifecycle status on mount
+  useEffect(() => {
+    fetch('/api/internal/knowledge/lifecycle/status')
+      .then((res) => res.json())
+      .then(setLifecycleStatus)
+      .catch((err) => log.error('Failed to fetch lifecycle status', { err }));
+  }, []);
+
+  // Countdown timer effect
+  useEffect(() => {
+    if (!lifecycleStatus?.nextRunAt) return;
+
+    const updateCountdown = () => {
+      const now = Date.now();
+      const diff = lifecycleStatus.nextRunAt - now;
+      if (diff <= 0) {
+        setTimeUntilNext('00:00:00');
+        // Refetch status when countdown hits zero
+        fetch('/api/internal/knowledge/lifecycle/status')
+          .then((res) => res.json())
+          .then(setLifecycleStatus)
+          .catch((err) => log.error('Failed to refetch lifecycle status', { err }));
+        return;
+      }
+
+      const hours = Math.floor(diff / 3600000);
+      const minutes = Math.floor((diff % 3600000) / 60000);
+      const seconds = Math.floor((diff % 60000) / 1000);
+      setTimeUntilNext(
+        `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`
+      );
+    };
+
+    updateCountdown();
+    const interval = setInterval(updateCountdown, 1000);
+    return () => clearInterval(interval);
+  }, [lifecycleStatus?.nextRunAt]);
+
   if (isLoading && !data) {
     return (
       <div className="flex-1 flex items-center justify-center p-6">
@@ -363,6 +442,61 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
           <InfoTooltip t={t} />
         </div>
       </div>
+
+      {/* Lifecycle status bar */}
+      {lifecycleStatus && (
+        <div className="flex items-center gap-4 py-2 px-3 bg-muted/30 rounded-lg mb-3">
+          <div className="flex items-center gap-2">
+            {lifecycleStatus.isRunning ? (
+              <>
+                <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                <span className="text-xs">正在运行...</span>
+              </>
+            ) : (
+              <>
+                <span className="text-xs text-muted-foreground">下次衰减</span>
+                <span className="text-xs font-mono font-medium">{timeUntilNext}</span>
+              </>
+            )}
+          </div>
+          <div className="h-3.5 w-px bg-border" />
+          <div className="flex items-center gap-3 text-[10px]">
+            <span className="text-muted-foreground">
+              上次运行:{' '}
+              {lifecycleStatus.lastRunAt
+                ? new Date(lifecycleStatus.lastRunAt).toLocaleString('zh-CN', {
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })
+                : '—'}
+            </span>
+            {lifecycleStatus.lastRunResult && (
+              <>
+                <span
+                  className={
+                    lifecycleStatus.lastRunResult === 'success' ? 'text-green-500' : 'text-red-500'
+                  }
+                >
+                  {lifecycleStatus.lastRunResult === 'success' ? '成功' : '失败'}
+                </span>
+                {lifecycleStatus.lastRunDurationMs && (
+                  <span className="text-muted-foreground">
+                    耗时 {lifecycleStatus.lastRunDurationMs}ms
+                  </span>
+                )}
+              </>
+            )}
+            {lifecycleStatus.lastRunStats && (
+              <span className="text-muted-foreground">
+                衰减{lifecycleStatus.lastRunStats.decayed} 废弃
+                {lifecycleStatus.lastRunStats.deprecated}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Section 1: Injection metrics */}
       <div className="border-t border-gray-200 dark:border-gray-700 pt-2">
@@ -420,6 +554,84 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
             <ExtractionSection data={data.extraction} t={t} />
           </div>
         )}
+
+      {/* Trend section */}
+      {metricsHistory && metricsHistory.dates.length > 0 && (
+        <div className="border-t border-gray-200 dark:border-gray-700 pt-2 mt-3">
+          <div className="flex items-center justify-between mb-2">
+            <h4 className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+              趋势
+            </h4>
+            <span className="text-[10px] text-muted-foreground">
+              {metricsHistory.dates.length} 天
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {/* Row 1 */}
+            <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2 space-y-1">
+              <div className="text-[10px] text-gray-500 dark:text-gray-400">平均置信度</div>
+              <Sparkline
+                data={(metricsHistory.series.avg_confidence?.slice(-30) || []).filter(
+                  (v): v is number => v !== null
+                )}
+                trend="up"
+                formatValue={(v) => v.toFixed(2)}
+              />
+            </div>
+            <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2 space-y-1">
+              <div className="text-[10px] text-gray-500 dark:text-gray-400">活跃条目</div>
+              <Sparkline
+                data={(metricsHistory.series.active_count?.slice(-30) || []).filter(
+                  (v): v is number => v !== null
+                )}
+                trend="up"
+                formatValue={(v) => String(Math.round(v))}
+              />
+            </div>
+            <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2 space-y-1">
+              <div className="text-[10px] text-gray-500 dark:text-gray-400">闲置条目</div>
+              <Sparkline
+                data={(metricsHistory.series.stale_count?.slice(-30) || []).filter(
+                  (v): v is number => v !== null
+                )}
+                trend="down"
+                formatValue={(v) => String(Math.round(v))}
+              />
+            </div>
+            {/* Row 2 */}
+            <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2 space-y-1">
+              <div className="text-[10px] text-gray-500 dark:text-gray-400">FTS 命中率</div>
+              <Sparkline
+                data={(metricsHistory.series.fts_hit_rate?.slice(-30) || []).filter(
+                  (v): v is number => v !== null
+                )}
+                trend="up"
+                formatValue={(v) => `${(v * 100).toFixed(0)}%`}
+              />
+            </div>
+            <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2 space-y-1">
+              <div className="text-[10px] text-gray-500 dark:text-gray-400">空注入率</div>
+              <Sparkline
+                data={(metricsHistory.series.empty_rate?.slice(-30) || []).filter(
+                  (v): v is number => v !== null
+                )}
+                trend="down"
+                formatValue={(v) => `${(v * 100).toFixed(0)}%`}
+              />
+            </div>
+            <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2 space-y-1">
+              <div className="text-[10px] text-gray-500 dark:text-gray-400">引用率</div>
+              <Sparkline
+                data={(metricsHistory.series.citation_rate?.slice(-30) || []).filter(
+                  (v): v is number => v !== null
+                )}
+                trend="up"
+                formatValue={(v) => `${(v * 100).toFixed(0)}%`}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
