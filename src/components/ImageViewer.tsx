@@ -6,6 +6,8 @@ import { authenticatedFetch } from '@/utils/api';
 import { createLogger } from '@/utils/logger';
 import { pathToProjectName } from '@shared/utils/project-name';
 
+import type { UnifiedImage } from '@/hooks/useImageOperations';
+
 const log = createLogger('ImageViewer');
 
 interface FileItem {
@@ -17,6 +19,8 @@ interface FileItem {
 }
 
 interface ImageViewerProps {
+  /** All unified images for fallback src resolution */
+  allImages?: UnifiedImage[];
   currentIndex?: number;
   file?: FileItem;
   onClose?: () => void;
@@ -30,16 +34,39 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
   file,
   onClose,
   onNavigate,
+  allImages,
   currentIndex = -1,
   totalImages = 0,
 }) => {
-  const hasDirectSrc = Boolean(file?.src);
+  // Resolve src: prefer file.src, then fallback to allImages lookup for data-url paths
+  const resolvedSrc = (() => {
+    if (file?.src) return file.src;
+    if (file?.path?.startsWith('__data_url__:') && allImages) {
+      const altName = file.path.replace('__data_url__:', '');
+      const match = allImages.find((img) => img.type === 'data-url' && img.alt === altName);
+      if (match?.src) {
+        log.debug('resolved src from allImages fallback', { altName, hasSrc: true });
+        return match.src;
+      }
+    }
+    return undefined;
+  })();
+  const hasDirectSrc = Boolean(resolvedSrc);
   const isDataUrlPath = file?.path?.startsWith('__data_url__:') ?? false;
   // Don't construct API URL for data-url paths — they must use file.src directly
   const imagePath =
     hasDirectSrc || isDataUrlPath
       ? ''
       : `/api/projects/${pathToProjectName(file?.projectName ?? '')}/files/content?path=${encodeURIComponent(file?.path ?? '')}`;
+
+  log.debug('ImageViewer render', {
+    hasDirectSrc,
+    isDataUrlPath,
+    filePath: file?.path,
+    fileSrc: resolvedSrc ? `${resolvedSrc.slice(0, 80)}...` : undefined,
+    projectName: file?.projectName,
+    imagePath: imagePath || '(empty)',
+  });
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(!hasDirectSrc);
@@ -110,9 +137,9 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
   };
 
   useEffect(() => {
-    // For direct src images (base64/data-url), use the src directly
-    if (file?.src) {
-      setImageUrl(file.src);
+    // For direct src images (base64/data-url), use the resolved src directly
+    if (resolvedSrc) {
+      setImageUrl(resolvedSrc);
       setLoading(false);
       setError(null);
       return;
@@ -165,7 +192,7 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [imagePath, file?.src]);
+  }, [imagePath, resolvedSrc]);
 
   return (
     <div

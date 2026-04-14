@@ -4,10 +4,14 @@
 
 import { useState, useRef, useEffect } from 'react';
 
+import { createLogger } from '@/utils/logger';
+
 import type { DiffInfo } from '@/hooks/useCodeEditor';
 import type { UnifiedImage } from '@/hooks/useImageOperations';
 import type { ProjectViewModel } from '@shared/models';
 import type { MutableRefObject } from 'react';
+
+const log = createLogger('useEditorState');
 
 interface FileObject {
   name: string;
@@ -71,6 +75,17 @@ export function useEditorState(): UseEditorStateReturn {
     if (isDataUrl && imageList) {
       const altName = filePath.replace('__data_url__:', '');
       const match = imageList.find((img) => img.type === 'data-url' && img.alt === altName);
+      log.debug('data-url image lookup', {
+        altName,
+        imageListLength: imageList.length,
+        imageListAlts: imageList.map((img) => ({
+          type: img.type,
+          alt: img.alt,
+          hasSrc: Boolean(img.src),
+        })),
+        matchFound: Boolean(match),
+        matchHasSrc: Boolean(match?.src),
+      });
       if (match?.src) {
         file.src = match.src;
       }
@@ -83,6 +98,13 @@ export function useEditorState(): UseEditorStateReturn {
 
     if (isImage && !diffInfo) {
       // Open in image viewer (no diff support for images)
+      log.debug('opening image viewer', {
+        filePath: file.path,
+        hasSrc: Boolean(file.src),
+        srcPreview: file.src ? `${file.src.slice(0, 80)}...` : undefined,
+        projectName: file.projectName,
+        imageListLength: imageList?.length,
+      });
       setEditingImage(file);
       setEditingFile(null);
       // Store the list of all images if provided

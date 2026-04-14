@@ -6,8 +6,12 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useDropzone } from 'react-dropzone';
 
+import { createLogger } from '@/utils/logger';
+
 import type { DiffInfo } from '@/hooks/useCodeEditor';
 import type { SessionListItem } from '@shared/models';
+
+const log = createLogger('useImageOperations');
 
 // ============================================================
 // useImageAttachments
@@ -299,6 +303,13 @@ export function useImageTracking({
       const imageList = getImages();
       // Use a synthetic path for data-url images; for file images, use the actual path
       const filePath = image.type === 'file' ? (image.filePath ?? '') : `__data_url__:${image.alt}`;
+      log.debug('handleUnifiedImageOpen', {
+        imageType: image.type,
+        imageAlt: image.alt,
+        hasSrc: Boolean(image.src),
+        filePath,
+        imageListLength: imageList.length,
+      });
       onFileOpen(filePath, null, imageList);
     },
     [onFileOpen, getImages, registerImage]

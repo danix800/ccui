@@ -145,6 +145,7 @@ const ModalsAndOverlays: React.FC<ModalsAndOverlaysProps> = ({
           file={editingImageFile}
           onClose={handleCloseEditor}
           onNavigate={handleImageNavigate}
+          allImages={allImages}
           currentIndex={
             editingImageFile
               ? allImages.findIndex((img) => {

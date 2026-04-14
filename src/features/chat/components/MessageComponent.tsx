@@ -1318,6 +1318,18 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
             });
           }
         }
+        // Register video frames so they appear in the unified image list for navigation
+        if (userMessage.video?.frames) {
+          for (const frame of userMessage.video.frames) {
+            onRegisterUnifiedImage({
+              type: 'data-url',
+              src: frame.data.startsWith('data:')
+                ? frame.data
+                : `data:image/jpeg;base64,${frame.data}`,
+              alt: frame.name,
+            });
+          }
+        }
       }
       return (
         <div
