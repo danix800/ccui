@@ -7,7 +7,7 @@ const TTSTab: React.FC = () => {
   const tts = useTTS();
   const { t } = useTranslation('settings');
 
-  // Convert internal values to percentage for UI
+  // Convert internal values to percentage for UI sliders
   const ratePercent = Math.round((tts.rate - 1) * 100); // 1.0 -> 0%, 1.5 -> 50%, 0.5 -> -50%
   const volumePercent = Math.round(tts.volume * 100); // 1.0 -> 100%
 
@@ -20,6 +20,11 @@ const TTSTab: React.FC = () => {
   const setVolumePercent = (percent: number) => {
     const volumeValue = percent / 100; // 0% -> 0, 100% -> 1.0
     tts.setVolume(volumeValue);
+  };
+
+  // Format rate as multiplier (e.g., 0.6x, 1.0x, 1.5x)
+  const formatRate = (rate: number): string => {
+    return `${rate.toFixed(1)}x`;
   };
 
   if (!tts.isSupported) {
@@ -86,9 +91,7 @@ const TTSTab: React.FC = () => {
               <div className="font-medium text-foreground">{t('tts.rate.label')}</div>
               <div className="text-sm text-muted-foreground">{t('tts.rate.description')}</div>
             </div>
-            <span className="text-sm font-medium text-foreground">
-              {ratePercent > 0 ? `+${ratePercent}%` : `${ratePercent}%`}
-            </span>
+            <span className="text-sm font-medium text-foreground">{formatRate(tts.rate)}</span>
           </div>
           <input
             type="range"
