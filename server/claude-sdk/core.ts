@@ -74,6 +74,10 @@ export interface ClaudeOptions {
   images?: unknown[];
   model?: string;
   resumeSessionAt?: string;
+  userPreferences?: {
+    theme?: string;
+    language?: string;
+  };
 }
 
 export interface SDKOptions {
@@ -221,6 +225,16 @@ function mapCliOptionsToSDK(options: ClaudeOptions = {}): SDKOptions {
   }
   if (options.cwd) {
     sessionContextParts.push(`<project-path>${options.cwd}</project-path>`);
+  }
+  if (options.userPreferences) {
+    const { theme, language } = options.userPreferences;
+    if (theme) {
+      sessionContextParts.push(`<theme>${theme}</theme>`);
+    }
+    if (language) {
+      sessionContextParts.push(`<language>${language}</language>`);
+    }
+    log.info('Injecting user preferences into session context', { theme, language });
   }
 
   sdkOptions.systemPrompt = {

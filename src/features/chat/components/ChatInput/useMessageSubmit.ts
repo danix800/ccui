@@ -348,6 +348,11 @@ export function useMessageSubmit({
 
       const toolsSettings = getToolsSettings();
 
+      const userPreferences = {
+        theme: safeLocalStorage.getItem('theme') || 'light',
+        language: safeLocalStorage.getItem('userLanguage') || 'en',
+      };
+
       if (provider === 'cursor') {
         sendMessage({
           type: 'cursor-command',
@@ -362,6 +367,7 @@ export function useMessageSubmit({
             toolsSettings: toolsSettings,
             appSessionId: appSessionId,
             clientMessageId: clientMessageId,
+            userPreferences,
           },
         });
       } else if (provider === 'codex') {
@@ -377,6 +383,7 @@ export function useMessageSubmit({
             permissionMode: permissionMode === 'plan' ? 'default' : permissionMode,
             appSessionId: appSessionId,
             clientMessageId: clientMessageId,
+            userPreferences,
           },
         });
       } else if (provider === 'opencode') {
@@ -392,6 +399,7 @@ export function useMessageSubmit({
             model: selectedModel,
             appSessionId: appSessionId,
             clientMessageId: clientMessageId,
+            userPreferences,
           },
         });
       } else {
@@ -414,6 +422,7 @@ export function useMessageSubmit({
             images: uploadedImages,
             appSessionId: appSessionId,
             clientMessageId: clientMessageId,
+            userPreferences,
             ...(pendingResumeSessionAt ? { resumeSessionAt: pendingResumeSessionAt } : {}),
           },
         });
