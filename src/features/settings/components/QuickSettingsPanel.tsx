@@ -1,24 +1,59 @@
-// QuickSettingsPanel.tsx - Simplified version with only Dark Mode toggle
-import { Settings2, Moon, Sun } from 'lucide-react';
+import { Settings2 } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useTheme } from '@/contexts/useTheme';
+import AppearanceSettings from '@/features/settings/components/AppearanceSettings';
 import DraggableHandle from '@/features/settings/components/DraggableHandle';
+import InputSettings from '@/features/settings/components/InputSettings';
+import NotificationSettings from '@/features/settings/components/NotificationSettings';
+import ToolDisplaySettings from '@/features/settings/components/ToolDisplaySettings';
+import ViewSettings from '@/features/settings/components/ViewSettings';
+import WhisperSettings from '@/features/settings/components/WhisperSettings';
 
 interface QuickSettingsPanelProps {
+  autoExpandTools?: boolean;
+  autoScrollToBottom?: boolean;
+  enableNotifications?: boolean;
   isMobile?: boolean;
   isOpen: boolean;
+  notificationPermission?: NotificationPermission;
+  onAutoExpandChange?: (expand: boolean) => void;
+  onAutoScrollChange?: (scroll: boolean) => void;
+  onEnableNotificationsChange?: (enable: boolean) => void;
+  onRequestNotificationPermission?: () => void;
+  onSendByCtrlEnterChange?: (send: boolean) => void;
+  onShowRawParametersChange?: (show: boolean) => void;
+  onShowBashOutputChange?: (show: boolean) => void;
+  onShowThinkingChange?: (show: boolean) => void;
   onToggle: (isOpen: boolean) => void;
+  sendByCtrlEnter?: boolean;
+  showRawParameters?: boolean;
+  showBashOutput?: boolean;
+  showThinking?: boolean;
 }
 
 const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({
   isOpen,
   onToggle,
+  autoExpandTools,
+  onAutoExpandChange,
+  showRawParameters,
+  onShowRawParametersChange,
+  showBashOutput,
+  onShowBashOutputChange,
+  showThinking,
+  onShowThinkingChange,
+  autoScrollToBottom,
+  onAutoScrollChange,
+  sendByCtrlEnter,
+  onSendByCtrlEnterChange,
+  enableNotifications,
+  onEnableNotificationsChange,
+  notificationPermission,
+  onRequestNotificationPermission,
   isMobile,
 }: QuickSettingsPanelProps) => {
   const { t } = useTranslation('settings');
-  const { isDarkMode, toggleDarkMode } = useTheme();
   const [localIsOpen, setLocalIsOpen] = useState<boolean>(isOpen);
 
   useEffect(() => {
@@ -38,46 +73,60 @@ const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({
 
       {/* Panel */}
       <div
-        className={`fixed top-0 right-0 h-auto bg-background border-l border-border shadow-xl transform transition-transform duration-150 ease-out z-40 ${
+        className={`fixed top-0 right-0 h-full w-64 bg-background border-l border-border shadow-xl transform transition-transform duration-150 ease-out z-40 ${
           localIsOpen ? 'translate-x-0' : 'translate-x-full'
         } ${isMobile ? 'h-screen' : ''}`}
       >
-        <div className="flex flex-col">
+        <div className="h-full flex flex-col">
           {/* Header */}
-          <div className="p-4 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-              <Settings2 className="h-4 w-4 text-gray-600 dark:text-gray-400" />
+          <div className="p-4 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+              <Settings2 className="h-5 w-5 text-gray-600 dark:text-gray-400" />
               {t('quickSettings.title')}
             </h3>
           </div>
 
-          {/* Quick Settings Content - Only Dark Mode */}
-          <div className="p-3 min-w-[240px]">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-2 text-sm text-gray-900 dark:text-white">
-                {isDarkMode ? (
-                  <Moon className="h-4 w-4 text-gray-600 dark:text-gray-400" />
-                ) : (
-                  <Sun className="h-4 w-4 text-gray-600 dark:text-gray-400" />
-                )}
-                {t('quickSettings.darkMode')}
-              </span>
-              <button
-                onClick={toggleDarkMode}
-                className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
-                  isDarkMode ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'
-                }`}
-              >
-                <span
-                  className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
-                    isDarkMode ? 'translate-x-4' : 'translate-x-0.5'
-                  }`}
-                />
-              </button>
-            </div>
-            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-              {t('settings.appearance.description', 'More settings in Settings panel')}
-            </p>
+          {/* Settings Content */}
+          <div
+            className={`flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-6 bg-background ${isMobile ? 'pb-mobile-nav' : ''}`}
+          >
+            {/* Appearance Settings */}
+            <AppearanceSettings />
+
+            {/* Tool Display Settings */}
+            <ToolDisplaySettings
+              autoExpandTools={autoExpandTools}
+              onAutoExpandChange={onAutoExpandChange}
+              showRawParameters={showRawParameters}
+              onShowRawParametersChange={onShowRawParametersChange}
+              showBashOutput={showBashOutput}
+              onShowBashOutputChange={onShowBashOutputChange}
+              showThinking={showThinking}
+              onShowThinkingChange={onShowThinkingChange}
+            />
+
+            {/* View Options */}
+            <ViewSettings
+              autoScrollToBottom={autoScrollToBottom}
+              onAutoScrollChange={onAutoScrollChange}
+            />
+
+            {/* Input Settings */}
+            <InputSettings
+              sendByCtrlEnter={sendByCtrlEnter}
+              onSendByCtrlEnterChange={onSendByCtrlEnterChange}
+            />
+
+            {/* Notification Settings */}
+            <NotificationSettings
+              enableNotifications={enableNotifications}
+              onEnableNotificationsChange={onEnableNotificationsChange}
+              notificationPermission={notificationPermission}
+              onRequestNotificationPermission={onRequestNotificationPermission}
+            />
+
+            {/* Whisper Dictation Settings - HIDDEN */}
+            <WhisperSettings />
           </div>
         </div>
       </div>

@@ -12,6 +12,7 @@ import McpServerFormModal from '@/features/settings/components/McpServerFormModa
 import NtfySettings from '@/features/settings/components/NtfySettings';
 import SettingsHeader from '@/features/settings/components/SettingsHeader';
 import TabNavigation from '@/features/settings/components/TabNavigation';
+import TTSTab from '@/features/settings/components/TTSTab';
 import TasksSettings from '@/features/taskmaster/components/TasksSettings';
 import { useAuthStatus } from '@/hooks/useAuthStatus';
 import { useCodeEditorSettings } from '@/hooks/useCodeEditor';
@@ -386,6 +387,9 @@ const Settings: React.FC<SettingsProps> = ({
                 setEditorConnectionMode={setEditorConnectionMode}
               />
             )}
+
+            {/* TTS Tab */}
+            {activeTab === 'tts' && <TTSTab />}
 
             {/* Git Tab */}
             {activeTab === 'git' && <GitSettings />}

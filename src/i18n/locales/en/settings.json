@@ -97,6 +97,7 @@
   "mainTabs": {
     "agents": "Agents",
     "appearance": "Appearance",
+    "tts": "Text to Speech",
     "git": "Git",
     "apiTokens": "API & Tokens",
     "tasks": "Tasks",
@@ -554,17 +555,33 @@
   },
   "tts": {
     "title": "Text to Speech",
-    "engine": "TTS Engine",
-    "engineLabel": "Speech Synthesis Engine",
+    "engine": {
+      "label": "TTS Engine",
+      "description": "Select speech synthesis engine"
+    },
     "engineWebSpeech": "Browser Native",
     "engineEdgeTTS": "Edge TTS (High Quality)",
     "edgeTTSDescription": "High quality neural voice via Microsoft Edge",
-    "voice": "Voice",
-    "systemDefault": "System Default",
-    "rate": "Speed",
-    "volume": "Volume",
-    "autoRead": "Continuous Reading",
-    "testButton": "Test Voice",
-    "testText": "This is a TTS test. 这是语音朗读测试。"
+    "webSpeechDescription": "Browser's built-in Web Speech API",
+    "voice": {
+      "label": "Voice",
+      "description": "Select voice for reading"
+    },
+    "rate": {
+      "label": "Speed",
+      "description": "Adjust reading speed"
+    },
+    "volume": {
+      "label": "Volume",
+      "description": "Adjust reading volume"
+    },
+    "autoRead": {
+      "label": "Continuous Reading",
+      "description": "Automatically read new messages"
+    },
+    "test": "Test",
+    "stop": "Stop",
+    "testText": "This is a TTS test. 这是语音朗读测试。",
+    "notSupported": "Text-to-speech is not supported in your browser"
   }
 }

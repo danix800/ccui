@@ -97,6 +97,7 @@
   "mainTabs": {
     "agents": "智能体",
     "appearance": "外观",
+    "tts": "语音朗读",
     "git": "Git",
     "apiTokens": "API 和令牌",
     "tasks": "任务",
@@ -554,17 +555,33 @@
   },
   "tts": {
     "title": "语音朗读",
-    "engine": "TTS 引擎",
-    "engineLabel": "语音合成引擎",
+    "engine": {
+      "label": "TTS 引擎",
+      "description": "选择语音合成引擎"
+    },
     "engineWebSpeech": "浏览器原生",
     "engineEdgeTTS": "Edge TTS (高品质)",
     "edgeTTSDescription": "通过 Microsoft Edge 的高品质神经语音",
-    "voice": "语音",
-    "systemDefault": "系统默认",
-    "rate": "语速",
-    "volume": "音量",
-    "autoRead": "连续朗读",
-    "testButton": "试听",
-    "testText": "这是语音朗读测试。This is a TTS test."
+    "webSpeechDescription": "使用浏览器自带的 Web Speech API",
+    "voice": {
+      "label": "语音",
+      "description": "选择用于朗读的声音"
+    },
+    "rate": {
+      "label": "语速",
+      "description": "调整朗读速度"
+    },
+    "volume": {
+      "label": "音量",
+      "description": "调整朗读音量"
+    },
+    "autoRead": {
+      "label": "连续朗读",
+      "description": "自动朗读新的消息内容"
+    },
+    "test": "试听",
+    "stop": "停止",
+    "testText": "这是语音朗读测试。This is a TTS test.",
+    "notSupported": "您的浏览器不支持语音朗读功能"
   }
 }

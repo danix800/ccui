@@ -1,4 +1,4 @@
-import { Bell, GitBranch, Key, Keyboard } from 'lucide-react';
+import { Bell, GitBranch, Key, Keyboard, Volume2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 interface TabNavigationProps {
@@ -12,6 +12,15 @@ const TabNavigation: React.FC<TabNavigationProps> = ({ activeTab, setActiveTab }
   const tabs = [
     { id: 'agents', label: t('mainTabs.agents') },
     { id: 'appearance', label: t('mainTabs.appearance') },
+    {
+      id: 'tts',
+      label: (
+        <>
+          <Volume2 className="w-4 h-4 inline mr-2" />
+          {t('mainTabs.tts')}
+        </>
+      ),
+    },
     {
       id: 'git',
       label: (
