@@ -345,7 +345,10 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
   useEffect(() => {
     fetch('/api/internal/knowledge/metrics/history?days=30')
       .then((res) => res.json())
-      .then(setMetricsHistory)
+      .then((data) => {
+        // API returns { success, days, dates, series } - extract dates and series
+        setMetricsHistory({ dates: data.dates, series: data.series });
+      })
       .catch((err) => log.error('Failed to fetch metrics history', { err }));
   }, []);
 
@@ -556,7 +559,7 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
         )}
 
       {/* Trend section */}
-      {metricsHistory && metricsHistory.dates.length > 0 && (
+      {metricsHistory && metricsHistory.dates?.length > 0 && (
         <div className="border-t border-gray-200 dark:border-gray-700 pt-2 mt-3">
           <div className="flex items-center justify-between mb-2">
             <h4 className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
@@ -596,37 +599,6 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
                 )}
                 trend="down"
                 formatValue={(v) => String(Math.round(v))}
-              />
-            </div>
-            {/* Row 2 */}
-            <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2 space-y-1">
-              <div className="text-[10px] text-gray-500 dark:text-gray-400">FTS 命中率</div>
-              <Sparkline
-                data={(metricsHistory.series.fts_hit_rate?.slice(-30) || []).filter(
-                  (v): v is number => v !== null
-                )}
-                trend="up"
-                formatValue={(v) => `${(v * 100).toFixed(0)}%`}
-              />
-            </div>
-            <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2 space-y-1">
-              <div className="text-[10px] text-gray-500 dark:text-gray-400">空注入率</div>
-              <Sparkline
-                data={(metricsHistory.series.empty_rate?.slice(-30) || []).filter(
-                  (v): v is number => v !== null
-                )}
-                trend="down"
-                formatValue={(v) => `${(v * 100).toFixed(0)}%`}
-              />
-            </div>
-            <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2 space-y-1">
-              <div className="text-[10px] text-gray-500 dark:text-gray-400">引用率</div>
-              <Sparkline
-                data={(metricsHistory.series.citation_rate?.slice(-30) || []).filter(
-                  (v): v is number => v !== null
-                )}
-                trend="up"
-                formatValue={(v) => `${(v * 100).toFixed(0)}%`}
               />
             </div>
           </div>
