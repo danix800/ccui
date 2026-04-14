@@ -96,10 +96,15 @@ export const TTSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const savedName = localStorage.getItem(STORAGE_KEYS.voice);
       if (savedName) {
         const match = v.find((voice) => voice.id === savedName && voice.engineName === engineType);
-        if (match) setSelectedVoice(match);
-        else setSelectedVoice(null);
+        if (match) {
+          setSelectedVoice(match);
+        } else {
+          // Saved voice not found in this engine — fall back to first available
+          setSelectedVoice(v.length > 0 ? v[0] : null);
+        }
       } else {
-        setSelectedVoice(null);
+        // No saved preference — auto-select first voice so Test button works
+        setSelectedVoice(v.length > 0 ? v[0] : null);
       }
       log.info('voices loaded', { count: v.length, engine: engineType });
     });

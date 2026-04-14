@@ -60,7 +60,7 @@ const TTSTab: React.FC = () => {
       </div>
 
       {/* Voice Selector */}
-      {tts.selectedEngine === 'edge-tts' && tts.voices.length > 0 && (
+      {tts.voices.length > 0 && (
         <div className="bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
           <div className="space-y-2">
             <div className="font-medium text-foreground">{t('tts.voice.label')}</div>
