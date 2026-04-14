@@ -29,6 +29,7 @@ import { WebSocketProvider } from '@/contexts/WebSocketContext';
 import { TaskMasterProvider } from '@/features/taskmaster/contexts/TaskMasterContext';
 import { TasksSettingsProvider } from '@/features/taskmaster/contexts/TasksSettingsContext';
 import i18n from '@/i18n/config';
+import { TTSProvider } from '@/tts/TTSContext';
 
 // Global interface extensions
 declare global {
@@ -43,31 +44,33 @@ function App(): JSX.Element {
   return (
     <I18nextProvider i18n={i18n}>
       <ThemeProvider>
-        <AuthProvider>
-          <WebSocketProvider>
-            <TasksSettingsProvider>
-              <TaskMasterProvider>
-                <ProtectedRoute>
-                  <Router
-                    basename={window.__ROUTER_BASENAME__ || ''}
-                    future={{
-                      v7_startTransition: true,
-                      v7_relativeSplatPath: true,
-                    }}
-                  >
-                    <Routes>
-                      {/* Use a layout route so AppContent does not unmount between "/" and "/session/:sessionId". */}
-                      <Route path="/" element={<AppContent />}>
-                        <Route index element={<></>} />
-                        <Route path="session/:sessionId" element={<></>} />
-                      </Route>
-                    </Routes>
-                  </Router>
-                </ProtectedRoute>
-              </TaskMasterProvider>
-            </TasksSettingsProvider>
-          </WebSocketProvider>
-        </AuthProvider>
+        <TTSProvider>
+          <AuthProvider>
+            <WebSocketProvider>
+              <TasksSettingsProvider>
+                <TaskMasterProvider>
+                  <ProtectedRoute>
+                    <Router
+                      basename={window.__ROUTER_BASENAME__ || ''}
+                      future={{
+                        v7_startTransition: true,
+                        v7_relativeSplatPath: true,
+                      }}
+                    >
+                      <Routes>
+                        {/* Use a layout route so AppContent does not unmount between "/" and "/session/:sessionId". */}
+                        <Route path="/" element={<AppContent />}>
+                          <Route index element={<></>} />
+                          <Route path="session/:sessionId" element={<></>} />
+                        </Route>
+                      </Routes>
+                    </Router>
+                  </ProtectedRoute>
+                </TaskMasterProvider>
+              </TasksSettingsProvider>
+            </WebSocketProvider>
+          </AuthProvider>
+        </TTSProvider>
       </ThemeProvider>
     </I18nextProvider>
   );
