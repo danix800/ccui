@@ -1,0 +1,35 @@
+# .ccui/evaluator/config.yaml
+trigger_mode: hybrid # 混合模式
+
+# 文件维度规则
+files:
+  must_trigger:
+    - 'src/**/*.{ts,tsx,js,jsx}'
+    - 'server/**/*.{ts,js}'
+  skip:
+    - '**/*.md'
+    - '*.lock'
+    - '.gitignore'
+    - 'docs/**'
+
+# 任务类型维度
+task_type:
+  must_trigger:
+    - 'bug'
+    - 'fix'
+    - 'feature'
+    - 'refactor'
+    - '修复'
+    - '功能'
+  skip:
+    - 'typo'
+    - 'documentation'
+    - '整理'
+
+# 评审严格度
+review_strictness: strict
+
+# Phase 3 触发条件
+phase3_threshold:
+  high_severity_count: 3
+  medium_severity_count: 5
