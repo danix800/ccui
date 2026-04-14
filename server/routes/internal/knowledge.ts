@@ -6,7 +6,7 @@ import knowledgeRepo from '@server/repositories/knowledge';
 import knowledgeLifecycle from '@server/services/knowledge-lifecycle';
 import { createLogger } from '@server/utils/logger';
 
-import type { KnowledgeCategory, KnowledgeScope } from '@server/database/knowledge';
+import type { KnowledgeCategory, KnowledgeScope, KnowledgeDb } from '@server/database/knowledge';
 import type { Request, Response, Router } from 'express';
 
 interface KnowledgeDependencies {
@@ -206,6 +206,35 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
     } catch (error) {
       log.error('Knowledge: metrics error', { err: error });
       res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
+  // ============================================================================
+  // GET /api/internal/knowledge/metrics/history — metrics trend over time
+  // ============================================================================
+  router.get('/knowledge/metrics/history', localhostOnly, (req: Request, res: Response): void => {
+    const days = parseInt(req.query.days as string, 10) || 30;
+    const clampedDays = Math.min(Math.max(days, 1), 90); // 1-90 day range
+
+    try {
+      const history = (knowledgeDb as unknown as KnowledgeDb).getMetricsHistory(clampedDays);
+      res.json({ success: true, days: clampedDays, ...history });
+    } catch (error) {
+      log.error('Knowledge: metrics history error', { err: error, days: clampedDays });
+      res.status(500).json({ error: 'Failed to retrieve metrics history' });
+    }
+  });
+
+  // ============================================================================
+  // GET /api/internal/knowledge/lifecycle/status — lifecycle service status
+  // ============================================================================
+  router.get('/knowledge/lifecycle/status', localhostOnly, (req: Request, res: Response): void => {
+    try {
+      const status = knowledgeLifecycle.getStatus();
+      res.json({ success: true, ...status });
+    } catch (error) {
+      log.error('Knowledge: lifecycle status error', { err: error });
+      res.status(500).json({ error: 'Failed to retrieve lifecycle status' });
     }
   });
 
