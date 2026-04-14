@@ -25,10 +25,10 @@ export const Sparkline: React.FC<SparklineProps> = ({
   formatValue = (v) => String(v),
   trend,
 }) => {
-  const { pathD, areaD, dots, lastValue, minValue, maxValue } = useMemo(() => {
+  const { pathD, areaD, points, lastValue, minValue, maxValue } = useMemo(() => {
     const validData = data.map((v, i) => ({ v, i })).filter((d) => d.v != null);
     if (validData.length === 0) {
-      return { pathD: '', areaD: '', dots: [], lastValue: null, minValue: 0, maxValue: 0 };
+      return { pathD: '', areaD: '', points: [], lastValue: null, minValue: 0, maxValue: 0 };
     }
 
     const values = validData.map((d) => d.v);
@@ -42,14 +42,22 @@ export const Sparkline: React.FC<SparklineProps> = ({
     const points = validData.map(({ v, i }, idx) => {
       const x = (idx / (validData.length - 1)) * width;
       const y = padding + chartHeight - ((v - minValue) / range) * chartHeight;
-      return { x, y, v, label: labels[i] };
+      return { x, y, v, label: labels[i] ?? undefined };
     });
 
     const pathD = points.map((p, i) => (i === 0 ? `M ${p.x},${p.y}` : `L ${p.x},${p.y}`)).join(' ');
 
     const areaD = points.length > 1 ? `${pathD} L ${width},${height} L 0,${height} Z` : '';
 
-    const dots = showDots
+    const lastValue = showLastValue && points.length > 0 ? points[points.length - 1].v : null;
+
+    return { pathD, areaD, points, lastValue, minValue, maxValue };
+  }, [data, labels, width, height, color, fillOpacity, showDots, showLastValue]);
+
+  const strokeColor = trend === 'up' ? '#22c55e' : trend === 'down' ? '#ef4444' : color;
+
+  const dots =
+    showDots && points.length > 0
       ? points.map((p, i) => (
           <circle
             key={i}
@@ -62,16 +70,19 @@ export const Sparkline: React.FC<SparklineProps> = ({
         ))
       : [];
 
-    const lastValue = showLastValue && points.length > 0 ? points[points.length - 1].v : null;
-
-    return { pathD, areaD, dots, lastValue, minValue, maxValue };
-  }, [data, labels, width, height, color, fillOpacity, showDots, showLastValue]);
-
-  const strokeColor = trend === 'up' ? '#22c55e' : trend === 'down' ? '#ef4444' : color;
+  const ariaLabel = trend
+    ? `Trend ${trend === 'up' ? 'up' : trend === 'down' ? 'down' : 'neutral'}`
+    : 'Sparkline chart';
 
   return (
     <div className="relative inline-flex items-center gap-2">
-      <svg width={width} height={height} className="overflow-visible">
+      <svg
+        width={width}
+        height={height}
+        className="overflow-visible"
+        role="img"
+        aria-label={ariaLabel}
+      >
         {areaD && <path d={areaD} fill={strokeColor} fillOpacity={fillOpacity} />}
         <path
           d={pathD}
