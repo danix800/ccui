@@ -44,6 +44,8 @@ export class EdgeTTSEngine implements ITTSEngine {
   private options: SpeakOptions = {};
   private stopped = false;
   private paused = false;
+  /** Incremented on each speak() call; async operations check this to detect stale chains. */
+  private generation = 0;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private listeners = new Map<TTSEngineEvent, Set<TTSEventCallback<any>>>();
   private voicesCache: TTSVoice[] | null = null;
@@ -69,13 +71,21 @@ export class EdgeTTSEngine implements ITTSEngine {
     this.stopped = false;
     this.paused = false;
 
+    // Increment generation so any in-flight async operations from
+    // a previous speak() call detect they are stale and bail out.
+    // The boolean `stopped` flag alone is insufficient because it
+    // is set true then immediately false in the same synchronous
+    // block — by the time an awaited promise resumes, `stopped`
+    // is already false and the old chain continues.
+    const gen = ++this.generation;
+
     if (segments.length === 0) {
       this.emit('end', undefined);
       return;
     }
 
     this.state = 'speaking';
-    void this.speakSegment(0);
+    void this.speakSegment(0, gen);
   }
 
   pause(): void {
@@ -152,9 +162,9 @@ export class EdgeTTSEngine implements ITTSEngine {
 
   // --- Private ---
 
-  private async speakSegment(index: number): Promise<void> {
-    if (this.stopped || index >= this.segments.length) {
-      if (!this.stopped) {
+  private async speakSegment(index: number, gen: number): Promise<void> {
+    if (gen !== this.generation || this.stopped || index >= this.segments.length) {
+      if (!this.stopped && gen === this.generation) {
         this.state = 'idle';
         this.emit('end', undefined);
       }
@@ -168,8 +178,8 @@ export class EdgeTTSEngine implements ITTSEngine {
     if (!text) {
       this.emit('segment-start', { index });
       this.emit('segment-end', { index });
-      if (!this.stopped) {
-        void this.speakSegment(index + 1);
+      if (!this.stopped && gen === this.generation) {
+        void this.speakSegment(index + 1, gen);
       }
       return;
     }
@@ -177,18 +187,19 @@ export class EdgeTTSEngine implements ITTSEngine {
     this.emit('segment-start', { index });
 
     try {
-      const audioBlob = await this.fetchAudio(text);
-      if (this.stopped) return;
+      const audioBlob = await this.fetchAudio(text, gen);
+      if (gen !== this.generation || this.stopped) return;
 
       await this.playAudioBlob(audioBlob);
-      if (this.stopped) return;
+      if (gen !== this.generation || this.stopped) return;
 
       this.emit('segment-end', { index });
 
       if (this.state === 'speaking') {
-        void this.speakSegment(index + 1);
+        void this.speakSegment(index + 1, gen);
       }
     } catch (err) {
+      if (gen !== this.generation) return; // stale chain, ignore error
       const error = err instanceof Error ? err : new Error(String(err));
       log.error('Edge TTS speak error', { index, err: error.message });
       this.emit('error', { error });
@@ -196,13 +207,13 @@ export class EdgeTTSEngine implements ITTSEngine {
     }
   }
 
-  private async fetchAudio(text: string): Promise<Blob> {
+  private async fetchAudio(text: string, gen: number): Promise<Blob> {
     // Split long text into chunks if needed
     const chunks = this.splitText(text, MAX_SEGMENT_CHARS);
     const blobs: Blob[] = [];
 
     for (const chunk of chunks) {
-      if (this.stopped) break;
+      if (gen !== this.generation || this.stopped) break;
       const blob = await this.fetchChunk(chunk);
       blobs.push(blob);
     }
