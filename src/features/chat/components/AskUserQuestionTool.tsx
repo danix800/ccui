@@ -1,7 +1,16 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { PermissionRequest } from '@/types/messageHandlers';
+
+// ---------------------------------------------------------------------------
+// Module-level draft cache — survives Virtuoso virtual scroll unmount/remount
+// ---------------------------------------------------------------------------
+
+const draftCache = new Map<
+  string,
+  { selections: Record<string, string[]>; otherTexts: Record<string, string> }
+>();
 
 // ---------------------------------------------------------------------------
 // Types matching the AskUserQuestion tool schema
@@ -295,11 +304,20 @@ const AskUserQuestionTool: React.FC<AskUserQuestionToolProps> = ({
   const isWaiting = Boolean(pendingRequest) && !isAnswered;
 
   // State for selections: { [questionText]: string[] }
-  const [selections, setSelections] = useState<Record<string, string[]>>({});
-  const [otherTexts, setOtherTexts] = useState<Record<string, string>>({});
+  // Restore from module-level cache on mount (survives Virtuoso unmount)
+  const cached = draftCache.get(toolInput);
+  const [selections, setSelections] = useState<Record<string, string[]>>(cached?.selections ?? {});
+  const [otherTexts, setOtherTexts] = useState<Record<string, string>>(cached?.otherTexts ?? {});
   const [submitted, setSubmitted] = useState(false);
   // Persist the final answers after submit so they survive re-renders
   const [submittedAnswers, setSubmittedAnswers] = useState<Record<string, string>>({});
+
+  // Sync draft state into module-level cache so it survives Virtuoso unmount
+  useEffect(() => {
+    if (isWaiting && !submitted) {
+      draftCache.set(toolInput, { selections, otherTexts });
+    }
+  }, [selections, otherTexts, isWaiting, submitted, toolInput]);
 
   const handleSelect = useCallback((questionText: string, value: string, multiSelect: boolean) => {
     setSelections((prev) => {
@@ -365,6 +383,9 @@ const AskUserQuestionTool: React.FC<AskUserQuestionToolProps> = ({
     // Save answers for display persistence
     setSubmittedAnswers(answers);
 
+    // Clear the draft cache — answer has been submitted
+    draftCache.delete(toolInput);
+
     // Send the answer as a permission response with updatedInput
     onAnswer(pendingRequest.requestId, {
       allow: true,
@@ -372,7 +393,7 @@ const AskUserQuestionTool: React.FC<AskUserQuestionToolProps> = ({
     });
 
     setSubmitted(true);
-  }, [pendingRequest, input, selections, otherTexts, onAnswer]);
+  }, [pendingRequest, input, selections, otherTexts, onAnswer, toolInput]);
 
   if (!input || !input.questions || input.questions.length === 0) {
     return null;
