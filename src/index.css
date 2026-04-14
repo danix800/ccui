@@ -906,3 +906,31 @@
     text-orientation: mixed;
   }
 }
+
+@keyframes tts-bar1 {
+  0%,
+  100% {
+    height: 4px;
+  }
+  50% {
+    height: 12px;
+  }
+}
+@keyframes tts-bar2 {
+  0%,
+  100% {
+    height: 12px;
+  }
+  50% {
+    height: 4px;
+  }
+}
+@keyframes tts-bar3 {
+  0%,
+  100% {
+    height: 6px;
+  }
+  50% {
+    height: 10px;
+  }
+}
