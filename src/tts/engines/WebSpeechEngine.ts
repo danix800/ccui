@@ -75,6 +75,8 @@ export class WebSpeechEngine implements ITTSEngine {
     this.segments = [];
     this.currentIndex = 0;
     this.currentUtterance = null;
+    // Emit end event to notify controller of immediate stop
+    this.emit('end', undefined);
   }
 
   getState(): EngineState {

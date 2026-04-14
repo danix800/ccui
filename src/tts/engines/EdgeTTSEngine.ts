@@ -95,6 +95,8 @@ export class EdgeTTSEngine implements ITTSEngine {
       this.audio.src = '';
       this.audio = null;
     }
+    // Emit end event to notify controller of immediate stop
+    this.emit('end', undefined);
   }
 
   getState(): EngineState {
