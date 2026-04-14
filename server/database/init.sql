@@ -308,3 +308,43 @@ CREATE TABLE IF NOT EXISTS session_turn_reviews (
 
 CREATE INDEX IF NOT EXISTS idx_turn_reviews_session ON session_turn_reviews(session_id);
 CREATE INDEX IF NOT EXISTS idx_turn_reviews_rating ON session_turn_reviews(rating);
+
+-- ══════════════════════════════════════════════════════════════
+-- Harness Engineering Tables
+-- ══════════════════════════════════════════════════════════════
+
+CREATE TABLE IF NOT EXISTS feature_lists (
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    project_path TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS feature_items (
+    id TEXT PRIMARY KEY,
+    feature_list_id TEXT NOT NULL REFERENCES feature_lists(id) ON DELETE CASCADE,
+    seq INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT,
+    status TEXT DEFAULT 'pending',
+    acceptance_criteria TEXT,
+    notes TEXT,
+    completed_at DATETIME
+);
+
+CREATE INDEX IF NOT EXISTS idx_feature_items_list ON feature_items(feature_list_id);
+CREATE INDEX IF NOT EXISTS idx_feature_items_status ON feature_items(status);
+
+CREATE TABLE IF NOT EXISTS harness_artifacts (
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    type TEXT NOT NULL,
+    related_session_id TEXT,
+    feature_list_id TEXT REFERENCES feature_lists(id),
+    payload TEXT NOT NULL,
+    recommendation TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_harness_artifacts_session ON harness_artifacts(session_id);
+CREATE INDEX IF NOT EXISTS idx_harness_artifacts_type ON harness_artifacts(type);

@@ -17,6 +17,7 @@ import {
 import { spawnCursor } from '@server/cursor-cli';
 import { sessionMetadataDb } from '@server/database/db';
 import { writeGeneratorCompletion } from '@server/evaluator/generator-completion';
+import { injectRolePrompt } from '@server/harness/role-injector';
 import { autoExtractSessionKnowledge } from '@server/jobs/knowledge-extraction';
 import { queryCodex } from '@server/openai-codex';
 import { runOpencode } from '@server/opencode-cli';
@@ -496,7 +497,13 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         // and parent_project_path) when provided. Adding a "child" block here would be
         // semantically wrong — the caller IS the parent, not a child.
 
-        const markedMessage = `<!-- sender-type:${senderType} -->` + message;
+        // Inject harness role prompt if <role>...</role> tag is present
+        const { message: roleResolvedMessage, role: harnessRole } = injectRolePrompt(message);
+        if (harnessRole) {
+          log.info('harness role detected', { harnessRole, appSessionId });
+        }
+
+        const markedMessage = `<!-- sender-type:${senderType} -->` + roleResolvedMessage;
 
         // For non-Claude providers, inject knowledge into the initial message
         // (Claude sessions get injection via system prompt append in core.ts)

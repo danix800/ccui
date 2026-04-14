@@ -19,6 +19,7 @@ export {
 export {
   isAIMasterSession,
   getAIMasterOrchestrationTools,
+  getHarnessTools,
   createCanUseToolCallback,
   type CanUseToolCallbackParams,
   type CanUseToolResult,

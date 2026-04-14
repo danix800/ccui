@@ -1,5 +1,6 @@
 import express from 'express';
 
+import createHarnessRouter from '@server/harness/routes/harness';
 import { authenticateToken } from '@server/middleware/auth';
 import createAiMasterRouter from '@server/routes/internal/ai-master';
 import createArchaeologyRouter from '@server/routes/internal/archaeology';
@@ -51,6 +52,7 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
   const tokenUsageRouter = createTokenUsageRouter(authDeps);
   const knowledgeRouter = createKnowledgeRouter(authDeps);
   const archaeologyRouter = createArchaeologyRouter(authDeps);
+  const harnessRouter = createHarnessRouter(authDeps);
 
   // Use the routers
   router.use('/', projectsRouter);
@@ -63,6 +65,7 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
   router.use('/', tokenUsageRouter);
   router.use('/', knowledgeRouter);
   router.use('/', archaeologyRouter);
+  router.use('/', harnessRouter);
 
   return router;
 }

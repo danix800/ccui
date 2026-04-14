@@ -88,6 +88,21 @@ function toPermissionToolInput(input: unknown): ToolInput | string {
 }
 
 /**
+ * Harness engineering tools that are auto-allowed for all sessions
+ * These allow Generator/Evaluator sessions to track features and submit artifacts
+ */
+const HARNESS_SESSION_TOOLS = [
+  'mcp__claude-code-ui__create_feature_list',
+  'mcp__claude-code-ui__update_feature',
+  'mcp__claude-code-ui__get_feature_list',
+  'mcp__claude-code-ui__get_feature_stats',
+  'mcp__claude-code-ui__submit_completion',
+  'mcp__claude-code-ui__submit_evaluation',
+  'mcp__claude-code-ui__get_artifact',
+  'mcp__claude-code-ui__query_observability',
+];
+
+/**
  * AI Master orchestration tools that are auto-allowed
  * These tools allow AI Master to manage sessions without circular permission dependencies
  */
@@ -127,6 +142,8 @@ const AI_MASTER_ORCHESTRATION_TOOLS = [
   'mcp__claude-code-ui__create_notebook',
   'mcp__claude-code-ui__update_notebook',
   'mcp__claude-code-ui__delete_notebook',
+  // Harness engineering tools
+  ...HARNESS_SESSION_TOOLS,
 ];
 
 /**
@@ -141,6 +158,13 @@ export function isAIMasterSession(cwd?: string): boolean {
  */
 export function getAIMasterOrchestrationTools(): string[] {
   return [...AI_MASTER_ORCHESTRATION_TOOLS];
+}
+
+/**
+ * Gets the harness session tools list
+ */
+export function getHarnessTools(): string[] {
+  return [...HARNESS_SESSION_TOOLS];
 }
 
 /**

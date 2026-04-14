@@ -1715,6 +1715,13 @@ try:
 except Exception as _e:
     _log(f"FAILED to import/register media: {_e}")
 
+_log("Importing harness_tools module...")
+try:
+    import harness_tools  # noqa: F401, E402
+    harness_tools.register_harness_tools(mcp, CLAUDE_CODE_UI_URL, get_headers, _log)
+except Exception as _e:
+    _log(f"FAILED to import/register harness_tools: {_e}")
+
 # List all registered tools
 try:
     _tool_names = [t.name for t in mcp._tool_manager.list_tools()]

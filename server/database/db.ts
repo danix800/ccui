@@ -16,3 +16,8 @@ export { notebookDb } from '@server/database/notebooks';
 export type { Notebook, NotebookListItem } from '@server/database/notebooks';
 export { default as turnReviewDb } from '@server/database/turn-reviews';
 export type { TurnReview, TurnRating } from '@server/database/turn-reviews';
+export { harnessDb } from '@server/harness/database/harness-db';
+export type {
+  CreateFeatureListInput,
+  UpdateFeatureInput,
+} from '@server/harness/database/harness-db';
