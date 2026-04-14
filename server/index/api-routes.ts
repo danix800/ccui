@@ -67,6 +67,7 @@ import searchRoutes from '@server/routes/search';
 import settingsRoutes from '@server/routes/settings';
 import systemRoutes from '@server/routes/system';
 import taskmasterRoutes from '@server/routes/taskmaster';
+import ttsRoutes from '@server/routes/tts';
 import turnReviewsRoutes from '@server/routes/turn-reviews';
 import userRoutes from '@server/routes/user';
 import appSessionService from '@server/services/app-session-service';
@@ -582,6 +583,9 @@ export function mountRoutes(app: Application, _PORT: number): void {
 
   // Search API Routes (protected)
   app.use('/api', authenticateToken, searchRoutes);
+
+  // TTS Routes (protected)
+  app.use('/api/tts', authenticateToken, ttsRoutes);
 
   // Agent API Routes (uses API key authentication)
   app.use('/api/agent', agentRoutes);

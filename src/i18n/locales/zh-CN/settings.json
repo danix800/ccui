@@ -554,6 +554,11 @@
   },
   "tts": {
     "title": "语音朗读",
+    "engine": "TTS 引擎",
+    "engineLabel": "语音合成引擎",
+    "engineWebSpeech": "浏览器原生",
+    "engineEdgeTTS": "Edge TTS (高品质)",
+    "edgeTTSDescription": "通过 Microsoft Edge 的高品质神经语音",
     "voice": "语音",
     "systemDefault": "系统默认",
     "rate": "语速",

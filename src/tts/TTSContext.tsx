@@ -1,6 +1,7 @@
 // src/tts/TTSContext.tsx
 import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { EdgeTTSEngine } from '@/tts/engines/EdgeTTSEngine';
 import { WebSpeechEngine } from '@/tts/engines/WebSpeechEngine';
 import { PlaybackController } from '@/tts/PlaybackController';
 import { createLogger } from '@/utils/logger';
@@ -9,11 +10,14 @@ import type { PlaybackState, TTSContextValue, TTSSourceType, TTSVoice } from '@/
 
 const log = createLogger('TTSContext');
 
+export type TTSEngineType = 'web-speech' | 'edge-tts';
+
 const STORAGE_KEYS = {
   voice: 'ccui-tts-voice',
   rate: 'ccui-tts-rate',
   volume: 'ccui-tts-volume',
   autoRead: 'ccui-tts-auto-read',
+  engine: 'ccui-tts-engine',
 } as const;
 
 function loadNumber(key: string, fallback: number): number {
@@ -23,15 +27,36 @@ function loadNumber(key: string, fallback: number): number {
   return isNaN(n) ? fallback : n;
 }
 
+function loadEngine(): TTSEngineType {
+  const raw = localStorage.getItem(STORAGE_KEYS.engine);
+  if (raw === 'web-speech' || raw === 'edge-tts') return raw;
+  // Default to edge-tts
+  return 'edge-tts';
+}
+
+function createEngine(type: TTSEngineType): WebSpeechEngine | EdgeTTSEngine {
+  if (type === 'edge-tts') return new EdgeTTSEngine();
+  return new WebSpeechEngine();
+}
+
 export const TTSContext = createContext<TTSContextValue | null>(null);
 
 export const TTSProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const isSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const isSupported =
+    typeof window !== 'undefined' &&
+    ('speechSynthesis' in window || true); /* edge-tts always available via backend */
 
-  // Controller ref (stable across renders)
+  const [selectedEngine, setSelectedEngineState] = useState<TTSEngineType>(loadEngine);
+
+  // Controller ref (stable across renders, rebuilt when engine changes)
   const controllerRef = useRef<PlaybackController | null>(null);
-  if (!controllerRef.current && isSupported) {
-    controllerRef.current = new PlaybackController(new WebSpeechEngine());
+  const engineRef = useRef<WebSpeechEngine | EdgeTTSEngine | null>(null);
+
+  // Initialize controller
+  if (!controllerRef.current) {
+    const engine = createEngine(selectedEngine);
+    engineRef.current = engine;
+    controllerRef.current = new PlaybackController(engine);
   }
 
   // State
@@ -59,23 +84,64 @@ export const TTSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => controller.off('state-change', onStateChange);
   }, []);
 
-  // Load voices
-  useEffect(() => {
+  // Load voices whenever engine changes
+  const loadVoices = useCallback((engineType: TTSEngineType) => {
     const controller = controllerRef.current;
     if (!controller) return;
 
     const engine = controller.getEngine();
     engine.getVoices().then((v) => {
       setVoices(v);
-      // Restore saved voice
+      // Restore saved voice only if it belongs to current engine
       const savedName = localStorage.getItem(STORAGE_KEYS.voice);
       if (savedName) {
-        const match = v.find((voice) => voice.id === savedName);
+        const match = v.find((voice) => voice.id === savedName && voice.engineName === engineType);
         if (match) setSelectedVoice(match);
+        else setSelectedVoice(null);
+      } else {
+        setSelectedVoice(null);
       }
-      log.info('voices loaded', { count: v.length });
+      log.info('voices loaded', { count: v.length, engine: engineType });
     });
   }, []);
+
+  // Load initial voices
+  useEffect(() => {
+    loadVoices(selectedEngine);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Engine switch handler
+  const setEngine = useCallback(
+    (engineType: TTSEngineType) => {
+      if (engineType === selectedEngine) return;
+
+      // Stop current playback
+      controllerRef.current?.stop();
+
+      // Dispose old engine
+      engineRef.current?.dispose();
+
+      // Create new engine and controller
+      const newEngine = createEngine(engineType);
+      engineRef.current = newEngine;
+      controllerRef.current = new PlaybackController(newEngine);
+
+      // Re-attach state listener
+      const onStateChange = () => {
+        setState(controllerRef.current!.state);
+        setCurrentId(controllerRef.current!.currentRequestId);
+      };
+      controllerRef.current.on('state-change', onStateChange);
+
+      setSelectedEngineState(engineType);
+      localStorage.setItem(STORAGE_KEYS.engine, engineType);
+      log.info('engine switched', { to: engineType });
+
+      // Load voices for new engine
+      loadVoices(engineType);
+    },
+    [selectedEngine, loadVoices]
+  );
 
   // Actions
   const speak = useCallback(
@@ -143,7 +209,9 @@ export const TTSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       volume,
       setVolume,
       isSupported,
-      engineName: 'web-speech',
+      engineName: selectedEngine,
+      selectedEngine,
+      setEngine,
     }),
     [
       speak,
@@ -162,6 +230,8 @@ export const TTSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       volume,
       setVolume,
       isSupported,
+      selectedEngine,
+      setEngine,
     ]
   );
 

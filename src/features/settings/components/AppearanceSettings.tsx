@@ -19,6 +19,29 @@ const TTSSettings: React.FC = () => {
         {t('tts.title', 'Text to Speech')}
       </h4>
 
+      {/* Engine selector */}
+      <div className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800 border border-transparent">
+        <label className="flex items-center gap-2 text-sm text-gray-900 dark:text-white mb-2">
+          <Volume2 className="h-4 w-4 text-gray-600 dark:text-gray-400" />
+          {t('tts.engine', 'TTS Engine')}
+        </label>
+        <select
+          value={tts.selectedEngine}
+          onChange={(e) => {
+            tts.setEngine(e.target.value as 'web-speech' | 'edge-tts');
+          }}
+          className="w-full px-2 py-1 text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+        >
+          <option value="web-speech">{t('tts.engineWebSpeech', 'Browser Native')}</option>
+          <option value="edge-tts">{t('tts.engineEdgeTTS', 'Edge TTS (High Quality)')}</option>
+        </select>
+        {tts.selectedEngine === 'edge-tts' && (
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+            {t('tts.edgeTTSDescription', 'High quality neural voice via Microsoft Edge')}
+          </p>
+        )}
+      </div>
+
       {/* Voice selector */}
       <div className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800 border border-transparent">
         <label className="flex items-center gap-2 text-sm text-gray-900 dark:text-white mb-2">

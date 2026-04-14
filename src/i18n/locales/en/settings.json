@@ -554,6 +554,11 @@
   },
   "tts": {
     "title": "Text to Speech",
+    "engine": "TTS Engine",
+    "engineLabel": "Speech Synthesis Engine",
+    "engineWebSpeech": "Browser Native",
+    "engineEdgeTTS": "Edge TTS (High Quality)",
+    "edgeTTSDescription": "High quality neural voice via Microsoft Edge",
     "voice": "Voice",
     "systemDefault": "System Default",
     "rate": "Speed",

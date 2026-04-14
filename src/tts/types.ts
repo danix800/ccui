@@ -108,4 +108,8 @@ export interface TTSContextValue {
   // Capability
   isSupported: boolean;
   engineName: string;
+
+  // Engine selection
+  selectedEngine: 'web-speech' | 'edge-tts';
+  setEngine(engine: 'web-speech' | 'edge-tts'): void;
 }
