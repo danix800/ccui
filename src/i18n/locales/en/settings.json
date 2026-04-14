@@ -551,5 +551,15 @@
       "testFailed": "Failed",
       "testConnection": "Test Connection"
     }
+  },
+  "tts": {
+    "title": "Text to Speech",
+    "voice": "Voice",
+    "systemDefault": "System Default",
+    "rate": "Speed",
+    "volume": "Volume",
+    "autoRead": "Continuous Reading",
+    "testButton": "Test Voice",
+    "testText": "This is a TTS test. 这是语音朗读测试。"
   }
 }

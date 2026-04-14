@@ -551,5 +551,15 @@
       "testFailed": "失败",
       "testConnection": "测试连接"
     }
+  },
+  "tts": {
+    "title": "语音朗读",
+    "voice": "语音",
+    "systemDefault": "系统默认",
+    "rate": "语速",
+    "volume": "音量",
+    "autoRead": "连续朗读",
+    "testButton": "试听",
+    "testText": "这是语音朗读测试。This is a TTS test."
   }
 }

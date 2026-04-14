@@ -606,5 +606,11 @@
     "submit": "Save",
     "cancel": "Cancel",
     "removeReview": "Remove review"
+  },
+  "tts": {
+    "speak": "Read aloud",
+    "pause": "Pause",
+    "resume": "Resume",
+    "stop": "Stop"
   }
 }

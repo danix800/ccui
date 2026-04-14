@@ -606,5 +606,11 @@
     "submit": "保存",
     "cancel": "取消",
     "removeReview": "删除评价"
+  },
+  "tts": {
+    "speak": "朗读",
+    "pause": "暂停",
+    "resume": "继续",
+    "stop": "停止"
   }
 }
