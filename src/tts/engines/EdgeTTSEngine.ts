@@ -49,7 +49,20 @@ export class EdgeTTSEngine implements ITTSEngine {
   private voicesCache: TTSVoice[] | null = null;
 
   speak(segments: TextSegment[], options: SpeakOptions): void {
-    this.stop();
+    // Reset internal state without emitting 'end' event —
+    // 'end' means "playback finished", not "new playback starting".
+    // Emitting 'end' here would cause PlaybackController.onEnd() to
+    // reset its state back to 'idle', undoing the 'playing' state
+    // that controller.play() just set (React batches both setState
+    // calls and the last one — 'idle' — wins).
+    this.stopped = true;
+    this.state = 'idle';
+    if (this.audio) {
+      this.audio.pause();
+      this.audio.src = '';
+      this.audio = null;
+    }
+
     this.segments = segments;
     this.currentIndex = 0;
     this.options = options;

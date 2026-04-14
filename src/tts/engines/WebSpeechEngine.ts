@@ -41,7 +41,17 @@ export class WebSpeechEngine implements ITTSEngine {
   }
 
   speak(segments: TextSegment[], options: SpeakOptions): void {
-    this.stop();
+    // Reset internal state without emitting 'end' event —
+    // 'end' means "playback finished", not "new playback starting".
+    // Emitting 'end' here would cause PlaybackController.onEnd() to
+    // reset its state back to 'idle', undoing the 'playing' state
+    // that controller.play() just set.
+    this.synth.cancel();
+    this.state = 'idle';
+    this.segments = [];
+    this.currentIndex = 0;
+    this.currentUtterance = null;
+
     this.segments = segments;
     this.currentIndex = 0;
     this.options = options;
