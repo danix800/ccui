@@ -44,11 +44,11 @@ function App(): JSX.Element {
   return (
     <I18nextProvider i18n={i18n}>
       <ThemeProvider>
-        <TTSProvider>
-          <AuthProvider>
-            <WebSocketProvider>
-              <TasksSettingsProvider>
-                <TaskMasterProvider>
+        <AuthProvider>
+          <WebSocketProvider>
+            <TasksSettingsProvider>
+              <TaskMasterProvider>
+                <TTSProvider>
                   <ProtectedRoute>
                     <Router
                       basename={window.__ROUTER_BASENAME__ || ''}
@@ -66,11 +66,11 @@ function App(): JSX.Element {
                       </Routes>
                     </Router>
                   </ProtectedRoute>
-                </TaskMasterProvider>
-              </TasksSettingsProvider>
-            </WebSocketProvider>
-          </AuthProvider>
-        </TTSProvider>
+                </TTSProvider>
+              </TaskMasterProvider>
+            </TasksSettingsProvider>
+          </WebSocketProvider>
+        </AuthProvider>
       </ThemeProvider>
     </I18nextProvider>
   );

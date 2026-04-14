@@ -584,8 +584,8 @@ export function mountRoutes(app: Application, _PORT: number): void {
   // Search API Routes (protected)
   app.use('/api', authenticateToken, searchRoutes);
 
-  // TTS Routes (protected)
-  app.use('/api/tts', authenticateToken, ttsRoutes);
+  // TTS Routes (auth applied per-route: voices is public, speak requires auth)
+  app.use('/api/tts', ttsRoutes);
 
   // Agent API Routes (uses API key authentication)
   app.use('/api/agent', agentRoutes);

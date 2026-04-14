@@ -5,6 +5,7 @@ import path from 'path';
 
 import express from 'express';
 
+import { authenticateToken } from '@server/middleware/auth';
 import { createLogger } from '@server/utils/logger';
 
 import type { Request, Response } from 'express';
@@ -90,7 +91,7 @@ router.get('/voices', (_req: Request, res: Response) => {
  * Body: { text, voice?, rate?, volume? }
  * Responds with MP3 audio stream
  */
-router.post('/speak', async (req: Request, res: Response) => {
+router.post('/speak', authenticateToken, async (req: Request, res: Response) => {
   const { text, voice, rate, volume } = req.body as {
     text: string;
     voice?: string;
