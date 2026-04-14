@@ -378,6 +378,8 @@
         "avgConfidence": "平均置信度",
         "activeCount": "活跃条目",
         "staleCount": "闲置条目",
+        "deprecatedCount": "废弃条目",
+        "totalEntries": "总条目数",
         "ftsHitRate": "FTS 命中率",
         "emptyRate": "空注入率",
         "citationRate": "引用率"

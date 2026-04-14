@@ -378,6 +378,8 @@
         "avgConfidence": "Avg confidence",
         "activeCount": "Active entries",
         "staleCount": "Stale entries",
+        "deprecatedCount": "Deprecated entries",
+        "totalEntries": "Total entries",
         "ftsHitRate": "FTS hit rate",
         "emptyRate": "Empty rate",
         "citationRate": "Citation rate"

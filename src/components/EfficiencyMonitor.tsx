@@ -601,6 +601,27 @@ const EfficiencyMonitor: React.FC<EfficiencyMonitorProps> = ({ enabled }) => {
                 formatValue={(v) => String(Math.round(v))}
               />
             </div>
+            {/* Row 2 */}
+            <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2 space-y-1">
+              <div className="text-[10px] text-gray-500 dark:text-gray-400">废弃条目</div>
+              <Sparkline
+                data={(metricsHistory.series.deprecated_count?.slice(-30) || []).filter(
+                  (v): v is number => v !== null
+                )}
+                trend="down"
+                formatValue={(v) => String(Math.round(v))}
+              />
+            </div>
+            <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2 space-y-1">
+              <div className="text-[10px] text-gray-500 dark:text-gray-400">总条目数</div>
+              <Sparkline
+                data={(metricsHistory.series.total_entries?.slice(-30) || []).filter(
+                  (v): v is number => v !== null
+                )}
+                trend="up"
+                formatValue={(v) => String(Math.round(v))}
+              />
+            </div>
           </div>
         </div>
       )}
