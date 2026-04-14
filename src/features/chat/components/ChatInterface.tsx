@@ -63,6 +63,7 @@ import { usePermissionHandling } from '@/hooks/usePermissions';
 import { usePromptSuggestion } from '@/hooks/usePromptSuggestion';
 import { useProviderState } from '@/hooks/useProviderState';
 import { useTurnReviews } from '@/hooks/useTurnReviews';
+import { useTTS } from '@/tts/useTTS';
 import { authenticatedFetch } from '@/utils/api';
 import { calculateDiff } from '@/utils/diffUtils';
 import { decodeHtmlEntities } from '@/utils/htmlUtils';
@@ -1124,6 +1125,31 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     clearSuggestion,
     acceptSuggestion,
   } = usePromptSuggestion(messages, currentSessionId, isLoading);
+
+  // TTS auto-read: speak new assistant messages when continuous mode is on
+  const tts = useTTS();
+  const lastAutoReadIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!tts.autoReadEnabled || !chatMessages || chatMessages.length === 0) return;
+
+    const lastMsg = chatMessages[chatMessages.length - 1];
+    // Only auto-read assistant text messages that are done streaming
+    if (
+      lastMsg &&
+      lastMsg.type === 'assistant' &&
+      lastMsg.content &&
+      !lastMsg.isToolUse &&
+      !lastMsg.isThinking &&
+      !lastMsg.isStreaming
+    ) {
+      const msgId = String(lastMsg.id ?? `msg-${lastMsg.timestamp}`);
+      if (msgId !== lastAutoReadIdRef.current) {
+        lastAutoReadIdRef.current = msgId;
+        tts.speak(msgId, String(lastMsg.content), 'message');
+      }
+    }
+  }, [chatMessages, tts]);
 
   // Textarea effects hook
   useTextareaEffects({
