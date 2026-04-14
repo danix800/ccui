@@ -34,9 +34,12 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
   totalImages = 0,
 }) => {
   const hasDirectSrc = Boolean(file?.src);
-  const imagePath = hasDirectSrc
-    ? ''
-    : `/api/projects/${pathToProjectName(file?.projectName ?? '')}/files/content?path=${encodeURIComponent(file?.path ?? '')}`;
+  const isDataUrlPath = file?.path?.startsWith('__data_url__:') ?? false;
+  // Don't construct API URL for data-url paths — they must use file.src directly
+  const imagePath =
+    hasDirectSrc || isDataUrlPath
+      ? ''
+      : `/api/projects/${pathToProjectName(file?.projectName ?? '')}/files/content?path=${encodeURIComponent(file?.path ?? '')}`;
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(!hasDirectSrc);
@@ -112,6 +115,14 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
       setImageUrl(file.src);
       setLoading(false);
       setError(null);
+      return;
+    }
+
+    // Data-url paths without src cannot be fetched from API — show error
+    if (!imagePath) {
+      setImageUrl(null);
+      setLoading(false);
+      setError('Unable to load image');
       return;
     }
 

@@ -66,7 +66,7 @@ type UserMessageType = {
 } & UnknownRecord;
 
 /** Project type */
-type ProjectType = Pick<ProjectViewModel, 'name'>;
+type ProjectType = Pick<ProjectViewModel, 'name' | 'path'>;
 
 /** Preview image callback argument */
 export interface PreviewImageArg {
@@ -296,7 +296,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
 
   useEffect(() => {
     if (message?.video?.videoPath && !message.video.url && selectedProject?.name && !lazyVideoUrl) {
-      void loadVideoFromPath(message.video.videoPath, selectedProject.name);
+      void loadVideoFromPath(message.video.videoPath, selectedProject.path);
     }
   }, [
     message?.video?.videoPath,
@@ -488,7 +488,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
                 <LazyImage
                   key={idx}
                   imagePath={img.path}
-                  projectName={selectedProject.name}
+                  projectName={selectedProject.path}
                   alt={img.name}
                   onPreviewImage={onPreviewImage}
                 />
@@ -561,7 +561,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
                   <LazyImage
                     key={`path-frame-${idx}`}
                     imagePath={img.path}
-                    projectName={selectedProject.name}
+                    projectName={selectedProject.path}
                     alt={img.name}
                     onPreviewImage={onPreviewImage}
                   />
