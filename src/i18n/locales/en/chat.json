@@ -364,6 +364,24 @@
       "sourceBreakdown": "Sources",
       "noExtractionData": "No extraction data yet",
       "insufficientData": "Not enough data",
+      "lifecycle": {
+        "nextRun": "Next decay",
+        "lastRun": "Last run",
+        "running": "Running...",
+        "success": "Success",
+        "failed": "Failed",
+        "decayed": "Decayed",
+        "deprecated": "Deprecated"
+      },
+      "trend": {
+        "title": "Trends",
+        "avgConfidence": "Avg confidence",
+        "activeCount": "Active entries",
+        "staleCount": "Stale entries",
+        "ftsHitRate": "FTS hit rate",
+        "emptyRate": "Empty rate",
+        "citationRate": "Citation rate"
+      },
       "guide": {
         "injection": "Injection Metrics",
         "injectionDesc": "FTS Hit: % of queries where full-text search found relevant knowledge (higher is better). Fallback: % that fell back to random injection (lower is better). Empty: % with no knowledge injected at all (lower is better). Filtered: % filtered out by keyword-hit scoring (lower is better).",

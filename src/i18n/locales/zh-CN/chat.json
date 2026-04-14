@@ -364,6 +364,24 @@
       "sourceBreakdown": "来源分布",
       "noExtractionData": "暂无提取数据",
       "insufficientData": "数据不足",
+      "lifecycle": {
+        "nextRun": "下次衰减",
+        "lastRun": "上次运行",
+        "running": "正在运行...",
+        "success": "成功",
+        "failed": "失败",
+        "decayed": "衰减",
+        "deprecated": "废弃"
+      },
+      "trend": {
+        "title": "趋势",
+        "avgConfidence": "平均置信度",
+        "activeCount": "活跃条目",
+        "staleCount": "闲置条目",
+        "ftsHitRate": "FTS 命中率",
+        "emptyRate": "空注入率",
+        "citationRate": "引用率"
+      },
       "guide": {
         "injection": "注入指标",
         "injectionDesc": "FTS 命中: 全文搜索找到相关知识的比例，越高越好。回退率: 搜索失败后降级为随机注入的比例，越低越好。空注入率: 完全没有注入任何知识的比例，越低越好。过滤率: 关键词命中评分后被过滤掉的比例，越低越好。",
