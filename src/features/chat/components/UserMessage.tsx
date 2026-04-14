@@ -561,7 +561,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
                   <LazyImage
                     key={`path-frame-${idx}`}
                     imagePath={img.path}
-                    projectName={selectedProject.path}
+                    projectName={selectedProject.name}
                     alt={img.name}
                     onPreviewImage={onPreviewImage}
                   />
