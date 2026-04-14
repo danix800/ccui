@@ -560,7 +560,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
         )}
 
         {/* Right side: mode-specific controls */}
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="flex items-center gap-2 ml-auto flex-shrink-0">
           {viewMode === 'raw' ? (
             <>
               {/* File selector */}
