@@ -21,19 +21,17 @@ const TTSTab: React.FC = () => {
 
       {/* Engine Selector */}
       <div className="bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="font-medium text-foreground">{t('tts.engine.label')}</div>
-            <div className="text-sm text-muted-foreground">
-              {tts.selectedEngine === 'edge-tts'
-                ? t('tts.edgeTTSDescription')
-                : t('tts.webSpeechDescription')}
-            </div>
+        <div className="space-y-2">
+          <div className="font-medium text-foreground">{t('tts.engine.label')}</div>
+          <div className="text-sm text-muted-foreground">
+            {tts.selectedEngine === 'edge-tts'
+              ? t('tts.edgeTTSDescription')
+              : t('tts.webSpeechDescription')}
           </div>
           <select
             value={tts.selectedEngine}
             onChange={(e) => tts.setEngine(e.target.value as 'web-speech' | 'edge-tts')}
-            className="text-sm bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500 p-2 w-40"
+            className="text-sm bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500 p-2.5 w-full"
           >
             <option value="web-speech">{t('tts.engineWebSpeech')}</option>
             <option value="edge-tts">{t('tts.engineEdgeTTS')}</option>
@@ -67,7 +65,7 @@ const TTSTab: React.FC = () => {
 
       {/* Rate Control */}
       <div className="bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-        <div className="space-y-2">
+        <div className="space-y-3">
           <div className="flex items-center justify-between">
             <div>
               <div className="font-medium text-foreground">{t('tts.rate.label')}</div>
@@ -84,14 +82,33 @@ const TTSTab: React.FC = () => {
             step="10"
             value={tts.rate}
             onChange={(e) => tts.setRate(Number(e.target.value))}
-            className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700"
+            className="w-full h-2 bg-gray-300 dark:bg-gray-600 rounded-lg appearance-none cursor-pointer
+              [&::-webkit-slider-thumb]:appearance-none
+              [&::-webkit-slider-thumb]:h-4
+              [&::-webkit-slider-thumb]:w-4
+              [&::-webkit-slider-thumb]:rounded-full
+              [&::-webkit-slider-thumb]:bg-blue-500
+              [&::-webkit-slider-thumb]:cursor-pointer
+              [&::-webkit-slider-thumb]:transition-colors
+              [&::-webkit-slider-thumb]:hover:bg-blue-600
+              [&::-moz-range-thumb]:h-4
+              [&::-moz-range-thumb]:w-4
+              [&::-moz-range-thumb]:rounded-full
+              [&::-moz-range-thumb]:bg-blue-500
+              [&::-moz-range-thumb]:cursor-pointer
+              [&::-moz-range-thumb]:border-0
+              [&::-moz-range-thumb]:hover:bg-blue-600
+              [&::-moz-range-track]:bg-gray-300
+              [&::-moz-range-track]:dark:bg-gray-600
+              [&::-moz-range-track]:rounded-lg
+              [&::-moz-range-track]:h-2"
           />
         </div>
       </div>
 
       {/* Volume Control */}
       <div className="bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-        <div className="space-y-2">
+        <div className="space-y-3">
           <div className="flex items-center justify-between">
             <div>
               <div className="font-medium text-foreground">{t('tts.volume.label')}</div>
@@ -106,7 +123,26 @@ const TTSTab: React.FC = () => {
             step="10"
             value={tts.volume}
             onChange={(e) => tts.setVolume(Number(e.target.value))}
-            className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700"
+            className="w-full h-2 bg-gray-300 dark:bg-gray-600 rounded-lg appearance-none cursor-pointer
+              [&::-webkit-slider-thumb]:appearance-none
+              [&::-webkit-slider-thumb]:h-4
+              [&::-webkit-slider-thumb]:w-4
+              [&::-webkit-slider-thumb]:rounded-full
+              [&::-webkit-slider-thumb]:bg-blue-500
+              [&::-webkit-slider-thumb]:cursor-pointer
+              [&::-webkit-slider-thumb]:transition-colors
+              [&::-webkit-slider-thumb]:hover:bg-blue-600
+              [&::-moz-range-thumb]:h-4
+              [&::-moz-range-thumb]:w-4
+              [&::-moz-range-thumb]:rounded-full
+              [&::-moz-range-thumb]:bg-blue-500
+              [&::-moz-range-thumb]:cursor-pointer
+              [&::-moz-range-thumb]:border-0
+              [&::-moz-range-thumb]:hover:bg-blue-600
+              [&::-moz-range-track]:bg-gray-300
+              [&::-moz-range-track]:dark:bg-gray-600
+              [&::-moz-range-track]:rounded-lg
+              [&::-moz-range-track]:h-2"
           />
         </div>
       </div>
@@ -120,7 +156,9 @@ const TTSTab: React.FC = () => {
           </div>
           <button
             onClick={tts.toggleAutoRead}
-            className="relative inline-flex h-8 w-14 items-center rounded-full bg-gray-200 dark:bg-gray-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
+            className={`relative inline-flex h-8 w-14 items-center rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900 ${
+              tts.autoReadEnabled ? 'bg-blue-500' : 'bg-gray-200 dark:bg-gray-700'
+            }`}
             role="switch"
             aria-checked={tts.autoReadEnabled}
             aria-label="Toggle auto-read"
