@@ -470,6 +470,9 @@ const knowledgeDb = {
       counts.extractionProgress = (
         db.prepare('DELETE FROM extraction_progress').run() as { changes: number }
       ).changes;
+      counts.metricsSnapshots = (
+        db.prepare('DELETE FROM knowledge_metrics_snapshots').run() as { changes: number }
+      ).changes;
       // Entries last — FTS5 triggers auto-sync the knowledge_fts table
       counts.entries = (
         db.prepare('DELETE FROM knowledge_entries').run() as { changes: number }
