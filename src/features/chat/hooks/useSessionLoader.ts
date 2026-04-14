@@ -178,6 +178,11 @@ interface UseSessionLoaderProps<TChatMessage> {
   setTokenBudget: (budget: TokenBudget) => void;
   setCurrentSessionId: React.Dispatch<React.SetStateAction<string | null>>;
   setIsSystemSessionChange: (isSystem: boolean) => void;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  setPendingPermissionRequests: React.Dispatch<React.SetStateAction<any[]>>;
+  setIsCompacting: React.Dispatch<React.SetStateAction<boolean>>;
+  setPermissionMode: React.Dispatch<React.SetStateAction<string>>;
+  setShowRewindSelector: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
 /**
@@ -211,6 +216,10 @@ export function useSessionLoader<TChatMessage>({
   setTokenBudget,
   setCurrentSessionId,
   setIsSystemSessionChange,
+  setPendingPermissionRequests,
+  setIsCompacting,
+  setPermissionMode,
+  setShowRewindSelector,
 }: UseSessionLoaderProps<TChatMessage>): void {
   const currentSessionIdRef = useRef<string | null>(currentSessionId);
   useEffect(() => {
@@ -294,6 +303,11 @@ export function useSessionLoader<TChatMessage>({
             // Reset loading state when switching sessions (unless the new session is processing)
             // The restore effect will set it back to true if needed
             setIsLoading(false);
+            // Reset session-specific UI state to prevent state leaking to the new session
+            setPendingPermissionRequests([]);
+            setIsCompacting(false);
+            setPermissionMode('default');
+            setShowRewindSelector(false);
           }
           // Reset pagination state when switching sessions
           paginationManager.resetPagination();

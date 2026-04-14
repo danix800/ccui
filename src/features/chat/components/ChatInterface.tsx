@@ -1054,6 +1054,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     setTokenBudget,
     setCurrentSessionId: (sessionId) => setCurrentSessionId(sessionId ?? null),
     setIsSystemSessionChange,
+    setPendingPermissionRequests,
+    setIsCompacting,
+    setPermissionMode,
+    setShowRewindSelector,
   });
 
   const mergeWithPreviousMessages = useCallback(
