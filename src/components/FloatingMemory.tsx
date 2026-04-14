@@ -163,16 +163,16 @@ const EntryCard: React.FC<EntryCardProps> = ({
       <div className="flex-1 min-w-0">
         {/* Card header — clickable */}
         <button onClick={onToggle} className="w-full text-left px-2.5 py-2 flex items-start gap-2">
-          {/* Category badge */}
-          <span
-            className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-medium flex-shrink-0 mt-0.5 ${CATEGORY_COLORS[entry.category]}`}
-          >
-            {entry.category}
-          </span>
-
           {/* Content preview */}
           <span className="flex-1 text-sm text-gray-800 dark:text-gray-200 line-clamp-2 min-w-0">
             {entry.title || entry.content}
+          </span>
+
+          {/* Category badge */}
+          <span
+            className={`inline-block px-1.5 rounded text-[10px] font-medium flex-shrink-0 ${CATEGORY_COLORS[entry.category]}`}
+          >
+            {entry.category}
           </span>
 
           {/* Confidence */}
