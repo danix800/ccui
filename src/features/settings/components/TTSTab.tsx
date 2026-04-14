@@ -7,6 +7,21 @@ const TTSTab: React.FC = () => {
   const tts = useTTS();
   const { t } = useTranslation('settings');
 
+  // Convert internal values to percentage for UI
+  const ratePercent = Math.round((tts.rate - 1) * 100); // 1.0 -> 0%, 1.5 -> 50%, 0.5 -> -50%
+  const volumePercent = Math.round(tts.volume * 100); // 1.0 -> 100%
+
+  // Convert percentage to internal value
+  const setRatePercent = (percent: number) => {
+    const rateValue = 1 + percent / 100; // -50% -> 0.5, 0% -> 1.0, 100% -> 2.0
+    tts.setRate(rateValue);
+  };
+
+  const setVolumePercent = (percent: number) => {
+    const volumeValue = percent / 100; // 0% -> 0, 100% -> 1.0
+    tts.setVolume(volumeValue);
+  };
+
   if (!tts.isSupported) {
     return <div className="text-center text-muted-foreground py-8">{t('tts.notSupported')}</div>;
   }
@@ -72,7 +87,7 @@ const TTSTab: React.FC = () => {
               <div className="text-sm text-muted-foreground">{t('tts.rate.description')}</div>
             </div>
             <span className="text-sm font-medium text-foreground">
-              {tts.rate > 0 ? `+${tts.rate}%` : `${tts.rate}%`}
+              {ratePercent > 0 ? `+${ratePercent}%` : `${ratePercent}%`}
             </span>
           </div>
           <input
@@ -80,8 +95,8 @@ const TTSTab: React.FC = () => {
             min="-50"
             max="100"
             step="10"
-            value={tts.rate}
-            onChange={(e) => tts.setRate(Number(e.target.value))}
+            value={ratePercent}
+            onChange={(e) => setRatePercent(Number(e.target.value))}
             className="w-full h-2 bg-gray-300 dark:bg-gray-600 rounded-lg appearance-none cursor-pointer
               [&::-webkit-slider-thumb]:appearance-none
               [&::-webkit-slider-thumb]:h-4
@@ -114,15 +129,15 @@ const TTSTab: React.FC = () => {
               <div className="font-medium text-foreground">{t('tts.volume.label')}</div>
               <div className="text-sm text-muted-foreground">{t('tts.volume.description')}</div>
             </div>
-            <span className="text-sm font-medium text-foreground">{tts.volume}%</span>
+            <span className="text-sm font-medium text-foreground">{volumePercent}%</span>
           </div>
           <input
             type="range"
             min="0"
             max="100"
             step="10"
-            value={tts.volume}
-            onChange={(e) => tts.setVolume(Number(e.target.value))}
+            value={volumePercent}
+            onChange={(e) => setVolumePercent(Number(e.target.value))}
             className="w-full h-2 bg-gray-300 dark:bg-gray-600 rounded-lg appearance-none cursor-pointer
               [&::-webkit-slider-thumb]:appearance-none
               [&::-webkit-slider-thumb]:h-4
