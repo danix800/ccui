@@ -267,3 +267,11 @@ export async function removePermissionHook(_projectPath: string): Promise<boolea
 
 // Export the AI Master workspace constant
 export { AI_MASTER_WORKSPACE };
+
+// Export Evaluator orchestrator functions
+export {
+  parseEvaluatorReport,
+  buildCreateEvaluatorSessionParams,
+  evaluateGeneratorResult,
+  type EvaluatorResult,
+} from '@server/evaluator/orchestrator';
