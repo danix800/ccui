@@ -1016,6 +1016,29 @@ const runMigrations = (): void => {
           `);
         }
       }
+
+      // ── knowledge_metrics_snapshots table ──
+      {
+        const tables = db
+          .prepare(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='knowledge_metrics_snapshots'"
+          )
+          .all() as TableInfo[];
+        if (tables.length === 0) {
+          log.info('Running migration: Creating knowledge_metrics_snapshots table');
+          db.exec(`
+            CREATE TABLE IF NOT EXISTS knowledge_metrics_snapshots (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              snapshot_date TEXT NOT NULL,
+              metric_key TEXT NOT NULL,
+              value REAL NOT NULL,
+              created_at TEXT DEFAULT (datetime('now'))
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_kms_date_key
+            ON knowledge_metrics_snapshots(snapshot_date, metric_key);
+          `);
+        }
+      }
     }
   } catch (error) {
     const err = error as Error;

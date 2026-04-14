@@ -1519,6 +1519,113 @@ export const extractionProgressDb = {
       sessionId
     );
   },
+
+  /**
+   * Take a daily snapshot of key metrics for trend analysis.
+   * Called by KnowledgeLifecycleService after successful cleanup.
+   */
+  takeMetricsSnapshot(): void {
+    const today = new Date().toISOString().split('T')[0]; // 'YYYY-MM-DD'
+
+    const metrics: Array<[string, number]> = [
+      [
+        'avg_confidence',
+        (
+          db
+            .prepare(`SELECT AVG(confidence) as v FROM knowledge_entries WHERE status = 'active'`)
+            .get() as { v: number | null }
+        ).v ?? 0,
+      ],
+      [
+        'active_count',
+        (
+          db
+            .prepare(`SELECT COUNT(*) as v FROM knowledge_entries WHERE status = 'active'`)
+            .get() as { v: number }
+        ).v,
+      ],
+      [
+        'deprecated_count',
+        (
+          db
+            .prepare(`SELECT COUNT(*) as v FROM knowledge_entries WHERE status = 'deprecated'`)
+            .get() as { v: number }
+        ).v,
+      ],
+      [
+        'stale_count',
+        (
+          db
+            .prepare(
+              `SELECT COUNT(*) as v FROM knowledge_entries WHERE status = 'active' AND (last_used_at IS NULL OR last_used_at < datetime('now', '-30 days'))`
+            )
+            .get() as { v: number }
+        ).v,
+      ],
+      [
+        'total_entries',
+        (
+          db
+            .prepare(`SELECT COUNT(*) as v FROM knowledge_entries WHERE status != 'deleted'`)
+            .get() as { v: number }
+        ).v,
+      ],
+    ];
+
+    const stmt = db.prepare(
+      `INSERT OR IGNORE INTO knowledge_metrics_snapshots (snapshot_date, metric_key, value) VALUES (?, ?, ?)`
+    );
+
+    const transaction = db.transaction((rows: Array<[string, number]>) => {
+      for (const [key, value] of rows) {
+        stmt.run(today, key, value);
+      }
+    });
+
+    transaction(metrics);
+  },
+
+  /**
+   * Get metrics history for trend charts.
+   * Returns dates array and series Record<metric_key, values[]> aligned by date index.
+   */
+  getMetricsHistory(days: number = 30): {
+    dates: string[];
+    series: Record<string, (number | null)[]>;
+  } {
+    const rows = db
+      .prepare(
+        `
+      SELECT snapshot_date, metric_key, value
+      FROM knowledge_metrics_snapshots
+      WHERE snapshot_date >= date('now', '-' || ? || 'days')
+      ORDER BY snapshot_date ASC, metric_key ASC
+    `
+      )
+      .all(days) as Array<{ snapshot_date: string; metric_key: string; value: number }>;
+
+    const dateSet = new Set<string>();
+    const series: Record<string, Array<{ date: string; value: number }>> = {};
+
+    for (const row of rows) {
+      dateSet.add(row.snapshot_date);
+      if (!series[row.metric_key]) {
+        series[row.metric_key] = [];
+      }
+      series[row.metric_key].push({ date: row.snapshot_date, value: row.value });
+    }
+
+    // Fill missing dates with null/last-known for each metric
+    const dates = Array.from(dateSet).sort();
+    const result: Record<string, (number | null)[]> = {};
+
+    for (const [key, data] of Object.entries(series)) {
+      const dateToValue = new Map(data.map((d) => [d.date, d.value]));
+      result[key] = dates.map((d) => dateToValue.get(d) ?? null);
+    }
+
+    return { dates, series: result };
+  },
 };
 
 export { knowledgeDb };
