@@ -3,7 +3,9 @@ import React, { useMemo } from 'react';
 export interface SparklineProps {
   data: number[];
   labels?: string[];
+  /** Internal coordinate width for the viewBox (default 200). The SVG stretches to fill its container. */
   width?: number;
+  /** SVG height in pixels (default 40). */
   height?: number;
   color?: string;
   fillOpacity?: number;
@@ -28,7 +30,7 @@ export const Sparkline: React.FC<SparklineProps> = ({
   const { pathD, areaD, points, lastValue } = useMemo(() => {
     const validData = data.map((v, i) => ({ v, i })).filter((d) => d.v != null);
     if (validData.length === 0) {
-      return { pathD: '', areaD: '', points: [], lastValue: null, minValue: 0, maxValue: 0 };
+      return { pathD: '', areaD: '', points: [], lastValue: null };
     }
 
     const values = validData.map((d) => d.v);
@@ -40,7 +42,6 @@ export const Sparkline: React.FC<SparklineProps> = ({
     const chartHeight = height - padding * 2;
 
     const points = validData.map(({ v, i }, idx) => {
-      // Single data point: center it horizontally
       const x = validData.length === 1 ? width / 2 : (idx / (validData.length - 1)) * width;
       const y = padding + chartHeight - ((v - minValue) / range) * chartHeight;
       return { x, y, v, label: labels[i] ?? undefined };
@@ -52,7 +53,7 @@ export const Sparkline: React.FC<SparklineProps> = ({
 
     const lastValue = showLastValue && points.length > 0 ? points[points.length - 1].v : null;
 
-    return { pathD, areaD, points, lastValue, minValue, maxValue };
+    return { pathD, areaD, points, lastValue };
   }, [data, labels, width, height, showLastValue]);
 
   const strokeColor = trend === 'up' ? '#22c55e' : trend === 'down' ? '#ef4444' : color;
@@ -76,11 +77,12 @@ export const Sparkline: React.FC<SparklineProps> = ({
     : 'Sparkline chart';
 
   return (
-    <div className="relative inline-flex items-center gap-2">
+    <div className="flex items-center gap-2 min-w-0">
       <svg
-        width={width}
-        height={height}
-        className="overflow-visible"
+        viewBox={`0 0 ${width} ${height}`}
+        preserveAspectRatio="none"
+        className="flex-1 min-w-0"
+        style={{ height }}
         role="img"
         aria-label={ariaLabel}
       >
@@ -92,11 +94,12 @@ export const Sparkline: React.FC<SparklineProps> = ({
           strokeWidth={1.5}
           strokeLinecap="round"
           strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
         />
         {dots}
       </svg>
       {lastValue != null && (
-        <span className="text-xs font-medium tabular-nums" style={{ color: strokeColor }}>
+        <span className="text-xs font-medium tabular-nums shrink-0" style={{ color: strokeColor }}>
           {formatValue(lastValue)}
         </span>
       )}
