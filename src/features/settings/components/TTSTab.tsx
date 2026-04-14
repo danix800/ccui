@@ -195,14 +195,14 @@ const TTSTab: React.FC = () => {
       <div className="flex gap-2">
         <button
           onClick={tts.stop}
-          disabled={!tts.selectedVoice || tts.state === 'playing'}
+          disabled={tts.state !== 'playing'}
           className="flex-1 px-4 py-2 text-sm font-medium text-foreground bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           {t('tts.stop')}
         </button>
         <button
           onClick={() => tts.speak('test', t('tts.testText'), 'notebook')}
-          disabled={!tts.selectedVoice}
+          disabled={!tts.selectedVoice || tts.state === 'playing'}
           className="flex-1 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 rounded-lg transition-colors"
         >
           {t('tts.test')}
