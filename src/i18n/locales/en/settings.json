@@ -97,7 +97,7 @@
   "mainTabs": {
     "agents": "Agents",
     "appearance": "Appearance",
-    "tts": "Text to Speech",
+    "tts": "TTS",
     "git": "Git",
     "apiTokens": "API & Tokens",
     "tasks": "Tasks",
