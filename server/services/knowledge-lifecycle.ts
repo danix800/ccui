@@ -1,9 +1,12 @@
-import { knowledgeDb } from '@server/database/knowledge';
+import { knowledgeDb, type KnowledgeDb } from '@server/database/knowledge';
 import { runKnowledgeCleanup } from '@server/jobs/knowledge-cleanup';
 import knowledgeRepo from '@server/repositories/knowledge';
 import { createLogger } from '@server/utils/logger';
 
 const log = createLogger(import.meta.url);
+
+// Type assertion to help TypeScript with the large knowledgeDb object
+const knowledgeDbTyped = knowledgeDb as unknown as KnowledgeDb;
 
 const CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const LAST_CLEANUP_KEY = 'last_cleanup_at';
@@ -74,7 +77,10 @@ class KnowledgeLifecycleService {
   private runCleanup(): void {
     try {
       const stats = runKnowledgeCleanup();
-      knowledgeDb.setConfig(LAST_CLEANUP_KEY, Date.now(), 'auto');
+      knowledgeDbTyped.setConfig(LAST_CLEANUP_KEY, Date.now(), 'auto');
+
+      // Take metrics snapshot for trend observability
+      knowledgeDbTyped.takeMetricsSnapshot();
 
       const { decayed, deprecated, purgedDeprecated, purgedDeleted, resolved } = stats;
       if (

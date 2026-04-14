@@ -1,6 +1,9 @@
 import { randomUUID } from 'crypto';
 
 import { db, getFtsTokenizer } from '@server/database/connection';
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
 
 // ============================================================================
 // Types
@@ -1525,64 +1528,69 @@ export const extractionProgressDb = {
    * Called by KnowledgeLifecycleService after successful cleanup.
    */
   takeMetricsSnapshot(): void {
-    const today = new Date().toISOString().split('T')[0]; // 'YYYY-MM-DD'
+    try {
+      const today = new Date().toISOString().split('T')[0]; // 'YYYY-MM-DD'
 
-    const metrics: Array<[string, number]> = [
-      [
-        'avg_confidence',
-        (
-          db
-            .prepare(`SELECT AVG(confidence) as v FROM knowledge_entries WHERE status = 'active'`)
-            .get() as { v: number | null }
-        ).v ?? 0,
-      ],
-      [
-        'active_count',
-        (
-          db
-            .prepare(`SELECT COUNT(*) as v FROM knowledge_entries WHERE status = 'active'`)
-            .get() as { v: number }
-        ).v,
-      ],
-      [
-        'deprecated_count',
-        (
-          db
-            .prepare(`SELECT COUNT(*) as v FROM knowledge_entries WHERE status = 'deprecated'`)
-            .get() as { v: number }
-        ).v,
-      ],
-      [
-        'stale_count',
-        (
-          db
-            .prepare(
-              `SELECT COUNT(*) as v FROM knowledge_entries WHERE status = 'active' AND (last_used_at IS NULL OR last_used_at < datetime('now', '-30 days'))`
-            )
-            .get() as { v: number }
-        ).v,
-      ],
-      [
-        'total_entries',
-        (
-          db
-            .prepare(`SELECT COUNT(*) as v FROM knowledge_entries WHERE status != 'deleted'`)
-            .get() as { v: number }
-        ).v,
-      ],
-    ];
+      const metrics: Array<[string, number]> = [
+        [
+          'avg_confidence',
+          (
+            db
+              .prepare(`SELECT AVG(confidence) as v FROM knowledge_entries WHERE status = 'active'`)
+              .get() as { v: number | null }
+          ).v ?? 0,
+        ],
+        [
+          'active_count',
+          (
+            db
+              .prepare(`SELECT COUNT(*) as v FROM knowledge_entries WHERE status = 'active'`)
+              .get() as { v: number }
+          ).v,
+        ],
+        [
+          'deprecated_count',
+          (
+            db
+              .prepare(`SELECT COUNT(*) as v FROM knowledge_entries WHERE status = 'deprecated'`)
+              .get() as { v: number }
+          ).v,
+        ],
+        [
+          'stale_count',
+          (
+            db
+              .prepare(
+                `SELECT COUNT(*) as v FROM knowledge_entries WHERE status = 'active' AND (last_used_at IS NULL OR last_used_at < datetime('now', '-30 days'))`
+              )
+              .get() as { v: number }
+          ).v,
+        ],
+        [
+          'total_entries',
+          (
+            db
+              .prepare(`SELECT COUNT(*) as v FROM knowledge_entries WHERE status != 'deleted'`)
+              .get() as { v: number }
+          ).v,
+        ],
+      ];
 
-    const stmt = db.prepare(
-      `INSERT OR IGNORE INTO knowledge_metrics_snapshots (snapshot_date, metric_key, value) VALUES (?, ?, ?)`
-    );
+      const stmt = db.prepare(
+        `INSERT OR IGNORE INTO knowledge_metrics_snapshots (snapshot_date, metric_key, value) VALUES (?, ?, ?)`
+      );
 
-    const transaction = db.transaction((rows: Array<[string, number]>) => {
-      for (const [key, value] of rows) {
-        stmt.run(today, key, value);
-      }
-    });
+      const transaction = db.transaction((rows: Array<[string, number]>) => {
+        for (const [key, value] of rows) {
+          stmt.run(today, key, value);
+        }
+      });
 
-    transaction(metrics);
+      transaction(metrics);
+      log.debug('Metrics snapshot taken', { today, metricCount: metrics.length });
+    } catch (err) {
+      log.error('Failed to take metrics snapshot', { err });
+    }
   },
 
   /**
@@ -1593,6 +1601,7 @@ export const extractionProgressDb = {
     dates: string[];
     series: Record<string, (number | null)[]>;
   } {
+    log.debug('Fetching metrics history', { days });
     const rows = db
       .prepare(
         `
@@ -1629,3 +1638,27 @@ export const extractionProgressDb = {
 };
 
 export { knowledgeDb };
+
+// Export the type of knowledgeDb for use in other modules
+// Note: We define this explicitly because the object is too large for TypeScript to infer correctly
+export interface KnowledgeDb {
+  create: (
+    content: string,
+    category: KnowledgeCategory,
+    options?: CreateKnowledgeOptions
+  ) => KnowledgeEntry;
+  getById: (id: string) => KnowledgeEntry | null;
+  update: (id: string, updates: UpdateKnowledgeOptions) => KnowledgeEntry;
+  delete: (id: string) => void;
+  query: (options: QueryKnowledgeOptions) => KnowledgeEntry[];
+  list: (options: ListKnowledgeOptions) => { entries: KnowledgeEntry[]; totalCount: number };
+  setConfig: (key: string, value: number, updatedBy: 'auto' | 'human') => void;
+  getConfig: (
+    key: string
+  ) => { value: number; minBound: number | null; maxBound: number | null } | null;
+  takeMetricsSnapshot: () => void;
+  getMetricsHistory: (days?: number) => {
+    dates: string[];
+    series: Record<string, (number | null)[]>;
+  };
+}
