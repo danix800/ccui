@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { authenticatedFetch } from '@/utils/api';
 import { createLogger } from '@/utils/logger';
+import { pathToProjectName } from '@shared/utils/project-name';
 
 const log = createLogger('ImageViewer');
 
@@ -35,7 +36,7 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
   const hasDirectSrc = Boolean(file?.src);
   const imagePath = hasDirectSrc
     ? ''
-    : `/api/projects/${file?.projectName}/files/content?path=${encodeURIComponent(file?.path ?? '')}`;
+    : `/api/projects/${pathToProjectName(file?.projectName ?? '')}/files/content?path=${encodeURIComponent(file?.path ?? '')}`;
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(!hasDirectSrc);
