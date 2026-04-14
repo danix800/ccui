@@ -1,6 +1,7 @@
 import express from 'express';
 
 import { orchestrationTasksDb } from '@server/database/db';
+import { parseEvaluationReport } from '@server/evaluator/report-parser';
 import { createLogger } from '@server/utils/logger';
 
 import type { Request, Response, Router } from 'express';
@@ -157,6 +158,32 @@ export default function createOrchestrationRouter(dependencies: OrchestrationDep
       res.status(500).json({ error: (error as Error).message });
     }
   });
+
+  // ============================================================================
+  // Evaluator Report API
+  // ============================================================================
+
+  // Parse evaluation report and return structured feedback
+  router.post(
+    '/orchestration/parse-evaluator-report',
+    localhostOnly,
+    express.json(),
+    (req: Request, res: Response) => {
+      const { report } = req.body;
+
+      if (!report) {
+        return res.status(400).json({ error: 'report is required' });
+      }
+
+      try {
+        const parsed = parseEvaluationReport(report);
+        res.json({ success: true, parsed });
+      } catch (error) {
+        log.error('Parse evaluation report error:', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
 
   return router;
 }
