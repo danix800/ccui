@@ -140,6 +140,34 @@ function AppContent(): JSX.Element {
   // SessionListItem status polling (delay until initial project load completes)
   useSessionStatusPolling({ setSessionStatuses, enabled: !isLoadingProjects });
 
+  // Real-time session status updates via WebSocket (complements 2-second polling)
+  // This prevents the "lost session state" issue when polling misses updates during session switches
+  useEffect(() => {
+    // Find the latest sessions.active event (filter then get last item)
+    const activeEvents = messages.filter((m) => m.type === 'sessions.active');
+    const activeEvent = activeEvents.length > 0 ? activeEvents[activeEvents.length - 1] : null;
+    if (!activeEvent || activeEvent.type !== 'sessions.active') {
+      return;
+    }
+
+    // Build status map from the WebSocket event
+    const statusMap: Record<string, SessionStatus> = {};
+    activeEvent.sessions.forEach((session) => {
+      statusMap[session.sessionId] = {
+        status: (session.status as SessionStatus['status']) || 'running',
+        projectPath: session.projectPath || undefined,
+        lastActivity: session.startTime
+          ? new Date(session.startTime * 1000).toISOString()
+          : undefined,
+      };
+    });
+
+    // Only update if we have new data
+    if (Object.keys(statusMap).length > 0) {
+      setSessionStatuses(statusMap);
+    }
+  }, [messages, setSessionStatuses]);
+
   // Configurable keyboard shortcuts (includes Cmd+K search, all custom shortcuts)
   const { shortcuts } = useKeyboardShortcutConfig();
   useGlobalShortcuts(shortcuts, {

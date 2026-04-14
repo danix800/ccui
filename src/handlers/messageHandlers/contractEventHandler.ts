@@ -114,7 +114,8 @@ export function handleWsEvent(event: WsEvent, deps: MessageHandlerDeps): void {
       break;
 
     case 'sessions.active':
-      // Currently not consumed by the UI; keep for completeness.
+      // Handled directly in AppContent.tsx via useWebSocketContext
+      // to avoid circular dependencies and keep session status polling logic centralized
       break;
 
     case 'permission.auto_allowed':
