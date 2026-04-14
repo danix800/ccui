@@ -43,11 +43,24 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
     if (file?.src) return file.src;
     if (file?.path?.startsWith('__data_url__:') && allImages) {
       const altName = file.path.replace('__data_url__:', '');
+      log.debug('ImageViewer: fallback lookup', {
+        altName,
+        allImagesLength: allImages.length,
+        allImagesAlts: allImages.map((img) => ({
+          type: img.type,
+          alt: img.alt,
+          hasSrc: Boolean(img.src),
+        })),
+      });
       const match = allImages.find((img) => img.type === 'data-url' && img.alt === altName);
       if (match?.src) {
-        log.debug('resolved src from allImages fallback', { altName, hasSrc: true });
+        log.debug('ImageViewer: fallback resolved', { altName });
         return match.src;
       }
+      log.debug('ImageViewer: fallback FAILED', { altName, matchFound: Boolean(match) });
+    }
+    if (file?.path?.startsWith('__data_url__:') && !allImages) {
+      log.debug('ImageViewer: allImages is undefined/null for data-url path');
     }
     return undefined;
   })();
@@ -267,6 +280,10 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
             <div className="text-center text-gray-500 dark:text-gray-400">
               <p>{error || 'Unable to load image'}</p>
               <p className="text-sm mt-2 break-all">{file?.path}</p>
+              <p className="text-xs mt-1 text-gray-400">
+                hasDirectSrc={String(hasDirectSrc)} | resolvedSrc={resolvedSrc ? 'yes' : 'no'} |
+                allImages={String(allImages?.length ?? 0)} | fileSrc={file?.src ? 'yes' : 'no'}
+              </p>
             </div>
           )}
         </div>
