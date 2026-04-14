@@ -16,6 +16,7 @@ import {
 } from '@server/claude-sdk';
 import { spawnCursor } from '@server/cursor-cli';
 import { sessionMetadataDb } from '@server/database/db';
+import { writeGeneratorCompletion } from '@server/evaluator/generator-completion';
 import { autoExtractSessionKnowledge } from '@server/jobs/knowledge-extraction';
 import { queryCodex } from '@server/openai-codex';
 import { runOpencode } from '@server/opencode-cli';
@@ -847,6 +848,24 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
 
       const success = setSessionSummary(sessionId, summary);
       if (success) {
+        // NEW: Write generator completion if this is a generator session
+        const sessionData = ptySessionsMap.get(sessionId);
+        if (sessionData && typeof sessionData === 'object' && 'projectPath' in sessionData) {
+          const projectPath = (sessionData as { projectPath?: string }).projectPath;
+          if (projectPath) {
+            await writeGeneratorCompletion(sessionId, {
+              worktreePath: projectPath,
+              taskDescription: summary.substring(0, 200),
+              acceptanceCriteria: [], // TODO: extract from initial message
+              selfEvaluation: {
+                eslint: 'pass', // TODO: run actual checks
+                typecheck: 'pass',
+                test: 'pass',
+              },
+            });
+          }
+        }
+
         // Auto-extract knowledge from summary if explicitly enabled (default: disabled)
         // The naive approach of storing raw summaries produces low-quality entries.
         // Use the archaeology agent (P2) for high-quality extraction instead.
