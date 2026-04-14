@@ -406,26 +406,6 @@ function AppContent(): JSX.Element {
         <QuickSettingsPanel
           isOpen={showQuickSettings}
           onToggle={(show) => setShowQuickSettings(show)}
-          autoExpandTools={autoExpandTools}
-          onAutoExpandChange={(show) => setAutoExpandTools(show)}
-          showRawParameters={showRawParameters}
-          onShowRawParametersChange={(show) => setShowRawParameters(show)}
-          showBashOutput={showBashOutput}
-          onShowBashOutputChange={(show) => setShowBashOutput(show)}
-          showThinking={showThinking}
-          onShowThinkingChange={(show) => setShowThinking(show)}
-          autoScrollToBottom={autoScrollToBottom}
-          onAutoScrollChange={(scroll) => setAutoScrollToBottom(scroll)}
-          sendByCtrlEnter={sendByCtrlEnter}
-          onSendByCtrlEnterChange={(send) => setSendByCtrlEnter(send)}
-          enableNotifications={enableNotifications}
-          onEnableNotificationsChange={(enable) => setEnableNotifications(enable)}
-          notificationPermission={notificationPermission || undefined}
-          onRequestNotificationPermission={() => {
-            if ('Notification' in window) {
-              Notification.requestPermission();
-            }
-          }}
           isMobile={isMobile}
         />
       )}
