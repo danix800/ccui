@@ -40,10 +40,10 @@ Planner:
   1. create_feature_list(session_id, features)
   2. create_session(initial_message="<role>generator</role>\n\n## 任务\n...")
   3. 等待 Generator send_message 回调
-  4. get_artifact(session_id=generator_id, type='completion')
+  4. get_report(session_id=generator_id, type='completion')
   5. create_session(initial_message="<role>evaluator</role>\n\n## 评审\n...")
   6. 等待 Evaluator send_message 回调
-  7. get_artifact(session_id=evaluator_id, type='evaluation')
+  7. get_report(session_id=evaluator_id, type='evaluation')
   8. 决策：合并 or 迭代（创建 Generator V2）
 ```
 
@@ -83,14 +83,14 @@ CREATE INDEX IF NOT EXISTS idx_feature_items_list ON feature_items(feature_list_
 CREATE INDEX IF NOT EXISTS idx_feature_items_status ON feature_items(status);
 ```
 
-### 表 3: `harness_artifacts`
+### 表 3: `harness_reports`
 
 统一存储 completion 和 evaluation 报告，取代文件系统中的 completion.json / evaluation-report.json：
 
 ```sql
-CREATE TABLE IF NOT EXISTS harness_artifacts (
+CREATE TABLE IF NOT EXISTS harness_reports (
     id TEXT PRIMARY KEY,
-    session_id TEXT NOT NULL,             -- 产出该 artifact 的 session
+    session_id TEXT NOT NULL,             -- 产出该报告的 session
     type TEXT NOT NULL,                   -- 'completion' | 'evaluation'
     related_session_id TEXT,              -- evaluation → 被评审的 generator session
     feature_list_id TEXT REFERENCES feature_lists(id),
@@ -99,22 +99,22 @@ CREATE TABLE IF NOT EXISTS harness_artifacts (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX IF NOT EXISTS idx_harness_artifacts_session ON harness_artifacts(session_id);
-CREATE INDEX IF NOT EXISTS idx_harness_artifacts_type ON harness_artifacts(type);
+CREATE INDEX IF NOT EXISTS idx_harness_reports_session ON harness_reports(session_id);
+CREATE INDEX IF NOT EXISTS idx_harness_reports_type ON harness_reports(type);
 ```
 
 ### MCP Tools 清单
 
-| Tool                  | 用途                          | 操作                                       |
-| --------------------- | ----------------------------- | ------------------------------------------ |
-| `create_feature_list` | 创建功能清单                  | INSERT feature_lists + feature_items       |
-| `update_feature`      | 更新单项状态                  | UPDATE feature_items                       |
-| `get_feature_list`    | 读取清单（含状态过滤）        | SELECT feature_items                       |
-| `get_feature_stats`   | 聚合统计                      | SELECT COUNT GROUP BY status               |
-| `submit_completion`   | Generator 提交交付物          | INSERT harness_artifacts (type=completion) |
-| `submit_evaluation`   | Evaluator 提交评审报告        | INSERT harness_artifacts (type=evaluation) |
-| `get_artifact`        | 读取 completion 或 evaluation | SELECT harness_artifacts                   |
-| `query_observability` | 查询运行时数据                | HTTP → 外部 API                            |
+| Tool                  | 用途                          | 操作                                     |
+| --------------------- | ----------------------------- | ---------------------------------------- |
+| `create_feature_list` | 创建功能清单                  | INSERT feature_lists + feature_items     |
+| `update_feature`      | 更新单项状态                  | UPDATE feature_items                     |
+| `get_feature_list`    | 读取清单（含状态过滤）        | SELECT feature_items                     |
+| `get_feature_stats`   | 聚合统计                      | SELECT COUNT GROUP BY status             |
+| `submit_completion`   | Generator 提交交付报告        | INSERT harness_reports (type=completion) |
+| `submit_evaluation`   | Evaluator 提交评审报告        | INSERT harness_reports (type=evaluation) |
+| `get_report`          | 读取 completion 或 evaluation | SELECT harness_reports                   |
+| `query_observability` | 查询运行时数据                | HTTP → 外部 API                          |
 
 ---
 
@@ -129,7 +129,7 @@ server/harness/
 │   └── evaluator.md              # Evaluator 系统提示词模板
 ├── role-injector.ts              # 检测 <role> 标记，读取模板，替换
 ├── database/
-│   ├── schema.sql                # feature_lists + feature_items + harness_artifacts
+│   ├── schema.sql                # feature_lists + feature_items + harness_reports
 │   └── harness-db.ts             # 统一 CRUD
 ├── routes/
 │   └── harness.ts                # REST API
@@ -201,13 +201,13 @@ content: |
   当需要编排多 session 开发时：
   1. create_feature_list(session_id, features) 创建功能清单
   2. create_session(initial_message 含 <role>generator</role>) 启动 Generator
-  3. 等待回调，get_artifact(type=completion) 查看交付物
+  3. 等待回调，get_report(type=completion) 查看交付报告
   4. create_session(initial_message 含 <role>evaluator</role>) 启动 Evaluator
-  5. get_artifact(type=evaluation) 查看评审结果
+  5. get_report(type=evaluation) 查看评审结果
   6. 决策：合并或创建 Generator V2 迭代
 
   可用 tools: create_feature_list, update_feature, get_feature_list,
-  get_feature_stats, submit_completion, submit_evaluation, get_artifact,
+  get_feature_stats, submit_completion, submit_evaluation, get_report,
   query_observability
 ```
 
@@ -227,7 +227,7 @@ content: |
     ├── create_session(<role>generator</role>)   │
     │       │                                    ▼
     │       │   ┌─────────────────────────── SQLite ────────────────────┐
-    │       │   │  feature_lists  │  feature_items  │  harness_artifacts│
+    │       │   │  feature_lists  │  feature_items  │  harness_reports  │
     │       │   └────────────────────────────────────────────────────────┘
     │       │         ▲                ▲                    ▲
     │       ▼         │                │                    │
@@ -237,7 +237,7 @@ content: |
     │       │  submit_completion() ────┼────────────────────┘
     │       │  send_message(回调)      │
     │       ▼                          │
-    ├── get_artifact(completion)       │
+    ├── get_report(completion)       │
     │                                  │
     ├── create_session(<role>evaluator</role>)
     │       │                          │
@@ -248,7 +248,7 @@ content: |
     │       │  submit_evaluation() ────────────────────────┘
     │       │  send_message(回调)
     │       ▼
-    ├── get_artifact(evaluation)
+    ├── get_report(evaluation)
     │
     └── 决策：合并 | 迭代 | 人工审批
 ```
@@ -262,7 +262,7 @@ content: |
 | **Phase 1** | 类型定义 (`shared/types/harness.ts`)                  | 无             |
 | **Phase 1** | 数据库 schema + CRUD (`harness-db.ts`)                | 类型定义       |
 | **Phase 1** | REST API (`routes/harness.ts`)                        | CRUD           |
-| **Phase 2** | MCP tools（feature list + artifacts）                 | REST API       |
+| **Phase 2** | MCP tools（feature list + reports）                   | REST API       |
 | **Phase 2** | `<role>` 注入 (`role-injector.ts`)                    | 无             |
 | **Phase 2** | 角色模板 (`roles/generator.md`, `roles/evaluator.md`) | 无             |
 | **Phase 3** | auto-allow 逻辑（harness session 识别）               | role-injector  |

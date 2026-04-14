@@ -1,4 +1,4 @@
-"""Harness Engineering MCP tools — feature list management and artifact storage."""
+"""Harness Engineering MCP tools — feature list management and report storage."""
 
 import json
 import uuid
@@ -178,10 +178,10 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         feature_list_id: Optional[str] = None,
     ) -> str:
         """
-        Submit a completion artifact when you finish your Generator task.
+        Submit a completion report when you finish your Generator task.
 
         The payload should include: taskDescription, acceptanceCriteria, status,
-        selfEvaluation (eslint/typecheck/test results), artifacts, knownIssues.
+        selfEvaluation (eslint/typecheck/test results), outputs, knownIssues.
 
         Args:
             session_id: Your session ID (the Generator session)
@@ -189,12 +189,12 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
             feature_list_id: Optional feature list ID to associate with
         """
         try:
-            artifact_id = f"art-{uuid.uuid4().hex[:12]}"
+            report_id = f"rpt-{uuid.uuid4().hex[:12]}"
             async with httpx.AsyncClient() as client:
                 response = await client.post(
-                    f"{claude_code_ui_url}/api/internal/harness/artifacts",
+                    f"{claude_code_ui_url}/api/internal/harness/reports",
                     json={
-                        "id": artifact_id,
+                        "id": report_id,
                         "sessionId": session_id,
                         "type": "completion",
                         "payload": payload,
@@ -204,7 +204,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                     timeout=30.0,
                 )
                 if response.status_code == 201:
-                    return f"Completion submitted!\n\nArtifact ID: {artifact_id}\nSession: {session_id}"
+                    return f"Completion submitted!\n\nReport ID: {report_id}\nSession: {session_id}"
                 else:
                     return f"Error: HTTP {response.status_code} - {response.text}"
         except Exception as e:
@@ -229,12 +229,12 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
             feature_list_id: Optional feature list ID that was verified
         """
         try:
-            artifact_id = f"art-{uuid.uuid4().hex[:12]}"
+            report_id = f"rpt-{uuid.uuid4().hex[:12]}"
             async with httpx.AsyncClient() as client:
                 response = await client.post(
-                    f"{claude_code_ui_url}/api/internal/harness/artifacts",
+                    f"{claude_code_ui_url}/api/internal/harness/reports",
                     json={
-                        "id": artifact_id,
+                        "id": report_id,
                         "sessionId": session_id,
                         "type": "evaluation",
                         "relatedSessionId": related_session_id,
@@ -246,27 +246,27 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                     timeout=30.0,
                 )
                 if response.status_code == 201:
-                    return f"Evaluation submitted!\n\nArtifact ID: {artifact_id}\nRecommendation: {recommendation}\nGenerator Session: {related_session_id}"
+                    return f"Evaluation submitted!\n\nReport ID: {report_id}\nRecommendation: {recommendation}\nGenerator Session: {related_session_id}"
                 else:
                     return f"Error: HTTP {response.status_code} - {response.text}"
         except Exception as e:
             return f"Error: {str(e)}"
 
     @mcp.tool()
-    async def get_artifact(
+    async def get_report(
         session_id: str,
         type: Optional[str] = None,
     ) -> str:
         """
-        Get harness artifacts (completion or evaluation) for a session.
+        Get harness reports (completion or evaluation) for a session.
 
         Args:
-            session_id: The session ID to look up artifacts for
+            session_id: The session ID to look up reports for
             type: Optional filter — 'completion' or 'evaluation'
         """
         try:
             async with httpx.AsyncClient() as client:
-                url = f"{claude_code_ui_url}/api/internal/harness/artifacts/by-session/{session_id}"
+                url = f"{claude_code_ui_url}/api/internal/harness/reports/by-session/{session_id}"
                 params = {}
                 if type:
                     params["type"] = type
@@ -276,17 +276,17 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                 if response.status_code != 200:
                     return f"Error: HTTP {response.status_code} - {response.text}"
 
-                artifacts = response.json().get("data", [])
-                if not artifacts:
-                    return f"No artifacts found for session {session_id}."
+                reports = response.json().get("data", [])
+                if not reports:
+                    return f"No reports found for session {session_id}."
 
                 lines = []
-                for art in artifacts:
-                    lines.append(f"Artifact: {art['id']} (type={art['type']})")
-                    if art.get("recommendation"):
-                        lines.append(f"  Recommendation: {art['recommendation']}")
-                    lines.append(f"  Created: {art.get('createdAt', 'unknown')}")
-                    lines.append(f"  Payload: {json.dumps(art.get('payload', {}), indent=2)}")
+                for rpt in reports:
+                    lines.append(f"Report: {rpt['id']} (type={rpt['type']})")
+                    if rpt.get("recommendation"):
+                        lines.append(f"  Recommendation: {rpt['recommendation']}")
+                    lines.append(f"  Created: {rpt.get('createdAt', 'unknown')}")
+                    lines.append(f"  Payload: {json.dumps(rpt.get('payload', {}), indent=2)}")
                     lines.append("")
                 return "\n".join(lines)
         except Exception as e:

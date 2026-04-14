@@ -6,8 +6,8 @@ import type {
   FeatureList,
   FeatureStats,
   FeatureStatus,
-  HarnessArtifact,
-  ArtifactType,
+  HarnessReport,
+  ReportType,
   Recommendation,
 } from '@shared/types/harness';
 
@@ -34,7 +34,7 @@ interface FeatureItemRow {
   completed_at: string | null;
 }
 
-interface ArtifactRow {
+interface ReportRow {
   id: string;
   session_id: string;
   type: string;
@@ -70,11 +70,11 @@ function toFeatureItem(row: FeatureItemRow): FeatureItem {
   };
 }
 
-function toHarnessArtifact(row: ArtifactRow): HarnessArtifact {
+function toHarnessReport(row: ReportRow): HarnessReport {
   return {
     id: row.id,
     sessionId: row.session_id,
-    type: row.type as ArtifactType,
+    type: row.type as ReportType,
     relatedSessionId: row.related_session_id,
     featureListId: row.feature_list_id,
     payload: JSON.parse(row.payload),
@@ -241,27 +241,27 @@ export const harnessDb = {
     return stats;
   },
 
-  // ── Harness Artifacts ──
+  // ── Harness Reports ──
 
-  createArtifact(
+  createReport(
     id: string,
     sessionId: string,
-    type: ArtifactType,
+    type: ReportType,
     payload: unknown,
     options: {
       relatedSessionId?: string | null;
       featureListId?: string | null;
       recommendation?: Recommendation | null;
     } = {}
-  ): HarnessArtifact {
+  ): HarnessReport {
     const { relatedSessionId = null, featureListId = null, recommendation = null } = options;
     const payloadJson = JSON.stringify(payload);
 
     db.prepare(
-      'INSERT INTO harness_artifacts (id, session_id, type, related_session_id, feature_list_id, payload, recommendation) VALUES (?, ?, ?, ?, ?, ?, ?)'
+      'INSERT INTO harness_reports (id, session_id, type, related_session_id, feature_list_id, payload, recommendation) VALUES (?, ?, ?, ?, ?, ?, ?)'
     ).run(id, sessionId, type, relatedSessionId, featureListId, payloadJson, recommendation);
 
-    log.info('artifact created', { id, sessionId, type, recommendation });
+    log.info('report created', { id, sessionId, type, recommendation });
 
     return {
       id,
@@ -275,47 +275,47 @@ export const harnessDb = {
     };
   },
 
-  getArtifact(id: string): HarnessArtifact | undefined {
-    const row = db.prepare('SELECT * FROM harness_artifacts WHERE id = ?').get(id) as
-      | ArtifactRow
+  getReport(id: string): HarnessReport | undefined {
+    const row = db.prepare('SELECT * FROM harness_reports WHERE id = ?').get(id) as
+      | ReportRow
       | undefined;
-    return row ? toHarnessArtifact(row) : undefined;
+    return row ? toHarnessReport(row) : undefined;
   },
 
-  getArtifactsBySession(sessionId: string, type?: ArtifactType): HarnessArtifact[] {
-    let rows: ArtifactRow[];
+  getReportsBySession(sessionId: string, type?: ReportType): HarnessReport[] {
+    let rows: ReportRow[];
     if (type) {
       rows = db
         .prepare(
-          'SELECT * FROM harness_artifacts WHERE session_id = ? AND type = ? ORDER BY created_at DESC'
+          'SELECT * FROM harness_reports WHERE session_id = ? AND type = ? ORDER BY created_at DESC'
         )
-        .all(sessionId, type) as ArtifactRow[];
+        .all(sessionId, type) as ReportRow[];
     } else {
       rows = db
-        .prepare('SELECT * FROM harness_artifacts WHERE session_id = ? ORDER BY created_at DESC')
-        .all(sessionId) as ArtifactRow[];
+        .prepare('SELECT * FROM harness_reports WHERE session_id = ? ORDER BY created_at DESC')
+        .all(sessionId) as ReportRow[];
     }
-    return rows.map(toHarnessArtifact);
+    return rows.map(toHarnessReport);
   },
 
-  getArtifactByRelatedSession(
+  getReportByRelatedSession(
     relatedSessionId: string,
-    type?: ArtifactType
-  ): HarnessArtifact | undefined {
-    let row: ArtifactRow | undefined;
+    type?: ReportType
+  ): HarnessReport | undefined {
+    let row: ReportRow | undefined;
     if (type) {
       row = db
         .prepare(
-          'SELECT * FROM harness_artifacts WHERE related_session_id = ? AND type = ? ORDER BY created_at DESC LIMIT 1'
+          'SELECT * FROM harness_reports WHERE related_session_id = ? AND type = ? ORDER BY created_at DESC LIMIT 1'
         )
-        .get(relatedSessionId, type) as ArtifactRow | undefined;
+        .get(relatedSessionId, type) as ReportRow | undefined;
     } else {
       row = db
         .prepare(
-          'SELECT * FROM harness_artifacts WHERE related_session_id = ? ORDER BY created_at DESC LIMIT 1'
+          'SELECT * FROM harness_reports WHERE related_session_id = ? ORDER BY created_at DESC LIMIT 1'
         )
-        .get(relatedSessionId) as ArtifactRow | undefined;
+        .get(relatedSessionId) as ReportRow | undefined;
     }
-    return row ? toHarnessArtifact(row) : undefined;
+    return row ? toHarnessReport(row) : undefined;
   },
 };

@@ -8,7 +8,7 @@
 
 - `get_feature_list(session_id)` — 获取功能清单，逐条验证
 - `get_feature_stats(session_id)` — 查看功能完成统计
-- `get_artifact(session_id, type='completion')` — 读取 Generator 的交付物
+- `get_report(session_id, type='completion')` — 读取 Generator 的交付报告
 - `submit_evaluation(session_id, related_session_id, payload, recommendation)` — 提交评审报告
 - `query_observability(...)` — 查询运行时数据（可选）
 

@@ -335,7 +335,7 @@ CREATE TABLE IF NOT EXISTS feature_items (
 CREATE INDEX IF NOT EXISTS idx_feature_items_list ON feature_items(feature_list_id);
 CREATE INDEX IF NOT EXISTS idx_feature_items_status ON feature_items(status);
 
-CREATE TABLE IF NOT EXISTS harness_artifacts (
+CREATE TABLE IF NOT EXISTS harness_reports (
     id TEXT PRIMARY KEY,
     session_id TEXT NOT NULL,
     type TEXT NOT NULL,
@@ -346,5 +346,5 @@ CREATE TABLE IF NOT EXISTS harness_artifacts (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX IF NOT EXISTS idx_harness_artifacts_session ON harness_artifacts(session_id);
-CREATE INDEX IF NOT EXISTS idx_harness_artifacts_type ON harness_artifacts(type);
+CREATE INDEX IF NOT EXISTS idx_harness_reports_session ON harness_reports(session_id);
+CREATE INDEX IF NOT EXISTS idx_harness_reports_type ON harness_reports(type);

@@ -33,15 +33,15 @@ export interface FeatureStats {
   skipped: number;
 }
 
-// ── Harness Artifacts ──
+// ── Harness Reports ──
 
-export type ArtifactType = 'completion' | 'evaluation';
+export type ReportType = 'completion' | 'evaluation';
 export type Recommendation = 'approve' | 'require_fix' | 'human_review';
 
-export interface HarnessArtifact {
+export interface HarnessReport {
   id: string;
   sessionId: string;
-  type: ArtifactType;
+  type: ReportType;
   relatedSessionId: string | null;
   featureListId: string | null;
   payload: CompletionPayload | EvaluationPayload;
@@ -49,7 +49,7 @@ export interface HarnessArtifact {
   createdAt: string;
 }
 
-// ── Payload Types (stored as JSON in harness_artifacts.payload) ──
+// ── Payload Types (stored as JSON in harness_reports.payload) ──
 
 export interface CompletionPayload {
   taskDescription: string;
@@ -60,7 +60,7 @@ export interface CompletionPayload {
     typecheck: 'pass' | 'fail';
     test: 'pass' | 'fail';
   };
-  artifacts: string[];
+  outputs: string[];
   knownIssues: string[];
 }
 

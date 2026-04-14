@@ -89,7 +89,7 @@ function toPermissionToolInput(input: unknown): ToolInput | string {
 
 /**
  * Harness engineering tools that are auto-allowed for all sessions
- * These allow Generator/Evaluator sessions to track features and submit artifacts
+ * These allow Generator/Evaluator sessions to track features and submit reports
  */
 const HARNESS_SESSION_TOOLS = [
   'mcp__claude-code-ui__create_feature_list',
@@ -98,7 +98,7 @@ const HARNESS_SESSION_TOOLS = [
   'mcp__claude-code-ui__get_feature_stats',
   'mcp__claude-code-ui__submit_completion',
   'mcp__claude-code-ui__submit_evaluation',
-  'mcp__claude-code-ui__get_artifact',
+  'mcp__claude-code-ui__get_report',
   'mcp__claude-code-ui__query_observability',
 ];
 

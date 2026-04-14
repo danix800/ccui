@@ -4,7 +4,7 @@ import { harnessDb } from '@server/harness/database/harness-db';
 import { queryObservability } from '@server/harness/observability/query-router';
 import { createLogger } from '@server/utils/logger';
 
-import type { FeatureStatus, ArtifactType } from '@shared/types/harness';
+import type { FeatureStatus, ReportType } from '@shared/types/harness';
 import type { Request, Response, Router, NextFunction } from 'express';
 
 const log = createLogger(import.meta.url);
@@ -100,79 +100,74 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
     }
   });
 
-  // ── Harness Artifacts ──
+  // ── Harness Reports ──
 
-  // POST /harness/artifacts
-  router.post(
-    '/harness/artifacts',
-    localhostOnly,
-    express.json(),
-    (req: Request, res: Response) => {
-      try {
-        const { id, sessionId, type, payload, relatedSessionId, featureListId, recommendation } =
-          req.body;
-        if (!id || !sessionId || !type || !payload) {
-          return res.status(400).json({ error: 'id, sessionId, type, and payload are required' });
-        }
-        const artifact = harnessDb.createArtifact(id, sessionId, type, payload, {
-          relatedSessionId,
-          featureListId,
-          recommendation,
-        });
-        res.status(201).json({ success: true, data: artifact });
-      } catch (error) {
-        log.error('create artifact error', { err: error });
-        res.status(500).json({ error: (error as Error).message });
-      }
-    }
-  );
-
-  // GET /harness/artifacts/:id
-  router.get('/harness/artifacts/:id', localhostOnly, (req: Request, res: Response) => {
+  // POST /harness/reports
+  router.post('/harness/reports', localhostOnly, express.json(), (req: Request, res: Response) => {
     try {
-      const artifact = harnessDb.getArtifact(req.params.id);
-      if (!artifact) return res.status(404).json({ error: 'Artifact not found' });
-      res.json({ success: true, data: artifact });
+      const { id, sessionId, type, payload, relatedSessionId, featureListId, recommendation } =
+        req.body;
+      if (!id || !sessionId || !type || !payload) {
+        return res.status(400).json({ error: 'id, sessionId, type, and payload are required' });
+      }
+      const report = harnessDb.createReport(id, sessionId, type, payload, {
+        relatedSessionId,
+        featureListId,
+        recommendation,
+      });
+      res.status(201).json({ success: true, data: report });
     } catch (error) {
-      log.error('get artifact error', { err: error });
+      log.error('create report error', { err: error });
       res.status(500).json({ error: (error as Error).message });
     }
   });
 
-  // GET /harness/artifacts/by-session/:sessionId
+  // GET /harness/reports/:id
+  router.get('/harness/reports/:id', localhostOnly, (req: Request, res: Response) => {
+    try {
+      const report = harnessDb.getReport(req.params.id);
+      if (!report) return res.status(404).json({ error: 'Report not found' });
+      res.json({ success: true, data: report });
+    } catch (error) {
+      log.error('get report error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
+  // GET /harness/reports/by-session/:sessionId
   router.get(
-    '/harness/artifacts/by-session/:sessionId',
+    '/harness/reports/by-session/:sessionId',
     localhostOnly,
     (req: Request, res: Response) => {
       try {
         const type = req.query.type as string | undefined;
-        const artifacts = harnessDb.getArtifactsBySession(
+        const reports = harnessDb.getReportsBySession(
           req.params.sessionId,
-          type as ArtifactType | undefined
+          type as ReportType | undefined
         );
-        res.json({ success: true, data: artifacts });
+        res.json({ success: true, data: reports });
       } catch (error) {
-        log.error('get artifacts by session error', { err: error });
+        log.error('get reports by session error', { err: error });
         res.status(500).json({ error: (error as Error).message });
       }
     }
   );
 
-  // GET /harness/artifacts/by-related/:relatedSessionId
+  // GET /harness/reports/by-related/:relatedSessionId
   router.get(
-    '/harness/artifacts/by-related/:relatedSessionId',
+    '/harness/reports/by-related/:relatedSessionId',
     localhostOnly,
     (req: Request, res: Response) => {
       try {
         const type = req.query.type as string | undefined;
-        const artifact = harnessDb.getArtifactByRelatedSession(
+        const report = harnessDb.getReportByRelatedSession(
           req.params.relatedSessionId,
-          type as ArtifactType | undefined
+          type as ReportType | undefined
         );
-        if (!artifact) return res.status(404).json({ error: 'Artifact not found' });
-        res.json({ success: true, data: artifact });
+        if (!report) return res.status(404).json({ error: 'Report not found' });
+        res.json({ success: true, data: report });
       } catch (error) {
-        log.error('get artifact by related session error', { err: error });
+        log.error('get report by related session error', { err: error });
         res.status(500).json({ error: (error as Error).message });
       }
     }
