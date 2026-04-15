@@ -1296,6 +1296,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                           void onKnowledgeFeedback(entryId, rating);
                         }}
                         i18nPrefix="memory.queryCatalog"
+                        forQueryKnowledge={true}
                       />
                     </div>
                   );

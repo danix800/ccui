@@ -27,6 +27,7 @@ interface KnowledgeInjectionCardProps {
   feedbackLoading: Record<string, boolean>;
   onFeedback: (entryId: string, rating: 'good' | 'poor') => void;
   i18nPrefix?: string;
+  forQueryKnowledge?: boolean;
 }
 
 export const KnowledgeInjectionCard: React.FC<KnowledgeInjectionCardProps> = ({
@@ -34,6 +35,7 @@ export const KnowledgeInjectionCard: React.FC<KnowledgeInjectionCardProps> = ({
   feedbackLoading,
   onFeedback,
   i18nPrefix = 'memory.injection',
+  forQueryKnowledge: forQuery = false,
 }) => {
   const { t } = useTranslation('chat');
   const [expanded, setExpanded] = useState(true);
@@ -42,7 +44,7 @@ export const KnowledgeInjectionCard: React.FC<KnowledgeInjectionCardProps> = ({
 
   if (!expanded) {
     return (
-      <div className="mx-4 my-4">
+      <div className={forQuery ? 'my-4' : 'mx-4 my-4'}>
         <button
           onClick={() => setExpanded(true)}
           className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
@@ -60,7 +62,7 @@ export const KnowledgeInjectionCard: React.FC<KnowledgeInjectionCardProps> = ({
   }
 
   return (
-    <div className="mx-4 my-4">
+    <div className={forQuery ? 'my-4' : 'mx-4 my-4'}>
       <div className="border border-blue-200 dark:border-blue-800 rounded-lg bg-blue-50/50 dark:bg-blue-950/30">
         {/* Header */}
         <div className="flex items-center justify-between px-3 py-2 border-b border-blue-200/50 dark:border-blue-800/50">
