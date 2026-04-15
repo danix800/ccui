@@ -78,6 +78,7 @@ const log = createLogger('ChatInterface');
 import type { PendingViewSession, TokenBudget } from '@/features/chat/types';
 import type { DiffInfo } from '@/hooks/useCodeEditor';
 import type { UnifiedImage } from '@/hooks/useImageOperations';
+import type { KnowledgeEntry } from '@/hooks/useKnowledge';
 import type { AppChatMessage } from '@/types/ui-message';
 import type { ChatMessage as BuiltInChatMessage } from '@/utils/builtInCommands';
 import type { Command as GrouperCommand } from '@/utils/commandGrouper';
@@ -306,10 +307,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     submitFeedback: submitKnowledgeFeedback,
   } = useKnowledgeFeedback();
 
-  const injectionEntries = useMemo(
-    () => knowledgeRefs.filter((r) => r.refType === 'injection').map((r) => r.entry),
-    [knowledgeRefs]
-  );
+  const injectionEntriesByTurn = useMemo(() => {
+    const map = new Map<number, KnowledgeEntry[]>();
+    for (const ref of knowledgeRefs) {
+      if (ref.refType !== 'injection') continue;
+      const entries = map.get(ref.userTurn) ?? [];
+      entries.push(ref.entry);
+      map.set(ref.userTurn, entries);
+    }
+    return map;
+  }, [knowledgeRefs]);
 
   useEffect(() => {
     if (currentSessionId) {
@@ -1547,11 +1554,19 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                         );
                       }
 
+                      const isUserTurnStart =
+                        message.type === 'user' &&
+                        !(message as Record<string, unknown>).isCompactBoundary;
+                      const turnIdx = turnIndexByMessageIndex[index];
+                      const turnEntries = isUserTurnStart
+                        ? (injectionEntriesByTurn.get(turnIdx) ?? [])
+                        : [];
+
                       return (
                         <>
-                          {index === 0 && injectionEntries.length > 0 && (
+                          {turnEntries.length > 0 && (
                             <KnowledgeInjectionCard
-                              entries={injectionEntries}
+                              entries={turnEntries}
                               feedbackLoading={feedbackLoading}
                               onFeedback={(entryId, rating) =>
                                 submitKnowledgeFeedback(

@@ -7,6 +7,7 @@ import type { KnowledgeEntry } from '@/hooks/useKnowledge';
 export interface SessionKnowledgeRef {
   entry: KnowledgeEntry;
   refType: string;
+  userTurn: number;
 }
 
 interface UseKnowledgeFeedbackReturn {

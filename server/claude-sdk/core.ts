@@ -296,11 +296,17 @@ async function queryClaudeSDK(
 
         // For resumed sessions, query already-injected entry IDs to avoid duplicates
         let excludeEntryIds: string[] = [];
+        let nextUserTurn = 0;
         if (sessionId && effectiveSessionId) {
           try {
             excludeEntryIds = knowledgeRepo.getSessionRefEntryIds(effectiveSessionId);
           } catch (refErr) {
             log.warn('Failed to query session refs for dedup', { err: refErr });
+          }
+          try {
+            nextUserTurn = knowledgeRepo.getNextUserTurn(effectiveSessionId);
+          } catch (turnErr) {
+            log.warn('Failed to compute next user turn', { err: turnErr });
           }
         }
 
@@ -326,7 +332,12 @@ async function queryClaudeSDK(
           // Track which entries were injected into this session
           if (injectedEntryIds.length > 0 && effectiveSessionId) {
             try {
-              knowledgeRepo.addSessionRefs(effectiveSessionId, injectedEntryIds, 'injection');
+              knowledgeRepo.addSessionRefs(
+                effectiveSessionId,
+                injectedEntryIds,
+                'injection',
+                nextUserTurn
+              );
             } catch (refErr) {
               log.warn('Failed to track injection refs', { err: refErr });
             }

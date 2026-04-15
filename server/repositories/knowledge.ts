@@ -283,10 +283,19 @@ class KnowledgeRepository {
 
   // ── Session Knowledge Refs ──────────────────────────────────────────
 
-  addSessionRefs(sessionId: string, entryIds: string[], refType: string): void {
+  addSessionRefs(
+    sessionId: string,
+    entryIds: string[],
+    refType: string,
+    userTurn: number = 0
+  ): void {
     for (const entryId of entryIds) {
-      knowledgeDb.addSessionRef(sessionId, entryId, refType);
+      knowledgeDb.addSessionRef(sessionId, entryId, refType, userTurn);
     }
+  }
+
+  getNextUserTurn(sessionId: string): number {
+    return knowledgeDb.getMaxUserTurn(sessionId, 'injection') + 1;
   }
 
   getSessionRefEntryIds(sessionId: string): string[] {
@@ -298,6 +307,7 @@ class KnowledgeRepository {
     entry: KnowledgeEntry;
     refType: string;
     feedback: string | null;
+    userTurn: number;
   }> {
     const refs = knowledgeDb.getSessionRefs(sessionId);
     const feedbacks = knowledgeDb.getFeedbacksForSession(sessionId);
@@ -315,6 +325,7 @@ class KnowledgeRepository {
           entry,
           refType: ref.refType,
           feedback: feedbackMap.get(ref.entryId) ?? null,
+          userTurn: ref.userTurn,
         };
       })
       .filter((r): r is NonNullable<typeof r> => r !== null);

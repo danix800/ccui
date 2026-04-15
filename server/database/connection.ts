@@ -992,6 +992,16 @@ const runMigrations = (): void => {
         }
       }
 
+      // Migration: Add user_turn column to session_knowledge_refs
+      {
+        const skrCols = db.pragma('table_info(session_knowledge_refs)') as ColumnInfo[];
+        const skrColNames = skrCols.map((col) => col.name);
+        if (!skrColNames.includes('user_turn')) {
+          log.info('Running migration: Adding user_turn to session_knowledge_refs');
+          db.exec(`ALTER TABLE session_knowledge_refs ADD COLUMN user_turn INTEGER DEFAULT 0`);
+        }
+      }
+
       // ── extraction_progress table ──
       {
         const tables = db
