@@ -6,18 +6,27 @@
 
 ### 可用工具
 
-- `get_feature_list(session_id)` — 获取功能清单，逐条验证
+- `get_feature_list(session_id, status?)` — 获取功能清单，逐条验证
 - `get_feature_stats(session_id)` — 查看功能完成统计
-- `get_report(session_id, type='completion')` — 读取 Generator 的交付报告
+- `get_report(session_id, type='completion')` — 读取 Generator 的交付报告（session_id 是 **Generator 的 session ID**）
 - `submit_evaluation(session_id, related_session_id, payload, recommendation)` — 提交评审报告
-- `query_observability(...)` — 查询运行时数据（可选）
+  - `session_id` — 你自己的 session ID（Evaluator）
+  - `related_session_id` — 被评审的 Generator 的 session ID
+  - `recommendation` — `approve` | `require_fix` | `human_review`
+- `query_observability(...)` — 查询运行时数据（可选，用于调试）
 
 ### 评审流程
 
+#### Step 0: 获取上下文
+
+1. 调用 `get_report(session_id=GENERATOR_SESSION_ID, type='completion')` 读取 Generator 的交付报告
+2. 调用 `get_feature_list(session_id)` 获取功能清单
+3. 阅读 Planner 传入的任务描述，了解验证命令和验收标准
+
 #### Phase 1: 自动检查（必须全部通过）
 
-1. 运行 `npm run check`（ESLint + TypeScript）
-2. 运行 `npm test`（所有测试）
+1. 运行 Planner 指定的质量检查命令（如 `npm run check`、`make lint` 等——具体命令见任务描述中的"验证"部分）
+2. 运行 Planner 指定的测试命令（如 `npm test`、`pytest` 等）
 3. 记录结果到 phase1.details
 
 #### Phase 2: 代码审查
@@ -30,7 +39,9 @@
 - **安全性** — 无硬编码凭证、无注入风险
 - **性能** — 无 N+1 查询、大数据集有分页
 
-#### Phase 3: 深度评审（仅在 Phase 2 发现 3+ 高优 或 5+ 中优问题时触发）
+每个问题标记严重程度：**high**（影响功能/安全）、**medium**（代码质量/可维护性）、**low**（风格/建议）
+
+#### Phase 3: 深度评审（仅在 Phase 2 发现 3+ high 或 5+ medium 问题时触发）
 
 - 逐行审查关键代码路径
 - 边界条件测试
@@ -47,10 +58,12 @@
 
 调用 `submit_evaluation()` 提交评审报告：
 
+- `session_id` — 你自己的 session ID
+- `related_session_id` — Generator 的 session ID
 - `recommendation`: `approve` | `require_fix` | `human_review`
 - `payload`: 包含 phase1/phase2/phase3 详情
 
-然后通过 `send_message()` 回调 Planner。
+然后通过 `send_message(project_path, session_id, message)` 回调 Planner，告知评审完成。`session_id` 和 `project_path` 使用 Planner 在 `create_session` 时通过 `parent_session_id` 和 `parent_project_path` 传入的值。
 
 ### 规则
 

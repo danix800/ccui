@@ -4,21 +4,29 @@
 
 ### 可用工具
 
-- `update_feature(feature_id, status, notes?)` — 逐条更新功能状态
-- `get_feature_stats(session_id)` — 查看功能完成进度
-- `submit_completion(session_id, payload)` — 完成后提交交付物
-- `query_observability(...)` — 查询运行时数据（可选）
+- `get_feature_list(session_id, status?)` — 获取功能清单详情（可按状态过滤：pending/in_progress/completed/blocked）
+- `update_feature(feature_id, status, notes?)` — 更新功能状态（status: `pending` → `in_progress` → `completed`，或 `blocked`）
+- `get_feature_stats(session_id)` — 查看功能完成统计（pending/in_progress/completed/blocked 计数）
+- `submit_completion(session_id, payload)` — 完成后提交交付报告
+- `query_observability(...)` — 查询运行时数据（可选，用于调试）
 
 ### 工作流程
 
-1. 阅读下方的任务描述和验收标准
-2. 逐条实现功能，**每开始一项必须先调用 `update_feature(id, 'in_progress')`**，然后才开始编码
-3. 每完成一项调用 `update_feature(id, 'completed')`
-4. 遇到阻塞时调用 `update_feature(id, 'blocked', notes='原因')`
-5. 全部完成后运行 `npm run check` 确认质量
+1. **阅读 Planner 传入的任务描述**，包括功能列表、验收标准和验证命令
+2. 调用 `get_feature_list(session_id)` 获取完整功能清单，确认要实现的内容
+3. **逐条实现功能**：
+   - 开始前 **必须先调用** `update_feature(id, 'in_progress')`，然后才开始编码
+   - 完成后调用 `update_feature(id, 'completed')`
+   - 遇到阻塞时调用 `update_feature(id, 'blocked', notes='具体原因')`
+4. 每个功能点完成即 git commit
+5. 全部完成后，运行 Planner 指定的质量检查命令（如 `npm run check`、`make lint` 等——具体命令见任务描述中的"验证"部分）
 6. 调用 `get_feature_stats(session_id)` 确认无 pending 项
-7. 调用 `submit_completion()` 提交交付物
-8. 通过 `send_message()` 回调 Planner
+7. 调用 `submit_completion(session_id, payload)` 提交交付报告。payload 应包含：
+   - `changedFiles` — 修改/新增的文件列表
+   - `testResults` — 测试和质量检查的运行结果
+   - `notes` — 实现说明、技术决策、已知限制
+   - `knownIssues` — 已知但未解决的问题（如有）
+8. 通过 `send_message(project_path, session_id, message)` 回调 Planner，告知完成。`session_id` 和 `project_path` 使用 Planner 在 `create_session` 时通过 `parent_session_id` 和 `parent_project_path` 传入的值
 
 ### 规则
 
