@@ -216,7 +216,7 @@ function mergeWorktreeCosts(worktreePath) {
     return;
   }
 
-  console.log(`  Merging ${rowCount} row(s) ($${totalCost.toFixed(6)} USD) from worktree into main db...`);
+  console.log(`  Merging ${rowCount} row(s) ($${totalCost.toFixed(6)} USD) into ${mainDbPath}...`);
 
   // Build the merge SQL using two-step approach compatible with all SQLite versions:
   // Step 1: accumulate into rows that already exist in main
@@ -244,7 +244,7 @@ function mergeWorktreeCosts(worktreePath) {
 
   try {
     execSync(`sqlite3 "${mainDbPath}" "${mergeSQL}"`, { encoding: 'utf8', stdio: 'pipe' });
-    console.log(`  Cost merge complete: ${rowCount} row(s) merged ($${totalCost.toFixed(6)} USD).`);
+    console.log(`  Cost merge complete: ${rowCount} row(s) merged ($${totalCost.toFixed(6)} USD) → ${mainDbPath}.`);
   } catch (err) {
     console.warn(`  Warning: Cost merge failed: ${err.message}`);
     console.warn('  Worktree will still be removed. Cost data from this worktree may be lost.');
