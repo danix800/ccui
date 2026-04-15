@@ -298,8 +298,7 @@ async function queryClaudeSDK(
         let excludeEntryIds: string[] = [];
         if (sessionId && effectiveSessionId) {
           try {
-            const refs = knowledgeRepo.getSessionRefsWithEntries(effectiveSessionId);
-            excludeEntryIds = refs.map((r) => r.entry.id);
+            excludeEntryIds = knowledgeRepo.getSessionRefEntryIds(effectiveSessionId);
           } catch (refErr) {
             log.warn('Failed to query session refs for dedup', { err: refErr });
           }

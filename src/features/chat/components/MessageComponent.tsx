@@ -9,6 +9,7 @@ import OpencodeLogo from '@/components/OpencodeLogo';
 import CopyButton from '@/components/shared/CopyButton';
 import AskUserQuestionTool from '@/features/chat/components/AskUserQuestionTool';
 import InteractivePrompt from '@/features/chat/components/InteractivePrompt';
+import { KnowledgeInjectionCard } from '@/features/chat/components/KnowledgeInjectionCard';
 import {
   KnowledgeRefBadge,
   type KnowledgeToolEntry,
@@ -42,6 +43,7 @@ import { isRecord } from '@shared/utils/record';
 
 import type { PreviewImageArg } from '@/features/chat/components/UserMessage';
 import type { UnifiedImage } from '@/hooks/useImageOperations';
+import type { KnowledgeEntry } from '@/hooks/useKnowledge';
 import type { TurnReview } from '@/hooks/useTurnReviews';
 import type { PermissionRequest } from '@/types/messageHandlers';
 import type { UnknownRecord } from '@shared/models/core/common';
@@ -1238,20 +1240,64 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
 
           {/* Knowledge ref badges — placed OUTSIDE the tool card to avoid hover overlay */}
           {(() => {
-            const QUERY_TOOLS = [
+            const CATALOG_TOOLS = [
               'mcp__claude-code-ui__query_knowledge',
+              'mcp__claude-code-ui__list_knowledge',
+            ];
+            const REF_TOOLS = [
               'mcp__claude-code-ui__get_knowledge',
               'mcp__claude-code-ui__reinforce_knowledge',
-              'mcp__claude-code-ui__list_knowledge',
             ];
             const SAVE_TOOLS = [
               'mcp__claude-code-ui__save_knowledge',
               'mcp__claude-code-ui__update_knowledge',
             ];
             if (toolResultObj && onKnowledgeFeedback) {
+              if (CATALOG_TOOLS.includes(toolNameStr)) {
+                const toolEntries = parseKnowledgeToolResult(toolResultObj);
+                if (toolEntries.length > 0) {
+                  const catalogEntries = toolEntries.map((e) => ({
+                    id: e.id,
+                    title: e.title,
+                    content: e.content,
+                    category: e.category as KnowledgeEntry['category'],
+                    confidence: e.confidence,
+                    status: (e.status ?? 'active') as KnowledgeEntry['status'],
+                    scope: '',
+                    projectId: null,
+                    branch: null,
+                    tags: [] as string[],
+                    sourceType: '',
+                    sourceId: null,
+                    useCount: 0,
+                    evidence: [] as string[],
+                    createdAt: '',
+                    updatedAt: '',
+                    lastUsedAt: null,
+                    injectionCount: 0,
+                    dropCount: 0,
+                    lastInjectedAt: null,
+                    feedbackPositive: 0,
+                    feedbackNegative: 0,
+                  }));
+                  return (
+                    <div className="mt-2">
+                      <KnowledgeInjectionCard
+                        entries={catalogEntries}
+                        feedbackLoading={{}}
+                        onFeedback={(entryId, rating) => {
+                          void onKnowledgeFeedback(entryId, rating);
+                        }}
+                        i18nPrefix="memory.queryCatalog"
+                      />
+                    </div>
+                  );
+                }
+              }
+
               let entries: KnowledgeToolEntry[] = [];
               let variant: 'query' | 'save' = 'query';
-              if (QUERY_TOOLS.includes(toolNameStr)) {
+              if (REF_TOOLS.includes(toolNameStr)) {
                 entries = parseKnowledgeToolResult(toolResultObj);
               } else if (SAVE_TOOLS.includes(toolNameStr)) {
                 entries = parseSaveKnowledgeResult(toolResultObj, input);

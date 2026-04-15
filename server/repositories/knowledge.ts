@@ -289,6 +289,11 @@ class KnowledgeRepository {
     }
   }
 
+  getSessionRefEntryIds(sessionId: string): string[] {
+    const refs = knowledgeDb.getSessionRefs(sessionId);
+    return refs.map((ref) => ref.entryId);
+  }
+
   getSessionRefsWithEntries(sessionId: string): Array<{
     entry: KnowledgeEntry;
     refType: string;

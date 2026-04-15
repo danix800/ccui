@@ -26,12 +26,14 @@ interface KnowledgeInjectionCardProps {
   entries: KnowledgeEntry[];
   feedbackLoading: Record<string, boolean>;
   onFeedback: (entryId: string, rating: 'good' | 'poor') => void;
+  i18nPrefix?: string;
 }
 
 export const KnowledgeInjectionCard: React.FC<KnowledgeInjectionCardProps> = ({
   entries,
   feedbackLoading,
   onFeedback,
+  i18nPrefix = 'memory.injection',
 }) => {
   const { t } = useTranslation('chat');
   const [expanded, setExpanded] = useState(true);
@@ -47,7 +49,7 @@ export const KnowledgeInjectionCard: React.FC<KnowledgeInjectionCardProps> = ({
         >
           <BookOpen className="w-4 h-4" />
           <span>
-            {t('memory.injection.collapsedSummary', {
+            {t(`${i18nPrefix}.collapsedSummary`, {
               count: entries.length,
             })}
           </span>
@@ -64,7 +66,7 @@ export const KnowledgeInjectionCard: React.FC<KnowledgeInjectionCardProps> = ({
         <div className="flex items-center justify-between px-3 py-2 border-b border-blue-200/50 dark:border-blue-800/50">
           <div className="flex items-center gap-2 text-sm font-medium text-blue-700 dark:text-blue-300">
             <BookOpen className="w-4 h-4" />
-            {t('memory.injection.title', { count: entries.length })}
+            {t(`${i18nPrefix}.title`, { count: entries.length })}
           </div>
           <button
             onClick={() => setExpanded(false)}

@@ -460,6 +460,10 @@
       "showMore": "Show {{count}} more",
       "showLess": "Show less"
     },
+    "queryCatalog": {
+      "title": "{{count}} catalog entries found",
+      "collapsedSummary": "{{count}} catalog entries found"
+    },
     "queryResult": {
       "title": "{{count}} knowledge entries referenced",
       "collapsedSummary": "{{count}} knowledge entries referenced"

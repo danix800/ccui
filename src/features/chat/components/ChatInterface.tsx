@@ -780,6 +780,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           },
         });
       }
+
+      // Refresh session knowledge refs after a short delay to pick up
+      // per-message injection entries (backend writes refs before SDK stream starts)
+      if (currentSessionId) {
+        setTimeout(() => {
+          fetchSessionRefs(currentSessionId);
+        }, 1500);
+      }
     },
     [
       currentSessionId,
@@ -790,6 +798,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       claudeModel,
       permissionMode,
       sendMessage,
+      fetchSessionRefs,
     ]
   );
 

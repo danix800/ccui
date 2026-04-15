@@ -460,6 +460,10 @@
       "showMore": "显示更多 {{count}} 条",
       "showLess": "收起"
     },
+    "queryCatalog": {
+      "title": "查询到 {{count}} 条知识目录",
+      "collapsedSummary": "查询到 {{count}} 条知识目录"
+    },
     "queryResult": {
       "title": "引用了 {{count}} 条知识条目",
       "collapsedSummary": "引用了 {{count}} 条知识条目"
