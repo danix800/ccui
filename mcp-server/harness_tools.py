@@ -25,7 +25,9 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         Use this before starting a Generator session to define what needs to be built.
 
         Args:
-            session_id: The session ID this feature list belongs to
+            session_id: The Planner's own session ID (the creator/owner of this feature list).
+                        This is YOUR session ID — NOT the Generator's session ID (which doesn't
+                        exist yet at the time you create the feature list).
             features: List of features, each with 'name' (required), 'description', 'acceptance_criteria'
             project_path: Optional project path for context
         """
