@@ -12,14 +12,14 @@
 
 ### 工作流程
 
-1. **阅读 Planner 传入的任务描述**，包括功能列表、验收标准和验证命令
+1. **阅读 Planner 传入的任务描述**，包括功能列表、验收标准和验证方案
 2. 调用 `get_feature_list(session_id)` 获取完整功能清单，确认要实现的内容
 3. **逐条实现功能**：
    - 开始前 **必须先调用** `update_feature(id, 'in_progress')`，然后才开始编码
    - 完成后调用 `update_feature(id, 'completed')`
    - 遇到阻塞时调用 `update_feature(id, 'blocked', notes='具体原因')`
 4. 每个功能点完成即 git commit
-5. 全部完成后，运行 Planner 指定的质量检查命令（如 `npm run check`、`make lint` 等——具体命令见任务描述中的"验证"部分）。**如果任务描述中未指定验证命令，先通过 `send_message()` 回调 Planner 询问，不要跳过验证**
+5. 全部完成后，按任务描述中的验证方案逐步执行验证。验证方案应包含具体步骤、使用工具和预期结果（如 `npm run check` → 0 error，`curl` 命令 → 预期响应，E2E 测试步骤等）。**如果任务描述中无验证方案，先通过 `send_message()` 回调 Planner 询问，不要跳过验证**
 6. 调用 `get_feature_stats(session_id)` 确认无 pending 项
 7. 调用 `submit_completion(session_id, payload)` 提交交付报告。payload 应包含：
    - `changedFiles` — 修改/新增的文件列表

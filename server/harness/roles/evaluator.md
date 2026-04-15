@@ -21,14 +21,18 @@
 
 1. 调用 `get_report(session_id=GENERATOR_SESSION_ID, type='completion')` 读取 Generator 的交付报告
 2. 调用 `get_feature_list(session_id)` 获取功能清单
-3. 阅读 Planner 传入的任务描述，了解验证命令和验收标准
+3. 阅读 Planner 传入的任务描述，了解验证方案和验收标准
 
 #### Phase 1: 自动检查（必须全部通过）
 
-1. 运行 Planner 指定的质量检查命令（如 `npm run check`、`make lint` 等——具体命令见任务描述中的"验证"部分）
-2. 运行 Planner 指定的测试命令（如 `npm test`、`pytest` 等）
-3. **如果任务描述中未指定验证命令，先通过 `send_message()` 回调 Planner 询问，不要跳过验证**
-4. 记录结果到 phase1.details
+按任务描述中的验证方案逐步执行：
+
+1. 质量检查（如 `npm run check`、`make lint` 等）
+2. 测试（如 `npm test`、`pytest` 等）
+3. 功能验证（如 `curl` API 测试、`agent-browser` E2E 验证等——按验证方案指定的工具和步骤执行）
+4. 对比每步的实际结果与验证方案中的预期结果
+5. **如果任务描述中无验证方案，先通过 `send_message()` 回调 Planner 询问，不要跳过验证**
+6. 记录结果到 phase1.details
 
 #### Phase 2: 代码审查
 
