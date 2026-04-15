@@ -434,12 +434,13 @@ export function useMessageSubmit({
         }
       }
 
-      // Refresh knowledge session refs after backend writes injection refs
-      // Backend writes refs before SDK stream starts, so 2s delay is sufficient
+      // Refresh knowledge session refs after backend writes injection refs.
+      // Backend writes refs synchronously before SDK stream starts; the first
+      // fetch at 800ms usually succeeds.  A second fetch at 3s acts as fallback
+      // in case the backend was slow (e.g., LLM-assisted selection enabled).
       if (appSessionId && onRefreshKnowledgeRefs) {
-        setTimeout(() => {
-          onRefreshKnowledgeRefs(appSessionId);
-        }, 2000);
+        setTimeout(() => onRefreshKnowledgeRefs(appSessionId), 800);
+        setTimeout(() => onRefreshKnowledgeRefs(appSessionId), 3000);
       }
 
       setInput('');

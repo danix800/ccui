@@ -60,8 +60,7 @@ function textToSDKUserMessage(
   text: string,
   sessionId: string,
   imageContentBlocks: ImageContentBlock[] = [],
-  priority?: 'now' | 'next' | 'later',
-  clientMessageId?: string
+  priority?: 'now' | 'next' | 'later'
 ): SDKUserMessage {
   // Build content array: images first, then text
   const content: Array<ImageContentBlock | { type: 'text'; text: string }> = [];
@@ -71,12 +70,9 @@ function textToSDKUserMessage(
     content.push(...imageContentBlocks);
   }
 
-  // Add text content, embedding clientMessageId as a hidden marker so it
-  // survives SDK serialization to JSONL (the SDK strips unknown top-level
-  // fields but preserves message content verbatim).
+  // Add text content (ccui-mid is embedded by core.ts inside the <system-reminder> block)
   if (text) {
-    const markedText = clientMessageId ? `<!-- ccui-mid:${clientMessageId} -->\n${text}` : text;
-    content.push({ type: 'text', text: markedText });
+    content.push({ type: 'text', text });
   }
 
   const msg: SDKUserMessage = {

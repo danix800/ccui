@@ -331,6 +331,34 @@ function parseSaveKnowledgeResult(
   return [{ id, title, content, category, confidence }];
 }
 
+/** Convert a KnowledgeToolEntry to a full KnowledgeEntry shape for KnowledgeInjectionCard. */
+function toKnowledgeEntry(e: KnowledgeToolEntry): KnowledgeEntry {
+  return {
+    id: e.id,
+    title: e.title,
+    content: e.content,
+    category: e.category as KnowledgeEntry['category'],
+    confidence: e.confidence,
+    status: (e.status ?? 'active') as KnowledgeEntry['status'],
+    scope: '',
+    projectId: null,
+    branch: null,
+    tags: [],
+    sourceType: '',
+    sourceId: null,
+    useCount: 0,
+    evidence: [],
+    createdAt: '',
+    updatedAt: '',
+    lastUsedAt: null,
+    injectionCount: 0,
+    dropCount: 0,
+    lastInjectedAt: null,
+    feedbackPositive: 0,
+    feedbackNegative: 0,
+  };
+}
+
 function extractJumpSessionId(
   toolName: unknown,
   toolResult: unknown,
@@ -1258,30 +1286,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
               if (CATALOG_TOOLS.includes(toolNameStr)) {
                 const toolEntries = parseKnowledgeToolResult(toolResultObj);
                 if (toolEntries.length > 0) {
-                  const catalogEntries = toolEntries.map((e) => ({
-                    id: e.id,
-                    title: e.title,
-                    content: e.content,
-                    category: e.category as KnowledgeEntry['category'],
-                    confidence: e.confidence,
-                    status: (e.status ?? 'active') as KnowledgeEntry['status'],
-                    scope: '',
-                    projectId: null,
-                    branch: null,
-                    tags: [] as string[],
-                    sourceType: '',
-                    sourceId: null,
-                    useCount: 0,
-                    evidence: [] as string[],
-                    createdAt: '',
-                    updatedAt: '',
-                    lastUsedAt: null,
-                    injectionCount: 0,
-                    dropCount: 0,
-                    lastInjectedAt: null,
-                    feedbackPositive: 0,
-                    feedbackNegative: 0,
-                  }));
+                  const catalogEntries = toolEntries.map(toKnowledgeEntry);
                   return (
                     <div className="mt-2">
                       <KnowledgeInjectionCard

@@ -527,19 +527,27 @@ function processUserMessage(msg: RawMessage): ConvertedMessage | null {
     content = decodeHtmlEntities(String(msg.message?.content || ''));
   }
 
-  // Extract clientMessageId marker embedded by the backend for JSONL reload matching.
-  // Format: <!-- ccui-mid:UUID -->\n (prepended to message text)
-  const CLIENT_MID_REGEX = /^<!-- ccui-mid:([\w-]+) -->\n/;
-  const clientMidMatch = content.match(CLIENT_MID_REGEX);
+  // Extract clientMessageId from <system-reminder> block (new format: ccui-mid inside block)
+  // or from standalone marker at start of content (legacy format).
+  // See also: server/claude-sdk/core.ts (embedding), server/utils/message-metadata.ts (strip)
+  const SR_MID_REGEX = /<system-reminder>\s*\n?<!-- ccui-mid:([\w-]+) -->/;
+  const LEGACY_MID_REGEX = /^<!-- ccui-mid:([\w-]+) -->\n/;
   let clientMessageId: string | undefined;
-  if (clientMidMatch) {
-    clientMessageId = clientMidMatch[1];
-    content = content.slice(clientMidMatch[0].length);
+
+  const srMidMatch = content.match(SR_MID_REGEX);
+  if (srMidMatch) {
+    clientMessageId = srMidMatch[1];
+  } else {
+    const legacyMatch = content.match(LEGACY_MID_REGEX);
+    if (legacyMatch) {
+      clientMessageId = legacyMatch[1];
+      content = content.slice(legacyMatch[0].length);
+    }
   }
 
-  // Strip knowledge catalog blocks embedded as <system-reminder> in user messages
+  // Strip <system-reminder> blocks containing knowledge catalog (handles ccui-mid inside too)
   content = content.replace(
-    /\n?<system-reminder>\s*\n?<shared-knowledge-catalog[\s\S]*?<\/shared-knowledge-catalog>\s*\n?<\/system-reminder>/g,
+    /\n?<system-reminder>\s*\n?(?:<!-- ccui-mid:[\w-]+ -->\s*\n?)?<shared-knowledge-catalog[\s\S]*?<\/shared-knowledge-catalog>\s*\n?<\/system-reminder>/g,
     ''
   );
 

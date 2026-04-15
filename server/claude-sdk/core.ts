@@ -292,10 +292,26 @@ async function queryClaudeSDK(
     // Inject knowledge catalog into user message text (every turn, fresh match).
     // Embedded as <system-reminder> so it survives persistent session reuse
     // (systemPrompt.append only takes effect on the first turn).
+    // Also embeds ccui-mid marker inside the same block for JSONL reload matching.
     if (options.cwd) {
       try {
         const useLLMSelection = process.env.KNOWLEDGE_LLM_SELECTION === 'true';
         const effectiveSessionId = options.appSessionId || sessionId;
+
+        // Dedup: exclude entries already injected in prior turns of this session
+        let excludeEntryIds: string[] | undefined;
+        if (effectiveSessionId) {
+          try {
+            excludeEntryIds = knowledgeRepo.getSessionRefEntryIds(effectiveSessionId);
+            if (excludeEntryIds.length > 0) {
+              log.debug('Knowledge dedup: excluding previously injected entries', {
+                count: excludeEntryIds.length,
+              });
+            }
+          } catch (err) {
+            log.warn('Failed to query existing session refs for dedup', { err });
+          }
+        }
 
         const { block: knowledgeBlock, injectedEntryIds } = await buildKnowledgeBlock(
           options.cwd,
@@ -304,14 +320,23 @@ async function queryClaudeSDK(
           {
             useLLMSelection,
             sessionId: effectiveSessionId,
+            excludeEntryIds,
           }
         );
         if (knowledgeBlock) {
-          // Embed catalog in user message text wrapped in <system-reminder>
-          command = command + `\n<system-reminder>\n${knowledgeBlock}\n</system-reminder>`;
+          // Build <system-reminder> block with optional ccui-mid marker and catalog.
+          // ccui-mid is embedded here (not in message-handling.ts) so all CCUI metadata
+          // lives in a single <system-reminder> block.
+          // See also: src/utils/messageConverter.ts (frontend extraction, same patterns)
+          const ccuiMidLine = options.clientMessageId
+            ? `<!-- ccui-mid:${options.clientMessageId} -->\n`
+            : '';
+          command =
+            command + `\n<system-reminder>\n${ccuiMidLine}${knowledgeBlock}\n</system-reminder>`;
           log.info('Knowledge injection: embedded catalog in user message', {
             entryCount: injectedEntryIds.length,
             isResume: !!sessionId,
+            hasCcuiMid: !!options.clientMessageId,
           });
 
           // Track which entries were injected into this session
