@@ -304,6 +304,7 @@ class KnowledgeRepository {
     refType: string;
     feedback: string | null;
     clientMessageId: string | null;
+    createdAt: string;
   }> {
     const refs = knowledgeDb.getSessionRefs(sessionId);
     const feedbacks = knowledgeDb.getFeedbacksForSession(sessionId);
@@ -320,6 +321,7 @@ class KnowledgeRepository {
           refType: ref.refType,
           feedback: feedbackMap.get(ref.entryId) ?? null,
           clientMessageId: ref.clientMessageId,
+          createdAt: ref.createdAt,
         };
       })
       .filter((r): r is NonNullable<typeof r> => r !== null);

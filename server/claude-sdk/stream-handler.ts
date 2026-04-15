@@ -108,7 +108,13 @@ export function createPersistentQuerySession({
 
     // Push the new message to the existing input stream (must be SDKUserMessage format)
     // Note: For subsequent messages, imageContentBlocks will be empty since images are only in first message
-    const sdkMessage = textToSDKUserMessage(finalCommand, sessionId!, imageContentBlocks);
+    const sdkMessage = textToSDKUserMessage(
+      finalCommand,
+      sessionId!,
+      imageContentBlocks,
+      undefined,
+      options.clientMessageId
+    );
     input.push(sdkMessage);
     log.debug('Pushed new SDKUserMessage to persistent Query input stream');
   } else {
@@ -121,7 +127,9 @@ export function createPersistentQuerySession({
     const sdkMessage = textToSDKUserMessage(
       finalCommand,
       sessionId || 'pending',
-      imageContentBlocks
+      imageContentBlocks,
+      undefined,
+      options.clientMessageId
     );
     input.push(sdkMessage);
 

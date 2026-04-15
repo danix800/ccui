@@ -8,6 +8,7 @@ export interface SessionKnowledgeRef {
   entry: KnowledgeEntry;
   refType: string;
   clientMessageId: string | null;
+  createdAt: string;
 }
 
 interface UseKnowledgeFeedbackReturn {

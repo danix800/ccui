@@ -86,6 +86,8 @@ export const SessionMessageDtoSchema = z
     compactTrigger: z.string().optional(),
     compactPreTokens: z.number().optional(),
     cwd: z.string().optional(),
+    /** Frontend-generated message ID embedded in JSONL for injection card matching */
+    clientMessageId: z.string().optional(),
   })
   .strict();
 

@@ -307,15 +307,17 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     submitFeedback: submitKnowledgeFeedback,
   } = useKnowledgeFeedback();
 
-  const injectionEntriesByMessageId = useMemo(() => {
-    const map = new Map<string, KnowledgeEntry[]>();
+  // Map<clientMessageId, KnowledgeEntry[]> for injection card matching.
+  // clientMessageId is embedded in JSONL by the SDK, so it survives session reload.
+  const injectionById = useMemo(() => {
+    const byId = new Map<string, KnowledgeEntry[]>();
     for (const ref of knowledgeRefs) {
       if (ref.refType !== 'injection' || !ref.clientMessageId) continue;
-      const entries = map.get(ref.clientMessageId) ?? [];
-      entries.push(ref.entry);
-      map.set(ref.clientMessageId, entries);
+      const cid = ref.clientMessageId;
+      if (!byId.has(cid)) byId.set(cid, []);
+      byId.get(cid)!.push(ref.entry);
     }
-    return map;
+    return byId;
   }, [knowledgeRefs]);
 
   useEffect(() => {
@@ -1557,10 +1559,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                       const isUserMsg =
                         message.type === 'user' &&
                         !(message as Record<string, unknown>).isCompactBoundary;
-                      const msgClientId = isUserMsg ? message.clientMessageId : undefined;
-                      const turnEntries = msgClientId
-                        ? (injectionEntriesByMessageId.get(msgClientId) ?? [])
-                        : [];
+                      const turnEntries =
+                        isUserMsg && message.clientMessageId
+                          ? (injectionById.get(message.clientMessageId) ?? [])
+                          : [];
 
                       return (
                         <>

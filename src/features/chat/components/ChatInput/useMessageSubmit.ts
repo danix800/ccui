@@ -254,12 +254,21 @@ export function useMessageSubmit({
         }
       }
 
+      const createClientMessageId = () => {
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+          return crypto.randomUUID();
+        }
+        return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      };
+      const clientMessageId = createClientMessageId();
+
       const userMessage: AppChatMessage = {
         type: 'user',
         content: input,
         images: displayImages.length > 0 ? displayImages : undefined,
         video: videoInfo,
         timestamp: new Date(),
+        clientMessageId,
       };
 
       setChatMessages((prev) => [...prev, userMessage]);
@@ -273,12 +282,6 @@ export function useMessageSubmit({
           return `app-${crypto.randomUUID()}`;
         }
         return `app-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      };
-      const createClientMessageId = () => {
-        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-          return crypto.randomUUID();
-        }
-        return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       };
 
       const existingSessionId =
@@ -297,9 +300,6 @@ export function useMessageSubmit({
 
       const appSessionId = existingSessionId || createAppSessionId();
       const isNewAppSession = !existingSessionId;
-      const clientMessageId = createClientMessageId();
-
-      userMessage.clientMessageId = clientMessageId;
 
       if (isNewAppSession && !selectedSession?.id) {
         pendingViewSessionRef.current = { sessionId: appSessionId, startedAt: Date.now() };

@@ -6,6 +6,9 @@
  * - `<!-- session-identity:parent|child|master-start -->...<!-- session-identity:...-end -->` blocks
  *   (injected by MCP server.py:277 and sessions.ts:750)
  * - Legacy `[AI Master] ` prefix
+ * - `<!-- ccui-mid:UUID -->` client message ID marker (message-handling.ts)
+ * - `<system-reminder>...<shared-knowledge-catalog>...</shared-knowledge-catalog>...</system-reminder>`
+ *   knowledge catalog blocks (core.ts)
  *
  * These markers are useful for routing/display but must be stripped before:
  * - Displaying message content to users (claude-sessions.ts)
@@ -14,12 +17,15 @@
  */
 
 /**
- * Strip sender-type markers, identity blocks, and legacy AI Master prefix from message text.
+ * Strip sender-type markers, identity blocks, knowledge catalog, and legacy AI Master prefix
+ * from message text.
  *
  * Removes:
  * 1. `<!-- sender-type:user|master|session -->` at start of text
  * 2. `<!-- session-identity:parent|child|master-start -->...<!-- session-identity:...-end -->` blocks
  * 3. Legacy `[AI Master] ` prefix
+ * 4. `<!-- ccui-mid:UUID -->` client message ID marker
+ * 5. `<system-reminder>` blocks containing `<shared-knowledge-catalog>`
  */
 export function stripMessageMetadata(text: string): string {
   // 1. Remove sender-type prefix
@@ -35,6 +41,15 @@ export function stripMessageMetadata(text: string): string {
   if (result.startsWith('[AI Master] ')) {
     result = result.slice('[AI Master] '.length);
   }
+
+  // 4. Remove ccui-mid marker
+  result = result.replace(/<!-- ccui-mid:[a-f0-9-]+ -->\n?/g, '');
+
+  // 5. Remove <system-reminder> blocks containing knowledge catalog
+  result = result.replace(
+    /\n?<system-reminder>\s*\n?<shared-knowledge-catalog[\s\S]*?<\/shared-knowledge-catalog>\s*\n?<\/system-reminder>/g,
+    ''
+  );
 
   return result.trim();
 }

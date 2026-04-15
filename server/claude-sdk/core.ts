@@ -289,21 +289,13 @@ async function queryClaudeSDK(
     // Map CLI options to SDK format
     const sdkOptions = mapCliOptionsToSDK(options);
 
-    // Inject knowledge store entries into session context (every turn, with dedup)
+    // Inject knowledge catalog into user message text (every turn, fresh match).
+    // Embedded as <system-reminder> so it survives persistent session reuse
+    // (systemPrompt.append only takes effect on the first turn).
     if (options.cwd) {
       try {
         const useLLMSelection = process.env.KNOWLEDGE_LLM_SELECTION === 'true';
         const effectiveSessionId = options.appSessionId || sessionId;
-
-        // For resumed sessions, query already-injected entry IDs to avoid duplicates
-        let excludeEntryIds: string[] = [];
-        if (sessionId && effectiveSessionId) {
-          try {
-            excludeEntryIds = knowledgeRepo.getSessionRefEntryIds(effectiveSessionId);
-          } catch (refErr) {
-            log.warn('Failed to query session refs for dedup', { err: refErr });
-          }
-        }
 
         const { block: knowledgeBlock, injectedEntryIds } = await buildKnowledgeBlock(
           options.cwd,
@@ -312,14 +304,12 @@ async function queryClaudeSDK(
           {
             useLLMSelection,
             sessionId: effectiveSessionId,
-            excludeEntryIds,
           }
         );
         if (knowledgeBlock) {
-          const existingAppend =
-            (sdkOptions.systemPrompt as { append?: string } | undefined)?.append ?? '';
-          (sdkOptions.systemPrompt as { append?: string }).append = existingAppend + knowledgeBlock;
-          log.info('Knowledge injection: appended shared knowledge to system prompt', {
+          // Embed catalog in user message text wrapped in <system-reminder>
+          command = command + `\n<system-reminder>\n${knowledgeBlock}\n</system-reminder>`;
+          log.info('Knowledge injection: embedded catalog in user message', {
             entryCount: injectedEntryIds.length,
             isResume: !!sessionId,
           });

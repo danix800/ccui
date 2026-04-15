@@ -133,6 +133,8 @@ export interface ConvertedMessage {
   isCompactSummary?: boolean;
   /** Working directory for tool invocations (e.g., Bash) */
   cwd?: string;
+  /** Frontend-generated message ID embedded in JSONL for injection card matching */
+  clientMessageId?: string;
 }
 
 export interface ExtractImageResult {
@@ -525,6 +527,22 @@ function processUserMessage(msg: RawMessage): ConvertedMessage | null {
     content = decodeHtmlEntities(String(msg.message?.content || ''));
   }
 
+  // Extract clientMessageId marker embedded by the backend for JSONL reload matching.
+  // Format: <!-- ccui-mid:UUID -->\n (prepended to message text)
+  const CLIENT_MID_REGEX = /^<!-- ccui-mid:([\w-]+) -->\n/;
+  const clientMidMatch = content.match(CLIENT_MID_REGEX);
+  let clientMessageId: string | undefined;
+  if (clientMidMatch) {
+    clientMessageId = clientMidMatch[1];
+    content = content.slice(clientMidMatch[0].length);
+  }
+
+  // Strip knowledge catalog blocks embedded as <system-reminder> in user messages
+  content = content.replace(
+    /\n?<system-reminder>\s*\n?<shared-knowledge-catalog[\s\S]*?<\/shared-knowledge-catalog>\s*\n?<\/system-reminder>/g,
+    ''
+  );
+
   // Detect sender type from structured marker (new approach)
   const SENDER_TYPE_REGEX = /^<!-- sender-type:(user|master|session) -->/;
   const senderTypeMatch = content.match(SENDER_TYPE_REGEX);
@@ -617,6 +635,12 @@ function processUserMessage(msg: RawMessage): ConvertedMessage | null {
     base64Images: msg._extractedBase64Images || undefined,
     // Include video info for lazy loading
     video: videoInfo,
+    // Preserve clientMessageId for injection card matching:
+    // - Extracted from embedded marker in JSONL content (reload path)
+    // - Falls back to raw JSONL field (real-time streaming path, if SDK ever preserves it)
+    clientMessageId:
+      clientMessageId ||
+      (typeof msg.clientMessageId === 'string' ? msg.clientMessageId : undefined),
   };
 }
 
