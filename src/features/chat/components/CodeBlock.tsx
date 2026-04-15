@@ -73,7 +73,11 @@ const MermaidFullscreenOverlay: React.FC<{ svgHtml: string; onClose: () => void 
   // ESC key handler (for fallback non-native-fullscreen mode)
   React.useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);

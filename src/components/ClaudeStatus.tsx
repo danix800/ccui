@@ -78,6 +78,7 @@ function ClaudeStatus({
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isLoading && onAbort && isFocused) {
+        if (e.defaultPrevented) return;
         e.preventDefault();
 
         // Clear existing reset timer

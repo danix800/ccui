@@ -121,6 +121,8 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
         onClose?.();
       } else if (hasNavigation) {
         if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {

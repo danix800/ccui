@@ -57,6 +57,8 @@ const FileTreeContextMenu: React.FC<FileTreeContextMenuProps> = ({
 
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
         closeMenu();
       }
     };

@@ -99,7 +99,11 @@ const SessionItem: React.FC<SessionItemProps> = ({
 
     const handleClickOutside = () => closeContextMenu();
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeContextMenu();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        closeContextMenu();
+      }
     };
 
     document.addEventListener('click', handleClickOutside);

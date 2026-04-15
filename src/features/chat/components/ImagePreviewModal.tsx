@@ -14,6 +14,8 @@ const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({ image, onClose })
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
         onClose?.();
       }
     };
